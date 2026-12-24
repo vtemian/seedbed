@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ObjectRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close, mark, Expect, Take
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor, Method
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive
+from Rattle.seedbed_typescript.specs.AssignmentForms use assignment
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, operand, modifiers, property-name, method as member
+
+abbrev pub Prefix : Parser → Bool → ℕ → Parser → Type 0
+Prefix a async kind x =
+    ¬ (a.token.kind ≡ 26) × (p : Parser) ×
+    Modifiers false a p (Ok async) × Accessor 175 p x kind
+
+abbrev pub Ordinary : Parser → Bool → Bool → Parser → Type 0
+Ordinary a async gen q =
+    (p : Parser) × Prefix a async 175 p × Take 42 p q × gen ≡ eqb p.token.kind 42
+
+abbrev pub Key : Parser → Bool → Bool → Bool → Parser → Type 0
+Key a async gen short x =
+    (p q y : Parser) × Ordinary a async gen p × ((short ≡ true) ↔ ContextName p p.token.kind) ×
+    PropertyName p q (Ok tt) × Take 58 q y × Take 54 y x
+
+abbrev pub Signature : Bool → Parser → Type 0
+Signature gen x = (gen ≡ true) ⊎ (x.token.kind ≡ 21) ⊎ (x.token.kind ≡ 30)
+
+abbrev pub Field : Parser → Bool → Parser → Type 0
+Field a short x = (async : Bool) × Key a async false short x × ¬ (Signature false x)
+
+abbrev pub Exit : Parser → Parser → Parser → Step → Type 0
+Exit a x b r = elim r [ | Ok _ ↦ b ≡ record x { no_in = a.no_in } | Err _ ↦ b ≡ x ]
+
+pub data Property (a : Parser) : Parser → Step → Type 0 where
+    spread : {p x b : Parser} {r : Step} →
+        a.token.kind ≡ 26 → Skip a p → Derive assignment p x r →
+        (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) → Property a b r
+    modifier-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
+        Modifiers false a b (Err e) → Property a b (Err e)
+    accessor-error : {p b : Parser} {async : Bool} {k : ℕ} {e : Diagnostic} →
+        Prefix a async k p → ¬ (k ≡ 175) → PropertyName p b (Err e) → Property a b (Err e)
+    accessor : {p q x b : Parser} {async : Bool} {k : ℕ} {r : Step} →
+        Prefix a async k p → ¬ (k ≡ 175) → PropertyName p q (Ok tt) →
+        Method (mark a) k false false true false q x r → Exit a x b r → Property a b r
+    name-error : {p b : Parser} {async gen : Bool} {e : Diagnostic} →
+        Ordinary a async gen p → PropertyName p b (Err e) → Property a b (Err e)
+    method : {p x b : Parser} {async gen short : Bool} {r : Step} →
+        Key a async gen short p → Signature gen p →
+        Method (mark a) 175 async gen true false p x r → Exit a x b r → Property a b r
+    shorthand : {p x b : Parser} {r : Step} →
+        Field a true p → ¬ (p.token.kind ≡ 59) →
+        (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Derive assignment (record q { no_in = false }) x r) →
+        (¬ (p.token.kind ≡ 64) → x ≡ p × r ≡ Ok tt) →
+        Exit a (elim r [ | Ok _ ↦ close (mark a) 305 x | Err _ ↦ x ]) b r → Property a b r
+    missing-colon : {p b : Parser} {e : Diagnostic} →
+        Field a false p → Expect 59 p b (Err e) → Property a b (Err e)
+    value : {p q x b : Parser} {short : Bool} {r : Step} →
+        Field a short p → Expect 59 p q (Ok tt) → Derive assignment (record q { no_in = false }) x r →
+        Exit a (elim r [ | Ok _ ↦ close (mark a) 304 x | Err _ ↦ x ]) b r → Property a b r
+
+abbrev pub PropertyStartCalls : {a : Parser} {async : Bool} {kind : ℕ} {p : Parser} →
+    Prefix a async kind p → Calls
+PropertyStartCalls {a} {async} head = one (modifiers false a head.1 (Ok async))
+
+abbrev pub KeyCalls : {a : Parser} {async gen short : Bool} {x : Parser} → Key a async gen short x → Calls
+KeyCalls {a} key = both (PropertyStartCalls {a = a} key.3.1) (one (property-name key.0 key.1 (Ok tt)))
+
+abbrev pub PropertyCalls : {a b : Parser} {r : Step} → Property a b r → Calls
+PropertyCalls (spread {p} {x} {r} _ _ _ _) = one (operand p x r)
+PropertyCalls {a} (modifier-error {b} {e} _ _) = one (modifiers false a b (Err e))
+PropertyCalls {a} (accessor-error {p} {b} {e} head _ _) =
+    both (PropertyStartCalls {a = a} head) (one (property-name p b (Err e)))
+PropertyCalls {a} (accessor {p} {q} {x} {k} {r} head _ _ _ _) =
+    both (PropertyStartCalls {a = a} head)
+        (both (one (property-name p q (Ok tt))) (one (member (mark a) k false false true false q x r)))
+PropertyCalls {a} (name-error {p} {b} {e} head _) =
+    both (PropertyStartCalls {a = a} head.1) (one (property-name p b (Err e)))
+PropertyCalls {a} (method {p} {x} {async} {gen} {r} key _ _ _) =
+    both (KeyCalls {a = a} key) (one (member (mark a) 175 async gen true false p x r))
+PropertyCalls {a} (shorthand {p} {x} {r} item _ init _ _) =
+    both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (record (init h).0 { no_in = false }) x r)))
+PropertyCalls {a} (missing-colon item _) = KeyCalls {a = a} item.1
+PropertyCalls {a} (value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand (record q { no_in = false }) x r))

@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use List, ℕ, length, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use Forest, Layout, nil, empty, peel, extend
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+
+abbrev pub Remaining : List Node → ℕ → ℕ → ℕ → Type 0
+Remaining xs lo hi pos = lo ≤ pos × pos ≤ hi × (Forest xs lo hi ↔ Forest xs lo pos)
+
+pub begin : {xs : List Node} {lo hi : ℕ} → lo ≤ hi → Remaining xs lo hi hi
+begin le = (le, grind, (λ d. d, λ d. d))
+
+pub end : {xs : List Node} {lo hi pos : ℕ} → Remaining xs lo hi pos → pos ≤ lo → Forest xs lo hi
+end {lo = lo} {pos = pos} cur le =
+    let eq : lo ≡ pos = grind only (cur.0, le) in
+    cur.2.1 (nil, rw eq empty)
+
+pub reject : {xs : List Node} {lo hi pos i : ℕ} {n : Node} → Remaining xs lo hi pos →
+    lo < pos → pos ≡ suc i → get_elem? xs i ≡ some n → n.first < lo → ¬ (Forest xs lo hi)
+reject {xs} {lo} {i = i} {n} cur lt eq hit before full =
+    let bad = peel {nodes = xs} {lo = lo} {i = i} {n = n} hit (grind only (cur.0, lt, eq)) (rw (← eq) (cur.2.0 full)) in
+    grind only (bad.0, before)
+
+pub step : {xs : List Node} {lo hi pos i : ℕ} {n : Node} → Remaining xs lo hi pos →
+    lo < pos → pos ≡ suc i → hi ≤ length xs → get_elem? xs i ≡ some n → lo ≤ n.first →
+    Layout xs hi → Remaining xs lo hi n.first
+step {xs} {lo} {hi} {i = i} {n} cur lt eq room hit left prior =
+    let right : i < hi = grind only (eq, cur.1) in
+    let parts = prior i n right hit in
+    (left, grind only (right, parts.0),
+      (λ whole. (peel {nodes = xs} {lo = lo} {i = i} {n = n} hit (grind only (lt, eq)) (rw (← eq) (cur.2.0 whole))).1,
+       λ before. cur.2.1 (rw eq (extend {nodes = xs} {lo = lo} {i = i} {n = n} hit (grind only (room, right)) left parts before))))

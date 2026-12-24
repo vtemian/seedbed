@@ -1,0 +1,163 @@
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Lexeme use Look, found
+use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
+from Rattle.seedbed_typescript.specs.BlockGrammar use node, Simple, push, finish-at, valid-at
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.ForestGrowth as growth
+use Rattle.seedbed_typescript.specs.Tree as tree
+use Rattle.seedbed_typescript.specs.LookProof as look
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use List, ℕ, Bool, true, [], ◌∷◌, length, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, cond, eqb
+
+abbrev pub At : List ℕ → ℕ → Token → Type 0
+At s i t = (line : Bool) × Look s i t line × t.code ≡ 0 × keyword.check s t ≡ true
+
+pub same : {s : List ℕ} {i : ℕ} {t u : Token} → At s i t → At s i u → t ≡ u
+same x y = (look.unique x.1 y.1).0
+
+pub bounds : {s : List ℕ} {i : ℕ} {t : Token} →
+    At s i t → ¬ (t.kind ≡ 1) → i ≤ t.start × t.start < t.end × t.end ≤ length s
+bounds (_, found _ d sig, _, _) more =
+    let live = d.2 (grind only (d.1, more)) in
+    (sig.0, grind only (sig.1, sig.4, more), live.1)
+
+abbrev pub Bare : ℕ → Type 0
+Bare k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107)
+
+abbrev pub root : ℕ → ℕ
+root k = cond (eqb k 27) 243 (cond (eqb k 89) 260 (cond (eqb k 107) 254 (cond (eqb k 83) 253 252)))
+
+abbrev pub Terminator : List ℕ → ℕ → ℕ → Type 0
+Terminator s i j =
+    (t : Token) × (line : Bool) × Look s i t line ×
+    ((t.kind ≡ 27 × t.code ≡ 0 × j ≡ t.end) ⊎
+        (¬ (t.kind ≡ 27) × ((line ≡ true) ⊎ (t.kind ≡ 20) ⊎ (t.kind ≡ 1)) × j ≡ i))
+
+pub terminator-unique : {s : List ℕ} {i j k : ℕ} → Terminator s i j → Terminator s i k → j ≡ k
+terminator-unique x y = grind only (look.unique x.2 y.2, x.3, y.3)
+
+pub terminator-bounds : {s : List ℕ} {i j : ℕ} → Terminator s i j → i ≤ length s → i ≤ j × j ≤ length s
+terminator-bounds (_, line, d, inl h) _ =
+    let span = bounds (line, d, h.1, grind only (h.0)) (grind only (h.0)) in
+    grind only (span, h.2)
+terminator-bounds (_, _, _, inr h) le = grind only (le, h.2)
+
+abbrev pub Leaf : List ℕ → Token → ℕ → Type 0
+Leaf s t j = (t.kind ≡ 27 × j ≡ t.end) ⊎ (Bare t.kind × Terminator s t.end j)
+
+pub leaf-unique : {s : List ℕ} {t : Token} {j k : ℕ} → Leaf s t j → Leaf s t k → j ≡ k
+leaf-unique (inl x) (inl y) = grind only (x, y)
+leaf-unique (inl x) (inr y) = absurd (grind only (x.0, y.0))
+leaf-unique (inr x) (inl y) = absurd (grind only (x.0, y.0))
+leaf-unique (inr x) (inr y) = terminator-unique x.1 y.1
+
+abbrev pub Stop : List ℕ → ℕ → Type 0
+Stop s i = (t : Token) × (line : Bool) × Look s i t line ×
+    ¬ (t.kind ≡ 19) × ¬ (t.kind ≡ 27) × ¬ (Bare t.kind)
+
+stop : {s : List ℕ} {i : ℕ} {t : Token} →
+    At s i t → ((t.kind ≡ 20) ⊎ (t.kind ≡ 1)) → Stop s i
+stop {t} d k = (t, d.0, d.1, grind only (k), grind only (k), grind only (k))
+
+pub data Forest (s : List ℕ) : ℕ → ℕ → List Node → ℕ → List Node → Type 0 where
+    empty : {f i : ℕ} {xs : List Node} → Forest s f i xs i xs
+    leaf : {f i k j : ℕ} {xs ys : List Node} {t : Token} → At s i t → Leaf s t k →
+        Forest s (suc f) k (xs ++ [ node (root t.kind) t.start k xs ]) j ys → Forest s (suc f) i xs j ys
+    block : {f i k j : ℕ} {xs zs ys : List Node} {t u : Token} → At s i t → t.kind ≡ 19 →
+        Forest s f t.end xs k zs → At s k u → u.kind ≡ 20 →
+        Forest s (suc f) u.end (zs ++ [ node 242 t.start u.end xs ]) j ys → Forest s (suc f) i xs j ys
+
+abbrev pub File : List ℕ → ℕ → ℕ → List Node → Type 0
+File s f start ys =
+    (t u : Token) × (j : ℕ) × At s 0 t × start ≡ t.start × Forest s f 0 [] j ys ×
+    At s j u × u.kind ≡ 1 × u.start ≡ length s × u.end ≡ length s
+
+abbrev pub finish : ℕ → ℕ → List Node → List Node
+finish = finish-at
+
+pub more : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → Forest s (suc f) i xs j ys
+more empty = empty
+more (leaf x h tail) = leaf x h (more tail)
+more (block x l inside y r tail) = block x l (more inside) y r (more tail)
+
+pub extend : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    (extra : ℕ) → Forest s f i xs j ys → Forest s (f + extra) i xs j ys
+extend {f} zero d = let eq : f + 0 ≡ f = grind in rw eq d
+extend {f} (suc extra) d =
+    let eq : f + suc extra ≡ suc (f + extra) = grind in rw eq (more (extend extra d))
+
+pub unique : {s : List ℕ} {f g i j k : ℕ} {xs ys zs : List Node} →
+    Forest s f i xs j ys → Stop s j → Forest s g i xs k zs → Stop s k → j ≡ k × ys ≡ zs
+unique empty _ empty _ = (grind, grind)
+unique empty end (leaf y h _) _ = absurd (grind only (look.unique end.2 y.1, end.3, end.4, end.5, h))
+unique empty end (block y k _ _ _ _) _ = absurd (grind only (look.unique end.2 y.1, end.3, end.4, end.5, k))
+unique (leaf x h _) _ empty end = absurd (grind only (look.unique x.1 end.2, end.3, end.4, end.5, h))
+unique (leaf x h _) _ (block y k _ _ _ _) _ = absurd (grind only (same x y, h, k))
+unique (block x k _ _ _ _) _ empty end = absurd (grind only (look.unique x.1 end.2, end.3, end.4, end.5, k))
+unique (block x k _ _ _ _) _ (leaf y h _) _ = absurd (grind only (same x y, h, k))
+unique {s} {g} {k} {xs} {zs} (leaf {k = mid} {t = t} x h tail) l (leaf {k = off} y u rest) r =
+    let eq = same x y in
+    let pos = leaf-unique {s = s} {t = t} {k = off} h (rw eq u) in
+    let next : Forest s g mid (xs ++ [ node (root t.kind) t.start mid xs ]) k zs = grind only (eq, pos, rest) in
+    unique tail l next r
+unique {s} {g} {k} {xs} {zs} (block {k = mid} {zs = body} {t} {u} x _ left a ca tail) l
+    (block {f = g2} {k = off} {zs = other} {u = v} y _ right b cb rest) r =
+    let eq = same x y in
+    let second : Forest s g2 t.end xs off other = rw eq right in
+    let inner = unique left (stop a (inl ca)) second (stop b (inl cb)) in
+    let close = same {u = v} a (rw inner.0 b) in
+    let next : Forest s g u.end (body ++ [ node 242 t.start u.end xs ]) k zs =
+        grind only (eq, inner, close, rest) in
+    unique tail l next r
+
+abbrev pub Stable : List ℕ → ℕ → ℕ → List Node → Type 0
+Stable s f start ys =
+    File s f start ys × ((extra : ℕ) → File s (f + extra) start ys) ×
+    ((g other : ℕ) (zs : List Node) → File s g other zs → other ≡ start × zs ≡ ys)
+
+pub stable : {s : List ℕ} {f start : ℕ} {ys : List Node} → File s f start ys → Stable s f start ys
+stable d =
+    (d, λ extra. (d.0, d.1, d.2, d.3, d.4, extend extra d.5, d.6, d.7, d.8, d.9),
+     λ g other zs h. (grind only (same h.3 d.3, d.4, h.4),
+         (unique h.5 (stop h.6 (inr h.7)) d.5 (stop d.6 (inr d.7))).1))
+
+pub leaf-span : {s : List ℕ} {i j : ℕ} {t : Token} →
+    At s i t → Leaf s t j → i ≤ t.start × t.start < j × j ≤ length s
+leaf-span x (inl semi) =
+    let span = bounds x (grind only (semi.0)) in
+    grind only (span, semi.1)
+leaf-span x (inr jump) =
+    let span = bounds x (grind only (jump.0)) in
+    grind only (span, terminator-bounds jump.1 span.2)
+
+pub grows : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → growth.Grows xs ys
+grows empty = growth.identity
+grows (leaf {k = k} {xs = xs} {t = t} _ _ tail) =
+    growth.compose (growth.wrap {n = node (root t.kind) t.start k xs} growth.identity (grind)) (grows tail)
+grows (block {xs = xs} {t = t} {u} _ _ inside _ _ tail) =
+    growth.compose (growth.wrap {n = node 242 t.start u.end xs} (grows inside) (grind)) (grows tail)
+
+shape : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → Simple (length s) xs →
+    i ≤ j × length xs ≤ length ys × Simple (length s) ys
+shape empty good = (grind, grind, good)
+shape (leaf x h tail) good =
+    let span = leaf-span x h in
+    let end = shape tail (push good (grind only (span)) (grind)) in
+    (grind only (span, end.0), grind only (end.1, with_elements), end.2)
+shape (block x l inside y r tail) good =
+    let left = bounds x (grind only (l)) in
+    let right = bounds y (grind only (r)) in
+    let mid = shape inside good in
+    let end = shape tail (push mid.2 (grind only (left, mid.0, mid.1, right)) (grind)) in
+    (grind only (left, mid.0, right, end.0), grind only (mid.1, end.1, with_elements), end.2)
+
+first : {s : List ℕ} {t : Token} → At s 0 t → t.start ≤ length s
+first (_, found _ _ sig, _, _) = grind only (sig.1, sig.2 (grind))
+
+pub valid : {s : List ℕ} {f start : ℕ} {ys : List Node} →
+    File s f start ys → tree.File (finish start (length s) ys) (length s)
+valid d = valid-at (grind only (first d.3, d.4))
+    (shape d.5 (λ i n lt _. absurd (grind only (lt, with_elements)))).2 (grows d.5)

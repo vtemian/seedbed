@@ -1,0 +1,121 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.ObligationsAt use Contract
+from Rattle.seedbed_typescript.specs.ObligationsAt 0 use binary
+use Rattle.seedbed_typescript.specs.Goals as g
+
+pub data Endpoint : Goal → Type 1 where
+    fixed : {A : Type 0} → (rule : Parser → A → Goal) → (b : Parser) → (r : A) →
+        ((cap : ℕ) → Contract cap (rule b r) true → (c : Parser) (s : A) →
+            Run cap (rule c s) → b ≡ c × r ≡ s) → Endpoint (rule b r)
+    commas : (a b : Parser) → (r : Step) → Endpoint (g.seq false a b r)
+    items : (a b : Parser) → (r : Step) → Endpoint (g.destructure g.items a b r)
+    selection : (array : Bool) → (a b : Parser) → (r : Step) → Endpoint (g.destructure (g.selected array) a b r)
+    cases : (m : Mark) → (a b : Parser) → Endpoint (g.cases m a b)
+    clause : (m c : Mark) → (k : ℕ) → (a b : Parser) → Endpoint (g.clause m c k a b)
+    prefix : (a b : Parser) → Endpoint (g.prefix a b)
+
+abbrev pub describe : (goal : Goal) → Endpoint goal
+describe (g.probe heritage a b r) = fixed (g.probe heritage a) b r (λ _ d. d)
+describe (g.doc-value a b r) = fixed (g.doc-value a) b r (λ _ d. d)
+describe (g.doc-parameter a b r) = fixed (g.doc-parameter a) b r (λ _ d. d)
+describe (g.arrow-signature async a b r) = fixed (g.arrow-signature async a) b r (λ _ d. d)
+describe (g.arrow-probe a b r) = fixed (g.arrow-probe a) b r (λ _ d. d)
+describe (g.type-parameters flag a b r) = fixed (g.type-parameters flag a) b r (λ _ d. d)
+describe (g.type-arguments a b r) = fixed (g.type-arguments a) b r (λ _ d. d)
+describe (g.parameter flag a b r) = fixed (g.parameter flag a) b r (λ _ d. d)
+describe (g.parameters bracket flag a b r) = fixed (g.parameters bracket flag a) b r (λ _ d. d)
+describe (g.annotation flag false a b r) = fixed (g.annotation flag false a) b r (λ _ d. d)
+describe (g.annotation flag true a b r) = fixed (g.annotation flag true a) b r (λ _ d. d)
+describe (g.typed flag a b r) = fixed (g.typed flag a) b r (λ _ d. d)
+describe (g.constraint-body a b r) = fixed (g.constraint-body a) b r (λ _ d. d)
+describe (g.jsx-element a b r) = fixed (g.jsx-element a) b r (λ _ d. d)
+describe (g.template tagged a b r) = fixed (g.template tagged a) b r (λ _ d. d)
+describe (g.seq true a b r) = fixed (g.seq true a) b r (λ _ d. d)
+describe (g.seq false a b r) = commas a b r
+describe (g.arrow m async allow a b r) = fixed (g.arrow m async allow a) b r (λ _ d. d)
+describe (g.precedence min a b) = fixed (binary min a) b (Ok tt) (λ _ d. d)
+describe (g.rejected-infix min a b e) = fixed (binary min a) b (Err e) (λ _ d. d)
+describe (g.unary-in outer a b r) = fixed (g.unary-in outer a) b r (λ _ d. d)
+describe (g.chain ctor heritage deco a b r) = fixed (g.chain ctor heritage deco a) b r (λ _ d. d)
+describe (g.decoration a b r) = fixed (g.decoration a) b r (λ _ d. d)
+describe (g.modifiers field a b r) = fixed (g.modifiers field a) b r (λ _ d. d)
+describe (g.summary field a b r) = fixed (g.summary field a) b r (λ _ d. d)
+describe (g.declaration a b r) = fixed (g.declaration a) b r (λ _ d. d)
+describe (g.import-statement m a b r) = fixed (g.import-statement m a) b r (λ _ d. d)
+describe (g.export-statement m a b r) = fixed (g.export-statement m a) b r (λ _ d. d)
+describe (g.namespace-body m k a b r) = fixed (g.namespace-body m k a) b r (λ _ d. d)
+describe (g.class m exp exported a b r) = fixed (g.class m exp exported a) b r (λ _ d. d)
+describe (g.decorated-class a b r) = fixed (g.decorated-class a) b r (λ _ d. d)
+describe (g.destructure g.target a b r) = fixed (g.destructure g.target a) b r (λ _ d. d)
+describe (g.destructure (g.element array) a b r) = fixed (g.destructure (g.element array) a) b r (λ _ d. d)
+describe (g.destructure g.items a b r) = items a b r
+describe (g.destructure (g.selected array) a b r) = selection array a b r
+describe (g.binding-variable allow a b r) = fixed (g.binding-variable allow a) b r (λ _ d. d)
+describe (g.variable-statement a b r) = fixed (g.variable-statement a) b r (λ _ d. d)
+describe (g.variables loop a b r) = fixed (g.variables loop a) b r (λ _ d. d)
+describe (g.initialize a b r) = fixed (g.initialize a) b r (λ _ d. d)
+describe (g.property-name a b r) = fixed (g.property-name a) b r (λ _ d. d)
+describe (g.field m k start opt a b r) = fixed (g.field m k start opt a) b r (λ _ d. d)
+describe (g.class-member a b r) = fixed (g.class-member a) b r (λ _ d. d)
+describe (g.method m k async gen obj exp a b r) = fixed (g.method m k async gen obj exp a) b r (λ _ d. d)
+describe (g.function m exp async def exported a b r) = fixed (g.function m exp async def exported a) b r (λ _ d. d)
+describe (g.property a b r) = fixed (g.property a) b r (λ _ d. d)
+describe (g.operand-in allow a b r) = fixed (g.operand-in allow a) b r (λ _ d. d)
+describe (g.expression a b r) = fixed (g.expression a) b r (λ _ d. d)
+describe (g.condition a b r) = fixed (g.condition a) b r (λ _ d. d)
+describe (g.iteration m a b r) = fixed (g.iteration m a) b r (λ _ d. d)
+describe (g.jump m a b r) = fixed (g.jump m a) b r (λ _ d. d)
+describe (g.selection m a b r) = fixed (g.selection m a) b r (λ _ d. d)
+describe (g.cases m a b) = cases m a b
+describe (g.clause m c k a b) = clause m c k a b
+describe (g.handler m a b r) = fixed (g.handler m a) b r (λ _ d. d)
+describe (g.control m a b r) = fixed (g.control m a) b r (λ _ d. d)
+describe (g.required a b r) = fixed (g.required a) b r (λ _ d. d)
+describe (g.statement file a b r) = fixed (g.statement file a) b r (λ _ d. d)
+describe (g.prefix a b) = prefix a b
+describe (g.block a b r) = fixed (g.block a) b r (λ _ d. d)
+
+abbrev Peer : {goal : Goal} → Endpoint goal → Goal → Type 0
+Peer (fixed {A} rule _ _ _) h = (c : Parser) × (s : A) × h ≡ rule c s
+Peer (commas _ _ _) _ = ⊥
+Peer (items _ _ _) _ = ⊥
+Peer (selection _ _ _ _) _ = ⊥
+Peer (cases _ _ _) _ = ⊥
+Peer (clause _ _ _ _ _) _ = ⊥
+Peer (prefix _ _) _ = ⊥
+
+abbrev pub SameEntry : Goal → Goal → Type 0
+SameEntry goal = Peer (describe goal)
+
+compare : {cap : ℕ} {goal h : Goal} → (end : Endpoint goal) → Peer end h →
+    Contract cap goal true → Run cap h → goal ≡ h
+compare {cap} (fixed rule _ _ check) d known other =
+    let eq = check cap known d.0 d.1 (rw (← d.2) other) in
+    grind only (eq, d.2)
+compare (commas _ _ _) bad _ _ = absurd bad
+compare (items _ _ _) bad _ _ = absurd bad
+compare (selection _ _ _ _) bad _ _ = absurd bad
+compare (cases _ _ _) bad _ _ = absurd bad
+compare (clause _ _ _ _ _) bad _ _ = absurd bad
+compare (prefix _ _) bad _ _ = absurd bad
+
+pub unique : {cap : ℕ} {goal h : Goal} → SameEntry goal h →
+    Contract cap goal true → Run cap h → goal ≡ h
+unique {goal = goal} = compare (describe goal)
+
+pub typed : (flag : Bool) (a b c : Parser) (r s : Step) →
+    SameEntry (g.typed flag a b r) (g.typed flag a c s)
+typed _ _ _ c _ s = (c, s, refl)
+
+pub binary-entry : (min : ℕ) (a b c : Parser) (r s : Step) →
+    SameEntry (binary min a b r) (binary min a c s)
+binary-entry _ _ _ c (Ok _) s = (c, s, refl)
+binary-entry _ _ _ c (Err _) s = (c, s, refl)
+
+pub elements : (array : Bool) (a b c : Parser) (r s : Step) →
+    SameEntry (g.destructure (g.element array) a b r) (g.destructure (g.element array) a c s)
+elements _ _ _ c _ s = (c, s, refl)

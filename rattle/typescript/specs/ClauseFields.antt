@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, List, length, true, false, Ok, [], inl, inr, refl, ◌≡◌
+mod ClauseFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use statement, clause, cases
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.StatementRules cap use clause-start, clause-advance
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use preserve
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, trans, retained, vacant
+from Rattle.seedbed_typescript.specs.FileFields use empty
+from Rattle.seedbed_typescript.specs.BlockFields cap use Contents, push
+use Rattle.seedbed_typescript.specs.NestedCursor cap as cursor
+
+abbrev pub Body : Mark → Mark → ℕ → Parser → Parser → Type 0
+Body g c k a b =
+    (p x : Parser) × Run (cases g a p) × c ≡ mark p × Clause p x k (Ok tt) × Contents x.end x b
+
+pub series : {g c : Mark} {k : ℕ} {a b : Parser} {tree : View} →
+    Run (clause g c k a b) → Preserves b.nodes (encode tree []) → Body g c k a b
+series {g} {a = a} {b} (node (clause-start {p = p} _ start header) calls) _ =
+    (p, b, calls (cases g a p) (inl refl), start, header, (nil, grind only (vacant b.nodes), refl, empty))
+series {g} {c} {k} {a} {b} {tree} (node (clause-advance {p = p} _ more _ _ lt) calls) keep =
+    let prior = clause g c k a p in
+    let cur = cursor.cases (calls prior (inl refl)) more.0.1 in
+    let d = calls (statement false p b (Ok tt)) (inr refl) in
+    let left = trans {xs = p.nodes} {ys = b.nodes} {zs = encode tree []} (run d).0.0 keep in
+    let pre = series {tree = tree} (calls prior (inl refl)) left in
+    let rows = retained {xs = p.nodes} {v = tree} left in
+    (pre.0, pre.1, pre.2, pre.3, pre.4, push pre.1.end pre.1 p b pre.5 (cur, rows) d lt)
+
+abbrev pub Result : Mark → Mark → ℕ → Parser → Parser → View → Type 0
+Result g c k a b tree = (d : Body g c k a b) ×
+    Means (encode tree []) (length d.1.nodes) (length b.nodes) d.5.0
+
+pub visible : {g c : Mark} {k : ℕ} {a b : Parser} {tree : View} →
+    Run (clause g c k a b) → Preserves b.nodes (encode tree []) → Result g c k a b tree
+visible {tree = tree} d keep =
+    let body = series {tree = tree} d keep in
+    let rows = interpret body.5.0 body.1.nodes in
+    (body, preserve keep (rw body.5.1 rows.1))

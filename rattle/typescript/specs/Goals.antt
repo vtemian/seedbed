@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Result, Option, Bool, true, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags,
+    parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+
+pub data BindingPart : Type 0 where
+    target : BindingPart
+    items : BindingPart
+    element : Bool → BindingPart
+    selected : Bool → BindingPart
+
+abbrev pub ArrowHead : Type 0
+ArrowHead = Bool × Bool × Bool × Option ℕ
+
+pub data Goal : Type 0 where
+    probe : Bool → Parser → Parser → Result Bool Diagnostic → Goal
+    doc-value : Parser → Parser → Step → Goal
+    doc-parameter : Parser → Parser → Step → Goal
+    arrow-signature : Bool → Parser → Parser → Step → Goal
+    arrow-probe : Parser → Parser → Result (Option ArrowHead) Diagnostic → Goal
+    type-parameters : Bool → Parser → Parser → Step → Goal
+    type-arguments : Parser → Parser → Step → Goal
+    parameter : Bool → Parser → Parser → Step → Goal
+    parameters : Bool → Bool → Parser → Parser → Step → Goal
+    annotation : Bool → Bool → Parser → Parser → Step → Goal
+    typed : Bool → Parser → Parser → Step → Goal
+    constraint-body : Parser → Parser → Step → Goal
+    jsx-element : Parser → Parser → Step → Goal
+    template : Bool → Parser → Parser → Step → Goal
+    seq : Bool → Parser → Parser → Step → Goal
+    arrow : Mark → Bool → Bool → Parser → Parser → Step → Goal
+    precedence : ℕ → Parser → Parser → Goal
+    rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
+    unary-in : Bool → Parser → Parser → Step → Goal
+    chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    decoration : Parser → Parser → Step → Goal
+    modifiers : Bool → Parser → Parser → Result Bool Diagnostic → Goal
+    summary : Bool → Parser → Parser → Result Flags Diagnostic → Goal
+    declaration : Parser → Parser → Step → Goal
+    import-statement : Mark → Parser → Parser → Step → Goal
+    export-statement : Mark → Parser → Parser → Step → Goal
+    namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
+    class : Mark → Bool → Bool → Parser → Parser → Step → Goal
+    decorated-class : Parser → Parser → Step → Goal
+    destructure : BindingPart → Parser → Parser → Step → Goal
+    binding-variable : Bool → Parser → Parser → Step → Goal
+    variable-statement : Parser → Parser → Step → Goal
+    variables : Bool → Parser → Parser → Step → Goal
+    initialize : Parser → Parser → Step → Goal
+    property-name : Parser → Parser → Step → Goal
+    field : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Goal
+    class-member : Parser → Parser → Step → Goal
+    method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
+    function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
+    property : Parser → Parser → Step → Goal
+    operand-in : Bool → Parser → Parser → Step → Goal
+    expression : Parser → Parser → Step → Goal
+    condition : Parser → Parser → Step → Goal
+    iteration : Mark → Parser → Parser → Step → Goal
+    jump : Mark → Parser → Parser → Step → Goal
+    selection : Mark → Parser → Parser → Step → Goal
+    cases : Mark → Parser → Parser → Goal
+    clause : Mark → Mark → ℕ → Parser → Parser → Goal
+    handler : Mark → Parser → Parser → Step → Goal
+    control : Mark → Parser → Parser → Step → Goal
+    required : Parser → Parser → Step → Goal
+    statement : Bool → Parser → Parser → Step → Goal
+    prefix : Parser → Parser → Goal
+    block : Parser → Parser → Step → Goal
+
+abbrev pub unary-expression : Parser → Parser → Step → Goal
+unary-expression = unary-in true
+
+abbrev pub operand : Parser → Parser → Step → Goal
+operand = operand-in true
+
+pub data Calls : Type 1 where
+    empty : Calls
+    one : Goal → Calls
+    both : Calls → Calls → Calls
+    provided : (p : Type 0) → (p → Calls) → Calls
+    unless : ℕ → ℕ → Calls → Calls
+
+abbrev pub guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
+guarded k n f = provided (k ≡ n) f
+
+abbrev pub Need : Calls → Goal → Type 0
+Need empty _ = ⊥
+Need (one child) g = g ≡ child
+Need (both x y) g = Need x g ⊎ Need y g
+Need (provided p f) g = (h : p) × Need (f h) g
+Need (unless k n child) g = ¬ (k ≡ n) × Need child g

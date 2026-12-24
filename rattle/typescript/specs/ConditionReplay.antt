@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, condition
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same
+from Rattle.seedbed_typescript.specs.ConditionRules use Condition, left-error, tested, Header, Catch, unbound, bad-binding,
+    bound, Clause, Discriminant, Evaluated, TestCalls, CatchCalls, LabelCalls
+from Rattle.seedbed_typescript.specs.ItemReplay use group
+from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
+from Rattle.seedbed_typescript.specs.VariableReplay use variable
+
+pub test : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Condition lo a b r) →
+    (u : Condition hi a b r) × Carries (TestCalls lo d) (TestCalls hi u)
+test _ _ (left-error err) = (left-error err, none)
+test h clear (tested intro d) = let moved = group h clear d in (tested intro moved.0, moved.1)
+
+pub lift : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (condition a b r)
+        (λ (d : Condition lo a b r). Need (TestCalls lo d))
+        (λ (d : Condition hi a b r). Need (TestCalls hi d))
+lift h d clear = let x = test h clear d in (x.0, read x.1)
+
+pub header : {lo hi : ℕ} {a q u : Parser} → lo ≤ hi → Header lo a q u → Header hi a q u
+header h d = (d.0, d.1, λ k. (test h tt (d.2 k)).0)
+
+pub capture : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Catch lo a b r) →
+    (u : Catch hi a b r) × Carries (CatchCalls lo d) (CatchCalls hi u)
+capture _ _ (unbound token end) = (unbound token end, none)
+capture h clear (bad-binding token intro d) =
+    (bad-binding token intro (variable h clear d).0, same clear)
+capture h _ (bound token intro d end) = (bound token intro (variable h tt d).0 end, same tt)
+
+pub label : {lo hi : ℕ} {a b : Parser} {k : ℕ} {r : Step} →
+    lo ≤ hi → Clear r → (d : Clause lo a b k r) →
+    (u : Clause hi a b k r) ×
+    Carries (LabelCalls lo {a = a} {b = b} {k = k} {r = r} d)
+        (LabelCalls hi {a = a} {b = b} {k = k} {r = r} u)
+label h clear (p, skip, inl d) =
+    let moved = group h clear d.2 in ((p, skip, inl (d.0, d.1, moved.0)), moved.1)
+label _ _ (p, skip, inr d) = ((p, skip, inr d), none)
+
+unfoldable pub discriminant : {lo hi : ℕ} {a p : Parser} →
+    lo ≤ hi → Discriminant lo a p → Discriminant hi a p
+discriminant h d = (d.0, d.1, (test h tt d.2).0)
+
+unfoldable pub evaluated : {lo hi : ℕ} {a p : Parser} →
+    lo ≤ hi → Evaluated lo a p → Evaluated hi a p
+evaluated h d = (d.0, sequence h d.1, d.2, d.3)

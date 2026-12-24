@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, inl, inr
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ChoiceRules use Specialized, Branch, Call
+from Rattle.seedbed_typescript.specs.Replay use Clear, Transport, identical
+from Rattle.seedbed_typescript.specs.JumpReplay use declaration
+
+unfoldable pub special : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Specialized lo file a b r → Specialized hi file a b r
+special _ _ (inl basic) = inl basic
+special _ _ (inr (inl imports)) = inr (inl imports)
+special _ _ (inr (inr (inl decl))) = inr (inr (inl decl))
+special {a = a} {b} {r} h clear (inr (inr (inr (intro, d)))) =
+    inr (inr (inr (intro, (declaration {a = a} {b = b} {r = r} h d clear).0)))
+
+pub branch : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Branch lo file a b r) →
+    (u : Branch hi file a b r) ×
+    Transport (Call lo {file = file} {a = a} {b = b} {r = r} d)
+        (Call hi {file = file} {a = a} {b = b} {r = r} u)
+unfolding special
+branch _ clear (inl (inl basic)) =
+    (inl (inl basic), identical λ _ d. elim d [
+        | inl (_, eq) ↦ rw eq clear
+        | inr (inl (_, eq)) ↦ rw eq clear
+        | inr (inr (inl (_, eq))) ↦ rw eq clear
+        | inr (inr (inr (inl (_, eq)))) ↦ rw eq clear
+        | inr (inr (inr (inr (inl (_, eq))))) ↦ rw eq clear
+        | inr (inr (inr (inr (inr ((_, eq)))))) ↦ rw eq clear
+      ])
+branch _ clear (inl (inr (inl imports))) =
+    (inl (inr (inl imports)), identical λ _ eq. rw eq clear)
+branch _ clear (inl (inr (inr (inl decl)))) =
+    (inl (inr (inr (inl decl))), identical λ _ eq. rw eq clear)
+branch {file = file} {a} {b} {r} h clear (inl (inr (inr (inr d)))) =
+    (inl (special {file = file} {a = a} {b = b} {r = r} h clear (inr (inr (inr d)))),
+        identical λ _ eq. rw eq clear)
+branch _ clear (inr ordinary) = (inr ordinary, identical λ _ eq. rw eq clear)

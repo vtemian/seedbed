@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, inl, inr, ◌≡◌, ◌⊎◌
+mod BinaryAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
+use Rattle.seedbed_typescript.specs.BinaryFields cap as fields
+use Rattle.seedbed_typescript.specs.UnaryAgreement cap as unary
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    atom : {i j : ℕ} {v : View} → unary.Shape i j v → Shape i j v
+    assertion : {i end k t x j : ℕ} {left ty : View} →
+        Shape i end left → Layout k (add left t x j ty) →
+        Shape i j (add nil k i j (add left t x j ty))
+    binary : {i end k x y start j : ℕ} {left right : View} →
+        Shape i end left → Shape start j right → Layout 227 (join (add left k x y nil) right) →
+        Shape i j (add nil 227 i j (join (add left k x y nil) right))
+
+pub pair : {left right : View} {k x y : ℕ} →
+    One ts.Expression left → schema.BinaryOperatorToken k → One ts.Expression right →
+    Layout 227 (join (add left k x y nil) right)
+unfolding join
+pair {left} {right} {k} {x} {y} l op r =
+    let token = add nil k x y nil in
+    rw (assoc left token right) (schema.binary-expression {slot-operatorToken = token} l (row op) r)
+
+cast : {left ty : View} {k t i j : ℕ} →
+    One ts.Expression left → ((k ≡ 130) ⊎ (k ≡ 152)) → ts.TypeNode t →
+    Layout (cond (eqb k 130) 235 239) (add left t i j ty)
+unfolding join
+cast {ty = ty} {t = t} {i} {j} d (inl a) h =
+    rw a (schema.as-expression {slot-type = add nil t i j ty} d (row h))
+cast {ty = ty} {t = t} {i} {j} d (inr a) h =
+    rw a (schema.satisfies-expression {slot-type = add nil t i j ty} d (row h))
+
+pub prove : {limit i j root : ℕ} {v : View} → fields.Shape limit i j v root → Shape i j v
+prove (fields.atom d) = atom (unary.prove d)
+prove (fields.assertion {start = i} {end = j} d _ _ op t) =
+    assertion (prove d) (cast (i, j, expressions.binary d) op (grind only (t)))
+prove (fields.binary {start = i} {end = j} {r = x} {stop = y} l _ rank a b _ r) =
+    binary (prove l) (prove r)
+        (pair (i, j, expressions.binary l) (grind only (rank.0, a, b)) (x, y, expressions.binary r))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+pub certified : {limit : ℕ} {a b : Parser} → fields.Meaning limit a b → Meaning a b
+certified d = (d.0, prove d.1.1, d.2)

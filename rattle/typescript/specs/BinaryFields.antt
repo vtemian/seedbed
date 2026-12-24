@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod BinaryFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, last, close, mark
+from Rattle.seedbed_typescript.specs.BinaryRules cap use Chain, first, pair, cast, done, InfixCalls, Scan, Eligible
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, precedence as infix-goal, typed, unary-expression
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.CompilerOperators use rank, Operand
+use Rattle.seedbed_typescript.specs.UnaryFields cap as unary
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+
+abbrev pub Rank : ℕ → ℕ → Type 0
+Rank minimum k = 0 < rank k × minimum ≤ rank k
+
+agrees : (k : ℕ) → precedence k ≡ rank k
+agrees k = grind
+
+eligible : {limit : ℕ} {p : Parser} → Eligible limit p → Rank limit p.token.kind
+eligible {limit} {p} test = rw (← agrees p.token.kind) (test.0.0, test.0.1)
+
+abbrev pub Binding : ℕ → ℕ → Type 0
+Binding k next = (other : ℕ) → (next ≤ other) ↔ Operand k (rank k) other
+
+abbrev pub Left : ℕ → ℕ → Type 0
+Left prior k = (prior ≡ 0) ⊎ ¬ (Operand prior (rank prior) (rank k))
+
+pub data Shape : ℕ → ℕ → ℕ → View → ℕ → Type 0 where
+    atom : {limit start stop : ℕ} {v : View} → unary.Shape start stop v → Shape limit start stop v 0
+    assertion : {limit start prior k end i stop t : ℕ} {left ty : View} →
+        Shape limit start end left prior → Left prior k → Rank limit k → ((k ≡ 130) ⊎ (k ≡ 152)) → Syntax t →
+        Shape limit start stop (add nil (cond (eqb k 130) 235 239) start stop (add left t i stop ty)) 0
+    binary : {limit start prior k end i j r stop next root : ℕ} {left right : View} →
+        Shape limit start end left prior → Left prior k → Rank limit k → ¬ (k ≡ 130) → ¬ (k ≡ 152) → Binding k next →
+        Shape next r stop right root →
+        Shape limit start stop (add nil 227 start stop (join (add left k i j nil) right)) k
+
+abbrev pub Tree : ℕ → ℕ → ℕ → View → Type 0
+Tree limit i j v = (root : ℕ) × Shape limit i j v root
+
+abbrev pub Meaning : ℕ → Parser → Parser → Type 0
+Meaning limit a b = (xs : View) × Tree limit a.token.start b.end xs × Output a b xs
+
+abbrev Fits : ℕ → Parser → ℕ → Type 0
+Fits limit b prior = (op : Parser) → Scan b op → Eligible limit op → Left prior op.token.kind
+
+boundary : {limit next : ℕ} {a rhs stop b : Parser} {k : ℕ} →
+    Chain true next rhs stop → Binding k next → b ≡ close (mark a) 227 stop → Fits limit b k
+boundary {limit} {next} {a} {rhs} {stop} {b} {k} (done {b = p} _ (op, scanned, halted, eq)) bind end x scan ok =
+    let same : x.token ≡ op.token = grind only (scanned, eq, end, scan) in
+    let flags : x.no_in ≡ op.no_in × x.line ≡ op.line × x.tsx ≡ op.tsx × x.source.now ≡ op.source.now =
+        grind only (eq, end, scan) in
+    inr (λ higher.
+        let min : next ≤ precedence x.token.kind = grind only (bind (rank x.token.kind), higher, agrees x.token.kind) in
+        halted (grind only (same, flags, ok, min)))
+
+abbrev Partial : ℕ → Parser → Parser → Type 0
+Partial limit a b = (xs : View) × (root : ℕ) × Shape limit a.token.start b.end xs root ×
+    Output a b xs × Fits limit b root
+
+prefix : {limit : ℕ} {a b : Parser} → (d : Chain false limit a b) →
+    ((g : Goal) → Need (InfixCalls d) g → Run g) →
+    ((n : ℕ) (x y : Parser) → Need (InfixCalls d) (infix-goal n x y) → Meaning n x y) → Partial limit a b
+unfolding join
+prefix (first {a = a} {b} _) calls _ =
+    let v = unary.derive (calls (unary-expression (enter a) b (Ok tt)) refl) in
+    (v.0, 0, atom v.1, v.2, λ _ _ _. inl refl)
+prefix (cast {a = a} {b} {c} pre (op, rhs, stop, (scan, test, kw, token, d, eq)) _) calls ih =
+    let left = prefix pre (λ g n. calls g (inl n)) (λ n x y h. ih n x y (inl h)) in
+    let out : Output a rhs left.0 = grind only (scan, token.1, left.3) in
+    let move = run (calls (typed true rhs stop (Ok tt)) (inr refl)) in
+    let ty = unary.target rhs stop d move.0 in
+    let k = op.token.kind in
+    let kind = cond (eqb k 130) 235 239 in
+    let v = add nil kind a.token.start stop.end (add left.0 (last stop).kind rhs.token.start stop.end ty.0) in
+    let end : c.end ≡ stop.end = grind only (eq) in
+    (v, 0, rw end (assertion {k = k} left.2 (left.4 op scan test) (eligible {p = op} test) kw ty.1),
+        grind only (end, finish a stop c kind (merge a rhs stop out ty.2) eq), λ _ _ _. inl refl)
+prefix (pair {next = min} {a} {b} {rhs} {stop} {c} pre (op, (scan, test, x, y, token, next)) child eq _) calls ih =
+    let left = prefix pre (λ g n. calls g (inl n)) (λ n x y h. ih n x y (inl h)) in
+    let right = ih min rhs stop (inr refl) in
+    let out : Output a op left.0 = grind only (scan, left.3) in
+    let k = op.token.kind in
+    let before = merge a op rhs out (leaf k op rhs token) in
+    let v = add nil 227 a.token.start stop.end (join (add left.0 k op.token.start op.token.end nil) right.0) in
+    let bind : Binding k min = λ other. grind only (next, agrees k) in
+    let end : c.end ≡ stop.end = grind only (eq) in
+    (v, k, rw end (binary left.2 (left.4 op scan test) (eligible {p = op} test) x y bind right.1.1),
+        grind only (end, finish a stop c 227 (merge a rhs stop before right.2) eq), boundary {a = a} child bind eq)
+
+pub derive : {limit : ℕ} {a b : Parser} → Run (infix-goal limit a b) → Meaning limit a b
+derive {a = a} {b} (node (done {b = p} pre (op, scan, _, eq)) calls) =
+    let v = prefix pre calls (λ n x y h. derive (calls (infix-goal n x y) h)) in
+    let end : b.end ≡ p.end = grind only (eq, scan) in
+    (v.0, (v.1, rw end v.2), grind only (scan, eq, v.3))

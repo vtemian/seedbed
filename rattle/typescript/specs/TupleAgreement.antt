@@ -1,0 +1,166 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌
+mod TupleAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use last, Take, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.Fields use Output, agree, after, finish, join, merge, before, skip
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, branch, vacant
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from native.List use set, length-set, get_or-set_same, get_or-set-ne, get_or-append, ext_get_or
+use Rattle.seedbed_typescript.specs.TypeResult cap as types
+use Rattle.seedbed_typescript.specs.TupleRules cap as t
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+
+abbrev Checked : Calls → Type 0
+Checked calls = (g : Goal) → Need calls g → Run g
+
+replace-last : (xs : List Node) (old new : Node) →
+    set (xs ++ [ old ]) (length xs) new ≡ xs ++ [ new ]
+replace-last xs old new =
+    let ys = xs ++ [ old ] in
+    let j = length xs in
+    let size = length-set ys j new in
+    ext_get_or new (set ys j new) (xs ++ [ new ]) (grind only (size, with_elements)) λ i lt.
+        let split : (i < j) ⊎ (i ≡ j) = grind only (lt, size, with_elements) in
+        elim split [
+          | inl earlier ↦ grind only (get_or-set-ne ys j i new new (grind only (earlier)),
+                get_or-append xs [ old ] new i earlier, get_or-append xs [ new ] new i earlier)
+          | inr eq ↦ grind only (eq, get_or-set_same ys j new new (grind with_elements), with_elements)
+        ]
+
+pub relabel : (a x b : Parser) (kids : View) → Builds a x 315 kids →
+    t.OptionalRoot a x → t.OptionalItem a x b → Builds a b 191 kids
+relabel a x b kids out change item =
+    let old : Node = record { kind = 315; first = length a.nodes; start = a.token.start; end = x.end } in
+    let new = record old { kind = 191 } in
+    grind only (out, item.0 change, branch 315 a.token.start x.end kids a.nodes,
+        branch 191 a.token.start b.end kids a.nodes, replace-last (encode kids a.nodes) old new, with_elements)
+
+pub data Value : View → Type 0 where
+    ordinary : {v : View} → types.Shape v → Value v
+    optional : {i j : ℕ} {kids : View} → Layout 191 kids → Value (add nil 191 i j kids)
+    rest : {i j : ℕ} {kids : View} → types.Shape kids → Layout 192 kids → Value (add nil 192 i j kids)
+
+pub type : {v : View} → Value v → One ts.TypeNode v
+type (ordinary d) = types.type d
+type (optional _) = row (grind)
+type (rest _ _) = row (grind)
+
+abbrev pub Element : Parser → Parser → Type 0
+Element a b = Grows [] a.nodes → (v : View) × Value v × Output a b v
+
+pub value : {a b : Parser} → (d : t.TupleValue a b (Ok tt)) → Checked (t.TupleValueCalls d) → Element a b
+value {a} {b} (t.rest {p} {x} _ op _ end) next rows =
+    let before : Grows [] p.nodes = grind only (op.1, rows) in
+    let child = types.actual (next (typed true p x (Ok tt)) refl) refl before in
+    (add nil 192 a.token.start b.end child.0, rest child.1 (schema.rest-type child.2),
+        finish a x b 192 (after a p x op child.3) end)
+value {a} {b} (t.element {x} _ entry item) next rows =
+    let sub = next (typed true a x (Ok tt)) refl in
+    let child = types.actual sub refl rows in
+    let cases : t.OptionalRoot a x ⊎ ¬ (t.OptionalRoot a x) = grind in
+    elim cases [
+      | inl change ↦
+          let built = target a x entry (run sub).0 in
+          let out : Builds a x 315 built.0 = grind only (built.2, change.2) in
+          let one = types.nullable child.1 (agree a x child.3 out) in
+          (add nil 191 a.token.start b.end built.0, optional (schema.optional-type one),
+              relabel a x b built.0 out change item)
+      | inr keep ↦ (child.0, ordinary child.1, grind only (item.1 keep, child.3))
+    ]
+
+pub take : (k : ℕ) (P : ℕ → Type 0) → P k → (a b : Parser) → Take k a b →
+    (v : View) × schema.Optional P v × Output a b v
+take k P kind a b d =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl h ↦ (add nil k a.token.start a.token.end nil, inr (row kind), leaf k a b (d.0 h))
+      | inr h ↦ (nil, inl refl, grind only (d.1 h, vacant a.nodes))
+    ]
+
+pub data Member : View → Type 0 where
+    plain : {v : View} → Value v → Member v
+    named : {i j : ℕ} {dots id question v : View} → Value v →
+        Layout 203 (join dots (join id (join question v))) →
+        Member (add nil 203 i j (join dots (join id (join question v))))
+
+member-type : {v : View} → Member v → One ts.TypeNode v
+member-type (plain d) = type d
+member-type (named _ _) = row (grind)
+
+abbrev pub Item : Parser → Parser → Type 0
+Item a b = Grows [] a.nodes → (v : View) × Member v × Output a b v
+
+pub member : {a b : Parser} → (d : t.TupleMember a b (Ok tt)) → Checked (t.TupleMemberCalls d) → Item a b
+member (t.unnamed _ _ d) next rows =
+    let v = value d next rows in (v.0, plain v.1, v.2)
+member {a} {b} (t.named {x} {y} h d end) next rows =
+    let p = h.0 in
+    let q = h.1 in
+    let z = h.2 in
+    let dots = take 26 schema.DotDotDotToken refl a p h.3.2 in
+    let id = add nil 80 p.token.start p.token.end nil in
+    let name = leaf 80 p q h.4.1 in
+    let question = take 58 schema.QuestionToken refl q z h.5 in
+    let lead = before a z x (merge a p z dots.2 (merge p q z name question.2)) h.6.1 in
+    let v = value d next (types.extend a x rows lead) in
+    let children = join dots.0 (join id (join question.0 v.0)) in
+    let out : Output a y children =
+        merge a p y dots.2 (merge p q y name (merge q z y question.2 (after z x y h.6.1 v.2))) in
+    let layout = schema.named-tuple-member {slot-name = id} dots.1 (row refl) question.1 (type v.1) in
+    (add nil 203 a.token.start b.end children,
+        named {dots = dots.0} {id = id} {question = question.0} v.1 layout, finish a y b 203 out end)
+
+pub data Members : View → Type 0 where
+    empty : Members nil
+    snoc : {pre item : View} → Members pre → Member item → Members (join pre item)
+
+many : {xs : View} → Members xs → schema.Many ts.TypeNode xs
+unfolding join
+many empty = schema.empty
+many (snoc pre item) =
+    let v = member-type item in
+    rw v.2.3 (schema.append (many pre) v.2.2)
+
+abbrev ListResult : Parser → Parser → Type 0
+ListResult a p = (v : View) × Members v × Output a p v
+
+append : (a p x : Parser) → Grows [] a.nodes → ListResult a p → Item p x → ListResult a x
+append a p x rows pre one =
+    let v = one (types.extend a p rows pre.2) in
+    (join pre.0 v.0, snoc pre.1 v.1, merge a p x pre.2 v.2)
+
+prefix : {a p : Parser} → (d : t.TuplePrefix a p) → Checked (t.TuplePrefixCalls d) →
+    Grows [] a.nodes → ListResult a p
+prefix {a} {p} (t.tuple-open _ token) _ _ = (nil, empty, skip a p token)
+prefix {a} {p = b} (t.tuple-more {p} {x} pre _ item comma _) next rows =
+    let xs = prefix pre (λ g n. next g (inl n)) rows in
+    let ys = append a p x rows xs (member item (λ g n. next g (inr n))) in
+    (ys.0, ys.1, before a x b ys.2 comma.1)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Grows [] a.nodes → (xs : View) × Members xs × Layout 190 xs × Builds a b 190 xs
+
+close : (m : Mark) (a p b : Parser) → m ≡ mark a → ListResult a p → t.TupleClose m p b (Ok tt) →
+    (xs : View) × Members xs × Layout 190 xs × Builds a b 190 xs
+close m a p b start xs end =
+    (xs.0, xs.1, schema.tuple-type (many xs.1),
+        finish a end.0 b 190 (before a p end.0 xs.2 end.1.1) (grind only (start, end.2)))
+
+pub derive : {m : Mark} {a b : Parser} → (d : t.Tuple m a b (Ok tt)) → Checked (t.TupleCalls d) →
+    m ≡ mark a → Meaning a b
+derive {m} {a} {b} (t.tuple-end {p} pre _ end) next start rows =
+    close m a p b start (prefix pre next rows) end
+derive {m} {a} {b} (t.tuple-final {p} {x} pre _ item _ end) next start rows =
+    let xs = prefix pre (λ g n. next g (inl n)) rows in
+    close m a x b start (append a p x rows xs (member item (λ g n. next g (inr n)))) end

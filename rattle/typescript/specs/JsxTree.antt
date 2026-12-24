@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Layout, JsxChild
+from Rattle.seedbed_typescript.specs.CompilerKinds use TypeNode
+from Rattle.seedbed_typescript.specs.JsxTokens use list-mark
+from Rattle.seedbed_typescript.specs.Roots use Jsx
+use Rattle.seedbed_typescript.specs.JsxNames as names
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    string : {pre : View} {i j : ℕ} → Checked pre → Checked (add pre 11 i j nil)
+    path : {pre kids : View} {k i j : ℕ} → Checked pre → names.Path k kids → Checked (add pre k i j kids)
+    qualified : {pre kids : View} {i j : ℕ} → Checked pre → Layout 296 kids → Checked (add pre 296 i j kids)
+    argument : {pre kids : View} {k i j : ℕ} → Checked pre → TypeNode k → Checked (add pre k i j kids)
+    expression : {pre kids : View} {k i j : ℕ} → Checked pre → (k ≡ 294) ⊎ (k ≡ 295) →
+        Layout k kids → Checked (add pre k i j kids)
+    nested : {pre kids : View} {k i j : ℕ} → Checked pre → Layout k kids → Checked kids →
+        Checked (add pre k i j kids)
+
+pub merge : {l r : View} → Checked l → Checked r → Checked (join l r)
+unfolding join
+merge x empty = x
+merge x (string y) = string (merge x y)
+merge x (path y d) = path (merge x y) d
+merge x (qualified y d) = qualified (merge x y) d
+merge x (argument y d) = argument (merge x y) d
+merge x (expression y k d) = expression (merge x y) k d
+merge x (nested y d sub) = nested (merge x y) d sub
+
+pub tag : {tag : Bool} {a b : Parser} → (d : names.Meaning tag a b) →
+    Checked (add nil d.0 a.token.start b.end d.1)
+tag d = elim d.4 [
+    | inl p ↦ path empty p
+    | inr h ↦ rw h.0 (qualified empty h.1)
+  ]
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b =
+    (k : ℕ) × (kids : View) × Jsx k × Layout k kids × Checked kids × Builds a b k kids
+
+abbrev pub Attributes : Parser → Parser → Type 0
+Attributes a b =
+    (kids : View) × Layout 293 kids × Checked kids ×
+    Output a b (add nil 293 (list-mark a).start b.end kids)
+
+abbrev pub Children : Parser → Parser → Type 0
+Children a b = (v : View) × Many JsxChild v × Checked v × Output a b v

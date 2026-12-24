@@ -1,0 +1,89 @@
+#![dialect(Rust)]
+
+mod mode;
+
+use mode::Mode;
+use seedbed_typescript::{Node, check, tokenize};
+use std::fs;
+use std::hint::black_box;
+use std::io::{self, BufRead};
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+
+struct Source {
+    bytes: Vec<u8>,
+    mode: Mode,
+    nodes: Vec<Node>,
+}
+
+fn time_tokenize(sources: &[Source]) -> Duration {
+    let start = Instant::now();
+    for source in sources {
+        drop(black_box(tokenize(&source.bytes)));
+    }
+    start.elapsed()
+}
+
+fn time_parse(sources: &[Source], checked: bool) -> Result<Duration, ExitCode> {
+    let start = Instant::now();
+    for source in sources {
+        let Ok(nodes) = source.mode.run(&source.bytes, checked) else {
+            return Err(ExitCode::FAILURE);
+        };
+        drop(black_box(nodes));
+    }
+    Ok(start.elapsed())
+}
+
+fn time_check(sources: &[Source]) -> Result<Duration, ExitCode> {
+    let start = Instant::now();
+    for source in sources {
+        if !black_box(check(&source.nodes, source.bytes.len())) {
+            return Err(ExitCode::FAILURE);
+        }
+    }
+    Ok(start.elapsed())
+}
+
+fn run(sources: &[Source]) -> Result<(), ExitCode> {
+    for _ in 0..8 {
+        let tokens = time_tokenize(sources);
+        let tree = time_parse(sources, false)?;
+        let validation = time_check(sources)?;
+        let checked = time_parse(sources, true)?;
+        println!(
+            "rep\t{}\t{}\t{}\t{}",
+            tokens.as_nanos(),
+            tree.as_nanos(),
+            validation.as_nanos(),
+            checked.as_nanos()
+        );
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let mut sources = Vec::new();
+    for line in io::stdin().lock().lines() {
+        let Ok(path) = line else {
+            return ExitCode::FAILURE;
+        };
+        let Ok(bytes) = fs::read(&path) else {
+            return ExitCode::FAILURE;
+        };
+        let mode = Mode::from_path(&path);
+        let count = tokenize(&bytes).len();
+        let Ok(nodes) = mode.run(&bytes, true) else {
+            return ExitCode::FAILURE;
+        };
+        println!("file\t{}\t{}\t{}\t{}", path, bytes.len(), count, nodes.len());
+        sources.push(Source { bytes, mode, nodes });
+    }
+    if sources.is_empty() {
+        return ExitCode::FAILURE;
+    }
+    match run(&sources) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(code) => code,
+    }
+}

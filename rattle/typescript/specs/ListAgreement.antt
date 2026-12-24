@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌≡◌, ◌⊎◌, ◌↔◌
+mod ListAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More, InClause
+from Rattle.seedbed_typescript.specs.TypeMembers cap use EndMembers
+from Rattle.seedbed_typescript.specs.TupleRules cap use TupleEnd
+from Rattle.seedbed_typescript.specs.EnumRules cap use EnumStop
+from Rattle.seedbed_typescript.specs.DocRules cap use DocEnd
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericStart, GenericStop
+from Rattle.seedbed_typescript.specs.HeritageRules cap use HeritageKeyword
+from Rattle.seedbed_typescript.specs.Prediction use BaseEnd
+from Rattle.seedbed_typescript.specs.AtomStart use Inside
+use Rattle.seedbed_typescript.specs.FileRules cap as file
+use Rattle.seedbed_typescript.specs.ClassRules cap as classes
+use Rattle.seedbed_typescript.specs.BindingRules cap as bindings
+use Rattle.seedbed_typescript.specs.ParameterRules cap as params
+use Rattle.seedbed_typescript.specs.SourceRules cap as sources
+use Rattle.seedbed_typescript.specs.VariableRules cap as variables
+use Rattle.seedbed_typescript.specs.JsxTokens as jsx
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+
+pub source : (a p b : Parser) → file.End a p b → ts.StopSourceElements p.token.kind
+source _ _ _ d = d.0
+
+pub block : (p : Parser) → More p ↔ ¬ (ts.StopBlockStatements p.token.kind)
+block p = grind
+
+pub clauses : (p : Parser) → More p ↔ ¬ (ts.StopSwitchClauses p.token.kind)
+clauses p = grind
+
+pub label : (k : ℕ) → ts.StartSwitchClauses k ↔ ((k ≡ 84) ⊎ (k ≡ 90))
+label k = grind
+
+pub statements : (p : Parser) → InClause p ↔ ¬ (ts.StopSwitchClauseStatements p.token.kind)
+statements p = grind
+
+pub members : (p : Parser) → EndMembers p ↔ ts.StopTypeMembers p.token.kind
+members p = grind
+
+pub class : (p : Parser) → classes.More p ↔ ¬ (ts.StopClassMembers p.token.kind)
+class p = grind
+
+pub enumeration : (p : Parser) → EnumStop p ↔ ts.StopEnumMembers p.token.kind
+enumeration p = grind
+
+pub bases : (k : ℕ) → BaseEnd k ↔ ts.StopHeritageClauseElement k
+bases k = grind
+
+pub variables-end : (p : Parser) → ¬ (variables.Start p) →
+    (variables.End p ↔ ts.StopVariableDeclarations p.token.kind p.line)
+variables-end p missing = grind only (missing)
+
+pub object-pattern : (a p : Parser) → bindings.arrayMode a ≡ false →
+    (bindings.More a p ↔ ¬ (ts.StopObjectBindingElements p.token.kind))
+object-pattern a p mode = grind only (mode)
+
+pub array-pattern : (a p : Parser) → bindings.arrayMode a ≡ true →
+    (bindings.More a p ↔ ¬ (ts.StopArrayBindingElements p.token.kind))
+array-pattern a p mode = grind only (mode)
+
+pub arguments : (p : Parser) → Inside 22 p ↔ ¬ (ts.StopArgumentExpressions p.token.kind)
+arguments p = grind
+
+pub properties : (p : Parser) → Inside 20 p ↔ ¬ (ts.StopObjectLiteralMembers p.token.kind)
+properties p = grind
+
+pub attributes : (p : Parser) → jsx.Stop p ↔ ts.StopJsxAttributes p.token.kind
+attributes p = grind
+
+pub array : (p : Parser) → Inside 24 p ↔ ¬ (ts.StopArrayLiteralMembers p.token.kind)
+array p = grind
+
+pub parameters : (k : ℕ) → params.Stop k ↔ ts.StopParameters k
+parameters k = grind
+
+pub documentation : (p : Parser) → DocEnd p ↔ ts.StopJSDocParameters p.token.kind
+documentation p = grind
+
+pub generics : (p : Parser) → ¬ (GenericStart p) →
+    (((p.token.kind ≡ 32) ⊎ GenericStop p.token.kind) ↔ ts.StopTypeParameters p.token.kind)
+generics p missing = grind only (missing)
+
+pub after-type : (k : ℕ) → ¬ (k ≡ 28) ↔ ts.StopTypeArguments k
+after-type k = grind
+
+pub tuple : (p : Parser) → TupleEnd p ↔ ts.StopTupleElementTypes p.token.kind
+tuple p = grind
+
+pub heritage : (p : Parser) → ts.StopHeritageClauses p.token.kind → ¬ (HeritageKeyword p)
+heritage p end = grind only (end)
+
+pub specifiers : (p : Parser) → sources.Item p ↔ ¬ (ts.StopImportOrExportSpecifiers p.token.kind)
+specifiers p = grind
+
+pub options : (p : Parser) → sources.Item p ↔ ¬ (ts.StopImportAttributes p.token.kind)
+options p = grind

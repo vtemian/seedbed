@@ -1,0 +1,153 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, true, false, List, [], ◌∷◌, ◌++◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌, cond, eqb, ◌&&◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Scan
+from Rattle.seedbed_typescript.specs.Numbers use Radices, Legacy, Scan as Number
+from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space, End
+from Rattle.seedbed_typescript.specs.Identifier use Decoded, Name
+from Rattle.seedbed_typescript.specs.Tokens use line, SingleLine, Significant, Marker
+
+abbrev suffix : ℕ → ℕ → ℕ → ℕ × ℕ
+suffix y plain equal = cond (eqb y 61) (equal, 2) (plain, 1)
+
+abbrev double : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+double b y z plain equal twice both =
+    cond (eqb y b) (cond (eqb z 61) (both, 3) (twice, 2)) (suffix y plain equal)
+
+abbrev pub symbol : ℕ → ℕ → ℕ → ℕ × ℕ
+symbol b y z =
+    cond (eqb b 33) (cond (eqb y 61) (cond (eqb z 61) (38, 3) (36, 2)) (54, 1))
+    (cond (eqb b 35) (63, 1)
+    (cond (eqb b 37) (suffix y 45 70)
+    (cond (eqb b 38) (double 38 y z 51 74 56 77)
+    (cond (eqb b 40) (21, 1)
+    (cond (eqb b 41) (22, 1)
+    (cond (eqb b 42) (double 42 y z 42 67 43 68)
+    (cond (eqb b 43) (cond (eqb y 43) (46, 2) (suffix y 40 65))
+    (cond (eqb b 44) (28, 1)
+    (cond (eqb b 45) (cond (eqb y 45) (47, 2) (suffix y 41 66))
+    (cond (eqb b 46) (cond (eqb y 46 && eqb z 46) (26, 3) (25, 1))
+    (cond (eqb b 47) (suffix y 44 69)
+    (cond (eqb b 58) (59, 1)
+    (cond (eqb b 59) (27, 1)
+    (cond (eqb b 60) (double 60 y z 30 33 48 71)
+    (cond (eqb b 61) (cond (eqb y 62) (39, 2) (double 61 y z 64 35 35 37))
+    (cond (eqb b 62) (32, 1)
+    (cond (eqb b 63)
+        (cond (eqb y 46 && cond (digit z) false true) (29, 2)
+          (cond (eqb y 63) (cond (eqb z 61) (78, 3) (61, 2)) (58, 1)))
+    (cond (eqb b 64) (60, 1)
+    (cond (eqb b 91) (23, 1)
+    (cond (eqb b 93) (24, 1)
+    (cond (eqb b 94) (suffix y 53 79)
+    (cond (eqb b 96) (62, 1)
+    (cond (eqb b 123) (19, 1)
+    (cond (eqb b 124) (double 124 y z 52 75 57 76)
+    (cond (eqb b 125) (20, 1)
+    (cond (eqb b 126) (55, 1) (0, 1)))))))))))))))))))))))))))
+
+abbrev pub Body : List ℕ → ℕ → ℕ → ℕ → Type 0
+Body s i k stop =
+    i + 2 ≤ stop × stop ≤ length s ×
+    ((j : ℕ) → i + 2 ≤ j → j < stop →
+        (k ≡ 3 → ¬ (get_or s j 0 ≡ 42 × get_or s (j + 1) 0 ≡ 47)) ×
+        (¬ (k ≡ 3) → line s j ≡ 0))
+
+abbrev pub Comment : List ℕ → ℕ → ℕ → Token → Type 0
+Comment s i k t =
+    t.kind ≡ k ×
+    (¬ (k ≡ 3) → Body s i k t.end × (t.end < length s → 0 < line s t.end) ×
+        t.code ≡ 0 × t.offset ≡ 0) ×
+    (k ≡ 3 →
+      (t.code ≡ 1010 × Body s i k t.end × t.end ≡ length s × t.offset ≡ t.end) ⊎
+      (t.code ≡ 0 × t.offset ≡ 0 × Body s i k (t.end - 2) ×
+        get_or s (t.end - 2) 0 ≡ 42 × get_or s (t.end - 1) 0 ≡ 47))
+
+abbrev pub Symbol : List ℕ → ℕ → Token → Type 0
+Symbol s i t =
+    let pair = symbol (get_or s i 0) (get_or s (i + 1) 0) (get_or s (i + 2) 0) in
+    t.kind ≡ pair.0 × t.end ≡ i + pair.1 ×
+    t.code ≡ cond (eqb pair.0 0) 1127 0 × t.offset ≡ cond (eqb pair.0 0) i 0
+
+abbrev pub Wide : ℕ → Type 0
+Wide c = (c ≡ 133) ⊎ (c ≡ 160) ⊎ (c ≡ 5760) ⊎ (8192 ≤ c × c ≤ 8203) ⊎
+    (c ≡ 8239) ⊎ (c ≡ 8287) ⊎ (c ≡ 12288) ⊎ (c ≡ 65279)
+
+pub data Spaces (s : List ℕ) (start : ℕ) : ℕ → Type 0 where
+    narrow : {i : ℕ} → End space s start i → Spaces s start i
+    wide : {i c w j : ℕ} → Spaces s start i → i < length s → Decoded s i c w → Wide c →
+        ¬ (i ≡ start × c ≡ 133) → End space s (i + w) j → Spaces s start j
+
+pub data Space (s : List ℕ) (start : ℕ) : ℕ → Type 0 where
+    next-line : {w : ℕ} → start < length s → Decoded s start 133 w → Space s start (start + w)
+    ascii-end : {i : ℕ} → Spaces s start i → (i < length s → get_or s i 0 < 128) → Space s start i
+    unicode-end : {i c w : ℕ} → Spaces s start i → i < length s → 128 ≤ get_or s i 0 →
+        Decoded s i c w → ¬ (Wide c) → Space s start i
+
+abbrev pub ConflictStop : List ℕ → ℕ → ℕ → Type 0
+ConflictStop s start i =
+    let c = get_or s start 0 in
+    let b = get_or s i 0 in
+    let angle = (c ≡ 60) ⊎ (c ≡ 62) in
+    (angle × 0 < line s i) ⊎
+    (¬ angle × ¬ (b ≡ c) × ((b ≡ 61) ⊎ (b ≡ 62)) × Marker s i)
+
+abbrev pub ConflictPrefix : List ℕ → ℕ → ℕ → Type 0
+ConflictPrefix s start stop =
+    start < stop × stop ≤ length s ×
+    ((j : ℕ) → start < j → j < stop → ¬ (ConflictStop s start j))
+
+abbrev pub Conflict : List ℕ → ℕ → ℕ → Type 0
+Conflict s start stop = ConflictPrefix s start stop × (stop < length s → ConflictStop s start stop)
+
+abbrev pub NonText : List ℕ → ℕ → Type 0
+NonText s i = get_or s i 0 ≡ 239 × get_or s (i + 1) 0 ≡ 191 × get_or s (i + 2) 0 ≡ 189
+
+abbrev pub Raw : List ℕ → ℕ → Token → Type 0
+Raw s i t =
+    let b = get_or s i 0 in
+    let y = get_or s (i + 1) 0 in
+    let numeric = (digit b ≡ true) ⊎ (b ≡ 46 × digit y ≡ true) in
+    let quote = (b ≡ 39) ⊎ (b ≡ 34) ⊎ (b ≡ 96) in
+    let slash = b ≡ 47 × ((y ≡ 47) ⊎ (y ≡ 42)) in
+    let ident = (start_char b ≡ true) ⊎ (b ≡ 92) ⊎ (b ≡ 35) ⊎ (128 ≤ b) in
+    t.start ≡ i ×
+    (length s ≤ i → t.kind ≡ 1 × t.end ≡ i × t.code ≡ 0 × t.offset ≡ 0) ×
+    (i < length s →
+      i < t.end × t.end ≤ length s × ¬ (t.kind ≡ 1) ×
+      (0 < line s i → t.kind ≡ 4 × t.end ≡ i + line s i × t.code ≡ 0 × t.offset ≡ 0) ×
+      (space b ≡ true → t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0 × Space s i t.end) ×
+      (128 ≤ b → line s i ≡ 0 → Space s i (cond (eqb t.kind 5) t.end i)) ×
+      (b ≡ 47 → y ≡ 47 → Comment s i 2 t) ×
+      (b ≡ 47 → y ≡ 42 → Comment s i 3 t) ×
+      (b ≡ 35 → y ≡ 33 → i ≡ 0 → Comment s i 6 t) ×
+      (b ≡ 35 → y ≡ 33 → 0 < i → t.kind ≡ 0 × t.code ≡ 18026 × t.offset ≡ i × t.end ≡ i + 1) ×
+      (numeric → Radices s i t × Legacy s i t × Number s i t × ((t.kind ≡ 9) ⊎ (t.kind ≡ 10))) ×
+      (quote → Scan s i false t × ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18))) ×
+      (ident → ¬ (b ≡ 35 × y ≡ 33) → line s i ≡ 0 →
+          ((t.kind ≡ 0) ⊎ (t.kind ≡ 8) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎
+              (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0)) ×
+          (¬ (t.kind ≡ 5) →
+              (NonText s i → t.kind ≡ 8 × t.end ≡ length s × t.code ≡ 1490 × t.offset ≡ 0) ×
+              (¬ (NonText s i) → Name s i t))) ×
+      (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i × Conflict s i t.end) ×
+      (¬ numeric → ¬ quote → ¬ slash → ¬ ident → line s i ≡ 0 → space b ≡ false →
+          ¬ (Marker s i) → Symbol s i t))
+
+pub data Trail (s : List ℕ) : List Token → ℕ → Type 0 where
+    begin : Trail s [] 0
+    next : {ts : List Token} {i : ℕ} {t : Token} →
+        Trail s ts i → Raw s i t → i < length s → Trail s (ts ++ [ t ]) t.end
+
+pub data Leading (s : List ℕ) (start : ℕ) : ℕ → Bool → Type 0 where
+    empty : Leading s start start false
+    skip : {i : ℕ} {old new : Bool} {t : Token} →
+        Leading s start i old → Raw s i t → 2 ≤ t.kind → t.kind ≤ 8 → t.code ≡ 0 →
+        ((new ≡ true) ↔ ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s i t.end)))) →
+        Leading s start t.end new
+
+pub data Look (s : List ℕ) (start : ℕ) (t : Token) (newline : Bool) : Type 0 where
+    found : {i : ℕ} → Leading s start i newline → Raw s i t → Significant (length s) start t →
+        Look s start t newline

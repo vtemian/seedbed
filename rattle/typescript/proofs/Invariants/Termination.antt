@@ -1,0 +1,477 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Termination ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use Bool, false, ◌≡◌
+from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌
+from RattleOwnership.References use MutValue
+from native.List use length
+from RattleGenerated.Prelude use Ok
+use Rattle.seedbed_typescript.specs.Expressions as expr
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Unions as joins
+use Rattle.seedbed_typescript.specs.Signatures as sigs
+from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+use Rattle.seedbed_typescript.crate.given as given
+
+abbrev pub parser-context-template_value-size : MutValue Parser → ℕ
+parser-context-template_value-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-context-parse_template-size : MutValue Parser → Bool → ℕ
+parser-context-parse_template-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-context-parse_template {𝓁} : given.parser-context-parse_template-given {𝓁, _}
+parser-context-parse_template = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.SpanPrefix now.args.tagged now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-context-jsx_expression-size : MutValue Parser → Bool → Bool → ℕ
+parser-context-jsx_expression-size p _ _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-context-attributes-size : MutValue Parser → ℕ
+parser-context-attributes-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-context-attributes {𝓁} : given.parser-context-attributes-given {𝓁, _}
+parser-context-attributes = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.JsxPrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-context-children-size : MutValue Parser → ℕ → Bool → ℕ
+parser-context-children-size p _ _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-context-children {𝓁} : given.parser-context-children-given {𝓁, _}
+parser-context-children = record {
+  loop-start = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Forest now.args.p.old now.p.old;
+  loop-start-measure = λ now. 18446744073709551616 - now.p.end;
+}
+
+abbrev pub parser-context-parse_jsx-size : MutValue Parser → ℕ
+parser-context-parse_jsx-size p = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-declaration-parse_declaration-size : MutValue Parser → ℕ
+parser-declaration-parse_declaration-size p = (256 - p.old.depth) * 14 + 13
+
+abbrev pub parser-declaration-type_declaration-size : MutValue Parser → Mark → ℕ
+parser-declaration-type_declaration-size p _ = (256 - p.old.depth) * 14 + 12
+
+abbrev pub parser-declaration-enumeration-size : MutValue Parser → Mark → ℕ
+parser-declaration-enumeration-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-declaration-enumeration {𝓁} : given.parser-declaration-enumeration-given {𝓁, _}
+parser-declaration-enumeration = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.EnumPrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-module-size : MutValue Parser → Mark → ℕ → ℕ
+parser-declaration-module-size p _ _ = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-declaration-module {𝓁} : given.parser-declaration-module-given {𝓁, _}
+parser-declaration-module = record {
+  loop-p = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × links.ModulePrefix now.args.kind now.args.p.old now.body now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-decorator-size : MutValue Parser → ℕ
+parser-declaration-decorator-size p = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-declaration-scan_modifiers-size : MutValue Parser → Bool → ℕ
+parser-declaration-scan_modifiers-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-declaration-scan_modifiers {𝓁} : given.parser-declaration-scan_modifiers-given {𝓁, _}
+parser-declaration-scan_modifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-parse_modifiers-size : MutValue Parser → Bool → ℕ
+parser-declaration-parse_modifiers-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-declaration-parse_property_name-size : MutValue Parser → ℕ
+parser-declaration-parse_property_name-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-declaration-initializer-size : MutValue Parser → ℕ
+parser-declaration-initializer-size p = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-declaration-parse_binding-size : MutValue Parser → ℕ
+parser-declaration-parse_binding-size p = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-declaration-parse_binding {𝓁} : given.parser-declaration-parse_binding-given {𝓁, _}
+parser-declaration-parse_binding = record {
+  loop-p = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × links.Binding sigs.items now.args.p.old now.p.old (Ok tt);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-binding_element-size : MutValue Parser → Bool → ℕ
+parser-declaration-binding_element-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-declaration-parse_parameter-size : MutValue Parser → Bool → ℕ
+parser-declaration-parse_parameter-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-declaration-parse_parameters-size : MutValue Parser → Bool → Bool → ℕ
+parser-declaration-parse_parameters-size p _ _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-declaration-parse_parameters {𝓁} : given.parser-declaration-parse_parameters-given {𝓁, _}
+parser-declaration-parse_parameters = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ParameterPrefix now.args.bracket now.args.conditional now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-parse_function-size : MutValue Parser → Mark → Bool → Bool → Bool → Bool → ℕ
+parser-declaration-parse_function-size p _ _ _ _ _ = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-declaration-parse_method-size : MutValue Parser → Mark → ℕ → Bool → Bool → Bool → Bool → ℕ
+parser-declaration-parse_method-size p _ _ _ _ _ _ = (256 - p.old.depth) * 14 + 5
+
+abbrev pub parser-declaration-heritage-size : MutValue Parser → ℕ
+parser-declaration-heritage-size p = (256 - p.old.depth) * 14 + 11
+
+abbrev pub parser-declaration-heritage {𝓁} : given.parser-declaration-heritage-given {𝓁, _}
+parser-declaration-heritage = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Heritage atoms.clauses now.args.p.old now.p.old (Ok tt);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+  loop-separated = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Heritage (atoms.bases now.mark now.separated) now.args.p.old now.p.old (Ok tt);
+  loop-separated-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-parse_class-size : MutValue Parser → Mark → Bool → Bool → ℕ
+parser-declaration-parse_class-size p _ _ _ = (256 - p.old.depth) * 14 + 12
+
+abbrev pub parser-declaration-parse_class {𝓁} : given.parser-declaration-parse_class-given {𝓁, _}
+parser-declaration-parse_class = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ClassPrefix now.args.exported now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-declaration-parse_field-size : MutValue Parser → Mark → ℕ → ℕ → Bool → ℕ
+parser-declaration-parse_field-size p _ _ _ _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-declaration-class_member-size : MutValue Parser → ℕ
+parser-declaration-class_member-size p = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-expression-parse_sequence-size : MutValue Parser → ℕ
+parser-expression-parse_sequence-size p = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-expression-parse_sequence {𝓁} : given.parser-expression-parse_sequence-given {𝓁, _}
+parser-expression-parse_sequence = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Expression now.args.p.old now.p.old × links.Run (links.seq false now.args.p.old now.p.old (Ok tt));
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-expression-parse_expr-size : MutValue Parser → Bool → ℕ
+parser-expression-parse_expr-size p _ = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-expression-try_arrow-size : MutValue Parser → Bool → ℕ
+parser-expression-try_arrow-size p _ = (256 - p.old.depth) * 14 + 7
+
+abbrev pub parser-expression-arrow_start-size : MutValue Parser → ℕ
+parser-expression-arrow_start-size p = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-expression-arrow_signature-size : MutValue Parser → Bool → ℕ
+parser-expression-arrow_signature-size p _ = (256 - p.old.depth) * 14 + 5
+
+abbrev pub parser-expression-parse_arrow-size : MutValue Parser → Mark → Bool → Bool → ℕ
+parser-expression-parse_arrow-size p _ _ _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-expression-parse_binary-size : MutValue Parser → ℕ → ℕ
+parser-expression-parse_binary-size p _ = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-expression-parse_binary {𝓁} : given.parser-expression-parse_binary-given {𝓁, _}
+parser-expression-parse_binary = record {
+  loop-op = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × expr.Builds expr.Binary now.args.p.old now.p.old × links.InfixPrefix now.min now.args.p.old now.p.old;
+  loop-op-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-expression-constraint_value-size : MutValue Parser → ℕ
+parser-expression-constraint_value-size p = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-expression-parse_unary-size : MutValue Parser → Bool → ℕ
+parser-expression-parse_unary-size p _ = (256 - p.old.depth) * 14 + 11
+
+abbrev pub parser-expression-parse_left-size : MutValue Parser → Bool → ℕ
+parser-expression-parse_left-size p _ = (256 - p.old.depth) * 14 + 10
+
+abbrev pub parser-expression-parse_heritage-size : MutValue Parser → ℕ
+parser-expression-parse_heritage-size p = (256 - p.old.depth) * 14 + 10
+
+abbrev pub parser-expression-type_args-size : MutValue Parser → Bool → ℕ
+parser-expression-type_args-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-expression-parse_tail-size : MutValue Parser → Mark → Bool → Bool → Bool → Bool → ℕ
+parser-expression-parse_tail-size p _ _ _ _ _ = (256 - p.old.depth) * 14 + 8
+
+abbrev pub parser-expression-parse_chain-size : MutValue Parser → Bool → Bool → Bool → ℕ
+parser-expression-parse_chain-size p _ _ _ = (256 - p.old.depth) * 14 + 9
+
+abbrev pub parser-expression-parse_chain {𝓁} : given.parser-expression-parse_chain-given {𝓁, _}
+parser-expression-parse_chain = record {
+  loop-constructor = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Left now.args.p.old now.p.old × links.ChainPrefix now.constructor now.heritage now.decorated now.args.p.old now.p.old;
+  loop-constructor-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-expression-grouped-size : MutValue Parser → ℕ → ℕ
+parser-expression-grouped-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-expression-items-size : MutValue Parser → ℕ → ℕ
+parser-expression-items-size p _ = (256 - p.old.depth) * 14 + 7
+
+abbrev pub parser-expression-items {𝓁} : given.parser-expression-items-given {𝓁, _}
+parser-expression-items = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ListPrefix now.close now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-expression-parse_property-size : MutValue Parser → Mark → ℕ
+parser-expression-parse_property-size p _ = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-expression-decorated_expression-size : MutValue Parser → ℕ
+parser-expression-decorated_expression-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-expression-parse_primary-size : MutValue Parser → Bool → Bool → ℕ
+parser-expression-parse_primary-size p _ _ = (256 - p.old.depth) * 14 + 8
+
+abbrev pub parser-statement-parse_statement-size : MutValue Parser → Bool → ℕ
+parser-statement-parse_statement-size p _ = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-statement-expression_statement-size : MutValue Parser → ℕ
+parser-statement-expression_statement-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-statement-parse_block-size : MutValue Parser → ℕ
+parser-statement-parse_block-size p = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-statement-parse_block {𝓁} : given.parser-statement-parse_block-given {𝓁, _}
+parser-statement-parse_block = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Run (links.prefix now.args.p.old now.p.old);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_variables-size : MutValue Parser → Bool → ℕ
+parser-statement-parse_variables-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-statement-parse_variables {𝓁} : given.parser-statement-parse_variables-given {𝓁, _}
+parser-statement-parse_variables = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.VariablePrefix now.args.in_for now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_variable-size : MutValue Parser → Bool → ℕ
+parser-statement-parse_variable-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-statement-condition-size : MutValue Parser → ℕ
+parser-statement-condition-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-statement-parse_control-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_control-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-statement-required_statement-size : MutValue Parser → ℕ
+parser-statement-required_statement-size p = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-statement-parse_for-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_for-size p _ = (256 - p.old.depth) * 14 + 5
+
+abbrev pub parser-statement-parse_switch-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_switch-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-statement-parse_switch {𝓁} : given.parser-statement-parse_switch-given {𝓁, _}
+parser-statement-parse_switch = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Run (links.cases now.block now.args.p.old now.p.old);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+  loop-p-2 = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Run (links.clause now.block now.clause now.kind now.args.p.old now.p.old);
+  loop-p-2-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_try-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_try-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-statement-parse_jump-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_jump-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-statement-parse_module_specifier-size : MutValue Parser → ℕ
+parser-statement-parse_module_specifier-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-statement-parse_module_source-size : MutValue Parser → ℕ
+parser-statement-parse_module_source-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-statement-parse_attribute_list-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_attribute_list-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-statement-parse_attribute_list {𝓁} : given.parser-statement-parse_attribute_list-given {𝓁, _}
+parser-statement-parse_attribute_list = record {
+  loop-more = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.AttributePrefix now.args.p.old now.more now.p.old;
+  loop-more-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_alias-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_alias-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-statement-parse_import-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_import-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-statement-parse_export-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_export-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-types-parse_annotation-size : MutValue Parser → Bool → ℕ
+parser-types-parse_annotation-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_return_annotation-size : MutValue Parser → ℕ
+parser-types-parse_return_annotation-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-types-parse_return_type-size : MutValue Parser → ℕ
+parser-types-parse_return_type-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_assertion-size : MutValue Parser → Mark → ℕ
+parser-types-parse_assertion-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-expression_constraint-size : MutValue Parser → Bool → ℕ
+parser-types-expression_constraint-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-type_parameter_tail-size : MutValue Parser → Bool → ℕ
+parser-types-type_parameter_tail-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-types-parse_type_parameters-size : MutValue Parser → Bool → ℕ
+parser-types-parse_type_parameters-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-types-parse_type_parameters {𝓁} : given.parser-types-parse_type_parameters-given {𝓁, _}
+parser-types-parse_type_parameters = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.GenericListPrefix now.args.conditional now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_type_arguments-size : MutValue Parser → ℕ
+parser-types-parse_type_arguments-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_type_arguments {𝓁} : given.parser-types-parse_type_arguments-given {𝓁, _}
+parser-types-parse_type_arguments = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.TypeItems now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-function_type-size : MutValue Parser → ℕ
+parser-types-function_type-size p = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-types-alias_type-size : MutValue Parser → ℕ
+parser-types-alias_type-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_type-size : MutValue Parser → Bool → ℕ
+parser-types-parse_type-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-types-type_expression-size : MutValue Parser → Bool → ℕ
+parser-types-type_expression-size p _ = (256 - p.old.depth) * 14 + 0
+
+abbrev pub parser-types-parse_union-size : MutValue Parser → Bool → ℕ
+parser-types-parse_union-size p _ = (256 - p.old.depth) * 14 + 13
+
+abbrev pub parser-types-parse_union {𝓁} : given.parser-types-parse_union-given {𝓁, _}
+parser-types-parse_union = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old) × joins.Prefix 52 (joins.Intersection links.BaseType now.args.conditional) now.args.p.old now.union now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_intersection-size : MutValue Parser → Bool → Bool → ℕ
+parser-types-parse_intersection-size p _ _ = (256 - p.old.depth) * 14 + 12
+
+abbrev pub parser-types-parse_intersection {𝓁} : given.parser-types-parse_intersection-given {𝓁, _}
+parser-types-parse_intersection = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × (now.intersection ≡ false → mark now.p.old ≡ mark now.args.p.old) × joins.Prefix 51 (joins.Constituent links.BaseType now.args.conditional now.args.union) now.args.p.old now.intersection now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_constituent-size : MutValue Parser → Bool → Bool → Bool → ℕ
+parser-types-parse_constituent-size p _ _ _ = (256 - p.old.depth) * 14 + 11
+
+abbrev pub parser-types-parse_index_type-size : MutValue Parser → Mark → ℕ
+parser-types-parse_index_type-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-infer_bound-size : MutValue Parser → Bool → ℕ
+parser-types-infer_bound-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-types-parse_infer-size : MutValue Parser → Bool → ℕ
+parser-types-parse_infer-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_operand-size : MutValue Parser → Bool → ℕ
+parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 10
+
+abbrev pub parser-types-parse_operand {𝓁} : given.parser-types-parse_operand-given {𝓁, _}
+parser-types-parse_operand = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_base-size : MutValue Parser → Mark → ℕ
+parser-types-parse_base-size p _ = (256 - p.old.depth) * 14 + 9
+
+abbrev pub parser-types-parse_doc_value-size : MutValue Parser → ℕ
+parser-types-parse_doc_value-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-types-parse_doc_parameter-size : MutValue Parser → ℕ
+parser-types-parse_doc_parameter-size p = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-types-parse_jsdoc_function-size : MutValue Parser → Mark → ℕ
+parser-types-parse_jsdoc_function-size p _ = (256 - p.old.depth) * 14 + 5
+
+abbrev pub parser-types-parse_jsdoc_function {𝓁} : given.parser-types-parse_jsdoc_function-given {𝓁, _}
+parser-types-parse_jsdoc_function = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.DocPrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_reference-size : MutValue Parser → Mark → ℕ
+parser-types-parse_reference-size p _ = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-types-parse_attributes-size : MutValue Parser → ℕ
+parser-types-parse_attributes-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_template_type-size : MutValue Parser → Mark → ℕ
+parser-types-parse_template_type-size p _ = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_template_type {𝓁} : given.parser-types-parse_template_type-given {𝓁, _}
+parser-types-parse_template_type = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.TypeSpanPrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_tuple-size : MutValue Parser → Mark → ℕ
+parser-types-parse_tuple-size p _ = (256 - p.old.depth) * 14 + 4
+
+abbrev pub parser-types-parse_tuple {𝓁} : given.parser-types-parse_tuple-given {𝓁, _}
+parser-types-parse_tuple = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.TuplePrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_tuple_member-size : MutValue Parser → ℕ
+parser-types-parse_tuple_member-size p = (256 - p.old.depth) * 14 + 3
+
+abbrev pub parser-types-parse_tuple_type-size : MutValue Parser → ℕ
+parser-types-parse_tuple_type-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-mapped_parameter-size : MutValue Parser → ℕ
+parser-types-mapped_parameter-size p = (256 - p.old.depth) * 14 + 2
+
+abbrev pub parser-types-parse_mapped-size : MutValue Parser → Mark → ℕ
+parser-types-parse_mapped-size p _ = (256 - p.old.depth) * 14 + 8
+
+abbrev pub parser-types-parse_type_body-size : MutValue Parser → ℕ
+parser-types-parse_type_body-size p = (256 - p.old.depth) * 14 + 8
+
+abbrev pub parser-types-parse_members-size : MutValue Parser → ℕ
+parser-types-parse_members-size p = (256 - p.old.depth) * 14 + 7
+
+abbrev pub parser-types-parse_members {𝓁} : given.parser-types-parse_members-given {𝓁, _}
+parser-types-parse_members = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.MemberPrefix now.args.p.old now.p.old;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-parse_index_signature-size : MutValue Parser → Mark → ℕ
+parser-types-parse_index_signature-size p _ = (256 - p.old.depth) * 14 + 5
+
+abbrev pub parser-types-parse_member-size : MutValue Parser → ℕ
+parser-types-parse_member-size p = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-types-parse_signature-size : MutValue Parser → Mark → ℕ → ℕ
+parser-types-parse_signature-size p _ _ = (256 - p.old.depth) * 14 + 5

@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌⊎◌
+
+abbrev pub EmptyStatement : ℕ → Type 0
+EmptyStatement k = (k ≡ 27)
+
+abbrev pub Block : ℕ → Type 0
+Block k = (k ≡ 19)
+
+abbrev pub VariableStatement : ℕ → Type 0
+VariableStatement k = (k ≡ 115)
+
+abbrev pub LetDeclaration : ℕ → Type 0
+LetDeclaration k = (k ≡ 121)
+
+abbrev pub AwaitUsingDeclaration : ℕ → Type 0
+AwaitUsingDeclaration k = (k ≡ 135)
+
+abbrev pub UsingDeclaration : ℕ → Type 0
+UsingDeclaration k = (k ≡ 160)
+
+abbrev pub FunctionDeclaration : ℕ → Type 0
+FunctionDeclaration k = (k ≡ 100)
+
+abbrev pub ClassDeclaration : ℕ → Type 0
+ClassDeclaration k = (k ≡ 86)
+
+abbrev pub IfStatement : ℕ → Type 0
+IfStatement k = (k ≡ 101)
+
+abbrev pub DoStatement : ℕ → Type 0
+DoStatement k = (k ≡ 92)
+
+abbrev pub WhileStatement : ℕ → Type 0
+WhileStatement k = (k ≡ 117)
+
+abbrev pub ForOrForInOrForOfStatement : ℕ → Type 0
+ForOrForInOrForOfStatement k = (k ≡ 99)
+
+abbrev pub BreakOrContinueStatement : ℕ → Type 0
+BreakOrContinueStatement k = (k ≡ 88) ⊎ (k ≡ 83)
+
+abbrev pub ReturnStatement : ℕ → Type 0
+ReturnStatement k = (k ≡ 107)
+
+abbrev pub WithStatement : ℕ → Type 0
+WithStatement k = (k ≡ 118)
+
+abbrev pub SwitchStatement : ℕ → Type 0
+SwitchStatement k = (k ≡ 109)
+
+abbrev pub ThrowStatement : ℕ → Type 0
+ThrowStatement k = (k ≡ 111)
+
+abbrev pub TryStatement : ℕ → Type 0
+TryStatement k = (k ≡ 113)
+
+abbrev pub Recovery : ℕ → Type 0
+Recovery k = (k ≡ 85) ⊎ (k ≡ 98)
+
+abbrev pub DebuggerStatement : ℕ → Type 0
+DebuggerStatement k = (k ≡ 89)
+
+abbrev pub Declaration : ℕ → Type 0
+Declaration k = (k ≡ 60)
+
+abbrev pub StartOfDeclaration : ℕ → Type 0
+StartOfDeclaration k = (k ≡ 134) ⊎ (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 138) ⊎ (k ≡ 87) ⊎ (k ≡ 94) ⊎ (k ≡ 95) ⊎ (k ≡ 102) ⊎ (k ≡ 123) ⊎ (k ≡ 124) ⊎ (k ≡ 125) ⊎ (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 126) ⊎ (k ≡ 148) ⊎ (k ≡ 162)
+
+abbrev pub Control : ℕ → Type 0
+Control k = IfStatement k ⊎ DoStatement k ⊎ WhileStatement k ⊎ WithStatement k
+
+abbrev pub Jump : ℕ → Type 0
+Jump k = BreakOrContinueStatement k ⊎ ReturnStatement k ⊎ ThrowStatement k ⊎ DebuggerStatement k
+
+abbrev pub Fixed : ℕ → Type 0
+Fixed k = Block k ⊎ EmptyStatement k ⊎ Control k ⊎ ForOrForInOrForOfStatement k ⊎
+    SwitchStatement k ⊎ TryStatement k ⊎ Jump k
+
+abbrev pub Immediate : ℕ → Type 0
+Immediate k = FunctionDeclaration k ⊎ ClassDeclaration k ⊎ Declaration k
+
+abbrev pub Binding : ℕ → Type 0
+Binding k = LetDeclaration k ⊎ UsingDeclaration k ⊎ AwaitUsingDeclaration k
+
+abbrev pub Fallback : ℕ → Type 0
+Fallback k = ¬ (Fixed k ⊎ Recovery k ⊎ VariableStatement k ⊎ Immediate k ⊎ Binding k ⊎ StartOfDeclaration k)

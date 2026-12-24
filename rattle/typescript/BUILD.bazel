@@ -1,0 +1,29 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "seedbed_typescript",
+    const_eval = True,
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":seedbed_typescript",
+)
+
+[
+    rattle_binary(
+        name = example,
+        root = "examples/%s.rt" % example,
+        srcs = ["examples/%s.rt" % example] + ([] if example == "tokens" else ["examples/mode.rt"]),
+        o3 = True,
+        fallback = False,
+        specs = [],
+        proofs = [],
+        deps = [
+            ":seedbed_typescript",
+            "@rattle//library/std",
+        ],
+    )
+    for example in ["tokens", "tree", "bench"]
+]

@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ExportProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Semicolon, close
+from Rattle.seedbed_typescript.specs.ModuleBindings use awaiting, ExportBindings, EntityHead
+from Rattle.seedbed_typescript.specs.ModuleRules cap use Export
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ExportCalls, operand
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, stop, next, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ModuleRules cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.ExportBindingProof as bindings
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.SourceProof cap as source
+
+abbrev Finish : Mark → Parser → ℕ → Clause
+Finish m a k _ x b r = (y : Parser) × Semicolon x y r ×
+    b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m k (record y { in_async = a.in_async }) ]
+
+finish : (m : Mark) (a : Parser) (k : ℕ) → Agrees (Finish m a k)
+finish _ _ _ p _ _ r s l u = grind only (terminal.semi p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Value : Clause
+Value mode x b r = Evidence mode (operand (awaiting x) b r)
+
+abbrev Assignment : Mark → Parser → Clause
+Assignment m a = Then Value (Finish m a 278)
+
+assignment : (m : Mark) (a : Parser) → Agrees (Assignment m a)
+assignment m a = bind {f = Value} {g = Finish m a 278} (λ _ _ c _ s l u. l c s u) (finish m a 278)
+
+abbrev Name : Clause
+Name _ = EntityHead true 1003
+
+abbrev Namespace : Mark → Parser → Clause
+Namespace m a = Then (Token 145) (Then Name (Finish m a 271))
+
+namespace : (m : Mark) (a : Parser) → Agrees (Namespace m a)
+namespace m a = bind {f = Token 145} {g = Then Name (Finish m a 271)} (token 145)
+    (bind {f = Name} {g = Finish m a 271} (terminal.entity-head true 1003) (finish m a 271))
+
+abbrev Remote : Clause
+Remote mode p b r =
+    (¬ (p.token.kind ≡ 161) × b ≡ p × r ≡ Ok tt) ⊎
+    ((x : Parser) × Expect 161 p x (Ok tt) × source.Plan mode x b r)
+
+remote : Agrees Remote
+remote _ _ _ _ _ (inl l) (inl u) = grind only (l.1, u.1, l.2, u.2)
+remote _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+remote _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+remote p b c r s (inr l) (inr u) = source.agree l.0 b c r s l.2 (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+
+abbrev Bindings : Clause
+Bindings _ p = ExportBindings (awaiting p)
+
+abbrev List : Mark → Parser → Clause
+List m a = Then Bindings (Then Remote (Finish m a 279))
+
+list : (m : Mark) (a : Parser) → Agrees (List m a)
+list m a = bind {f = Bindings} {g = Then Remote (Finish m a 279)} (λ p. bindings.unique (awaiting p))
+    (bind {f = Remote} {g = Finish m a 279} remote (finish m a 279))
+
+abbrev Body : Mark → Parser → Clause
+Body m a mode p b r =
+    (((p.token.kind ≡ 90) ⊎ (p.token.kind ≡ 64)) × (x : Parser) × Skip p x × Assignment m a mode x b r) ⊎
+    ((x : Parser) × Expect 130 p x (Ok tt) × Namespace m a mode x b r) ⊎
+    (¬ (p.token.kind ≡ 90) × ¬ (p.token.kind ≡ 64) × ¬ (p.token.kind ≡ 130) × List m a mode p b r)
+
+body : (m : Mark) (a : Parser) → Agrees (Body m a)
+body m a p b c r s (inl l) (inl u) =
+    assignment m a l.1 b c r s l.3 (rw (move.skip {a = p} l.2 u.2) u.3)
+body _ _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.1.0))
+body _ _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd (grind only (l.0, u.0, u.1))
+body _ _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.1.0, u.0))
+body _ _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd (grind only (l.0, l.1, u.0))
+body m a p b c r s (inr (inl l)) (inr (inl u)) =
+    namespace m a l.0 b c r s l.2 (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+body _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (u.2 l.1.0)
+body _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (l.2 u.1.0)
+body m a p b c r s (inr (inr l)) (inr (inr u)) = list m a p b c r s l.3 u.3
+
+abbrev Plan : Mark → Clause
+Plan m mode a = Then (Token 95) (Body m a) mode a
+
+plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Export m a b r) →
+    ((g : Goal) → Need (ExportCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.missing-export d) _ = stop d
+plan _ (forms.bad-assignment {x} h _) sub = next h.1 (inl (h.2, x, h.3, stop (sub _ refl)))
+plan _ (forms.bad-namespace {x} h d) _ = next h.1 (inr (inl (x, h.2, stop d)))
+plan _ (forms.bad-global {p} h k d) _ = next h.1 (inr (inl (p, h.2, next k (stop d))))
+plan _ (forms.bad-list h d) _ = next h.0 (inr (inr (h.1, h.2, h.3, stop d)))
+plan mode (forms.bad-reexport {x} h d) sub =
+    next h.2.0 (inr (inr (h.2.1, h.2.2, h.2.3, next h.3 (stop (inr (x, h.4, source.plan mode d sub))))))
+plan _ (forms.exported {y = y} (forms.assigned {x} h _) s eq) sub =
+    next h.1 (inl (h.2, x, h.3, next (sub _ refl) (y, s, eq)))
+plan _ (forms.exported {y = y} (forms.global-name {p} h k d) s eq) _ =
+    next h.1 (inr (inl (p, h.2, next k (next d (y, s, eq)))))
+plan _ (forms.exported {y = y} (forms.local-list h d n) s eq) _ =
+    next h.0 (inr (inr (h.1, h.2, h.3, next d (next (inl (n, refl, refl)) (y, s, eq)))))
+plan mode (forms.exported {y = y} (forms.remote-list {x} h d) s eq) sub =
+    next h.2.0 (inr (inr (h.2.1, h.2.2, h.2.3, next h.3 (next (inr (x, h.4, source.plan mode d sub)) (y, s, eq)))))
+
+pub export-statement : (m : Mark) (a b : Parser) (r : Step) → Advance (links.export-statement m a b r)
+export-statement m a b r d children _ c s (node y other) =
+    bind {f = Token 95} {g = Body m a} (token 95) (body m a) a b c r s
+        (plan true d children) (plan false y other)

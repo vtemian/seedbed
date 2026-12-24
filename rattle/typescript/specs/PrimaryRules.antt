@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Option, Some, None, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod PrimaryRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, Root, enter
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Super, SuperAngle, super-error-at, Import, Constructor, Name, Reserved, Unsupported, End, Delimiters, Tag, Slash, Regex
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items, GroupCalls, ListCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, chain, decorated-class
+use Rattle.seedbed_typescript.specs.Goals as goals
+
+abbrev Explanation : Bool → Parser → Parser → Option (Result Bool Diagnostic) → Diagnostic → Type 0
+Explanation ctor p b None e = ¬ (Super ctor p.token.kind) × Reject 1034 p b e
+Explanation ctor p _ (Some r) e = SuperAngle ctor p × e ≡ super-error-at p r
+
+pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary ctor a b (Ok tt)
+    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b →
+        Super ctor b.token.kind × ¬ (SuperAngle ctor b) → Primary ctor a b (Ok tt)
+    super-error : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a p →
+        (trial : Option (Result Bool Diagnostic)) → Explanation ctor p b trial e → Primary ctor a b (Err e)
+    import-target : {b : Parser} {e : Diagnostic} → ctor ≡ true → a.token.kind ≡ 102 →
+        Reject 1109 a b e → Primary ctor a b (Err e)
+    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) →
+        Nth a 1 25 → Skip a p → Skip p q → IdentifierName q x r → End a 237 x b r → Primary ctor a b r
+    dynamic : {n : ℕ} {b : Parser} → (a.token.kind ≡ 102 × ctor ≡ false) → Nth a 1 n → Import n →
+        Emit 102 a b → Primary ctor a b (Ok tt)
+    depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →
+        cap ≤ a.depth → Exhausted a b e → Primary ctor a b (Err e)
+    construct : {p x b : Parser} {r : Step} → Constructor a → a.depth < cap → Skip (enter a) p →
+        Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary ctor a b r
+    group : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → Skip a p →
+        Group 22 p x r → End a 218 x b r → Primary ctor a b r
+    collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
+        Items (cond (eqb k 210) 24 20) a x r → End a k x b r → Primary ctor a b r
+    function : {p b : Parser} {r : Step} →
+        (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) →
+        Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary ctor a b r
+    decorated : {b : Parser} {r : Step} → a.token.kind ≡ 60 → Body a b r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
+    class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < cap →
+        Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary ctor a b r
+    template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary ctor a b r
+    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary ctor a b r
+    reserved : {b : Parser} {e : Diagnostic} →
+        Reserved a →
+        Reject 1109 a b e → Primary ctor a b (Err e)
+    name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary ctor a b r
+    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported ctor a n → Reject 1109 a b e → Primary ctor a b (Err e)
+
+abbrev pub PrimaryCalls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → Primary ctor a b r → Calls
+PrimaryCalls _ (literal _ _) = empty
+PrimaryCalls _ (super _ _ _) = empty
+PrimaryCalls _ (super-error _ _ None _) = empty
+PrimaryCalls _ (super-error {p} {b} _ _ (Some r) _) = one (goals.probe false p b r)
+PrimaryCalls _ (import-target _ _ _) = empty
+PrimaryCalls _ (meta _ _ _ _ _ _) = empty
+PrimaryCalls _ (dynamic _ _ _ _) = empty
+PrimaryCalls _ (depth _ _ _) = empty
+PrimaryCalls deco (construct {p} {x} {r} _ _ _ _ _) = one (chain true false deco p x r)
+PrimaryCalls _ (group _ _ body _) = GroupCalls body
+PrimaryCalls _ (collection _ items _) = ListCalls items
+PrimaryCalls _ {a = a} (function {p} {b} {r} _ _ _ _) =
+    one (goals.function (mark a) true (eqb a.token.kind 134) false false p b r)
+PrimaryCalls _ {a = a} (decorated {b} {r} _ _ _) = one (decorated-class a b r)
+PrimaryCalls _ {a = a} (class {b} {r} _ _ _ _) = one (goals.class (mark a) true false (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r)
+PrimaryCalls _ {a = a} (template {b} {r} _ _) = one (goals.template false a b r)
+PrimaryCalls _ (regex _ _) = empty
+PrimaryCalls _ (reserved _ _) = empty
+PrimaryCalls _ (name _ _) = empty
+PrimaryCalls _ (invalid _ _) = empty

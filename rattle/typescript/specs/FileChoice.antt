@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], Bool, true, false, Ok, Err, None, Some, eqb, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, exact, injective
+from Rattle.seedbed_typescript.specs.ExternalFile use File
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry, Plan, Answer, choose as select, same
+from Rattle.seedbed_typescript.specs.AwaitTree use Context
+
+abbrev pub Origin : List Node → Type 0
+Origin xs = (v : View) × (i n : ℕ) × xs ≡ encode (File v i n) []
+
+abbrev pub Pick : Context → List Node → Step → List Entry → Type 0
+Pick s xs (Err _) entries = entries ≡ []
+Pick s xs (Ok _) entries =
+    (v : View) × (i n : ℕ) × xs ≡ encode (File v i n) [] × Plan s v entries
+
+pub same-pick : {s : Context} {xs : List Node} {r : Step} {a b : List Entry} →
+    Pick s xs r a → Pick s xs r b → a ≡ b
+same-pick {r = Err _} left right = grind only (left, right)
+same-pick {r = Ok _} (v, i, n, x, left) (w, j, m, y, right) =
+    let eq = injective {x = File v i n} {y = File w j m} (grind only (x, y)) in
+    let body : v ≡ w = grind only (eq) in
+    same left (rw body right)
+
+pub pick : (s : Context) (xs : List Node) (r : Step) →
+    (r ≡ Ok tt → Origin xs) → (entries : List Entry) × Pick s xs r entries
+pick _ _ (Err _) _ = ([], refl)
+pick s xs (Ok _) success =
+    let body = success refl in
+    let v = body.0 in
+    let rows = select s v in
+    (rows.0, (v, body.1, body.2, body.3, rows.1))
+
+pub from-plan : {s : Context} {xs : List Node} {a : List Entry} →
+    Origin xs → Answer s xs a → Pick s xs (Ok tt) a
+from-plan {xs = xs} (v, i, n, eq) answer =
+    (v, i, n, eq, answer v i n ((exact (File v i n) xs).0 eq))
+
+abbrev pub Choice : List ℕ → List Node → Step → List Entry → Type 0
+Choice s = Pick (s, false)
+
+pub unique : {s : List ℕ} {xs : List Node} {r : Step} {a b : List Entry} →
+    Choice s xs r a → Choice s xs r b → a ≡ b
+unique {s} {xs} {r} = same-pick {s = (s, false)} {xs = xs} {r = r}
+
+pub choose : (s : List ℕ) (xs : List Node) (r : Step) →
+    (r ≡ Ok tt → Origin xs) → (entries : List Entry) × Choice s xs r entries
+choose s = pick (s, false)
+
+abbrev pub Retry : Step → Type 0
+Retry (Ok _) = ⊥
+Retry (Err e) = ¬ (e.code ≡ 2321) × ¬ (e.code ≡ 1161)
+
+pub retry : (r : Step) → Retry r ⊎ ¬ (Retry r)
+retry (Ok _) = inr (λ bad. bad)
+retry (Err _) = grind
+
+abbrev pub checked : Parser → Step → Step
+checked q (Ok _) = elim q.error [
+    | None ↦ Ok tt
+    | Some e ↦ Err e
+  ]
+checked _ (Err e) = Err e
+
+pub success : {q : Parser} {u : Step} → checked q u ≡ Ok tt → u ≡ Ok tt × q.error ≡ None
+success {u = Err _} bad = absurd (grind only (bad))
+success {u = Ok _} ok = (refl, grind only (ok))
+
+abbrev pub exhausted : Step → Bool
+exhausted (Ok _) = false
+exhausted (Err e) = eqb e.code 2321
+
+abbrev pub Response : List ℕ → Parser → Step → List Entry → Bool → Type 0
+Response s q u entries flag =
+    Pick (s, true) q.nodes (checked q u) entries × flag ≡ exhausted u
+
+pub same-response : {s : List ℕ} {q : Parser} {u : Step} {a b : List Entry} {x y : Bool} →
+    Response s q u a x → Response s q u b y → a ≡ b × x ≡ y
+same-response {s} {q} {u} left right =
+    (same-pick {s = (s, true)} {xs = q.nodes} {r = checked q u} left.0 right.0, grind only (left.1, right.1))
+
+abbrev pub configure : Parser → List Entry → Bool → Parser
+configure p entries flag = record p {
+    schedule = record { now = entries }; left = length entries; reparsing = flag
+}
+
+abbrev pub probe : Parser → Parser
+probe p = configure p [] true

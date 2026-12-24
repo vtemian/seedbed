@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.Atoms use Continue
+from Rattle.seedbed_typescript.specs.Composition use Agrees, Clause
+
+abbrev pub Action : Type 1
+Action = Bool → Parser → Parser → Continue → Type 0
+
+abbrev pub Same : Action → Type 0
+Same action = (p x y : Parser) (r s : Continue) → action true p x r → action false p y s → x ≡ y × r ≡ s
+
+pub data LoopBy (metric : Parser → ℕ) (action : Action) (mode : Bool) : Parser → Parser → Step → Type 0 where
+    done : {p b : Parser} → action mode p b (Ok false) → LoopBy metric action mode p b (Ok tt)
+    fail : {p b : Parser} {e : Diagnostic} → action mode p b (Err e) → LoopBy metric action mode p b (Err e)
+    stuck : {p b : Parser} {e : Diagnostic} → action mode p b (Ok true) → metric b ≤ metric p →
+        e ≡ issue b.token 1128 → LoopBy metric action mode p b (Err e)
+    next : {p x b : Parser} {r : Step} → action mode p x (Ok true) → metric p < metric x →
+        LoopBy metric action mode x b r → LoopBy metric action mode p b r
+
+pub by-metric : (metric : Parser → ℕ) {action : Action} → Same action → Agrees (LoopBy metric action)
+by-metric metric same p b c _ _ (done x) (done y) =
+    grind only (same p b c (Ok false) (Ok false) x y)
+by-metric metric same p b c _ _ (done x) (fail {e = d} y) =
+    absurd (grind only (same p b c (Ok false) (Err d) x y))
+by-metric metric same p b c _ _ (done x) (stuck y _ _) =
+    absurd (grind only (same p b c (Ok false) (Ok true) x y))
+by-metric metric same p b _ _ _ (done x) (next {x = v} y _ _) =
+    absurd (grind only (same p b v (Ok false) (Ok true) x y))
+by-metric metric same p b c _ _ (fail {e = e} x) (done y) =
+    absurd (grind only (same p b c (Err e) (Ok false) x y))
+by-metric metric same p b c _ _ (fail {e = e} x) (fail {e = d} y) =
+    grind only (same p b c (Err e) (Err d) x y)
+by-metric metric same p b c _ _ (fail {e = e} x) (stuck y _ _) =
+    absurd (grind only (same p b c (Err e) (Ok true) x y))
+by-metric metric same p b _ _ _ (fail {e = e} x) (next {x = v} y _ _) =
+    absurd (grind only (same p b v (Err e) (Ok true) x y))
+by-metric metric same p b c _ _ (stuck x _ _) (done y) =
+    absurd (grind only (same p b c (Ok true) (Ok false) x y))
+by-metric metric same p b c _ _ (stuck x _ _) (fail {e = d} y) =
+    absurd (grind only (same p b c (Ok true) (Err d) x y))
+by-metric metric same p b c _ _ (stuck x _ h) (stuck y _ k) =
+    grind only (same p b c (Ok true) (Ok true) x y, h, k)
+by-metric metric same p b _ _ _ (stuck x le _) (next {x = v} y gt _) =
+    absurd (grind only (same p b v (Ok true) (Ok true) x y, le, gt))
+by-metric metric same p _ c _ _ (next {x = u} x _ _) (done y) =
+    absurd (grind only (same p u c (Ok true) (Ok false) x y))
+by-metric metric same p _ c _ _ (next {x = u} x _ _) (fail {e = d} y) =
+    absurd (grind only (same p u c (Ok true) (Err d) x y))
+by-metric metric same p _ c _ _ (next {x = u} x gt _) (stuck y le _) =
+    absurd (grind only (same p u c (Ok true) (Ok true) x y, le, gt))
+by-metric metric same p b c r s (next {x = u} x _ xs) (next {x = v} y _ ys) =
+    by-metric metric same u b c r s xs (rw (same p u v (Ok true) (Ok true) x y).0 ys)
+
+abbrev pub Loop : Action → Clause
+Loop = LoopBy (λ p. p.token.start)
+
+pub agree : {action : Action} → Same action → Agrees (Loop action)
+agree {action} = by-metric (λ p. p.token.start) {action = action}

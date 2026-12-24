@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod TypeDeclarationGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, finish, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Goals use type-parameters, typed, annotation
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.ClassGrowth enabled use heritage
+from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use alias
+from Rattle.seedbed_typescript.specs.TypeMemberGrowth enabled use type-body, members
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+use Rattle.seedbed_typescript.specs.TupleRules as tuple
+use Rattle.seedbed_typescript.specs.TypeDeclarations as t
+
+pub modifier : (k : ℕ) (a b : Parser) → MappedModifier k a b (Ok tt) → Grows a b
+modifier k a b d =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    let cases : sign ⊎ ¬ sign = grind in
+    elim cases [
+      | inl h ↦ let u = d.0 h in compose (emit {a = a} {b = u.0} {k = a.token.kind} u.1) (skip u.0 b u.2.1)
+      | inr h ↦ take k a b (d.1 h).0
+    ]
+
+param : {cap : ℕ} {a b : Parser} → (d : tuple.MappedParameter cap a b (Ok tt)) →
+    All (tuple.MappedParameterCalls cap d) → Grows a b
+param {a = a} (tuple.constraint {p} {q} {x} id token _ end) next =
+    let name = emit {a = a} {b = p} {k = 80} id.1 in
+    let bound = next (typed true q x (Ok tt)) refl in
+    root {a = a} {b = x} {k = 169} (compose (compose name (skip p q token.1)) bound) end
+
+pub key : (cap : ℕ) (a y : Parser) → (d : t.MappedKey cap a y) →
+    All (t.MappedKeyCalls cap {a = a} {y = y} d) → Grows a y
+key _ a y d next =
+    let w = d.1 in
+    let lead = compose (skip a w.0 w.3.1) (modifier 148 w.0 w.1 w.4) in
+    let arg = compose (skip w.1 w.2 w.5.1) (param w.6 (λ g n. next g (inl n))) in
+    let cases : (d.0.token.kind ≡ 130) ⊎ ¬ (d.0.token.kind ≡ 130) = grind in
+    let remap : Grows d.0 y = elim cases [
+      | inl h ↦ let r = d.2 h in compose (skip d.0 r.0 r.1) (next (typed true r.0 y (Ok tt)) (inr (h, refl)))
+      | inr h ↦ rw (d.3 h) identity
+    ] in
+    compose (compose lead arg) remap
+
+pub mapped : {cap : ℕ} {m : Mark} {a b : Parser} → (d : t.Mapped cap m a b (Ok tt)) →
+    All (t.MappedCalls cap d) → Across m a b
+mapped {cap} {m} {a} {b} (t.mapped-members {z} {p} {q} {x} d _ sep rest end) next = λ xs start pre.
+    let lead = key cap a d.0 d.2 (λ g n. next g (inl (inl n))) in
+    let tail = compose (skip d.0 d.1 d.3.1) (modifier 58 d.1 z d.4) in
+    let value = next (annotation true false z p (Ok tt)) (inl (inr refl)) in
+    let fields = compose (semi p q sep) (members rest (λ g n. next g (inr n))) in
+    finish m 201 x b start (compose (compose pre (compose lead tail)) (compose value fields)) end
+
+head : (cap : ℕ) (a p : Parser) → (h : t.TypeHead cap a p) → Grows h.0 p → Grows a p
+head _ a p h types =
+    let name = emit {a = h.1.0} {b = h.0} {k = 80} h.1.4.1 in
+    compose (compose (skip a h.1.0 h.1.1) name) types
+
+pub type-decl : {cap : ℕ} {m : Mark} {a b : Parser} → (d : t.TypeDeclaration cap m a b (Ok tt)) →
+    All (t.TypeDeclarationCalls cap d) → Across m a b
+type-decl {cap} {m} {a} {b} (t.alias-declaration {p} {q} {x} {y} _ h op d s eq) next = λ xs start pre.
+    let lead = head cap a p h (next (type-parameters true h.0 p (Ok tt)) (inl refl)) in
+    let value = alias cap q x d (λ g n. next g (inr n)) in
+    let body = compose (compose (skip p q op.1) value) (semi x y s) in
+    finish m 266 y b start (compose (compose pre lead) body) eq
+type-decl {cap} {m} {a} {b} (t.interface-declaration {p} {q} {x} _ h parents body eq) next = λ xs start pre.
+    let lead = head cap a p h (next (type-parameters true h.0 p (Ok tt)) (inl refl)) in
+    let bases = heritage parents (λ g n. next g (inr (inl n))) in
+    let fields = type-body body (λ g n. next g (inr (inr n))) in
+    finish m 265 x b start (compose (compose pre lead) (compose bases fields)) eq

@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, inl, inr, refl, ◌||◌, ◌⊎◌, ◌≡◌
+mod MethodFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.Goals use method, type-parameters, parameters, annotation, block
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.MethodRules cap use complete
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, method-params, method-result
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.GrowthAt true use compose
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Forest use View, add
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.Cursor use ordinary
+from Rattle.seedbed_typescript.specs.BlockFields cap use derive as contents, Braces as Block
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
+from Rattle.seedbed_typescript.specs.SignatureFields cap use Shape, header
+
+abbrev pub Braces : List ℕ → ℕ → ℕ → View → Type 0
+Braces = Block
+
+pub data Layout (s : List ℕ) (k stop : ℕ) : View → Type 0 where
+    signature : {xs : View} → Shape xs → ¬ (k ≡ 219) → Layout s k stop xs
+    defined : {xs rows : View} {start : ℕ} → Shape xs → Braces s start stop rows →
+        Layout s k stop (add xs 242 start stop rows)
+
+abbrev pub Meaning : Mark → ℕ → Parser → Parser → Type 0
+Meaning m k a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (tail : View) × Layout a.source.now k b.end tail × Builds first b k (join pre tail)
+
+pub derive : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    Run (method m k async gen obj exported a b r) → r ≡ Ok tt → Meaning m k a b
+unfolding join
+derive {r = Err _} _ ok _ _ _ _ _ = absurd (grind only (ok))
+derive {m} {k} {async} {gen} {obj} {exported} {a} {b} {r = Ok _}
+    (node (complete {x} {y} d _ end eq) next) _ first pre same prior cur =
+    let types = next (type-parameters true a d.0 (Ok tt)) (inl (inl refl)) in
+    let args = next (parameters false true (method-params async gen exported a d.0) d.1 (Ok tt)) (inl (inr (inl refl))) in
+    let ret = next (annotation true true (method-result exported a d.1) x (Ok tt)) (inl (inr (inr refl))) in
+    let head = header async gen (a.in_async || exported) a.generator
+        (a.in_async || exported) a.decorator_await a d.0 d.1 x types args ret cur.1 in
+    let moved = compose (compose (run types) (run args)) (run ret) in
+    let now = advance a x cur moved in
+    let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in
+    elim cases [
+      | inl h ↦
+          let body = contents (next (block (context async gen x) y (Ok tt)) (inr (h, refl))) now.1 in
+          let opening = ordinary now.0 (grind only (h)) in
+          let view = add head.0 242 x.token.start y.end body.0 in
+          let value : Output a y view = merge a x y head.2 body.1.4 in
+          let braces : Braces a.source.now x.token.start y.end body.0 =
+              (x.end, x.token.end, body.1.0, grind only (opening, h, (moved.1 cur.0).3),
+               grind only (body.1.2, (moved.1 cur.0).3), grind only (body.1.3, (moved.1 cur.0).3)) in
+          let shape : Layout a.source.now k y.end view = defined head.1 braces in
+          (view, grind only (eq, shape),
+              finish first (restore a y) b k (merge first a y prior value) (grind only (same, eq)))
+      | inr h ↦
+          let value : Output a y head.0 = grind only (head.2, ends x y (end h).1) in
+          (head.0, signature head.1 (end h).0.0,
+              finish first (restore a y) b k (merge first a y prior value) (grind only (same, eq)))
+    ]

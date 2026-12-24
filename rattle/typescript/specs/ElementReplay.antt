@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.specs.Goals use Need, field, decorated-class
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
+from Rattle.seedbed_typescript.specs.ClassElements use Earlier, Decorated, modifiers-failed, absent-class, class-depth,
+    expression-class, ClassField, field-type-error, field-value-error, field-result, FieldCalls, DecoratedCalls
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan, modified
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+from Rattle.seedbed_typescript.specs.PropertyReplay use init
+from Rattle.seedbed_typescript.specs.ItemReplay use body
+from Rattle.seedbed_typescript.specs.JumpRules use child
+
+preserved : {cap : ℕ} {b : Parser} {e d : Diagnostic} → ¬ (e.code ≡ 2321) →
+    (¬ (Earlier cap b d) → e ≡ d) → ¬ (d.code ≡ 2321)
+preserved clear keep limit =
+    let eq = keep (λ earlier. absurd (grind only (earlier.1, limit))) in clear (grind only (eq, limit))
+
+pub decorated : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Decorated lo a b r) →
+    (u : Decorated hi a b r) × Carries (DecoratedCalls lo d) (DecoratedCalls hi u)
+decorated {lo} h clear (modifiers-failed {b} {e} {d} test err replace keep) =
+    let ok = preserved {cap = lo} {b = b} {e = e} {d = d} clear keep in
+    (modifiers-failed test (scan h ok err).0 replace keep, same ok)
+decorated h _ (absent-class test d stop err) =
+    let moved = modified h d in (absent-class test moved.0 stop err, moved.1)
+decorated _ clear (class-depth _ _ err) = absurd (clear (grind only (err)))
+decorated {lo} h clear (expression-class {p} {b} {r} start room d end) =
+    let moved = modified h start.1 in
+    (expression-class (start.0, moved.0, start.2) (grind only (h, room))
+        (body {a = enter p} {b = child lo b r} {r = r} h d) end, join moved.1 (same clear))
+
+pub expression : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (decorated-class a b r)
+        (λ (d : Decorated lo a b r). Need (DecoratedCalls lo d))
+        (λ (d : Decorated hi a b r). Need (DecoratedCalls hi d))
+expression h d clear = let x = decorated h clear d in (x.0, read x.1)
+
+pub property : {lo hi : ℕ} {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ClassField lo m k start opt a b r) →
+    (u : ClassField hi m k start opt a b r) × Carries (FieldCalls lo d) (FieldCalls hi u)
+property h clear (field-type-error pre err) =
+    (field-type-error pre (annotation {mode = true} {returned = false} h err clear).0, same clear)
+property h clear (field-value-error pre ty err) =
+    (field-value-error pre (annotation {mode = true} {returned = false} h ty tt).0 (init h err clear).0,
+        join (same tt) (same clear))
+property h _ (field-result pre ty value semi end) =
+    (field-result pre (annotation {mode = true} {returned = false} h ty tt).0 (init h value tt).0 semi end,
+        join (same tt) (same tt))
+
+pub lift : {lo hi : ℕ} {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (field m k start opt a b r)
+        (λ (d : ClassField lo m k start opt a b r). Need (FieldCalls lo d))
+        (λ (d : ClassField hi m k start opt a b r). Need (FieldCalls hi d))
+lift h d clear = let x = property h clear d in (x.0, read x.1)

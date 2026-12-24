@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_python.crate.given use
+    lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
+    lexer-encoding-check_text-given, lexer-encoding-check_window-given
+from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
+from Rattle.seedbed_python.specs.SourceText use Valid
+from native.List use length
+
+abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
+lexer-cursor-scan_blanks = record {
+  loop-pos = λ now. BlankPrefix now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-cursor-scan_comment {𝓁} : lexer-cursor-scan_comment-given {𝓁, _}
+lexer-cursor-scan_comment = record {
+  loop-pos = λ now. CommentPrefix now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-encoding-check_window {𝓁} : lexer-encoding-check_window-given {𝓁, _}
+lexer-encoding-check_window = record {
+  loop-pos = λ now. now.args.start < now.stop × now.stop ≤ length now.source.now ×
+      Valid now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. now.stop - now.pos;
+}
+
+abbrev pub lexer-encoding-check_text {𝓁} : lexer-encoding-check_text-given {𝓁, _}
+lexer-encoding-check_text = record {
+  loop-pos = λ now. Valid now.source.now 0 now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}

@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod TypeStepProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, Extends
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Constructor
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Run, BaseSyntax, TypeCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Then, bind, Token, token
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+use Rattle.seedbed_typescript.specs.TypeOperandProof cap as operands
+use Rattle.seedbed_typescript.specs.FunctionProbeProof cap as probe
+use Rattle.seedbed_typescript.specs.UnionProof cap as unions
+use Rattle.seedbed_typescript.specs.CallableProof cap as callables
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev pub Raw : Phase → Parser → Parser → Step → Type 0
+Raw phase a b r = (d : Derive BaseSyntax phase a b r) × ((g : Goal) → Need (TypeCalls d) g → Run g)
+
+abbrev pub Sub : Phase → Clause
+Sub phase false a b r = Raw phase a b r
+Sub phase true a b r = (c : Parser) (s : Step) → Raw phase a c s → b ≡ c × r ≡ s
+
+sub : (phase : Phase) → Agrees (Sub phase)
+sub _ _ _ c _ s l u = l c s u
+
+abbrev Finish : Parser → Clause
+Finish a _ p b r = b ≡ record (close (mark a) 195 p) { depth = a.depth } × r ≡ Ok tt
+
+abbrev pub Conditional : Parser → Clause
+Conditional a = Then (Sub (body false)) (Then (Token 58) (Then (Sub (entry true))
+    (Then (Token 59) (Then (Sub (entry true)) (Finish a)))))
+
+conditional : (a : Parser) → Agrees (Conditional a)
+conditional a =
+    let branch = Sub (entry true) in
+    let last = Then branch (Finish a) in
+    let pair = Then (Token 59) last in
+    let choice = Then branch pair in
+    bind {f = Sub (body false)} {g = Then (Token 58) choice} (sub (body false))
+        (bind {f = Token 58} {g = choice} (token 58)
+            (bind {f = branch} {g = pair} (sub (entry true))
+                (bind {f = Token 59} {g = last} (token 59)
+                    (bind {f = branch} {g = Finish a} (sub (entry true)) (λ _ _ _ _ _ l u. grind only (l, u))))))
+
+abbrev Tail : Bool → Parser → Clause
+Tail flag a mode p b r =
+    (¬ (Extends flag p) × b ≡ record p { depth = a.depth } × r ≡ Ok tt) ⊎
+    (Extends flag p × (q : Parser) × Skip p q × Conditional a mode q b r)
+
+tail : (flag : Bool) (a : Parser) → Agrees (Tail flag a)
+tail _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+tail _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+tail _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+tail _ a p b c r s (inr l) (inr u) =
+    conditional a l.1 b c r s l.3 (rw (move.skip {a = p} l.2 u.2) u.3)
+
+abbrev Ordinary : Bool → Clause
+Ordinary flag mode a b r =
+    Constructor (enter a) false × probe.Plan mode (enter a) (Ok false) ×
+    Then (unions.Plan flag) (Tail flag a) mode (enter a) b r
+
+pub data Choice (flag mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → Constructor (enter a) false →
+        probe.Plan mode (enter a) (Err e) → b ≡ enter a → Choice flag mode a b (Err e)
+    callable : {b : Parser} {r : Step} → callables.Plan flag mode (enter a) b r → Choice flag mode a b r
+    normal : {b : Parser} {r : Step} → Ordinary flag mode a b r → Choice flag mode a b r
+
+choice : (flag : Bool) → Agrees Basic → Agrees (Choice flag)
+choice _ _ a _ _ _ _ (failed _ l eq) (failed _ u e) = grind only (probe.agree (enter a) l u, eq, e)
+choice _ _ a _ _ _ _ (failed h _ _) (callable (inl u)) = absurd (grind only (probe.constructor (enter a) h u.0))
+choice _ _ a _ _ _ _ (failed _ h _) (callable (inr u)) = absurd (grind only (probe.agree (enter a) h u.1))
+choice _ _ a _ _ _ _ (failed _ h _) (normal d) = absurd (grind only (probe.agree (enter a) h d.1))
+choice _ _ a _ _ _ _ (callable (inl l)) (failed h _ _) = absurd (grind only (probe.constructor (enter a) l.0 h))
+choice _ _ a _ _ _ _ (callable (inr l)) (failed _ h _) = absurd (grind only (probe.agree (enter a) l.1 h))
+choice _ _ a _ _ _ _ (normal d) (failed _ h _) = absurd (grind only (probe.agree (enter a) d.1 h))
+choice flag _ a b c r s (callable l) (callable u) = callables.agree flag (enter a) b c r s l u
+choice _ _ a _ _ _ _ (callable (inl l)) (normal d) = absurd (grind only (probe.constructor (enter a) l.0 d.0))
+choice _ _ a _ _ _ _ (callable (inr l)) (normal d) = absurd (grind only (probe.agree (enter a) l.1 d.1))
+choice _ _ a _ _ _ _ (normal d) (callable (inl u)) = absurd (grind only (probe.constructor (enter a) d.0 u.0))
+choice _ _ a _ _ _ _ (normal d) (callable (inr u)) = absurd (grind only (probe.agree (enter a) d.1 u.1))
+choice flag basic a b c r s (normal l) (normal u) =
+    bind {f = unions.Plan flag} {g = Tail flag a} (unions.agree flag (operands.agree flag basic))
+        (tail flag a) (enter a) b c r s l.2 u.2
+
+abbrev pub Plan : Phase → Clause
+Plan (entry flag) mode a b r =
+    (x : Parser) × Sub (body flag) mode (type-start a) x r ×
+    b ≡ type-return a x
+Plan (body flag) mode a b r =
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎ (a.depth < cap × Choice flag mode a b r)
+
+pub agree : (phase : Phase) → Agrees Basic → Agrees (Plan phase)
+agree (entry flag) _ a _ _ r s l u =
+    grind only (sub (body flag) (type-start a) l.0 u.0 r s l.1 u.1, l.2, u.2)
+agree (body _) _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+agree (body _) _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+agree (body _) _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+agree (body flag) basic a b c r s (inr l) (inr u) = choice flag basic a b c r s l.1 u.1

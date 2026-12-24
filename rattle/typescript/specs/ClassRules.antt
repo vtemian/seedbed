@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ClassRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌||◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, Expect, Ident, issue
+from Rattle.seedbed_typescript.specs.MemberRules cap use Member
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls
+from Rattle.seedbed_typescript.specs.AtomStart use complete
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-parameters, class-member
+
+abbrev pub ClassName : Parser → Bool → Type 0
+ClassName p answer =
+    (p.token.kind ≡ 119 → (n : ℕ) × predict.Nth p 1 n × ((answer ≡ true) ↔ n < 80)) ×
+    (¬ (p.token.kind ≡ 119) → ((answer ≡ true) ↔ predict.Bindable p.token.kind))
+
+abbrev pub ClassHead : Parser → Parser → Type 0
+ClassHead a q = (p : Parser) × Expect 86 a p (Ok tt) ×
+    ((ClassName p false × q ≡ p) ⊎ (ClassName p true × Ident p q (Ok tt)))
+
+abbrev pub Parameters : Parser → Parser → Type 0
+Parameters a x = (q : Parser) × ClassHead a q × Generics q x (Ok tt)
+
+abbrev pub Parents : Bool → Parser → Parser → Parser → Step → Type 0
+Parents exported a x p r = Parameters a x ×
+    Heritage (record x { in_async = a.in_async || exported }) complete p r
+
+abbrev pub More : Parser → Type 0
+More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
+
+pub data Prefix (exported : Bool) (a : Parser) : Parser → Type 0 where
+    open-class : {x p b : Parser} → Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → Prefix exported a b
+    another : {p b : Parser} → Prefix exported a p → More p → Member p b (Ok tt) →
+        p.token.start < b.token.start → Prefix exported a b
+
+pub data Class (m : Mark) (expr exported : Bool) (a : Parser) : Parser → Step → Type 0 where
+    class-error : {b : Parser} {e : Diagnostic} → Expect 86 a b (Err e) → Class m expr exported a b (Err e)
+    parameters-error : {q b : Parser} {e : Diagnostic} → ClassHead a q → Generics q b (Err e) →
+        Class m expr exported a b (Err e)
+    bases-error : {x b : Parser} {e : Diagnostic} → Parents exported a x b (Err e) → Class m expr exported a b (Err e)
+    open-error : {x p b : Parser} {e : Diagnostic} → Parents exported a x p (Ok tt) →
+        Expect 19 p b (Err e) → Class m expr exported a b (Err e)
+    member-error : {p b : Parser} {e : Diagnostic} → Prefix exported a p → More p →
+        Member p b (Err e) → Class m expr exported a b (Err e)
+    stalled : {p b : Parser} {e : Diagnostic} → Prefix exported a p → More p → Member p b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Class m expr exported a b (Err e)
+    end-class : {p q b : Parser} {r : Step} → Prefix exported a p → ¬ (More p) → Expect 20 p q r →
+        b ≡ elim r [ | Ok _ ↦ close m (cond expr 232 264) (record q { in_async = a.in_async }) | Err _ ↦ q ] →
+        Class m expr exported a b r
+
+abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → Prefix exported a b → Calls
+ClassPrefixCalls (open-class {x} parents _) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
+ClassPrefixCalls (another {p} {b} pre _ _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
+
+abbrev pub ClassCalls : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    Class m expr exported a b r → Calls
+ClassCalls (class-error _) = empty
+ClassCalls (parameters-error {q} {b} {e} _ _) = one (type-parameters true q b (Err e))
+ClassCalls (bases-error {x} parents) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
+ClassCalls (open-error {x} parents _) =
+    both (one (type-parameters true parents.0.0 x (Ok tt))) (HeritageCalls parents.1)
+ClassCalls (member-error {p} {b} {e} pre _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Err e)))
+ClassCalls (stalled {p} {b} pre _ _ _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
+ClassCalls (end-class pre _ _ _) = ClassPrefixCalls pre

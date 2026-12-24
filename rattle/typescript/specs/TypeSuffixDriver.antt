@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod TypeSuffixDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close, Span, last
+from Rattle.seedbed_typescript.specs.Types use Suffix
+from Rattle.seedbed_typescript.specs.DocRules cap use Start
+from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex, IndexCalls, array-type, bad-index, indexed
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+use Rattle.seedbed_typescript.specs.ArgumentPrediction as argument
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+pub start : (a : Parser) → State a → (answer : Bool) × Start a answer
+start a cur =
+    let cases : (a.token.kind ≡ 28) ⊎ ¬ (a.token.kind ≡ 28) = grind only (cur.0.2) in
+    elim cases [
+      | inl comma ↦ (false, (λ _. refl, λ bad. absurd (bad comma)))
+      | inr other ↦
+          let d = argument.total a cur in
+          (d.0, (λ bad. absurd (other bad), λ _. d.1))
+    ]
+
+abbrev pub Prediction : Parser → Type 0
+Prediction a = Suffix a 0 ⊎ (Suffix a 23 × a.token.kind ≡ 23) ⊎ Suffix a 54 ⊎ Suffix a 58
+
+pub predict : (a : Parser) → State a → Prediction a
+predict a cur =
+    let k = a.token.kind in
+    let cases : (a.line ≡ true) ⊎ (a.line ≡ false × k ≡ 23) ⊎ (a.line ≡ false × k ≡ 54) ⊎
+        (a.line ≡ false × k ≡ 58) ⊎ (¬ (k ≡ 23) × ¬ (k ≡ 54) × ¬ (k ≡ 58)) = grind only (cur.0.2) in
+    elim cases [
+      | inl line ↦ inl (λ _. refl, λ h. absurd (grind only (line, h)))
+      | inr (inl left) ↦ inr (inl ((λ h. absurd (grind only (left.0, h)), λ _.
+          (λ _. grind only (left.1), λ h. absurd (grind only (left.1, h)), λ h. absurd (h left.1))), left.1))
+      | inr (inr (inl bang)) ↦ inr (inr (inl (λ h. absurd (grind only (bang.0, h)), λ _.
+          (λ _. grind only (bang.1), λ h. absurd (grind only (bang.1, h)), λ _ h. absurd (h bang.1)))))
+      | inr (inr (inr (inl question))) ↦
+          let p = skip a in
+          let d = start p.0 (frame.state a p.0 cur (frame.skip cap a p.0 cur p.1)) in
+          let choice : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (question.0) in
+          elim choice [
+            | inl hit ↦ inl (λ _. refl, λ _.
+                (λ h. absurd (grind only (h, question.1)), λ _. (p.0, true, p.1, rw hit at d.1, refl), λ _ _ _. refl))
+            | inr miss ↦ inr (inr (inr (λ h. absurd (grind only (h, question.0)), λ _.
+                (λ h. absurd (grind only (h, question.1)), λ _. (p.0, false, p.1, rw miss at d.1, refl),
+                    λ _ _ h. absurd (h question.1)))))
+          ]
+      | inr (inr (inr (inr other))) ↦ inl (λ _. refl, λ _.
+          (λ h. absurd (grind only (other, h)), λ h. absurd (other.2 h), λ _ _ _. refl))
+    ]
+
+abbrev pub Index : Mark → Parser → Parser → Step → Type 0
+Index m a b r = (d : TypeIndex m a b r) × ((g : Goal) → Need (IndexCalls d) g → Run g) ×
+    (r ≡ Ok tt → length a.nodes < length b.nodes × Span m b × Operand (last b).kind)
+
+pub index : (m : Mark) (a : Parser) → a.token.kind ≡ 23 → Ready cap 0 a →
+    Entries (cost cap 2 a) → Answer cap (Index m) a
+index m a left cur evaluate =
+    let p = advance a cur (grind only (left)) in
+    let d = start p.0 p.3.0 in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (left) in
+    elim cases [
+      | inr no-type ↦
+          let test : Start p.0 false = rw no-type at d.1 in
+          bind p.0 (Expect 24) (expect cap 24 p.0 p.3.0)
+              (λ b e bad tail. (b, Err e, (array-type left p.1 test bad refl, λ _ h. absurd h,
+                  λ ok. absurd (grind only (ok))), frame.compose a p.0 b p.2 tail))
+              (λ x right step.
+                  let full = frame.compose a p.0 x p.2 step in
+                  let row = frame.append cap m 189 x in
+                  (close m 189 x, Ok tt, (array-type left p.1 test right refl, λ _ h. absurd h,
+                      λ _. (grind only (full.0.2, row.2), row.1.0, inr (inl row.1.1))),
+                      frame.wrap cap 189 a x m full))
+      | inl hit ↦
+          let test : Start p.0 true = rw hit at d.1 in
+          bind p.0 (Entry true) (evaluate true p.0 (p.3.0, grind only (p.3.1)) (grind only ((p.2.3 refl).0)))
+              (λ b e bad tail. (b, Err e, (bad-index left p.1 test bad.1, λ _ eq. rw eq bad.0,
+                  λ ok. absurd (grind only (ok))), frame.compose a p.0 b p.2 tail))
+              (λ q key step.
+                  let pre = frame.compose a p.0 q p.2 step in
+                  bind q (Expect 24) (expect cap 24 q (frame.state a q cur.0 pre))
+                      (λ b e bad tail. (b, Err e, (indexed left p.1 test key.1 bad refl, λ _ eq. rw eq key.0,
+                          λ ok. absurd (grind only (ok))), frame.compose a q b pre tail))
+                      (λ x right done.
+                          let full = frame.compose a q x pre done in
+                          let row = frame.append cap m 200 x in
+                          (close m 200 x, Ok tt, (indexed left p.1 test key.1 right refl, λ _ eq. rw eq key.0,
+                              λ _. (grind only (full.0.2, row.2), row.1.0, rw row.1.1 (grind))),
+                              frame.wrap cap 200 a x m full)))
+    ]

@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod AtomicRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, Template, enter, depth-limit, last
+use Rattle.seedbed_typescript.specs.Grammar as gram
+from Rattle.seedbed_typescript.specs.TemplateChildren use Components, spans, calls
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Builds
+use Rattle.seedbed_typescript.specs.Prediction as predict
+from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Base, Lead, Entry
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedRule, NamedBase, NamedSyntax, NamedCalls
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapped, MappedCalls
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.TupleRules cap use Tuple, TupleCalls
+from Rattle.seedbed_typescript.specs.TypeForms cap use Grouping, Rescanned, NullableCalls, ParenCalls, ThisCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, provided, empty, typed
+
+abbrev pub TypeClause : Type 1
+TypeClause = Parser → Parser → Step → Type 0
+
+abbrev pub Core : NamedRule → (Mark → TypeClause) → (Mark → TypeClause) → (Mark → TypeClause) →
+    (Mark → TypeClause) → (Mark → TypeClause) → TypeClause
+Core refs obj tuple group scan tmpl a b r =
+    let m = mark a in
+    Frame a b × (r ≡ Ok tt → Builds Base a b × Lead a.token.kind (last b).kind × a.depth ≡ b.depth) ×
+    Asserts m a b r × NamedBase refs m a b r × obj m a b r ×
+    (a.token.kind ≡ 23 → tuple m a b r) × group m a b r × Literals m a b r × scan m a b r ×
+    InvalidBase a b r × (a.token.kind ≡ 16 → tmpl m a b r)
+
+pub data Bang (base : TypeClause) : Mark → Parser → Parser → Step → Type 0 where
+    bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → cap ≤ p.depth →
+        b ≡ p → e ≡ depth-limit p → Bang base m a b (Err e)
+    bang-child : {m : Mark} {a p x b : Parser} {r : Step} → Skip a p → p.depth < cap →
+        base (enter p) x r → (p.token.kind ≡ 54 → Bang base (mark (enter p)) (enter p) x r) →
+        b ≡ elim r [ | Ok _ ↦ close m 316 (record x { depth = p.depth }) | Err _ ↦ x ] →
+        Bang base m a b r
+
+abbrev pub ObjectLayer : (Mark → TypeClause) → TypeClause → Mark → TypeClause
+ObjectLayer mapped body m a b r =
+    (predict.Mapped a true × mapped m a b r) ⊎
+    (predict.Mapped a false × (x : Parser) × body a x r ×
+        b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
+
+abbrev pub ObjectSyntax : Mark → TypeClause
+ObjectSyntax m a b r = a.token.kind ≡ 19 → ObjectLayer Mapped TypeBody m a b r
+
+abbrev pub Atomic : TypeClause
+Atomic = Core NamedSyntax ObjectSyntax Tuple Grouping Rescanned (Template Entry 205 false 204)
+
+abbrev pub ObjectCalls : {m : Mark} {a b : Parser} {r : Step} →
+    ObjectLayer Mapped TypeBody m a b r → Calls
+ObjectCalls (inl d) = MappedCalls d.1
+ObjectCalls (inr d) = TypeBodyCalls d.2
+
+abbrev pub types : Components Entry
+types a b r _ = one (typed true a b r)
+
+abbrev pub TypeSpanCalls : {a p : Parser} → gram.TemplatePrefix Entry 205 false a p → Calls
+TypeSpanCalls d = spans types d
+
+abbrev pub TypeTemplateCalls : {m : Mark} {a b : Parser} {r : Step} →
+    Template Entry 205 false 204 m a b r → Calls
+TypeTemplateCalls d = calls types d
+
+abbrev pub Question : Parser → Type 0
+Question a = (a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61)
+
+abbrev pub AtomicCalls : {a b : Parser} {r : Step} → Atomic a b r → Calls
+AtomicCalls {a} {b} {r} d =
+    both (both (NamedCalls d.3) (both (guarded a.token.kind 16 (λ h. TypeTemplateCalls (d.10 h)))
+            (provided (Question a) (λ h. NullableCalls (d.8.1 h)))))
+        (both (guarded a.token.kind 19 (λ h. ObjectCalls {m = mark a} {a = a} {b = b} {r = r} (d.4 h)))
+            (both (guarded a.token.kind 23 (λ h. TupleCalls (d.5 h)))
+                (both (guarded a.token.kind 21 (λ h. ParenCalls (d.6.0 h)))
+                    (guarded a.token.kind 110 (λ h. ThisCalls (d.6.1 h))))))
+
+abbrev pub BangCalls : {m : Mark} {a b : Parser} {r : Step} → Bang Atomic m a b r → Calls
+BangCalls (bang-depth _ _ _ _) = empty
+BangCalls (bang-child {m} {a} {p} _ _ d more _) =
+    both (AtomicCalls d) (guarded p.token.kind 54 (λ h. BangCalls (more h)))

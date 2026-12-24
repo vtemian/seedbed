@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌+◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Atoms use Pattern, RegexMove, Regex, slash, byte, closed, outside, unterminated
+from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.Identifier use Suffix
+from Rattle.seedbed_typescript.specs.Maximal use Path, done, more, unique
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.SuffixProof as flags
+
+abbrev State : Type 0
+State = ℕ × Bool × Bool
+
+abbrev Step : List ℕ → State → State → Type 0
+Step s p q = p.0 < length s × line s p.0 ≡ 0 × RegexMove (get_or s p.0 0) p.1 p.2 q.1 q.2 × q.0 ≡ p.0 + 1
+
+abbrev End : List ℕ → ℕ → Type 0
+End s i = (i ≡ length s) ⊎ ¬ (line s i ≡ 0)
+
+abbrev Halt : List ℕ → State → Type 0
+Halt s p = End s p.0 ⊎ (get_or s p.0 0 ≡ 47 × p.1 ≡ false × p.2 ≡ false)
+
+advance : (s : List ℕ) (i j k : State) → Step s i j → Step s i k → j ≡ k
+advance _ (_, _, true) (_, _, _) (_, _, _) l u = grind only (l.2.0 refl, u.2.0 refl, l.3, u.3)
+advance _ (_, _, false) (_, _, _) (_, _, _) l u = grind only (l.2.1 refl, u.2.1 refl, l.3, u.3)
+
+stop : (s : List ℕ) (i j : State) → Halt s i → Step s i j → ⊥
+stop _ _ _ (inl (inl eq)) h = grind only (eq, h.0)
+stop _ _ _ (inl (inr n)) h = n h.1
+stop _ _ _ (inr d) h = (h.2.1 d.2).0 (d.0, d.1)
+
+rewind : {s : List ℕ} {a i : ℕ} {inside escaped : Bool} {last : State} → Pattern s a i inside escaped →
+    Path (Step s) (Halt s) last (i, inside, escaped) → Path (Step s) (Halt s) last (a + 1, false, false)
+rewind (slash _) tail = tail
+rewind (byte d h l k) tail = rewind d (more (h, l, k, refl) tail)
+
+start : {s : List ℕ} {a i : ℕ} {inside escaped : Bool} → Pattern s a i inside escaped → a < length s
+start (slash room) = room
+start (byte d _ _ _) = start d
+
+boundary : {s : List ℕ} {a i j : ℕ} {inside escaped set escape : Bool} →
+    Pattern s a i inside escaped → Halt s (i, inside, escaped) →
+    Pattern s a j set escape → Halt s (j, set, escape) → i ≡ j
+boundary {s} l h u k =
+    let eq = unique {step = Step s} {halt = Halt s} (advance s) (stop s)
+        (rewind l (done h)) (rewind u (done k)) in
+    grind only (eq)
+
+conflict : {s : List ℕ} {a i j : ℕ} {inside escaped : Bool} →
+    Pattern s a i inside escaped → End s i →
+    Pattern s a j false false → j < length s → get_or s j 0 ≡ 47 → ⊥
+conflict l h u lt e = grind only (boundary l (inl h) u (inr (e, refl, refl)), h, lt, e)
+
+abbrev literal : Parser → ℕ → Parser
+literal a stop = record a { token = record { kind = 14; start = a.token.start; end = stop; code = 0; offset = 0 } }
+
+pub regex : Unique Regex
+regex _ _ _ _ _ (outside _ x) (outside _ y) = grind only (x, y)
+regex _ _ _ _ _ (outside le _) (unterminated d _ _ _) = absurd (grind only (le, start d))
+regex _ _ _ _ _ (outside le _) (closed d _ _ _ _) = absurd (grind only (le, start d))
+regex _ _ _ _ _ (unterminated d _ _ _) (outside le _) = absurd (grind only (le, start d))
+regex _ _ _ _ _ (closed d _ _ _ _) (outside le _) = absurd (grind only (le, start d))
+regex _ _ _ _ _ (unterminated d h _ _) (closed p lt e _ _) = absurd (conflict d h p lt e)
+regex _ _ _ _ _ (closed p lt e _ _) (unterminated d h _ _) = absurd (conflict d h p lt e)
+regex a b c _ _ (unterminated {i} l h x e) (unterminated u k y f) =
+    let eq = boundary l (inl h) u (inl k) in
+    (move.reset {a = a} {b = b} {c = c} {i = i} x (rw eq y), grind only (e, f))
+regex a b c _ _ (closed {stop = x} l _ h p d) (closed u _ k q e) =
+    let eq = boundary l (inr (h, refl, refl)) u (inr (k, refl, refl)) in
+    let end = flags.suffix p (rw eq q) in
+    (move.emit {a = literal a x} {b = b} {c = c} {k = 14} d (rw end e), refl)
+
+after-slash : {s : List ℕ} {a i : ℕ} {inside escaped : Bool} → Pattern s a i inside escaped → a < i
+after-slash (slash _) = grind
+after-slash (byte d _ _ _) = grind only (after-slash d)
+
+pub bounds : {s : List ℕ} {a i stop : ℕ} →
+    Pattern s a i false false → i < length s → Suffix s (i + 1) false stop → a < stop × stop ≤ length s
+bounds pattern lt suffix =
+    let end = flags.bounds suffix.0 (grind only (lt)) in
+    (grind only (after-slash pattern, end.0), end.1)

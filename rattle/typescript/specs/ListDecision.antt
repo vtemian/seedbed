@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌, ◌≤◌, ◌↔◌
+mod ListDecision (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+use Rattle.seedbed_typescript.specs.ItemRules cap as item
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, after
+from Rattle.seedbed_typescript.specs.Goals use items
+from Rattle.seedbed_typescript.specs.BindingRules cap use Binding, opened, another, More, arrayMode, ElementStart
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericListPrefix, open-list, next-parameter, GenericStart, GenericStop
+from Rattle.seedbed_typescript.specs.HeritageRules cap use HeritageKeyword
+from Rattle.seedbed_typescript.specs.EnumRules cap use EnumStart, EnumStop
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.AtomStart use ObjectStart, ItemStart
+from Rattle.seedbed_typescript.specs.SourceRules cap use AttributeName
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.CompilerLists as stop
+use Rattle.seedbed_typescript.specs.ListAgreement cap as end
+use Rattle.seedbed_typescript.specs.JsxTokens as jsx
+use Rattle.seedbed_typescript.specs.JsxRules cap as tags
+
+abbrev pub Starts : Bool → ℕ → Type 0
+Starts array k = (array ≡ true × ts.StartArrayBindingElements k) ⊎
+    (array ≡ false × ts.StartObjectBindingElements k)
+
+abbrev pub Stops : Bool → ℕ → Type 0
+Stops array k = (array ≡ true × stop.StopArrayBindingElements k) ⊎
+    (array ≡ false × stop.StopObjectBindingElements k)
+
+pub binding : {array : Bool} {k : ℕ} → Kind k → (ElementStart array k ↔ Starts array k)
+binding {array = true} d = grind only (d)
+binding {array = false} d = grind only (d)
+
+pub bound : {a p : Parser} → Binding items a p (Ok tt) → Kind p.token.kind
+bound (opened {a} _ _ move same) = grind only (after {a = enter a} move, same)
+bound (another {x = x} _ _ _ sep _) = after {a = x} sep.1
+
+abbrev pub Pattern : Parser → Parser → Type 0
+Pattern a p =
+    (ElementStart (arrayMode a) p.token.kind ↔ Starts (arrayMode a) p.token.kind) ×
+    (More a p ↔ ¬ (Stops (arrayMode a) p.token.kind)) ×
+    (Starts (arrayMode a) p.token.kind → More a p)
+
+pub pattern : {a p : Parser} → Binding items a p (Ok tt) → Pattern a p
+pattern {a} {p} d =
+    let cases : (arrayMode a ≡ true) ⊎ (arrayMode a ≡ false) = grind in
+    elim cases [
+      | inl array ↦ (binding (bound d), grind only (array, end.array-pattern a p array), grind only (array))
+      | inr obj ↦ (binding (bound d), grind only (obj, end.object-pattern a p obj), grind only (obj))
+    ]
+
+pub generic-bound : {mode : Bool} {a p : Parser} → GenericListPrefix mode a p → Kind p.token.kind
+generic-bound {a = a} (open-list step) = after {a = a} step.1
+generic-bound (next-parameter {x = x} _ _ sep _) = after {a = x} sep.1
+
+abbrev pub Parameter : Parser → Type 0
+Parameter p = ts.StartTypeParameters p.generator p.in_async p.token.kind
+
+abbrev pub Generics : Parser → Type 0
+Generics p =
+    (GenericStart p ↔ Parameter p) ×
+    (¬ (Parameter p) → (((p.token.kind ≡ 32) ⊎ GenericStop p.token.kind) ↔ stop.StopTypeParameters p.token.kind)) ×
+    ((Parameter p × stop.StopTypeParameters p.token.kind) ↔ (p.token.kind ≡ 119))
+
+pub generics : {mode : Bool} {a p : Parser} → GenericListPrefix mode a p → Generics p
+generics {p = p} d =
+    let start : GenericStart p ↔ Parameter p = grind only (generic-bound d) in
+    (start, λ no. end.generics p (λ yes. no (start.0 yes)), grind)
+
+pub heritage : (p : Parser) → (HeritageKeyword p ↔ ts.StartHeritageClauses p.token.kind) ×
+    (ts.StartHeritageClauses p.token.kind → ¬ (stop.StopHeritageClauses p.token.kind))
+heritage p = grind
+
+pub enumeration : (p : Parser) → (EnumStart p ↔ ts.StartEnumMembers p.token.kind) ×
+    (EnumStop p ↔ stop.StopEnumMembers p.token.kind) × (ts.StartEnumMembers p.token.kind → ¬ (EnumStop p))
+enumeration p = grind
+
+pub properties : {k : ℕ} → Kind k →
+    (LiteralProperty k ↔ ts.StartRestProperties k) × (ObjectStart k ↔ ts.StartObjectLiteralMembers k)
+properties d = grind only (d)
+
+pub object : {p : Parser} {answer : Bool} → ItemStart 20 p answer → Kind p.token.kind →
+    ((answer ≡ true) ↔ ts.StartObjectLiteralMembers p.token.kind)
+object d kind = grind only (d.0 (grind), (properties kind).1)
+
+abbrev pub Object : ℕ → Parser → Type 0
+Object close p = close ≡ 20 →
+    (ObjectStart p.token.kind ↔ ts.StartObjectLiteralMembers p.token.kind) ×
+    ((answer : Bool) → ItemStart close p answer → ((answer ≡ true) ↔ ts.StartObjectLiteralMembers p.token.kind))
+
+object-bound : {a p : Parser} → item.Prefix 20 a p → Kind p.token.kind
+object-bound {a} (item.open-list _ move) = after {a = a} move
+object-bound (item.next-item {x = x} _ _ sep _) = after {a = x} sep.1
+
+pub items-at : {close : ℕ} {a p : Parser} → item.Prefix close a p → Object close p
+items-at {p = p} d eq =
+    let kind = object-bound (rw eq at d) in
+    ((properties kind).1, λ answer h. object {p = p} {answer = answer} (rw eq at h) kind)
+
+pub attribute : {a b : Parser} {r : Step} → AttributeName a b r →
+    ((r ≡ Ok tt) ↔ ts.StartImportAttributes a.token.kind)
+attribute {r = Ok _} d = grind only (d)
+attribute {r = Err _} d = grind only (d)
+
+identifier : {a b : Parser} → jsx.Identifier false a b (Ok tt) → 80 ≤ a.token.kind
+identifier (jsx.missing low _ d) = absurd (grind only (low, d))
+identifier (jsx.receiver eq _ _ _ _ _ _) = absurd (grind only (eq))
+identifier (jsx.name k _ _ _ _) = k
+
+key : {a b : Parser} → jsx.TagName false a b (Ok tt) → 80 ≤ a.token.kind
+key (jsx.attribute _ d _) = identifier d
+key (jsx.namespace d _ _ _) = identifier d
+key (jsx.tag-end eq _ _) = absurd (grind only (eq))
+
+pub jsx-attribute : {a b : Parser} → tags.Attribute a b (Ok tt) → ts.StartJsxAttributes a.token.kind
+jsx-attribute (tags.spread k _) = inr k
+jsx-attribute (tags.bare _ d _ _) = inl (key d)
+jsx-attribute (tags.initialized _ d _ _ _) = inl (key d)

@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use ModifierKind, ClassModifier, MemberScan, first-member,
+    skip-modifier, ClassStart, ClassFollower, TypeScan, first-type, type-modifier, TypeStart, TypeFollower
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev Trace : Bool → Parser → Token → Bool → Bool → Type 0
+Trace cls a t line seen =
+    (cls ≡ true → MemberScan a t line seen) × (cls ≡ false → TypeScan a t line seen)
+
+abbrev Continue : Bool → ℕ → Type 0
+Continue cls k = ModifierKind k × (cls ≡ true → ¬ (ClassModifier k))
+
+abbrev ResultAt : Bool → Parser → Type 0
+ResultAt cls a = (t : Token) × (line seen : Bool) × Trace cls a t line seen × ¬ (Continue cls t.kind)
+
+abbrev Bounded : Parser → Token → Type 0
+Bounded a t = t.start ≤ t.end × t.end ≤ length a.source.now × (1 < t.kind → t.start < t.end)
+
+scan : (n : ℕ) (cls : Bool) (a : Parser) (t : Token) (line seen : Bool) →
+    Trace cls a t line seen → Bounded a t → length a.source.now < t.start + n → ResultAt cls a
+scan zero _ _ _ _ _ _ room bound = absurd (grind only (bound, room.0, room.1))
+scan (suc n) cls a t line seen pre room bound =
+    let cases : Continue cls t.kind ⊎ ¬ (Continue cls t.kind) = grind only (bound) in
+    elim cases [
+      | inr stop ↦ (t, line, seen, pre, stop)
+      | inl more ↦
+          let d = doc.ahead a t.end in
+          let sig = (doc.bounds d.2.1).0 in
+          let next : Trace cls a d.0 d.1 true =
+              (λ h. skip-modifier (pre.0 h) more.0 (more.1 h) d.2, λ h. type-modifier (pre.1 h) more.0 d.2) in
+          let inside : Bounded a d.0 =
+              (sig.1, sig.2 room.1, λ gt. grind only (gt, sig.1, sig.4.0)) in
+          let progress = room.2 (grind only (more.0)) in
+          scan n cls a d.0 d.1 true next inside (grind only (bound, progress, sig.0))
+    ]
+
+prefix : (cls : Bool) (a : Parser) → State a → ResultAt cls a
+prefix cls a cur =
+    scan (suc (length a.source.now)) cls a a.token a.line false (λ _. first-member, λ _. first-type)
+        (cur.0.1, cur.0.2, cur.0.4) (grind only (cur.0.2))
+
+abbrev Name : ℕ → Type 0
+Name k = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11)
+
+pub class-start : (a : Parser) → State a → (b : Bool) × ClassStart a b
+class-start a cur =
+    let direct = (a.token.kind ≡ 60) ⊎ (a.token.kind ≡ 27) in
+    let cases : direct ⊎ ¬ direct = grind only (cur.0.1) in
+    elim cases [
+      | inl hit ↦ (true, (λ _. refl, λ bad. absurd (bad hit)))
+      | inr regular ↦
+          let d = prefix true a cur in
+          let k = d.0.kind in
+          let pre = d.3.0 refl in
+          let end : ¬ (ModifierKind k × ¬ (ClassModifier k)) = λ h. d.4 (h.0, λ _. h.1) in
+          let forced = ClassModifier k ⊎ (k ≡ 42) in
+          let check = 83 ≤ k × k ≤ 166 × ¬ (k ≡ 139) × ¬ (k ≡ 153) in
+          let choice : forced ⊎ (¬ forced × ¬ (Name k)) ⊎
+              (¬ forced × Name k × ¬ check) ⊎ (¬ forced × Name k × check) = grind only (regular) in
+          elim choice [
+            | inl force ↦ (true, (λ _. refl, λ _. (d.0, d.1, d.2, pre, (end, λ _. refl,
+                λ _ _ _. refl, λ bad. absurd (bad force), λ bad. absurd (bad force)))))
+            | inr (inl other) ↦
+                let v = flag ((k ≡ 23) ⊎ (d.2 ≡ true × ClassFollower k d.1)) (grind only (other.1)) in
+                (v.0, (λ h. absurd (regular h), λ _. (d.0, d.1, d.2, pre, (end, λ h. absurd (other.0 h),
+                    λ _ h. absurd (other.1 h), λ _ h. absurd (other.1 h), λ _ _. v.1))))
+            | inr (inr (inl plain)) ↦
+                (true, (λ _. refl, λ _. (d.0, d.1, d.2, pre, (end, λ _. refl,
+                    λ _ _ _. refl, λ _ _ h. absurd (plain.2 h), λ _ h. absurd (h plain.1)))))
+            | inr (inr (inr kw)) ↦
+                let u = doc.ahead a d.0.end in
+                let v = flag (ClassFollower u.0.kind u.1) (grind only (kw.1)) in
+                (v.0, (λ h. absurd (regular h), λ _. (d.0, d.1, d.2, pre, (end, λ h. absurd (kw.0 h),
+                    λ _ _ h. absurd (h kw.2), λ _ _ _. (u.0, u.1, u.2, v.1), λ _ h. absurd (h kw.1)))))
+          ]
+    ]
+
+pub type-start : (a : Parser) → State a → (b : Bool) × TypeStart a b
+type-start a cur =
+    let k = a.token.kind in
+    let invalid = (k ≡ 59) ⊎ (k ≡ 58) in
+    let direct = (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 139) ⊎ (k ≡ 153) in
+    let cases : invalid ⊎ direct ⊎ (¬ invalid × ¬ direct) = grind only (cur.0.1) in
+    elim cases [
+      | inl bad ↦ (false, (λ _. refl, grind only (bad), λ h. absurd (h bad)))
+      | inr (inl good) ↦ (true, (grind only (good), λ _. refl, λ _ h. absurd (h good)))
+      | inr (inr regular) ↦
+          let d = prefix false a cur in
+          let n = d.0.kind in
+          let pre = d.3.1 refl in
+          let end : ¬ (ModifierKind n) = λ h. d.4 (h, λ bad. absurd (grind only (bad))) in
+          let choice : (n ≡ 23) ⊎ Name n ⊎ (¬ (n ≡ 23) × ¬ (Name n)) = grind only (regular) in
+          elim choice [
+            | inl left ↦
+                (true, (λ h. absurd (regular.0 h), λ _. refl, λ _ _. (d.0, d.1, d.2, pre, (end, λ _. refl,
+                    λ h. absurd (grind only (h, left)), λ h. absurd (h left)))))
+            | inr (inl name) ↦
+                let u = doc.ahead a d.0.end in
+                let v = flag (TypeFollower u.0.kind u.1) (grind only (name)) in
+                (v.0, (λ h. absurd (regular.0 h), λ h. absurd (regular.1 h), λ _ _.
+                    (d.0, d.1, d.2, pre, (end, grind only (name), λ _. (u.0, u.1, u.2, v.1), λ _ h. absurd (h name)))))
+            | inr (inr other) ↦
+                let v = flag (d.2 ≡ true × TypeFollower n d.1) (grind only (other)) in
+                (v.0, (λ h. absurd (regular.0 h), λ h. absurd (regular.1 h), λ _ _.
+                    (d.0, d.1, d.2, pre, (end, λ h. absurd (other.0 h), λ h. absurd (other.1 h), λ _ _. v.1))))
+          ]
+    ]

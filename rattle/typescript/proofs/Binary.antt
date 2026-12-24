@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Binary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Binary as rule
+use Rattle.seedbed_typescript.specs.Links as links
+from RattleGenerated.Prelude use inl, inr, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-parse_binary-returns-in_err-enter-clause-failure :
+    needs.parser-expression-parse_binary-returns-in_err-enter-clause-failure-goal
+parser-expression-parse_binary-returns-in_err-enter-clause-failure known =
+    links.failure (rule.depth (grind) (grind) (grind)) tt
+
+pub parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure :
+    needs.parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure-goal
+parser-expression-parse_binary-returns-in_err-parse_unary-clause-failure known =
+    links.failure (rule.unary (grind) (grind)) (grind)
+
+pub parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure :
+    needs.parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure-goal
+parser-expression-parse_binary-returns-then-not-closing_slash-clause-failure known =
+    let start : known.mark-m.result.start ≡ known.args.p.old.token.start = grind in
+    rw start (links.failure (rule.adjacent (grind with_elements) (grind)) (grind))
+
+pub parser-expression-parse_binary-returns-in_err-parse_type-clause-failure :
+    needs.parser-expression-parse_binary-returns-in_err-parse_type-clause-failure-goal
+parser-expression-parse_binary-returns-in_err-parse_type-clause-failure known =
+    links.failure (rule.type-error known.loop-op.invariant.4.0 known.rescan_greater.ensures.scan
+        (grind) (grind) known.bump.ensures.transition (grind with_elements)) (known.loop-op.invariant.4.1, grind)
+
+pub parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure :
+    needs.parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure-goal
+parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure known =
+    links.failure (rule.operand {next = known.next_min.result} {rhs = known.borrow-leaf.new}
+        known.loop-op.invariant.4.0 (known.borrow-rescan_greater.new, grind) (grind))
+        (known.loop-op.invariant.4.1, grind)
+
+pub parser-expression-parse_binary-returns-in_err-progress-clause-failure :
+    needs.parser-expression-parse_binary-returns-in_err-progress-clause-failure-goal
+parser-expression-parse_binary-returns-in_err-progress-clause-failure known =
+    let prefix = known.loop-op.invariant.4 in
+    let op = known.borrow-rescan_greater.new in
+    elim known.after-if-op-eq130.branch [
+      | inl cast ↦ links.failure (rule.cast-stalled prefix.0
+          (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind with_elements) (grind)) (prefix.1, grind)
+      | inr pair ↦
+          let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
+          links.failure (rule.pair-stalled prefix.0 (op, grind) right.0 (grind) (grind)) (prefix.1, right.1)
+    ]

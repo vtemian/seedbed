@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use Bool, false, ℕ, true, Ok, Err, refl
+mod ModuleGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish, root, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use import-statement, export-statement, operand
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, compose
+from Rattle.seedbed_typescript.specs.PrimaryGrowth enabled use ident
+from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use head, phase, entity, import-head, exports
+from Rattle.seedbed_typescript.specs.SourceGrowth enabled use specifier, source
+from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, awaiting
+from Rattle.seedbed_typescript.specs.ModuleRules use AliasHead, AliasHeadCalls, local-name, loaded, alias, terminate,
+    imported, ExportHead, ExportHeadCalls, assigned, global-name, local-list, remote-list, exported
+
+pub alias-start : (a p : Parser) → AliasStart a p → Grows a p
+alias-start a p d = compose (ident a d.0 d.1) (skip d.0 p d.2.1)
+
+pub alias-head : {cap : ℕ} {a b : Parser} → (d : AliasHead cap a b) → All (AliasHeadCalls cap d) → Grows a b
+alias-head {a = a} (local-name {p} d _ name) _ = compose (alias-start a p d) (entity name)
+alias-head {cap} {a} (loaded {p} {x} {y} {z} d h spec token end) next =
+    let ext = compose (skip p h.0 h.1.1.1) (skip h.0 x h.2.1) in
+    let value = specifier cap x y spec next in
+    let body = compose (compose ext value) (skip y z token.1) in
+    compose (alias-start a p d) (root {a = p} {b = z} {k = 284} body end)
+
+pub load : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (import-statement m a b r)
+load {r = Err _} _ _ = tt
+load {m = m} {a} {b} {r = Ok _} (alias {x = x} d _ _ (terminate {p} {q} h token eq)) next = λ xs start pre.
+    let lead = compose (skip a d.0 d.1.1) (phase d.3 d.0 x d.5 d.6) in
+    finish m 272 q b start (compose (compose pre lead) (compose (alias-head h next) (semi p q token))) eq
+load {m = m} {a} {b} {r = Ok _} (imported {p} {x} {y} d h token eq) next = λ xs start pre.
+    finish m 273 y b start (compose (compose pre (import-head a p d)) (compose (source h next) (semi x y token))) eq
+
+pub outgoing : {cap : ℕ} {a : Parser} {k : ℕ} {b : Parser} → (d : ExportHead cap a k b) →
+    All (ExportHeadCalls cap d) → Grows a b
+outgoing {a = a} {b = b} (assigned {x} d _) next =
+    let lead = compose (skip a d.0 d.1.1) (skip d.0 x d.3) in
+    compose lead (next (operand (awaiting x) b (Ok tt)) refl)
+outgoing {a = a} {b = b} (global-name {p} {x} d token name) _ =
+    let lead = compose (skip a d.0 d.1.1) (skip d.0 p d.2.1) in
+    compose lead (compose (skip p x token.1) (head true 1003 x b name))
+outgoing {a = a} (local-list {p} d h _) _ = compose (skip a p d.0.1) (exports h)
+outgoing {a = a} (remote-list {x} d h) next =
+    let pre = compose (skip a d.0 d.2.0.1) (exports d.3) in
+    compose (compose pre (skip d.1 x d.4.1)) (source h next)
+
+pub publish : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (export-statement m a b r)
+publish {r = Err _} _ _ = tt
+publish {m = m} {a} {b} {r = Ok _} (exported {k} {x} {y} d token eq) next = λ xs start pre.
+    finish m k (record y { in_async = a.in_async }) b start (compose (compose pre (outgoing d next)) (semi x y token)) eq

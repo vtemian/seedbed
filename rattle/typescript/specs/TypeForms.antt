@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeForms (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌+◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, close, Reject
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.DocRules cap use Start
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, typed
+
+pub data TypeIndex (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    array-type : {p x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p false →
+        Expect 24 p x r → b ≡ elim r [ | Ok _ ↦ close m 189 x | Err _ ↦ x ] → TypeIndex m a b r
+    bad-index : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 23 → Skip a p → Start p true →
+        Entry p b (Err e) → TypeIndex m a b (Err e)
+    indexed : {p q x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p true →
+        Entry p q (Ok tt) → Expect 24 q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 200 x | Err _ ↦ x ] → TypeIndex m a b r
+
+pub data Parenthesized (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-inner : {p b : Parser} {e : Diagnostic} → Skip a p → Entry p b (Err e) →
+        Parenthesized m a b (Err e)
+    grouped : {p x y b : Parser} {r : Step} → Skip a p → Entry p x (Ok tt) →
+        Expect 22 x y r → b ≡ elim r [ | Ok _ ↦ close m 197 y | Err _ ↦ y ] → Parenthesized m a b r
+
+abbrev pub ThisPredicate : Parser → Type 0
+ThisPredicate p = p.line ≡ false × p.token.kind ≡ 142
+
+pub data ThisType (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    receiver : {b : Parser} → Emit 198 a b → ¬ (ThisPredicate b) → ThisType m a b (Ok tt)
+    narrowed : {p q x b : Parser} {r : Step} → Emit 198 a p → ThisPredicate p → Skip p q →
+        Entry q x r → b ≡ elim r [ | Ok _ ↦ close m 183 x | Err _ ↦ x ] → ThisType m a b r
+
+abbrev pub Grouping : Mark → Parser → Parser → Step → Type 0
+Grouping m a b r =
+    (a.token.kind ≡ 21 → Parenthesized m a b r) × (a.token.kind ≡ 110 → ThisType m a b r)
+
+abbrev pub Star : Parser → Parser → Step → Type 0
+Star a b r =
+    let t = a.token in
+    let split = t.kind ≡ 67 × t.start < t.end in
+    ((t.kind ≡ 42) ⊎ (t.kind ≡ 67)) → r ≡ Ok tt ×
+    (split → Emit 313 (record a { token = record t { end = t.start + 1 } }) b) ×
+    (¬ split → Emit 313 a b)
+
+abbrev pub AfterQuestion : Parser → Parser → Type 0
+AfterQuestion a p =
+    let next = a.token.start + 1 in
+    a.token.start < a.token.end × doc.Ahead a next p.token p.line ×
+    p ≡ record a { token = p.token; line = p.line; end = next; doc_token = doc.mode a next }
+
+abbrev pub UnknownEnd : ℕ → Type 0
+UnknownEnd k = (k ≡ 28) ⊎ (k ≡ 20) ⊎ (k ≡ 22) ⊎ (k ≡ 32) ⊎ (k ≡ 52) ⊎ (k ≡ 64)
+
+pub data Nullable (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    empty-question : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start →
+        Reject 1110 a b e → Nullable m a b (Err e)
+    unknown-type : {p b : Parser} → AfterQuestion a p → UnknownEnd p.token.kind →
+        b ≡ close m 314 p → Nullable m a b (Ok tt)
+    nullable-type : {p x b : Parser} {r : Step} → AfterQuestion a p → ¬ (UnknownEnd p.token.kind) →
+        Entry p x r → b ≡ elim r [ | Ok _ ↦ close m 315 x | Err _ ↦ x ] → Nullable m a b r
+
+abbrev pub Rescanned : Mark → Parser → Parser → Step → Type 0
+Rescanned m a b r =
+    Star a b r × ((a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61) → Nullable m a b r)
+
+abbrev pub ParenCalls : {m : Mark} {a b : Parser} {r : Step} → Parenthesized m a b r → Calls
+ParenCalls (missing-inner {p} {b} {e} _ _) = one (typed true p b (Err e))
+ParenCalls (grouped {p} {x} _ _ _ _) = one (typed true p x (Ok tt))
+
+abbrev pub ThisCalls : {m : Mark} {a b : Parser} {r : Step} → ThisType m a b r → Calls
+ThisCalls (receiver _ _) = empty
+ThisCalls (narrowed {p} {q} {x} {b} {r} _ _ _ _ _) = one (typed true q x r)
+
+abbrev pub NullableCalls : {m : Mark} {a b : Parser} {r : Step} → Nullable m a b r → Calls
+NullableCalls (empty-question _ _) = empty
+NullableCalls (unknown-type _ _ _) = empty
+NullableCalls (nullable-type {p} {x} {r = r} _ _ _ _) = one (typed true p x r)
+
+abbrev pub IndexCalls : {m : Mark} {a b : Parser} {r : Step} → TypeIndex m a b r → Calls
+IndexCalls (array-type _ _ _ _ _) = empty
+IndexCalls (bad-index {p} {b} {e} _ _ _ _) = one (typed true p b (Err e))
+IndexCalls (indexed {p} {q} _ _ _ _ _ _) = one (typed true p q (Ok tt))

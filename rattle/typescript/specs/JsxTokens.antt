@@ -1,0 +1,241 @@
+from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, eqb, ◌||◌, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
+from Rattle.seedbed_typescript.specs.Lexeme use Wide
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Name
+from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
+from native.List use get_or
+pub from Rattle.seedbed_typescript.specs.KeywordEscape use Plain
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
+from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
+
+abbrev pub Raw : Parser → ℕ → Type 0
+Raw a i =
+    let s = a.source.now in
+    let start = a.token.start in
+    start ≡ a.end × start < length s × AttributeEnd s (start + 1) (get_or s start 0) i
+
+pub data AttributeString (a : Parser) : Parser → Step → Type 0 where
+    trivia : {b : Parser} → ¬ (a.token.start ≡ a.end) → Emit 11 a b → AttributeString a b (Ok tt)
+    outside : {b : Parser} {e : Diagnostic} → a.token.start ≡ a.end → length a.source.now ≤ a.token.start →
+        Reject 1002 a b e → AttributeString a b (Err e)
+    unterminated : {b : Parser} {e : Diagnostic} → Raw a (length a.source.now) → b ≡ a →
+        e ≡ record { code = 1002; offset = length a.source.now } → AttributeString a b (Err e)
+    quoted : {i : ℕ} {b : Parser} → Raw a i → i < length a.source.now →
+        Emit 11 (record a { token = record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 } }) b →
+        AttributeString a b (Ok tt)
+
+abbrev pub Opened : Bool → Bool → Parser → Parser → Type 0
+Opened attribute spread a x =
+    (p : Parser) × Expect 19 a p (Ok tt) ×
+    (spread ≡ true → Expect 26 p x (Ok tt)) ×
+    (spread ≡ false → ¬ (p.token.kind ≡ 20) ×
+        (attribute ≡ true → x ≡ p) × (attribute ≡ false → Take 26 p x))
+
+abbrev pub Priority : Parser → ℕ → Diagnostic → Type 0
+Priority a code e =
+    let early = ¬ (a.token.kind ≡ 3) × a.token.start < a.token.offset in
+    (early → e ≡ record { code = code; offset = a.token.start }) × (¬ early → e ≡ issue a.token code)
+
+abbrev pub End : Parser → Type 0
+End p = (p.token.kind ≡ 1) ⊎ (p.token.kind ≡ 3)
+
+abbrev pub MissingDots : Parser → Diagnostic → Type 0
+MissingDots p e =
+    let blank = (p.token.kind ≡ 3) ⊎ (p.token.kind ≡ 1 × p.end < p.token.start) in
+    ¬ (p.token.kind ≡ 26) × (blank → e ≡ record { code = 1109; offset = p.end }) ×
+        (¬ blank → Priority p 1005 e)
+
+abbrev pub EscapeIssue : Parser → ℕ → Option Diagnostic → Type 0
+EscapeIssue a stop answer =
+    let s = a.source.now in
+    let t = a.token in
+    let bad = Some record { code = 17021; offset = t.start } in
+    let more = t.end < stop × stop < length s × get_or s stop 0 ≡ 92 in
+    (¬ (t.code ≡ 0) → answer ≡ None) ×
+    (t.code ≡ 0 →
+        (¬ (Plain s t.start t.end) → answer ≡ bad) ×
+        (Plain s t.start t.end →
+            (¬ more → answer ≡ None) ×
+            (more → (c : ℕ) × (w : ℕ) × (code : ℕ) × (valid : Bool) ×
+                Escape s stop c w code × Allowed c false valid ×
+                (valid ≡ false → answer ≡ None) ×
+                (valid ≡ true → (code ≡ 0 → answer ≡ bad) ×
+                    (¬ (code ≡ 0) → answer ≡ Some record { code = code; offset = stop + w })))))
+
+abbrev pub Extended : Parser → ℕ → Parser
+Extended a stop = record a { token = record a.token { end = stop } }
+
+pub data Identifier (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
+    early : {b : Parser} {e : Diagnostic} → a.token.kind < 80 → ¬ (a.token.kind ≡ 3) →
+        a.token.start < a.token.offset → b ≡ a → e ≡ record { code = 1003; offset = a.token.start } →
+        Identifier tag a b (Err e)
+    missing : {b : Parser} {r : Step} → a.token.kind < 80 →
+        ¬ (¬ (a.token.kind ≡ 3) × a.token.start < a.token.offset) → IdentifierName a b r → Identifier tag a b r
+    escape : {b : Parser} {stop : ℕ} {e : Diagnostic} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
+        EscapeIssue a stop (Some e) → b ≡ a → Identifier tag a b (Err e)
+    receiver : {b : Parser} {next : ℕ} → tag ≡ true → a.token.kind ≡ 110 →
+        Suffix a.source.now a.token.end true a.token.end → EscapeIssue a a.token.end None → Nth a 1 next → ¬ (next ≡ 59) →
+        Emit 110 a b → Identifier tag a b (Ok tt)
+    name : {b : Parser} {stop : ℕ} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
+        EscapeIssue a stop None → (tag ≡ true → a.token.kind ≡ 110 → stop ≡ a.token.end → Nth a 1 59) →
+        Emit 80 (Extended a stop) b → Identifier tag a b (Ok tt)
+
+abbrev pub Property : Parser → Parser → Parser → Parser → Parser → Type 0
+Property a p q x b = Dot p q × EntityRight false q x (Ok tt) × EscapeIssue q q.token.end None ×
+    b ≡ close (mark a) 212 x
+
+pub data Path (a : Parser) : Parser → Type 0 where
+    simple : {p : Parser} → Identifier true a p (Ok tt) → ¬ (p.token.kind ≡ 59) → Path a p
+    dotted : {p q x b : Parser} → Path a p → Property a p q x b → p.token.start < b.token.start → Path a b
+
+pub data TagName (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
+    first-error : {b : Parser} {e : Diagnostic} → Identifier tag a b (Err e) → TagName tag a b (Err e)
+    attribute : {b : Parser} → tag ≡ false → Identifier false a b (Ok tt) → ¬ (b.token.kind ≡ 59) →
+        TagName tag a b (Ok tt)
+    namespace : {p q x b : Parser} {r : Step} → Identifier tag a p (Ok tt) → Expect 59 p q (Ok tt) →
+        Identifier false q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 296 x ] →
+        TagName tag a b r
+    right-error : {p q b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Dot p q →
+        EntityRight false q b (Err e) → TagName tag a b (Err e)
+    right-escape : {p q b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Dot p q →
+        EntityRight false q b (Ok tt) → EscapeIssue q q.token.end (Some e) → TagName tag a b (Err e)
+    stalled : {p q x b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Property a p q x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → TagName tag a b (Err e)
+    tag-end : {b : Parser} → tag ≡ true → Path a b → ¬ (b.token.kind ≡ 25) → TagName tag a b (Ok tt)
+
+abbrev pub Stop : Parser → Type 0
+Stop a = (a.token.kind ≡ 44) ⊎ (a.token.kind ≡ 32) ⊎ (a.token.kind ≡ 1)
+
+abbrev pub list-mark : Parser → Mark
+list-mark a = record (mark a) {
+    start = cond (eqb a.token.kind 44 || eqb a.token.kind 32) a.end a.token.start
+}
+
+abbrev pub White : ℕ → Type 0
+White c = (9 ≤ c × c ≤ 13) ⊎ (c ≡ 32) ⊎ (c ≡ 8232) ⊎ (c ≡ 8233) ⊎ Wide c
+
+pub data Padding (s : List ℕ) (start stop : ℕ) : ℕ → Type 0 where
+    begin : Padding s start stop start
+    skip : {i c w : ℕ} → Padding s start stop i → i < length s → Decoded s i c w →
+        i + w ≤ stop → White c → Padding s start stop (i + w)
+
+abbrev pub TextStart : List ℕ → ℕ → ℕ → ℕ → Type 0
+TextStart s start stop pos =
+    Padding s start stop pos ×
+    (pos < stop → pos < length s → (c : ℕ) × (w : ℕ) × Decoded s pos c w ×
+        ¬ (pos + w ≤ stop × White c))
+
+abbrev pub Boundary : ℕ → Type 0
+Boundary c = (c ≡ 60) ⊎ (c ≡ 123)
+
+abbrev pub NextIssue : ℕ → ℕ → Option Diagnostic → Option Diagnostic
+NextIssue c i old =
+    elim old [
+      | Some e ↦ Some e
+      | None ↦ cond (eqb c 62 || eqb c 125)
+            (Some record { code = cond (eqb c 125) 1381 1382; offset = i }) None
+    ]
+
+pub data TextRun (s : List ℕ) (start : ℕ) : ℕ → Option Diagnostic → Type 0 where
+    initial : TextRun s start start None
+    extend : {i : ℕ} {e next : Option Diagnostic} → TextRun s start i e → i < length s →
+        ¬ (Boundary (get_or s i 0)) → next ≡ NextIssue (get_or s i 0) i e → TextRun s start (i + 1) next
+
+abbrev pub TextEnd : List ℕ → ℕ → ℕ → Option Diagnostic → Type 0
+TextEnd s start end answer =
+    let conflict = end < length s × get_or s end 0 ≡ 60 × Marker s end in
+    (e : Option Diagnostic) × TextRun s start end e × (end < length s → Boundary (get_or s end 0)) ×
+    (¬ conflict → answer ≡ e) ×
+    (conflict →
+        let problem = Some record { code = 1005; offset = start } in
+        answer ≡ elim e [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ])
+
+abbrev pub ChildError : Parser → Diagnostic → Diagnostic → Diagnostic → Type 0
+ChildError p absentTag error answer =
+    let unclosed = ¬ (error.code ≡ 2321) × End p in
+    (unclosed → answer ≡ absentTag) × (¬ unclosed → answer ≡ error)
+
+abbrev pub Closing : Parser → Type 0
+Closing p = p.end + 2 ≤ length p.source.now × get_or p.source.now p.end 0 ≡ 60 ×
+    get_or p.source.now (p.end + 1) 0 ≡ 47
+
+abbrev pub unclosed : ℕ → Bool → Diagnostic
+unclosed location fragment = record { code = cond fragment 17014 17008; offset = location }
+
+abbrev pub TextAt : Parser → Type 0
+TextAt a = a.end < length a.source.now × ¬ (Boundary (get_or a.source.now a.end 0))
+
+abbrev pub Bytes : List ℕ → Node → Node → ℕ → Type 0
+Bytes s x y n = (i : ℕ) → i < n → get_or s (x.start + i) 0 ≡ get_or s (y.start + i) 0
+
+abbrev pub Spelling : List ℕ → Node → Node → Type 0
+Spelling s x y =
+    x.start ≤ x.end × x.end ≤ length s × y.start ≤ y.end × y.end ≤ length s ×
+    x.end - x.start ≡ y.end - y.start × Bytes s x y (x.end - x.start)
+
+abbrev pub Part : List ℕ → Node → Node → Type 0
+Part s x y = x.kind ≡ y.kind × (x.kind ≡ 80 → Spelling s x y)
+
+abbrev pub Parts : Parser → ℕ → ℕ → ℕ → Type 0
+Parts p first other n =
+    let absentNode : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    (i : ℕ) → i < n → Part p.source.now (get_or p.nodes (first + i) absentNode) (get_or p.nodes (other + i) absentNode)
+
+abbrev pub Equivalent : Parser → ℕ → ℕ → ℕ → Type 0
+Equivalent p first last other =
+    first < last × last ≤ other × other ≤ length p.nodes × last - first ≡ length p.nodes - other ×
+    Parts p first other (last - first)
+
+abbrev pub Slash : Parser → Parser → Type 0
+Slash a p = Closing a × Reset a (a.end + 2) p
+
+abbrev pub Mismatch : Parser → Diagnostic → Type 0
+Mismatch p e = e ≡ record { code = 17002; offset = p.end }
+
+pub data ClosingName (fragment : Bool) (first last : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    fragment-end : {b : Parser} → fragment ≡ true → Slash a b → b.token.kind ≡ 32 →
+        ClosingName fragment first last a b (Ok tt)
+    fragment-error : {b : Parser} {e : Diagnostic} → fragment ≡ true → Slash a b →
+        ¬ (b.token.kind ≡ 32) → Priority b 17015 e → ClosingName fragment first last a b (Err e)
+    malformed : {p b : Parser} {err e : Diagnostic} → fragment ≡ false → Slash a p → TagName true p b (Err err) →
+        (p.end < err.offset → Mismatch p e) → (err.offset ≤ p.end → e ≡ err) →
+        ClosingName fragment first last a b (Err e)
+    wrong : {p b : Parser} {e : Diagnostic} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
+        ¬ (Equivalent b first last (length p.nodes)) → Mismatch p e → ClosingName fragment first last a b (Err e)
+    paired : {p b : Parser} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
+        Equivalent b first last (length p.nodes) → ClosingName fragment first last a b (Ok tt)
+
+abbrev pub Recoverable : ℕ → ℕ → Type 0
+Recoverable code k = (code ≡ 1005 × Name k) ⊎ (code ≡ 1110 × k ≡ 28)
+
+abbrev pub OpenEnd : ℕ → ℕ → ℕ → ℕ → Type 0
+OpenEnd k t u v =
+    (¬ (k ≡ 28) × t ≡ 32) ⊎
+    (k ≡ 28 × u ≡ 32 × ((t ≡ 32) ⊎ (((t ≡ 28) ⊎ Name t) × v ≡ 32)))
+
+abbrev pub ArgumentError : ℕ → Parser → Diagnostic → Diagnostic → Type 0
+ArgumentError loc p err answer =
+    let k = p.token.kind in
+    let probe = Recoverable err.code k in
+    (¬ probe → answer ≡ err) ×
+    (probe → (t u v : ℕ) × Nth p 1 t × Nth p 2 u × Nth p 3 v ×
+        (¬ (OpenEnd k t u v) → answer ≡ err) ×
+        (OpenEnd k t u v → (i : ℕ) × AttributeEnd p.source.now p.token.end 60 i ×
+            answer ≡ cond (eqb i (length p.source.now)) (unclosed loc false) err))
+
+abbrev pub leave : Parser → Parser
+leave p = record p { depth = p.depth - 1 }
+
+abbrev pub complete : Parser → Bool → Parser → Parser → Parser
+complete a f y w =
+    let ending = close (record { first = length y.nodes; start = y.end }) (cond f 291 288) w in
+    leave (close (mark a) (cond f 289 285) ending)
+
+pub data Finish (a : Parser) (f : Bool) (first last : ℕ) (y : Parser) : Step → Parser → Step → Type 0 where
+    child-failed : {e : Diagnostic} → Finish a f first last y (Err e) y (Err e)
+    close-failed : {b : Parser} {e : Diagnostic} → ClosingName f first last y b (Err e) →
+        Finish a f first last y (Ok tt) b (Err e)
+    closing : {z w b : Parser} {r : Step} → ClosingName f first last y z (Ok tt) → Expect 32 z w r →
+        b ≡ elim r [ | Err _ ↦ w | Ok _ ↦ complete a f y w ] → Finish a f first last y (Ok tt) b r

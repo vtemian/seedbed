@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same, except
+from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
+from Rattle.seedbed_typescript.specs.AssignmentReplay use derive
+from Rattle.seedbed_typescript.specs.SourceRules use Prefix, first, append, AttributeList, opening, name, colon, value,
+    stalled, closing, Options, options-open, options-key, options-colon, options-list, options-close, ModuleSpecifier,
+    ModuleSource, source-error, standalone, attributed, AttributeSteps, AttributeCalls, OptionsCalls, SourceCalls
+
+prefix : {lo hi : ℕ} {a : Parser} {more : Bool} {b : Parser} → lo ≤ hi → (d : Prefix lo a more b) →
+    (u : Prefix hi a more b) × Carries (AttributeSteps lo d) (AttributeSteps hi u)
+prefix _ (first intro) = (first intro, none)
+prefix h (append pre d progress) =
+    let moved = prefix h pre in
+    (append moved.0 (d.0, derive h tt d.1, d.2) progress, join moved.1 (same tt))
+
+pub attributes : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : AttributeList lo m a b r) →
+    (u : AttributeList hi m a b r) × Carries (AttributeCalls lo d) (AttributeCalls hi u)
+attributes _ _ (opening err) = (opening err, none)
+attributes h _ (name pre more err) = let moved = prefix h pre in (name moved.0 more err, moved.1)
+attributes h _ (colon pre more key err) = let moved = prefix h pre in (colon moved.0 more key err, moved.1)
+attributes h clear (value pre key err) =
+    let moved = prefix h pre in (value moved.0 key (derive h clear err), join moved.1 (same clear))
+attributes h _ (stalled pre d stuck err) =
+    let moved = prefix h pre in
+    (stalled moved.0 (d.0, derive h tt d.1, d.2) stuck err, join moved.1 (same tt))
+attributes h _ (closing pre stop right end) =
+    let moved = prefix h pre in (closing moved.0 stop right end, moved.1)
+
+pub options : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Options lo a b r) →
+    (u : Options hi a b r) × Carries (OptionsCalls lo d) (OptionsCalls hi u)
+options _ _ (options-open err) = (options-open err, none)
+options _ _ (options-key intro test err) = (options-key intro test err, none)
+options _ _ (options-colon key err) = (options-colon key err, none)
+options h clear (options-list pre err) =
+    let moved = attributes h clear err in (options-list pre moved.0, moved.1)
+options h _ (options-close pre d sep right) =
+    let moved = attributes h tt d in (options-close pre moved.0 sep right, moved.1)
+
+pub specifier : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → ModuleSpecifier lo a b r → ModuleSpecifier hi a b r
+specifier h d = (d.0, λ k. sequence h (d.1 k))
+
+pub source : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ModuleSource lo a b r) →
+    (u : ModuleSource hi a b r) × Carries (SourceCalls lo d) (SourceCalls hi u)
+source h clear (source-error err) = (source-error (specifier h err), except (same clear))
+source h _ (standalone d stop) = (standalone (specifier h d) stop, except (same tt))
+source h clear (attributed d test marker skip attrs) =
+    let moved = attributes h clear attrs in
+    (attributed (specifier h d) test marker skip moved.0, join (except (same tt)) moved.1)

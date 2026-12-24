@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, refl, ◌≡◌
+mod KeyAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use property-name
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, after, finish
+from Rattle.seedbed_typescript.specs.PropertyRules cap use literal, computed
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.KeyFields cap use kind
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout, PropertyName, computed-property-name
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.KindAgreement use expression
+use Rattle.seedbed_typescript.specs.GroupedFields cap as grouped
+
+pub data Key : View → Type 0 where
+    simple : {k i j : ℕ} → PropertyName k → ¬ (k ≡ 168) → Key (add nil k i j nil)
+    bracket : {i j : ℕ} {kids : View} → Layout 168 kids → Key (add nil 168 i j kids)
+
+pub one : {v : View} → Key v → One PropertyName v
+one (simple d _) = row d
+one (bracket _) = row (grind)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Key v × Output a b v
+
+pub derive : {a b : Parser} → Run (property-name a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (literal _ d) _) =
+    let k = kind a.token.kind in
+    (add nil k a.token.start a.token.end nil, simple (grind) (grind), leaf k a b d.1)
+derive {a} {b} (node (computed {q} {x} token group end) next) =
+    let d = grouped.derive group next in
+    let child = d.1 in
+    let layout = computed-property-name (child.1, child.2,
+        (child.0, child.3, (expression child.0).1 (inl child.4), child.5)) in
+    (add nil 168 a.token.start b.end d.0, bracket layout, finish a x b 168 (after a q x token.1 d.2) end)
+
+pub success : {a b : Parser} {r : Step} → Run (property-name a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok = absurd (grind only (ok))
+success {r = Ok _} d _ = derive d

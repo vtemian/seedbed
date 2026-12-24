@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear, Lift
+from Rattle.seedbed_typescript.specs.Goals use Need, typed, constraint-body
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, guard
+from Rattle.seedbed_typescript.specs.CallableReplay use test, callable
+from Rattle.seedbed_typescript.specs.OperandReplay use operand as parse
+from Rattle.seedbed_typescript.specs.OperandRules use BaseSyntax
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body, SeparatedCalls
+from Rattle.seedbed_typescript.specs.SeparatedReplay use list
+from Rattle.seedbed_typescript.specs.UnionRules use Constituent, probe-error, function, constructor, operand, Union,
+    Head, Derive, scoped, exhausted, binding-error, signature, invalid-union, plain, invalid-bound, question,
+    then-type, colon, else-type, conditional, ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
+
+pub part : {lo hi : ℕ} {mode union inter : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Constituent lo (BaseSyntax lo) mode union inter a b r) →
+    (u : Constituent hi (BaseSyntax hi) mode union inter a b r) × Carries (ConstituentCalls lo d) (ConstituentCalls hi u)
+part _ clear (probe-error _ d _) = absurd (clear d.0.5)
+part h _ (function g d end err) = let moved = test h d in (function g moved.0 end err, moved.1)
+part h _ (constructor g d ctor end err) =
+    let moved = test h d in (constructor g moved.0 ctor end err, moved.1)
+part h clear (operand head d) =
+    let moved = parse h clear d in
+    (operand (λ g. ((test h (head g).0).0, (head g).1)) moved.0,
+        join (guard (λ g. (test h (head g).0).1)) moved.1)
+
+pub union : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Union lo (BaseSyntax lo) mode a b r) →
+    (u : Union hi (BaseSyntax hi) mode a b r) × Carries (UnionCalls lo d) (UnionCalls hi u)
+union {lo} {hi} h clear d =
+    list (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls lo item) inner)
+        (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls hi item) inner)
+        (λ _ _ _ _ ok inner. list (λ _ _ _ _ item. ConstituentCalls lo item)
+            (λ _ _ _ _ item. ConstituentCalls hi item) (λ _ _ _ _ c item. part h c item) ok inner) clear d
+
+head : {lo hi : ℕ} {mode : Bool} {a p : Parser} →
+    lo ≤ hi → (d : Head lo (BaseSyntax lo) mode a p) →
+    (u : Head hi (BaseSyntax hi) mode a p) × Carries (TypeHeadCalls lo d) (TypeHeadCalls hi u)
+head h d = let probe = test h d.0.2 in let moved = union h tt d.1 in
+    (((grind only (h, d.0.0), d.0.1, probe.0), moved.0), join probe.1 moved.1)
+
+derive : {lo hi : ℕ} {phase : Phase} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Derive lo (BaseSyntax lo) phase a b r) →
+    (u : Derive hi (BaseSyntax hi) phase a b r) × Carries (TypeCalls lo d) (TypeCalls hi u)
+derive h clear (scoped d end) = let moved = derive h clear d in (scoped moved.0 end, moved.1)
+derive _ clear (exhausted _ _ err) = absurd (clear (grind only (err)))
+derive _ clear (binding-error _ _ d _) = absurd (clear d.0.5)
+derive h clear (signature room d) =
+    let moved = callable h clear d in (signature (grind only (h, room)) moved.0, moved.1)
+derive h clear (invalid-union pre d) =
+    let probe = test h pre.2 in let moved = union h clear d in
+    (invalid-union (grind only (h, pre.0), pre.1, probe.0) moved.0, join probe.1 moved.1)
+derive h _ (plain d stop end) = let moved = head h d in (plain moved.0 stop end, moved.1)
+derive h clear (invalid-bound pre d) =
+    let before = head h pre.1 in let bound = derive h clear d in
+    (invalid-bound (pre.0, before.0, pre.2, pre.3) bound.0, join before.1 bound.1)
+derive h _ (question pre d err) =
+    let before = head h pre.1 in let bound = derive h tt d in
+    (question (pre.0, before.0, pre.2, pre.3) bound.0 err, join before.1 bound.1)
+derive h clear (then-type pre d q t) =
+    let before = head h pre.1 in let bound = derive h tt d in let yes = derive h clear t in
+    (then-type (pre.0, before.0, pre.2, pre.3) bound.0 q yes.0, join before.1 (join bound.1 yes.1))
+derive h _ (colon pre d q t err) =
+    let before = head h pre.1 in let bound = derive h tt d in let yes = derive h tt t in
+    (colon (pre.0, before.0, pre.2, pre.3) bound.0 q yes.0 err, join before.1 (join bound.1 yes.1))
+derive h clear (else-type pre d q t c f) =
+    let before = head h pre.1 in let bound = derive h tt d in
+    let yes = derive h tt t in let no = derive h clear f in
+    (else-type (pre.0, before.0, pre.2, pre.3) bound.0 q yes.0 c no.0, join before.1 (join bound.1 (join yes.1 no.1)))
+derive h _ (conditional pre d q t c f end) =
+    let before = head h pre.1 in let bound = derive h tt d in
+    let yes = derive h tt t in let no = derive h tt f in
+    (conditional (pre.0, before.0, pre.2, pre.3) bound.0 q yes.0 c no.0 end, join before.1 (join bound.1 (join yes.1 no.1)))
+
+pub lift : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (typed mode a b r)
+        (λ (d : Derive lo (BaseSyntax lo) (entry mode) a b r). Need (TypeCalls lo d))
+        (λ (d : Derive hi (BaseSyntax hi) (entry mode) a b r). Need (TypeCalls hi d))
+lift h d clear = let x = derive h clear d in (x.0, read x.1)
+
+pub constraint : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (constraint-body a b r)
+        (λ (d : Derive lo (BaseSyntax lo) (body false) a b r). Need (TypeCalls lo d))
+        (λ (d : Derive hi (BaseSyntax hi) (body false) a b r). Need (TypeCalls hi d))
+constraint h d clear = let x = derive h clear d in (x.0, read x.1)

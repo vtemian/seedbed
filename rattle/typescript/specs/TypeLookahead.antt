@@ -1,0 +1,120 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel, Argument, Nth
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read, current, after
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.ArgumentsAt 256 use argument as unique
+from Rattle.seedbed_typescript.specs.ArgumentPrediction use total, bound, Room, choose, test as predict
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.ConstraintRules use ExpressionBound
+from Rattle.seedbed_typescript.specs.CompilerOperators use YieldToken, YieldImport
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev pub Base : Parser → Token → Type 0
+Base a t =
+    ts.PlainType a.generator a.in_async t.kind ⊎
+    (a.token.kind ≡ ts.typeParen × ts.ParenthesizedStart t.kind) ⊎
+    ts.NegativeLiteral t.kind (doc.ahead a t.end).0.kind
+
+abbrev pub TypeStart : Parser → Type 0
+TypeStart a = (t : Token) × Parentheses a t × ¬ (t.kind ≡ ts.typeParen) × Base a t
+
+abbrev pub ExpressionStart : Parser → Type 0
+ExpressionStart a = YieldToken a.no_in a.token.kind ⊎
+    (a.token.kind ≡ 102 × (k : ℕ) × Nth a 1 k × YieldImport k)
+
+abbrev pub Fallback : Parser → Type 0
+Fallback a = ¬ (TypeStart a) × ExpressionStart a
+
+domain : {a : Parser} {t : Token} → Kind a.token.kind → Parentheses a t → Kind t.kind
+domain h start = h
+domain _ (peel _ _ next) = read next
+
+present : {a : Parser} → Argument a true → (a.token.kind ≡ 28) ⊎ TypeStart a
+present {a} d =
+    let comma : (a.token.kind ≡ 28) ⊎ ¬ (a.token.kind ≡ 28) = grind in
+    elim comma [
+      | inl k ↦ inl k
+      | inr n ↦
+          let minus : (d.0.kind ≡ 41) ⊎ ¬ (d.0.kind ≡ 41) = grind in
+          inr (d.0, d.1, d.2.0, elim minus [
+            | inl k ↦
+                let u = d.2.1 k in
+                let same = (doc.ahead a d.0.end).3 u.0 u.1 u.2 in
+                inr (inr (grind only (k, same.0, u.3.0 refl)))
+            | inr other ↦ grind only (n, d.2.0, other, (d.2.2 other).0 refl)
+          ])
+    ]
+
+accept : {a : Parser} → Kind a.token.kind → (a.token.kind ≡ 28) ⊎ TypeStart a → Argument a true
+accept {a} _ (inl comma) =
+    (a.token, start, (grind only (comma), λ k. absurd (grind only (comma, k)), grind only (comma)))
+accept {a} h (inr d) =
+    (d.0, d.1, (d.2,
+     λ k. let u = doc.ahead a d.0.end in (u.0, u.1, u.2, grind only (d.3, k)),
+     λ n. grind only (d.3, n, domain h d.1)))
+
+abbrev pub Test : Parser → Bool → Type 0
+Test a answer = (answer ≡ true) ↔ ts.TypeListItem a.token.kind (TypeStart a)
+
+pub argument : {a : Parser} {answer : Bool} → Argument a answer → Kind a.token.kind → Test a answer
+argument {a} d h = (λ eq. present (rw eq at d), λ yes-start. unique {a = a} d (accept h yes-start))
+
+tests : {a : Parser} {answer : Bool} → Kind a.token.kind → ((flag : Bool) × Argument a flag) →
+    (Argument a answer ↔ Test a answer)
+tests {answer = answer} h d =
+    (λ arg. argument arg h, λ test.
+        let same : d.0 ≡ answer = grind only (test, argument d.1 h) in
+        rw (← same) d.1)
+
+pub agreement : {a : Parser} {answer : Bool} → State a → (Argument a answer ↔ Test a answer)
+agreement {a} s = tests (current s.0) (total a s)
+
+abbrev pub Branch : Parser → Bool → Type 0
+Branch a answer = (answer ≡ true) ↔ Fallback a
+
+pub constraint : {cap : ℕ} {a : Parser} {answer : Bool} →
+    ExpressionBound cap a answer → Kind a.token.kind → Branch a answer
+constraint {a = a} d h =
+    let begins : ¬ (a.token.kind ≡ ts.typeParen) → ts.PlainType a.generator a.in_async a.token.kind → TypeStart a =
+        λ n k. (a.token, start, n, inl k) in
+    let test = argument d.1 h in
+    (λ result.
+        let yes-expr = d.2.0 result in
+        (λ type. absurd (grind only (yes-expr.0, test.1 (inr type))), inl (grind only (yes-expr.1, h))),
+     λ other.
+        let absent : ¬ (ts.PlainType a.generator a.in_async a.token.kind) =
+            λ plain. other.0 (begins (grind only (plain)) plain) in
+        elim other.1 [
+          | inl expr ↦ d.2.1 (grind only (test, other.0, expr), grind only (expr, absent))
+          | inr imp ↦ absurd (grind only (absent, imp.0))
+        ])
+
+branches : {cap : ℕ} {a : Parser} {answer : Bool} →
+    Kind a.token.kind → ((flag : Bool) × ExpressionBound cap a flag) →
+    (ExpressionBound cap a answer ↔ Branch a answer)
+branches {cap} {answer = answer} h d =
+    (λ arg. constraint {cap = cap} arg h, λ test.
+        let same : d.0 ≡ answer = grind only (test, constraint {cap = cap} d.1 h) in
+        rw (← same) d.1)
+
+pub fallback : {cap : ℕ} {a : Parser} {answer : Bool} →
+    State a → (ExpressionBound cap a answer ↔ Branch a answer)
+fallback {cap} {a} s = branches {cap = cap} (current s.0) (bound cap a s)
+
+abbrev pub ArgumentChoice : Parser → Bool → Type 0
+ArgumentChoice a answer = Kind a.token.kind → Test a answer
+
+abbrev pub ConstraintChoice : Parser → Bool → Type 0
+ConstraintChoice a answer = Kind a.token.kind → Branch a answer
+
+pub skipped : {a b : Parser} → Skip a b → Room b
+skipped d k = grind only (k, d.0.0, d.1)
+
+pub next : {cap : ℕ} {a b : Parser} {answer : Bool} →
+    Skip a b → (ExpressionBound cap b answer ↔ Branch b answer)
+next {cap} {a} {b} s = branches {cap = cap} (after {a = a} s) (choose cap b (skipped {a = a} s))
+
+pub following : {a b : Parser} {answer : Bool} → Skip a b → (Argument b answer ↔ Test b answer)
+following {a} {b} s = tests (after {a = a} s) (predict b (skipped {a = a} s))

@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod MappedProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, IdentifierName, Semicolon, Skip, mark, close
+from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter
+from Rattle.seedbed_typescript.specs.Types use MappedModifier
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use Mapping, MappedKey, MappedValue, Mapped
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, typed, annotation, MappedParameterCalls, MappingCalls, MappedKeyCalls, MappedValueCalls, MappedCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.TypeDeclarations cap as forms
+use Rattle.seedbed_typescript.specs.TupleRules cap as ty
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.TypeBodyProof cap as bodies
+
+abbrev Name : Clause
+Name _ = IdentifierName
+
+abbrev Constraint : Mark → Clause
+Constraint m mode p b r = (x : Parser) × Evidence mode (typed true p x r) ×
+    b ≡ elim r [ | Ok _ ↦ close m 169 x | Err _ ↦ x ]
+
+constraint : (m : Mark) → Agrees (Constraint m)
+constraint _ _ _ _ _ s l u = grind only (l.1 u.0 s u.1, l.2, u.2)
+
+abbrev Parameter : Clause
+Parameter mode a = Then Name (Then (Token 103) (Constraint (mark a))) mode a
+
+parameter : Agrees Parameter
+parameter a = bind {f = Name} {g = Then (Token 103) (Constraint (mark a))} terminal.name
+    (bind {f = Token 103} {g = Constraint (mark a)} (token 103) (constraint (mark a))) a
+
+param : (mode : Bool) {a b : Parser} {r : Step} → (d : MappedParameter a b r) →
+    ((g : Goal) → Need (MappedParameterCalls d) g → Evidence mode g) → Parameter mode a b r
+param _ (ty.bad-name d) _ = stop d
+param _ (ty.missing-in h d) _ = next h (stop d)
+param _ (ty.constraint {x = x} h k _ eq) sub = next h (next k (x, sub _ refl, eq))
+
+abbrev Modifier : ℕ → Clause
+Modifier k _ = MappedModifier k
+
+abbrev Open : Clause
+Open = Then (Token 19) (Then (Modifier 148) (Then (Token 23) Parameter))
+
+opening : Agrees Open
+opening = bind {f = Token 19} {g = Then (Modifier 148) (Then (Token 23) Parameter)} (token 19)
+    (bind {f = Modifier 148} {g = Then (Token 23) Parameter} (terminal.mapped 148)
+        (bind {f = Token 23} {g = Parameter} (token 23) parameter))
+
+opened : (mode : Bool) (a : Parser) {x : Parser} → (d : Mapping a x) →
+    ((g : Goal) → Need (MappingCalls {a = a} d) g → Evidence mode g) → Open mode a x (Ok tt)
+opened mode _ d sub = next d.3 (next d.4 (next d.5 (param mode d.6 sub)))
+
+abbrev Remap : Clause
+Remap mode x b r =
+    (x.token.kind ≡ 130 → (p : Parser) × Skip x p × Evidence mode (typed true p b r)) ×
+    (¬ (x.token.kind ≡ 130) → b ≡ x × r ≡ Ok tt)
+
+remap : Agrees Remap
+remap x _ c _ s l u =
+    let cases : (x.token.kind ≡ 130) ⊎ ¬ (x.token.kind ≡ 130) = grind in
+    elim cases [
+      | inr n ↦ grind only (l.1 n, u.1 n)
+      | inl h ↦ (l.0 h).2 c s (rw (move.skip {a = x} (l.0 h).1 (u.0 h).1) (u.0 h).2)
+    ]
+
+abbrev Key : Clause
+Key = Then Open Remap
+
+key : (mode : Bool) (a : Parser) {y : Parser} → (d : MappedKey a y) →
+    ((g : Goal) → Need (MappedKeyCalls {a = a} d) g → Evidence mode g) → Key mode a y (Ok tt)
+key mode a d sub = next (opened mode a d.1 (λ g k. sub g (inl k)))
+    ((λ h. ((d.2 h).0, (d.2 h).1, sub _ (inr (h, refl)))), (λ n. (d.3 n, refl)))
+
+abbrev Head : Clause
+Head = Then Key (Then (Token 24) (Modifier 58))
+
+head : (mode : Bool) (a : Parser) {z : Parser} → (d : MappedValue a z) →
+    ((g : Goal) → Need (MappedValueCalls {a = a} d) g → Evidence mode g) → Head mode a z (Ok tt)
+head mode a d sub = next (key mode a d.2 sub) (next d.3 d.4)
+
+abbrev Semi : Clause
+Semi _ = Semicolon
+
+abbrev Members : Mark → Clause
+Members m mode a b r = (x : Parser) × bodies.Body mode a x r × b ≡ elim r [ | Ok _ ↦ close m 201 x | Err _ ↦ x ]
+
+members : (m : Mark) → Agrees (Members m)
+members _ a _ _ r s l u = grind only (bodies.agree-body a l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev pub Plan : Mark → Clause
+Plan m = Then Head (Then (Call (annotation true false)) (Then Semi (Members m)))
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m = bind {f = Head} {g = Then (Call (annotation true false)) (Then Semi (Members m))}
+    (bind {f = Key} {g = Then (Token 24) (Modifier 58)}
+        (bind {f = Open} {g = Remap} opening remap)
+        (bind {f = Token 24} {g = Modifier 58} (token 24) (terminal.mapped 58)))
+    (bind {f = Call (annotation true false)} {g = Then Semi (Members m)} (λ _ _ j _ z h d. h j z d)
+        (bind {f = Semi} {g = Members m} terminal.semi (members m)))
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Mapped m a b r) →
+    ((g : Goal) → Need (MappedCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.bad-readonly h d) _ = stop (stop (stop (next h (stop d))))
+plan _ (forms.bad-left h k d) _ = stop (stop (stop (next h (next k (stop d)))))
+plan mode (forms.bad-parameter h k t d) sub = stop (stop (stop (next h (next k (next t (param mode d sub))))))
+plan mode {a = a} (forms.bad-remap {p = p} h k step _) sub = stop (stop
+    (next (opened mode a h (λ g v. sub g (inl v))) ((λ _. (p, step, sub _ (inr refl))), (λ n. absurd (n k)))))
+plan mode {a = a} (forms.bad-right h e) sub = stop (next (key mode a h sub) (stop e))
+plan mode {a = a} (forms.bad-optional h k e) sub = stop (next (key mode a h sub) (next k e))
+plan mode {a = a} (forms.bad-value h _) sub = next (head mode a h (λ g v. sub g (inl v))) (stop (sub _ (inr refl)))
+plan mode {a = a} (forms.bad-separator h _ e) sub =
+    next (head mode a h (λ g v. sub g (inl v))) (next (sub _ (inr refl)) (stop e))
+plan mode {a = a} (forms.mapped-members {x = x} h _ e d eq) sub =
+    next (head mode a h (λ g v. sub g (inl (inl v)))) (next (sub _ (inl (inr refl)))
+        (next e (x, bodies.body mode d (λ g v. sub g (inr v)), eq)))

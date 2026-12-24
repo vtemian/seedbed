@@ -1,0 +1,190 @@
+from RattleGenerated.Prelude use cond, eqb, ℕ, List, Bool, true, false, [], None, Ok, Err, length, inl, inr, refl, ◌∷◌, ◌++◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, pending, Skip, advance, scanned, mark, close, Semicolon, enter
+from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, variable-statement, variables, node
+from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, push, node as row
+from Rattle.seedbed_typescript.specs.ForestGrowth use identity, wrap
+from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case, simple as valid
+from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
+from Rattle.seedbed_typescript.specs.LookProof use significant
+from Rattle.seedbed_typescript.specs.Induction 256 use agreement
+use Rattle.seedbed_typescript.specs.StatementLookahead 256 as pick
+use Rattle.seedbed_typescript.specs.VariableBoundary 256 as boundary
+use Rattle.seedbed_typescript.specs.VariableRules 256 as rules
+use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.Goals use target as name-target, items
+use Rattle.seedbed_typescript.specs.BindingRules 256 as binding
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+forced : {a b : Parser} {r : Step} → a.token.kind ≡ 115 → pick.Choice true a b r → Run (variable-statement a b r)
+forced h (pick.refused d _ _) = absurd (grind only (h, d.3))
+forced h (pick.fixed _ k _ _ _ _ _ _ _) = absurd (grind only (h, k))
+forced h (pick.definition _ decl _) = absurd (grind only (h, decl))
+forced h (pick.constant _ _ k _ _) = absurd (grind only (h, k))
+forced h (pick.static-import _ _ k _) = absurd (grind only (h, k))
+forced h (pick.plain _ exp _) = absurd (grind only (h, exp))
+forced _ (pick.binding _ _ d) = boundary.reverse d.0.0.0
+
+realize : {a b y : Parser} {s : List ℕ} {ys : List Node} {r : Step} → a.depth ≡ 0 → a.token.kind ≡ 115 →
+    Run (statement true a b r) → Run (variable-statement (enter a) y (Ok tt)) →
+    a.token.start < y.token.start → End s ys y → r ≡ Ok tt × a.token.start < b.token.start × End s ys b
+realize {a} {b} {r = Ok _} depth k run target pos stop =
+    let eq = agreement target (enter b) (Ok tt) (forced k ((pick.run run).1 (grind only (depth)))) in
+    grind only (eq.0, pos, stop)
+realize {a} {b} {r = Err e} depth k run target pos stop =
+    let eq = agreement target b (Err e) (forced k ((pick.run run).1 (grind only (depth)))) in
+    absurd (grind only (eq.1))
+
+pub read : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) →
+    (t.kind ≡ 42 → doc.Script a) → doc.Ahead a a.token.end t d.0
+read a t d allow =
+    (t.start, doc.plain d.1 (λ h. absurd (grind only (h.0, doc.script {p = a} {i = a.token.end} (allow h.2)))))
+
+pub skip : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) →
+    (t.kind ≡ 42 → doc.Script a) → Skip a (advance a t d.0)
+skip a t d allow = ((significant d.1, scanned (read a t d allow) (grind only (d.2))), refl)
+
+pub clean : {s : List ℕ} {i : ℕ} {t : Token} {a : Parser} →
+    At s i t → a.source.now ≡ s → a.token ≡ t → a.error ≡ None → pending a ≡ None
+clean d src tok clear = grind only (src, tok, clear, d.2, d.3)
+
+abbrev pub Term : List ℕ → ℕ → Token → Type 0
+Term s i t =
+    At s i t × ((t.kind ≡ 1 × t.start ≡ length s × t.end ≡ length s × i ≡ length s) ⊎
+        (t.kind ≡ 27 × (e : Token) × At s t.end e × e.kind ≡ 1 × e.start ≡ length s ×
+            e.end ≡ length s × t.end ≡ length s))
+
+pub kind : {s : List ℕ} {i : ℕ} {t : Token} → Term s i t → (t.kind ≡ 1) ⊎ (t.kind ≡ 27)
+kind (_, inl h) = inl h.0
+kind (_, inr h) = inr h.0
+
+pub finish : {s : List ℕ} {i : ℕ} {t : Token} (a : Parser) → Term s i t →
+    a.source.now ≡ s → a.token ≡ t → a.end ≡ i → a.error ≡ None →
+    (y : Parser) × Semicolon a y (Ok tt) × y.end ≡ length s × End s a.nodes y
+finish a (d, inl h) src tok at clear =
+    (a, inr (grind only (h.0, tok)), grind only (at, h.3),
+        (grind only (tok, h.0), grind only (tok, h.1), grind only (tok, h.2), clean {a = a} d src tok clear, refl))
+finish a (d, inr (k, e, eof, last, start, end, size)) src tok at clear =
+    let next : At a.source.now a.token.end e = rw (src, tok) eof in
+    let y = advance a e next.0 in
+    (y, inl (grind only (tok, k), skip a e next (grind only (last))), grind only (tok, size),
+        (last, start, end, clean {a = y} eof src refl (clean {a = a} d src tok clear), refl))
+
+abbrev pub rows : List ℕ → ℕ → List Node → List Node
+rows s i xs = (xs ++ [ row 262 0 i [] ]) ++ [ row 244 0 (length s) [] ]
+
+complete : {s : List ℕ} {xs : List Node} {t u : Token} {i : ℕ} {a b x : Parser} {r : Step} →
+    At s 0 t → t.kind ≡ 115 → t.start ≡ 0 → Initial s t a → Run (statement true a b r) →
+    Run (variables false (enter a) x (Ok tt)) → Term s i u →
+    x.source.now ≡ s → x.token ≡ u → x.end ≡ i → x.error ≡ None → x.nodes ≡ xs ++ [ row 262 0 i [] ] →
+    r ≡ Ok tt × a.token.start < b.token.start × End s (rows s i xs) b
+complete {a = a} {x = x} d k zero cur run list tail src tok at clear nodes =
+    let y = finish x tail src tok at clear in
+    let z = close (mark (enter a)) 244 y.0 in
+    let target : Run (variable-statement (enter a) z (Ok tt)) =
+        node (x, y.0, links.project list, y.1, refl) (λ g eq. rw eq list) in
+    let bound = bounds d (grind only (k)) in
+    realize cur.2 (grind only (cur.1, k)) run target (grind only (bound, cur.1, y.3.1))
+        (y.3.0, y.3.1, y.3.2, y.3.3, grind only (cur.1, cur.5, zero, nodes, y.2, y.3.4))
+
+pub bare : {s : List ℕ} {t u : Token} →
+    At s 0 t → t.kind ≡ 115 → t.start ≡ 0 → Term s t.end u → Case s t (rows s t.end [])
+bare {s} {t} {u} d k zero tail =
+    let bound = bounds d (grind only (k)) in
+    let xs = row 262 0 t.end [] in
+    let ys = row 244 0 (length s) [] in
+    let simple : Simple (length s) [] = λ _ _ h _. absurd (grind only (h, with_elements)) in
+    (d, grind only (k), zero,
+        valid {size = length s} {ys = [ xs, ys ]}
+            (push {size = length s} {xs = [ xs ]} {x = ys}
+                (push {size = length s} {xs = []} {x = xs} simple (grind only (bound.2)) (grind)) (grind) (grind))
+            (wrap {xs = []} {ys = [ xs ]} {n = ys} (wrap {xs = []} {ys = []} {n = xs} identity refl) refl), λ a b r cur run.
+        let p = enter a in
+        let next : At p.source.now p.token.end u = rw (cur.0, cur.1) tail.0 in
+        let q = advance p u next.0 in
+        let x = record q { no_in = false } in
+        let pre : rules.Prefix false p x = rules.begin {x = q}
+            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p u next (grind only (kind tail)))
+            (grind only (kind tail)) refl in
+        let y = rules.finish p x in
+        let list : Run (variables false p y (Ok tt)) = links.checked-variables
+            (rules.stopped pre (grind only (kind tail)) (grind only (kind tail)) refl) tt in
+        complete {xs = []} d k zero cur run list tail cur.0 refl (grind only (cur.1))
+            (clean {a = a} d cur.0 cur.1 cur.4) (grind only (zero, cur.1, cur.5)))
+
+abbrev pub Target : List ℕ → Token → ℕ → Token → ℕ → Type 0
+Target s v end u root =
+    (p : Parser) → p.source.now ≡ s → p.token ≡ v → p.error ≡ None → p.depth ≡ 1 → p.nodes ≡ [] →
+        (q : Parser) × links.Binding name-target p q (Ok tt) × q.source.now ≡ s × q.token ≡ u ×
+        q.error ≡ None × q.end ≡ end × q.nodes ≡ [ row root v.start end [] ]
+
+single : {s : List ℕ} {t v u : Token} {end root : ℕ} →
+    At s 0 t → t.kind ≡ 115 → t.start ≡ 0 → At s t.end v →
+    ((v.kind ≡ 19) ⊎ (v.kind ≡ 23) ⊎ (v.kind ≡ 80)) → v.start ≤ end → end ≤ length s →
+    ¬ (root ≡ 227) → Term s end u → Target s v end u root →
+    Case s t (rows s end [ row root v.start end [], row 261 v.start end [] ])
+single {s} {v = v} {end = end} {root} d k zero head first lo hi other tail build =
+    let a1 = row root v.start end [] in
+    let a2 = row 261 v.start end [] in
+    let a3 = row 262 0 end [] in
+    let a4 = row 244 0 (length s) [] in
+    let empty : Simple (length s) [] = λ _ _ h _. absurd (grind only (h, with_elements)) in
+    let s1 = push {size = length s} {xs = []} {x = a1} empty (grind only (lo, hi)) other in
+    let s2 = push {size = length s} {xs = [ a1 ]} {x = a2} s1 (grind only (lo, hi)) (grind) in
+    let s3 = push {size = length s} {xs = [ a1, a2 ]} {x = a3} s2 (grind only (hi)) (grind) in
+    let s4 = push {size = length s} {xs = [ a1, a2, a3 ]} {x = a4} s3 (grind) (grind) in
+    let g1 = wrap {xs = []} {ys = []} {n = a1} identity refl in
+    let g2 = wrap {xs = []} {ys = [ a1 ]} {n = a2} g1 refl in
+    let g3 = wrap {xs = []} {ys = [ a1, a2 ]} {n = a3} g2 refl in
+    let g4 = wrap {xs = []} {ys = [ a1, a2, a3 ]} {n = a4} g3 refl in
+    (d, grind only (k), zero, valid {size = length s} {ys = [ a1, a2, a3, a4 ]} s4 g4, λ a b r cur run.
+        let p = enter a in
+        let next : At p.source.now p.token.end v = rw (cur.0, cur.1) head in
+        let q = advance p v next.0 in
+        let x = record q { no_in = false } in
+        let pre : rules.Prefix false p x = rules.begin {x = q}
+            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p v next (λ _. cur.6))
+            (grind only (first)) refl in
+        let hit = build x cur.0 refl (clean {a = a} d cur.0 cur.1 cur.4) (grind only (cur.2)) cur.5 in
+        let y = hit.0 in
+        let z = close (mark x) 261 y in
+        let stop : (y.token.kind ≡ 1) ⊎ (y.token.kind ≡ 27) = grind only (hit.3, kind tail) in
+        let init : links.Initializer y y (Ok tt) = links.checked-initialize
+            ((λ _. (refl, refl)), λ h. absurd (grind only (h, stop))) (λ h. absurd (grind only (h, stop))) in
+        let decl : rules.Variable true x z (Ok tt) = rules.declared {q = y} {x = y} {y = y}
+            (y, grind only (first), hit.1.0, grind only (stop))
+            ((λ _. (refl, refl)), λ h. absurd (grind only (h, stop))) init.0 refl in
+        let var = links.checked-variable decl
+            (hit.1.1, (links.no-annotation (grind only (stop)) refl refl, init.1)) in
+        let out = rules.finish p z in
+        let list : Run (variables false p out (Ok tt)) = links.checked-variables
+            (rules.last {x = z} pre (grind only (first), decl) (grind only (stop)) refl) (tt, var) in
+        complete {xs = [ a1, a2 ]} d k zero cur run list tail hit.2 hit.3 hit.5 hit.4
+            (grind only (zero, cur.1, cur.5, hit.5, hit.6)))
+
+abbrev pub pattern-kind : Token → ℕ
+pattern-kind v = cond (eqb v.kind 23) 208 207
+
+pub pattern : {s : List ℕ} {t u v w : Token} → At s 0 t → t.kind ≡ 115 → t.start ≡ 0 →
+    At s t.end v → At s v.end w → ((v.kind ≡ 23 × w.kind ≡ 24) ⊎ (v.kind ≡ 19 × w.kind ≡ 20)) →
+    Term s w.end u → Case s t (rows s w.end [ row (pattern-kind v) v.start w.end [], row 261 v.start w.end [] ])
+pattern {s} {t} {u} {v} {w} d k zero left right pair tail =
+    let l = bounds left (grind only (pair)) in
+    let h = bounds right (grind only (pair)) in
+    single {root = pattern-kind v} d k zero left (grind only (pair)) (grind only (l, h)) h.2
+        (grind only (pair)) tail (λ p src tok clear depth nodes.
+        let after : At p.source.now p.token.end w = rw (src, tok) right in
+        let a = advance p w after.0 in
+        let b = record (enter a) { no_in = false } in
+        let pre : links.Binding items p b (Ok tt) = links.checked-binding
+            (binding.opened (grind only (tok, pair)) (grind only (depth)) (skip (enter p) w after (grind only (pair))) refl) tt in
+        let next : At a.source.now a.token.end u = rw src tail.0 in
+        let c = advance a u next.0 in
+        let q = close (mark p) (cond (binding.arrayMode p) 208 207) c in
+        let ends : w.kind ≡ binding.closer p = grind only (tok, pair) in
+        let bind : links.Binding name-target p q (Ok tt) = links.checked-binding
+            (binding.stopped pre.0 (λ more. more.0 ends)
+                (enter c, (ends, skip (enter a) u next (grind only (kind tail))), refl)) pre.1 in
+        (q, bind, src, refl, clean {a = a} right src refl (clean {a = p} left src tok clear), refl,
+            grind only (tok, nodes)))

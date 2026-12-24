@@ -1,0 +1,129 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod DefaultDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use
+    GenericTail, GenericTailCalls, bound-error, default-type, fallback, TypeBound, BoundCalls,
+    TypeAfter, AfterCalls, ExpressionConstraint, ExpressionConstraintCalls, resume,
+    expression-error, fallback-default-error, with-value
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries, Entry
+from Rattle.seedbed_typescript.specs.ArgumentPrediction use bound
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use Value
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.CopyDriver as copy
+use Rattle.seedbed_typescript.specs.ConstraintDriver cap as expr
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Entries n × expr.Inputs n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ mode a ready lt. d.0 mode a ready (grind only (lt, le)), expr.narrow n m le d.1)
+
+abbrev pub Default : Bool → Parser → Parser → Step → Type 0
+Default mode a b r = (d : TypeAfter mode 64 a b r) ×
+    ((g : Goal) → Need (AfterCalls {mode = mode} {a = a} {b = b} {r = r} d) g → Run g)
+
+pub after : (mode : Bool) (a : Parser) → Ready cap 3 a → Entries (cost cap 2 a) → Answer cap (Default mode) a
+after mode a cur entries =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ (a, Ok tt, ((λ _. (refl, refl), λ bad. absurd (miss bad)),
+          λ _ h. absurd (miss h.0)), frame.unchanged cap a cur.0)
+      | inl hit ↦
+          let p = skip a in
+          let mid = frame.skip cap a p.0 cur.0 p.1 in
+          let child = entries mode p.0 (frame.after a p.0 cur mid (grind only (hit)))
+              (grind only ((mid.3 refl).0)) in
+          (child.0, child.1, ((λ bad. absurd (bad hit), λ _. (p.0, p.1, child.2.1)),
+              λ _ h. rw h.1 child.2.0), frame.compose a p.0 child.0 mid child.3)
+    ]
+
+abbrev pub Expression : Bool → Parser → Parser → Step → Type 0
+Expression mode a b r = (d : ExpressionConstraint mode a b r) ×
+    ((g : Goal) → Need (ExpressionConstraintCalls d) g → Run g)
+
+restore : (a x : Parser) (r : Step) → Done cap (record a { nodes = [] }) x r → Done cap a (resume a x) r
+restore a x r d = ((d.0.0, d.0.1, grind, d.0.3, λ _ _ _. refl, d.0.5, d.0.6, d.0.7), d.1, d.2, d.3)
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 6 a → Inputs (cost cap 2 a) →
+    Answer cap (Expression mode) a
+total mode a cur inputs =
+    let start = record a { nodes = [] } in
+    let smaller = expr.narrow (cost cap 2 a) (cost cap 0 start) (grind only (cur.1)) inputs.1 in
+    bind start Value (expr.total start cur smaller)
+        (λ x e bad d. (resume a x, Err e, (expression-error bad.0 refl, bad.1), restore a x (Err e) d))
+        (λ x value d.
+            let q = resume a x in
+            let pre = restore a x (Ok tt) d in
+            let ready : Ready cap 3 q = frame.after a q cur pre (grind only (cur.1)) in
+            let entries : Entries (cost cap 2 q) = λ flag p r lt.
+                inputs.0 flag p r (grind only (lt, (pre.3 refl).0)) in
+            bind q (Default mode) (after mode q ready entries)
+                (λ b e bad done.
+                    (b, Err e, (fallback-default-error value.0 bad.0,
+                        λ g h. elim h [ | inl l ↦ value.1 g l | inr r ↦ bad.1 g r ]),
+                        frame.compose a q b pre done))
+                (λ p tail done.
+                    let back = copy.valid {a = a} value.0 value.1 in
+                    let out = copy.total p.nodes x.nodes back in
+                    let b = record p { nodes = out.0 } in
+                    let preserved = (out.1.0 refl).2 in
+                    let full = frame.compose a q p pre done in
+                    let added : Done cap p b (Ok tt) =
+                        ((refl, refl, preserved.0, (λ _. refl, grind, grind), preserved.1, refl, refl, refl),
+                            done.1, tt, λ _. (refl, cursor.identity)) in
+                    (b, Ok tt, (with-value {x = x} {p = p} {ok = true} value.0 tail.0 out.1 refl
+                        (λ _. refl) (λ bad. absurd (grind only (bad))),
+                        λ g h. elim h [ | inl l ↦ value.1 g l | inr r ↦ tail.1 g r ]),
+                        frame.compose a p b full added)))
+
+abbrev pub Tail : Bool → Parser → Parser → Step → Type 0
+Tail mode a b r = (d : GenericTail mode a b r) × ((g : Goal) → Need (GenericTailCalls d) g → Run g)
+
+finish : (mode : Bool) (a q : Parser) → (d : TypeBound mode a q (Ok tt)) →
+    ((g : Goal) → Need (BoundCalls {mode = mode} {a = a} {b = q} {r = Ok tt} d) g → Run g) →
+    Done cap a q (Ok tt) → Ready cap 6 a → Entries (cost cap 3 a) → Answer cap (Tail mode) a
+finish mode a q d calls pre cur entries =
+    let ready : Ready cap 3 q = frame.after a q cur pre (grind only (cur.1)) in
+    let tail = after mode q ready (λ flag p r lt. entries flag p r (grind only (lt, (pre.3 refl).0))) in
+    (tail.0, tail.1, (default-type d tail.2.0,
+        λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ tail.2.1 g r ]), frame.compose a q tail.0 pre tail.3)
+
+pub parameter : (mode : Bool) (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) →
+    Answer cap (Tail mode) a
+parameter mode a cur inputs =
+    let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind only (cur.1) in
+    elim cases [
+      | inr miss ↦ finish mode a a (λ _. (refl, refl), λ bad. absurd (miss bad))
+          (λ _ h. absurd (miss h.0)) (frame.unchanged cap a cur.0) cur inputs.0
+      | inl kw ↦
+          let p = skip a in
+          let mid = frame.skip cap a p.0 cur.0 p.1 in
+          let now : Ready cap 6 p.0 = frame.after a p.0 cur mid (grind only (kw)) in
+          let test = bound cap p.0 now.0 in
+          let choice : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (kw) in
+          elim choice [
+            | inl expr ↦
+                let below = narrow (cost cap 3 a) (cost cap 2 p.0) (grind only ((mid.3 refl).0)) inputs in
+                let child = total mode p.0 now below in
+                (child.0, child.1, (fallback (kw, p.1) (rw expr at test.1) child.2.0, child.2.1),
+                    frame.compose a p.0 child.0 mid child.3)
+            | inr ty ↦
+                let child = inputs.0 mode p.0 (now.0, grind only (now.1)) (grind only ((mid.3 refl).0)) in
+                bind p.0 (Entry mode) child
+                    (λ b e bad done.
+                        (b, Err e, (bound-error (λ miss. absurd (miss kw),
+                            λ _. (p.0, p.1, rw ty at test.1, bad.1)), λ _ h. rw h.1 bad.0),
+                            frame.compose a p.0 b mid done))
+                    (λ q d done.
+                        finish mode a q (λ miss. absurd (miss kw), λ _. (p.0, p.1, rw ty at test.1, d.1))
+                            (λ _ h. rw h.1 d.0) (frame.compose a p.0 q mid done) cur inputs.0)
+          ]
+    ]

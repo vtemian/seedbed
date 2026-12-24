@@ -1,0 +1,232 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
+from Rattle.seedbed_typescript.specs.Statements use Statement
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as compiler
+use Rattle.seedbed_typescript.specs.StatementAgreement as schema
+use Rattle.seedbed_typescript.specs.ContainerAgreement as containers
+use Rattle.seedbed_typescript.specs.EnumAgreement as enums
+use Rattle.seedbed_typescript.specs.MemberAgreement as checked-members
+use Rattle.seedbed_typescript.specs.TypeMemberAgreement as type-members
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
+from Rattle.seedbed_typescript.specs.Slots use Starts, next
+from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, Layout, resolve, cover
+from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
+from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
+from Rattle.seedbed_typescript.specs.FlowFields use Arm
+from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
+use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
+use Rattle.seedbed_typescript.specs.OperandAgreement as operands
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+use Rattle.seedbed_typescript.specs.JumpFields as jumps
+use Rattle.seedbed_typescript.specs.VariableAgreement as variables
+use Rattle.seedbed_typescript.specs.SwitchPath as switch
+use Rattle.seedbed_typescript.specs.HandlerPath as handlers
+use Rattle.seedbed_typescript.specs.FunctionPath as functions
+use Rattle.seedbed_typescript.specs.ClassPath as classes
+use Rattle.seedbed_typescript.specs.MemberPath as members
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
+from Rattle.seedbed_typescript.specs.BlockFields use Braces
+use Rattle.seedbed_typescript.specs.Fields as fields
+
+pub data Select (k first stop : ℕ) (kids : View) : View → Type 0 where
+    last : {v : View} → Select k first stop kids (add v k first stop kids)
+    earlier : {v w : View} {kind start end : ℕ} → Select k first stop kids v →
+        Select k first stop kids (add v kind start end w)
+    nested : {v w : View} {start end : ℕ} → Select k first stop kids w →
+        Select k first stop kids (add v 242 start end w)
+
+direct : {k first stop : ℕ} {kids v : View} → Direct (add nil k first stop kids) v → Select k first stop kids v
+direct {k} {first} {stop} {kids} (fields.final-row {pre} eq) =
+    let row : Select k first stop kids (add pre k first stop kids) = last in
+    grind only (eq, row)
+direct (fields.earlier d) = earlier (direct d)
+
+abbrev pub Details : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Details s k first stop kids =
+    (i cap : ℕ) × Starts s i first × Statement k × Meaning s i k first stop kids ×
+        Fields cap s i k first stop kids
+
+read : {s : List ℕ} {i k first stop : ℕ} {kids : View} →
+    Origin s i k first stop kids → (cap : ℕ) × Fields cap s i k first stop kids
+read {k = k} {kids = kids} (cap, file, a, b, src, pos, start, end, d, cur, rows) =
+    (cap, rw (src, pos, start, end) (resolve cap file a b k kids d cur rows))
+
+pub lookup : {s : List ℕ} {k first stop : ℕ} {kids v : View} →
+    Select k first stop kids v → {origin end : ℕ} → Body s origin v end → Details s k first stop kids
+lookup last (append {i = i} _ start kind roles) =
+    let fields = read roles.1 in
+    (i, fields.0, start, kind, roles.0, fields.1)
+lookup (earlier path) (append pre _ _ _) = lookup path pre
+lookup (nested path) (append _ _ _ roles) =
+    let block = (read roles.1).1.0 refl in
+    lookup path block.3
+
+abbrev pub Accessible : List ℕ → View → Type 0
+Accessible s tree =
+    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body →
+    (k first stop : ℕ) (kids : View) → Select k first stop kids body → Details s k first stop kids
+
+pub accessible : {s : List ℕ} {tree : View} → Document s tree → Accessible s tree
+accessible d start body eq _ _ _ _ path =
+    let same : body ≡ d.2 = grind only (eq, d.3) in
+    lookup (rw same at path) d.5
+
+pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
+    entry : {k first stop : ℕ} {kids : View} → Select k first stop kids v → Reach v k first stop kids
+    block : {a b k first stop : ℕ} {rows kids : View} →
+        Reach v 242 a b rows → Select k first stop kids rows → Reach v k first stop kids
+    arm : {code a b k first stop : ℕ} {rows kids : View} →
+        Reach v code a b rows → Conditional code → Statement k →
+        Direct (add nil k first stop kids) rows → Reach v k first stop kids
+    loop : {code a b k first stop : ℕ} {pre kids : View} →
+        Reach v code a b (add pre k first stop kids) → Loop code → Reach v k first stop kids
+    label : {a b k first stop : ℕ} {pre kids : View} →
+        Reach v 257 a b (add pre k first stop kids) → Reach v k first stop kids
+    clause : {a b open-at end code begin finish k first stop : ℕ} {cond items rows kids : View} →
+        Reach v 256 a b (add cond 270 open-at end items) →
+        Direct (add nil code begin finish rows) items → Statement k →
+        Direct (add nil k first stop kids) rows → Reach v k first stop kids
+    protected : {a b i j : ℕ} {fields rows : View} →
+        Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields → Reach v 242 i j rows
+    handler : {a b i j k first stop : ℕ} {fields rows kids : View} →
+        Reach v 259 a b fields → handlers.Route (add nil 242 i j rows) fields →
+        Select k first stop kids rows → Reach v k first stop kids
+    function : {a b i j : ℕ} {fields rows : View} →
+        Reach v 263 a b fields → Direct (add nil 242 i j rows) fields → Reach v 242 i j rows
+    class-body : {a b k l r i j : ℕ} {fields member rows : View} →
+        Reach v 264 a b fields → Direct (add nil k l r member) fields → 175 ≤ k × k ≤ 179 →
+        Direct (add nil 242 i j rows) member → Reach v 242 i j rows
+    module-item : {a b i j k first stop : ℕ} {fields rows kids : View} →
+        Reach v 268 a b fields → modules.Route (add nil 269 i j rows) fields →
+        Select k first stop kids rows → Reach v k first stop kids
+
+abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
+    Fields cap s i k first stop kids × Starts s i first
+
+project : {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Details s k first stop kids → Roles s k first stop kids
+project d = (d.0, d.1, d.3, d.4, d.5, d.2)
+
+child : {cap : ℕ} {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Arm cap s (add nil k first stop kids) → Roles s k first stop kids
+child {cap} {s} {k} {first} {stop} {kids} d =
+    let test : Simple cap k ⊎ ¬ (Simple cap k) = grind in
+    let fields : (n : ℕ) × Fields n s d.0 k first stop kids × Starts s d.0 first = elim test [
+      | inl other ↦
+          let run = d.3.6 (grind only (d.3.3, other)) in
+          let shape = simple-fields.resolve cap run in
+          (cap, grind only (other, d.3.3, shape), grind only (d.3.3, simple-fields.starts cap run))
+      | inr active ↦
+          let origin : Origin s d.0 k first stop kids = grind only (d.3.3, d.3.5 (grind only (d.3.3, active))) in
+          let value = read origin in
+          (value.0, value.1, grind only (origin.4, origin.5, origin.6, next origin.2 origin.9.0))
+    ] in
+    (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1, fields.2)
+
+block-roles : (cap : ℕ) {s : List ℕ} {i j : ℕ} {rows : View} → Braces cap s i j rows → Roles s 242 i j rows
+block-roles cap body =
+    (body.0, cap, grind, grind,
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind),
+        (body.1, 19, body.3))
+
+pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
+    Body s i v j → Reach v k first stop kids → Roles s k first stop kids
+follow rows (entry path) = project (lookup path rows)
+follow rows (block parent path) =
+    let braces = (follow rows parent).4.0 refl in
+    project (lookup path braces.3)
+follow rows (arm parent flow valid path) =
+    let d = follow rows parent in
+    child {cap = d.1} (choose valid (d.4.1 flow) path)
+follow rows (loop parent kind) =
+    let d = follow rows parent in
+    child {cap = d.1} (d.4.2 kind)
+follow rows (label parent) =
+    let d = follow rows parent in
+    child {cap = d.1} (simple-fields.tail d.1 (d.4.3 (inr refl)))
+follow rows (clause parent row valid item) =
+    let d = follow rows parent in
+    let list = switch.unpack d.1 (d.4.4 refl) in
+    let body = switch.locate d.1 list row valid item in
+    project (lookup (direct body.3) body.2)
+follow rows (protected parent path) =
+    let d = follow rows parent in
+    block-roles d.1 (handlers.locate {cap = d.1} (d.4.5 refl) path)
+follow rows (handler parent path item) =
+    let d = follow rows parent in
+    let body = handlers.locate {cap = d.1} (d.4.5 refl) path in
+    project (lookup item body.4)
+follow rows (function parent hit) =
+    let d = follow rows parent in
+    block-roles d.1 (functions.locate d.1 (d.4.7 refl) hit).0
+follow rows (class-body parent member ok hit) =
+    let d = follow rows parent in
+    let shape = classes.locate d.1 (d.4.8 refl) (inr (inl ok)) member in
+    block-roles d.1 (members.locate d.1 shape ok hit).0
+follow rows (module-item parent path item) =
+    let d = follow rows parent in
+    let body = modules.locate d.1 (d.4.10 refl) path in
+    project (lookup item body.0.4)
+
+pub data Payload (cap : ℕ) (s : List ℕ) (k end : ℕ) (t : Token) (line : Bool) : View → Type 0 where
+    operand : {stop : ℕ} {kids : View} →
+        ((k ≡ 254 × jumps.Tail cap t line) ⊎ (k ≡ 258 × line ≡ false)) →
+        operands.Shape cap s t.start stop kids → Payload cap s k end t line kids
+    empty-return : k ≡ 254 → ¬ (jumps.Tail cap t line) → Payload cap s k end t line nil
+    missing-throw : k ≡ 258 → line ≡ true → Payload cap s k end t line (add nil 80 end end nil)
+
+payload : (cap : ℕ) {s : List ℕ} {k end : ℕ} {t : Token} {line : Bool} {kids : View} →
+    ((k ≡ 254) ⊎ (k ≡ 258)) → jumps.Child cap s k end t line kids → Payload cap s k end t line kids
+payload cap _ (jumps.expression h _ d) = operand h (operands.sequence cap d)
+payload _ kind (jumps.label h _) = grind only (kind, h)
+payload _ _ (jumps.missing h newline) = missing-throw h newline
+payload _ kind (jumps.bare h) = empty-return (grind only (kind, h)) (grind only (kind, h))
+
+abbrev pub JumpOperand : {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Roles s k first stop kids → Type 0
+JumpOperand {s} {k} {kids = kids} d =
+    (kind : (k ≡ 254) ⊎ (k ≡ 258)) →
+    let jump = d.4.6 (grind only (kind)) in
+    Payload d.1 s k jump.1 jump.2 jump.3 kids
+
+abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Classified s k first stop kids =
+    (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k × ts.Statement k ×
+        compiler.Layout k kids × (k ≡ 245 → (end : ℕ) × operands.Shape d.1 s first end kids) × JumpOperand d ×
+        ((h : k ≡ 244) → let rows = (d.4.11 h).5 in variables.Checked d.1 rows × compiler.Layout 262 rows) ×
+        containers.Children d.1 k stop kids × ((h : k ≡ 267) → enums.Checked d.1 (d.4.12 h).4) ×
+        ((h : k ≡ 264) → checked-members.Checked d.1 (d.4.8 h).4.1) ×
+        ((h : k ≡ 265) → type-members.Checked d.1 (d.4.14 h).6)
+
+expression : (cap : ℕ) {s : List ℕ} {first stop : ℕ} {kids : View} →
+    simple-fields.Shape cap s first stop 245 kids → (end : ℕ) × operands.Shape cap s first end kids
+expression cap (simple-fields.plain {end = end} _ d) = (end, operands.sequence cap d)
+
+abbrev pub Classifies : List ℕ → View → Type 0
+Classifies s body =
+    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Classified s k first stop kids
+
+pub classify : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Classifies s v
+classify rows k _ _ _ path =
+    let roles = follow rows path in
+    let layout = cover roles.1 roles.2 roles.4 in
+    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
+        λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))),
+        λ kind. payload roles.1 kind (roles.4.6 (grind only (kind))).7,
+        λ h. variables.list roles.1 (roles.4.11 h).7, containers.prove roles.1 roles.4,
+        λ h. enums.rows roles.1 (roles.4.12 h).6, λ h. checked-members.rows roles.1 (roles.4.8 h).4.5,
+        λ h. type-members.rows roles.1 (roles.4.14 h).10.3)
+
+abbrev pub ThroughControls : List ℕ → View → Type 0
+ThroughControls s tree =
+    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body → Classifies s body
+
+pub through : {s : List ℕ} {tree : View} → Document s tree → ThroughControls s tree
+through d start body eq =
+    let same : body ≡ d.2 = grind only (eq, d.3) in
+    rw same (classify d.5)

@@ -1,0 +1,158 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod VariableListDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, Root, mark, close
+from Rattle.seedbed_typescript.specs.VariableRules cap use
+    Prefix, begin, append, VariableSteps, Head, Intro, Omitted, Start, End, Item, finish,
+    missing-using, empty, stopped, last, invalid, item-error, stalled
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, variables, Need
+from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variable, Variables
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, diagnostic
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.GroupDriver cap use restore
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Answer : Bool → Parser → Type 0
+Answer loop a = (b : Parser) × (r : Step) × Run (variables loop a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 262 b)
+
+abbrev Open : Bool → Parser → Parser → Type 0
+Open loop a p = (pre : Prefix loop a p) × ((g : Goal) → Need (VariableSteps pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 1 p
+
+abbrev Next : Bool → Parser → Parser → Type 0
+Next loop a p = Answer loop a ⊎ ((q : Parser) × Open loop a q × p.token.start < q.token.start)
+
+advance : (loop : Bool) (a p : Parser) → Open loop a p → Start p → Variable (cond loop false true) p → Next loop a p
+advance loop a p pre start (b, Err e, bad, d) =
+    let run : Run (variables loop a b (Err e)) = node (item-error pre.0 (start, project bad))
+        (λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq bad ]) in
+    inl (b, Err e, run, frame.compose a p b pre.2 d, λ ok. absurd (grind only (ok)))
+advance loop a p pre start (x, Ok _, child, d) =
+    let item : Item loop p x (Ok tt) = (start, project child) in
+    let before = frame.compose a p x pre.2 d in
+    let cases : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (start) in
+    elim cases [
+      | inr stop ↦
+          let run : Run (variables loop a (finish a x) (Ok tt)) = node (last pre.0 item stop refl)
+              (λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq child ]) in
+          inl (finish a x, Ok tt, run, frame.wrap cap 262 a (restore a x) (mark a) before,
+              λ _. (frame.append cap (mark a) 262 (restore a x)).1)
+      | inl comma ↦
+          let ready : Ready cap 1 x = frame.after p x pre.3 d (grind only (comma)) in
+          let q = skip x in
+          let moved = frame.skip cap x q.0 ready.0 q.1 in
+          let left = frame.compose a x q.0 before moved in
+          let cases : (p.token.start < q.0.token.start) ⊎ (q.0.token.start ≤ p.token.start) =
+              grind only (comma) in
+          elim cases [
+            | inl lt ↦
+                let prefix : Prefix loop a q.0 = append pre.0 item (comma, q.1) lt in
+                inr (q.0, (prefix, λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq child ],
+                    left, frame.after x q.0 ready moved (grind only (lt))), lt)
+            | inr stuck ↦
+                let e = issue q.0.token 1128 in
+                let run : Run (variables loop a q.0 (Err e)) = node (stalled pre.0 item (comma, q.1) stuck refl)
+                    (λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq child ]) in
+                inl (q.0, Err e, run, (left.0, left.1, diagnostic {p = q.0} {n = 1128} left.1 (grind only (stuck)),
+                    λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+          ]
+    ]
+
+stop : (loop : Bool) (a p : Parser) → Open loop a p → ¬ (Start p) → Answer loop a
+stop loop a p pre bad =
+    let kw = 83 ≤ p.token.kind × p.token.kind ≤ 118 in
+    let cases : End p ⊎ (¬ (End p) × kw) ⊎ (¬ (End p) × ¬ kw) = grind only (bad) in
+    elim cases [
+      | inl end ↦
+          (finish a p, Ok tt, node (stopped pre.0 bad end refl) pre.1,
+              frame.wrap cap 262 a (restore a p) (mark a) pre.2,
+              λ _. (frame.append cap (mark a) 262 (restore a p)).1)
+      | inr (inl word) ↦
+          (p, Err (issue p.token 1389), node (invalid pre.0 bad word.0 (λ _. refl) (λ h. absurd (h word.1))) pre.1,
+              (pre.2.0, pre.2.1, diagnostic {p = p} {n = 1389} pre.2.1 (grind only (bad)),
+                  λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inr (inr missing) ↦
+          (p, Err (issue p.token 1134), node (invalid pre.0 bad missing.0 (λ h. absurd (missing.1 h)) (λ _. refl)) pre.1,
+              (pre.2.0, pre.2.1, diagnostic {p = p} {n = 1134} pre.2.1 (grind only (bad)),
+                  λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+    ]
+
+items : (n : ℕ) (loop : Bool) (a p : Parser) → Open loop a p → Variables (cost cap 4 a) →
+    length p.source.now < p.token.start + n → Answer loop a
+items zero _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) loop a p pre evaluate bound =
+    let cases : Start p ⊎ ¬ (Start p) = grind only (bound) in
+    elim cases [
+      | inr bad ↦ stop loop a p pre bad
+      | inl good ↦
+          let d = evaluate (cond loop false true) p pre.3 (grind only ((pre.2.3 refl).0)) in
+          elim (advance loop a p pre good d) [
+            | inl result ↦ result
+            | inr next ↦ items n loop a next.0 next.1 evaluate
+                (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
+          ]
+    ]
+
+abbrev Missing : Parser → ℕ → ℕ → Type 0
+Missing x k l = x.token.kind ≡ 165 × ContextName x k × l ≡ 22
+
+decide : (x : Parser) (k l : ℕ) → Missing x k l ⊎ ¬ (Missing x k l)
+decide x k l = grind
+
+pub omitted : (x : Parser) → (b : Bool) × Omitted x b
+omitted x =
+    let t = doc.ahead x x.token.end in
+    let u = doc.ahead x t.0.end in
+    elim (decide x t.0.kind u.0.kind) [
+      | inl hit ↦
+          (true, (λ bad. absurd (bad hit.0), λ _. (t.0, t.1, t.2, λ h. absurd (h hit.1),
+              λ _. (u.0, u.1, u.2, grind only (hit.2)))))
+      | inr normal ↦
+          (false, (λ _. refl, λ kw. (t.0, t.1, t.2, λ _. refl, λ name.
+              (u.0, u.1, u.2, (λ bad. absurd (grind only (bad)), λ eq. absurd (normal (kw, name, eq)))))))
+    ]
+
+start : (loop : Bool) (a x : Parser) → Intro a x → Ready cap 1 a → Done cap a x (Ok tt) →
+    Variables (cost cap 4 a) → Answer loop a
+start loop a x intro cur d evaluate =
+    let test = omitted x in
+    let cases : (test.0 ≡ true) ⊎ (test.0 ≡ false) = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦
+          let b = close (mark a) 262 x in
+          (b, Ok tt, node (empty intro (rw hit at test.1) refl) (λ _ h. absurd h),
+              frame.wrap cap 262 a x (mark a) d, λ _. (frame.append cap (mark a) 262 x).1)
+      | inr normal ↦
+          let p = record x { no_in = loop } in
+          let pre : Prefix loop a p = begin intro (rw normal at test.1) refl in
+          items (suc (length p.source.now)) loop a p
+              (pre, λ _ h. absurd h, d, frame.after a p cur d (grind only (normal)))
+              evaluate (grind only (normal))
+    ]
+
+pub total : (loop : Bool) (a : Parser) → Head a → Ready cap 1 a → Variables (cost cap 4 a) → Answer loop a
+total loop a head cur evaluate =
+    let p = skip a in
+    let d = frame.skip cap a p.0 cur.0 p.1 in
+    let cases : ¬ (a.token.kind ≡ 135) ⊎ (a.token.kind ≡ 135 × p.0.token.kind ≡ 160) ⊎
+        (a.token.kind ≡ 135 × ¬ (p.0.token.kind ≡ 160)) = grind only (head) in
+    elim cases [
+      | inl plain ↦ start loop a p.0 (a, head, λ kw. absurd (plain kw), λ _. refl, p.1) cur d evaluate
+      | inr (inl awaited) ↦
+          let ready : Ready cap 1 p.0 = frame.after a p.0 cur d (grind only (awaited)) in
+          let x = skip p.0 in
+          let left = frame.compose a p.0 x.0 d (frame.skip cap p.0 x.0 ready.0 x.1) in
+          start loop a x.0 (p.0, head, λ _. (p.1, awaited.1), λ bad. absurd (bad awaited.0), x.1)
+              cur left evaluate
+      | inr (inr bad) ↦
+          (p.0, Err (issue p.0.token 1005),
+              node (missing-using bad.0 p.1 bad.1 refl) (λ _ h. absurd h),
+              (d.0, d.1, diagnostic {p = p.0} {n = 1005} d.1 (grind only (bad)),
+                  λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+    ]

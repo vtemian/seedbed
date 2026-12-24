@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same, guard
+from Rattle.seedbed_typescript.specs.TypeMemberReplay use members, body
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.HeritageReplay use heritage
+from Rattle.seedbed_typescript.specs.AnnotationReplay use alias, lift as annotation
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.specs.TupleReplay use mapped as parameter
+from Rattle.seedbed_typescript.specs.TypeDeclarations use Mapping, MappedKey, MappedValue, Mapped, bad-readonly,
+    bad-left, bad-parameter, bad-remap, bad-right, bad-optional, bad-value, bad-separator, mapped-members,
+    TypeHead, TypeDeclaration, missing-type-name, alias-line, bad-type-name, bad-type-parameters,
+    alias-equals, alias-value, alias-declaration, interface-bases, interface-declaration,
+    MappingCalls, MappedKeyCalls, MappedValueCalls, MappedCalls, TypeDeclarationCalls
+
+mapping : {lo hi : ℕ} {a x : Parser} → lo ≤ hi → (d : Mapping lo a x) →
+    (u : Mapping hi a x) × Carries (MappingCalls lo {a = a} d) (MappingCalls hi {a = a} u)
+mapping h d =
+    let moved = parameter h tt d.6 in ((d.0, d.1, d.2, d.3, d.4, d.5, moved.0), moved.1)
+
+key : {lo hi : ℕ} {a y : Parser} → lo ≤ hi → (d : MappedKey lo a y) →
+    (u : MappedKey hi a y) × Carries (MappedKeyCalls lo {a = a} d) (MappedKeyCalls hi {a = a} u)
+key {a = a} h d =
+    let moved = mapping {a = a} h d.1 in
+    ((d.0, moved.0, (λ k. let x = d.2 k in (x.0, x.1, entry h tt x.2)), d.3), join moved.1 (guard (λ _. same tt)))
+
+value : {lo hi : ℕ} {a z : Parser} → lo ≤ hi → (d : MappedValue lo a z) →
+    (u : MappedValue hi a z) × Carries (MappedValueCalls lo {a = a} d) (MappedValueCalls hi {a = a} u)
+value {a = a} h d =
+    let moved = key {a = a} h d.2 in ((d.0, d.1, moved.0, d.3, d.4), moved.1)
+
+pub mapped : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Mapped lo m a b r) →
+    (u : Mapped hi m a b r) × Carries (MappedCalls lo d) (MappedCalls hi u)
+mapped _ _ (bad-readonly intro err) = (bad-readonly intro err, none)
+mapped _ _ (bad-left intro modifier err) = (bad-left intro modifier err, none)
+mapped h clear (bad-parameter intro modifier left err) =
+    let moved = parameter h clear err in (bad-parameter intro modifier left moved.0, moved.1)
+mapped {a = a} h clear (bad-remap d test skip err) =
+    let moved = mapping {a = a} h d in (bad-remap moved.0 test skip (entry h clear err), join moved.1 (same clear))
+mapped {a = a} h _ (bad-right d err) = let moved = key {a = a} h d in (bad-right moved.0 err, moved.1)
+mapped {a = a} h _ (bad-optional d right err) = let moved = key {a = a} h d in (bad-optional moved.0 right err, moved.1)
+mapped {a = a} h clear (bad-value d err) =
+    let moved = value {a = a} h d in
+    (bad-value moved.0 (annotation {mode = true} {returned = false} h err clear).0, join moved.1 (same clear))
+mapped {a = a} h _ (bad-separator d ty err) =
+    let moved = value {a = a} h d in
+    (bad-separator moved.0 (annotation {mode = true} {returned = false} h ty tt).0 err, join moved.1 (same tt))
+mapped {a = a} h clear (mapped-members d ty semi rest end) =
+    let moved = value {a = a} h d in let tail = members h clear rest in
+    (mapped-members moved.0 (annotation {mode = true} {returned = false} h ty tt).0 semi tail.0 end,
+        join (join moved.1 (same tt)) tail.1)
+
+head : {lo hi : ℕ} {a p : Parser} → lo ≤ hi → TypeHead lo a p → TypeHead hi a p
+head h d = (d.0, d.1, generics h tt d.2)
+
+pub declaration : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : TypeDeclaration lo m a b r) →
+    (u : TypeDeclaration hi m a b r) × Carries (TypeDeclarationCalls lo d) (TypeDeclarationCalls hi u)
+unfolding head
+declaration _ _ (missing-type-name skip eof code loc) = (missing-type-name skip eof code loc, none)
+declaration _ _ (alias-line test skip more line err) = (alias-line test skip more line err, none)
+declaration _ _ (bad-type-name err) = (bad-type-name err, none)
+declaration h clear (bad-type-parameters n err) = (bad-type-parameters n (generics h clear err), same clear)
+declaration {a = a} h _ (alias-equals test d err) = (alias-equals test (head {a = a} h d) err, same tt)
+declaration {a = a} h clear (alias-value test d eq err) =
+    let moved = alias h clear err in
+    (alias-value test (head {a = a} h d) eq moved.0, join (same tt) moved.1)
+declaration {a = a} h _ (alias-declaration test d eq ty semi end) =
+    let moved = alias h tt ty in
+    (alias-declaration test (head {a = a} h d) eq moved.0 semi end, join (same tt) moved.1)
+declaration {a = a} h clear (interface-bases test d err) =
+    let moved = heritage h clear err in
+    (interface-bases test (head {a = a} h d) moved.0, join (same tt) moved.1)
+declaration {a = a} h clear (interface-declaration test d bases content end) =
+    let parents = heritage h tt bases in let moved = body h clear content in
+    (interface-declaration test (head {a = a} h d) parents.0 moved.0 end, join (same tt) (join parents.1 moved.1))

@@ -1,0 +1,3 @@
+pub from Rattle.seedbed_typescript.specs.SequenceAt 256 use Tail, stop, fail, stuck, next, Plan, error, begin, Prefix, prefix
+pub from Rattle.seedbed_typescript.specs.SequenceAt 256 use linked, determined, Remaining, Assignments, resolve, Agreement
+pub from Rattle.seedbed_typescript.specs.SequenceAt 256 use agrees

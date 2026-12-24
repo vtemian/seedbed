@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod DocParameterAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use doc-value, doc-parameter
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, finish, merge, before, skip
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout, js-doc-namepath-type
+from Rattle.seedbed_typescript.specs.DocRules cap use DocHead, Receiver, DocPath, path-empty, path-ok, doc-item
+use Rattle.seedbed_typescript.specs.DocValueAgreement cap as values
+
+abbrev pub Path : Parser → Parser → Type 0
+Path a b = Layout 320 nil × Builds a b 320 nil
+
+pub path : {a b : Parser} → DocPath a b (Ok tt) → Path a b
+path {a} {b} (path-empty {p} _ token _ end) =
+    (js-doc-namepath-type, finish a p b 320 (skip (record a { doc = true }) (record p { doc = true }) token.0) end)
+path {a} {b} (path-ok {x} _ d _ end) =
+    (js-doc-namepath-type, finish a x b 320 {v = nil} (grind only (d.2.0.1, d.5.1, vacant a.nodes)) end)
+
+pub data Name (start : ℕ) : View → Type 0 where
+    omitted : Name start nil
+    receiver : {k stop : ℕ} → Receiver k → Name start (add nil 80 start stop nil)
+
+pub data Child (i j : ℕ) : View → Type 0 where
+    namepath : Layout 320 nil → Child i j (add nil 320 i j nil)
+    typed : {v : View} → values.Value i j v → Child i j v
+
+pub data Parameter (i j : ℕ) : View → Type 0 where
+    parameter : {start : ℕ} {name value : View} → Name i name → Child start j value → Parameter i j (join name value)
+
+head : (a p : Parser) → DocHead a p → Ready a →
+    (v : View) × Name a.token.start v × Output a p v × Ready p
+head a p d cur =
+    let cases : Receiver a.token.kind ⊎ ¬ (Receiver a.token.kind) = grind in
+    elim cases [
+      | inl h ↦
+          let u = d.1 h in
+          let now = advance a u.0 cur (emit {a = a} {b = u.0} {k = 80} u.1) in
+          (add nil 80 a.token.start a.token.end nil, receiver h, before a u.0 p (leaf 80 a u.0 u.1) u.2.1,
+              pass u.0 p now u.2.1)
+      | inr h ↦ (nil, omitted, grind only (d.2 h, vacant a.nodes), rw (d.2 h) cur)
+    ]
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (kids : View) × Parameter a.token.start b.end kids × Builds a b 170 kids
+
+pub derive : {a b : Parser} → Run (doc-parameter a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (doc-item {p} {x} d child end) next) cur =
+    let name = head a p d cur in
+    let cases : (p.token.kind ≡ 144) ⊎ ¬ (p.token.kind ≡ 144) = grind in
+    let body : (v : View) × Child p.token.start x.end v × Output p x v = elim cases [
+      | inl h ↦
+          let item = path (child.0 h) in
+          (add nil 320 p.token.start x.end nil, namepath item.0, item.1)
+      | inr h ↦
+          let item = values.derive (next (doc-value p x (Ok tt)) (h, refl)) name.3 in
+          (item.0, typed item.1, item.2)
+    ] in
+    let eq : b.end ≡ x.end = grind only (end) in
+    (join name.0 body.0, parameter {start = p.token.start} {value = body.0} name.1 (rw eq body.1),
+        finish a x b 170 (merge a p x name.2 body.2) end)

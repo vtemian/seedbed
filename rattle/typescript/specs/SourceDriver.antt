@@ -1,0 +1,128 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod SourceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Root, Ident, Expect, Semicolon
+from Rattle.seedbed_typescript.specs.SourceRules cap use
+    ModuleSpecifier, SourceExpression, ModuleSource, SourceCalls, WithAttributes, source-error, standalone, attributed
+from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, Internal, Require, External, Entity
+from Rattle.seedbed_typescript.specs.ModuleRules cap use
+    AliasHead, AliasHeadCalls, Alias, AliasCalls, local-name, loaded, no-local, no-equals,
+    entity-error, no-paren, load-error, close-error, terminate
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, within
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.EntityDriver cap as entity
+use Rattle.seedbed_typescript.specs.AttributeDriver cap as attrs
+
+abbrev pub Specifier : Parser → Parser → Step → Type 0
+Specifier a b r = ModuleSpecifier a b r × ((g : Goal) → Need (SourceExpression a b r) g → Run g)
+
+pub specifier : (a : Parser) → Ready cap 6 a → Below (cost cap 2 a) → Answer cap Specifier a
+specifier a cur evaluate =
+    let cases : (a.token.kind ≡ 11) ⊎ ¬ (a.token.kind ≡ 11) = grind only (cur.1) in
+    elim cases [
+      | inl quoted ↦
+          let d = emit 11 a in
+          (d.0, Ok tt, ((λ _. (d.1, refl), λ bad. absurd (bad quoted)), λ _ h. absurd (h.0 quoted)),
+              (frame.emit cap 11 a d.0 cur.0 d.1).0)
+      | inr other ↦
+          let d = within (cost cap 2 a) a cur (grind only (cur.1)) evaluate in
+          (d.0, d.1, ((λ bad. absurd (other bad), λ _. project d.2), λ _ h. rw h.1 d.2), d.3)
+    ]
+
+abbrev pub Source : Parser → Parser → Step → Type 0
+Source a b r = (d : ModuleSource a b r) × ((g : Goal) → Need (SourceCalls d) g → Run g)
+
+pub source : (a : Parser) → Ready cap 6 a → Below (cost cap 3 a) → Answer cap Source a
+source a cur evaluate =
+    bind a Specifier (specifier a cur (λ p ready lt. evaluate p ready (grind only (lt))))
+        (λ b e bad done. (b, Err e, (source-error bad.0, bad.1), done))
+        (λ p d pre.
+            let cases : WithAttributes p ⊎ ¬ (WithAttributes p) = grind only (cur.1) in
+            elim cases [
+              | inr plain ↦ (p, Ok tt, (standalone d.0 plain, d.1), pre)
+              | inl kw ↦
+                  let x = skip p in
+                  let mid = frame.skip cap p x.0 (frame.state a p cur.0 pre) x.1 in
+                  let left = frame.compose a p x.0 pre mid in
+                  let ready : Ready cap 6 x.0 = frame.after a x.0 cur left (grind only (cur.1)) in
+                  let list = attrs.total (mark p) x.0 ready
+                      (λ b ok lt. evaluate b ok (grind only (lt, (left.3 refl).0))) in
+                  (list.0, list.1, (attributed d.0 kw refl x.1 list.2.0,
+                      λ g h. elim h [ | inl l ↦ d.1 g l | inr r ↦ list.2.1 g r ]),
+                      frame.compose a x.0 list.0 left list.3)
+            ])
+
+abbrev pub AliasResult : Mark → Parser → Parser → Step → Type 0
+AliasResult m a b r = (d : Alias m a b r) × ((g : Goal) → Need (AliasCalls d) g → Run g) ×
+    (r ≡ Ok tt → Root m 272 b × length a.nodes < length b.nodes)
+
+finish : (m : Mark) (a p : Parser) → Ready cap 6 a → Done cap a p (Ok tt) →
+    (h : AliasHead a p) → ((g : Goal) → Need (AliasHeadCalls h) g → Run g) → Answer cap (AliasResult m) a
+finish m a p cur pre h calls =
+    bind p Semicolon (token.semi cap p (frame.state a p cur.0 pre))
+        (λ b e bad done. (b, Err e, (terminate h bad refl, calls, λ ok. absurd (grind only (ok))),
+            frame.compose a p b pre done))
+        (λ q d done.
+            let left = frame.compose a p q pre done in
+            let row = frame.append cap m 272 q in
+            (close m 272 q, Ok tt, (terminate h d refl, calls, λ _. (row.1, grind only (left.0.2, row.2))),
+                frame.wrap cap 272 a q m left))
+
+external : (m : Mark) (a p x : Parser) → AliasStart a p → External p x →
+    Ready cap 6 a → Done cap a x (Ok tt) → Below (cost cap 3 a) → Answer cap (AliasResult m) a
+external m a p x start ext cur pre evaluate =
+    let ready : Ready cap 6 x = frame.after a x cur pre (grind only (cur.1)) in
+    let below : Below (cost cap 2 x) = λ b ok lt. evaluate b ok (grind only (lt, (pre.3 refl).0)) in
+    bind x Specifier (specifier x ready below)
+        (λ b e bad done. (b, Err e, (load-error start ext bad.0, bad.1, λ ok. absurd (grind only (ok))),
+            frame.compose a x b pre done))
+        (λ y d done.
+            let left = frame.compose a x y pre done in
+            bind y (Expect 22) (token.expect cap 22 y (frame.state a y cur.0 left))
+                (λ b e bad end. (b, Err e, (close-error start ext d.0 bad, d.1, λ ok. absurd (grind only (ok))),
+                    frame.compose a y b left end))
+                (λ z close-token end.
+                    let b = close (mark p) 284 z in
+                    finish m a b cur (frame.wrap cap 284 a z (mark p) (frame.compose a y z left end))
+                        (loaded start ext d.0 close-token refl) d.1))
+
+reference : (m : Mark) (a p : Parser) → AliasStart a p → Ready cap 6 a → Done cap a p (Ok tt) →
+    Below (cost cap 3 a) → Answer cap (AliasResult m) a
+reference m a p start cur pre evaluate =
+    let n = nth p 1 in
+    let now = frame.state a p cur.0 pre in
+    let cases : (p.token.kind ≡ 149 × n.0 ≡ 21) ⊎ (p.token.kind ≡ 149 → ¬ (n.0 ≡ 21)) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          let local : Internal p = λ kw. (n.0, n.1, plain kw) in
+          bind p (Entity true 1003) (entity.total true 1003 p (grind only (cur.1)) now)
+              (λ b e bad done. (b, Err e, (entity-error start local bad, λ _ h. absurd h,
+                  λ ok. absurd (grind only (ok))), frame.compose a p b pre done))
+              (λ b name done. finish m a b cur (frame.compose a p b pre done)
+                  (local-name start local name) (λ _ h. absurd h))
+      | inl hit ↦
+          let y = skip p in
+          let req : Require p y.0 = (rw hit.1 at n.1, (hit.0, y.1)) in
+          let left = frame.compose a p y.0 pre (frame.skip cap p y.0 now y.1) in
+          bind y.0 (Expect 21) (token.expect cap 21 y.0 (frame.state a y.0 cur.0 left))
+              (λ b e bad done. (b, Err e, (no-paren start req bad, λ _ h. absurd h,
+                  λ ok. absurd (grind only (ok))), frame.compose a y.0 b left done))
+              (λ x d done. external m a p x start (y.0, req, d) cur (frame.compose a y.0 x left done) evaluate)
+    ]
+
+pub alias : (m : Mark) (a : Parser) → Ready cap 6 a → Below (cost cap 3 a) → Answer cap (AliasResult m) a
+alias m a cur evaluate =
+    bind a Ident (token.ident cap a cur.0)
+        (λ b e bad done. (b, Err e, (no-local bad, λ _ h. absurd h, λ ok. absurd (grind only (ok))), done))
+        (λ p name pre.
+            bind p (Expect 64) (token.expect cap 64 p (frame.state a p cur.0 pre))
+                (λ b e bad done. (b, Err e, (no-equals name bad, λ _ h. absurd h,
+                    λ ok. absurd (grind only (ok))), frame.compose a p b pre done))
+                (λ x d done. reference m a x (p, name, d) cur (frame.compose a p x pre done) evaluate))

@@ -1,0 +1,133 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TupleProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, IdentifierName, Take, mark, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+from Rattle.seedbed_typescript.specs.TupleRules cap use
+    OptionalItem, TupleLabel, TupleValue, TupleMember, TuplePrefix, TupleEnd, TupleClose, Tuple
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, typed, TupleValueCalls, TupleMemberCalls, TuplePrefixCalls, TupleCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use argument, bit
+use Rattle.seedbed_typescript.specs.TupleRules cap as ty
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+label : (a : Parser) {x y : Bool} → TupleLabel a x → TupleLabel a y → x ≡ y
+label a {y = y} l u =
+    let eq = move.nth {p = a} l.1 u.1 in
+    let cases : (l.0 < 80) ⊎ (80 ≤ l.0) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.2 h, u.2 (rw (← eq) h))
+      | inr h ↦
+          let p = l.3 h in
+          let q = u.3 (rw (← eq) h) in
+          let name = move.nth {p = a} p.1 q.1 in
+          let opt : (p.0 ≡ 58) ⊎ ¬ (p.0 ≡ 58) = grind in
+          elim opt [
+            | inr n ↦ bit {y = y} (p.2 n) (rw name (q.2 (rw (← name) n)))
+            | inl k ↦
+                let t = p.3 k in
+                let v = q.3 (rw (← name) k) in
+                bit {y = y} t.2 (rw (move.nth {p = a} t.1 v.1) v.2)
+          ]
+    ]
+
+abbrev Optional : Parser → Clause
+Optional a _ x b r = OptionalItem a x b × r ≡ Ok tt
+
+optional : (a : Parser) → Agrees (Optional a)
+optional _ _ _ _ _ _ l u = grind only (l.0.0, l.0.1, l.1, u.0.0, u.0.1, u.1)
+
+abbrev Value : Clause
+Value mode a b r =
+    (a.token.kind ≡ 26 × (p x : Parser) × Skip a p × Evidence mode (typed true p x r) ×
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 192 x | Err _ ↦ x ]) ⊎
+    (¬ (a.token.kind ≡ 26) × Then (Call (typed true)) (Optional a) mode a b r)
+
+pub value : Agrees Value
+value a _ _ _ s (inl l) (inl u) =
+    grind only (l.4 u.2 s (rw (move.skip {a = a} l.3 u.3) u.4), l.5, u.5)
+value _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+value _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+value a b c r s (inr l) (inr u) =
+    bind {f = Call (typed true)} {g = Optional a} (λ _ _ j _ z h d. h j z d) (optional a) a b c r s l.1 u.1
+
+pub element : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleValue a b r) →
+    ((g : Goal) → Need (TupleValueCalls d) g → Evidence mode g) → Value mode a b r
+element _ (ty.rest {p} {x} k h _ eq) sub = inl (k, p, x, h, sub _ refl, eq)
+element _ (ty.element-error n _) sub = inr (n, stop (sub _ refl))
+element _ (ty.element n _ d) sub = inr (n, next (sub _ refl) (d, refl))
+
+abbrev Name : Clause
+Name _ = IdentifierName
+
+abbrev Wrapped : Mark → Clause
+Wrapped m mode x b r = (y : Parser) × Value mode x y r × b ≡ elim r [ | Ok _ ↦ close m 203 y | Err _ ↦ y ]
+
+wrapped : (m : Mark) → Agrees (Wrapped m)
+wrapped _ x _ _ r s l u = grind only (value x l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Tail : Mark → Clause
+Tail m mode p b r = (q : Parser) × Take 58 p q × Then (Token 59) (Wrapped m) mode q b r
+
+tail : (m : Mark) → Agrees (Tail m)
+tail m p b c r s l u = bind {f = Token 59} {g = Wrapped m} (token 59) (wrapped m)
+    l.0 b c r s l.2 (rw (terminal.take {k = 58} {a = p} l.1 u.1) u.2)
+
+abbrev Item : Clause
+Item mode a b r =
+    (Argument a false × b ≡ a × r ≡ Err (issue a.token 1110)) ⊎
+    (Argument a true × TupleLabel a false × Value mode a b r) ⊎
+    (Argument a true × TupleLabel a true × (p : Parser) × Take 26 a p × Then Name (Tail (mark a)) mode p b r)
+
+pub item : Agrees Item
+item _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+item a _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (argument {a = a} l.0 u.0))
+item a _ _ _ _ (inl l) (inr (inr u)) = absurd (grind only (argument {a = a} l.0 u.0))
+item a _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (argument {a = a} l.0 u.0))
+item a _ _ _ _ (inr (inr l)) (inl u) = absurd (grind only (argument {a = a} l.0 u.0))
+item a b c r s (inr (inl l)) (inr (inl u)) = value a b c r s l.2 u.2
+item a _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (grind only (label a l.1 u.1))
+item a _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (grind only (label a l.1 u.1))
+item a b c r s (inr (inr l)) (inr (inr u)) = bind {f = Name} {g = Tail (mark a)} terminal.name (tail (mark a))
+    l.2 b c r s l.4 (rw (terminal.take {k = 26} {a = a} l.3 u.3) u.4)
+
+pub member : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleMember a b r) →
+    ((g : Goal) → Need (TupleMemberCalls d) g → Evidence mode g) → Item mode a b r
+member _ (ty.bad-start n e) _ = inl (n, e.0, grind only (e.1))
+member mode (ty.unnamed h n d) sub = inr (inl (h, n, element mode d sub))
+member _ (ty.bad-label {p} h e) _ = inr (inr (h.0, h.1, p, h.2, stop e))
+member _ (ty.bad-colon {p} {q} {y} h d k e) _ = inr (inr (h.0, h.1, p, h.2, next d (y, k, stop e)))
+member mode (ty.named {y = y} h d eq) sub = inr (inr (h.3.0, h.3.1, h.0, h.3.2,
+    next h.4 (h.2, h.5, next h.6 (y, element mode d sub, eq))))
+
+abbrev Body : Mark → Clause
+Body m mode p b r = comma.Tail (λ x. ¬ (TupleEnd x)) TupleEnd (TupleClose m) (Item mode) b r p
+
+body : (m : Mark) → Agrees (Body m)
+body m _ _ _ _ _ =
+    comma.finish {more = λ x. ¬ (TupleEnd x)} {end = TupleEnd} {final = TupleClose m} {f = Item true} {g = Item false}
+        (λ _ n h. n h) (λ p _ _ r s l u. grind only (terminal.expect 24 p l.0 u.0 r s l.1 u.1, l.2, u.2)) item
+
+abbrev pub Plan : Mark → Clause
+Plan m mode a b r = (p : Parser) × Skip a p × Body m mode p b r
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m a b c r s l u = body m l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+prefix : (mode : Bool) {m : Mark} {a p b : Parser} {r : Step} → (d : TuplePrefix a p) →
+    ((g : Goal) → Need (TuplePrefixCalls d) g → Evidence mode g) → Body m mode p b r → Plan m mode a b r
+prefix _ {p = p} (ty.tuple-open _ h) _ tail = (p, h, tail)
+prefix mode (ty.tuple-more pre n d k lt) sub tail =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.next n (member mode d (λ g h. sub g (inr h))) k lt tail)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Tuple m a b r) →
+    ((g : Goal) → Need (TupleCalls d) g → Evidence mode g) → Plan m mode a b r
+plan mode (ty.tuple-error pre n d) sub =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.fail n (member mode d (λ g h. sub g (inr h))))
+plan mode (ty.tuple-stalled pre n d k le e) sub =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.stuck n (member mode d (λ g h. sub g (inr h))) k le e)
+plan mode (ty.tuple-end pre h d) sub = prefix mode pre sub (comma.stop h d)
+plan mode (ty.tuple-final pre n d k e) sub =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.last n (member mode d (λ g h. sub g (inr h))) k e)

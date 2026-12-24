@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ReferenceOrigin (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use Optional, Expected, advance, expect
+from Rattle.seedbed_typescript.specs.ModuleBindings use Entity
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.SourceRules cap use Options, OptionsCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use NamedSyntax, ReferenceStart, ImportArgument, ImportSource,
+    ReferenceSource, ReferenceName, ReferenceBase, ParameterCall, ImportTypeCalls, ReferenceSourceCalls
+use Rattle.seedbed_typescript.specs.ReferenceRules cap as impl
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+optional : (k : ℕ) (a b : Parser) (answer : Bool) → (impl.Optional k a answer b ↔ Optional k a b answer)
+optional k a b true = grind only (advance {a = a} {b = b})
+optional k a b false = grind
+
+abbrev pub Start : Parser → Bool → Bool → Parser → Type 0
+Start a query imported x = (p : Parser) × Optional ts.ref_typeOf a p query × Optional ts.ref_fromImport p x imported
+
+pub start : {a x : Parser} {query imported : Bool} → (ReferenceStart a query imported x ↔ Start a query imported x)
+start {a} {x} {query} {imported} =
+    (λ d. (d.0, (optional 114 a d.0 query).0 d.1, (optional 102 d.0 x imported).0 d.2),
+     λ d. (d.0, (optional 114 a d.0 query).1 d.1, (optional 102 d.0 x imported).1 d.2))
+
+abbrev pub Parameter : Parser → Parser → Step → Type 0
+Parameter p y r = Entry p y r × ty.Meaning true p y r
+
+abbrev pub Argument : Parser → Bool → Parser → Type 0
+Argument a query y = (x p : Parser) × Start a query true x × Expected 21 x p (Ok tt) × Parameter p y (Ok tt)
+
+pub argument : {a y : Parser} {query : Bool} →
+    (((d : ImportArgument NamedSyntax a query y) × Children (ParameterCall d)) ↔ Argument a query y)
+argument {a} {y} {query} =
+    (λ (d, sub). (d.0, d.1, start.0 d.2, (expect {k = 21} {a = d.0} {b = d.1} {r = Ok tt}).0 d.3,
+        (d.4, ty.agreement.0 (sub _ refl))),
+     λ d. ((d.0, d.1, start.1 d.2, (expect {k = 21} {a = d.0} {b = d.1} {r = Ok tt}).1 d.3, d.4.0),
+        λ _ eq. rw eq (ty.agreement.1 d.4.1)))
+
+abbrev pub Attributes : Parser → Parser → Step → Type 0
+Attributes q z r = (d : Options q z r) × Children (OptionsCalls d)
+
+abbrev pub Body : Parser → Bool → Parser → Type 0
+Body a query z = (y : Parser) × Argument a query y ×
+    ((¬ (y.token.kind ≡ ts.argumentComma) × z ≡ y) ⊎
+        ((q : Parser) × Expected ts.argumentComma y q (Ok tt) × Attributes q z (Ok tt)))
+
+abbrev Input : Parser → Bool → Parser → Type 0
+Input a query z = (d : ImportSource NamedSyntax a query z) × Children (ImportTypeCalls d)
+
+body : {a z : Parser} {query : Bool} → Input a query z → Body a query z
+body ((y, arg, inl end), sub) = (y, argument.0 (arg, sub), inl end)
+body ((y, arg, inr (q, comma, step, d)), sub) =
+    (y, argument.0 (arg, λ g k. sub g (inl k)),
+        inr (q, (expect {k = 28} {a = y} {b = q} {r = Ok tt}).0 (comma, step), (d, λ g k. sub g (inr k))))
+
+input : {a z : Parser} {query : Bool} → Body a query z → Input a query z
+input (y, d, inl end) = let arg = argument.1 d in ((y, arg.0, inl end), arg.1)
+input (y, d, inr (q, sep, (opts, sub))) =
+    let arg = argument.1 d in
+    let token = (expect {k = 28} {a = y} {b = q} {r = Ok tt}).1 sep in
+    ((y, arg.0, inr (q, token.0, token.1, opts)), λ g h. elim h [ | inl l ↦ arg.1 g l | inr r ↦ sub g r ])
+
+pub contents : {a z : Parser} {query : Bool} → (Input a query z ↔ Body a query z)
+contents = (body, input)
+
+abbrev pub Source : Parser → Bool → Bool → Parser → Type 0
+Source a query imported y = (imported ≡ false × Start a query false y) ⊎
+    (imported ≡ true × (z : Parser) × Body a query z × Expected 22 z y (Ok tt))
+
+abbrev Raw : Parser → Bool → Bool → Parser → Type 0
+Raw a query imported y = (d : ReferenceSource NamedSyntax a query imported y) × Children (ReferenceSourceCalls d)
+
+source : {a y : Parser} {query imported : Bool} → Raw a query imported y → Source a query imported y
+source (inl d, _) = inl (d.0, start.0 d.1)
+source {y = y} (inr d, sub) =
+    inr (d.0, d.1, body (d.2, sub), (expect {k = 22} {a = d.1} {b = y} {r = Ok tt}).0 d.3)
+
+raw : {a y : Parser} {query imported : Bool} → Source a query imported y → Raw a query imported y
+raw (inl d) = (inl (d.0, start.1 d.1), λ _ h. absurd h)
+raw {y = y} (inr d) =
+    let src = input d.2 in
+    (inr (d.0, d.1, src.0, (expect {k = 22} {a = d.1} {b = y} {r = Ok tt}).1 d.3), src.1)
+
+pub origin : {a y : Parser} {query imported : Bool} → (Raw a query imported y ↔ Source a query imported y)
+origin = (source, raw)
+
+abbrev pub Name : Bool → Bool → Parser → Parser → Step → Type 0
+Name query imported y b r =
+    let missing = cond imported 1110 (cond query 1003 1110) in
+    (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Expected ts.ref_dot y q (Ok tt))) ×
+        Entity false missing q b r
+
+pub name : {query imported : Bool} {y b : Parser} {r : Step} →
+    (ReferenceName query imported y b r ↔ Name query imported y b r)
+name {y = y} =
+    (λ d. (d.0, elim d.1 [
+        | inl plain ↦ inl plain
+        | inr dot ↦ inr (dot.0, (expect {k = 25} {a = y} {b = d.0} {r = Ok tt}).0 dot.1)
+     ], d.2),
+     λ d. (d.0, elim d.1 [
+        | inl plain ↦ inl plain
+        | inr dot ↦ inr (dot.0, (expect {k = 25} {a = y} {b = d.0} {r = Ok tt}).1 dot.1)
+     ], d.2))
+
+abbrev pub Base : Parser → Bool → Bool → Parser → Type 0
+Base a query imported p = (y : Parser) × Source a query imported y ×
+    ((imported ≡ true × ¬ (y.token.kind ≡ ts.ref_dot) × p ≡ y) ⊎ Name query imported y p (Ok tt))
+
+pub base : {a p : Parser} {query imported : Bool} →
+    (((d : ReferenceBase NamedSyntax a query imported p) × Children (ReferenceSourceCalls d.1)) ↔ Base a query imported p)
+base =
+    (λ (d, sub). (d.0, source (d.1, sub), elim d.2 [ | inl absent ↦ inl absent | inr found ↦ inr (name.0 found) ]),
+     λ d. let src = raw d.1 in
+        ((d.0, src.0, elim d.2 [ | inl absent ↦ inl absent | inr found ↦ inr (name.1 found) ]), src.1))

@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, enter
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.StatementEntry use Misplaced, Restricted, Invalid, ListError
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, descend, diagnostic
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Answer : ℕ → Bool → Parser → Type 0
+Answer cap file p =
+    (b : Parser) × (r : Step) × Run cap (statement file p b r) × Done cap p b r
+
+entered : (p q : Parser) → Emit 243 p q → Emit 243 (enter p) (enter q)
+entered p q d = (d.0, rw d.1 refl)
+
+pub empty : (cap : ℕ) (file : Bool) (p : Parser) →
+    Ready cap 7 p → p.token.kind ≡ 27 → Answer cap file p
+empty cap file p cur kind =
+    let room = descend {p = p} cur (grind) in
+    let r = emit 243 p in
+    let d = frame.emit cap 243 p r.0 cur.0 r.1 in
+    let good : Misplaced cap (enter p) false = grind only (kind) in
+    let result : Run cap (statement file p r.0 (Ok tt)) =
+        node (((λ bad. absurd (grind only (room, bad)), λ _ _. (refl, r.1),
+                λ _. inl good, λ _ bad. absurd (bad refl)), d.0.0,
+                grind only (kind), grind only (kind), λ _.
+                    ((d.1.0, grind only (d.1.1), grind only (kind, d.1.1)), d.2, (d.0.3 refl).0)),
+            grind only (kind),
+            λ _. inl (inl (inr (good, inr (inl kind), λ _. (refl, entered p r.0 r.1)))))
+            (λ _ h. absurd (grind only (kind, h.1))) in
+    (r.0, Ok tt, result, d.0)
+
+pub invalid : (cap : ℕ) (file : Bool) (p : Parser) →
+    Ready cap 7 p → Misplaced cap (enter p) true → Answer cap file p
+invalid cap file p cur bad =
+    let room = descend {p = p} cur (grind) in
+    let e = issue p.token (ListError cap file p.token.kind) in
+    let kind : (p.token.kind ≡ 95) ⊎ (p.token.kind ≡ 102) ⊎ Restricted cap p.token.kind ⊎
+        Invalid cap p.token.kind = grind only (bad.3) in
+    let same = frame.same cap p in
+    let d : Done cap p (enter p) (Err e) =
+        ((same.0, same.1, same.2, (same.3.0, grind, grind only (room)), same.4, refl, refl, refl), cur.0.1,
+            diagnostic {p = p} {n = ListError cap file p.token.kind} cur.0.1 (grind),
+            λ ok. absurd (grind only (ok))) in
+    let result : Run cap (statement file p (enter p) (Err e)) =
+        node (((λ no-room. absurd (grind only (room, no-room)), grind only (kind),
+                λ _. inr (bad, refl, refl), grind), d.0, grind only (kind), grind only (kind),
+                λ ok. absurd (grind only (ok))),
+            grind only (kind), λ _. inl (inl (inl (bad, refl, refl))))
+            (λ _ h. absurd (grind only (kind, h.1))) in
+    (enter p, Err e, result, d)

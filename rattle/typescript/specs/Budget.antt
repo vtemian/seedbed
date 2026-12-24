@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ℕ, None, length, ◌<◌, ◌≤◌, ◌≡◌
+mod Budget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from native.List use get_or
+
+abbrev pub Frame : Parser → Parser → Type 0
+Frame a b =
+    a.source ≡ b.source × a.tsx ≡ b.tsx × length a.nodes ≤ length b.nodes ×
+    ((¬ (a.error ≡ None) → b.error ≡ a.error) ×
+        a.depth ≤ b.depth × (a.depth < b.depth → b.depth ≤ cap)) ×
+    ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d) ×
+    a.schedule ≡ b.schedule × a.left ≡ b.left × a.reparsing ≡ b.reparsing

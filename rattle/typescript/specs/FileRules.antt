@@ -1,0 +1,162 @@
+from RattleGenerated.Prelude use ℕ
+mod FileRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.FileChoice use Choice, Retry, Response
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.Tokens use Significant
+from Rattle.seedbed_typescript.specs.Tree use File as Valid, Source
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Statement
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from RattleGenerated.Prelude use List, Bool, true, false, length, [], Option, None, Some, cond, eqb, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Next, advance, mark, close, issue
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, statement
+
+abbrev pub Completed : Parser → Parser → Type 0
+Completed a b =
+    ¬ (a.token.kind ≡ 1) × Run (statement true (activate a) b (Ok tt))
+
+pub data Prefix (initial : Parser) : Parser → Type 0 where
+    empty : Prefix initial initial
+    snoc : {a b : Parser} → Prefix initial a → Completed a b → a.token.start < b.token.start → Prefix initial b
+
+abbrev pub rootAt : List Node → ℕ → Node
+rootAt nodes stop = get_or nodes (stop - 1) record { kind = 0; start = 0; end = 0; first = 0 }
+
+pub data StatementRoots (nodes : List Node) (start : ℕ) : ℕ → Type 0 where
+    begin : start ≤ length nodes → StatementRoots nodes start start
+    next : {lo hi : ℕ} → StatementRoots nodes start lo → lo < hi → hi ≤ length nodes →
+        (rootAt nodes hi).first ≡ lo → Statement (rootAt nodes hi).kind → StatementRoots nodes start hi
+
+abbrev pub Roots : List Node → ℕ → Type 0
+Roots nodes start = 2 ≤ length nodes × StatementRoots nodes start (length nodes - 2)
+
+abbrev pub End : Parser → Parser → Parser → Type 0
+End initial stop final =
+    stop.token.kind ≡ 1 × Next stop final ×
+    final ≡ close (mark initial) 308 (close (mark stop) 1 (advance stop final.token final.line))
+
+abbrev pub Error : Parser → Parser → Diagnostic → Type 0
+Error stop final e =
+    ¬ (stop.token.kind ≡ 1) ×
+    (Run (statement true (activate stop) final (Err e)) ⊎
+      (Completed stop final × final.token.start ≤ stop.token.start × e ≡ issue final.token 1128))
+
+abbrev pub File : Parser → Parser → Step → Type 0
+File initial final result =
+    (stop : Parser) × Prefix initial stop ×
+    elim result [
+      | Ok _ ↦ End initial stop final
+      | Err e ↦ Error stop final e
+    ]
+
+abbrev pub Output : Type 0
+Output = Result (List Node) Diagnostic
+
+abbrev pub Empty : Parser → Type 0
+Empty p = p.schedule.now ≡ [] × p.left ≡ 0 × p.reparsing ≡ false
+
+abbrev pub Start : List ℕ → Bool → Parser → Type 0 → Type 0
+Start source tsx p state =
+    p.source.now ≡ source × p.tsx ≡ tsx × Significant (length source) 0 p.token × Look source 0 p.token p.line ×
+    p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × (p.decorator_await ≡ false × p.doc ≡ false × p.doc_token ≡ false) × state
+
+abbrev pub Seed : List ℕ → Bool → Parser → Type 0
+Seed source tsx p = Start source tsx p (Empty p)
+
+abbrev pub Started : List ℕ → Bool → List (ℕ × Bool) → Bool → Parser → Type 0
+Started source tsx entries probe p = Start source tsx p
+    (p.schedule.now ≡ entries × p.left ≡ length entries × p.reparsing ≡ probe)
+
+abbrev pub Attempt : List ℕ → Bool → List (ℕ × Bool) → Bool → Parser → Step → Type 0
+Attempt source tsx entries probe p r = (a : Parser) × Started source tsx entries probe a × File a p r
+
+abbrev pub Resolve : List ℕ → Bool → Parser → Step → List Entry → Bool → Type 0
+Resolve s tsx p r entries flag =
+    (¬ (Retry r) × Choice s p.nodes r entries × flag ≡ false) ⊎
+    (Retry r × (q : Parser) × (u : Step) × Attempt s tsx [] true q u × Response s q u entries flag)
+
+abbrev pub Route : List ℕ → Bool → List Entry → Bool → Type 0
+Route s tsx entries flag =
+    (p : Parser) × (r : Step) × Attempt s tsx [] false p r × Resolve s tsx p r entries flag
+
+abbrev pub Preview : List ℕ → Parser → Type 0
+Preview source p = Route source p.tsx p.schedule.now p.reparsing × p.left ≡ length p.schedule.now
+
+abbrev pub Selected : List ℕ → Bool → Parser → Type 0
+Selected source tsx p = Start source tsx p (Preview source p)
+
+abbrev pub Scheduled : List ℕ → Bool → Parser → Step → Type 0
+Scheduled source tsx p r = (a : Parser) × Selected source tsx a × File a p r
+
+abbrev pub Finished : List ℕ → Parser → Step → Type 0
+Finished s p r = p.depth ≤ cap ×
+    (r ≡ Ok tt → Roots p.nodes 0 × Source p.nodes (length s) × p.depth ≡ 0)
+
+abbrev pub Initial : List ℕ → Bool → Parser → Type 0
+Initial = Selected
+
+abbrev pub Earlier : Option Diagnostic → Diagnostic → Option Diagnostic
+Earlier None _ = None
+Earlier (Some e) d = cond (eqb d.code 1490) (cond (eqb e.offset 0) (Some e) None) (Some e)
+
+abbrev pub Pending : Parser → Step → Option Diagnostic
+Pending final status = elim status [
+    | Ok _ ↦ final.error
+    | Err d ↦ cond (eqb d.code 2321) None (Earlier final.error d)
+  ]
+
+abbrev pub Report : Parser → Step → Output → Type 0
+Report final status result =
+    elim (Pending final status) [
+      | Some e ↦ result ≡ Err e
+      | None ↦ elim status [
+          | Ok _ ↦ result ≡ Ok final.nodes
+          | Err e ↦ result ≡ Err e
+        ]
+    ]
+
+abbrev pub Parse : List ℕ → Bool → Output → Type 0
+Parse source tsx result =
+    (a b : Parser) × (status : Step) ×
+    Initial source tsx a × File a b status × Report b status result
+
+abbrev pub Check : List ℕ → Output → Output → Type 0
+Check source raw result =
+    elim raw [
+      | Err e ↦ result ≡ Err e
+      | Ok nodes ↦
+          (Valid nodes (length source) → result ≡ Ok nodes) ×
+          (¬ (Valid nodes (length source)) → result ≡ Err record { code = 0; offset = length source })
+    ]
+
+abbrev pub Checked : List ℕ → Bool → Output → Type 0
+Checked source tsx result = (raw : Output) × Parse source tsx raw × Check source raw result
+
+abbrev pub Complete : List ℕ → Bool → List Node → Type 0
+Complete source tsx nodes =
+    (a b : Parser) × Initial source tsx a × File a b (Ok tt) × b.error ≡ None ×
+    nodes ≡ b.nodes × Roots nodes 0 × Source nodes (length source) × b.depth ≡ 0
+
+abbrev pub Refusal : List ℕ → Bool → Diagnostic → Type 0
+Refusal source tsx e =
+    (a b : Parser) × Initial source tsx a × b.depth ≤ cap ×
+    (((status : Step) × File a b status × Pending b status ≡ Some e) ⊎
+        (File a b (Err e) × Pending b (Err e) ≡ None))
+
+abbrev pub Reading : List ℕ → Bool → Output → Type 0
+Reading source tsx result = elim result [
+    | Ok nodes ↦ Complete source tsx nodes
+    | Err e ↦ Refusal source tsx e
+  ]
+
+abbrev pub Verdict : List ℕ → Bool → Output → Type 0
+Verdict source tsx result = elim result [
+    | Ok nodes ↦ Complete source tsx nodes × Valid nodes (length source)
+    | Err e ↦ Refusal source tsx e ⊎
+        ((nodes : List Node) × Complete source tsx nodes × ¬ (Valid nodes (length source)) ×
+            e ≡ record { code = 0; offset = length source })
+  ]

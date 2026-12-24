@@ -1,0 +1,1064 @@
+from RattleGenerated.Prelude use ThisTarget, inl, inr
+mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.OperandResult as operand-result
+use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+use Rattle.seedbed_typescript.specs.InferResult as infer-result
+use Rattle.seedbed_typescript.specs.SeriesResult as series-result
+use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
+use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
+use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
+use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
+use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
+use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
+use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
+use Rattle.seedbed_typescript.specs.EntityFields as entities
+use Rattle.seedbed_typescript.specs.ReferenceAgreement 256 as references
+use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers
+use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
+use Rattle.seedbed_typescript.specs.ExportFields 256 as outgoing
+use Rattle.seedbed_typescript.specs.ImportFields 256 as incoming
+use Rattle.seedbed_typescript.specs.Unions as joins
+use Rattle.seedbed_typescript.specs.UnionAgreement 256 as unions
+use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.TypeStart use missing-result
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation known =
+    (m.opening (grind), tt)
+
+pub parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.name pre.0 (grind) (grind), pre.1)
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.colon {x = known.borrow-attribute_name.new} pre.0 (grind) (grind) (grind), pre.1)
+
+pub parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.value {q = known.borrow-expect-then-not-matches.new} pre.0
+        (known.borrow-attribute_name.new, grind, grind, grind) (grind), (pre.1, grind))
+
+pub parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.stalled {q = known.borrow-expect-then-not-matches.new} {x = known.borrow-parse_expr.new}
+        {more = known.eat-more.result} pre.0 (grind) (grind) (grind), (pre.1, grind))
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation known =
+    (m.closing {q = known.borrow-expect-2.new} known.loop-more.invariant.2.0 (grind) (grind) (grind),
+        known.loop-more.invariant.2.1)
+
+pub parser-statement-parse_attribute_list-returns-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-clause-derivation known =
+    (m.closing {q = known.borrow-expect-2.new} known.loop-more.invariant.2.0 (grind) (grind) (grind),
+        known.loop-more.invariant.2.1)
+
+pub parser-statement-parse_attribute_list-loop-more-init :
+    needs.parser-statement-parse_attribute_list-loop-more-init-goal
+parser-statement-parse_attribute_list-loop-more-init known =
+    (grind, grind with_elements, (m.first (grind), tt))
+
+pub parser-statement-parse_attribute_list-loop-more-preserved :
+    needs.parser-statement-parse_attribute_list-loop-more-preserved-goal
+parser-statement-parse_attribute_list-loop-more-preserved known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (grind, grind with_elements,
+        (m.append {q = known.borrow-expect-then-not-matches.new} {x = known.borrow-parse_expr.new}
+            pre.0 (grind) (grind), (pre.1, grind)))
+
+pub parser-types-parse_attributes-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-clause-derivation known =
+    (m.options-open (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation known =
+    (m.options-key {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation known =
+    (m.options-colon known.prove (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation known =
+    links.options-list known.prove-2 (grind with_elements)
+
+pub parser-types-parse_attributes-returns-clause-derivation :
+    needs.parser-types-parse_attributes-returns-clause-derivation-goal
+parser-types-parse_attributes-returns-clause-derivation known =
+    links.options-close {y = known.borrow-parse_attribute_list.new} {z = known.borrow-eat-2.new}
+        {more = known.eat-2.result} known.prove-2 (grind with_elements)
+        (grind only (known.eat-2.ensures.unnamed-4, known.eat-2.ensures.transition)) (grind)
+
+pub parser-types-parse_attributes-returns-clause-compiler :
+    needs.parser-types-parse_attributes-returns-clause-compiler-goal
+parser-types-parse_attributes-returns-clause-compiler known =
+    let d = parser-types-parse_attributes-returns-clause-derivation known in
+    sources.import-options d.0 (links.supply (links.OptionsCalls d.0) d.1)
+
+pub parser-types-entity_name-returns-in_err-entity_head-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-entity_head-clause-derivation-goal
+parser-types-entity_name-returns-in_err-entity_head-clause-derivation known =
+    m.head-error (grind)
+
+pub parser-types-entity_name-returns-then-at-clause-derivation :
+    needs.parser-types-entity_name-returns-then-at-clause-derivation-goal
+parser-types-entity_name-returns-then-at-clause-derivation known =
+    m.dot-angle known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-entity_name-returns-in_err-entity_right-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-entity_right-clause-derivation-goal
+parser-types-entity_name-returns-in_err-entity_right-clause-derivation known =
+    m.right-error {q = known.borrow-bump.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-types-entity_name-returns-in_err-progress-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-progress-clause-derivation-goal
+parser-types-entity_name-returns-in_err-progress-clause-derivation known =
+    m.entity-stalled {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
+        known.loop-p.invariant.2 (grind) (grind) (grind) (grind)
+
+pub parser-types-entity_name-returns-clause-derivation :
+    needs.parser-types-entity_name-returns-clause-derivation-goal
+parser-types-entity_name-returns-clause-derivation known =
+    m.entity-end (grind) (grind)
+
+pub parser-types-entity_name-loop-p-init :
+    needs.parser-types-entity_name-loop-p-init-goal
+parser-types-entity_name-loop-p-init known =
+    (grind, grind with_elements, m.simple (grind))
+
+pub parser-types-entity_name-loop-p-preserved :
+    needs.parser-types-entity_name-loop-p-preserved-goal
+parser-types-entity_name-loop-p-preserved known =
+    (grind, grind with_elements, m.qualified {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
+        known.loop-p.invariant.2 (grind) (grind) (grind))
+
+pub parser-types-parse_reference-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-expect-clause-derivation known =
+    m.import-open {query = known.eat-query.result} {x = known.borrow-eat-2.new} (grind) (grind)
+
+pub parser-types-parse_reference-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_type-clause-derivation known =
+    m.import-type {query = known.eat-query.result} {x = known.borrow-eat-2.new}
+        {p = known.borrow-expect.new} (grind) (grind) (grind)
+
+pub parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation known =
+    m.import-options {q = known.borrow-eat-then-imported.new} known.prove-then-imported (grind) (grind) (grind with_elements)
+
+pub parser-types-parse_reference-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-expect-2-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-expect-2-clause-derivation known =
+    m.import-close known.prove-then-imported-2 (grind)
+
+pub parser-types-parse_reference-returns-in_err-entity_name-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-entity_name-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-entity_name-clause-derivation known =
+    m.reference-name known.prove-2 (grind with_elements)
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation known =
+    m.reference-args known.prove-3 (grind) (grind)
+
+pub parser-types-parse_reference-returns-clause-derivation :
+    needs.parser-types-parse_reference-returns-clause-derivation-goal
+parser-types-parse_reference-returns-clause-derivation known =
+    m.reference-end {x = known.after-if-not-line.p} known.prove-3 (grind with_elements) (grind)
+
+pub parser-types-parse_reference-returns-clause-compiler :
+    needs.parser-types-parse_reference-returns-clause-compiler-goal
+parser-types-parse_reference-returns-clause-compiler known = λ _.
+    let d = links.reference-run (parser-types-parse_reference-returns-clause-derivation known) in
+    references.derive d.0 d.1
+
+pub parser-types-parse_reference-prove-2 :
+    needs.parser-types-parse_reference-prove-2-goal
+parser-types-parse_reference-prove-2 known =
+    elim known.if-imported.branch [
+      | inl source ↦ inr (grind, source.if-eat.p, source.prove-then-imported-2, grind)
+      | inr ordinary ↦ inl (grind, grind)
+    ]
+
+pub parser-types-parse_reference-prove-3 :
+    needs.parser-types-parse_reference-prove-3-goal
+parser-types-parse_reference-prove-3 known =
+    (known.if-imported.p, known.prove-2,
+        elim known.after-if-not-imported.branch [
+          | inl named ↦ inr (grind with_elements)
+          | inr absent ↦ inl (grind)
+        ])
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame known =
+    grind with_elements steps 8000000
+
+pub parser-types-parse_reference-returns-clause-frame :
+    needs.parser-types-parse_reference-returns-clause-frame-goal
+parser-types-parse_reference-returns-clause-frame known =
+    grind with_elements steps 8000000
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-derivation :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-derivation-goal
+parser-types-infer_bound-returns-then-not-eat-clause-derivation known =
+    (m.unbounded (grind) (grind), tt)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-derivation :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-derivation-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known =
+    let reject = missing-result known.type_expression.ensures.derivation in
+    let child = links.checked-constraint known.type_expression.ensures.derivation in
+    (m.failed-bound {p = known.borrow-eat.new} (grind) (grind) (grind with_elements), grind)
+
+pub parser-types-infer_bound-returns-clause-derivation :
+    needs.parser-types-infer_bound-returns-clause-derivation-goal
+parser-types-infer_bound-returns-clause-derivation known =
+    let reject = missing-result known.type_expression.ensures.derivation in
+    let child = links.checked-constraint known.type_expression.ensures.derivation in
+    (m.constraint {p = known.borrow-eat.new} (grind) (grind) (grind with_elements) (grind), grind)
+
+pub parser-types-parse_infer-returns-in_err-entity_head-clause-derivation :
+    needs.parser-types-parse_infer-returns-in_err-entity_head-clause-derivation-goal
+parser-types-parse_infer-returns-in_err-entity_head-clause-derivation known =
+    (m.infer-name {p = known.borrow-bump.new} (grind) (grind) (grind), tt)
+
+pub parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation :
+    needs.parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation-goal
+parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation known =
+    let clause = links.constraint-result known.infer_bound.ensures.derivation known.in_err-infer_bound.is in
+    rw known.end-p (m.infer-constraint {p = known.borrow-bump.new} {q = known.borrow-entity_head.new}
+        (grind) (grind) (grind) clause.0, clause.1)
+
+pub parser-types-parse_infer-returns-clause-derivation :
+    needs.parser-types-parse_infer-returns-clause-derivation-goal
+parser-types-parse_infer-returns-clause-derivation known =
+    let clause = links.constraint-result known.infer_bound.ensures.derivation known.in_ok-infer_bound.is in
+    (m.infer-finish {p = known.borrow-bump.new} {q = known.borrow-entity_head.new} {x = known.borrow-infer_bound.new}
+        (grind) (grind) (grind) clause.0 (grind), clause.1)
+
+pub parser-types-parse_infer-returns-clause-compiler :
+    needs.parser-types-parse_infer-returns-clause-compiler-goal
+parser-types-parse_infer-returns-clause-compiler known = λ _.
+    let d = parser-types-parse_infer-returns-clause-derivation known in
+    schema.infer d.0 (links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-parse_operand-returns-in_err-enter-clause-derivation :
+    needs.parser-types-parse_operand-returns-in_err-enter-clause-derivation-goal
+parser-types-parse_operand-returns-in_err-enter-clause-derivation known =
+    m.operator-limit (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_operand-returns-in_err-parse_operand-clause-derivation :
+    needs.parser-types-parse_operand-returns-in_err-parse_operand-clause-derivation-goal
+parser-types-parse_operand-returns-in_err-parse_operand-clause-derivation known =
+    m.operator-error {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_operand-returns-then-matches-clause-derivation :
+    needs.parser-types-parse_operand-returns-then-matches-clause-derivation-goal
+parser-types-parse_operand-returns-then-matches-clause-derivation known =
+    m.operator-type {p = known.borrow-bump.new} {x = known.borrow-parse_operand.new}
+        (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_operand-returns-then-at-clause-derivation :
+    needs.parser-types-parse_operand-returns-then-at-clause-derivation-goal
+parser-types-parse_operand-returns-then-at-clause-derivation known =
+    m.inferred (grind)
+
+pub parser-types-parse_operand-returns-in_err-parse_base-clause-derivation :
+    needs.parser-types-parse_operand-returns-in_err-parse_base-clause-derivation-goal
+parser-types-parse_operand-returns-in_err-parse_base-clause-derivation known =
+    m.base-error (grind) (grind with_elements)
+
+pub parser-types-parse_operand-returns-in_err-parse_index_type-clause-derivation :
+    needs.parser-types-parse_operand-returns-in_err-parse_index_type-clause-derivation-goal
+parser-types-parse_operand-returns-in_err-parse_index_type-clause-derivation known =
+    m.suffix-error known.loop-p.invariant.3 (grind) (grind)
+
+pub parser-types-parse_operand-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_operand-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_operand-returns-in_err-progress-clause-derivation known =
+    rw known.end-p (m.suffix-stalled known.prove.1 known.prove.3 (grind) (grind))
+
+pub parser-types-parse_operand-returns-clause-derivation :
+    needs.parser-types-parse_operand-returns-clause-derivation-goal
+parser-types-parse_operand-returns-clause-derivation known =
+    m.suffix-end (grind) (grind)
+
+pub parser-types-parse_operand-returns-then-matches-clause-compiler :
+    needs.parser-types-parse_operand-returns-then-matches-clause-compiler-goal
+parser-types-parse_operand-returns-then-matches-clause-compiler known = λ ok.
+    let d = links.operand-run (parser-types-parse_operand-returns-then-matches-clause-derivation known) ok in
+    operands.derive d.0 d.1
+
+pub parser-types-parse_operand-returns-then-at-clause-compiler :
+    needs.parser-types-parse_operand-returns-then-at-clause-compiler-goal
+parser-types-parse_operand-returns-then-at-clause-compiler known = λ ok.
+    let d = links.operand-run (parser-types-parse_operand-returns-then-at-clause-derivation known) ok in
+    operands.derive d.0 d.1
+
+pub parser-types-parse_operand-returns-clause-compiler :
+    needs.parser-types-parse_operand-returns-clause-compiler-goal
+parser-types-parse_operand-returns-clause-compiler known = λ ok.
+    let d = links.operand-run (parser-types-parse_operand-returns-clause-derivation known) ok in
+    operands.derive d.0 d.1
+
+pub parser-types-parse_operand-prove :
+    needs.parser-types-parse_operand-prove-goal
+parser-types-parse_operand-prove known =
+    (known.loop-p.p, known.loop-p.invariant.3, grind,
+        elim known.match-type_suffix.branch [
+          | inl nonnullable ↦ inl (nonnullable.borrow-bump-in_54.new, grind, inl (grind))
+          | inr (inl nullable) ↦ inl (nullable.borrow-bump-in_58.new, grind, inr (grind))
+          | inr (inr indexed) ↦ inr (grind, grind with_elements)
+        ])
+
+pub parser-types-parse_operand-loop-p-init :
+    needs.parser-types-parse_operand-loop-p-init-goal
+parser-types-parse_operand-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, m.atom-type (grind) (grind with_elements))
+
+pub parser-types-parse_operand-loop-p-preserved :
+    needs.parser-types-parse_operand-loop-p-preserved-goal
+parser-types-parse_operand-loop-p-preserved known =
+    (grind, grind with_elements, grind with_elements, m.suffix-type known.prove.1 known.prove.3 (grind))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-derivation :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-derivation-goal
+parser-types-parse_constituent-returns-then-function_type-clause-derivation known =
+    joins.function (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known =
+    joins.constructor (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_constituent-returns-clause-derivation :
+    needs.parser-types-parse_constituent-returns-clause-derivation-goal
+parser-types-parse_constituent-returns-clause-derivation known =
+    joins.operand (grind) (grind)
+
+pub parser-types-parse_union-loop-p-init :
+    needs.parser-types-parse_union-loop-p-init-goal
+parser-types-parse_union-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, joins.begin (grind))
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known =
+    joins.rejected known.loop-p.invariant.3 (grind)
+
+pub parser-types-parse_union-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_union-returns-in_err-progress-clause-derivation known =
+    joins.stalled {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3
+        (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_union-loop-p-preserved :
+    needs.parser-types-parse_union-loop-p-preserved-goal
+parser-types-parse_union-loop-p-preserved known =
+    (grind, grind with_elements, grind,
+     joins.more {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3 (grind) (grind) (grind))
+
+pub parser-types-parse_union-returns-clause-derivation :
+    needs.parser-types-parse_union-returns-clause-derivation-goal
+parser-types-parse_union-returns-clause-derivation known =
+    joins.done {x = known.borrow-parse_intersection.new} known.loop-p.invariant.3
+        (grind) (grind) (grind)
+
+pub parser-types-parse_intersection-loop-p-init :
+    needs.parser-types-parse_intersection-loop-p-init-goal
+parser-types-parse_intersection-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, joins.begin (grind))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known =
+    joins.rejected known.loop-p.invariant.3 (grind)
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-derivation known =
+    joins.stalled {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
+        (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_intersection-loop-p-preserved :
+    needs.parser-types-parse_intersection-loop-p-preserved-goal
+parser-types-parse_intersection-loop-p-preserved known =
+    (grind, grind with_elements, grind,
+     joins.more {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3 (grind) (grind) (grind))
+
+pub parser-types-parse_intersection-returns-clause-derivation :
+    needs.parser-types-parse_intersection-returns-clause-derivation-goal
+parser-types-parse_intersection-returns-clause-derivation known =
+    joins.done {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
+        (grind) (grind) (grind)
+
+pub parser-types-parse_union-returns-clause-compiler :
+    needs.parser-types-parse_union-returns-clause-compiler-goal
+parser-types-parse_union-returns-clause-compiler known = λ _.
+    let d = links.union-run (parser-types-parse_union-returns-clause-derivation known) in
+    unions.union d.0 d.1
+
+pub parser-types-parse_intersection-returns-clause-compiler :
+    needs.parser-types-parse_intersection-returns-clause-compiler-goal
+parser-types-parse_intersection-returns-clause-compiler known = λ _.
+    let d = links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known) in
+    unions.intersection d.0 d.1
+
+pub parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation known =
+    m.stray-from (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation known =
+    m.bad-source known.prove (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-expect-clause-derivation known =
+    m.missing-as {y = known.borrow-module_name.new} known.prove (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-then-at-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-at-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-at-clause-derivation known =
+    rw known.end-p (m.missing-name known.prove-2 (grind) (grind))
+
+pub parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation known =
+    m.bad-binding known.prove-2 (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation known =
+    m.specifier {q = known.borrow-module_name-2.new} known.prove-2 (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-clause-derivation-goal
+parser-statement-parse_specifier-returns-clause-derivation known =
+    m.specifier {q = known.borrow-module_name-2.new} known.prove-2 (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifiers-loop-p-init :
+    needs.parser-statement-parse_specifiers-loop-p-init-goal
+parser-statement-parse_specifiers-loop-p-init known =
+    (grind, grind with_elements, m.left-brace (grind))
+
+pub parser-statement-parse_specifiers-loop-p-preserved :
+    needs.parser-statement-parse_specifiers-loop-p-preserved-goal
+parser-statement-parse_specifiers-loop-p-preserved known =
+    (grind, grind with_elements,
+      m.another {x = known.borrow-parse_specifier.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind))
+
+pub parser-statement-parse_specifiers-prove :
+    needs.parser-statement-parse_specifiers-prove-goal
+parser-statement-parse_specifiers-prove known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ inr (known.loop-p.p, known.loop-p.invariant.2, grind, grind, grind)
+      | inr stop ↦ inl (grind, grind)
+    ]
+
+pub parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation known =
+    m.no-brace (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation known =
+    m.bad-specifier known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation known =
+    m.no-progress {x = known.borrow-parse_specifier.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation known =
+    m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-clause-derivation-goal
+parser-statement-parse_specifiers-returns-clause-derivation known =
+    m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-clause-fields :
+    needs.parser-statement-parse_specifier-returns-clause-fields-goal
+parser-statement-parse_specifier-returns-clause-fields known = λ _.
+    specifiers.item (parser-statement-parse_specifier-returns-clause-derivation known)
+
+pub parser-statement-parse_specifiers-returns-clause-fields :
+    needs.parser-statement-parse_specifiers-returns-clause-fields-goal
+parser-statement-parse_specifiers-returns-clause-fields known = λ _.
+    specifiers.derive (parser-statement-parse_specifiers-returns-clause-derivation known)
+
+pub parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation-goal
+parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation known =
+    (m.source-error (grind), grind)
+
+pub parser-statement-parse_module_source-returns-then-not-matches-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-then-not-matches-clause-derivation-goal
+parser-statement-parse_module_source-returns-then-not-matches-clause-derivation known =
+    (m.standalone (grind) (grind), grind)
+
+pub parser-statement-parse_module_source-returns-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-clause-derivation-goal
+parser-statement-parse_module_source-returns-clause-derivation known =
+    let attrs = known.parse_attribute_list.ensures.derivation in
+    (m.attributed {p = known.borrow-parse_module_specifier.new} (grind) (grind)
+        known.mark-list.ensures.transition (grind) attrs.0, (grind, attrs.1))
+
+pub parser-statement-parse_module_source-returns-then-not-matches-clause-fields :
+    needs.parser-statement-parse_module_source-returns-then-not-matches-clause-fields-goal
+parser-statement-parse_module_source-returns-then-not-matches-clause-fields known =
+    let d = parser-statement-parse_module_source-returns-then-not-matches-clause-derivation known in
+    sources.success d.0 (links.supply (links.SourceCalls d.0) d.1)
+
+pub parser-statement-parse_module_source-returns-clause-fields :
+    needs.parser-statement-parse_module_source-returns-clause-fields-goal
+parser-statement-parse_module_source-returns-clause-fields known =
+    let d = parser-statement-parse_module_source-returns-clause-derivation known in
+    sources.success d.0 (links.supply (links.SourceCalls d.0) d.1)
+
+pub parser-statement-parse_alias-prove :
+    needs.parser-statement-parse_alias-prove-goal
+parser-statement-parse_alias-prove known =
+    elim known.after-if-at.branch [
+      | inl ext ↦ (m.loaded {p = known.borrow-expect.new} {x = ext.borrow-expect-then-nth-eq21.new}
+            {y = ext.borrow-parse_module_specifier.new} {z = ext.borrow-expect-then-nth-eq21-2.new}
+            (grind) (grind) (grind) (grind) (grind), grind)
+      | inr local ↦ (m.local-name {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+    ]
+
+pub parser-statement-parse_alias-returns-in_err-ident-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-ident-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-ident-clause-derivation known =
+    (m.no-local (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-clause-derivation known =
+    (m.no-equals {p = known.borrow-ident.new} (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation known =
+    (m.no-paren {p = known.borrow-expect.new} {x = known.borrow-bump.new} (grind) (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation known =
+    (m.load-error {p = known.borrow-expect.new} {x = known.borrow-expect-then-nth-eq21.new}
+        (grind) (grind) (grind), grind)
+
+pub parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation known =
+    (m.close-error {p = known.borrow-expect.new} {x = known.borrow-expect-then-nth-eq21.new}
+        {y = known.borrow-parse_module_specifier.new} (grind) (grind) (grind) (grind), grind)
+
+pub parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation known =
+    (m.entity-error {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-semi-clause-derivation known =
+    (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)
+
+pub parser-statement-parse_alias-returns-clause-derivation :
+    needs.parser-statement-parse_alias-returns-clause-derivation-goal
+parser-statement-parse_alias-returns-clause-derivation known =
+    (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)
+
+pub parser-statement-import_bindings-returns-then-not-eat-clause-derivation :
+    needs.parser-statement-import_bindings-returns-then-not-eat-clause-derivation-goal
+parser-statement-import_bindings-returns-then-not-eat-clause-derivation known =
+    m.listed (grind) (grind)
+
+pub parser-statement-import_bindings-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-import_bindings-returns-in_err-expect-clause-derivation-goal
+parser-statement-import_bindings-returns-in_err-expect-clause-derivation known =
+    m.missing-keyword {p = known.borrow-eat.new} (grind) (grind)
+
+pub parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation :
+    needs.parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation-goal
+parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation known =
+    m.namespace {p = known.borrow-eat.new} {q = known.borrow-expect.new} {x = known.borrow-entity_head.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-statement-import_bindings-returns-clause-derivation :
+    needs.parser-statement-import_bindings-returns-clause-derivation-goal
+parser-statement-import_bindings-returns-clause-derivation known =
+    m.namespace {p = known.borrow-eat.new} {q = known.borrow-expect.new} {x = known.borrow-entity_head.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-statement-import_clause-returns-in_err-ident-clause-derivation :
+    needs.parser-statement-import_clause-returns-in_err-ident-clause-derivation-goal
+parser-statement-import_clause-returns-in_err-ident-clause-derivation known =
+    m.default-error (grind) (grind)
+
+pub parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation :
+    needs.parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation-goal
+parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation known =
+    m.bindings-error known.prove (grind)
+
+pub parser-statement-import_clause-returns-clause-derivation :
+    needs.parser-statement-import_clause-returns-clause-derivation-goal
+parser-statement-import_clause-returns-clause-derivation known =
+    m.from-keyword known.prove-2 (grind)
+
+pub parser-statement-parse_import-prove :
+    needs.parser-statement-parse_import-prove-goal
+parser-statement-parse_import-prove known =
+    (known.borrow-expect.new, grind, known.mark-clause.ensures.transition, known.import_phase-phase.result,
+     known.import_phase-phase.ensures.prediction, grind, grind, grind, grind)
+
+pub parser-statement-parse_import-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-expect-clause-derivation known =
+    links.checked-import (m.missing-import (grind)) tt
+
+pub parser-statement-parse_import-returns-then-not-matches-clause-derivation :
+    needs.parser-statement-parse_import-returns-then-not-matches-clause-derivation-goal
+parser-statement-parse_import-returns-then-not-matches-clause-derivation known =
+    let path = known.parse_alias.ensures.derivation in
+    links.checked-import (m.alias {start = known.mark-clause.result} {n = known.matches!nth.result} (grind) (grind) (grind) path.0) path.1
+
+pub parser-statement-parse_import-returns-in_err-import_clause-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-import_clause-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-import_clause-clause-derivation known =
+    links.checked-import (m.bad-clause known.prove (grind) (grind) (grind)) tt
+
+pub parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_err-parse_module_source.is in
+    rw known.end-p (links.checked-import (m.bad-module known.prove-2 src.0) src.1)
+
+pub parser-statement-parse_import-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-semi-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_ok-parse_module_source.is in
+    links.checked-import (m.imported {y = known.borrow-semi.new} known.prove-2 src.0 (grind) (grind)) src.1
+
+pub parser-statement-parse_import-returns-clause-derivation :
+    needs.parser-statement-parse_import-returns-clause-derivation-goal
+parser-statement-parse_import-returns-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_ok-parse_module_source.is in
+    links.checked-import (m.imported {y = known.borrow-semi.new} known.prove-2 src.0 (grind) (grind)) src.1
+
+pub parser-statement-export_bindings-prove :
+    needs.parser-statement-export_bindings-prove-goal
+parser-statement-export_bindings-prove known =
+    elim known.if-eat.branch [
+      | inl named ↦ inr (known.borrow-eat.new, known.borrow-eat-3.new, named.borrow-module_name.new,
+          grind, grind, grind, grind)
+      | inr bare ↦ inl (known.borrow-eat.new, grind, grind, grind)
+    ]
+
+pub parser-statement-export_bindings-returns-then-not-eat-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-not-eat-clause-derivation-goal
+parser-statement-export_bindings-returns-then-not-eat-clause-derivation known =
+    m.named-exports {p = known.borrow-eat.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-then-at-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-at-clause-derivation-goal
+parser-statement-export_bindings-returns-then-at-clause-derivation known =
+    m.star-eof {p = known.borrow-eat.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-in_err-module_name-clause-derivation :
+    needs.parser-statement-export_bindings-returns-in_err-module_name-clause-derivation-goal
+parser-statement-export_bindings-returns-in_err-module_name-clause-derivation known =
+    m.star-error {p = known.borrow-eat.new} {q = known.borrow-eat-3.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-then-not-at-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-not-at-clause-derivation-goal
+parser-statement-export_bindings-returns-then-not-at-clause-derivation known =
+    rw known.end-p (m.missing-from known.prove (grind) (grind))
+
+pub parser-statement-export_bindings-returns-clause-derivation :
+    needs.parser-statement-export_bindings-returns-clause-derivation-goal
+parser-statement-export_bindings-returns-clause-derivation known =
+    rw known.end-p (m.reexport known.prove (grind))
+
+pub parser-statement-parse_export-prove :
+    needs.parser-statement-parse_export-prove-goal
+parser-statement-parse_export-prove known =
+    elim known.match-kind.branch [
+      | inl value ↦ rw value.kind-is
+          (m.assigned {x = value.borrow-bump.new} (grind) (grind), grind)
+      | inr (inl ns) ↦ rw ns.kind-is
+          (m.global-name {p = ns.borrow-bump-in_130.new} {x = ns.borrow-expect-in_130.new}
+              (grind) (grind) (grind), tt)
+      | inr (inr items) ↦ rw items.kind-is (rw items.p-is
+          (elim items.if-eat.branch [
+            | inl remote ↦
+                let src = links.source-result remote.parse_module_source.ensures.derivation remote.in_ok-parse_module_source.is in
+                rw remote.p-is (m.remote-list (grind) src.0, src.1)
+            | inr local ↦ (m.local-list {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+          ]))
+    ]
+
+pub parser-statement-parse_export-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-expect-clause-derivation known =
+    links.checked-export (m.missing-export (grind)) tt
+
+pub parser-statement-parse_export-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-parse_expr-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-parse_expr-clause-derivation known =
+    links.checked-export (m.bad-assignment {x = known.borrow-bump.new} (grind) (grind)) (grind)
+
+pub parser-statement-parse_export-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-expect-2-clause-derivation known =
+    links.checked-export (m.bad-namespace {x = known.borrow-bump-in_130.new} (grind) (grind)) tt
+
+pub parser-statement-parse_export-returns-in_err-entity_head-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-entity_head-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-entity_head-clause-derivation known =
+    links.checked-export (m.bad-global {p = known.borrow-bump-in_130.new} {x = known.borrow-expect-in_130.new}
+        (grind) (grind) (grind)) tt
+
+pub parser-statement-parse_export-returns-in_err-export_bindings-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-export_bindings-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-export_bindings-clause-derivation known =
+    links.checked-export (m.bad-list {p = known.borrow-expect.new} (grind) (grind)) tt
+
+pub parser-statement-parse_export-returns-in_err-parse_module_source-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-parse_module_source-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-parse_module_source-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_err-parse_module_source.is in
+    rw known.end-p (links.checked-export (m.bad-reexport (grind) src.0) src.1)
+
+pub parser-statement-parse_export-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_export-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_export-returns-in_err-semi-clause-derivation known =
+    links.checked-export (m.exported {y = known.borrow-semi.new} known.prove.0 (grind) (grind)) known.prove.1
+
+pub parser-statement-parse_export-returns-clause-derivation :
+    needs.parser-statement-parse_export-returns-clause-derivation-goal
+parser-statement-parse_export-returns-clause-derivation known =
+    links.checked-export (m.exported {y = known.borrow-semi.new} known.prove.0 (grind) (grind)) known.prove.1
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-derivation :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-derivation-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known =
+    joins.probe-error (grind) (grind) (grind)
+
+pub parser-statement-parse_export-returns-clause-fields :
+    needs.parser-statement-parse_export-returns-clause-fields-goal
+parser-statement-parse_export-returns-clause-fields known = λ _.
+    outgoing.derive (parser-statement-parse_export-returns-clause-derivation known)
+
+pub parser-types-entity_name-returns-then-at-clause-fields :
+    needs.parser-types-entity_name-returns-then-at-clause-fields-goal
+parser-types-entity_name-returns-then-at-clause-fields known = λ _.
+    entities.derive (parser-types-entity_name-returns-then-at-clause-derivation known)
+
+pub parser-types-entity_name-returns-clause-fields :
+    needs.parser-types-entity_name-returns-clause-fields-goal
+parser-types-entity_name-returns-clause-fields known = λ _.
+    entities.derive (parser-types-entity_name-returns-clause-derivation known)
+
+pub parser-types-entity_name-returns-then-at-clause-compiler :
+    needs.parser-types-entity_name-returns-then-at-clause-compiler-goal
+parser-types-entity_name-returns-then-at-clause-compiler known = λ _.
+    entities.named (parser-types-entity_name-returns-then-at-clause-derivation known)
+
+pub parser-types-entity_name-returns-clause-compiler :
+    needs.parser-types-entity_name-returns-clause-compiler-goal
+parser-types-entity_name-returns-clause-compiler known = λ _.
+    entities.named (parser-types-entity_name-returns-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-then-not-eat-clause-fields :
+    needs.parser-statement-import_bindings-returns-then-not-eat-clause-fields-goal
+parser-statement-import_bindings-returns-then-not-eat-clause-fields known =
+    clauses.group (parser-statement-import_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-clause-fields :
+    needs.parser-statement-import_bindings-returns-clause-fields-goal
+parser-statement-import_bindings-returns-clause-fields known =
+    clauses.group (parser-statement-import_bindings-returns-clause-derivation known)
+
+pub parser-statement-import_clause-returns-clause-fields :
+    needs.parser-statement-import_clause-returns-clause-fields-goal
+parser-statement-import_clause-returns-clause-fields known =
+    clauses.derive (parser-statement-import_clause-returns-clause-derivation known)
+
+pub parser-statement-parse_import-returns-then-not-matches-clause-fields :
+    needs.parser-statement-parse_import-returns-then-not-matches-clause-fields-goal
+parser-statement-parse_import-returns-then-not-matches-clause-fields known =
+    incoming.derive (parser-statement-parse_import-returns-then-not-matches-clause-derivation known)
+
+pub parser-statement-parse_import-returns-clause-fields :
+    needs.parser-statement-parse_import-returns-clause-fields-goal
+parser-statement-parse_import-returns-clause-fields known =
+    incoming.derive (parser-statement-parse_import-returns-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-then-not-eat-clause-compiler :
+    needs.parser-statement-export_bindings-returns-then-not-eat-clause-compiler-goal
+parser-statement-export_bindings-returns-then-not-eat-clause-compiler known =
+    outgoing.checked (parser-statement-export_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-clause-compiler :
+    needs.parser-statement-export_bindings-returns-clause-compiler-goal
+parser-statement-export_bindings-returns-clause-compiler known =
+    outgoing.checked (parser-statement-export_bindings-returns-clause-derivation known)
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-compiler :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-compiler-goal
+parser-types-infer_bound-returns-then-not-eat-clause-compiler known =
+    let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-compiler :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-compiler-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-compiler known =
+    let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-clause-compiler :
+    needs.parser-types-infer_bound-returns-clause-compiler-goal
+parser-types-infer_bound-returns-clause-compiler known =
+    let d = parser-types-infer_bound-returns-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-choice :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-choice-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-choice-goal
+parser-types-parse_union-returns-in_err-progress-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_union-returns-clause-choice :
+    needs.parser-types-parse_union-returns-clause-choice-goal
+parser-types-parse_union-returns-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-choice-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-clause-choice :
+    needs.parser-types-parse_intersection-returns-clause-choice-goal
+parser-types-parse_intersection-returns-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-choice :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-choice-goal
+parser-types-parse_constituent-returns-then-function_type-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-then-function_type-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-choice :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-choice-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-clause-choice :
+    needs.parser-types-parse_constituent-returns-clause-choice-goal
+parser-types-parse_constituent-returns-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-choice :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-choice-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-expect-clause-choice-goal
+parser-types-parse_reference-returns-in_err-expect-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-expect-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_type-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_type-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_attributes-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-expect-2-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-expect-2-clause-choice-goal
+parser-types-parse_reference-returns-in_err-expect-2-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-expect-2-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-entity_name-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-entity_name-clause-choice-goal
+parser-types-parse_reference-returns-in_err-entity_name-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-entity_name-clause-derivation known))
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation known))
+
+pub parser-types-parse_reference-returns-clause-choice :
+    needs.parser-types-parse_reference-returns-clause-choice-goal
+parser-types-parse_reference-returns-clause-choice known =
+    reference-result.result (links.reference-run (parser-types-parse_reference-returns-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_union-returns-in_err-progress-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_union-returns-clause-grammar :
+    needs.parser-types-parse_union-returns-clause-grammar-goal
+parser-types-parse_union-returns-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-clause-grammar :
+    needs.parser-types-parse_intersection-returns-clause-grammar-goal
+parser-types-parse_intersection-returns-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-grammar :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-grammar-goal
+parser-types-parse_constituent-returns-then-function_type-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-then-function_type-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-clause-grammar :
+    needs.parser-types-parse_constituent-returns-clause-grammar-goal
+parser-types-parse_constituent-returns-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-grammar :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-grammar-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))
+
+pub parser-types-parse_infer-returns-in_err-entity_head-clause-choice :
+    needs.parser-types-parse_infer-returns-in_err-entity_head-clause-choice-goal
+parser-types-parse_infer-returns-in_err-entity_head-clause-choice known =
+    let d = parser-types-parse_infer-returns-in_err-entity_head-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-parse_infer-returns-in_err-infer_bound-clause-choice :
+    needs.parser-types-parse_infer-returns-in_err-infer_bound-clause-choice-goal
+parser-types-parse_infer-returns-in_err-infer_bound-clause-choice known =
+    let d = parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-parse_infer-returns-clause-choice :
+    needs.parser-types-parse_infer-returns-clause-choice-goal
+parser-types-parse_infer-returns-clause-choice known =
+    let d = parser-types-parse_infer-returns-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-choice :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-choice-goal
+parser-types-infer_bound-returns-then-not-eat-clause-choice known =
+    let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-choice :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-choice-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-choice known =
+    let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-clause-choice :
+    needs.parser-types-infer_bound-returns-clause-choice-goal
+parser-types-infer_bound-returns-clause-choice known =
+    let d = parser-types-infer_bound-returns-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-parse_operand-returns-in_err-enter-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-enter-clause-choice-goal
+parser-types-parse_operand-returns-in_err-enter-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-enter-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_operand-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_operand-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_operand-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_operand-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-then-matches-clause-choice :
+    needs.parser-types-parse_operand-returns-then-matches-clause-choice-goal
+parser-types-parse_operand-returns-then-matches-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-then-matches-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-then-at-clause-choice :
+    needs.parser-types-parse_operand-returns-then-at-clause-choice-goal
+parser-types-parse_operand-returns-then-at-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-then-at-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_base-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_base-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_base-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_base-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_index_type-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-progress-clause-choice-goal
+parser-types-parse_operand-returns-in_err-progress-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-progress-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-clause-choice :
+    needs.parser-types-parse_operand-returns-clause-choice-goal
+parser-types-parse_operand-returns-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-clause-derivation known) (grind))

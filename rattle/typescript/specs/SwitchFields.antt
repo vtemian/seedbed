@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, [], inl, inr, refl, ⊤, ◌≡◌
+mod SwitchFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Local, Needs, Run, node, selection, cases, clause, condition, statement
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.StatementRules cap use case-open, case-advance, clause-start, clause-advance, case-close
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, skip, before, after, finish, merge, append-one
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use append, vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, pass, advance
+from Rattle.seedbed_typescript.specs.Tracking use compose
+from Rattle.seedbed_typescript.specs.BodyFields cap use Test, test
+from Rattle.seedbed_typescript.specs.FileFields use empty
+from Rattle.seedbed_typescript.specs.BlockFields cap use Contents, push
+from Rattle.seedbed_typescript.specs.SwitchLabels cap use Head, read, Clauses, extend
+use Rattle.seedbed_typescript.specs.SwitchLabels cap as labels
+
+abbrev ListPrefix : Mark → Parser → Parser → Type 0
+ListPrefix g a b =
+    (x : Parser) × (cond items : View) × g ≡ mark x × Test cond × Output a x cond ×
+    Output x b items × Clauses a.source.now items × a.source.now ≡ b.source.now
+
+abbrev Inside : Mark → Mark → ℕ → Parser → Parser → Type 0
+Inside g c k a b =
+    (p q : Parser) × (head : View) × ListPrefix g a p × c ≡ mark p ×
+    Head k head × Output p q head × a.source.now ≡ q.source.now × Contents q.end q b
+
+abbrev Decode : Goal → Type 0
+Decode (cases g a b) = Ready a → ListPrefix g a b
+Decode (clause g c k a b) = Ready a → Inside g c k a b
+Decode _ = ⊤
+
+build : (j : Goal) → (d : Local j) → ((i : Goal) → Needs j d i → Run i × Decode i) → Decode j
+build (cases g a b) (case-open {x = x} d eq token) child = λ cur.
+    let left = pass a d.0 cur d.1 in
+    let expr = (child (condition d.0 x (Ok tt)) refl).0 in
+    let value = test d.0 x expr left.1 in
+    (x, value.0, nil, eq, value.1, after a d.0 x d.1 value.2, skip x b token.1, labels.empty,
+        grind only (d.1.1, ((run expr).1 left.0).3, token.1.1))
+build (cases g a b) (case-advance {c = c} {p = p} {k = k} _ _ end _) child = λ cur.
+    let d = (child (clause g c k a p) refl).1 cur in
+    let pre = d.3 in
+    let kids = join d.2 d.8.0 in
+    let body = merge d.0 d.1 p d.6 d.8.1 in
+    let closed = finish d.0 p b k body (grind only (d.4, end)) in
+    let items = add pre.2 k d.0.token.start b.end kids in
+    let output : Output pre.0 b items =
+        grind only (append pre.2 k d.0.token.start b.end kids pre.0.nodes, closed, pre.6) in
+    let fields : Clauses a.source.now items =
+        extend {i = d.1.end} pre.7 d.5 (grind only (d.7, d.8.3, end)) in
+    (pre.0, pre.1, items, pre.3, pre.4, pre.5, output, fields, grind only (d.7, d.8.2, end))
+build (clause g c k a b) (clause-start {p = p} _ eq d) child = λ cur.
+    let left = child (cases g a p) (inl refl) in
+    let pre = left.1 cur in
+    let move = run left.0 in
+    let ready = advance a p cur (compose true move.2 move.3) in
+    let head = read p b k d (λ j h. (child j (inr h)).0) ready in
+    (p, b, head.0, pre, eq, head.1, head.2, grind only (pre.8, head.4),
+        (nil, grind only (vacant b.nodes), refl, empty))
+build (clause g c k a b) (clause-advance {p = p} _ _ _ _ lt) child = λ cur.
+    let left = child (clause g c k a p) (inl refl) in
+    let pre = left.1 cur in
+    let move = run left.0 in
+    let ready = advance a p cur (compose true move.4 (compose true move.5 move.6)) in
+    let item = (child (statement false p b (Ok tt)) (inr refl)).0 in
+    (pre.0, pre.1, pre.2, pre.3, pre.4, pre.5, pre.6, pre.7,
+        push pre.1.end pre.1 p b pre.8 ready item lt)
+build _ _ _ = tt
+
+decode : {g : Goal} → Run g → Decode g
+decode {g} (node d child) = build g d (λ j h. (child j h, decode (child j h)))
+
+pub data Shape (s : List ℕ) (stop : ℕ) : View → Type 0 where
+    selection-fields : {cond items : View} {start : ℕ} → Test cond → Clauses s items →
+        Shape s stop (add cond 270 start stop items)
+
+pub derive : (a b : Parser) → Run (selection (mark a) a b (Ok tt)) → Ready a →
+    (kids : View) × Shape a.source.now b.end kids × Builds a b 256 kids
+derive a b (node (case-close {g} {p = p} {x} _ _ token end) calls) cur =
+    let pre = decode (calls (cases g a p) refl) cur in
+    let y = close g 270 x in
+    let right = finish pre.0 x y 270 (before pre.0 p x pre.6 token.1) (grind only (pre.3)) in
+    let full = finish a y b 256 (merge a pre.0 y pre.5 right) end in
+    let kids = add pre.1 270 pre.0.token.start b.end pre.2 in
+    (kids, selection-fields pre.4 pre.7,
+        grind only (full, end, append-one pre.1 270 pre.0.token.start y.end pre.2))

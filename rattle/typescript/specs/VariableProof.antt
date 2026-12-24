@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod VariableProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Property, issue, mark
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.VariableRules cap use Definite, Variable
+from Rattle.seedbed_typescript.specs.PropertyRules cap use PropertyName
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, annotation, destructure, operand
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Group, group
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.PropertyRules cap as sigs
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+pub initialize : (a b : Parser) (r : Step) → Advance (links.initialize a b r)
+initialize a b r x child _ c s (node y other) =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦
+        let same = move.skip {a = a} (x.1 h).1 (y.1 h).1 in
+        child (operand (x.1 h).0 b r) (h, refl) c s (rw same (other _ (h, refl)))
+      | inr h ↦ grind only (x.0 h, y.0 h)
+    ]
+
+abbrev Name : Clause
+Name mode a b r =
+    (¬ (a.token.kind ≡ 23) × Property a b r) ⊎
+    ((q x : Parser) × Expect 23 a q (Ok tt) × Group 24 mode q x r × Finish (mark a) 168 x b r)
+
+name : Agrees Name
+name a b c r s (inl x) (inl y) = terminal.property a b c r s x.1 y.1
+name _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.2.0)
+name _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.2.0)
+name a b c r s (inr x) (inr y) =
+    let same = move.skip {a = a} x.2.1 y.2.1 in
+    body.finish (mark a) 168 {x = x.1} {y = y.1} {b = b} {c = c} {r = r} {s = s}
+        x.4 y.4 (group 24 x.0 x.1 y.1 r s x.3 (rw same y.3))
+
+key : (mode : Bool) {a b : Parser} {r : Step} → (d : PropertyName a b r) →
+    ((g : Goal) → Needs (links.property-name a b r) d g → Evidence mode g) → Name mode a b r
+key _ (sigs.literal h d) _ = inl (h, d)
+key _ (sigs.computed-error {q} {b} left (bad-sequence _)) child =
+    inr (q, b, left, stop (child _ refl), refl)
+key _ (sigs.computed-error {q} {b} left (grouped _ right)) child =
+    inr (q, b, left, next (child _ refl) right, refl)
+key _ (sigs.computed {q} {x} left (grouped _ right) eq) child =
+    inr (q, x, left, next (child _ refl) right, eq)
+
+pub property-name : (a b : Parser) (r : Step) → Advance (links.property-name a b r)
+property-name a b r d child _ c s (node y other) = name a b c r s (key true d child) (key false y other)
+
+abbrev Assertion : Bool → Parser → Clause
+Assertion allow a _ p q r = Definite allow a p q × r ≡ Ok tt
+
+assertion : (allow : Bool) (a : Parser) → Agrees (Assertion allow a)
+assertion allow a p b c _ _ x y =
+    let permitted = allow ≡ true × ¬ (Pattern a) × p.line ≡ false in
+    let cases : permitted ⊎ ¬ permitted = grind in
+    elim cases [
+      | inl h ↦ (terminal.take {k = 54} {a = p} {b = b} {c = c} (x.0.0 h) (y.0.0 h), grind only (x.1, y.1))
+      | inr h ↦ grind only (x.0.1 h, y.0.1 h, x.1, y.1)
+    ]
+
+abbrev Value : Clause
+Value = Then (Call (annotation true false)) (Call links.initialize)
+
+abbrev Typed : Bool → Parser → Clause
+Typed allow a = Then (Assertion allow a) Value
+
+abbrev Bound : Bool → Parser → Clause
+Bound allow a = Then (Call (destructure target)) (Typed allow a)
+
+bound : (allow : Bool) (a : Parser) → Agrees (Bound allow a)
+bound allow a =
+    bind {f = Call (destructure target)} {g = Typed allow a} (λ _ _ j _ z h d. h j z d)
+        (bind {f = Assertion allow a} {g = Value} (assertion allow a)
+            (bind {f = Call (annotation true false)} {g = Call links.initialize}
+                (λ _ _ j _ z h d. h j z d) (λ _ _ j _ z h d. h j z d)))
+
+abbrev Plan : Bool → Clause
+Plan allow mode a b r =
+    (a.token.kind ≡ 81 × b ≡ a × r ≡ Err (issue a.token 18029)) ⊎
+    (¬ (a.token.kind ≡ 81) × (p : Parser) × Bound allow a mode a p r × Finish (mark a) 261 p b r)
+
+agree : (allow : Bool) → Agrees (Plan allow)
+agree _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+agree _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+agree _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+agree allow a b c r s (inr x) (inr y) =
+    body.finish (mark a) 261 {x = x.1} {y = y.1} {b = b} {c = c} {r = r} {s = s}
+        x.3 y.3 (bound allow a a x.1 y.1 r s x.2 y.2)
+
+plan : (mode : Bool) {allow : Bool} {a b : Parser} {r : Step} → (d : Variable allow a b r) →
+    ((g : Goal) → Needs (links.binding-variable allow a b r) d g → Evidence mode g) → Plan allow mode a b r
+plan _ (decl.private-name k e) _ = inl (k, e.0, grind only (e.1))
+plan _ {b = b} (decl.name-error h _) child = inr (h, b, stop (child _ refl), refl)
+plan _ {b = b} (decl.annotation-error d _) child =
+    inr (d.1, b, next (child _ (inl refl)) (next (d.3, refl) (stop (child _ (inr refl)))), refl)
+plan _ {b = b} (decl.initializer-error d _ _) child =
+    inr (d.1, b, next (child _ (inl refl))
+        (next (d.3, refl) (next (child _ (inr (inl refl))) (child _ (inr (inr refl))))), refl)
+plan _ (decl.declared {y = y} d _ _ eq) child =
+    inr (d.1, y, next (child _ (inl refl))
+        (next (d.3, refl) (next (child _ (inr (inl refl))) (child _ (inr (inr refl))))), eq)
+
+pub binding-variable : (allow : Bool) (a b : Parser) (r : Step) → Advance (links.binding-variable allow a b r)
+binding-variable allow a b r d child _ c s (node y other) =
+    agree allow a b c r s (plan true d child) (plan false y other)

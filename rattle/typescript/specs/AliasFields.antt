@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod AliasFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, after, finish, field, Item
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, leaf, derive as modifiers
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, type-alias
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeHead, alias-declaration, interface-declaration
+from Rattle.seedbed_typescript.specs.SignatureLists cap use Series, generics
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasType, AliasTypeCalls
+from Rattle.seedbed_typescript.specs.AnnotationGrowth true use alias
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, Entry, enter
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ending, ends
+from Rattle.seedbed_typescript.specs.Tracking use Transition
+
+abbrev pub Header : List ℕ → ℕ → ℕ → View → Type 0
+Header s i k fields = (end t start stop : ℕ) × (types : View) ×
+    Token s i k end × Bindable t × Observed s end start stop t × Series 169 types ×
+    fields ≡ join (add nil 80 start stop nil) types
+
+pub header : (a p : Parser) → (a.token.kind ≡ 156) ⊎ (a.token.kind ≡ 120) →
+    (h : TypeHead a p) → Run (type-parameters true h.0 p (Ok tt)) → Ready a →
+    (v : View) × Header a.source.now a.end a.token.kind v × Output a p v × Ready p × a.source.now ≡ p.source.now
+header a p k h call cur =
+    let q = h.1.0 in
+    let now = pass a q cur h.1.1 in
+    let id = h.1.4.1 in
+    let ready = advance q h.0 now (emit {a = q} {b = h.0} {k = 80} id) in
+    let seen = ordinary now.0 (grind only (h.1.4.0)) in
+    let name = after a q h.0 h.1.1 (leaf 80 q h.0 id) in
+    let args = generics call ready.1 in
+    let move = run call in
+    (join (add nil 80 q.token.start q.token.end nil) args.0,
+        (a.token.end, q.token.kind, q.token.start, q.token.end, args.0, token a a.token.kind (grind only (k)) cur.0 refl,
+            h.1.4.0.0, grind only (h.1.1.1, seen), args.1, refl),
+        merge a h.0 p name args.2, advance h.0 p ready move, grind only (h.1.1.1, id.1, (move.1 ready.0).3))
+
+abbrev pub Right : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Right s i start stop v = Item Syntax start stop v ⊎
+    (Observed s i start stop 141 × v ≡ add nil 141 start stop nil)
+
+read : (a b : Parser) → Entry a b (Ok tt) → Ready a → Transition true a b →
+    (v : View) × Right a.source.now a.end a.token.start b.end v × Output a b v
+read a b (enter d end) cur move =
+    let v = field Syntax a b cur.1 move.0 (rw end (d.2 refl).0.3) (rw end (d.2 refl).0.4) in
+    (v.0, inl v.1, v.2)
+
+value : (a b : Parser) → (d : AliasType a b (Ok tt)) →
+    ((g : Goal) → Need (AliasTypeCalls a b (Ok tt) d) g → Run g) → Ready a →
+    (v : View) × Right a.source.now a.end a.token.start b.end v × Output a b v × Ready b × a.source.now ≡ b.source.now
+value a b d calls cur =
+    let move = alias cap a b d (λ g n. run (calls g n)) in
+    let cases : (a.token.kind ≡ 141) ⊎ ¬ (a.token.kind ≡ 141) = grind in
+    let out : (v : View) × Right a.source.now a.end a.token.start b.end v × Output a b v = elim cases [
+      | inr h ↦ read a b (d.1 h) cur move
+      | inl h ↦
+          let first = d.0 h in
+          let dot : (first.0 ≡ 25) ⊎ ¬ (first.0 ≡ 25) = grind in
+          elim dot [
+            | inl k ↦ read a b (first.3 k) cur move
+            | inr k ↦
+                let op = (first.2 k).0 in
+                let seen = ordinary cur.0 (grind only (h)) in
+                (add nil 141 a.token.start a.token.end nil,
+                    inr (grind only (h, seen, op.1), grind only (op.1)), leaf 141 a b op)
+          ]
+    ] in
+    (out.0, out.1, out.2, advance a b cur move, (move.1 cur.0).3)
+
+abbrev pub Shape : List ℕ → ℕ → View → Type 0
+Shape s stop kids = (i j eq start end : ℕ) × (f : Flags) × (pre head body : View) ×
+    Prefix f pre × Header s i 156 head × Token s j 64 eq × Starts s eq start × Right s eq start end body ×
+    (Token s end 27 stop ⊎ stop ≡ end) × kids ≡ join (join pre head) body
+
+pub derive : (a b : Parser) → Origin a b 266 → Ready a →
+    (kids : View) × Shape a.source.now b.end kids × Builds a b 266 kids
+derive a b (_, _, _, type-alias h (interface-declaration k _ _ _ _) _) _ = absurd (grind only (h, k))
+derive a b (p, f, scan, type-alias _ (alias-declaration {p = t} {q} {x} {y} k h op d semi end) calls) cur =
+    let pre = modifiers scan cur.1 in
+    let move = run scan in
+    let lead = header p t (inl k) h (calls (type-parameters true h.0 t (Ok tt)) (inl refl)) (advance a p cur move) in
+    let now = pass t q lead.3 op.1 in
+    let rhs = value q x d (λ g n. calls g (inr n)) now in
+    let eq = token t 64 (grind) lead.3.0 op.0 in
+    let stop = ending x y rhs.3 semi in
+    let source = (move.1 cur.0).3 in
+    let same : a.source.now ≡ q.source.now = grind only (source, lead.4, op.1.1) in
+    let body : Output t y rhs.0 = grind only (after t q x op.1 rhs.2, ends x y semi) in
+    let out = merge a t y (merge a p t pre.2 lead.2) body in
+    (join (join pre.0 lead.0) rhs.0,
+        (p.end, t.end, q.end, q.token.start, x.end, f, pre.0, lead.0, rhs.0, pre.1,
+         grind only (source, k, lead.1), grind only (eq, same, op.1.1), rw same (next q now.0),
+         rw same rhs.1, grind only (same, rhs.4, stop, end), refl),
+        finish a y b 266 out end)

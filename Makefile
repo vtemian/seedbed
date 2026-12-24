@@ -17,6 +17,10 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/scanner/punctuators.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
+GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
+	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
+	crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean rattle/src/lexer/xid.rt rattle/src/tree.rt \
+	rattle/src/parser/dispatch.rt rattle/examples/tree/fields.rt
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
@@ -56,14 +60,15 @@ generate: ts-generate
 	$(PYTHON) tools/gen_tree.py
 	$(PYTHON) tools/gen_dispatch.py
 	$(PYTHON) tools/gen_lean_grammar.py
+	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
 	$(TS_LAYOUTS) --index
 	$(TS_CHOICES) --index
 	git diff --exit-code -- $(TS_GENERATED)
 	git ls-files --error-unmatch -- $(TS_GENERATED)
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean
+	git diff --exit-code -- $(GENERATED)
+	git ls-files --error-unmatch -- $(GENERATED)
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens

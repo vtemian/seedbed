@@ -1,0 +1,48 @@
+from Rattle.seedbed_typescript.specs.Goals use Goal, seq, operand
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Grammar use mark, Emit, close, Step, issue, Expect
+
+mod ExpressionRules (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Expression, Builds
+
+abbrev pub Assignment : Parser → Parser → Step → Type 0
+Assignment a b r =
+    Frame a b × (r ≡ Ok tt → Builds Expression a b × b.depth ≡ a.depth)
+
+abbrev pub Comma : Parser → Parser → Type 0
+Comma a b = a.token.kind ≡ 28 × Emit 28 a b
+
+pub data Sequence : Bool → Parser → Parser → Step → Type 0 where
+    first : {a b : Parser} → Assignment a b (Ok tt) → Sequence false a b (Ok tt)
+    pair : {a b rhs stop c : Parser} → Sequence false a b (Ok tt) → Comma b rhs →
+        Assignment rhs stop (Ok tt) → c ≡ close (mark a) 227 stop →
+        b.token.start < c.token.start → Sequence false a c (Ok tt)
+    done : {a b : Parser} → Sequence false a b (Ok tt) →
+        ¬ (b.token.kind ≡ 28) → Sequence true a b (Ok tt)
+    missing : {a b : Parser} {e : Diagnostic} → Assignment a b (Err e) → Sequence true a b (Err e)
+    rejected : {a b rhs c : Parser} {e : Diagnostic} →
+        Sequence false a b (Ok tt) → Comma b rhs → Assignment rhs c (Err e) → Sequence true a c (Err e)
+    stalled : {a b rhs stop c : Parser} {e : Diagnostic} →
+        Sequence false a b (Ok tt) → Comma b rhs → Assignment rhs stop (Ok tt) →
+        c ≡ close (mark a) 227 stop → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
+        Sequence true a c (Err e)
+
+pub data Group (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    bad-sequence : {b : Parser} {e : Diagnostic} →
+        Sequence true (record a { no_in = false }) b (Err e) → Group k a b (Err e)
+    grouped : {x b : Parser} {r : Step} →
+        Sequence true (record a { no_in = false }) x (Ok tt) →
+        Expect k (record x { no_in = a.no_in }) b r → Group k a b r
+
+abbrev pub Children : {done : Bool} {a b : Parser} {r : Step} → Sequence done a b r → Goal → Type 0
+Children (first {a} {b} _) g = g ≡ operand a b (Ok tt)
+Children (pair {a} {b} {rhs} {stop} _ _ _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
+Children (done {a} {b} _ _) g = g ≡ seq false a b (Ok tt)
+Children (missing {a} {b} {e} _) g = g ≡ operand a b (Err e)
+Children (rejected {a} {b} {rhs} {c} {e} _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs c (Err e))
+Children (stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))

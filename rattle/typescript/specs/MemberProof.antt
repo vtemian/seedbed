@@ -1,0 +1,169 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, eqb, refl, ◌≡◌, ◌⊎◌
+mod MemberProof (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.ConstructorName use Constructor
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, mark, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use Index, ClassStart
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.MemberRules cap use Member, Nonempty, Static, Missing, Callable, Named
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, property-name, method, field, block, modifiers, MemberCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.MemberRules cap as classes
+use Rattle.seedbed_typescript.specs.MemberLook as look
+use Rattle.seedbed_typescript.specs.FieldProof cap as fields
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Key : Mark → Bool → Bool → Parser → Clause
+Key m async gen q mode x b r = (y : Parser) × (opt : Bool) × opt ≡ eqb x.token.kind 58 × Take 58 x y ×
+    ((Callable gen y × Evidence mode (method m 175 async gen false false y b r)) ⊎
+    (¬ (Callable gen y) × Evidence mode (field m q.token.kind q.token.start opt y b r)))
+
+key : (m : Mark) (async gen : Bool) (q : Parser) → Agrees (Key m async gen q)
+key _ _ _ _ x _ c _ s (_, _, _, l, inl d) (_, _, _, u, inl h) =
+    d.1 c s (rw (terminal.take {k = 58} {a = x} l u) h.1)
+key _ _ _ _ x _ _ _ _ (_, _, _, l, inl d) (_, _, _, u, inr h) =
+    absurd (h.0 (rw (← (terminal.take {k = 58} {a = x} l u)) d.0))
+key _ _ _ _ x _ _ _ _ (_, _, _, l, inr d) (_, _, _, u, inl h) =
+    absurd (d.0 (rw (terminal.take {k = 58} {a = x} l u) h.0))
+key _ _ _ _ x _ c _ s (_, f, a, l, inr d) (_, g, b, u, inr h) =
+    let eq : f ≡ g = grind only (a, b) in
+    d.1 c s (rw (eq, terminal.take {k = 58} {a = x} l u) h.1)
+
+abbrev Ordinary : Mark → Bool → Bool → Clause
+Ordinary m async gen mode q b r =
+    ((gen ≡ false × Constructor q) × (x : Parser) × Skip q x ×
+        Evidence mode (method m 177 false false false false x b r)) ⊎
+    (¬ (gen ≡ false × Constructor q) × Then (Call property-name) (Key m async gen q) mode q b r)
+
+ordinary : (m : Mark) (async gen : Bool) → Agrees (Ordinary m async gen)
+ordinary _ _ _ q _ c _ s (inl x) (inl y) = x.3 c s (rw (move.skip {a = q} x.2 y.2) y.3)
+ordinary _ _ _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+ordinary _ _ _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+ordinary m async gen q b c r s (inr x) (inr y) =
+    bind {f = Call property-name} {g = Key m async gen q} (λ _ _ j _ z h d. h j z d)
+        (key m async gen q) q b c r s x.1 y.1
+
+abbrev Method : Mark → ℕ → Clause
+Method m k = Then (Call property-name) (Call (method m k false false false false))
+
+abbrev Name : Mark → Bool → Clause
+Name m async mode p b r = (q : Parser) × (k : ℕ) × Accessor 175 p q k ×
+    ((¬ (k ≡ 175) × Method m k mode q b r) ⊎
+     (k ≡ 175 × (gen : Bool) × (x : Parser) × gen ≡ eqb p.token.kind 42 × Take 42 p x × Ordinary m async gen mode x b r))
+
+name : (m : Mark) (async : Bool) → Agrees (Name m async)
+name m _ p b c r s (q, k, l, inl x) (_, _, u, inl y) =
+    let eq = look.accessor 175 p l u in
+    bind {f = Call property-name} {g = Call (method m k false false false false)}
+        (λ _ _ j _ z h d. h j z d) (λ _ _ j _ z h d. h j z d) q b c r s x.1 (rw (eq.0, eq.1) y.1)
+name _ _ p _ _ _ _ (_, _, l, inl x) (_, _, u, inr y) = absurd (grind only (look.accessor 175 p l u, x.0, y.0))
+name _ _ p _ _ _ _ (_, _, l, inr x) (_, _, u, inl y) = absurd (grind only (look.accessor 175 p l u, x.0, y.0))
+name m async p b c r s (_, _, _, inr x) (_, _, _, inr y) =
+    let eq : x.1 ≡ y.1 = grind only (x.3, y.3) in
+    ordinary m async x.1 x.2 b c r s x.5 (rw (eq, terminal.take {k = 42} {a = p} x.4 y.4) y.5)
+
+abbrev NamedPart : Mark → Bool → Clause
+NamedPart m async mode p b r =
+    (Index p true × fields.Signature m mode p b r) ⊎ (Index p false × Name m async mode p b r)
+
+named : (m : Mark) (async : Bool) → Agrees (NamedPart m async)
+named m _ p b c r s (inl l) (inl u) = fields.signature m p b c r s l.1 u.1
+named _ _ p _ _ _ _ (inl l) (inr u) = absurd (grind only (look.index p l.0 u.0))
+named _ _ p _ _ _ _ (inr l) (inl u) = absurd (grind only (look.index p l.0 u.0))
+named m async p b c r s (inr l) (inr u) = name m async p b c r s l.1 u.1
+
+data Rest (a : Parser) (async mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    static : {q x b : Parser} {r : Step} → Static p true → Skip p q →
+        Evidence mode (block (context true false q) x r) →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 176 (restore q x) | Err _ ↦ x ] → Rest a async mode p b r
+    absent : {e : Diagnostic} → Static p false → Missing a p →
+        e ≡ record { code = 1146; offset = p.end } → Rest a async mode p p (Err e)
+    present : {b : Parser} {r : Step} → Static p false → ¬ (Missing a p) →
+        NamedPart (mark a) async mode p b r → Rest a async mode p b r
+
+rest : (a : Parser) (async : Bool) → Agrees (Rest a async)
+rest _ _ p _ _ _ s (static _ l f x) (static {x = q} _ u d y) =
+    let eq = move.skip {a = p} l u in
+    grind only (eq, f q s (rw eq d), x, y)
+rest _ _ p _ _ _ _ (static l _ _ _) (absent u _ _) = absurd (grind only (look.static p l u))
+rest _ _ p _ _ _ _ (static l _ _ _) (present u _ _) = absurd (grind only (look.static p l u))
+rest _ _ p _ _ _ _ (absent u _ _) (static l _ _ _) = absurd (grind only (look.static p l u))
+rest _ _ p _ _ _ _ (present u _ _) (static l _ _ _) = absurd (grind only (look.static p l u))
+rest _ _ _ _ _ _ _ (absent _ _ l) (absent _ _ u) = grind only (l, u)
+rest _ _ _ _ _ _ _ (absent _ h _) (present _ n _) = absurd (n h)
+rest _ _ _ _ _ _ _ (present _ n _) (absent _ h _) = absurd (n h)
+rest a async p b c r s (present _ _ x) (present _ _ y) = named (mark a) async p b c r s x y
+
+data Tail (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → Evidence mode (modifiers true a b (Err e)) → Tail mode a b (Err e)
+    continued : {p b : Parser} {f : Bool} {r : Step} →
+        Evidence mode (modifiers true a p (Ok f)) → Rest a f mode p b r → Tail mode a b r
+
+tail : Agrees Tail
+tail _ _ c _ _ (failed l) (failed {e = e} u) = grind only (l c (Err e) u)
+tail _ _ _ _ _ (failed l) (continued {p} {f = f} u _) = absurd (grind only (l p (Ok f) u))
+tail _ _ c _ _ (continued l _) (failed {e = e} u) = absurd (grind only (l c (Err e) u))
+tail a _ c _ s (continued {f = f} l x) (continued {p} {f = g} u y) =
+    let eq = l p (Ok g) u in
+    let same : f ≡ g = grind only (eq.1) in rest a f _ _ c _ s x (rw (eq.0, same) y)
+
+data Plan (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → ClassStart a false → b ≡ a × e ≡ issue a.token 1068 → Plan mode a b (Err e)
+    empty : {p b : Parser} → ClassStart a true → a.token.kind ≡ 27 → Skip a p →
+        b ≡ close (mark a) 241 p → Plan mode a b (Ok tt)
+    member : {b : Parser} {r : Step} → Nonempty a → Tail mode a b r → Plan mode a b r
+
+agree : Agrees Plan
+agree _ _ _ _ _ (invalid _ l) (invalid _ u) = grind only (l, u)
+agree a _ _ _ _ (invalid l _) (empty u _ _ _) = absurd (grind only (look.class-start a l u))
+agree a _ _ _ _ (empty u _ _ _) (invalid l _) = absurd (grind only (look.class-start a l u))
+agree a _ _ _ _ (invalid l _) (member u _) = absurd (grind only (look.class-start a l u.0))
+agree a _ _ _ _ (member u _) (invalid l _) = absurd (grind only (look.class-start a l u.0))
+agree a _ _ _ _ (empty _ _ l x) (empty _ _ u y) = grind only (move.skip {a = a} l u, x, y)
+agree _ _ _ _ _ (empty _ h _ _) (member d _) = absurd (d.1 h)
+agree _ _ _ _ _ (member d _) (empty _ h _ _) = absurd (d.1 h)
+agree a b c r s (member _ x) (member _ y) = tail a b c r s x y
+
+complete : (mode : Bool) {a p q b : Parser} {async : Bool} {k : ℕ} {r : Step} →
+    Named a async p q k → Evidence mode (modifiers true a p (Ok async)) →
+    Name (mark a) async mode p b r → Plan mode a b r
+complete _ d h part = member d.0.0.0 (continued h (present d.0.1 d.0.2 (inr (d.1, part))))
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Member a b r) →
+    ((g : Goal) → Need (MemberCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (classes.invalid h e) _ = invalid h e
+plan _ (classes.semicolon d h step eq) _ = empty d h step eq
+plan _ (classes.modifier-error h _) child = member h (failed (child _ refl))
+plan _ (classes.static-block h d step _ eq) child =
+    member h.0 (continued (child _ (inl refl)) (static d step (child _ (inr refl)) eq))
+plan _ (classes.missing h d n e) child = member h.0 (continued (child _ refl) (absent d n e))
+plan mode (classes.index h k d) child = member h.0.0 (continued (child _ (inl refl))
+    (present h.1 h.2 (inl (k, fields.index mode d (λ g req. child g (inr req))))))
+plan mode (classes.accessor-error {q = q} {k = k} d h _) child =
+    complete mode d (child _ (inl refl)) (q, k, d.2, inl (h, stop (child _ (inr refl))))
+plan mode (classes.accessor {q = q} {k = k} d h _ _) child =
+    complete mode d (child _ (inl refl))
+        (q, k, d.2, inl (h, next (child _ (inr (inl refl))) (child _ (inr (inr refl)))))
+plan mode (classes.constructor {p = p} {q} {x} d k step _) child =
+    complete mode d.0 (child _ (inl refl))
+        (p, 175, d.0.2, inr (refl, false, q, d.1, d.2, inl ((refl, k), x, step, child _ (inr refl))))
+plan mode (classes.name-error {gen = gen} {p} {q} d n _) child =
+    complete mode d.0 (child _ (inl refl))
+        (p, 175, d.0.2, inr (refl, gen, q, d.1, d.2, inr (n, stop (child _ (inr refl)))))
+plan mode (classes.method {gen = gen} {opt} {p} {q} {y = y} d key h _) child =
+    complete mode d.0 (child _ (inl refl))
+        (p, 175, d.0.2, inr (refl, gen, q, d.1, d.2, inr (key.0,
+            next (child _ (inr (inl refl))) (y, opt, key.2, key.3, inl (h, child _ (inr (inr refl)))))))
+plan mode (classes.field {gen = gen} {opt} {p} {q} {y = y} d key n _) child =
+    complete mode d.0 (child _ (inl refl))
+        (p, 175, d.0.2, inr (refl, gen, q, d.1, d.2, inr (key.0,
+            next (child _ (inr (inl refl))) (y, opt, key.2, key.3, inr (n, child _ (inr (inr refl)))))))
+
+pub class-member : (a b : Parser) (r : Step) → Advance (links.class-member a b r)
+class-member a b r d child _ c s (node y other) =
+    agree a b c r s (plan true d child) (plan false y other)

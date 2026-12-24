@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod JsxAttributeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.JsxTokens use TagName, Stop, list-mark
+from Rattle.seedbed_typescript.specs.JsxRules cap use
+    Value, ValueCalls, braces, element, adjacent, text, bad-value, Attribute, JsxItemCalls, spread, bad-key, bare, initialized,
+    Prefix, JsxPrefixCalls, empty, append, Attributes, JsxListCalls, failed, blocked, done
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use Element, Elements
+from Rattle.seedbed_typescript.specs.PredictionProof use adjacent as decide
+from Rattle.seedbed_typescript.specs.Prediction use overlap
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+from Rattle.seedbed_typescript.specs.JsxNameDriver cap use total as name
+from Rattle.seedbed_typescript.specs.JsxStringDriver use total as string
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.JsxExpressionDriver cap as expr
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = Below n × Elements n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d =
+    (λ p r lt. d.0 p r (grind only (lt, le)), λ p r lt. d.1 p r (grind only (lt, le)))
+
+abbrev Val : Parser → Parser → Step → Type 0
+Val a b r = (d : Value a b r) × ((g : Goal) → Need (ValueCalls d) g → Run g)
+
+abbrev Item : Parser → Parser → Step → Type 0
+Item a b r = (d : Attribute a b r) × ((g : Goal) → Need (JsxItemCalls d) g → Run g)
+
+abbrev pub ListRule : Parser → Parser → Step → Type 0
+ListRule a b r = (d : Attributes a b r) × ((g : Goal) → Need (JsxListCalls d) g → Run g)
+
+nested : (a : Parser) → a.token.kind ≡ 30 → Element a → Answer cap Val a
+nested a tag (b, Err e, child, finished, _) =
+    (b, Err e, (element tag (finished.0, grind) (grind), λ _ h. rw h child), finished)
+nested a tag (b, Ok _, child, finished, root) =
+    let body : Body a b (Ok tt) = (finished.0, λ ok. (finished.3 ok).0) in
+    elim (decide a b) [
+      | inl hit ↦ (b, Err (overlap a), (adjacent hit body (root refl), λ _ h. rw h child),
+          (finished.0, finished.1, grind, λ bad. absurd (grind only (bad))))
+      | inr clear ↦ (b, Ok tt, (element tag body (λ ok. (root ok, clear)), λ _ h. rw h child), finished)
+    ]
+
+value : (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) → Answer cap Val a
+value a cur inputs =
+    let k = a.token.kind in
+    let cases : (k ≡ 19) ⊎ (k ≡ 30) ⊎ (k ≡ 11) ⊎ (¬ (k ≡ 19) × ¬ (k ≡ 30) × ¬ (k ≡ 11)) =
+        grind only (cur.1) in
+    elim cases [
+      | inl left ↦
+          let d = expr.total true false a cur (λ p r lt. inputs.0 p r (grind only (lt))) in
+          (d.0, d.1, (braces left d.2.0, d.2.1), d.3)
+      | inr (inl tag) ↦
+          let d = inputs.1 a (cur.0, grind only (cur.1)) (grind only (tag)) in
+          nested a tag d
+      | inr (inr (inl quote)) ↦
+          let d = string cap a cur.0 quote in
+          (d.0, d.1, (text quote d.2, λ _ h. absurd h), d.3)
+      | inr (inr (inr bad)) ↦
+          let d = expr.priority a 1145 cur.0 (grind only (bad)) in
+          (a, Err d.0, (bad-value bad.0 bad.1 bad.2 d.1 refl, λ _ h. absurd h), d.2)
+    ]
+
+item : (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) → Answer cap Item a
+item a cur inputs =
+    let cases : (a.token.kind ≡ 19) ⊎ ¬ (a.token.kind ≡ 19) = grind only (cur.1) in
+    elim cases [
+      | inl brace ↦
+          let d = expr.total true true a cur (λ p r lt. inputs.0 p r (grind only (lt))) in
+          (d.0, d.1, (spread brace d.2.0, d.2.1), d.3)
+      | inr other ↦
+          bind a (TagName false) (name false a cur.0)
+              (λ b e bad step. (b, Err e, (bad-key other bad, λ _ h. absurd h), step))
+              (λ p key pre.
+                  let more : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind only (other) in
+                  elim more [
+                    | inr stop ↦ (close (mark a) 292 p, Ok tt, (bare other key stop refl, λ _ h. absurd h),
+                        frame.wrap cap 292 a p (mark a) pre)
+                    | inl eq ↦
+                        let q = skip p in
+                        let mid = frame.skip cap p q.0 (frame.state a p cur.0 pre) q.1 in
+                        let start = frame.compose a p q.0 pre mid in
+                        let ready : Ready cap 6 q.0 = frame.after a q.0 cur start (grind only (eq)) in
+                        let below = narrow (cost cap 3 a) (cost cap 3 q.0) (grind only ((start.3 refl).0)) inputs in
+                        bind q.0 Val (value q.0 ready below)
+                            (λ b e bad step.
+                                (b, Err e, (initialized other key (eq, q.1) bad.0 refl, bad.1),
+                                    frame.compose a q.0 b start step))
+                            (λ x d step.
+                                (close (mark a) 292 x, Ok tt, (initialized other key (eq, q.1) d.0 refl, d.1),
+                                    frame.wrap cap 292 a x (mark a) (frame.compose a q.0 x start step)))
+                  ])
+    ]
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (pre : Prefix a p) × ((g : Goal) → Need (JsxPrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+items : (n : ℕ) (a p : Parser) → Open a p → Inputs (cost cap 3 a) →
+    length p.source.now < p.token.start + n → Answer cap ListRule a
+items zero _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) a p pre inputs bound =
+    let cases : Stop p ⊎ ¬ (Stop p) = grind only (bound) in
+    elim cases [
+      | inl stop ↦ (close (list-mark a) 293 p, Ok tt, (done pre.0 stop refl, pre.1),
+          frame.wrap cap 293 a p (list-mark a) pre.2)
+      | inr more ↦
+          let below = narrow (cost cap 3 a) (cost cap 3 p) (grind only ((pre.2.3 refl).0)) inputs in
+          bind p Item (item p pre.3 below)
+              (λ b e bad step. (b, Err e, (failed pre.0 more bad.0,
+                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ]), frame.compose a p b pre.2 step))
+              (λ b d step.
+                  let full = frame.compose a p b pre.2 step in
+                  let ready : Ready cap 6 b = frame.after p b pre.3 step (grind only (bound)) in
+                  let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) =
+                      grind only (bound) in
+                  elim progress [
+                    | inl lt ↦
+                        let prefix : Prefix a b = append pre.0 more d.0 lt in
+                        items n a b (prefix, λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], full, ready)
+                            inputs (grind only (bound, lt, step.0.0))
+                    | inr stuck ↦
+                        (b, Err (issue b.token 1128), (blocked pre.0 more d.0 stuck refl,
+                            λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ]),
+                            frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))))
+                  ])
+    ]
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) → Answer cap ListRule a
+total a cur inputs =
+    items (suc (length a.source.now)) a a (empty, λ _ h. absurd h, frame.unchanged cap a cur.0, cur)
+        inputs (grind only (cur.1))

@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ModuleRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Ident, mark, close, Semicolon
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive
+from Rattle.seedbed_typescript.specs.AssignmentForms use assignment
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.SourceRules cap use ModuleSpecifier, ModuleSource, SourceExpression, SourceCalls
+from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, Internal, Require, External, Entity, EntityHead,
+    ImportStart, ClauseFollower, OrdinaryImport, HasClause, Clause, ImportHead, awaiting, ExportValue, ExportAs,
+    ExportList, ExportBindings, Reexport
+from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, operand
+
+pub data AliasHead (a : Parser) : Parser → Type 0 where
+    local-name : {p b : Parser} → AliasStart a p → Internal p → Entity true 1003 p b (Ok tt) → AliasHead a b
+    loaded : {p x y z b : Parser} → AliasStart a p → External p x → ModuleSpecifier x y (Ok tt) →
+        Expect 22 y z (Ok tt) → b ≡ close (mark p) 284 z → AliasHead a b
+
+pub data Alias (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    no-local : {b : Parser} {e : Diagnostic} → Ident a b (Err e) → Alias m a b (Err e)
+    no-equals : {p b : Parser} {e : Diagnostic} → Ident a p (Ok tt) → Expect 64 p b (Err e) → Alias m a b (Err e)
+    entity-error : {p b : Parser} {e : Diagnostic} → AliasStart a p → Internal p →
+        Entity true 1003 p b (Err e) → Alias m a b (Err e)
+    no-paren : {p x b : Parser} {e : Diagnostic} → AliasStart a p → Require p x →
+        Expect 21 x b (Err e) → Alias m a b (Err e)
+    load-error : {p x b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
+        ModuleSpecifier x b (Err e) → Alias m a b (Err e)
+    close-error : {p x y b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
+        ModuleSpecifier x y (Ok tt) → Expect 22 y b (Err e) → Alias m a b (Err e)
+    terminate : {p q b : Parser} {r : Step} → AliasHead a p → Semicolon p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 272 q ] → Alias m a b r
+
+pub data Import (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-import : {b : Parser} {e : Diagnostic} → Expect 102 a b (Err e) → Import m a b (Err e)
+    alias : {start : Mark} {x b : Parser} {n : ℕ} {r : Step} →
+        ImportStart a start true false x → Nth x 1 n → ¬ (ClauseFollower n) → Alias m x b r → Import m a b r
+    bad-clause : {start : Mark} {x b : Parser} {def deferred : Bool} {e : Diagnostic} →
+        ImportStart a start def deferred x → OrdinaryImport def deferred x → HasClause def x →
+        Clause start def x b (Err e) → Import m a b (Err e)
+    bad-module : {p b : Parser} {e : Diagnostic} → ImportHead a p → ModuleSource p b (Err e) → Import m a b (Err e)
+    imported : {p x y b : Parser} {r : Step} → ImportHead a p → ModuleSource p x (Ok tt) →
+        Semicolon x y r → b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m 273 y ] → Import m a b r
+
+pub data ExportHead (a : Parser) : ℕ → Parser → Type 0 where
+    assigned : {x b : Parser} → ExportValue a x → Derive assignment (awaiting x) b (Ok tt) → ExportHead a 278 b
+    global-name : {p x b : Parser} → ExportAs a p → Expect 145 p x (Ok tt) → EntityHead true 1003 x b (Ok tt) →
+        ExportHead a 271 b
+    local-list : {p b : Parser} → ExportList a p → ExportBindings (awaiting p) b (Ok tt) →
+        ¬ (b.token.kind ≡ 161) → ExportHead a 279 b
+    remote-list : {x b : Parser} → Reexport a x → ModuleSource x b (Ok tt) → ExportHead a 279 b
+
+pub data Export (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-export : {b : Parser} {e : Diagnostic} → Expect 95 a b (Err e) → Export m a b (Err e)
+    bad-assignment : {x b : Parser} {e : Diagnostic} → ExportValue a x →
+        Derive assignment (awaiting x) b (Err e) → Export m a b (Err e)
+    bad-namespace : {x b : Parser} {e : Diagnostic} → ExportAs a x → Expect 145 x b (Err e) → Export m a b (Err e)
+    bad-global : {p x b : Parser} {e : Diagnostic} → ExportAs a p → Expect 145 p x (Ok tt) →
+        EntityHead true 1003 x b (Err e) → Export m a b (Err e)
+    bad-list : {p b : Parser} {e : Diagnostic} → ExportList a p → ExportBindings (awaiting p) b (Err e) →
+        Export m a b (Err e)
+    bad-reexport : {x b : Parser} {e : Diagnostic} → Reexport a x → ModuleSource x b (Err e) → Export m a b (Err e)
+    exported : {k : ℕ} {x y b : Parser} {r : Step} → ExportHead a k x → Semicolon x y r →
+        b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m k (record y { in_async = a.in_async }) ] → Export m a b r
+
+abbrev pub AliasHeadCalls : {a b : Parser} → AliasHead a b → Calls
+AliasHeadCalls (local-name _ _ _) = empty
+AliasHeadCalls (loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
+
+abbrev pub AliasCalls : {m : Mark} {a b : Parser} {r : Step} → Alias m a b r → Calls
+AliasCalls (no-local _) = empty
+AliasCalls (no-equals _ _) = empty
+AliasCalls (entity-error _ _ _) = empty
+AliasCalls (no-paren _ _ _) = empty
+AliasCalls (load-error {p} {x} {b} {e} _ _ _) = SourceExpression x b (Err e)
+AliasCalls (close-error {p} {x} {y} _ _ _ _) = SourceExpression x y (Ok tt)
+AliasCalls (terminate h _ _) = AliasHeadCalls h
+
+abbrev pub ImportCalls : {m : Mark} {a b : Parser} {r : Step} → Import m a b r → Calls
+ImportCalls (missing-import _) = empty
+ImportCalls (alias _ _ _ d) = AliasCalls d
+ImportCalls (bad-clause _ _ _ _) = empty
+ImportCalls (bad-module _ d) = SourceCalls d
+ImportCalls (imported _ d _ _) = SourceCalls d
+
+abbrev pub ExportHeadCalls : {a : Parser} {k : ℕ} {b : Parser} → ExportHead a k b → Calls
+ExportHeadCalls (assigned {x} {b} _ _) = one (operand (awaiting x) b (Ok tt))
+ExportHeadCalls (global-name _ _ _) = empty
+ExportHeadCalls (local-list _ _ _) = empty
+ExportHeadCalls (remote-list _ d) = SourceCalls d
+
+abbrev pub ExportCalls : {m : Mark} {a b : Parser} {r : Step} → Export m a b r → Calls
+ExportCalls (missing-export _) = empty
+ExportCalls (bad-assignment {x} {b} {e} _ _) = one (operand (awaiting x) b (Err e))
+ExportCalls (bad-namespace _ _) = empty
+ExportCalls (bad-global _ _ _) = empty
+ExportCalls (bad-list _ _) = empty
+ExportCalls (bad-reexport _ d) = SourceCalls d
+ExportCalls (exported h _ _) = ExportHeadCalls h

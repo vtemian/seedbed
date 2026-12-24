@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, ◌↔◌, ◌≡◌, ◌⊎◌, ◌+◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Emit, Split, Semicolon, issue
+from Rattle.seedbed_typescript.specs.Names use Leaf
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.ArgumentsAt 0 use bit
+from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
+from Rattle.seedbed_typescript.specs.AnnotationRules 0 use SameLine
+use Rattle.seedbed_typescript.specs.TokenSite as tokens
+use Rattle.seedbed_typescript.specs.TerminalDecision as term
+use Rattle.seedbed_typescript.specs.ArgumentDecision as angles
+use Rattle.seedbed_typescript.specs.MappedDecision as mapped
+use Rattle.seedbed_typescript.specs.AtomDecision as decision
+use Rattle.seedbed_typescript.specs.CompilerAtoms as atoms
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+pub token : {a : Parser} {k : ℕ} →
+    (k ≡ a.token.kind ↔ tokens.Current a k) × (tokens.Current a k → Valid (point a) → Kind k)
+token {a} = (tokens.token {a = a}, λ d. d.1)
+
+pub parseTokenNode : {a b : Parser} →
+    (Emit a.token.kind a b ↔ tokens.Node a b) ×
+    (tokens.Node a b → Leaf a.nodes b.nodes a.token a.token.kind × b.end ≡ a.token.end ×
+        b.token.kind ≡ decision.following a)
+parseTokenNode = (tokens.node, λ d. (d.2, d.3, d.1))
+
+pub parseOptionalToken : {a b : Parser} {k : ℕ} {answer : Bool} →
+    (tokens.Take k a b answer ↔ tokens.Optional k a b answer) ×
+    (tokens.Optional k a b answer →
+        (answer ≡ true ↔ a.token.kind ≡ k) × (answer ≡ true → tokens.Node a b) × (answer ≡ false → b ≡ a))
+parseOptionalToken = (tokens.take, tokens.observe)
+
+abbrev Eat : ℕ → Parser → Parser → Bool → Type 0
+Eat k a b answer = answer ≡ eqb a.token.kind k × (answer ≡ false → b ≡ a) × (answer ≡ true → Skip a b)
+
+pub parseOptional : {a b : Parser} {k : ℕ} {answer : Bool} →
+    (Eat k a b answer ↔ term.Optional k a b answer) ×
+    (term.Optional k a b answer → (c : Parser) (other : Bool) → term.Optional k a c other →
+        b ≡ c × answer ≡ other)
+parseOptional {a} {b} {k} {answer} =
+    let d = term.choose k a in
+    (term.optional, λ h c other u. grind only (d.3 b answer h, d.3 c other u))
+
+abbrev pub Allowed : Parser → Type 0
+Allowed a = ts.ExplicitSemicolon a.token.kind ⊎ ts.CanInsert a.token.kind a.line
+
+pub canParseSemicolon : {a b : Parser} {r : Step} → term.Finish a b r → (r ≡ Ok tt ↔ Allowed a)
+canParseSemicolon {r = Ok _} d = grind only (d)
+canParseSemicolon {r = Err _} d = grind only (d)
+
+pub tryParseSemicolon : {a b : Parser} {r : Step} →
+    (Semicolon a b r ↔ term.Finish a b r) × (term.Finish a b r →
+        (r ≡ Ok tt ↔ Allowed a) × (¬ (ts.ExplicitSemicolon a.token.kind) → b ≡ a))
+tryParseSemicolon = (term.semi, λ d. (canParseSemicolon d, grind only (d)))
+
+pub parseSemicolon : {a b : Parser} {r : Step} →
+    (Semicolon a b r ↔ term.Finish a b r) × (term.Finish a b r →
+        (¬ (Allowed a) → r ≡ Err (issue a.token ts.expectedError)) × term.Exact (term.Finish a) b r)
+parseSemicolon {a} {b} {r} =
+    let d = term.finish a in
+    (term.semi, λ h. (grind only (h), (h, λ c s u. grind only (d.2.1 b r h, d.2.1 c s u))))
+
+pub reScanLessThanToken : {a b : Parser} →
+    (Split a b ↔ angles.Rescan a b) × (angles.Rescan a b → Valid (point a) →
+        (ts.TryArguments b.token.kind ↔ angles.Angle a) ×
+        (a.token.kind ≡ ts.shiftLeft → b.token.start ≡ a.token.start × b.token.end ≡ a.token.start + 1) ×
+        (¬ (a.token.kind ≡ ts.shiftLeft) → b ≡ a))
+reScanLessThanToken = (angles.split, λ h cur. angles.scanned cur h)
+
+pub isStartOfMappedType : {a : Parser} {t : Token} {answer : Bool} →
+    (Mapped a answer ↔ mapped.Test a answer) × (MappedKey a t answer ↔ mapped.Key a t answer) ×
+    (mapped.Test a answer → (other : Bool) → mapped.Test a other → answer ≡ other)
+isStartOfMappedType {a} {t} {answer} =
+    (mapped.agreement {p = a}, mapped.bracket {p = a} {t = t},
+        λ h other d. bit {x = answer} {y = other} h d)
+
+pub isIdentifier2 : {a : Parser} {k : ℕ} {answer : Bool} →
+    (((answer ≡ true) ↔ ContextName a k) ↔ decision.Context a k answer) ×
+    (decision.Context a k answer → Kind k → (answer ≡ true ↔ ts.Name a.generator a.in_async k))
+isIdentifier2 {a} = (decision.identifier {p = a}, λ h valid. grind only (h, valid))
+
+pub nextTokenIsIdentifierOrKeywordOnSameLine : {a : Parser} {k : ℕ} →
+    (SameLine a k ↔ decision.Peek a k) ×
+    (decision.Peek a k → (80 ≤ k ↔ atoms.Assertion (decision.following a) (decision.line a)))
+nextTokenIsIdentifierOrKeywordOnSameLine = (decision.decision, λ h. h.1)

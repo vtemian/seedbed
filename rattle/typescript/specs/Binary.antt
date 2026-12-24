@@ -1,0 +1,3 @@
+pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use Scan, Eligible, Begin, Cast, Infix, Stop, Chain, first, cast, pair
+pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use done, Stalled, Failure, depth, unary, adjacent, type-error, operand
+pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use cast-stalled, pair-stalled

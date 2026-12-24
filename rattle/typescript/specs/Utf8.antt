@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use List, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Identifier use
+    Lead, Continuation, Decoding, first, next, Scalar, Decoded, ascii, invalid, short, broken, overlong-or-invalid, scalar
+
+abbrev Prefix : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Prefix s i w m j = 1 ≤ j × j ≤ w × i + w ≤ length s ×
+    ((v : ℕ) × Lead (get_or s i 0) w m v) ×
+    ((k : ℕ) → 1 ≤ k → k < j → Continuation (get_or s (i + k) 0))
+
+prefix : {s : List ℕ} {i w m j c : ℕ} → Decoding s i w m j c → Prefix s i w m j
+prefix (first {value} head room) =
+    (grind, grind only (head), room, (value, head), λ k lo hi. absurd (grind only (lo, hi)))
+prefix (next {j} d lt byte _) =
+    let prev = prefix d in
+    (grind, grind only (lt), prev.2, prev.3, λ k lo hi.
+        let cases : (k < j) ⊎ (k ≡ j) = grind only (hi) in
+        elim cases [
+          | inl earlier ↦ prev.4 k lo earlier
+          | inr last ↦ grind only (last, byte)
+        ])
+
+accumulator : {s : List ℕ} {i w m n l j k c d : ℕ} →
+    Decoding s i w m j c → Decoding s i n l k d → j ≡ k → c ≡ d
+accumulator (first a _) (first b _) _ = grind only (a, b)
+accumulator (first _ _) (next pre _ _ _) eq = absurd (grind only (eq, (prefix pre).0))
+accumulator (next pre _ _ _) (first _ _) eq = absurd (grind only (eq, (prefix pre).0))
+accumulator (next a _ _ x) (next b _ _ y) eq =
+    let same = accumulator a b (grind only (eq)) in grind only (same, x, y, eq)
+
+complete : {s : List ℕ} {i w m n l c d : ℕ} →
+    Decoding s i w m w c → Decoding s i n l n d → w ≡ n × m ≡ l × c ≡ d
+complete {w = w} {m} {n} {l} a b =
+    let same : w ≡ n × m ≡ l = grind only ((prefix a).3.1, (prefix b).3.1) in
+    (same.0, same.1, accumulator a b same.0)
+
+valid : {s : List ℕ} {i w m c d n : ℕ} →
+    Decoding s i w m w c → Scalar m c → Decoded s i d n → c ≡ d × w ≡ n
+valid a _ (ascii eq small) = absurd (grind only ((prefix a).3.1, eq, small))
+valid a _ (invalid _ bad) = absurd (bad (grind only ((prefix a).3.1)))
+valid a _ (short head lt) = absurd (grind only ((prefix a).3.1, (prefix a).2, head, lt))
+valid a _ (broken {j = j} pre lt bad) =
+    let p = prefix pre in
+    let full = prefix a in
+    absurd (bad (full.4 j p.0 (grind only (full.3.1, p.3.1, lt))))
+valid a ok (overlong-or-invalid b bad) = absurd (bad (grind only (complete a b, ok)))
+valid a _ (scalar b _) = let same = complete a b in (same.2, same.0)
+
+abbrev Single : List ℕ → ℕ → ℕ → ℕ → Type 0
+Single s i c w = w ≡ 1 × (get_or s i 0 < 128 → c ≡ get_or s i 0) × (128 ≤ get_or s i 0 → c ≡ 65533)
+
+abbrev View : List ℕ → ℕ → ℕ → ℕ → Type 0
+View s i c w = Single s i c w ⊎ ((m : ℕ) × Decoding s i w m w c × Scalar m c)
+
+view : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → View s i c w
+view (ascii eq small) = inl (grind only (eq, small))
+view (invalid high _) = inl (grind only (high))
+view (short head _) = inl (grind only (head))
+view (broken pre _ _) = inl (grind only ((prefix pre).3.1))
+view (overlong-or-invalid pre _) = inl (grind only ((prefix pre).3.1))
+view (scalar {min = m} pre ok) = inr (m, pre, ok)
+
+pub inside : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → i < length s → i + w ≤ length s
+inside d lt = elim (view d) [
+    | inl h ↦ grind only (h.0, lt)
+    | inr h ↦ (prefix h.1).2
+  ]
+
+pub positive : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → 0 < w
+positive d = elim (view d) [
+    | inl h ↦ grind only (h.0)
+    | inr h ↦ grind only ((prefix h.1).0)
+]
+
+pub unique : {s : List ℕ} {i c w d n : ℕ} → Decoded s i c w → Decoded s i d n → c ≡ d × w ≡ n
+unique a b =
+    elim (view a) [
+      | inr full ↦ valid full.1 full.2 b
+      | inl x ↦ elim (view b) [
+          | inr full ↦ grind only (valid full.1 full.2 a)
+          | inl y ↦ grind only (x, y)
+        ]
+    ]
+
+abbrev pub Exact : List ℕ → ℕ → ℕ → ℕ → Type 0
+Exact s i c w = Decoded s i c w × ((d n : ℕ) → Decoded s i d n → c ≡ d × w ≡ n)
+
+pub exact : {s : List ℕ} {i c w : ℕ} → Decoded s i c w → Exact s i c w
+exact d = (d, λ _ _ other. unique d other)

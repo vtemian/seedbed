@@ -1,0 +1,149 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod MethodDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, Semicolon, close, issue
+from Rattle.seedbed_typescript.specs.MethodRules cap use
+    End, Missing, generic-error, parameter-error, return-error, block-error, missing, complete
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, method-params, method-result, Header, MethodHeader
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, method
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use annotate
+use Rattle.seedbed_typescript.specs.BlockDriver as block
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.ParameterDriver cap as param
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+use Rattle.seedbed_typescript.specs.ConstraintDriver cap as expr
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+
+abbrev pub Inputs : ℕ → Type 0
+Inputs n = param.Inputs n × expr.Inputs n
+
+pub narrow : (n m : ℕ) → m ≤ n → Inputs n → Inputs m
+narrow n m le d = (param.narrow n m le d.0, expr.narrow n m le d.1)
+
+abbrev pub Answer : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Type 0
+Answer m k async gen obj exp a =
+    (b : Parser) × (r : Step) × Run (method m k async gen obj exp a b r) × Done cap a b r ×
+        (r ≡ Ok tt → Root m k b × length a.nodes < length b.nodes ×
+            b.in_async ≡ a.in_async × b.generator ≡ a.generator)
+
+abbrev Prefix : Bool → Bool → Bool → Parser → Parser → Type 0
+Prefix async gen exp a x = (h : Header async gen exp a x (Ok tt)) ×
+    ((g : Goal) → Need (MethodHeader async gen exp a x (Ok tt) h) g → Run g) ×
+    Done cap a x (Ok tt) × Ready cap 1 x
+
+diagnostic : (obj : Bool) (k : ℕ) (p : Parser) → State p →
+    (e : Diagnostic) × Missing obj k p e × Done cap p p (Err e)
+diagnostic obj k p cur =
+    let code = cond (obj || eqb k 219 || eqb k 178 || eqb k 179) 1005 1144 in
+    let safe : ¬ (code ≡ 2321) = grind in
+    let cases : (p.token.start < p.token.offset) ⊎ ¬ (p.token.start < p.token.offset) = grind only (safe) in
+    elim cases [
+      | inl early ↦
+          (record { code = code; offset = p.token.start }, (λ _. refl, λ late. absurd (late early)),
+              (frame.same cap p, cur.1, safe, λ ok. absurd (grind only (ok))))
+      | inr late ↦
+          (issue p.token code, (λ early. absurd (late early), λ _. refl), token.fail cap code p cur safe)
+    ]
+
+finish : (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a y : Parser) →
+    Run (method m k async gen obj exp a (close m k (restore a y)) (Ok tt)) →
+    Done cap a y (Ok tt) → Answer m k async gen obj exp a
+finish m k async gen obj exp a y run done =
+    let row = frame.append cap m k (restore a y) in
+    (close m k (restore a y), Ok tt, run, frame.wrap cap k a (restore a y) m done,
+        λ _. (row.1, grind only (done.0.2, row.2), refl, refl))
+
+braced : (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a x : Parser) →
+    Prefix async gen exp a x → x.token.kind ≡ 19 → block.Answer cap (context async gen x) →
+    Answer m k async gen obj exp a
+braced m k async gen obj exp a x pre brace (b, Err e, bad, done, _) =
+    (b, Err e, node (block-error pre.0 brace (project bad))
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r bad ]),
+        frame.compose a x b pre.2 done, λ ok. absurd (grind only (ok)))
+braced m k async gen obj exp a x pre brace (y, Ok _, child, done, _) =
+    finish m k async gen obj exp a y (node (complete {y = y} pre.0
+        (λ _. project child) (λ miss. absurd (miss brace)) refl)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r.1 child ]))
+        (frame.compose a x y pre.2 done)
+
+body : (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a x : Parser) →
+    Prefix async gen exp a x → Statements (cost cap 5 a) → Answer m k async gen obj exp a
+body m k async gen obj exp a x pre statements =
+    let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind only (pre.3.1) in
+    elim cases [
+      | inl brace ↦
+          let child = block.total cap (context async gen x) (pre.3.0, grind only (pre.3.1))
+              (λ p ready _ _ lt. statements p ready (grind only (lt, (pre.2.3 refl).0))) in
+          braced m k async gen obj exp a x pre brace child
+      | inr other ↦
+          let endings : End k x ⊎ ¬ (End k x) = grind only (other) in
+          elim endings [
+            | inr bad ↦
+                let d = diagnostic obj k x pre.3.0 in
+                (x, Err d.0, node (missing pre.0 other bad (refl, d.1)) pre.1,
+                    frame.compose a x x pre.2 d.2, λ ok. absurd (grind only (ok)))
+            | inl end ↦
+                bind x Semicolon (token.semi cap x pre.3.0)
+                    (λ _ _ bad _. absurd (grind only (end.1, bad.0, bad.1)))
+                    (λ y semi done.
+                        finish m k async gen obj exp a y (node (complete {y = y} pre.0
+                            (λ brace. absurd (other brace)) (λ _. (end, semi)) refl)
+                            (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ absurd (other r.0) ]))
+                            (frame.compose a x y pre.2 done))
+          ]
+    ]
+
+pub total : (m : Mark) (k : ℕ) (async gen obj exp : Bool) (a : Parser) → Ready cap 1 a →
+    Statements (cost cap 5 a) → Inputs (cost cap 5 a) → Answer m k async gen obj exp a
+total m k async gen obj exp a cur statements inputs =
+    let below = narrow (cost cap 5 a) (cost cap 4 a) (grind only (cur.1)) inputs in
+    let generics = generic.total true a (cur.0, grind only (cur.1)) (below.0.1, below.1) in
+    bind a (generic.ListRule true) generics
+        (λ b e bad done.
+            (b, Err e, node (generic-error (generic.summary bad done)) (λ _ h. rw h bad.0),
+                done, λ ok. absurd (grind only (ok))))
+        (λ q type-list pre.
+            let g = generic.summary type-list pre in
+            let start = method-params async gen exp a q in
+            let ready : Ready cap 1 start = frame.after a q cur pre (grind only (cur.1)) in
+            let parameters = params.total false true start ready
+                (param.narrow (cost cap 5 a) (cost cap 4 start) (grind only ((pre.3 refl).0)) inputs.0) in
+            bind start (params.ListRule false true) parameters
+                (λ b e bad done.
+                    (b, Err e, node (parameter-error g (project bad))
+                        (λ _ h. elim h [ | inl l ↦ rw l type-list.0 | inr r ↦ rw r bad ]),
+                        frame.compose a q b pre done, λ ok. absurd (grind only (ok))))
+                (λ p list mid.
+                    let restored = method-result exp a p in
+                    let prefix = frame.compose a q p pre mid in
+                    let now : Ready cap 0 restored = frame.after a p cur prefix (grind only (cur.1)) in
+                    let result = annotate restored now (λ mode x r lt.
+                        inputs.0.1 mode x r (grind only (lt, (prefix.3 refl).0))) in
+                    bind restored (Annotated true true) result
+                        (λ b e bad done.
+                            let header : Header async gen exp a b (Err e) =
+                                (q, p, g, project list, project bad.0) in
+                            (b, Err e, node (return-error header)
+                                (λ _ h. elim h [
+                                  | inl l ↦ rw l type-list.0
+                                  | inr (inl l) ↦ rw l list
+                                  | inr (inr r) ↦ rw r bad.0
+                                ]), frame.compose a p b prefix done, λ ok. absurd (grind only (ok))))
+                        (λ x annotation done.
+                            let header : Header async gen exp a x (Ok tt) =
+                                (q, p, g, project list, project annotation.0) in
+                            let full = frame.compose a p x prefix done in
+                            body m k async gen obj exp a x
+                                (header, λ _ h. elim h [
+                                  | inl l ↦ rw l type-list.0
+                                  | inr (inl l) ↦ rw l list
+                                  | inr (inr r) ↦ rw r annotation.0
+                                ], full, frame.after a x cur full (grind only (cur.1))) statements)))

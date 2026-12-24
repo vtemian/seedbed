@@ -1,0 +1,242 @@
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use
+    parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from native.List use get_or
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use
+    List, ℕ, Bool, true, false, inl, inr, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.Budget as Budget
+pub from Rattle.seedbed_typescript.specs.Budget 256 use Frame
+use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
+from Rattle.seedbed_typescript.specs.Quoted use Scan
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
+from Rattle.seedbed_typescript.specs.Tokens use Significant, Previous
+from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
+
+abbrev pub last : Parser → Node
+last p = get_or p.nodes (length p.nodes - 1) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub Span : Mark → Parser → Type 0
+Span m p =
+    let n = last p in
+    0 < length p.nodes × n.start ≡ m.start × n.first ≡ m.first × n.end ≡ p.end
+
+pub frame-extend : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → Budget.Frame lo a b → Budget.Frame hi a b
+frame-extend larger h =
+    (h.0, h.1, h.2, (h.3.0, h.3.1, λ inc. grind only (larger, h.3.2 inc)), h.4, h.5, h.6, h.7)
+
+pub frame-bound : {cap : ℕ} {a b : Parser} → Budget.Frame cap a b → a.depth ≤ cap → b.depth ≤ cap
+frame-bound h room = grind only (h.3.2, room)
+
+pub frame-compose : {cap : ℕ} {a b c : Parser} → Budget.Frame cap a b → Budget.Frame cap b c → Budget.Frame cap a c
+frame-compose x y =
+    (grind only (x.0, y.0), grind only (x.1, y.1), grind only (x.2, y.2),
+        (λ old. grind only (old, x.3.0, y.3.0), grind only (x.3.1, y.3.1),
+            λ inc. grind only (inc, x.3.1, y.3.1, x.3.2, y.3.2)),
+        λ i d lt. grind only (x.4 i d lt, y.4 i d (grind only (x.2, lt))),
+        grind only (x.5, y.5), grind only (x.6, y.6), grind only (x.7, y.7))
+
+abbrev pub Step : Type 0
+Step = Result ⊤ Diagnostic
+
+abbrev pub mark : Parser → Mark
+mark p = record { start = p.token.start; first = length p.nodes }
+
+abbrev pub close : Mark → ℕ → Parser → Parser
+close m k p =
+    record p { nodes = p.nodes ++
+      [ record { kind = k; first = m.first; start = m.start; end = p.end } ] }
+
+abbrev pub issue : Token → ℕ → Diagnostic
+issue t code =
+    record { code = cond (eqb t.code 0) code t.code; offset = cond (eqb t.code 0) t.start t.offset }
+
+abbrev pub depth-limit : Parser → Diagnostic
+depth-limit p = record { code = 2321; offset = p.token.start }
+
+abbrev pub Exhausted : Parser → Parser → Diagnostic → Type 0
+Exhausted a b e = b ≡ a × e ≡ depth-limit a
+
+abbrev pub pending : Parser → Option Diagnostic
+pending p =
+    let t = p.token in
+    elim p.error [
+      | Some e ↦ Some e
+      | None ↦ cond (eqb t.code 0)
+          (cond (keyword.check p.source.now t) None (Some record { code = 1260; offset = t.start }))
+          (Some record { code = t.code; offset = t.offset })
+    ]
+
+abbrev pub advance : Parser → Token → Bool → Parser
+advance p next newline =
+    record p { token = next; line = newline; end = p.token.end; doc_token = doc.mode p p.token.end; error = pending p }
+
+abbrev pub emitted : ℕ → Parser → Token → Bool → Parser
+emitted k p next newline =
+    let q = advance p next newline in
+    record q { error = cond (eqb k 80) (cond (eqb p.token.code 0) p.error q.error) q.error }
+
+pub data Following (s : List ℕ) (previous : Token) (mode : Bool) : Token → Bool → Type 0 where
+    scanned : {t : Token} {line : Bool} → doc.Read s previous.end mode t line →
+        ¬ (previous.kind ≡ 41 × t.code ≡ 1121) → Following s previous mode t line
+    octal : {t u : Token} {line : Bool} → doc.Read s previous.end mode t line →
+        previous.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset →
+        u ≡ record t { offset = u.offset } → Following s previous mode u line
+
+abbrev pub Next : Parser → Parser → Type 0
+Next a b =
+    Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token (doc.mode a a.token.end) b.token b.line
+
+abbrev pub Reset : Parser → ℕ → Parser → Type 0
+Reset a i b = doc.Ahead a i b.token b.line ×
+    b ≡ record a { token = b.token; line = b.line; end = i; doc_token = doc.mode a i }
+
+abbrev pub Skip : Parser → Parser → Type 0
+Skip a b = Next a b × b ≡ advance a b.token b.line
+
+abbrev pub Emit : ℕ → Parser → Parser → Type 0
+Emit k a b = Next a b × b ≡ close (mark a) k (emitted k a b.token b.line)
+
+abbrev pub Reject : ℕ → Parser → Parser → Diagnostic → Type 0
+Reject code a b e = b ≡ a × e ≡ issue a.token code
+
+abbrev pub Expect : ℕ → Parser → Parser → Step → Type 0
+Expect k a b result =
+    elim result [
+      | Ok _ ↦ a.token.kind ≡ k × Skip a b
+      | Err e ↦ ¬ (a.token.kind ≡ k) × Reject 1005 a b e
+    ]
+
+abbrev pub Semicolon : Parser → Parser → Step → Type 0
+Semicolon a b result =
+    let k = a.token.kind in
+    let implicit = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    elim result [
+      | Ok _ ↦ (k ≡ 27 × Skip a b) ⊎ (¬ (k ≡ 27) × implicit × b ≡ a)
+      | Err e ↦ ¬ (k ≡ 27) × ¬ implicit × Reject 1005 a b e
+    ]
+
+abbrev pub Ident : Parser → Parser → Step → Type 0
+Ident a b result =
+    let k = a.token.kind in
+    elim result [
+      | Ok _ ↦ Identifier k × Emit (cond (eqb k 81) 81 80) a b
+      | Err e ↦ ¬ (Identifier k) × Reject 1003 a b e
+    ]
+
+abbrev pub IdentifierName : Parser → Parser → Step → Type 0
+IdentifierName a b r =
+    let k = a.token.kind in
+    elim r [
+      | Ok _ ↦ 80 ≤ k × Emit 80 a b
+      | Err e ↦ k < 80 × b ≡ a ×
+          (k ≡ 1 → e ≡ record { code = 1003; offset = a.end }) × (¬ (k ≡ 1) → e ≡ issue a.token 1003)
+    ]
+
+abbrev pub Property : Parser → Parser → Step → Type 0
+Property a b result =
+    let k = a.token.kind in
+    let leaf = cond (eqb k 81) 81 (cond (eqb k 9) 9 (cond (eqb k 10) 10 (cond (eqb k 11) 11 80))) in
+    elim result [
+      | Ok _ ↦ LiteralProperty k × Emit leaf a b
+      | Err e ↦ ¬ (LiteralProperty k) × Reject 1003 a b e
+    ]
+
+abbrev pub Module : Parser → Parser → Step → Type 0
+Module a b result =
+    let k = a.token.kind in
+    elim result [
+      | Ok _ ↦ ModuleName k × Emit (cond (eqb k 11) 11 80) a b
+      | Err e ↦ ¬ (ModuleName k) × Reject 1003 a b e
+    ]
+
+abbrev pub MemberEnd : Mark → ℕ → Parser → Parser → Step → Type 0
+MemberEnd m kind a b result =
+    let k = a.token.kind in
+    let separator = (k ≡ 27) ⊎ (k ≡ 28) in
+    let implicit = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    elim result [
+      | Ok _ ↦ (separator × Next a b × b ≡ close m kind (advance a b.token b.line)) ⊎
+          (¬ separator × implicit × b ≡ close m kind a)
+      | Err e ↦ ¬ separator × ¬ implicit × Reject 1005 a b e
+    ]
+
+abbrev pub Split : Parser → Parser → Type 0
+Split a b =
+    let t = a.token in
+    let shift = t.kind ≡ 48 × t.start < t.end in
+    (shift → b ≡ record a { token = record t { kind = 30; end = t.start + 1 } }) ×
+    (¬ shift → b ≡ a)
+
+abbrev pub Take : ℕ → Parser → Parser → Type 0
+Take k a b = (a.token.kind ≡ k → Emit k a b) × (¬ (a.token.kind ≡ k) → b ≡ a)
+
+abbrev pub Root : Mark → ℕ → Parser → Type 0
+Root m k p = Span m p × (last p).kind ≡ k
+
+abbrev pub enter : Parser → Parser
+enter a = record a { depth = a.depth + 1 }
+
+abbrev pub Rescan : Parser → Parser → Type 0
+Rescan a b = Scan a.source.now a.token.start false b.token × b ≡ record a { token = b.token }
+
+abbrev pub TemplateToken : Bool → Parser → Parser → Type 0
+TemplateToken tagged a b =
+    let t = a.token in
+    let retry = tagged ≡ true × ¬ (t.code ≡ 0) in
+    (¬ retry → Emit t.kind a b) ×
+    (retry → (u : Token) × Scan a.source.now t.start true u ×
+      Emit t.kind (record a { token = record t { code = u.code; offset = u.offset } }) b)
+
+abbrev pub TemplateEmission : Bool → Parser → Parser → Type 0
+TemplateEmission tagged a b =
+    Scan a.source.now a.token.start false a.token →
+    (t : Token) × Scan a.source.now a.token.start tagged t × Emit t.kind (record a { token = t }) b
+
+pub template-emit : {tagged : Bool} {a b : Parser} → TemplateToken tagged a b → TemplateEmission tagged a b
+template-emit {tagged} {a} d original =
+    let modes : (tagged ≡ false) ⊎ (tagged ≡ true) = grind in
+    elim modes [
+      | inl plain ↦ (a.token, rw plain original, d.0 (grind only (plain)))
+      | inr tag ↦
+        let issues : (a.token.code ≡ 0) ⊎ ¬ (a.token.code ≡ 0) = grind in
+        elim issues [
+          | inl clean ↦ (a.token, rw tag (quotes.clean-tag original clean), d.0 (grind only (clean)))
+          | inr bad ↦
+            let x = d.1 (tag, bad) in
+            let shape = quotes.compare-scans original x.1 in
+            let eq : x.0 ≡ record a.token { code = x.0.code; offset = x.0.offset } = grind only (shape) in
+            (x.0, rw tag x.1, grind only (shape.2, eq, x.2))
+        ]
+    ]
+
+abbrev pub TemplateIssue : Token → Diagnostic → Type 0
+TemplateIssue t e =
+    let early = ¬ (t.kind ≡ 3) × t.start < t.offset in
+    (early → e ≡ record { code = 1005; offset = t.start }) × (¬ early → e ≡ issue t 1005)
+
+abbrev pub TemplateSpan : ℕ → Bool → Parser → Parser → Bool → Parser → Type 0
+TemplateSpan kind tagged p x tail b =
+    (y : Parser) × (z : Parser) × x.token.kind ≡ 20 × Rescan x y ×
+    tail ≡ eqb y.token.kind 18 × TemplateToken tagged y z × b ≡ close (mark p) kind z
+
+pub data TemplatePrefix (child : Parser → Parser → Step → Type 0) (kind : ℕ) (tagged : Bool) (a : Parser) :
+        Parser → Type 0 where
+    template-head : {p : Parser} → a.token.kind ≡ 16 → TemplateToken tagged a p →
+        TemplatePrefix child kind tagged a p
+    template-more : {p x b : Parser} → TemplatePrefix child kind tagged a p → child p x (Ok tt) →
+        TemplateSpan kind tagged p x false b → p.token.start < b.token.start → TemplatePrefix child kind tagged a b
+
+pub data Template (child : Parser → Parser → Step → Type 0) (kind : ℕ) (tagged : Bool)
+        (root : ℕ) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    template-simple : {b : Parser} → root ≡ 229 → a.token.kind ≡ 15 → TemplateToken tagged a b →
+        Template child kind tagged root m a b (Ok tt)
+    template-error : {p b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p → child p b (Err e) →
+        Template child kind tagged root m a b (Err e)
+    template-brace : {p b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p → child p b (Ok tt) →
+        ¬ (b.token.kind ≡ 20) → TemplateIssue b.token e → Template child kind tagged root m a b (Err e)
+    template-stalled : {p x b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p →
+        child p x (Ok tt) → TemplateSpan kind tagged p x false b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Template child kind tagged root m a b (Err e)
+    template-tail : {p x y b : Parser} → TemplatePrefix child kind tagged a p → child p x (Ok tt) →
+        TemplateSpan kind tagged p x true y → b ≡ close m root y → Template child kind tagged root m a b (Ok tt)

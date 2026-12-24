@@ -1,0 +1,115 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Option, Some, None, Ok, Err, length,
+    inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.JsxTokens use
+    Plain, EscapeIssue, Identifier, Extended, early, missing, escape, receiver, name
+from Rattle.seedbed_typescript.specs.Identifier use Suffix
+from Rattle.seedbed_typescript.specs.LetterDriver use allowed, suffix
+pub from Rattle.seedbed_typescript.specs.KeywordEscape use every
+from Rattle.seedbed_typescript.specs.KeywordEscape use plain
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Pending, State
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+use Rattle.seedbed_typescript.specs.EscapeDriver as escaped
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub AnswerAt : Parser → ℕ → Type 0
+AnswerAt p stop = (e : Option Diagnostic) × EscapeIssue p stop e × Pending e
+
+pub issue : (p : Parser) (stop : ℕ) → AnswerAt p stop
+issue p stop =
+    let s = p.source.now in
+    let t = p.token in
+    let bad : Diagnostic = record { code = 17021; offset = t.start } in
+    let cases : (t.code ≡ 0) ⊎ ¬ (t.code ≡ 0) = grind in
+    elim cases [
+      | inr prior ↦ (None, (λ _. refl, λ hit. absurd (prior hit)), grind only (prior))
+      | inl clean ↦
+          elim (plain s t.start t.end) [
+            | inr found ↦ (Some bad, (λ miss. absurd (miss clean), λ _.
+                (λ _. refl, λ other. absurd (found other))), grind only (clean))
+            | inl text ↦
+                let more = t.end < stop × stop < length s × get_or s stop 0 ≡ 92 in
+                let test : more ⊎ ¬ more = grind only (clean) in
+                elim test [
+                  | inr none ↦
+                      (None, (λ miss. absurd (miss clean), λ _. (λ hit. absurd (hit text),
+                          λ _. (λ _. refl, λ hit. absurd (none hit)))), grind only (clean))
+                  | inl slash ↦
+                      let d = escaped.total s stop (grind only (slash.1)) in
+                      elim (allowed d.0 false) [
+                        | inr invalid ↦
+                            (None, (λ miss. absurd (miss clean), λ _. (λ hit. absurd (hit text),
+                                λ _. (λ miss. absurd (miss slash), λ _.
+                                    (d.0, d.1, d.2, false, d.3.0, invalid, λ _. refl,
+                                        λ wrong. absurd (grind only (wrong)))))), grind only (clean))
+                        | inl valid ↦
+                            let err : (d.2 ≡ 0) ⊎ ¬ (d.2 ≡ 0) = grind only (clean) in
+                            elim err [
+                              | inl ok ↦
+                                  (Some bad, (λ miss. absurd (miss clean), λ _. (λ hit. absurd (hit text),
+                                      λ _. (λ miss. absurd (miss slash), λ _.
+                                          (d.0, d.1, d.2, true, d.3.0, valid, grind only (clean),
+                                              λ _. (λ _. refl, λ wrong. absurd (wrong ok)))))),
+                                      grind only (clean))
+                              | inr fail ↦
+                                  (Some record { code = d.2; offset = stop + d.1 },
+                                      (λ miss. absurd (miss clean), λ _. (λ hit. absurd (hit text),
+                                          λ _. (λ miss. absurd (miss slash), λ _.
+                                              (d.0, d.1, d.2, true, d.3.0, valid, grind only (clean),
+                                                  λ _. (λ wrong. absurd (fail wrong), λ _. refl))))),
+                                      λ _ eq. grind only (eq, d.5))
+                            ]
+                      ]
+                ]
+          ]
+    ]
+
+identifier : (cap : ℕ) (tag : Bool) (a : Parser) (stop : ℕ) → State a → 80 ≤ a.token.kind →
+    Suffix a.source.now a.token.end true stop → a.token.end ≤ stop → stop ≤ length a.source.now →
+    AnswerAt a stop → Answer cap (Identifier tag) a
+identifier cap tag a stop cur kind span lo hi (Some e, bad, safe) =
+    (a, Err e, escape kind span bad refl,
+        (frame.same cap a, cur.1, safe e refl, λ ok. absurd (grind only (ok))))
+identifier cap tag a stop cur kind span lo hi (None, clean, _) =
+    let next = nth a 1 in
+    let special = tag ≡ true × a.token.kind ≡ 110 × stop ≡ a.token.end × ¬ (next.0 ≡ 59) in
+    let cases : special ⊎ ¬ special = grind only (kind) in
+    elim cases [
+      | inl self ↦
+          let b = emit 110 a in
+          (b.0, Ok tt, receiver self.0 self.1 (rw self.2 at span) (rw self.2 at clean) next.1 self.3 b.1,
+              (frame.emit cap 110 a b.0 cur b.1).0)
+      | inr ordinary ↦
+          let p = Extended a stop in
+          let b = emit 80 p in
+          (b.0, Ok tt, name kind span clean
+              (λ is-tag this eq.
+                  let colon : next.0 ≡ 59 = grind only (ordinary, is-tag, this, eq) in
+                  rw colon at next.1) b.1,
+              frame.revised cap 80 a b.0 p.token cur.1 b.1
+                  (grind only (lo, hi, cur.0.0, cur.0.1)))
+    ]
+
+pub total : (cap : ℕ) (tag : Bool) (a : Parser) → State a → Answer cap (Identifier tag) a
+total cap tag a cur =
+    let t = a.token in
+    let cases : (t.kind < 80) ⊎ (80 ≤ t.kind) = grind in
+    elim cases [
+      | inl low ↦
+          let prior = ¬ (t.kind ≡ 3) × t.start < t.offset in
+          let choice : prior ⊎ ¬ prior = grind only (low) in
+          elim choice [
+            | inl hit ↦
+                (a, Err record { code = 1003; offset = t.start }, early low hit.0 hit.1 refl refl,
+                    (frame.same cap a, cur.1, grind, λ ok. absurd (grind only (ok))))
+            | inr ordinary ↦
+                let d = token.name cap a cur in
+                (d.0, d.1, missing low ordinary d.2, d.3)
+          ]
+      | inr high ↦
+          let d = suffix a.source.now t.end true in
+          identifier cap tag a d.0 cur high d.1 d.2 (grind only (cur.0.2, d.2, d.3)) (issue a d.0)
+    ]

@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, length, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod GenericGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Goals use type-parameters, typed, unary-expression, precedence
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, wrap, compose
+from Rattle.seedbed_typescript.specs.CopyView use exact
+from Rattle.seedbed_typescript.specs.Tracking use rows, move, combine
+use Rattle.seedbed_typescript.specs.ForestGrowth as forest
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.ConstraintRules as c
+use Rattle.seedbed_typescript.specs.GenericRules as g
+
+pub value : {cap : ℕ} {a b : Parser} → (d : c.ConstraintValue cap a b (Ok tt)) →
+    All (c.ConstraintValueCalls cap d) → Grows a b
+value {a = a} (c.single-value {p} _ _ eq) next = rw eq (next (unary-expression (enter a) p (Ok tt)) refl)
+value {a = a} (c.power-value {p} {q} {x} _ _ op _ eq) next =
+    let pre = next (unary-expression (enter a) p (Ok tt)) (inl refl) in
+    let token = emit {a = p} {b = q} {k = 43} op in
+    let right = next (precedence 11 q x) (inr refl) in
+    rw eq (wrap {n = record { kind = 227; first = length a.nodes; start = a.token.start; end = x.end }}
+        (compose (compose pre token) right) refl)
+
+after : (cap : ℕ) (mode : Bool) (a b : Parser) → (d : c.TypeAfter cap mode 64 a b (Ok tt)) →
+    All (c.AfterCalls cap {mode = mode} {a = a} d) → Grows a b
+after _ mode a b d next =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦ compose (skip a (d.1 h).0 (d.1 h).1) (next (typed mode (d.1 h).0 b (Ok tt)) (h, refl))
+      | inr h ↦ rw (d.0 h).0 identity
+    ]
+
+expression : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : c.ExpressionConstraint cap mode a b (Ok tt)) →
+    All (c.ExpressionConstraintCalls cap d) → Grows a b
+expression {cap} {mode} {a} (c.with-value {x} {p} d tail added resume _ _) next =
+    let scratch = value d (λ goal h. next goal (inl h)) in
+    let pre = after cap mode (c.resume cap a x) p tail (λ goal h. next goal (inr h)) in
+    let built = rows enabled scratch in
+    let final = forest.compose (rows enabled pre) (exact added built.1.0 built.1.1).1 in
+    combine enabled final (λ eq. rw resume (cursor.compose (move enabled scratch eq) (move enabled pre eq)))
+
+bound : (cap : ℕ) (mode : Bool) (a b : Parser) → (d : c.TypeBound cap mode a b (Ok tt)) →
+    All (c.BoundCalls cap {mode = mode} {a = a} d) → Grows a b
+bound _ mode a b d next =
+    let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind in
+    elim cases [
+      | inl h ↦ compose (skip a (d.1 h).0 (d.1 h).1) (next (typed mode (d.1 h).0 b (Ok tt)) (h, refl))
+      | inr h ↦ rw (d.0 h).0 identity
+    ]
+
+tail : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : c.GenericTail cap mode a b (Ok tt)) →
+    All (c.GenericTailCalls cap d) → Grows a b
+tail {cap} {mode} {a} {b} (c.default-type {q} d h) next =
+    compose (bound cap mode a q d (λ goal n. next goal (inl n))) (after cap mode q b h (λ goal n. next goal (inr n)))
+tail {a = a} (c.fallback {q} token _ d) next = compose (skip a q token.1) (expression d next)
+
+modifiers : {cap : ℕ} {a b : Parser} {seen : Bool} → g.GenericPrefix cap a b seen → Grows a b
+modifiers (g.start-generic _) = identity
+modifiers {b = b} (g.add-modifier {p} pre d _ _) =
+    compose (modifiers pre) (emit {a = p} {b = b} {k = p.token.kind} d.2)
+
+head : {cap : ℕ} {a b : Parser} → g.TypeParameterHead cap a b (Ok tt) → Grows a b
+head {b = b} (g.generic-name {p} pre _ name) =
+    compose (modifiers pre) (emit {a = p} {b = b} {k = 80} name.1)
+
+pub item : (cap : ℕ) (mode : Bool) (p x : Parser) → (d : g.TypeParameter cap mode p x) →
+    All (c.GenericTailCalls cap d.4) → Grows p x
+item _ _ p x d next = root {a = p} {b = d.1} {k = 169} (compose (head d.3) (tail d.4 next)) d.5
+
+prefix : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : g.GenericListPrefix cap mode a b) →
+    All (g.GenericPrefixCalls cap d) → Grows a b
+prefix {a = a} {b} (g.open-list token) _ = skip a b token.1
+prefix {cap} {mode} {b = b} (g.next-parameter {p} {x} pre d sep _) next =
+    let prior = prefix pre (λ goal n. next goal (inl n)) in
+    let child = item cap mode p x d (λ goal n. next goal (inr n)) in
+    compose (compose prior child) (skip x b sep.1)
+
+pub list : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → GoalStep cap (type-parameters mode a b r)
+list {r = Err _} _ _ = tt
+list {r = Ok _} (g.no-angles _ eq) _ = rw eq identity
+list {b = b} {r = Ok _} (g.closed-list {p} pre _ token) next = compose (prefix pre next) (skip p b token.1)
+list {cap} {mode} {b = b} {r = Ok _} (g.last-parameter {p} {x} pre d _ token) next =
+    let prior = prefix pre (λ goal n. next goal (inl n)) in
+    let child = item cap mode p x d (λ goal n. next goal (inr n)) in
+    compose (compose prior child) (skip x b token.1)

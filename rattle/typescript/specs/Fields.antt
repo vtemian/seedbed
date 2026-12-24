@@ -1,0 +1,122 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, ◌⊎◌, length, [], refl, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Span, Skip
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil, layout, unique
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, vacant, append, branch, interpret
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Prim.Native.Nat use ◌-◌
+from native.List use get_elem?-eq-get_or
+
+unfoldable pub join : View → View → View
+join left nil = left
+join left (add pre k start stop kids) = add (join left pre) k start stop kids
+
+pub append-one : (pre : View) (k start stop : ℕ) (kids : View) →
+    join pre (add nil k start stop kids) ≡ add pre k start stop kids
+unfolding join
+append-one _ _ _ _ _ = refl
+
+pub composition : (left right : View) (xs : List Node) →
+    encode (join left right) xs ≡ encode right (encode left xs)
+unfolding join
+composition left nil xs = grind only (vacant (encode left xs))
+composition left (add pre k start stop kids) xs =
+    grind only (append (join left pre) k start stop kids xs, composition left pre xs,
+        append pre k start stop kids (encode left xs))
+
+abbrev pub Output : Parser → Parser → View → Type 0
+Output a b v = b.nodes ≡ encode v a.nodes
+
+pub agree : (a b : Parser) {x y : View} → Output a b x → Output a b y → x ≡ y
+agree a b {x} {y} l r =
+    let same : encode x a.nodes ≡ encode y a.nodes = grind only (l, r) in
+    unique (interpret x a.nodes).1 (rw same (interpret y a.nodes).1)
+
+pub merge : (a b c : Parser) {x y : View} →
+    Output a b x → Output b c y → Output a c (join x y)
+merge a b c {x} {y} left right = grind only (composition x y a.nodes, left, right)
+
+pub skip : (a b : Parser) → Skip a b → Output a b nil
+skip a b token = grind only (token.1, vacant a.nodes)
+
+pub finish : (a p b : Parser) (k : ℕ) {v : View} →
+    Output a p v → b ≡ close (mark a) k p → Builds a b k v
+finish a p b k {v} rows end = grind only (end, rows, branch k a.token.start b.end v a.nodes)
+
+abbrev pub Item : (ℕ → Type 0) → ℕ → ℕ → View → Type 0
+Item category start stop v = (k : ℕ) × (kids : View) × category k × v ≡ add nil k start stop kids
+
+pub field : (category : ℕ → Type 0) (a b : Parser) →
+    Grows [] a.nodes → Grows a.nodes b.nodes → Span (mark a) b → category (last b).kind →
+    (v : View) × Item category a.token.start b.end v × Output a b v
+field category a b pre d span kind =
+    let i = length b.nodes - 1 in
+    let blank : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    let bound : i < length b.nodes = grind only (span.0) in
+    let ok = layout (compose {xs = []} {ys = a.nodes} {zs = b.nodes} pre d).1 i (last b) bound (get_elem?-eq-get_or b.nodes blank bound) in
+    let kids = action a b d span (grind only (span.2, ok.0, bound)) in
+    (add nil (last b).kind a.token.start b.end kids.0, ((last b).kind, kids.0, kind, refl), kids.1)
+
+pub closed : (a p b : Parser) (k : ℕ) → b ≡ close (mark a) k p →
+    Span (mark a) b × (last b).kind ≡ k
+closed a p b k eq = grind only (eq, with_elements)
+
+pub after : (a b c : Parser) {v : View} → Skip a b → Output b c v → Output a c v
+after a b c token rows = grind only (token.1, rows)
+
+pub before : (a b c : Parser) {v : View} → Output a b v → Skip b c → Output a c v
+before a b c rows token = grind only (rows, token.1)
+
+pub left : (v : View) → join nil v ≡ v
+left v =
+    let same : encode (join nil v) [] ≡ encode v [] = grind only (composition nil v [], vacant []) in
+    unique (interpret (join nil v) []).1 (rw same (interpret v []).1)
+
+pub nonempty : (k start stop : ℕ) (kids tail : View) → ¬ (join (add nil k start stop kids) tail ≡ nil)
+unfolding join
+nonempty _ _ _ _ nil h = absurd (grind only (h))
+nonempty _ _ _ _ (add _ _ _ _ _) h = absurd (grind only (h))
+
+split : (k start stop l i j : ℕ) (kids sub xs ys : View) →
+    join (add nil k start stop kids) xs ≡ join (add nil l i j sub) ys →
+    add nil k start stop kids ≡ add nil l i j sub × xs ≡ ys
+unfolding join
+split _ _ _ _ _ _ _ _ nil nil h = (h, refl)
+split _ _ _ l i j _ sub nil (add pre _ _ _ _) h = absurd (nonempty l i j sub pre (grind only (h)))
+split k start stop _ _ _ kids _ (add pre _ _ _ _) nil h = absurd (nonempty k start stop kids pre (grind only (h)))
+split k start stop l i j kids sub (add a _ _ _ _) (add b _ _ _ _) h =
+    let same = split k start stop l i j kids sub a b (grind only (h)) in
+    (same.0, grind only (same.1, h))
+
+pub separate : {a b : ℕ → Type 0} {start stop i j : ℕ} {u v xs ys : View} →
+    Item a start stop u → Item b i j v → join u xs ≡ join v ys →
+    u ≡ v × start ≡ i × stop ≡ j × xs ≡ ys
+separate {start = start} {stop} {i} {j} {xs = xs} {ys} x y h =
+    let same = split x.0 start stop y.0 i j x.1 y.1 xs ys (grind only (x.3, y.3, h)) in
+    grind only (same, x.3, y.3)
+
+pub kind : (a b : Parser) (k : ℕ) (kids : View) → Builds a b k kids → (last b).kind ≡ k
+kind a b k kids rows =
+    grind only (branch k a.token.start b.end kids a.nodes, rows, with_elements)
+
+pub data Direct (v : View) : View → Type 0 where
+    final-row : {pre kids : View} {k start stop : ℕ} → v ≡ add nil k start stop kids →
+        Direct v (add pre k start stop kids)
+    earlier : {pre kids : View} {k start stop : ℕ} → Direct v pre → Direct v (add pre k start stop kids)
+
+pub single : {v kids : View} {k start stop : ℕ} →
+    Direct v (add nil k start stop kids) → v ≡ add nil k start stop kids
+single (final-row h) = h
+single (earlier bad) = elim bad [ ]
+
+pub direct-split : {v : View} (a b : View) → Direct v (join a b) → Direct v a ⊎ Direct v b
+unfolding join
+direct-split _ nil hit = inl hit
+direct-split a (add b _ _ _ _) (final-row h) = inr (final-row h)
+direct-split a (add b _ _ _ _) (earlier hit) =
+    elim (direct-split a b hit) [
+      | inl left ↦ inl left
+      | inr right ↦ inr (earlier right)
+    ]

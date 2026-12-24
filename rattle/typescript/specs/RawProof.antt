@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Comment, NonText
+from Rattle.seedbed_typescript.specs.Tokens use line, Marker
+use Rattle.seedbed_typescript.specs.NameProof as names
+use Rattle.seedbed_typescript.specs.NumberProof as numbers
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
+use Rattle.seedbed_typescript.specs.Comments as comments
+use Rattle.seedbed_typescript.specs.Whitespace as ws
+
+abbrev Initial : ℕ → Type 0
+Initial b = (start_char b ≡ true) ⊎ (b ≡ 92) ⊎ (b ≡ 35) ⊎ (128 ≤ b)
+
+identifier : {s : List ℕ} {i : ℕ} {t u : Token} →
+    Raw s i t → Raw s i u → i < length s → line s i ≡ 0 → Initial (get_or s i 0) →
+    ¬ (get_or s i 0 ≡ 35 × get_or s (i + 1) 0 ≡ 33) → t ≡ u
+identifier {s} {i} {t} {u} a b lt zero first ordinary =
+    let l = a.2 lt in
+    let r = b.2 lt in
+    let x = l.12 first ordinary zero in
+    let y = r.12 first ordinary zero in
+    let white : 128 ≤ get_or s i 0 → (t.kind ≡ 5 ⊎ u.kind ≡ 5) → t ≡ u = λ high any.
+        let same = ws.unique (l.5 high zero) (r.5 high zero) in
+        grind only (any, same, a.0, b.0, l.0, r.0, x.0, y.0) in
+    let cases : (t.kind ≡ 5 ⊎ u.kind ≡ 5) ⊎ (¬ (t.kind ≡ 5) × ¬ (u.kind ≡ 5)) = grind in
+    elim cases [
+      | inl trivia ↦ white (grind only (trivia, x.0, y.0)) trivia
+      | inr name ↦
+        let marker : NonText s i ⊎ ¬ (NonText s i) = grind in
+        elim marker [
+          | inl h ↦ grind only (a.0, b.0, (x.1 name.0).0 h, (y.1 name.1).0 h)
+          | inr n ↦ names.unique ((x.1 name.0).1 n) ((y.1 name.1).1 n)
+        ]
+    ]
+
+different : {s : List ℕ} {i : ℕ} {t u : Token} →
+    Raw s i t → Raw s i u → i < length s → ¬ (t ≡ u) → ⊥
+different {s} {i} {t} {u} a b lt bad =
+    let l = a.2 lt in
+    let r = b.2 lt in
+    let x = get_or s i 0 in
+    let y = get_or s (i + 1) 0 in
+    let zero : line s i ≡ 0 = grind only (a.0, b.0, l.3, r.3, bad) in
+    let narrow : ¬ (space x ≡ true) = λ h.
+        bad (grind only (a.0, b.0, l.4 h, r.4 h, ws.unique (l.4 h).3 (r.4 h).3)) in
+    let comment : (k : ℕ) → Comment s i k t → Comment s i k u → ⊥ = λ k first second.
+        bad (comments.unique {t = t} {u = u} (grind only (a.0, b.0)) l.1 r.1 first second) in
+    let slash : ¬ (x ≡ 47 × ((y ≡ 47) ⊎ (y ≡ 42))) = λ h.
+        elim h.1 [
+          | inl single ↦ comment 2 (l.6 h.0 single) (r.6 h.0 single)
+          | inr block ↦ comment 3 (l.7 h.0 block) (r.7 h.0 block)
+        ] in
+    let hash : ¬ (x ≡ 35 × y ≡ 33) = λ h.
+        let start : i ≡ 0 = grind only (a.0, b.0, bad, l.9 h.0 h.1, r.9 h.0 h.1) in
+        comment 6 (l.8 h.0 h.1 start) (r.8 h.0 h.1 start) in
+    let number : ¬ ((digit x ≡ true) ⊎ (x ≡ 46 × digit y ≡ true)) = λ h.
+        bad (numbers.unique (l.10 h).2 (r.10 h).2) in
+    let quote : ¬ ((x ≡ 39) ⊎ (x ≡ 34) ⊎ (x ≡ 96)) = λ h.
+        bad (quotes.unique (l.11 h).0 (r.11 h).0) in
+    let ident : ¬ (Initial x) = λ h. bad (identifier a b lt zero h hash) in
+    let marker : ¬ (Marker s i) = λ h. bad (comments.marker-unique h a b) in
+    let left = l.14 number quote slash ident zero (grind only (narrow)) marker in
+    let right = r.14 number quote slash ident zero (grind only (narrow)) marker in
+    bad (grind only (a.0, b.0, left, right))
+
+pub unique : {s : List ℕ} {i : ℕ} {t u : Token} → Raw s i t → Raw s i u → t ≡ u
+unique {s} {i} {t} {u} a b =
+    let same : (t ≡ u) ⊎ ¬ (t ≡ u) = grind in
+    elim same [
+      | inl eq ↦ eq
+      | inr bad ↦ absurd (different a b (grind only (a.0, b.0, a.1, b.1, bad)) bad)
+    ]
+
+abbrev pub Exact : List ℕ → ℕ → Token → Type 0
+Exact s i t = Raw s i t × ((u : Token) → Raw s i u → t ≡ u)
+
+pub exact : {s : List ℕ} {i : ℕ} {t : Token} → Raw s i t → Exact s i t
+exact d = (d, λ _ other. unique d other)

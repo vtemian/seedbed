@@ -1,0 +1,26 @@
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use Mapping, MappedKey, MappedValue, Mapped, bad-readonly
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-left, bad-parameter, bad-remap, bad-right, bad-optional
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-value, bad-separator, mapped-members, TypeName, TypeHead
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use TypeDeclaration, missing-type-name, alias-line, bad-type-name
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use bad-type-parameters, alias-equals, alias-value
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use alias-declaration, interface-bases, interface-declaration
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use AccessorKind, Params, Annotated, TypeSignature, signature-generic
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use signature-parameter, signature-arrow, signature-return
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use signature-body, signature-end, SignatureStart, MemberHead
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use MemberName, MemberKey, PropertyKey, TypeMember, bad-start
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use call-signature, construct-signature, index-signature, bad-key
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use accessor-signature, method-signature, bad-annotation
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use bad-initializer, property-signature, EndMembers, MemberPrefix
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use no-members, next-member, Members, rejected-member, stalled-member
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use close-members, TypeBody, missing-open, opened
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use MissingClass, Earlier, ClassStart, Decorated, modifiers-failed
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use absent-class, class-depth, expression-class, FieldEnd, FieldMark
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use fieldContext, afterValue, ClassField, field-type-error
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use field-value-error, field-result
+pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use Prefix, Ordinary, Key, Signature, Field, Exit, Property, spread
+pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use modifier-error, accessor-error, accessor, name-error, method
+pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use shorthand, missing-colon, value
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use Accessor, End, Missing, Method, generic-error, parameter-error
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use return-error, block-error, missing, complete, FunctionStart
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use NameError, FunctionName, Function, missing-keyword, invalid-name
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use function

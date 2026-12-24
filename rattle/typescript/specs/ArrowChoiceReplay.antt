@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ℕ, Option, Bool, Ok, Err, inl, inr, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.ArrowChoice use ResultOfChoice, keep, Choice, Required, miss, failure, attempt
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, same, join
+from Rattle.seedbed_typescript.specs.ArrowReplay use probe
+
+ordinary : (cap : ℕ) (r : Step) (pos : Option ℕ) → Clear (keep cap r pos) → Clear r
+ordinary _ (Ok _) _ _ = tt
+ordinary _ (Err e) pos ok = grind only (ok)
+
+pub choice : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : ResultOfChoice lo} →
+    lo ≤ hi → Clear r → Choice lo allow a b r → Choice hi allow a b r
+choice h _ (miss d) = miss (probe h tt d).0
+choice h clear (failure d) = failure (probe h clear d).0
+choice h _ (attempt d outcome) = attempt (probe h tt d).0 outcome
+
+pub calls : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : ResultOfChoice lo} →
+    (h : lo ≤ hi) → (clear : Clear r) → (d : Choice lo allow a b r) →
+    Carries (Required lo d) (Required hi (choice h clear d))
+unfolding choice
+calls _ _ (miss _) = same tt
+calls _ clear (failure _) = same clear
+calls {lo} _ clear (attempt {h = head} {r = r} _ out) =
+    let ok : Clear r = elim out [
+      | inl h ↦ h.0.4
+      | inr h ↦ ordinary lo r head.3 (rw h.2 at clear)
+    ] in
+    join (same tt) (same ok)

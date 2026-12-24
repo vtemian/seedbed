@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, refl, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Forest use View, nil, add
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, vacant, append
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
+from Rattle.seedbed_typescript.specs.Derivations use node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.FileRules use Completed, Prefix, empty, snoc
+from Rattle.seedbed_typescript.specs.Statements use Statement, Lead
+use Rattle.seedbed_typescript.specs.RunReplay as replay
+
+pub data Series (cap : ℕ) (initial : Parser) : Parser → View → Type 0 where
+    start : Series cap initial initial nil
+    step : {a b : Parser} {v kids : View} {k : ℕ} →
+        Series cap initial a v → Completed cap a b → a.token.start < b.token.start →
+        Statement k → Lead a.token.kind k → Builds a b k kids →
+        Series cap initial b (add v k a.token.start b.end kids)
+
+pub read : {cap : ℕ} {a b : Parser} → Prefix cap a b → (v : View) × Series cap a b v
+read empty = (nil, start)
+read {cap} (snoc {a} {b} pre (k, node d needs) lt) =
+    let earlier = read pre in
+    let ok = d.0.4 refl in
+    let built = action a b (run {cap = cap} {g = statement true (activate a) b (Ok tt)} (node d needs)).0 ok.0.0 ok.1 in
+    (add earlier.0 (last b).kind a.token.start b.end built.0,
+        step earlier.1 (k, node d needs) lt ok.0.1 ok.0.2 built.1)
+
+pub erase : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Prefix cap a b
+erase start = empty
+erase (step pre d lt _ _ _) = snoc (erase pre) d lt
+
+pub write : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → b.nodes ≡ encode v a.nodes
+write {a = a} start = grind only (vacant a.nodes)
+write {a = first} (step {a} {b} {v} {kids} {k} pre _ _ _ _ eq) =
+    rw (append v k a.token.start b.end kids first.nodes, ← write pre) eq
+
+pub lift : {lo hi : ℕ} {a b : Parser} {v : View} → lo ≤ hi → Series lo a b v → Series hi a b v
+lift _ start = start
+lift h (step pre d lt kind lead eq) = step (lift h pre) (d.0, replay.run h d.1 tt) lt kind lead eq

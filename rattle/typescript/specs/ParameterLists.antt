@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ParameterLists (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Expect, Reject, MemberEnd
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
+from Rattle.seedbed_typescript.specs.ParameterRules cap use Start, Stop, Parameter
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, parameter, parameters, annotation
+
+pub data Prefix (bracket conditional : Bool) (a : Parser) : Parser → Type 0 where
+    left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket conditional a b
+    item : {p x b : Parser} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → Prefix bracket conditional a b
+
+abbrev pub Unexpected : Parser → Parser → Diagnostic → Type 0
+Unexpected p b e =
+    let keyword = 83 ≤ p.token.kind × p.token.kind ≤ 166 in
+    ¬ (Stop p.token.kind) × ¬ (Start p.token.kind) ×
+    (keyword → Reject 1390 p b e) × (¬ keyword → Reject 1138 p b e)
+
+pub data ParametersIn (bracket conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    left-error : {b : Parser} {e : Diagnostic} → Expect (cond bracket 23 21) a b (Err e) →
+        ParametersIn bracket conditional a b (Err e)
+    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Unexpected p b e → ParametersIn bracket conditional a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Parameter conditional p b (Err e) → ParametersIn bracket conditional a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Parameter conditional p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → ParametersIn bracket conditional a b (Err e)
+    stop : {p b : Parser} {r : Step} → Prefix bracket conditional a p → Stop p.token.kind →
+        Expect (cond bracket 24 22) p b r → ParametersIn bracket conditional a b r
+    final : {p x b : Parser} {r : Step} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Expect (cond bracket 24 22) x b r → ParametersIn bracket conditional a b r
+
+abbrev pub Parameters : Bool → Parser → Parser → Step → Type 0
+Parameters bracket = ParametersIn bracket true
+
+abbrev pub index-start : Parser → Parser
+index-start a = record a { decorator_await = false }
+
+abbrev pub index-return : Parser → Parser → Parser
+index-return a q = record q { decorator_await = a.decorator_await }
+
+pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    list-error : {b : Parser} {e : Diagnostic} → Parameters true (index-start a) b (Err e) → Index m a b (Err e)
+    type-error : {q b : Parser} {e : Diagnostic} → Parameters true (index-start a) q (Ok tt) →
+        Annotation false (index-return a q) b (Err e) → Index m a b (Err e)
+    signature : {q x b : Parser} {r : Step} → Parameters true (index-start a) q (Ok tt) →
+        Annotation false (index-return a q) x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
+
+abbrev pub ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → Prefix bracket mode a b → Calls
+ParameterPrefixCalls (left _) = empty
+ParameterPrefixCalls {mode} (item {p} {x} pre _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+
+abbrev pub ParametersCalls : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    ParametersIn bracket mode a b r → Calls
+ParametersCalls (left-error _) = empty
+ParametersCalls (unexpected pre _) = ParameterPrefixCalls pre
+ParametersCalls {mode} (rejected {p} {b} {e} pre _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p b (Err e)))
+ParametersCalls {mode} (stalled {p} {x} pre _ _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+ParametersCalls (stop pre _ _) = ParameterPrefixCalls pre
+ParametersCalls {mode} (final {p} {x} pre _ _ _) =
+    both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
+
+abbrev pub IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → Index m a b r → Calls
+IndexSignatureCalls {a} (list-error {b} {e} _) = one (parameters true true (index-start a) b (Err e))
+IndexSignatureCalls {a} (type-error {q} {b} {e} _ _) =
+    both (one (parameters true true (index-start a) q (Ok tt))) (one (annotation true false (index-return a q) b (Err e)))
+IndexSignatureCalls {a} (signature {q} {x} _ _ _) =
+    both (one (parameters true true (index-start a) q (Ok tt))) (one (annotation true false (index-return a q) x (Ok tt)))

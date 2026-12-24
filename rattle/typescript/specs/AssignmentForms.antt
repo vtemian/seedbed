@@ -1,0 +1,9 @@
+from RattleGenerated.Prelude use Bool, true
+from Rattle.seedbed_typescript.types use parser-Mark as Mark
+
+pub data Form : Type 0 where
+    assignment-in : Bool → Form
+    arrow : Mark → Bool → Bool → Form
+
+abbrev pub assignment : Form
+assignment = assignment-in true

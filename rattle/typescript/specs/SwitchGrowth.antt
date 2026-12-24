@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use Bool, ℕ, false, Ok, Err, inl, inr, refl
+mod SwitchGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use skip, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close
+from Rattle.seedbed_typescript.specs.Goals use selection, cases, clause, condition, statement
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
+from Rattle.seedbed_typescript.specs.ConditionRules use Clause, LabelCalls
+from Rattle.seedbed_typescript.specs.StatementRules use case-open, case-advance, clause-start, clause-advance, case-close
+
+label : (cap k : ℕ) (a b : Parser) → (d : Clause cap a b k (Ok tt)) →
+    All (LabelCalls cap {a = a} {b = b} {k = k} {r = Ok tt} d) → Grows a b
+label _ _ a _ (p, token, inl d) next = compose (skip a p token) (group d.2 next)
+label _ _ a b (p, token, inr d) _ = compose (skip a p token) (skip p b d.2.1)
+
+pub list : {cap : ℕ} {g : Mark} {a b : Parser} → GoalStep cap (cases g a b)
+list {a = a} {b} (case-open {x = x} d mark token) next =
+    let test = next (condition d.0 x (Ok tt)) refl in
+    (track x, rw mark refl, compose (skip a d.0 d.1) test, skip x b token.1)
+list {g = g} {a} {b} (case-advance {c = c} {p = p} {k = k} _ _ end _) next =
+    let d = next (clause g c k a p) refl in
+    let child = finish c k p b d.3 d.6 end in
+    (d.0, d.2, d.4, compose d.5 child)
+
+pub branch : {cap : ℕ} {g c : Mark} {k : ℕ} {a b : Parser} → GoalStep cap (clause g c k a b)
+branch {cap} {g} {c} {k} {a} {b} (clause-start {p = p} _ mark h) next =
+    let d = next (cases g a p) (inl refl) in
+    let head = label cap k p b h (λ goal n. next goal (inr n)) in
+    (d.0, track p, d.1, rw mark refl, d.2, d.3, head)
+branch {g = g} {c} {k} {a} {b} (clause-advance {p = p} _ _ _ _ _) next =
+    let d = next (clause g c k a p) (inl refl) in
+    let child = next (statement false p b (Ok tt)) (inr refl) in
+    (d.0, d.1, d.2, d.3, d.4, d.5, compose d.6 child)
+
+pub switch : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (selection m a b r)
+switch {r = Err _} _ _ = tt
+switch {m = m} {a} {b} {r = Ok _} (case-close {g} {p = p} {x} _ _ token end) next = λ xs start pre.
+    let d = next (cases g a p) refl in
+    let body = finish g 270 x (close g 270 x) d.1 (compose d.3 (skip p x token.1)) refl in
+    finish m 256 (close g 270 x) b start (compose (compose pre d.2) body) end

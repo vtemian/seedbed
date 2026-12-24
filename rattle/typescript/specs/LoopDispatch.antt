@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, inl, inr, refl, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last
+from Rattle.seedbed_typescript.specs.Goals use Goal, iteration, statement, expression
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
+from Rattle.seedbed_typescript.specs.Statements use Lead
+from Rattle.seedbed_typescript.specs.StatementRules use labeled, standalone-declare, bare
+from Rattle.seedbed_typescript.specs.Fields use closed, agree, kind
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, Classic, Children, decode
+from Rattle.seedbed_typescript.specs.LoopAction use parse
+use Rattle.seedbed_typescript.specs.EachAction as each
+use Rattle.seedbed_typescript.specs.EachFields as fields
+from Rattle.seedbed_typescript.specs.OutcomeReplay use room
+
+abbrev pub Loop : ℕ → Type 0
+Loop k = 249 ≤ k × k ≤ 251
+
+pub other : (cap : ℕ) (a b : Parser) → Run cap (expression a b (Ok tt)) → ¬ (Loop (last b).kind)
+other _ a b (node (labeled {x = x} _ _ _ _ end) _) k = grind only ((closed a x b 257 end).1, k)
+other _ a b (node (standalone-declare {p = p} _ _ _ end) _) k = grind only ((closed a p b 245 end).1, k)
+other _ a b (node (bare {x = x} _ _ _ _ end) _) k = grind only ((closed a x b 245 end).1, k)
+
+branch : (cap : ℕ) (file : Bool) (a b : Parser) → (d : Branch cap file a b (Ok tt)) →
+    ((g : Goal) → Call cap {file = file} {a = a} {b = b} {r = Ok tt} d g → Run cap g) →
+    Lead a.token.kind (last b).kind → Loop (last b).kind →
+    a.token.kind ≡ 99 × Run cap (iteration (mark a) a b (Ok tt))
+branch _ _ _ _ (inl (inl (inl d))) _ _ _ = absurd (grind only (d.2))
+branch _ _ a b (inl (inl (inr d))) child lead k =
+    let token : a.token.kind ≡ 99 = grind only (lead, k, d.1) in
+    (token, child (iteration (mark a) a b (Ok tt)) (inr (inr (inr (inl (token, refl))))))
+branch _ _ _ _ (inl (inr (inl d))) _ _ k = absurd (grind only ((d.3 refl).1, k))
+branch _ _ _ _ (inl (inr (inr (inl d)))) _ _ k = absurd (grind only ((d.2 refl).1, k))
+branch _ _ a b (inl (inr (inr (inr d)))) _ _ k = absurd (grind only ((closed a d.1.1 b 244 d.1.4).1, k))
+branch cap _ a b (inr _) child _ k = absurd (other cap a b (child (expression a b (Ok tt)) refl) k)
+
+pub dispatch : (cap : ℕ) (file : Bool) (a b : Parser) → Run cap (statement file a b (Ok tt)) →
+    Loop (last b).kind → a.token.kind ≡ 99 × Run cap (iteration (mark a) (enter a) (enter b) (Ok tt))
+dispatch cap file a b (node d needs) k =
+    let free = room {cap = cap} {file = file} {a = a} {b = b} {r = Ok tt} tt d.0 in
+    branch cap file (enter a) (enter b) (d.2 free) (λ g h. needs g (free, h)) (d.0.4 refl).0.2 k
+
+abbrev pub Assignment : Type 1
+Assignment = View → View → View → View → Type 0
+
+abbrev pub Roles : Assignment → View → View → View → View → View → Type 0
+Roles meaning kids a b c d = meaning a b c d × kids ≡ Children a b c d
+
+abbrev pub Resolved : Assignment → View → Type 0
+Resolved meaning kids =
+    (a b c d : View) × Roles meaning kids a b c d ×
+    ((w x y z : View) → Roles meaning kids w x y z → a ≡ w × b ≡ x × c ≡ y × d ≡ z)
+
+abbrev pub Meaning : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
+Meaning s i k start stop kids =
+    (k ≡ 249 → Resolved (Classic s i start stop) kids) ×
+    (each.FormKind k → Resolved (fields.Each s i k start stop) kids)
+
+pub resolve : (cap : ℕ) (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
+    Run cap (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
+    Meaning a.source.now a.end k a.token.start b.end kids
+resolve cap file a b k kids actual cur output =
+    let same = kind a b k kids output in
+    let loop : Loop k → a.token.kind ≡ 99 × Run cap (iteration (mark a) (enter a) (enter b) (Ok tt)) =
+        λ h. dispatch cap file a b actual (grind only (same, h)) in
+    (λ h.
+        let call = loop (grind only (h)) in
+        let value = parse cap (enter a) (enter b) call.1 cur call.0 (grind only (same, h)) in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 249 a.token.start b.end (Children value.0 value.1 value.2 value.3)} output value.4.1 in
+        (value.0, value.1, value.2, value.3, (value.4.0, grind only (eq)),
+            λ _ _ _ _ alt. decode value.4.0 alt.0 (grind only (eq, alt.1))),
+     λ h.
+        let call = loop (grind only (h)) in
+        let value = each.parse cap (enter a) (enter b) call.1 cur call.0 (rw same h) in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil (last b).kind a.token.start b.end (Children value.0 value.1 value.2 value.3)} output value.5 in
+        let found = rw same at value.4 in
+        (value.0, value.1, value.2, value.3, (found, grind only (eq)),
+            λ _ _ _ _ alt. fields.decode found alt.0 (grind only (eq, alt.1))))

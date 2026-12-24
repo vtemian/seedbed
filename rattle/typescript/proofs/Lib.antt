@@ -1,0 +1,744 @@
+from RattleGenerated.Prelude use ThisTarget
+from Prim.Native.Nat use ◌-◌
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Arguments
+pub mod Arrows
+pub mod Atoms
+pub mod Assignments
+pub mod Blocks
+pub mod External
+pub mod Awaits
+pub mod Binary
+pub mod Bindings
+pub mod Control
+pub mod Declarations
+pub mod Jumps
+pub mod Loops
+pub mod Modules
+pub mod Numbers
+pub mod Quoted
+pub mod Jsx
+pub mod Identifier
+pub mod Keywords
+pub mod Sequences
+pub mod Signatures
+pub mod Switch
+pub mod Unary
+
+use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as argument-fields
+from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal
+from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
+use Rattle.seedbed_typescript.specs.ForestCheck as children
+from Rattle.seedbed_typescript.crate.needs use check-check-returns-then-not-spans-clause-recursive-goal,
+    check-check-returns-clause-recursive-goal
+use Rattle.seedbed_typescript.specs.ViewCheck as recursive
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from native.List use ext_get_or, get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
+
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.Whitespace as ws
+use Rattle.seedbed_typescript.specs.RawProof as raw
+use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
+use Rattle.seedbed_typescript.specs.TokenDomain as domain
+use Rattle.seedbed_typescript.specs.TokenSite as token-site
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-kind-returns-clause-decision-goal,
+    parser-impl-Parser-a-leaf-returns-clause-decision-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-kinds-goal
+use Rattle.seedbed_typescript.specs.Rebuild as spans
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-rebuild-goal
+use Rattle.seedbed_typescript.specs.RawDriver as reference
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-computed-goal
+use Rattle.seedbed_typescript.specs.SelectDriver as selection
+use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.DocScan as doc-scan
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-trace-goal, lexer-tokenize-returns-clause-first-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-matches-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-b-eq35-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-marker-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-scan-returns-then-kind-eq0-clause-spelling-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
+    lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
+    lexer-space-returns-clause-trace-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant_in-returns-then-kind-eq42-clause-scan-goal,
+    parser-significant_in-returns-clause-scan-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant-loop-t-init-goal, parser-significant-loop-t-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal,
+    parser-file-returns-in_err-parse_statement-clause-run-goal, parser-file-returns-in_err-progress-clause-run-goal
+from Rattle.seedbed_typescript.specs.File use empty, snoc
+use Rattle.seedbed_typescript.specs.File as program
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+use Rattle.seedbed_typescript.specs.FileProof as agreement
+use Rattle.seedbed_typescript.specs.PassProduction as complete-pass
+from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-pass-goal,
+    parser-file-returns-in_err-parse_statement-clause-pass-goal, parser-file-returns-in_err-progress-clause-pass-goal
+from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-choice-goal,
+    parser-file-returns-in_err-parse_statement-clause-choice-goal, parser-file-returns-in_err-progress-clause-choice-goal
+from Rattle.seedbed_typescript.crate.needs use parser-file-returns-clause-roots-goal
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
+use Rattle.seedbed_typescript.specs.PredictionProof as predictions
+use Rattle.seedbed_typescript.specs.VariableLookahead as binding-test
+use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration-test
+use Rattle.seedbed_typescript.specs.Movement as movement
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-reset-returns-clause-restart-goal,
+    parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected-goal,
+    parser-impl-Parser-a-bump-returns-clause-selected-goal, parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal,
+    parser-impl-Parser-a-bump-returns-clause-unique-goal, parser-impl-Parser-a-nth-returns-clause-prediction-goal
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal,
+    parser-impl-Parser-a-bump-returns-clause-transition-goal
+from Rattle.seedbed_typescript.specs.Tokens use Run, at
+from RattleGenerated.Prelude use
+    List, [], ◌∷◌, length, true, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
+
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
+use Rattle.seedbed_typescript.specs.Arrows as arrow
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal, parser-expression-type_args-returns-clause-rollback-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
+use Rattle.seedbed_typescript.specs.Modules as modules
+from Rattle.seedbed_typescript.crate.needs use parser-types-infer_bound-returns-then-at-clause-frame-goal,
+    parser-types-infer_bound-returns-then-at-clause-derivation-goal, parser-types-infer_bound-returns-then-at-clause-compiler-goal,
+    parser-types-infer_bound-returns-then-at-clause-choice-goal
+use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
+use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-clause-form-goal
+
+from Rattle.seedbed_typescript.crate.needs use
+    parser-expression-parse_binary-loop-op-init-goal,
+    parser-expression-parse_binary-loop-op-preserved-goal,
+    parser-expression-parse_binary-returns-clause-derivation-goal,
+    parser-expression-parse_binary-returns-clause-fields-goal,
+    parser-expression-parse_binary-returns-clause-compiler-goal
+use Rattle.seedbed_typescript.specs.BinaryAgreement 256 as binary-schema
+use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
+use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.TypeStart use missing-result
+use Rattle.seedbed_typescript.specs.Types as types
+from Rattle.seedbed_typescript.crate.needs use
+    parser-expression-type_args-returns-then-code-eq2321-clause-run-goal,
+    parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal,
+    parser-expression-type_args-returns-then-not-matches-clause-run-goal,
+    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal,
+    parser-expression-type_args-returns-then-follows_instantiation-clause-run-goal,
+    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal,
+    parser-expression-type_args-returns-clause-run-goal,
+    parser-expression-type_args-returns-clause-derivation-goal
+
+from Rattle.seedbed_typescript.crate.needs use
+    parser-types-function_type-returns-then-not-at-clause-derivation-goal,
+    parser-types-function_type-returns-then-matches-clause-derivation-goal,
+    parser-types-function_type-returns-then-matches-2-clause-derivation-goal,
+    parser-types-function_type-returns-clause-derivation-goal,
+    parser-types-signature_modifiers-loop-p-init-goal,
+    parser-types-signature_modifiers-loop-p-preserved-goal,
+    parser-types-starts_argument-loop-token-init-goal,
+    parser-types-starts_argument-loop-token-preserved-goal,
+    parser-impl-Parser-a-nth-loop-count-init-goal,
+    parser-impl-Parser-a-nth-loop-count-preserved-goal,
+    parser-expression-contextual_operand-returns-clause-prediction-goal,
+    parser-statement-starts_variables-returns-then-at-clause-compiler-goal,
+    parser-statement-starts_variables-returns-then-not-matches-clause-compiler-goal,
+    parser-statement-starts_variables-returns-clause-compiler-goal,
+    parser-statement-starts_variables-returns-then-at-clause-agreement-goal,
+    parser-statement-starts_variables-returns-then-at-clause-prediction-goal,
+    parser-statement-starts_variables-returns-then-not-matches-clause-agreement-goal,
+    parser-statement-starts_variables-returns-then-not-matches-clause-prediction-goal,
+    parser-statement-starts_variables-returns-clause-agreement-goal,
+    parser-statement-starts_variables-returns-clause-prediction-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-init-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal
+use Rattle.seedbed_typescript.specs.Prediction as predict
+
+pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
+pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+pub ruleset parser-types-parse_tuple_type-default_tactic = (default_tactic, arena, get_or-set_same)
+pub ruleset parser-types-parse_base-default_tactic = (default_tactic, take-length)
+pub ruleset parser-types-type_suffix-default_tactic = (default_tactic, take-length)
+pub ruleset parser-types-function_type-default_tactic = (default_tactic, take-length)
+pub ruleset parser-expression-contextual_operand-default_tactic = (default_tactic, take-length)
+pub ruleset parser-expression-type_args-default_tactic = (default_tactic, arena)
+pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
+
+mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
+  push : t.start ≡ i → ¬ (t.kind ≡ 1) → Run (xs ++ [ t ]) t.end
+  push start valid =
+      (grind with_elements, grind with_elements, λ j lt.
+        let cases : (j < length xs) ⊎ (length xs ≤ j) = grind in
+        elim cases [
+          | inl before ↦
+              let prev = run.2 j before in
+              let kept : at (xs ++ [ t ]) j ≡ at xs j = get_or-append xs [ t ] _ j before in
+              (grind only (kept, prev.0), grind only (kept, prev.1),
+               grind only (kept, prev.2, progress), grind only (kept, prev.3),
+               grind only (before, with_elements), λ more.
+                 let inner : (j + 1 < length xs) ⊎ (length xs ≤ j + 1) = grind in
+                 elim inner [
+                   | inl early ↦ grind only (kept, prev.5 early, get_or-append xs [ t ] (at [] 0) (j + 1) early)
+                   | inr last ↦ grind only (kept, prev.4, start, before, last, with_elements)
+                 ])
+          | inr last ↦ grind with_elements
+        ])
+
+pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
+lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value scan.begin)
+
+pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
+lexer-tokenize-loop-i-preserved known =
+    let step = known.scan-token.ensures.value.1 (grind with_elements) in
+    let run = known.loop-i.invariant.1 in
+    (step.1, rw known.push.ensures.value
+      (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
+      rw known.push.ensures.value
+        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling.0 (grind with_elements)))
+
+pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
+lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)
+
+pub lexer-tokenize-returns-clause-kinds {𝓁} : lexer-tokenize-returns-clause-kinds-goal {𝓁}
+lexer-tokenize-returns-clause-kinds known = domain.tokens (lexer-tokenize-returns-clause-trace known).0
+
+pub lexer-tokenize-returns-clause-rebuild {𝓁} : lexer-tokenize-returns-clause-rebuild-goal {𝓁}
+lexer-tokenize-returns-clause-rebuild known = spans.rebuild (lexer-tokenize-returns-clause-trace known).0
+
+pub lexer-tokenize-returns-clause-first {𝓁} : lexer-tokenize-returns-clause-first-goal {𝓁}
+lexer-tokenize-returns-clause-first known = selection.first (lexer-tokenize-returns-clause-trace known).0
+
+pub lexer-tokenize-returns-clause-computed {𝓁} : lexer-tokenize-returns-clause-computed-goal {𝓁}
+lexer-tokenize-returns-clause-computed known = reference.agrees (lexer-tokenize-returns-clause-trace known)
+
+pub parser-significant-loop-t-init {𝓁} : parser-significant-loop-t-init-goal {𝓁}
+parser-significant-loop-t-init known = (grind, grind, scan.empty)
+
+pub parser-significant-loop-t-preserved {𝓁} : parser-significant-loop-t-preserved-goal {𝓁}
+parser-significant-loop-t-preserved known =
+    (grind, grind with_elements, scan.skip known.loop-t.invariant.2 known.scan-t.ensures.spelling.0
+        (grind) (grind) (grind) (grind))
+
+pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
+parser-significant-returns-then-code-ne0-clause-trace known =
+    look.exact (scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements))
+
+pub parser-significant_in-returns-then-kind-eq42-clause-scan {𝓁} :
+    parser-significant_in-returns-then-kind-eq42-clause-scan-goal {𝓁}
+parser-significant_in-returns-then-kind-eq42-clause-scan known =
+    doc-scan.exact (doc-scan.starred known.significant-first.ensures.trace.0 (grind)
+        known.significant-next.ensures.trace.0)
+
+pub parser-significant_in-returns-clause-scan {𝓁} :
+    parser-significant_in-returns-clause-scan-goal {𝓁}
+parser-significant_in-returns-clause-scan known =
+    doc-scan.exact (doc-scan.plain known.significant-first.ensures.trace.0 (grind))
+
+statement-roots : {initial stop : Parser} → program.Prefix initial stop →
+    (nodes : List Node) → Preserves stop.nodes nodes →
+    program.StatementRoots nodes (length initial.nodes) (length stop.nodes)
+statement-roots empty nodes keep = program.begin keep.0
+statement-roots (snoc {a} {b} pre done _) nodes keep =
+    let result = (links.project done.1).0 in
+    let frame = result.1 in
+    let ok = result.4 (grind) in
+    let earlier : Preserves a.nodes nodes =
+        (grind only (frame.2, keep.0), λ i d lt.
+            grind only (frame.2, frame.4 i d lt, keep.1 i d (grind only (lt, frame.2)))) in
+    let last = keep.1 (length b.nodes - 1)
+        record { kind = 0; start = 0; end = 0; first = 0 } (grind only (ok.1)) in
+    program.next {lo = length a.nodes} (statement-roots pre nodes earlier) ok.1 keep.0
+        (grind only (last, ok.0.0.2)) (grind only (last, ok.0.1))
+
+pub parser-file-returns-clause-roots {𝓁} : parser-file-returns-clause-roots-goal {𝓁}
+parser-file-returns-clause-roots known = λ _.
+    let prefix = known.loop-p.invariant.1 in
+    let h = statement-roots prefix known.args.p.new.nodes
+        (grind with_elements, λ i d lt. grind arena) in
+    (grind with_elements, grind only (h, known, with_elements))
+
+pub parser-file-loop-p-init {𝓁} : parser-file-loop-p-init-goal {𝓁}
+parser-file-loop-p-init known = (grind, empty, grind with_elements)
+
+pub parser-file-loop-p-preserved {𝓁} : parser-file-loop-p-preserved-goal {𝓁}
+parser-file-loop-p-preserved known =
+    (grind, snoc known.loop-p.invariant.1
+        (grind, rw (← known.activate.ensures.applied)
+            (links.select (grind with_elements) (grind) (grind))) (grind), grind with_elements)
+
+pub parser-file-returns-in_err-parse_statement-clause-run {𝓁} :
+    parser-file-returns-in_err-parse_statement-clause-run-goal {𝓁}
+parser-file-returns-in_err-parse_statement-clause-run known =
+    (known.loop-p.p, known.loop-p.invariant.1, (grind, inl (rw (← known.activate.ensures.applied)
+            (links.select (grind with_elements) (grind) (grind)))))
+
+pub parser-file-returns-in_err-progress-clause-run {𝓁} : parser-file-returns-in_err-progress-clause-run-goal {𝓁}
+parser-file-returns-in_err-progress-clause-run known =
+    (known.loop-p.p, known.loop-p.invariant.1, (grind, inr ((grind, rw (← known.activate.ensures.applied)
+            (links.select (grind with_elements) (grind) (grind))), grind, grind)))
+
+pub parser-file-returns-in_err-parse_statement-clause-pass {𝓁} :
+    parser-file-returns-in_err-parse_statement-clause-pass-goal {𝓁}
+parser-file-returns-in_err-parse_statement-clause-pass known =
+    agreement.pass (parser-file-returns-in_err-parse_statement-clause-run known)
+
+pub parser-file-returns-in_err-progress-clause-pass {𝓁} : parser-file-returns-in_err-progress-clause-pass-goal {𝓁}
+parser-file-returns-in_err-progress-clause-pass known =
+    agreement.pass (parser-file-returns-in_err-progress-clause-run known)
+
+pub parser-file-returns-clause-pass {𝓁} : parser-file-returns-clause-pass-goal {𝓁}
+parser-file-returns-clause-pass known =
+    agreement.pass (known.loop-p.p, known.loop-p.invariant.1, grind with_elements)
+
+pub parser-file-returns-in_err-parse_statement-clause-choice {𝓁} :
+    parser-file-returns-in_err-parse_statement-clause-choice-goal {𝓁}
+parser-file-returns-in_err-parse_statement-clause-choice known =
+    complete-pass.actual (parser-file-returns-in_err-parse_statement-clause-pass known)
+
+pub parser-file-returns-in_err-progress-clause-choice {𝓁} :
+    parser-file-returns-in_err-progress-clause-choice-goal {𝓁}
+parser-file-returns-in_err-progress-clause-choice known =
+    complete-pass.actual (parser-file-returns-in_err-progress-clause-pass known)
+
+pub parser-file-returns-clause-choice {𝓁} :
+    parser-file-returns-clause-choice-goal {𝓁}
+parser-file-returns-clause-choice known =
+    complete-pass.actual (parser-file-returns-clause-pass known)
+
+pub parser-impl-Parser-a-kind-returns-clause-decision {𝓁} :
+    parser-impl-Parser-a-kind-returns-clause-decision-goal {𝓁}
+parser-impl-Parser-a-kind-returns-clause-decision known =
+    (token-site.token {a = known.args.self.now}).0 (grind)
+
+pub parser-impl-Parser-a-leaf-returns-clause-decision {𝓁} :
+    parser-impl-Parser-a-leaf-returns-clause-decision-goal {𝓁}
+parser-impl-Parser-a-leaf-returns-clause-decision known =
+    (token-site.node {a = known.args.self.old}).0 (grind)
+
+pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
+    parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}
+parser-impl-Parser-a-reset-returns-clause-restart known =
+    doc-scan.restart (grind)
+
+pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition {𝓁} :
+    parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal {𝓁}
+parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition known =
+    ((grind, octal {t = known.borrow-reset.new.token} (grind) (grind) (grind) (grind) (grind)), grind)
+
+pub parser-impl-Parser-a-bump-returns-clause-transition {𝓁} :
+    parser-impl-Parser-a-bump-returns-clause-transition-goal {𝓁}
+parser-impl-Parser-a-bump-returns-clause-transition known =
+    ((grind, scanned (grind) (grind)), grind)
+
+pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected {𝓁} :
+    parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected-goal {𝓁}
+parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected known =
+    movement.selected {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition known)
+
+pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique {𝓁} :
+    parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal {𝓁}
+parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique known =
+    λ _ other. movement.skip {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition known) other
+
+pub parser-impl-Parser-a-bump-returns-clause-selected {𝓁} :
+    parser-impl-Parser-a-bump-returns-clause-selected-goal {𝓁}
+parser-impl-Parser-a-bump-returns-clause-selected known =
+    movement.selected {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-clause-transition known)
+
+pub parser-impl-Parser-a-bump-returns-clause-unique {𝓁} :
+    parser-impl-Parser-a-bump-returns-clause-unique-goal {𝓁}
+parser-impl-Parser-a-bump-returns-clause-unique known =
+    λ _ other. movement.skip {a = known.args.self.old}
+        (parser-impl-Parser-a-bump-returns-clause-transition known) other
+
+pub parser-impl-Parser-a-nth-returns-clause-prediction {𝓁} :
+    parser-impl-Parser-a-nth-returns-clause-prediction-goal {𝓁}
+parser-impl-Parser-a-nth-returns-clause-prediction known =
+    movement.prediction {p = known.args.self.now} (grind default_tactic)
+
+pub parser-impl-Parser-a-finish-returns-clause-frame {𝓁} : parser-impl-Parser-a-finish-returns-clause-frame-goal {𝓁}
+parser-impl-Parser-a-finish-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-expression-contextual_operand-returns-clause-frame {𝓁} : parser-expression-contextual_operand-returns-clause-frame-goal {𝓁}
+parser-expression-contextual_operand-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-expression-arrow_start-returns-clause-frame {𝓁} : parser-expression-arrow_start-returns-clause-frame-goal {𝓁}
+parser-expression-arrow_start-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-expression-type_args-returns-clause-frame {𝓁} : parser-expression-type_args-returns-clause-frame-goal {𝓁}
+parser-expression-type_args-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-types-function_type-returns-then-matches-2-clause-frame {𝓁} : parser-types-function_type-returns-then-matches-2-clause-frame-goal {𝓁}
+parser-types-function_type-returns-then-matches-2-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-types-infer_bound-returns-then-at-clause-frame {𝓁} : parser-types-infer_bound-returns-then-at-clause-frame-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-types-parse_tuple_type-returns-clause-frame {𝓁} : parser-types-parse_tuple_type-returns-clause-frame-goal {𝓁}
+parser-types-parse_tuple_type-returns-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena, grind, grind, grind)
+
+pub parser-expression-parse_binary-loop-op-init {𝓁} : parser-expression-parse_binary-loop-op-init-goal {𝓁}
+parser-expression-parse_binary-loop-op-init known =
+    (grind, grind, grind arena, grind with_elements, (binary.first (grind arena), grind))
+
+pub parser-expression-parse_binary-loop-op-preserved {𝓁} : parser-expression-parse_binary-loop-op-preserved-goal {𝓁}
+parser-expression-parse_binary-loop-op-preserved known =
+    let prefix = known.loop-op.invariant.4 in
+    let op = known.borrow-rescan_greater.new in
+    (grind, grind, grind arena, grind with_elements,
+      elim known.after-if-op-eq130.branch [
+        | inl cast ↦ (binary.cast prefix.0
+            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind), (prefix.1, grind))
+        | inr pair ↦
+            let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
+            (binary.pair prefix.0 (op, grind arena) right.0 (grind) (grind), (prefix.1, right.1))
+      ])
+
+pub parser-expression-parse_binary-returns-clause-derivation {𝓁} :
+    parser-expression-parse_binary-returns-clause-derivation-goal {𝓁}
+parser-expression-parse_binary-returns-clause-derivation known = λ _.
+    links.finished (binary.done known.loop-op.invariant.4.0
+      (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
+      known.loop-op.invariant.4.1
+
+pub parser-expression-parse_binary-returns-clause-fields {𝓁} :
+    parser-expression-parse_binary-returns-clause-fields-goal {𝓁}
+parser-expression-parse_binary-returns-clause-fields known = λ ok.
+    infix-fields.derive (parser-expression-parse_binary-returns-clause-derivation known ok).1
+
+pub parser-expression-parse_binary-returns-clause-compiler {𝓁} :
+    parser-expression-parse_binary-returns-clause-compiler-goal {𝓁}
+parser-expression-parse_binary-returns-clause-compiler known = λ ok.
+    binary-schema.certified {limit = known.args.min} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_binary-returns-clause-fields known ok)
+
+pub parser-types-parse_base-returns-clause-form {𝓁} : parser-types-parse_base-returns-clause-form-goal {𝓁}
+parser-types-parse_base-returns-clause-form known =
+    λ mark ok. (grind with_elements steps 8000000, grind with_elements steps 8000000)
+
+pub parser-impl-Parser-a-nth-loop-count-init {𝓁} : parser-impl-Parser-a-nth-loop-count-init-goal {𝓁}
+parser-impl-Parser-a-nth-loop-count-init known = (grind, grind, grind, predict.here)
+
+pub parser-impl-Parser-a-nth-loop-count-preserved {𝓁} : parser-impl-Parser-a-nth-loop-count-preserved-goal {𝓁}
+parser-impl-Parser-a-nth-loop-count-preserved known =
+    (grind, grind, grind with_elements,
+       rw known.count.is (predict.next known.loop-count.invariant.3 known.scan_at-next.ensures.trace))
+
+pub parser-expression-contextual_operand-returns-clause-prediction {𝓁} :
+    parser-expression-contextual_operand-returns-clause-prediction-goal {𝓁}
+parser-expression-contextual_operand-returns-clause-prediction known =
+    (known.borrow-bump.new, known.bump.ensures.transition, grind)
+
+pub parser-statement-starts_variables-returns-then-at-clause-prediction {𝓁} :
+    parser-statement-starts_variables-returns-then-at-clause-prediction-goal {𝓁}
+parser-statement-starts_variables-returns-then-at-clause-prediction known =
+    predict.lexical (grind) known.nth-next.ensures.trace (grind)
+
+pub parser-statement-starts_variables-returns-then-not-matches-clause-prediction {𝓁} :
+    parser-statement-starts_variables-returns-then-not-matches-clause-prediction-goal {𝓁}
+parser-statement-starts_variables-returns-then-not-matches-clause-prediction known =
+    predict.ordinary (grind) (grind) (grind) (grind)
+
+pub parser-statement-starts_variables-returns-clause-prediction {𝓁} :
+    parser-statement-starts_variables-returns-clause-prediction-goal {𝓁}
+parser-statement-starts_variables-returns-clause-prediction known =
+    let q = known.borrow-eat.new in
+    let cases : (q.token.kind ≡ 160) ⊎ ¬ (q.token.kind ≡ 160) = grind in
+    elim cases [
+      | inl present ↦ predict.resource {q = q} {p = known.borrow-eat-2.new} (grind) present (grind) (grind)
+      | inr absent ↦ predict.absent {q = q} (grind) absent (grind)
+    ]
+
+pub parser-statement-starts_variables-returns-then-at-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-then-at-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-then-at-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-then-at-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-then-not-matches-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-then-not-matches-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-then-not-matches-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-then-not-matches-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-clause-agreement {𝓁} :
+    parser-statement-starts_variables-returns-clause-agreement-goal {𝓁}
+parser-statement-starts_variables-returns-clause-agreement known =
+    predictions.variable-agrees (parser-statement-starts_variables-returns-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-then-at-clause-compiler {𝓁} :
+    parser-statement-starts_variables-returns-then-at-clause-compiler-goal {𝓁}
+parser-statement-starts_variables-returns-then-at-clause-compiler known =
+    binding-test.result (parser-statement-starts_variables-returns-then-at-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-then-not-matches-clause-compiler {𝓁} :
+    parser-statement-starts_variables-returns-then-not-matches-clause-compiler-goal {𝓁}
+parser-statement-starts_variables-returns-then-not-matches-clause-compiler known =
+    binding-test.result (parser-statement-starts_variables-returns-then-not-matches-clause-prediction known)
+
+pub parser-statement-starts_variables-returns-clause-compiler {𝓁} :
+    parser-statement-starts_variables-returns-clause-compiler-goal {𝓁}
+parser-statement-starts_variables-returns-clause-compiler known =
+    binding-test.result (parser-statement-starts_variables-returns-clause-prediction known)
+
+preserved : (a b : Parser) → Frame a b → length b.nodes ≡ length a.nodes → b.nodes ≡ a.nodes
+preserved a b frame size =
+    let d : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    ext_get_or d b.nodes a.nodes size (λ i lt. frame.4 i d (grind))
+
+pub parser-types-infer_bound-returns-then-at-clause-derivation {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-derivation-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-derivation known =
+    let nodes = preserved known.args.p.old known.args.p.new
+        (parser-types-infer_bound-returns-then-at-clause-frame known) (grind with_elements) in
+    let reject = missing-result known.type_expression.ensures.derivation in
+    let child = links.checked-constraint known.type_expression.ensures.derivation in
+    (modules.ambiguous {p = known.borrow-eat.new} {x = known.borrow-type_expression.new}
+        (grind) (grind) (grind with_elements) (grind) (grind) (grind with_elements),
+     grind only (child, known.in_ok-type_expression.is))
+
+pub parser-types-infer_bound-returns-then-at-clause-compiler {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-compiler-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-compiler known =
+    let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
+    infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-then-at-clause-choice {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-choice-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-choice known =
+    let d = parser-types-infer_bound-returns-then-at-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known = λ _.
+    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame known) (grind with_elements) in
+    grind with_elements
+
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation {𝓁} :
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known =
+    rw (parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known (grind))
+        (links.checked-arrow-probe (arrow.excluded known.prove (grind) (grind) (grind)) tt)
+
+pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
+parser-expression-arrow_start-returns-clause-rollback known = λ _.
+    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-clause-frame known) (grind with_elements) in
+    grind with_elements
+
+pub parser-expression-arrow_start-returns-clause-derivation {𝓁} :
+    parser-expression-arrow_start-returns-clause-derivation-goal {𝓁}
+parser-expression-arrow_start-returns-clause-derivation known =
+    rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
+        (links.checked-arrow-probe (arrow.rollback known.prove-2.0 (grind) (grind)) known.prove-2.1)
+
+pub parser-expression-type_args-returns-clause-rollback {𝓁} : parser-expression-type_args-returns-clause-rollback-goal {𝓁}
+parser-expression-type_args-returns-clause-rollback known = λ _.
+    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-type_args-returns-clause-frame known) (grind with_elements) in
+    grind with_elements
+
+pub parser-types-function_type-returns-then-matches-2-clause-rollback {𝓁} : parser-types-function_type-returns-then-matches-2-clause-rollback-goal {𝓁}
+parser-types-function_type-returns-then-matches-2-clause-rollback known =
+    let nodes = preserved known.args.p.old known.args.p.new (parser-types-function_type-returns-then-matches-2-clause-frame known) (grind with_elements) in
+    grind with_elements
+
+pub parser-types-starts_argument-loop-token-init {𝓁} :
+    parser-types-starts_argument-loop-token-init-goal {𝓁}
+parser-types-starts_argument-loop-token-init known = (predict.start, grind)
+
+pub parser-types-starts_argument-loop-token-preserved {𝓁} :
+    parser-types-starts_argument-loop-token-preserved-goal {𝓁}
+parser-types-starts_argument-loop-token-preserved known =
+    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.scan_at-token.ensures.trace, grind)
+
+pub parser-expression-type_args-returns-then-code-eq2321-clause-run {𝓁} :
+    parser-expression-type_args-returns-then-code-eq2321-clause-run-goal {𝓁}
+parser-expression-type_args-returns-then-code-eq2321-clause-run known =
+    links.checked-probe (types.exhausted (grind) known.split_less.ensures.transition (grind) (grind)) (grind)
+
+pub parser-expression-type_args-returns-then-code-eq2321-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-then-code-eq2321-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-code-eq2321-clause-run known)
+
+pub parser-expression-type_args-returns-then-not-matches-clause-run {𝓁} :
+    parser-expression-type_args-returns-then-not-matches-clause-run-goal {𝓁}
+parser-expression-type_args-returns-then-not-matches-clause-run known =
+    links.checked-probe (types.absent (grind) known.end-p) tt
+
+pub parser-expression-type_args-returns-then-not-matches-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-then-not-matches-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-not-matches-clause-run known)
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-run {𝓁} :
+    parser-expression-type_args-returns-then-follows_instantiation-clause-run-goal {𝓁}
+parser-expression-type_args-returns-then-follows_instantiation-clause-run known =
+    links.checked-probe (types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
+        (grind) (grind) (grind)) (grind)
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-then-follows_instantiation-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-fields {𝓁} :
+    parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal {𝓁}
+parser-expression-type_args-returns-then-follows_instantiation-clause-fields known = λ _.
+    argument-fields.applied (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
+
+pub parser-expression-type_args-returns-clause-run {𝓁} :
+    parser-expression-type_args-returns-clause-run-goal {𝓁}
+parser-expression-type_args-returns-clause-run known =
+    links.checked-probe (types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
+        (grind) (grind) (λ _. parser-expression-type_args-returns-clause-rollback known (grind))) (grind)
+
+pub parser-expression-type_args-returns-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-clause-derivation known =
+    links.project (parser-expression-type_args-returns-clause-run known)
+
+pub parser-types-signature_modifiers-loop-p-init {𝓁} :
+    parser-types-signature_modifiers-loop-p-init-goal {𝓁}
+parser-types-signature_modifiers-loop-p-init known = (grind, grind, grind, predict.first)
+
+pub parser-types-signature_modifiers-loop-p-preserved {𝓁} :
+    parser-types-signature_modifiers-loop-p-preserved-goal {𝓁}
+parser-types-signature_modifiers-loop-p-preserved known =
+    (grind, grind, grind,
+      predict.more known.loop-p.invariant.3 (grind) (grind) (grind) (grind))
+
+pub parser-types-function_type-returns-then-not-at-clause-derivation {𝓁} :
+    parser-types-function_type-returns-then-not-at-clause-derivation-goal {𝓁}
+parser-types-function_type-returns-then-not-at-clause-derivation known =
+    ((predict.angle (grind) (grind), tt), tt)
+
+pub parser-types-function_type-returns-then-matches-clause-derivation {𝓁} :
+    parser-types-function_type-returns-then-matches-clause-derivation-goal {𝓁}
+parser-types-function_type-returns-then-matches-clause-derivation known =
+    ((predict.direct {q = known.borrow-bump.new} (grind) (grind), tt), tt)
+
+pub parser-types-function_type-returns-then-matches-2-clause-derivation {𝓁} :
+    parser-types-function_type-returns-then-matches-2-clause-derivation-goal {𝓁}
+parser-types-function_type-returns-then-matches-2-clause-derivation known =
+    links.checked-function-probe {p = known.borrow-signature_modifiers.new} {x = known.borrow-parse_binding.new}
+        {r = known.parse_binding.result} {result = known.after-match-parse_binding.binding}
+        (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
+        (grind) (known.parse_binding.ensures.pattern (grind)) known.parse_binding.ensures.derivation (grind) (grind)
+
+pub parser-types-function_type-returns-clause-derivation {𝓁} :
+    parser-types-function_type-returns-clause-derivation-goal {𝓁}
+parser-types-function_type-returns-clause-derivation known =
+    ((predict.named {p = known.borrow-signature_modifiers.new}
+        (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
+        (grind) (grind), tt), tt)
+
+pub parser-append_nodes-loop-i-preserved {𝓁} : parser-append_nodes-loop-i-preserved-goal {𝓁}
+parser-append_nodes-loop-i-preserved known =
+    (grind, (grind, grind with_elements,
+     (grind with_elements, λ j d lt. grind arena),
+     λ j d lt. grind arena))
+
+pub parser-statement-starts_declaration-loop-action-init {𝓁} : parser-statement-starts_declaration-loop-action-init-goal {𝓁}
+parser-statement-starts_declaration-loop-action-init known =
+    rw known.new.ensures.value predict.decl-start
+
+pub parser-statement-starts_declaration-loop-action-preserved {𝓁} : parser-statement-starts_declaration-loop-action-preserved-goal {𝓁}
+parser-statement-starts_declaration-loop-action-preserved known =
+    predict.decl-next known.loop-action.invariant (grind) (grind)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction {𝓁} : parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known =
+    predict.decl-end known.loop-action.invariant known.declaration_step-action.ensures.prediction (grind) (grind)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement {𝓁} :
+    parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement known =
+    predictions.declaration-agrees (parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler {𝓁} :
+    parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler known =
+    declaration-test.result (parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known)
+
+pub lexer-space-loop-i-init {𝓁} : lexer-space-loop-i-init-goal {𝓁}
+lexer-space-loop-i-init known =
+    (grind with_elements, grind with_elements, grind with_elements, grind with_elements, scan.narrow (grind))
+
+pub lexer-space-loop-i-preserved {𝓁} : lexer-space-loop-i-preserved-goal {𝓁}
+lexer-space-loop-i-preserved known =
+    (grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+     scan.wide {c = known.decode-c.result.0} {w = known.decode-c.result.1}
+         known.loop-i.invariant.4 (grind with_elements) (grind) (grind) (grind) (grind))
+
+pub lexer-space-returns-then-i-start-clause-trace {𝓁} : lexer-space-returns-then-i-start-clause-trace-goal {𝓁}
+lexer-space-returns-then-i-start-clause-trace known =
+    ws.exact (rw known.if-i-start.is (scan.next-line (grind with_elements) (grind)))
+
+pub lexer-space-returns-then-not-wide_space-clause-trace {𝓁} : lexer-space-returns-then-not-wide_space-clause-trace-goal {𝓁}
+lexer-space-returns-then-not-wide_space-clause-trace known =
+    ws.exact (scan.unicode-end {c = known.decode-c.result.0} {w = known.decode-c.result.1}
+        known.loop-i.invariant.4 (grind with_elements) (grind with_elements) (grind) (grind))
+
+pub lexer-space-returns-clause-trace {𝓁} : lexer-space-returns-clause-trace-goal {𝓁}
+lexer-space-returns-clause-trace known =
+    ws.exact (scan.ascii-end known.loop-i.invariant.4 (grind with_elements))
+
+pub lexer-scan-returns-then-kind-eq0-clause-spelling {𝓁} :
+    lexer-scan-returns-then-kind-eq0-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-kind-eq0-clause-spelling known =
+    raw.exact (grind, grind, λ lt.
+        (grind, grind, grind, grind default_tactic, grind default_tactic, grind default_tactic,
+         grind default_tactic, grind default_tactic, grind default_tactic, grind default_tactic,
+         λ number. absurd (grind default_tactic), grind default_tactic, grind default_tactic,
+         grind default_tactic, grind default_tactic))
+
+pub lexer-scan-returns-then-matches-clause-spelling {𝓁} : lexer-scan-returns-then-matches-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-matches-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-then-b-eq35-clause-spelling {𝓁} : lexer-scan-returns-then-b-eq35-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-b-eq35-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-then-marker-clause-spelling {𝓁} : lexer-scan-returns-then-marker-clause-spelling-goal {𝓁}
+lexer-scan-returns-then-marker-clause-spelling known = raw.exact (grind default_tactic)
+
+pub lexer-scan-returns-clause-spelling {𝓁} : lexer-scan-returns-clause-spelling-goal {𝓁}
+lexer-scan-returns-clause-spelling known = raw.exact (grind default_tactic)
+
+pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
+check-children-loop-pos-preserved known =
+    children.step {xs = known.args.nodes.now} {lo = known.args.lo} {hi = known.args.hi}
+        {pos = known.loop-pos.pos} {i = known.loop-pos.pos - 1} {n = known.element-nodes.value}
+        known.loop-pos.invariant known.loop-pos-test.is (grind) known.requires.1
+        known.element-nodes.is known.if-first-lo.is known.requires.2
+
+pub check-children-returns {𝓁} : check-children-returns-goal {𝓁}
+check-children-returns known =
+    (λ _. children.end known.loop-pos.invariant known.loop-pos-test.is, λ _. grind)
+
+pub check-check-returns-then-not-spans-clause-recursive {𝓁} :
+    check-check-returns-then-not-spans-clause-recursive-goal {𝓁}
+check-check-returns-then-not-spans-clause-recursive known = recursive.test (grind default_tactic)
+
+pub check-check-returns-clause-recursive {𝓁} : check-check-returns-clause-recursive-goal {𝓁}
+check-check-returns-clause-recursive known = recursive.test (grind default_tactic)

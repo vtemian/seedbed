@@ -1,0 +1,136 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod AssignmentTailDriver (cap : ℕ) (allow : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, issue, mark, close, Emit
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use
+    Finish, Ordinary, Head, Operator, Invalid, Target, infix-error, plain, invalid, assign, true-error,
+    missing-colon, conditional
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, operand-in, precedence
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use Required
+from Rattle.seedbed_typescript.specs.ArrowChoiceProof cap use Plan
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use InfixAnswer
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use OperandAt, BelowAt
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub failure : (a b : Parser) (e : Diagnostic) → a.depth < cap →
+    Done cap (enter a) b (Err e) → Run (operand-in allow a b (Err e)) → OperandAt allow a
+failure a b e lt done d = (b, Err e, d, (frame.nested cap a b (Err e) lt done).0, λ ok. absurd (grind only (ok)))
+
+pub finish : (a : Parser) (k : ℕ) (x : Parser) (r : Step) → a.depth < cap → Expression k →
+    Done cap (enter a) x r → ((b : Parser) → Finish a k x b r → Run (operand-in allow a b r)) → OperandAt allow a
+finish a k x (Err e) lt kind pre build = failure a x e lt pre (build x refl)
+finish a k x (Ok _) lt kind pre build =
+    let y = close (mark a) k x in
+    let row = frame.append cap (mark a) k x in
+    let full = frame.wrap cap k (enter a) x (mark a) pre in
+    let out = frame.nested cap a y (Ok tt) lt full in
+    let b = record y { depth = a.depth } in
+    (b, Ok tt, build b out.1, out.0, λ _.
+        (grind only (pre.0.2, row.2), row.1.0, rw row.1.1 kind))
+
+leaf : (p : Parser) (k : ℕ) → Ready cap 5 p → 1 < p.token.kind →
+    (q : Parser) × Emit k p q × Done cap p q (Ok tt) × Ready cap 6 q
+leaf p k cur kind =
+    let q = emit k p in
+    let done = (frame.emit cap k p q.0 cur.0 q.1).0 in
+    let strict : p.end < q.0.end = grind only (q.1.1, cur.0.0.0, cur.0.0.4 kind) in
+    (q.0, q.1, done, progressed p q.0 cur (done.3 refl).1 strict
+        (grind only ((done.3 refl).0)) done.1 (grind only (kind)))
+
+abbrev Declined : Parser → Type 0
+Declined a = Plan allow false (enter a) (enter a) (Ok false)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (head : Head allow a p) × ((g : Goal) → Need (Required head.0.1) g → Run g) ×
+    Run (precedence 1 (enter a) p) × Done cap (enter a) p (Ok tt) × Ready cap 5 p
+
+question : (a p q : Parser) → Open a p → p.token.kind ≡ 58 × Emit 58 p q → Done cap (enter a) q (Ok tt) → Ready cap 6 q →
+    BelowAt allow (cost cap 0 a) → OperandAt false (record q { no_in = false }) → OperandAt allow a
+question a p q pre test mid ready below (b, Err e, bad, done, _) =
+    failure a b e pre.0.0.0.0 (frame.compose (enter a) q b mid done)
+        (node (true-error (pre.0, test.0, test.1) (project bad)) (λ _ h. elim h [
+          | inl l ↦ pre.1 _ l
+          | inr (inl l) ↦ rw l pre.2
+          | inr (inr r) ↦ rw r bad
+        ]))
+question a p q pre test mid ready below (x, Ok _, child, done, _) =
+    let lt = pre.0.0.0.0 in
+    let stop = record x { no_in = q.no_in } in
+    let now : Ready cap 5 stop = frame.after q x ready done (grind only (lt)) in
+    let first = frame.compose (enter a) q x mid done in
+    let cases : (x.token.kind ≡ 59) ⊎ ¬ (x.token.kind ≡ 59) = grind only (lt) in
+    elim cases [
+      | inr miss ↦
+          let bad = token.fail cap 1005 stop now.0 (grind only (miss)) in
+          failure a stop (issue stop.token 1005) lt (frame.compose (enter a) stop stop first bad)
+              (node (missing-colon (pre.0, test.0, test.1) (project child) miss (refl, refl)) (λ _ h. elim h [
+                | inl l ↦ pre.1 _ l
+                | inr (inl l) ↦ rw l pre.2
+                | inr (inr r) ↦ rw r child
+              ]))
+      | inl colon ↦
+          let y = leaf stop 59 now (grind only (colon)) in
+          let second = frame.compose (enter a) stop y.0 first y.2 in
+          let d = below y.0 y.3 (grind only (lt, (second.3 refl).0)) in
+          finish a 228 d.0 d.1 lt (inr (inr (inl refl))) (frame.compose (enter a) y.0 d.0 second d.3)
+              (λ _ end. node (conditional (pre.0, test.0, test.1) (project child) colon y.1 (project d.2) end) (λ _ h. elim h [
+                | inl l ↦ pre.1 _ l
+                | inr (inl l) ↦ rw l pre.2
+                | inr (inr (inl l)) ↦ rw l child
+                | inr (inr (inr r)) ↦ rw r d.2
+              ]))
+    ]
+
+assignment : (a p : Parser) → Open a p → Operator p → BelowAt allow (cost cap 0 a) → OperandAt allow a
+assignment a p pre op below =
+    let lt = pre.0.0.0.0 in
+    let cases : Invalid p ⊎ Target p = grind only (lt) in
+    elim cases [
+      | inl bad ↦
+          let d = token.fail cap 1005 p pre.4.0 (grind only (op)) in
+          failure a p (issue p.token 1005) lt (frame.compose (enter a) p p pre.3 d)
+              (node (invalid pre.0 op bad (refl, refl))
+                  (λ _ h. elim h [ | inl l ↦ pre.1 _ l | inr r ↦ rw r pre.2 ]))
+      | inr target ↦
+          let q = leaf p p.token.kind pre.4 (grind only (op)) in
+          let mid = frame.compose (enter a) p q.0 pre.3 q.2 in
+          let d = below q.0 q.3 (grind only (lt, (mid.3 refl).0)) in
+          finish a 227 d.0 d.1 lt (inl (inr (inl refl))) (frame.compose (enter a) q.0 d.0 mid d.3)
+              (λ _ end. node (assign pre.0 op target q.1 (project d.2) end) (λ _ h. elim h [
+                | inl l ↦ pre.1 _ l
+                | inr (inl l) ↦ rw l pre.2
+                | inr (inr r) ↦ rw r d.2
+              ]))
+    ]
+
+pub total : (a : Parser) → Ordinary a → Declined a → Ready cap 5 (enter a) → ((mode : Bool) → BelowAt mode (cost cap 0 a)) →
+    InfixAnswer 1 (enter a) → OperandAt allow a
+total a start probe cur below (b, Err e, bad, done, _) =
+    failure a b e start.0 done (node (infix-error (start, probe.0) (project bad))
+        (λ _ h. elim h [ | inl l ↦ probe.1 _ l | inr r ↦ rw r bad ]))
+total a start probe cur below (p, Ok _, child, done, root) =
+    let ready : Ready cap 5 p = frame.after (enter a) p cur done (grind only (cur.1)) in
+    let pre : Open a p = (((start, probe.0), project child), probe.1, child, done, ready) in
+    let cases : (p.token.kind ≡ 58) ⊎ Operator p ⊎ (¬ (p.token.kind ≡ 58) × ¬ (Operator p)) =
+        grind only (cur.1) in
+    elim cases [
+      | inl ternary ↦
+          let q = leaf p 58 ready (grind only (ternary)) in
+          let mid = frame.compose (enter a) p q.0 done q.2 in
+          let first = below false (record q.0 { no_in = false }) q.3 (grind only (start.0, (mid.3 refl).0)) in
+          question a p q.0 pre (ternary, q.1) mid q.3 (below allow) first
+      | inr (inl op) ↦ assignment a p pre op (below allow)
+      | inr (inr stop) ↦
+          let out = frame.nested cap a p (Ok tt) start.0 done in
+          let b = record p { depth = a.depth } in
+          (b, Ok tt, node (plain pre.0 stop.0 stop.1 out.1)
+              (λ _ h. elim h [ | inl l ↦ probe.1 _ l | inr r ↦ rw r child ]), out.0,
+              λ _. ((root refl).0, (root refl).1, inl (root refl).2))
+    ]

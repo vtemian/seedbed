@@ -1,0 +1,1366 @@
+use super::*;
+
+ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
+ghost { use Rattle.seedbed_typescript.specs.ObjectAgreement as checked_properties };
+ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_schema };
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
+ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
+ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
+ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
+ghost { use Rattle.seedbed_typescript.specs.ElementAgreement as element_schema };
+ghost { use Rattle.seedbed_typescript.specs.ObjectFields as object_fields };
+ghost { use Rattle.seedbed_typescript.specs.GroupedFields as grouped_fields };
+ghost { use Rattle.seedbed_typescript.specs.PrimaryAgreement as primary_schema };
+ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signature_schema };
+ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
+ghost { use Rattle.seedbed_typescript.specs.ChainAgreement as chain_schema };
+ghost { use Rattle.seedbed_typescript.specs.ChainFields as chain_fields };
+ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
+ghost { use Rattle.seedbed_typescript.specs.ArrowReturn as returned };
+ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
+ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
+ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
+ghost { use Rattle.seedbed_typescript.specs.YieldAgreement as yields };
+ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
+ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
+ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };
+ghost { use Rattle.seedbed_typescript.specs.UnaryAgreement as unary_schema };
+ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
+ghost { use Rattle.seedbed_typescript.specs.BinaryFields as infix_fields };
+ghost { use Rattle.seedbed_typescript.specs.BinaryAgreement as binary_schema };
+ghost { use Rattle.seedbed_typescript.specs.OperandAgreement as operand_schema };
+ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
+
+#[total]
+pub(super) fn parse_sequence(p: &mut Parser) -> Step
+    ensures derivation { expr.Sequence true p.old p.new result }
+    ensures agreement { sequence.Agreement p.old p.new result }
+    ensures run { links.Run (links.seq true p.old p.new result) }
+    ensures fields { result ≡ Ok tt → sequence_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → operand_schema.Meaning 256 p.old p.new }
+    ensures live { result ≡ Ok tt → ¬ (p.old.token.kind ≡ 1) }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new × ¬ (p.new.token.kind ≡ 28) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    parse_expr(p, true)?;
+    while p.at(COMMA) {
+        let before = p.token.start;
+        p.leaf();
+        parse_expr(p, true)?;
+        p.finish(m, BINARY_EXPRESSION);
+        p.progress(before)?;
+    }
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
+    ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
+    ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
+    ensures fields { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → operand_schema.Meaning 256 p.old p.new }
+    ensures live { result ≡ Ok tt → ¬ (p.old.token.kind ≡ 1) }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    let m = p.mark();
+    if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
+        p.bump();
+        prove! { assign.Yield args.p.old p.old };
+        let start = item_start(p, CLOSE_PAREN);
+        prove! { yields.Decision p.old start };
+        if !p.line && !p.at(DOT_DOT_DOT) && start {
+            p.take(ASTERISK);
+            parse_expr(p, true)?;
+        }
+        p.finish(m, YIELD_EXPRESSION);
+    } else if !try_arrow(p, allow_return_type)? {
+        parse_binary(p, 1)?;
+        prove! { links.BinaryHead args.allow_return_type args.p.old p.old };
+        if p.take(QUESTION) {
+            let outer = p.no_in;
+            p.no_in = false;
+            parse_expr(p, false)?;
+            p.no_in = outer;
+            if !p.take(COLON) {
+                return Err(p.fail(1005));
+            }
+            parse_expr(p, allow_return_type)?;
+            p.finish(m, CONDITIONAL_EXPRESSION);
+        } else if matches!(p.kind(), EQUALS..=CARET_EQUALS) {
+            if let Some(lhs) = p.nodes.last() {
+                if matches!(
+                    lhs.kind,
+                    BINARY_EXPRESSION | TYPE_ASSERTION_EXPRESSION | DELETE_EXPRESSION
+                        ..=POSTFIX_UNARY_EXPRESSION | AS_EXPRESSION | SATISFIES_EXPRESSION
+                ) {
+                    return Err(p.fail(1005));
+                }
+            }
+            p.leaf();
+            parse_expr(p, allow_return_type)?;
+            p.finish(m, BINARY_EXPRESSION);
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+#[total]
+fn contextual_operand(p: &mut Parser) -> bool
+    ensures prediction { predict.Operand p.old result }
+    ensures state { p.new ≡ p.old }
+    ensures form { grammar.mark p.new ≡ grammar.mark p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let retry = p.at(AWAIT_KW) && p.reparsing && p.schedule.is_empty();
+    let point = p.save();
+    p.bump();
+    let ok = (!p.line
+        && (is_name(p.kind())
+            || matches!(p.kind(), PRIVATE_IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL)))
+        || (retry && matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | LESS_THAN | SLASH
+            | PLUS_PLUS | MINUS_MINUS | EXCLAMATION | TILDE | SLASH_EQUALS));
+    p.restore(point);
+    ok
+}
+
+#[total]
+fn definite_arrow(p: &Parser) -> bool
+    ensures prediction { arrow.Definite p.now result }
+{
+    if p.tsx && p.at(LESS_THAN) {
+        let head = p.nth(1);
+        if head != CONST_KW && !context_name(p, head) {
+            return false;
+        }
+        let index = if head == CONST_KW { 3 } else { 2 };
+        let separator = p.nth(index);
+        if separator == EXTENDS_KW {
+            return !matches!(p.nth(index + 1), EQUALS | GREATER_THAN | SLASH);
+        }
+        return matches!(separator, COMMA | EQUALS);
+    }
+    if !p.at(OPEN_PAREN) {
+        return false;
+    }
+    let head = p.nth(1);
+    if head == DOT_DOT_DOT {
+        return true;
+    }
+    let tail = p.nth(2);
+    if head == CLOSE_PAREN {
+        return matches!(tail, EQUALS_GREATER_THAN | COLON | OPEN_BRACE);
+    }
+    if modifier_kind(head) && head != ASYNC_KW && context_name(p, tail) {
+        return tail != AS_KW;
+    }
+    if head != THIS_KW && !context_name(p, head) {
+        return false;
+    }
+    if tail == QUESTION {
+        return matches!(p.nth(3), COLON | COMMA | EQUALS | CLOSE_PAREN);
+    }
+    tail == COLON
+}
+
+#[total]
+fn exclude_arrow(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ arrow.Excluded p.now }
+{
+    if !p.at(OPEN_PAREN) {
+        return p.tsx && p.at(LESS_THAN);
+    }
+    let head = p.nth(1);
+    let tail = p.nth(2);
+    !matches!(head, OPEN_BRACE | OPEN_BRACKET)
+        && (!(head == THIS_KW || context_name(p, head))
+            || !matches!(tail, COMMA | EQUALS | CLOSE_PAREN))
+}
+
+#[total]
+fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic>
+    ensures derivation { links.ArrowDecision allow_return_type p.old p.new result }
+    ensures rollback { result ≡ Ok false → p.new ≡ p.old }
+    ensures form {
+        result ≡ Ok true → forms.Root (grammar.mark p.old) 220 p.new × length p.old.nodes < length p.new.nodes
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
+{
+    let point = p.save();
+    let m = p.mark();
+    if let Some(head) = arrow_start(p)? {
+        let result = parse_arrow(p, m, head.0, allow_return_type || head.1);
+        if let Err(error) = result {
+            if error.code == 2321 {
+                return Err(error);
+            }
+        }
+        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
+            p.restore(point);
+            return Ok(false);
+        }
+        if let Some(offset) = head.3 {
+            return Err(Diagnostic { code: 1005, offset });
+        }
+        result?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[total]
+fn arrow_annotation(p: &Parser, count: usize) -> bool
+    ensures prediction { result ≡ arrow.annotated count p.now }
+{
+    if count >= p.nodes.len() {
+        return false;
+    }
+    if let Some(node) = p.nodes.last() {
+        return !matches!(node.kind, ASYNC_KW | TYPE_PARAMETER | PARAMETER);
+    }
+    false
+}
+
+#[total]
+fn doc_return(nodes: &[Node], lo: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ returned.Doc nodes.now lo }
+{
+    let mut pos = nodes.len();
+    while pos > lo {
+        let n = nodes[pos - 1];
+        prove! { returned.Wrapped nodes.now lo pos ↔ returned.Step nodes.now lo pos n };
+        if n.kind != PARENTHESIZED_TYPE {
+            return n.kind == JSDOC_FUNCTION_TYPE;
+        }
+        pos -= 1;
+    }
+    false
+}
+
+#[total]
+fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool, Option<usize>)>, Diagnostic>
+    ensures derivation { links.ArrowProbe p.old p.new result }
+    ensures fields { arrow_fields.Meaning 256 p.old p.new result }
+    ensures rollback { result ≡ Ok None → p.new ≡ p.old }
+    ensures form { result ≡ Ok None → grammar.mark p.new ≡ grammar.mark p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
+{
+    if !matches!(p.kind(), OPEN_PAREN | LESS_THAN | ASYNC_KW)
+        && (!is_name(p.kind()) || p.nth(1) != EQUALS_GREATER_THAN)
+    {
+        return Ok(None);
+    }
+    let point = p.save();
+    let asynchronous = p.at(ASYNC_KW) && p.nth(1) != EQUALS_GREATER_THAN;
+    if asynchronous {
+        p.leaf();
+        if p.line {
+            p.restore(point);
+            return Ok(None);
+        }
+    }
+    prove! { arrow.Prefix args.p.old p.old asynchronous };
+    let definite = definite_arrow(p);
+    if !definite && exclude_arrow(p) {
+        p.restore(point);
+        return Ok(None);
+    }
+    let ok = if definite {
+        arrow_signature(p, asynchronous)?;
+        true
+    } else if p.at(LESS_THAN) || p.at(OPEN_PAREN) {
+        if let Err(error) = arrow_signature(p, asynchronous) {
+            if error.code == 2321 {
+                return Err(error);
+            }
+            false
+        } else {
+            true
+        }
+    } else if context_name(p, p.kind())
+        && (if asynchronous { peek_same_line(p) } else { p.nth(1) }) == EQUALS_GREATER_THAN
+    {
+        let parameter = p.mark();
+        p.emit(IDENTIFIER);
+        p.finish(parameter, PARAMETER);
+        true
+    } else {
+        false
+    };
+    prove! { links.ArrowAttempt args.p.old p.old asynchronous definite ok };
+    let annotated = arrow_annotation(p, point.count);
+    if ok && p.take(EQUALS_GREATER_THAN) {
+        return Ok(Some((asynchronous, definite, annotated, None)));
+    }
+    if ok && (definite || (p.at(OPEN_BRACE) && !doc_return(&p.nodes, point.count))) {
+        if !definite && annotated {
+            return Ok(Some((asynchronous, false, true, Some(p.token.start))));
+        }
+        return Err(p.fail(1005));
+    }
+    p.restore(point);
+    Ok(None)
+}
+
+#[total]
+fn arrow_signature(p: &mut Parser, asynchronous: bool) -> Step
+    ensures derivation { links.ArrowSignature asynchronous p.old p.new result }
+    ensures fields { result ≡ Ok tt → signature.Meaning 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = (p.in_async, p.generator, p.decorator_await);
+    parse_type_parameters(p, true)?;
+    p.in_async = asynchronous;
+    p.generator = false;
+    p.decorator_await = outer.0;
+    parse_parameters(p, false, true)?;
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    p.decorator_await = outer.2;
+    parse_return_annotation(p)
+}
+
+#[total]
+fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: bool) -> Step
+    ensures derivation { assign.Derive (assign.arrow m asynchronous allow_return_type) p.old p.new result }
+    ensures run { links.Run (links.arrow m asynchronous allow_return_type p.old p.new result) }
+    ensures form { result ≡ Ok tt → forms.Root m 220 p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = (p.in_async, p.generator, p.no_in);
+    p.in_async = asynchronous;
+    p.generator = false;
+    if matches!(p.kind(), CONST_KW | VAR_KW | RETURN_KW | IF_KW) {
+        return Err(p.fail(1005));
+    }
+    if p.at(OPEN_BRACE) {
+        p.no_in = false;
+        parse_block(p)?;
+    } else {
+        parse_expr(p, allow_return_type)?;
+    }
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    p.no_in = outer.2;
+    p.finish(m, ARROW_FUNCTION);
+    Ok(())
+}
+
+#[total]
+fn rescan_greater(p: &mut Parser)
+    ensures scan { binary.Scan p.old p.new }
+    ensures form { p.new.nodes ≡ p.old.nodes × p.new.end ≡ p.old.end }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures {
+        let start = p.old.token.start in
+        (¬ (p.old.token.kind ≡ 32) → p.new ≡ p.old) ×
+        (p.old.token.kind ≡ 32 → p.new.token.start ≡ start ×
+          (p.new.token.kind, p.new.token.end) ≡ greater_spec.longest p.old.source.now start)
+    }
+{
+    if !p.at(GREATER_THAN) {
+        return;
+    }
+    let (kind, end) = greater::greater(p.source, p.token.start);
+    p.token.kind = kind;
+    p.token.end = end;
+}
+
+#[total]
+fn parse_binary(p: &mut Parser, min: usize) -> Step
+    ensures derivation { result ≡ Ok tt → links.Binary min p.old p.new }
+    ensures fields { result ≡ Ok tt → infix_fields.Meaning 256 min p.old p.new }
+    ensures compiler { result ≡ Ok tt → binary_schema.Meaning 256 p.old p.new }
+    ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ links.Failure min p.old p.new e ] }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    let m = p.mark();
+    let jsx = p.tsx && p.at(LESS_THAN);
+    parse_unary(p, true)?;
+    if jsx && p.at(LESS_THAN) && !closing_slash(p) {
+        return Err(Diagnostic { code: 2657, offset: m.start });
+    }
+    loop {
+        let before = p.token.start;
+        rescan_greater(p);
+        let op = p.kind();
+        let rank = precedence(op);
+        if !continues(op, rank, min, p.no_in, p.line) || closing_slash(p) {
+            break;
+        }
+        if op == AS_KW || op == SATISFIES_KW {
+            p.bump();
+            parse_type(p, true)?;
+            p.finish(
+                m,
+                if op == AS_KW {
+                    AS_EXPRESSION
+                } else {
+                    SATISFIES_EXPRESSION
+                },
+            );
+        } else {
+            p.leaf();
+            parse_binary(p, next_min(op, rank))?;
+            p.finish(m, BINARY_EXPRESSION);
+        }
+        p.progress(before)?;
+    }
+    p.leave();
+    Ok(())
+}
+
+#[total]
+pub(super) fn constraint_value(p: &mut Parser) -> Step
+    ensures derivation { links.ConstraintValue p.old p.new result }
+    ensures compiler { result ≡ Ok tt → constraint_schema.Meaning 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    let mark = p.mark();
+    parse_unary(p, true)?;
+    if p.at(ASTERISK_ASTERISK) {
+        p.leaf();
+        parse_binary(p, 11)?;
+        p.finish(mark, BINARY_EXPRESSION);
+    }
+    p.leave();
+    Ok(())
+}
+
+#[total]
+fn parse_unary(p: &mut Parser, outer: bool) -> Step
+    ensures derivation { links.Unary outer p.old p.new result }
+    ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → unary_schema.Meaning 256 p.old p.new }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    let op = p.kind();
+    let kind = match op {
+        DELETE_KW => DELETE_EXPRESSION,
+        TYPE_OF_KW => TYPE_OF_EXPRESSION,
+        VOID_KW => VOID_EXPRESSION,
+        AWAIT_KW if p.in_async || contextual_operand(p) => AWAIT_EXPRESSION,
+        LESS_THAN if p.tsx => {
+            let next = p.nth(1);
+            if next < IDENTIFIER && next != GREATER_THAN {
+                return Err(p.fail(1109));
+            }
+            return parse_jsx(p);
+        }
+        LESS_THAN => TYPE_ASSERTION_EXPRESSION,
+        PLUS | MINUS | EXCLAMATION | TILDE | PLUS_PLUS | MINUS_MINUS => PREFIX_UNARY_EXPRESSION,
+        _ => {
+            parse_left(p, false)?;
+            if !p.line && matches!(p.kind(), PLUS_PLUS | MINUS_MINUS) {
+                p.bump();
+                p.finish(m, POSTFIX_UNARY_EXPRESSION);
+            }
+            if op == AWAIT_KW && outer && p.at(ASTERISK_ASTERISK) {
+                return Err(Diagnostic { code: 17006, offset: m.start });
+            }
+            return Ok(());
+        }
+    };
+    prove! { unary.Choose args.p.old kind × ¬ (kind ≡ 0) × p.old ≡ args.p.old };
+    p.enter()?;
+    if kind == TYPE_ASSERTION_EXPRESSION {
+        p.expect(LESS_THAN)?;
+        parse_type(p, true)?;
+        p.expect(GREATER_THAN)?;
+    } else {
+        p.bump();
+    }
+    prove! { links.UnaryHead args.p.old kind p.old };
+    if matches!(op, PLUS_PLUS | MINUS_MINUS) {
+        parse_left(p, false)?;
+        p.finish(m, kind);
+        p.leave();
+        return Ok(());
+    }
+    if p.tsx && p.at(LESS_THAN) && !closing_slash(p) {
+        parse_jsx(p)?;
+    } else {
+        parse_unary(p, false)?;
+    }
+    if p.at(ASTERISK_ASTERISK) && outer {
+        let code = if kind == TYPE_ASSERTION_EXPRESSION {
+            17007
+        } else {
+            17006
+        };
+        return Err(Diagnostic {
+            code,
+            offset: m.start,
+        });
+    }
+    p.finish(m, kind);
+    p.leave();
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
+    ensures derivation { links.Chain false false decorated p.old p.new result }
+    ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    parse_chain(p, false, false, decorated)
+}
+
+#[total]
+pub(super) fn parse_heritage(p: &mut Parser) -> Step
+    ensures derivation { links.Base p.old p.new result }
+    ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → chain_schema.Meaning 256 p.old p.new }
+    ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 234 p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    parse_chain(p, false, false, false)?;
+    if p.nodes[p.nodes.len() - 1].kind == EXPRESSION_WITH_TYPE_ARGUMENTS {
+        return Ok(());
+    }
+    if p.at(LESS_THAN) {
+        parse_type_arguments(p)?;
+    }
+    p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+    Ok(())
+}
+
+#[total]
+fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
+    ensures derivation { ty.Speculate heritage p.old p.new result }
+    ensures run { links.Run (links.probe heritage p.old p.new result) }
+    ensures fields { result ≡ Ok true → argument_fields.Meaning 256 p.old p.new }
+    ensures rollback { result ≡ Ok false → p.new ≡ p.old }
+    ensures form {
+        result ≡ Ok false → p.new.end ≡ p.old.end ×
+          length p.new.nodes ≡ length p.old.nodes ×
+          forms.last p.new ≡ forms.last p.old
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { (applied : Bool) → result ≡ Ok applied → p.new.depth ≡ p.old.depth }
+{
+    if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
+        return Ok(false);
+    }
+    let point = p.save();
+    p.split_less();
+    if let Err(error) = parse_type_arguments(p) {
+        if error.code == 2321 {
+            return Err(error);
+        }
+    } else if heritage || follows_instantiation(p) {
+        return Ok(true);
+    }
+    p.restore(point);
+    Ok(false)
+}
+
+#[total]
+fn follows_instantiation(p: &Parser) -> bool
+    ensures prediction { predict.Instantiation p.now result }
+{
+    let k = p.kind();
+    if k == IMPORT_KW && !p.line {
+        return !matches!(p.nth(1), OPEN_PAREN | LESS_THAN | DOT);
+    }
+    if matches!(k, LESS_THAN | GREATER_THAN | PLUS | MINUS)
+        || (p.token.start == p.end
+            && matches!(k, EQUALS | EQUALS_EQUALS | EQUALS_EQUALS_EQUALS | EQUALS_GREATER_THAN))
+    {
+        return false;
+    }
+    if p.line || precedence(k) > 0 {
+        return true;
+    }
+    !operand_start(k)
+}
+
+#[total]
+pub(super) fn operand_start(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.OperandStart k }
+{
+    matches!(
+        k,
+        NUMERIC_LITERAL..=STRING_LITERAL
+            | OPEN_BRACKET
+            | OPEN_BRACE
+            | PRIVATE_IDENTIFIER
+            | PLUS_PLUS
+            | MINUS_MINUS
+            | EXCLAMATION
+            | TILDE
+            | AT
+            | SLASH_EQUALS
+            | IDENTIFIER
+            | IMPLEMENTS_KW..=DEFER_KW
+            | CLASS_KW
+            | DELETE_KW
+            | FALSE_KW
+            | FUNCTION_KW
+            | NEW_KW
+            | NULL_KW
+            | SUPER_KW
+            | THIS_KW
+            | TRUE_KW
+            | TYPE_OF_KW
+            | VOID_KW
+    )
+}
+
+#[total]
+fn instantiation_member(p: &Parser) -> bool
+    ensures prediction { atoms.Member p.now result }
+{
+    if p.at(QUESTION_DOT) {
+        return p.nth(1) >= IDENTIFIER;
+    }
+    p.at(DOT)
+}
+
+#[total]
+fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool, decorated: bool) -> Result<bool, Diagnostic>
+    ensures derivation { links.Tail m constructor heritage optional decorated p.old p.new result }
+    ensures form {
+        result ≡ Ok true → grammar.Span m p.new × expr.Left (grammar.last p.new).kind ×
+          length p.old.nodes < length p.new.nodes
+    }
+    ensures stop {
+        result ≡ Ok false → constructor ≡ false → heritage ≡ false → optional ≡ false × p.new ≡ p.old
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { (more : Bool) → result ≡ Ok more → p.new.depth ≡ p.old.depth }
+{
+    let angle = p.token.start;
+    let applied = if heritage && p.at(LESS_THAN) {
+        parse_type_arguments(p)?;
+        true
+    } else {
+        type_args(p, heritage)?
+    };
+    prove! { links.TypeList heritage applied args.p.old p.old };
+    if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
+        parse_template(p, true)?;
+        p.finish(m, TAGGED_TEMPLATE_EXPRESSION);
+        return Ok(true);
+    }
+    if constructor {
+        if p.at(QUESTION_DOT) {
+            return Err(p.fail(1209));
+        }
+        if applied && p.at(DOT) {
+            return Err(Diagnostic {
+                code: 1477,
+                offset: angle,
+            });
+        }
+        if applied && !decorated && p.at(OPEN_BRACKET) {
+            p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+            return Ok(true);
+        }
+        if p.at(OPEN_PAREN) {
+            items(p, CLOSE_PAREN)?;
+        }
+        return Ok(false);
+    }
+    if p.at(OPEN_PAREN) {
+        items(p, CLOSE_PAREN)?;
+        p.finish(m, CALL_EXPRESSION);
+        return Ok(true);
+    }
+    if optional {
+        return Err(p.fail(if applied { 1005 } else { 1003 }));
+    }
+    if applied && !heritage {
+        if instantiation_member(p) {
+            return Err(Diagnostic {
+                code: 1477,
+                offset: angle,
+            });
+        }
+        p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[total]
+fn eat_index(p: &mut Parser, decorated: bool, optional: bool) -> bool
+    ensures prediction { (result ≡ true) ↔ atoms.IndexStart decorated optional p.old }
+    ensures taken { result ≡ true → grammar.Skip p.old p.new }
+    ensures skipped { result ≡ false → p.new ≡ p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    (optional || !decorated) && p.eat(OPEN_BRACKET)
+}
+
+#[total]
+fn optional_receiver(nodes: &[Node], lo: usize) -> bool
+    ensures active { (result ≡ true) ↔ chain.Optional nodes.now lo }
+{
+    let mut pos = nodes.len();
+    let mut parent = 0;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        prove! { chain.Active nodes.now lo parent pos ↔ chain.Step nodes.now lo parent pos n };
+        if n.first < lo || n.first >= pos {
+            return false;
+        }
+        if n.first > lo {
+            if n.kind == QUESTION_DOT {
+                return true;
+            }
+            if parent == PROPERTY_ACCESS_EXPRESSION && n.kind == PRIVATE_IDENTIFIER {
+                return false;
+            }
+            pos = n.first;
+        } else {
+            if !matches!(n.kind, PROPERTY_ACCESS_EXPRESSION | ELEMENT_ACCESS_EXPRESSION
+                | CALL_EXPRESSION | TAGGED_TEMPLATE_EXPRESSION | NON_NULL_EXPRESSION) {
+                return false;
+            }
+            if parent == TAGGED_TEMPLATE_EXPRESSION && n.kind == NON_NULL_EXPRESSION {
+                return false;
+            }
+            parent = n.kind;
+            pos -= 1;
+        }
+    }
+    false
+}
+
+#[total]
+fn private_error(p: &Parser) -> Diagnostic
+    ensures transition { atoms.Private p.now result }
+{
+    if p.token.code != 0 && p.token.offset <= p.end {
+        return p.fail(18030);
+    }
+    Diagnostic { code: 18030, offset: p.end }
+}
+
+#[total]
+fn chain_name(p: &mut Parser, lo: usize, optional: bool) -> Step
+    ensures transition { atoms.Read lo optional p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if missing_after_dot(p) || matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    if p.at(PRIVATE_IDENTIFIER) && (optional || optional_receiver(&p.nodes, lo)) {
+        return Err(private_error(p));
+    }
+    p.ident()
+}
+
+#[total]
+fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
+    ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
+    ensures target { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_fields.New 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → constructor ≡ true → heritage ≡ false → chain_schema.Target 256 p.old p.new }
+    ensures form {
+        result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
+          (heritage ≡ true → forms.Root (grammar.mark p.old) 234 p.new)
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    parse_primary(p, constructor, decorated)?;
+    loop {
+        let before = p.token.start;
+        if constructor && p.at(QUESTION_DOT) {
+            return Err(p.fail(1209));
+        }
+        let optional = p.take(QUESTION_DOT);
+        if (!optional && p.eat(DOT)) || (optional && (is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER))) {
+            chain_name(p, m.first, optional)?;
+            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+        } else if eat_index(p, decorated, optional) {
+            if p.at(CLOSE_BRACKET) {
+                return Err(p.fail(1011));
+            }
+            grouped(p, CLOSE_BRACKET)?;
+            p.finish(m, ELEMENT_ACCESS_EXPRESSION);
+        } else if !optional && !p.line && p.eat(EXCLAMATION) {
+            p.finish(m, NON_NULL_EXPRESSION);
+        } else if !parse_tail(p, m, constructor, heritage, optional, decorated)? {
+            break;
+        }
+        prove! { links.Extend constructor heritage decorated args.p.old before p.old };
+        p.progress(before)?;
+    }
+    if heritage {
+        p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+    }
+    Ok(())
+}
+
+#[total]
+pub(super) fn grouped(p: &mut Parser, close: usize) -> Step
+    ensures derivation { links.Group close p.old p.new result }
+    ensures fields { result ≡ Ok tt → grouped_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → primary_schema.Group 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = p.no_in;
+    p.no_in = false;
+    parse_sequence(p)?;
+    p.no_in = outer;
+    p.expect(close)
+}
+
+#[total]
+fn item_start(p: &Parser, close: usize) -> bool
+    ensures prediction { atoms.ItemStart close p.now result }
+{
+    let k = p.kind();
+    if close == CLOSE_BRACE {
+        return is_name(k)
+            || matches!(
+                k,
+                NUMERIC_LITERAL..=STRING_LITERAL | PRIVATE_IDENTIFIER | OPEN_BRACKET | ASTERISK
+                    | DOT_DOT_DOT | DOT
+            );
+    }
+    if k == IMPORT_KW {
+        return matches!(p.nth(1), OPEN_PAREN | LESS_THAN | DOT);
+    }
+    if close == CLOSE_BRACKET && matches!(k, DOT | COMMA) {
+        return true;
+    }
+    matches!(
+        k,
+        DOT_DOT_DOT | IDENTIFIER | PRIVATE_IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW
+            | NUMERIC_LITERAL..=STRING_LITERAL | NO_SUBSTITUTION_TEMPLATE_LITERAL | TEMPLATE_HEAD
+            | OPEN_BRACE | OPEN_PAREN | OPEN_BRACKET | CLASS_KW | FUNCTION_KW | NEW_KW | SUPER_KW
+            | TRUE_KW | FALSE_KW | THIS_KW | NULL_KW | SLASH_EQUALS | LESS_THAN | AT
+            | PLUS_PLUS | MINUS_MINUS | EXCLAMATION | TILDE | DELETE_KW | TYPE_OF_KW | VOID_KW
+    ) || (precedence(k) > 0 && !(p.no_in && k == IN_KW))
+}
+
+#[total]
+fn items(p: &mut Parser, close: usize) -> Step
+    requires { atoms.Opens close p.old }
+    ensures derivation { links.Items close p.old p.new result }
+    ensures fields { result ≡ Ok tt → call_fields.Meaning 256 close p.old p.new }
+    ensures compiler { result ≡ Ok tt → element_schema.Meaning 256 close p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = p.no_in;
+    if close == CLOSE_PAREN {
+        p.no_in = false;
+    }
+    p.bump();
+    while !p.at(close) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
+        let m = p.mark();
+        if close == CLOSE_PAREN && p.at(SEMICOLON) {
+            break;
+        }
+        prove! { decisions.Object 256 close p.old };
+        if !item_start(p, close) {
+            let code = if close == CLOSE_PAREN {
+                1135
+            } else if close == CLOSE_BRACE {
+                1136
+            } else {
+                1137
+            };
+            return Err(p.fail(code));
+        }
+        if close == CLOSE_BRACE {
+            parse_property(p, m)?;
+        } else if p.at(COMMA) {
+            p.finish(
+                Mark {
+                    start: p.end,
+                    first: m.first,
+                },
+                OMITTED_EXPRESSION,
+            );
+        } else if p.eat(DOT_DOT_DOT) {
+            parse_expr(p, true)?;
+            p.finish(m, SPREAD_ELEMENT);
+        } else {
+            parse_expr(p, true)?;
+        }
+        prove! { links.Added close args.p.old before p.old };
+        if !p.eat(COMMA) {
+            break;
+        }
+        p.progress(before)?;
+    }
+    p.no_in = outer;
+    p.expect(close)
+}
+
+#[total]
+fn parse_property(p: &mut Parser, m: Mark) -> Step
+    requires { m ≡ grammar.mark p.old }
+    ensures derivation { links.Property p.old p.new result }
+    ensures compiler { result ≡ Ok tt → checked_properties.Meaning 256 p.old p.new }
+    ensures fields { result ≡ Ok tt → object_fields.Meaning 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.eat(DOT_DOT_DOT) {
+        parse_expr(p, true)?;
+        p.finish(m, SPREAD_ASSIGNMENT);
+        return Ok(());
+    }
+    let outer = p.no_in;
+    let asynchronous = parse_modifiers(p, false)?;
+    let method = method_kind(p, METHOD_DECLARATION);
+    prove! { links.PropertyStart args.p.old asynchronous method p.old };
+    if method != METHOD_DECLARATION {
+        parse_property_name(p)?;
+        parse_method(p, m, method, false, false, true, false)?;
+        p.no_in = outer;
+        return Ok(());
+    }
+    let generator = p.take(ASTERISK);
+    prove! { links.Ordinary args.p.old asynchronous generator p.old };
+    let shorthand = context_name(p, p.kind());
+    parse_property_name(p)?;
+    p.take(QUESTION);
+    p.take(EXCLAMATION);
+    prove! { links.Key args.p.old asynchronous generator shorthand p.old };
+    if generator || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
+        parse_method(p, m, method, asynchronous, generator, true, false)?;
+    } else if shorthand && !p.at(COLON) {
+        if p.take(EQUALS) {
+            p.no_in = false;
+            parse_expr(p, true)?;
+        }
+        p.finish(m, SHORTHAND_PROPERTY_ASSIGNMENT);
+    } else {
+        p.expect(COLON)?;
+        p.no_in = false;
+        parse_expr(p, true)?;
+        p.finish(m, PROPERTY_ASSIGNMENT);
+    }
+    p.no_in = outer;
+    Ok(())
+}
+
+#[total]
+fn decorated_expression(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 60 }
+    ensures derivation { links.Decorated p.old p.new result }
+    ensures compiler { result ≡ Ok tt → signature_schema.Decorated 256 p.old p.new }
+    ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 232 p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    if let Err(error) = parse_modifiers(p, false) {
+        if p.end < error.offset && matches!(error.code, 1003 | 1005 | 1109) && !p.at(CLASS_KW) {
+            return Err(Diagnostic { code: 1109, offset: p.end });
+        }
+        return Err(error);
+    }
+    if !p.at(CLASS_KW) {
+        return Err(Diagnostic { code: 1109, offset: p.end });
+    }
+    p.enter()?;
+    parse_class(p, mark, true, false)?;
+    p.leave();
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) -> Step
+    ensures derivation { links.Primary constructor decorated p.old p.new result }
+    ensures compiler { kinds.PrimaryDispatch p.old p.new result }
+    ensures recovery {
+        let t = p.old.token in
+        t.kind ≡ 135 → t.code ≡ 1109 → t.offset ≡ t.start →
+          result ≡ Ok tt × grammar.Emit 80 p.old p.new ×
+          p.new.error ≡ elim p.old.error [
+            | Some e ↦ Some e
+            | None ↦ Some record { code = 1109; offset = t.start }
+          ]
+    }
+    ensures generator {
+        p.old.token.kind ≡ 127 → p.old.generator ≡ true →
+          result ≡ Err (grammar.issue p.old.token 1109) × p.new ≡ p.old
+    }
+    ensures form { result ≡ Ok tt → expr.Builds expr.Primary p.old p.new × expr.Lead p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let m = p.mark();
+    let next = if matches!(p.kind(), IMPORT_KW | NEW_KW) {
+        p.nth(1)
+    } else if p.at(ASYNC_KW) {
+        peek_same_line(p)
+    } else {
+        0
+    };
+    prove! { atoms.Peek args.p.old next };
+    match p.kind() {
+        NUMERIC_LITERAL..=STRING_LITERAL
+        | THIS_KW
+        | TRUE_KW
+        | FALSE_KW
+        | NULL_KW
+        | PRIVATE_IDENTIFIER => {
+            p.leaf();
+            return Ok(());
+        }
+        SUPER_KW => {
+            p.leaf();
+            if !constructor && p.at(LESS_THAN) {
+                let offset = p.end;
+                if type_args(p, false)? {
+                    return Err(Diagnostic { code: 2754, offset });
+                }
+                return Err(p.fail(1034));
+            }
+            if !constructor && !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT) {
+                return Err(p.fail(1034));
+            }
+            return Ok(());
+        }
+        IMPORT_KW if constructor => return Err(p.fail(1109)),
+        IMPORT_KW | NEW_KW if next == DOT => {
+            p.bump();
+            p.bump();
+            identifier_name(p)?;
+            p.finish(m, META_PROPERTY);
+            return Ok(());
+        }
+        IMPORT_KW if matches!(next, OPEN_PAREN | LESS_THAN) => {
+            p.leaf();
+            return Ok(());
+        }
+        NEW_KW => {
+            p.enter()?;
+            p.bump();
+            parse_chain(p, true, false, decorated)?;
+            p.finish(m, NEW_EXPRESSION);
+            p.leave();
+            return Ok(());
+        }
+        OPEN_PAREN => {
+            p.bump();
+            grouped(p, CLOSE_PAREN)?;
+            p.finish(m, PARENTHESIZED_EXPRESSION);
+            return Ok(());
+        }
+        OPEN_BRACKET => {
+            items(p, CLOSE_BRACKET)?;
+            p.finish(m, ARRAY_LITERAL_EXPRESSION);
+            return Ok(());
+        }
+        OPEN_BRACE => {
+            items(p, CLOSE_BRACE)?;
+            p.finish(m, OBJECT_LITERAL_EXPRESSION);
+            return Ok(());
+        }
+        ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || next == FUNCTION_KW => {
+            let asynchronous = p.take(ASYNC_KW);
+            parse_function(p, m, true, asynchronous, false, false)?;
+            return Ok(());
+        }
+        AT => return decorated_expression(p),
+        CLASS_KW => {
+            p.enter()?;
+            parse_class(p, m, true, false)?;
+            p.leave();
+            return Ok(());
+        }
+        SLASH | SLASH_EQUALS => return parse_regex(p),
+        TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => return parse_template(p, false),
+        AWAIT_KW if (p.token.code != 1109 || p.token.offset != p.token.start) && p.in_async => {
+            return Err(p.fail(1109));
+        }
+        YIELD_KW if p.generator => return Err(p.fail(1109)),
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
+        _ => return Err(p.fail(1109)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
+    };
+
+    fn initial(source: &[u8]) -> Parser<'_> {
+        let (token, line) = significant(source, 0);
+        Parser {
+            source,
+            token,
+            line,
+            end: 0,
+            nodes: Vec::new(),
+            depth: 1,
+            tsx: false,
+            error: None,
+            generator: false,
+            no_in: false,
+            in_async: false,
+            decorator_await: true,
+            schedule: &[],
+            left: 0,
+            reparsing: false,
+            doc: false, doc_token: false,
+        }
+    }
+
+    #[test]
+    fn probe_enables_only_ambiguous_await_operands() {
+        let mut p = initial(b"await /x/;");
+        assert!(!super::contextual_operand(&mut p));
+        p.reparsing = true;
+        super::awaits::activate(&mut p);
+        assert!(p.reparsing && !p.in_async);
+        assert!(super::contextual_operand(&mut p));
+        assert_eq!(p.end, 0);
+        let mut p = initial(b"await!x;");
+        p.reparsing = true;
+        assert!(super::contextual_operand(&mut p));
+        let mut p = initial(b"await(p);");
+        p.reparsing = true;
+        assert!(!super::contextual_operand(&mut p));
+        let mut p = initial(b"yield!x;");
+        p.reparsing = true;
+        assert!(!super::contextual_operand(&mut p));
+    }
+
+    #[test]
+    fn pending_await_diagnostic() {
+        let mut p = initial(b" await()");
+        p.in_async = true;
+        assert!(parse_primary(&mut p, false, true).is_err());
+        p.token.code = 1109;
+        p.token.offset = 0;
+        assert!(parse_primary(&mut p, false, true).is_err());
+        p.token.offset = 1;
+        assert!(parse_primary(&mut p, false, true).is_ok());
+        assert!(matches!(p.error, Some(e) if e.code == 1109 && e.offset == 1));
+        assert_eq!(p.end, 6);
+    }
+
+    fn choice(source: &[u8], allow: bool, expected: bool) {
+        let mut p = initial(source);
+        let Ok(found) = try_arrow(&mut p, allow) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(found, expected);
+        assert!(p.decorator_await);
+        assert_eq!(p.depth, 1);
+        if found {
+            assert_eq!(p.nodes[p.nodes.len() - 1].kind, ARROW_FUNCTION);
+            if source[source.len() - 1] == b':' {
+                assert!(p.at(COLON));
+            }
+        } else {
+            assert!(p.nodes.is_empty());
+            assert_eq!(p.token.start, 0);
+            assert_eq!(p.end, 0);
+        }
+    }
+
+    #[test]
+    fn conditional_arrow_probe() {
+        choice(b"(a) : b => b", false, false);
+        choice(b"(a) : b => b", true, true);
+        choice(b"(a) : b => b :", false, true);
+        choice(b"async(a) : b => b", false, false);
+        choice(b"(a:T) : b => b", false, true);
+        choice(b"(a) => b", false, true);
+        choice(b"(a) : b => b +", false, false);
+    }
+
+    #[test]
+    fn ambiguous_arrow_heads() {
+        choice(b"(@d x:T) => x", true, false);
+        choice(b"async (@d x) => x", true, false);
+        choice(b"(a, @d x:T) => x", true, true);
+        choice(b"<T,>(@d x:T) => x", true, true);
+        choice(b"({x}) => x", true, true);
+        choice(b"([x]) => x", true, true);
+        choice(b"(x = 0) => x", true, true);
+    }
+
+    #[test]
+    fn contextual_arrow_parameters() {
+        choice(b"async await => d", true, true);
+        choice(b"async yield => d", true, true);
+        assert!(parse(b"async function f(){x = await => d;}", false).is_err());
+        assert!(parse(b"async function f(){x = async await => d;}", false).is_err());
+        assert!(parse(b"function* f(){x = async yield => d;}", false).is_err());
+    }
+
+    #[test]
+    fn generator_arrow_boundary() {
+        let Err(error) = parse(b"function* f(){x = yield => d;}", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 24);
+        assert!(parse(b"function* f(){x = yield x => d;}", false).is_ok());
+    }
+
+    #[test]
+    fn line_before_arrow() {
+        choice(b"b\n=> d", true, true);
+        choice(b"async\n=> d", true, true);
+        choice(b"async (b)\n=> d", true, true);
+        choice(b"async b\n=> d", true, false);
+        choice(b"async b /*\n*/ => d", true, false);
+        choice(b"async b /*x*/ => d", true, true);
+    }
+
+    #[test]
+    fn yield_operand() {
+        assert!(parse(b"function* f(){for (yield in obj) ;}", false).is_ok());
+        assert!(parse(b"function* f(){for (var x = yield in xs) ;}", true).is_ok());
+        assert!(parse(b"function* f(){yield import('m');}", false).is_ok());
+        let Err(error) = parse(b"function* f(){yield ? x:y;}", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 20);
+    }
+
+    #[test]
+    fn await_identifier_power() {
+        let Err(error) = parse(b"x = await ** 2;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 4);
+        let Err(error) = parse(b"await++ ** y;", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"(await.x) ** y;", true).is_ok());
+        assert!(parse(b"++await ** y;", false).is_ok());
+    }
+
+    #[test]
+    fn outer_unary_power() {
+        let Err(error) = parse(b"-(!!x ** y);", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 2);
+        let Err(error) = parse(b"<T>-x ** y;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17007);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"(-!x) ** y;", false).is_ok());
+    }
+
+    #[test]
+    fn wrapped_function_types() {
+        let Ok(mut nodes) = parse(b"type F = ((function()));", false) else {
+            assert!(false);
+            return;
+        };
+        nodes.truncate(nodes.len() - 3);
+        let end = nodes.len();
+        assert!(doc_return(&nodes, end - 3));
+        assert!(!doc_return(&nodes, end - 2));
+        assert!(!doc_return(&nodes, end));
+        assert!(doc_return(&nodes[..end - 2], 0));
+        nodes[end - 2].kind = ARRAY_TYPE;
+        assert!(!doc_return(&nodes, 0));
+    }
+
+    #[test]
+    fn provisional_arrow_block() {
+        choice(b"(a) : T {}", false, false);
+        choice(b"async(a) : T { return x; }", false, false);
+        choice(b"(a) : () => function(){}", false, false);
+        assert!(parse(b"x = c ? (a) : () => function(){};", false).is_ok());
+        assert!(parse(b"x = c ? async(a) : () => function(){};", true).is_ok());
+        assert!(parse(b"x = c ? (a) : T\n{}", false).is_ok());
+        let Err(error) = parse(b"x = c ? (a) : T {} : y;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 16);
+    }
+
+    #[test]
+    fn conditional_function_value() {
+        choice(b"(a) : function(){}", true, false);
+        choice(b"async(a) : ((function())){}", true, false);
+        choice(b"(a) : (function())=>d", true, true);
+        assert!(parse(b"x = c ? (a) : function(){};", false).is_ok());
+        assert!(parse(b"x = c ? async(a) : function(x):number { return x; };", true).is_ok());
+    }
+
+    fn receiver(source: &[u8], expected: bool) {
+        let Ok(mut nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        nodes.truncate(nodes.len() - 3);
+        assert_eq!(optional_receiver(&nodes, 0), expected);
+        let last = nodes.len() - 1;
+        nodes[last].first = nodes.len();
+        assert!(!optional_receiver(&nodes, 0));
+    }
+
+    #[test]
+    fn optional_receivers() {
+        receiver(b"a?.b!().c", true);
+        receiver(b"a?.b<T>`x`", true);
+        receiver(b"a?.b!`x`", false);
+        receiver(b"f(a?.b)", false);
+        receiver(b"a[b?.c]", false);
+        receiver(b"(a?.b)", false);
+    }
+}

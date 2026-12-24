@@ -1,0 +1,126 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod HandlerProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close, mark, issue
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Needs, node, block, binding-variable, Calls, Need, ProtectedCalls, CatchCalls, HandledCalls
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementForms as forms
+use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
+use Rattle.seedbed_typescript.specs.ConditionRules cap as conditionRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+
+abbrev Protected : Clause
+Protected mode a b r = (q : Parser) × Skip a q × Evidence mode (block q b r)
+
+protected : Agrees Protected
+protected a _ c _ s x y = x.2 c s (rw (move.skip {a = a} x.1 y.1) y.2)
+
+abbrev Wrapped : Mark → ℕ → Clause
+Wrapped m k mode a b r = (p : Parser) × Evidence mode (block a p r) × Finish m k p b r
+
+wrapped : (m : Mark) (k : ℕ) → Agrees (Wrapped m k)
+wrapped m k _ b c r s x y =
+    body.finish m k {x = x.0} {y = y.0} {b = b} {c = c} {r = r} {s = s} x.2 y.2 (x.1 y.0 s y.1)
+
+abbrev Parameter : Clause
+Parameter = Then (Call (binding-variable false)) (Token 22)
+
+parameter : Agrees Parameter
+parameter = bind {f = Call (binding-variable false)} {g = Token 22} (λ _ _ c _ s x y. x c s y) (token 22)
+
+abbrev Binding : Clause
+Binding mode p b r =
+    (¬ (p.token.kind ≡ 21) × b ≡ p × r ≡ Ok tt) ⊎
+    ((q : Parser) × Expect 21 p q (Ok tt) × Parameter mode q b r)
+
+binding : Agrees Binding
+binding _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+binding _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.1.0)
+binding _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.1.0)
+binding a b c r s (inr x) (inr y) =
+    parameter x.0 b c r s x.2 (rw (move.skip {a = a} x.1.1 y.1.1) y.2)
+
+abbrev Catch : Clause
+Catch = Then (Token 85) Binding
+
+abbrev Caught : Parser → Clause
+Caught q = Then Catch (Wrapped (mark q) 300)
+
+caught : (q : Parser) → Agrees (Caught q)
+caught q = bind {f = Catch} {g = Wrapped (mark q) 300}
+    (bind {f = Token 85} {g = Binding} (token 85) binding) (wrapped (mark q) 300)
+
+abbrev Handling : Clause
+Handling mode a b r =
+    (a.token.kind ≡ 85 × Caught a mode a b r) ⊎
+    (a.token.kind ≡ 98 × b ≡ a × r ≡ Ok tt) ⊎
+    (¬ (a.token.kind ≡ 85) × ¬ (a.token.kind ≡ 98) × b ≡ a × r ≡ Err (issue a.token 1472))
+
+handling : Agrees Handling
+handling a b c r s (inl x) (inl y) = caught a a b c r s x.1 y.1
+handling _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y))
+handling _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x, y.0))
+handling _ _ _ _ _ (inr x) (inr y) = grind only (x, y)
+
+abbrev Finally : Mark → Clause
+Finally m mode a b r =
+    (¬ (a.token.kind ≡ 98) × b ≡ close m 259 a × r ≡ Ok tt) ⊎
+    ((p : Parser) × Expect 98 a p (Ok tt) × Wrapped m 259 mode p b r)
+
+final : (m : Mark) → Agrees (Finally m)
+final _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+final _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.1.0)
+final _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.1.0)
+final m a b c r s (inr x) (inr y) =
+    wrapped m 259 x.0 b c r s x.2 (rw (move.skip {a = a} x.1.1 y.1.1) y.2)
+
+abbrev Children : Bool → Calls → Type 0
+Children mode calls = (g : Goal) → Need calls g → Evidence mode g
+
+protect : {mode : Bool} {a b : Parser} → (d : Derive forms.protected a b (Ok tt)) →
+    Children mode (ProtectedCalls d) → Protected mode a b (Ok tt)
+protect (statementRules.protected-body {q = q} step _) child = (q, step, child _ refl)
+
+catch : {mode : Bool} {a b : Parser} {r : Step} → (d : conditionRules.Catch a b r) →
+    Children mode (CatchCalls d) → a.token.kind ≡ 85 × Catch mode a b r
+catch (conditionRules.unbound k h) _ = (k.0, next k (inl (h, refl, refl)))
+catch (conditionRules.bad-binding {q = q} k left _) child = (k.0, next k (inr (q, left, stop (child _ refl))))
+catch (conditionRules.bound {q = q} k left _ right) child = (k.0, next k (inr (q, left, next (child _ refl) right)))
+
+abbrev Handled : Clause
+Handled = Then Protected Handling
+
+handled : {mode : Bool} {a b : Parser} → (d : Derive forms.handled a b (Ok tt)) →
+    Children mode (HandledCalls d) → Handled mode a b (Ok tt)
+handled {mode} (statementRules.caught {y = y} d h _ root) child =
+    let entry = catch {mode = mode} h (λ g t. child g (inr (inl t))) in
+    next (protect d (λ g t. child g (inl t)))
+        (inl (entry.0, next entry.1 (y, child _ (inr (inr refl)), root)))
+handled (statementRules.uncaught d k) child = next (protect d child) (inr (inl (k, refl, refl)))
+
+plan : (mode : Bool) → {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.handler m) a b r) →
+    ((g : Goal) → Needs (links.handler m a b r) d g → Evidence mode g) → Then Handled (Finally m) mode a b r
+plan _ (statementRules.try-error {q = q} step _) child = stop (stop (q, step, child _ refl))
+plan _ (statementRules.missing-handler d l h eq) child =
+    stop (next (protect d child) (inr (inr (l, h, refl, grind only (eq)))))
+plan mode (statementRules.catch-error d h) child =
+    let entry = catch {mode = mode} h (λ g t. child g (inr t)) in
+    stop (next (protect d (λ g t. child g (inl t))) (inl (entry.0, stop entry.1)))
+plan mode (statementRules.handler-error {b = b} d h _) child =
+    let entry = catch {mode = mode} h (λ g t. child g (inr (inl t))) in
+    stop (next (protect d (λ g t. child g (inl t)))
+        (inl (entry.0, next entry.1 (b, child _ (inr (inr refl)), refl))))
+plan _ (statementRules.no-finally d k root) child = next (handled d child) (inl (k, root, refl))
+plan _ (statementRules.finalized {x = x} {y} d step _ root) child =
+    next (handled d (λ g t. child g (inl t))) (inr (x, step, (y, child _ (inr refl), root)))
+
+pub handler : (m : Mark) (a b : Parser) (r : Step) → Advance (links.handler m a b r)
+handler m a b r d children _ c s (node y other) =
+    bind {f = Handled} {g = Finally m} (bind protected handling) (final m)
+        a b c r s (plan true d children) (plan false y other)

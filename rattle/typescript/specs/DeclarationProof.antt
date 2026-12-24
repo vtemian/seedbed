@@ -1,0 +1,137 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, eqb, ◌≡◌, ◌⊎◌
+mod DeclarationProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use
+    parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, Dispatch, DispatchCalls, ModuleKeyword, NoDeclaration, summary, variables, namespace-body
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TypeDeclarationProof cap as types
+use Rattle.seedbed_typescript.specs.EnumProof cap as enums
+use Rattle.seedbed_typescript.specs.AliasProof cap as aliases
+
+abbrev Missing : Parser → Flags → Parser → Diagnostic
+Missing a f x = cond f.exported record { code = 1128; offset = a.token.start } (issue x.token 1437)
+
+abbrev Module : Parser → Flags → ℕ → Clause
+Module a f k mode x b r =
+    ((f.decorated ≡ false × x.token.kind ≡ 19) × b ≡ x × r ≡ Err (Missing a f x)) ⊎
+    (¬ (f.decorated ≡ false × x.token.kind ≡ 19) × Evidence mode (namespace-body (mark a) k x b r))
+
+module-tail : (a : Parser) (f : Flags) (k : ℕ) → Agrees (Module a f k)
+module-tail _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+module-tail _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+module-tail _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+module-tail _ _ _ _ _ c _ s (inr l) (inr u) = l.1 c s u.1
+
+abbrev Namespace : Parser → Flags → Clause
+Namespace a f mode p b r =
+    (p.token.kind ≡ 162 × Evidence mode (namespace-body (mark a) p.token.kind p b r)) ⊎
+    (ModuleKeyword p.token.kind × (x : Parser) × Skip p x × Module a f p.token.kind mode x b r)
+
+namespace : (a : Parser) (f : Flags) → Agrees (Namespace a f)
+namespace _ _ _ _ c _ s (inl l) (inl u) = l.1 c s u.1
+namespace _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+namespace _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+namespace a f p b c r s (inr l) (inr u) =
+    module-tail a f p.token.kind l.1 b c r s l.3 (rw (move.skip {a = p} l.2 u.2) u.3)
+
+data Tag : Type 0 where
+    exported : Tag
+    imported : Tag
+    function : Tag
+    class : Tag
+    typed : Tag
+    enum : Tag
+    space : Tag
+    list : Tag
+    absent : Tag
+
+abbrev Route : Parser → Tag → Type 0
+Route p t =
+    let k = p.token.kind in
+    (k ≡ 95 × t ≡ exported) ⊎ (k ≡ 102 × t ≡ imported) ⊎ (k ≡ 100 × t ≡ function) ⊎
+    (k ≡ 86 × t ≡ class) ⊎ (((k ≡ 120) ⊎ (k ≡ 156)) × t ≡ typed) ⊎ (k ≡ 94 × t ≡ enum) ⊎
+    ((ModuleKeyword k ⊎ (k ≡ 162)) × t ≡ space) ⊎ (Head p × t ≡ list) ⊎ (NoDeclaration p × t ≡ absent)
+
+route : (p : Parser) {x y : Tag} → Route p x → Route p y → x ≡ y
+route _ l u = grind only (l, u)
+
+abbrev Arm : Tag → Parser → Flags → Clause
+Arm exported a _ = Call (links.export-statement (mark a))
+Arm imported a _ = Call (links.import-statement (mark a))
+Arm function a f = Call (links.function (mark a) false f.asynchronous f.defaulted f.exported)
+Arm class a f = Call (links.class (mark a) false f.exported)
+Arm typed a _ = types.Plan (mark a)
+Arm enum a _ = enums.Plan (mark a)
+Arm space a f = Namespace a f
+Arm list a _ = Then (Call (variables false)) (aliases.Semi (mark a) 244)
+Arm absent a _ = λ _ p b r.
+    b ≡ p × r ≡ Err (cond (eqb p.token.start a.token.start) record { code = 1128; offset = a.token.start }
+        record { code = 1146; offset = p.end })
+
+arm : (t : Tag) (a : Parser) (f : Flags) → Agrees (Arm t a f)
+arm exported _ _ = λ _ _ c _ s l u. l c s u
+arm imported _ _ = λ _ _ c _ s l u. l c s u
+arm function _ _ = λ _ _ c _ s l u. l c s u
+arm class _ _ = λ _ _ c _ s l u. l c s u
+arm typed a _ = types.agree (mark a)
+arm enum a _ = enums.agree (mark a)
+arm space a f = namespace a f
+arm list a _ = bind {f = Call (variables false)} {g = aliases.Semi (mark a) 244}
+    (λ _ _ j _ z h d. h j z d) (aliases.semi (mark a) 244)
+arm absent _ _ = λ _ _ _ _ _ l u. grind only (l, u)
+
+abbrev Rest : Parser → Flags → Clause
+Rest a f mode p b r = (t : Tag) × Route p t × Arm t a f mode p b r
+
+rest : (a : Parser) (f : Flags) → Agrees (Rest a f)
+rest a f p b c r s l u = arm l.0 a f p b c r s l.2 (rw (route p l.1 u.1) u.2)
+
+data Plan (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → Evidence mode (summary false a b (Err e)) → Plan mode a b (Err e)
+    continued : {p b : Parser} {f : Flags} {r : Step} →
+        Evidence mode (summary false a p (Ok f)) → Rest a f mode p b r → Plan mode a b r
+
+agree : Agrees Plan
+agree _ _ c _ _ (failed l) (failed {e = e} u) = grind only (l c (Err e) u)
+agree _ _ _ _ _ (failed l) (continued {p} {f = f} u _) = absurd (grind only (l p (Ok f) u))
+agree _ _ c _ _ (continued l _) (failed {e = e} u) = absurd (grind only (l c (Err e) u))
+agree a _ c _ s (continued {f = f} l x) (continued {p} {f = g} u y) =
+    let eq = l p (Ok g) u in
+    let same : f ≡ g = grind only (eq.1) in rest a f _ _ c _ s x (rw (eq.0, same) y)
+
+global : (mode : Bool) (k : ℕ) {a p x b : Parser} {r : Step} → x ≡ p →
+    Evidence mode (namespace-body (mark a) k x b r) →
+    Evidence mode (namespace-body (mark a) k p b r)
+global _ _ eq h = rw (← eq) h
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Dispatch a b r) →
+    ((g : Goal) → Need (DispatchCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (links.bad-modifiers _) sub = failed (sub _ refl)
+plan _ (links.decl-export _ h) sub = continued (sub _ (inl refl)) (exported, grind only (h), sub _ (inr refl))
+plan _ (links.decl-import _ h) sub = continued (sub _ (inl refl)) (imported, grind only (h), sub _ (inr refl))
+plan _ (links.decl-function _ h) sub = continued (sub _ (inl refl)) (function, grind only (h), sub _ (inr refl))
+plan _ (links.decl-class _ h) sub = continued (sub _ (inl refl)) (class, grind only (h), sub _ (inr refl))
+plan mode (links.decl-type _ h d) sub =
+    continued (sub _ (inl refl)) (typed, grind only (h), types.plan mode d (λ g k. sub g (inr k)))
+plan mode (links.decl-enum _ h d) sub =
+    continued (sub _ (inl refl)) (enum, grind only (h), enums.plan mode d (λ g k. sub g (inr k)))
+plan mode {a} (links.decl-module {p} {x} _ (inl h)) sub =
+    continued (sub _ (inl refl)) (space, grind only (h.0), inl (h.0, global mode p.token.kind {a = a} h.1 (sub _ (inr refl))))
+plan _ (links.decl-module {x = x} _ (inr h)) sub =
+    continued (sub _ (inl refl)) (space, grind only (h.0), inr (h.0, x, h.1, inr (h.2, sub _ (inr refl))))
+plan _ (links.missing-module {b = b} _ h d n k e) sub =
+    continued (sub _ refl) (space, grind only (h), inr (h, b, d, inl ((n, k), refl, grind only (e))))
+plan _ (links.bad-list _ h _) sub = continued (sub _ (inl refl)) (list, grind only (h), stop (sub _ (inr refl)))
+plan _ (links.decl-list {y = y} _ h _ s eq) sub =
+    continued (sub _ (inl refl)) (list, grind only (h), next (sub _ (inr refl)) (y, s, eq))
+plan _ (links.missing-declaration _ h e) sub =
+    continued (sub _ refl) (absent, grind only (h), (refl, grind only (e)))
+
+pub declaration : (a b : Parser) (r : Step) → Advance (links.declaration a b r)
+declaration a b r d sub _ c s (node y other) = agree a b c r s (plan true d sub) (plan false y other)

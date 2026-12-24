@@ -1,0 +1,125 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod UnaryStartDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx, Unary
+from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
+from Rattle.seedbed_typescript.specs.Prediction use Operand, OperandAhead
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.UnaryRules cap use
+    Choose, Postfix, AwaitPower, End, Tag, Plain, Start, Update, invalid-tag, jsx, left-error, bare, postfix
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, jsx-element, unary-in
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use UnaryAnswerIn
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains, Side, left
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub operand : (a : Parser) → (b : Bool) × Operand a b
+operand a =
+    let step = skip a in
+    let d = flag (OperandAhead a step.0) (grind) in
+    (d.0, (step.0, step.1, d.1))
+
+pub choose : (a : Parser) → (k : ℕ) × Choose a k
+choose a =
+    let t = a.token.kind in
+    let cases : (t ≡ 135 × a.in_async ≡ false) ⊎ (t ≡ 135 → a.in_async ≡ true) = grind in
+    elim cases [
+      | inl contextual ↦
+          let d = operand a in
+          let result : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (contextual) in
+          elim result [
+            | inl hit ↦ (224, (grind, grind, grind, grind, λ _ _. inl (refl, rw hit at d.1),
+                grind only (contextual), grind only (contextual), grind only (contextual)))
+            | inr miss ↦ (0, (grind, grind, grind, grind, λ _ _. inr (refl, rw miss at d.1),
+                grind only (contextual), grind only (contextual), grind only (contextual)))
+          ]
+      | inr simple ↦
+          let prefix = (t ≡ 40) ⊎ (t ≡ 41) ⊎ (t ≡ 54) ⊎ (t ≡ 55) ⊎ Update t in
+          let other : (prefix ⊎ ¬ prefix) = grind only (simple) in
+          elim other [
+            | inl op ↦ (225, (grind, grind, grind, grind, λ h f. absurd (grind only (simple, h, f)),
+                λ _. refl, grind only (op), grind only (op)))
+            | inr rest ↦
+                let k = cond (eqb t 91) 221 (cond (eqb t 114) 222 (cond (eqb t 116) 223
+                    (cond (eqb t 135) 224 (cond (eqb t 30) (cond a.tsx 0 217) 0)))) in
+                (k, (grind, grind, grind, grind, λ h f. absurd (grind only (simple, h, f)),
+                    λ bad. absurd (rest bad), grind only (rest), grind only (rest)))
+          ]
+    ]
+
+pub operator : (a : Parser) (k : ℕ) → Start a k →
+    Unary k × 1 < a.token.kind × (k ≡ 217 → a.token.kind ≡ 30) × ((k ≡ 217) ⊎ (221 ≤ k × k ≤ 225))
+operator a k start =
+    let d = start.0 in
+    let await : a.token.kind ≡ 135 → k ≡ 224 = λ kw.
+        let cases : (a.in_async ≡ true) ⊎ (a.in_async ≡ false) = grind only (kw) in
+        elim cases [
+          | inl async ↦ d.3 kw async
+          | inr plain ↦ elim (d.4 kw plain) [ | inl hit ↦ hit.0 | inr miss ↦ absurd (start.1 miss.0) ]
+        ] in
+    let valid : (k ≡ 217) ⊎ (221 ≤ k × k ≤ 225) =
+        grind only (start.1, d.0, d.1, d.2, await, d.5, d.6, d.7) in
+    (inr (inr (grind only (valid))), grind only (d.7, start.1),
+        grind only (d.0, d.1, d.2, await, d.5, d.7), valid)
+
+abbrev pub Element : Parser → Type 0
+Element a = (b : Parser) × (r : Step) × Run (jsx-element a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Builds Jsx a b)
+
+abbrev pub Elements : ℕ → Type 0
+Elements n = (a : Parser) → Ready cap 2 a → cost cap 0 a < n → Element a
+
+complete : {outer : Bool} (a b : Parser) → Done cap a b (Ok tt) → Builds Unary a b →
+    ((r : Step) → End outer a b r → Run (unary-in outer a b r)) → UnaryAnswerIn outer a
+complete {outer} a b done root make =
+    let cases : AwaitPower outer a b ⊎ ¬ (AwaitPower outer a b) = grind in
+    elim cases [
+      | inl bad ↦
+          let r : Step = Err record { code = 17006; offset = a.token.start } in
+          (b, r, make r (inl (bad, refl)), (done.0, done.1, grind, λ ok. absurd (grind only (ok))),
+              λ ok. absurd (grind only (ok)))
+      | inr ok ↦ (b, Ok tt, make (Ok tt) (inr (ok, refl)), done, λ _. root)
+    ]
+
+plain : {outer : Bool} (a : Parser) → Plain a → Ready cap 4 a → Side false a → UnaryAnswerIn outer a
+plain a start cur (b, Err e, bad, done, side) =
+    (b, Err e, node (left-error start side) (λ _ h. rw h bad), done, λ ok. absurd (grind only (ok)))
+plain a start cur (x, Ok _, child, done, side) =
+    let root = side.2 refl in
+    let cases : Postfix x ⊎ ¬ (Postfix x) = grind only (cur.1) in
+    elim cases [
+      | inr stop ↦ complete a x done (root.0, root.1, inl root.2)
+          (λ _ last. node (bare (start, side) stop last) (λ _ h. rw h child))
+      | inl op ↦
+          let y = skip x in
+          let mid = frame.skip cap x y.0 (frame.state a x cur.0 done) y.1 in
+          let row = frame.append cap (mark a) 226 y.0 in
+          complete a (close (mark a) 226 y.0)
+              (frame.wrap cap 226 a y.0 (mark a) (frame.compose a x y.0 done mid))
+              (grind only (root.0, mid.0.2, row.2), row.1.0, inr (inr (grind only (row.1.1))))
+              (λ _ last. node (postfix (start, side) op y.1 refl last) (λ _ h. rw h child))
+    ]
+
+pub base : {outer : Bool} (a : Parser) → Choose a 0 → Ready cap 4 a → Chains (cost cap 11 a) → Elements (cost cap 11 a) →
+    UnaryAnswerIn outer a
+base a first cur chains elements =
+    let cases : JsxStart a ⊎ ¬ (JsxStart a) = grind only (cur.1) in
+    elim cases [
+      | inr other ↦ plain a (first, other) cur (left false a (cur.0, grind only (cur.1))
+          (λ c h d p r lt. chains c h d p r (grind only (lt))))
+      | inl tag ↦
+          let n = nth a 1 in
+          let choice : Tag n.0 ⊎ ¬ (Tag n.0) = grind only (tag) in
+          elim choice [
+            | inr miss ↦ (a, Err (issue a.token 1109), node (invalid-tag first tag n.1 miss (refl, refl))
+                (λ _ h. absurd h), token.fail cap 1109 a cur.0 (grind only (tag)), λ ok. absurd (grind only (ok)))
+            | inl hit ↦
+                let d = elements a (cur.0, grind only (cur.1)) (grind only (tag)) in
+                (d.0, d.1, node (jsx first tag n.1 hit (d.3.0, λ ok. (d.3.3 ok).0))
+                    (λ _ eq. rw eq d.2), d.3, λ ok. ((d.4 ok).0, (d.4 ok).1, inr (inl (d.4 ok).2)))
+          ]
+    ]

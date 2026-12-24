@@ -1,0 +1,288 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+mod StatementDispatch (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump, declaration, variable-statement, import-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Statement, Lead, Import, Export
+from Rattle.seedbed_typescript.specs.BodyOrigin cap use simple
+from Rattle.seedbed_typescript.specs.Fields use closed, agree, kind
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.OutcomeReplay use room
+from Rattle.seedbed_typescript.specs.Slots use Token
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.FileFields use Body
+use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
+use Rattle.seedbed_typescript.specs.FlowFields cap as flows
+from Rattle.seedbed_typescript.specs.LoopDispatch use Loop, dispatch as iteration
+use Rattle.seedbed_typescript.specs.LoopPath cap as loops
+use Rattle.seedbed_typescript.specs.BodyOrigin cap as origin
+use Rattle.seedbed_typescript.specs.SimpleFields cap as simple-fields
+use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
+use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
+use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
+use Rattle.seedbed_typescript.specs.FunctionPath cap as functions
+use Rattle.seedbed_typescript.specs.ClassPath cap as classes
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, classify
+use Rattle.seedbed_typescript.specs.VariableStatementFields cap as variables
+from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
+
+use Rattle.seedbed_typescript.specs.EnumFields cap as enums
+use Rattle.seedbed_typescript.specs.AliasFields cap as aliases
+use Rattle.seedbed_typescript.specs.InterfaceFields cap as interfaces
+use Rattle.seedbed_typescript.specs.ModulePath cap as paths
+use Rattle.seedbed_typescript.specs.ImportFields cap as imports
+use Rattle.seedbed_typescript.specs.ExportFields cap as exports
+
+abbrev pub Conditional : ℕ → Type 0
+Conditional k = (246 ≤ k × k ≤ 248) ⊎ (k ≡ 255)
+
+abbrev Calls : Parser → Parser → Type 0
+Calls a b =
+    ((last b).kind ≡ 242 → Run (block a b (Ok tt))) ×
+    (Conditional (last b).kind → Run (control (mark a) a b (Ok tt))) ×
+    ((last b).kind ≡ 256 → Run (selection (mark a) a b (Ok tt))) ×
+    ((last b).kind ≡ 259 → Run (handler (mark a) a b (Ok tt))) ×
+    (jumps.JumpNode (last b).kind → JumpKind a.token.kind × Run (jump (mark a) a b (Ok tt))) ×
+    ((263 ≤ (last b).kind × (last b).kind ≤ 268) ⊎ Export (last b).kind → Run (declaration a b (Ok tt))) ×
+    ((last b).kind ≡ 243 → a.token.kind ≡ 27 × Emit 243 a b) ×
+    ((last b).kind ≡ 244 → Run (variable-statement a b (Ok tt)) ⊎ Origin a b 244) ×
+    (Import (last b).kind → paths.Source a b (last b).kind)
+
+branch : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
+    ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
+    Lead a.token.kind (last b).kind → Calls a b
+branch _ _ _ (inl (inl (inl d))) _ _ = absurd (grind only (d.2))
+branch _ a b (inl (inl (inr d))) child lead =
+    (λ k. child (block a b (Ok tt)) (inl (grind only (lead, k, d.1), refl)),
+     λ k. child (control (mark a) a b (Ok tt)) (inr (inl (grind only (lead, k, d.1), refl))),
+     λ k. child (selection (mark a) a b (Ok tt)) (inr (inr (inr (inr (inr (grind only (lead, k, d.1), refl)))))),
+     λ k. child (handler (mark a) a b (Ok tt)) (inr (inr (inl (grind only (lead, k, d.1), refl)))),
+     λ k.
+        let kw : JumpKind a.token.kind = grind only (lead, k, d.1) in
+        (kw, child (jump (mark a) a b (Ok tt)) (inr (inr (inr (inr (inl (kw, refl))))))),
+     grind only (lead, d.1),
+     λ k.
+        let kw : a.token.kind ≡ 27 = grind only (lead, k, d.1) in
+        (kw, (d.2 kw).1), grind only (lead, d.1), grind only (lead, d.1))
+branch _ a b (inl (inr (inl d))) child _ =
+    let kind = (d.3 refl).1 in
+    (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
+     grind only (kind), grind only (kind), grind only (kind),
+     λ _. inl (child (import-statement (mark a) a b (Ok tt)) refl))
+branch _ a b (inl (inr (inr (inl d)))) child _ =
+    let kind = (d.2 refl).1 in
+    (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
+     λ _. child (declaration a b (Ok tt)) refl, grind only (kind),
+     λ hit. inr (rw (← hit) (classify (child (declaration a b (Ok tt)) refl) refl)),
+     λ _. inr (classify (child (declaration a b (Ok tt)) refl) refl))
+branch _ a b (inl (inr (inr (inr d)))) child _ =
+    let kind = (closed a d.1.1 b 244 d.1.4).1 in
+    (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
+     grind only (kind), grind only (kind), λ _. inl (child (variable-statement a b (Ok tt)) refl), grind only (kind))
+branch _ a b (inr _) child _ = grind only (simple a b (child (expression a b (Ok tt)) refl))
+
+dispatch : (file : Bool) (a b : Parser) → Run (statement file a b (Ok tt)) → Calls (enter a) (enter b)
+dispatch file a b (node d needs) =
+    let free = room {cap = cap} {file = file} {a = a} {b = b} {r = Ok tt} tt d.0 in
+    branch file (enter a) (enter b) (d.2 free) (λ g h. needs g (free, h)) (d.0.4 refl).0.2
+
+abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
+Fields s i k start stop kids =
+    (k ≡ 242 → (first end : ℕ) × Observed s i start first 19 × Body s first kids end × Token s end 20 stop) ×
+    (Conditional k → flows.Shape s k kids) ×
+    (Loop k → loops.Last s kids) ×
+    (origin.Simple k → simple-fields.Shape s start stop k kids) ×
+    (k ≡ 256 → switches.Shape s stop kids) ×
+    (k ≡ 259 → handlers.Shape s kids) ×
+    (jumps.JumpNode k → jumps.Shape s i start k kids) ×
+    (k ≡ 263 → functions.Shape s stop kids) ×
+    (k ≡ 264 → classes.Shape s stop kids) ×
+    (k ≡ 243 → Observed s i start stop 27 × kids ≡ nil) ×
+    (k ≡ 268 → modules.Shape cap s stop kids) ×
+    (k ≡ 244 → variables.Shape s stop kids) ×
+    (k ≡ 267 → enums.Shape s stop kids) ×
+    (k ≡ 266 → aliases.Shape s stop kids) ×
+    (k ≡ 265 → interfaces.Shape s stop kids) ×
+    (Import k → imports.Shape s k stop kids) ×
+    (Export k → exports.Shape s k stop kids)
+
+pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
+    Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
+    Fields a.source.now a.end k a.token.start b.end kids
+resolve file a b k kids actual cur output =
+    let same = kind a b k kids output in
+    let calls = dispatch file a b actual in
+    (λ h.
+        let v = blocks.derive (calls.0 (grind only (same, h))) cur.1 in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 242 a.token.start b.end v.0} output v.1.4 in
+        (a.token.end, v.1.0, grind only (v.1.1, ordinary cur.0 (grind only (v.1.1))),
+            grind only (eq, v.1.2), v.1.3),
+     λ h.
+        let v = flows.derive (enter a) (enter b) (calls.1 (grind only (same, h))) cur.1 in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil v.0 a.token.start b.end v.1} output v.3 in
+        grind only (eq, v.2),
+     λ h.
+        let d = iteration cap file a b actual (grind only (same, h)) in
+        loops.derive (enter a) (enter b) k kids d.1 cur output,
+     λ h.
+        let d = origin.dispatch file a b actual (grind only (same, h)) in
+        simple-fields.resolve {i = a.end} (enter a, enter b, refl, refl, refl, refl, d, (λ _. cur.0), cur.1, output),
+     λ h.
+        let v = switches.derive (enter a) (enter b) (calls.2 (grind only (same, h))) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 256 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let v = handlers.derive (enter a) (enter b) (calls.3 (grind only (same, h))) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 259 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = calls.4 (grind only (same, h)) in
+        let v = jumps.derive (enter a) (enter b) d.0 d.1 cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil (jump-kind a.token.kind) a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = functions.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 263 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = classes.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 264 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let x = calls.6 (grind only (same, h)) in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 243 a.token.start a.token.end nil} output (leaf 243 (enter a) (enter b) x.1) in
+        grind only (eq, x.0, ordinary cur.0 (grind only (x.0))),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = modules.derive cap (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 268 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let v = variables.derive (enter a) (enter b) (calls.7 (grind only (same, h))) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 244 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = enums.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 267 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = aliases.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 266 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = interfaces.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 265 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let v = paths.load (enter a) (enter b) (last b).kind (calls.8 (grind only (same, h)))
+            (grind only (same, h)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil v.0 a.token.start b.end v.1} output v.3 in
+        grind only (eq, v.2),
+     λ h.
+        let d = classify (calls.5 (inr (grind only (same, h)))) refl in
+        let v = paths.publish (enter a) (enter b) (last b).kind d (grind only (same, h)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil v.0 a.token.start b.end v.1} output v.3 in
+        grind only (eq, v.2))
+
+pub data Layout (s : List ℕ) (i start stop : ℕ) (kids : View) : ℕ → Type 0 where
+    braced : ((first end : ℕ) × Observed s i start first 19 × Body s first kids end × Token s end 20 stop) → Layout s i start stop kids 242
+    flow : {k : ℕ} → Conditional k → flows.Shape s k kids → Layout s i start stop kids k
+    iteration-layout : {k : ℕ} → Loop k → loops.Last s kids → Layout s i start stop kids k
+    simple-layout : {k : ℕ} → origin.Simple k → simple-fields.Shape s start stop k kids → Layout s i start stop kids k
+    selection-layout : switches.Shape s stop kids → Layout s i start stop kids 256
+    protected-layout : handlers.Shape s kids → Layout s i start stop kids 259
+    jump-layout : {k : ℕ} → jumps.JumpNode k → jumps.Shape s i start k kids → Layout s i start stop kids k
+    routine : functions.Shape s stop kids → Layout s i start stop kids 263
+    object : classes.Shape s stop kids → Layout s i start stop kids 264
+    empty : (Observed s i start stop 27 × kids ≡ nil) → Layout s i start stop kids 243
+    module-layout : modules.Shape cap s stop kids → Layout s i start stop kids 268
+    binding : variables.Shape s stop kids → Layout s i start stop kids 244
+    enumeration : enums.Shape s stop kids → Layout s i start stop kids 267
+    alias : aliases.Shape s stop kids → Layout s i start stop kids 266
+    interface : interfaces.Shape s stop kids → Layout s i start stop kids 265
+    load : {k : ℕ} → Import k → imports.Shape s k stop kids → Layout s i start stop kids k
+    publish : {k : ℕ} → Export k → exports.Shape s k stop kids → Layout s i start stop kids k
+
+pub cover : {s : List ℕ} {i k start stop : ℕ} {kids : View} →
+    Statement k → Fields s i k start stop kids → Layout s i start stop kids k
+cover {k = k} hit d =
+    let cases : (((((k ≡ 242) ⊎ Conditional k) ⊎ (Loop k ⊎ origin.Simple k)) ⊎
+        (((k ≡ 256) ⊎ (k ≡ 259)) ⊎ (jumps.JumpNode k ⊎ (k ≡ 263)))) ⊎
+        ((((k ≡ 264) ⊎ (k ≡ 243)) ⊎ ((k ≡ 268) ⊎ (k ≡ 244))) ⊎
+        (((k ≡ 267) ⊎ (k ≡ 266)) ⊎ ((k ≡ 265) ⊎ (Import k ⊎ Export k))))) =
+        grind only (hit) in
+    elim cases [
+      | inl left ↦ elim left [
+          | inl left ↦ elim left [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (braced (d.0 h))
+                  | inr h ↦ flow h (d.1 h)
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ iteration-layout h (d.2 h)
+                  | inr h ↦ simple-layout h (d.3 h)
+                ]
+            ]
+          | inr right ↦ elim right [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (selection-layout (d.4 h))
+                  | inr h ↦ rw h (protected-layout (d.5 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ jump-layout h (d.6 h)
+                  | inr h ↦ rw h (routine (d.7 h))
+                ]
+            ]
+        ]
+      | inr right ↦ elim right [
+          | inl left ↦ elim left [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (object (d.8 h))
+                  | inr h ↦ rw h (empty (d.9 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ rw h (module-layout (d.10 h))
+                  | inr h ↦ rw h (binding (d.11 h))
+                ]
+            ]
+          | inr right ↦ elim right [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (enumeration (d.12 h))
+                  | inr h ↦ rw h (alias (d.13 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ rw h (interface (d.14 h))
+                  | inr right ↦ elim right [
+                      | inl h ↦ load h (d.15 h)
+                      | inr h ↦ publish h (d.16 h)
+                    ]
+                ]
+            ]
+        ]
+    ]

@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use List, ℕ, length, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use File, Binary, BinaryOperator
+from Rattle.seedbed_typescript.specs.CompilerFields use BinaryOperatorToken
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_or, get_elem?-eq-get_or
+
+abbrev pub Operator : ℕ → Type 0
+Operator = BinaryOperatorToken
+
+pub operators : (k : ℕ) → (BinaryOperator k ↔ Operator k)
+operators k = (λ h. grind only (h), λ h. grind only (h))
+
+pub data Infix (start end : ℕ) : View → Type 0 where
+    triple : {left k right a b c d : ℕ} {l r : View} →
+        Operator k → a ≤ b → c ≤ d →
+        Infix start end (add (add (add nil left start a l) k b c nil) right d end r)
+
+pub data Well (size : ℕ) : View → Type 0 where
+    vacant : Well size nil
+    branch : {pre kids : View} {kind start end : ℕ} →
+        Well size pre → Well size kids → start ≤ end → end ≤ size →
+        (kind ≡ 227 → Infix start end kids) → Well size (add pre kind start end kids)
+
+binary-view : {xs : List Node} {size i : ℕ} {n : Node} {kids : View} →
+    File xs size → i < length xs → Binary xs i n → Means xs n.first i kids → Infix n.start n.end kids
+binary-view {xs} {i = i} {n} file room h tree =
+    let right = get_or xs (i - 1) n in
+    let j = right.first - 2 in
+    let k = right.first - 1 in
+    let left = get_or xs j n in
+    let op = get_or xs k n in
+    let l : j < length xs = grind only (room, h.1, h.2) in
+    let m : k < length xs = grind only (room, h.1, h.2) in
+    let r : i - 1 < length xs = grind only (room, h.0) in
+    let x = get_elem?-eq-get_or xs n l in
+    let y = get_elem?-eq-get_or xs n m in
+    let z = get_elem?-eq-get_or xs n r in
+    let lhs = file.1 j left l x in
+    let rhs = file.1 (i - 1) right r z in
+    let a = add nil left.kind left.start left.end lhs.2.0 in
+    let b = add a op.kind op.start op.end nil in
+    let c = add b right.kind right.start right.end rhs.2.0 in
+    let first : Means xs n.first (suc j) a =
+        snoc {n = left} x l (grind only (h.3)) lhs.0.0 (rw h.3 empty) lhs.2.1 in
+    let middle : Means xs n.first (suc k) b =
+        snoc {n = op} y m (grind only (h.1, h.3, h.4, lhs.0.0)) (grind only (h.4))
+            (grind only (first, h.1, h.4)) (rw h.4 empty) in
+    let last : Means xs n.first (suc (i - 1)) c =
+        snoc {n = right} z r (grind only (h.1, h.3, lhs.0.0)) rhs.0.0
+            (grind only (middle, h.1)) rhs.2.1 in
+    let all : Means xs n.first i c = grind only (last, h.0) in
+    let same = unique tree all in
+    let result : Infix left.start right.end c = triple ((operators op.kind).0 h.9) h.6 h.7 in
+    grind only (same, h.5, h.8, result)
+
+pub well : {xs : List Node} {size lo hi : ℕ} {v : View} →
+    File xs size → Means xs lo hi v → Well size v
+well _ empty = vacant
+well file (snoc {i = i} {n} hit room _ _ pre kids) =
+    let row = file.1 i n room hit in
+    branch (well file pre) (well file kids) row.0.1 row.0.2 (λ k. binary-view file room (row.1 k) kids)

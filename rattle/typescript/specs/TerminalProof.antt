@@ -1,0 +1,206 @@
+from RattleGenerated.Prelude use List, length, ℕ, Bool, true, false, ◌<◌, ◌≤◌, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, Ident, IdentifierName, Property, Module, MemberEnd
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Name
+from Rattle.seedbed_typescript.specs.Modules use AttributeName, EntityHead, EntityRight, AfterDot
+from Rattle.seedbed_typescript.specs.Types use MappedModifier, SameLine, PathScan
+from Rattle.seedbed_typescript.specs.DocRules 256 use PathStart
+from Rattle.seedbed_typescript.specs.DocRules use DocPath, path-empty, path-space, path-ok
+from Rattle.seedbed_typescript.specs.Methods use FieldEnd
+from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop, AttributeEnd
+from native.List use get_or
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev pub Unique : (Parser → Parser → Step → Type 0) → Type 0
+Unique rule = (a b c : Parser) (r s : Step) → rule a b r → rule a c s → b ≡ c × r ≡ s
+
+pub expect : (k : ℕ) → Unique (Expect k)
+expect _ a _ _ (Ok _) (Ok _) x y = (move.skip {a = a} x.1 y.1, refl)
+expect _ _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+expect _ _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+expect _ _ _ _ (Err _) (Err _) x y = grind only (x.1, y.1)
+
+pub take : {k : ℕ} {a b c : Parser} → Take k a b → Take k a c → b ≡ c
+take {k} {a} x y =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl yes-hit ↦ move.emit {a = a} (x.0 yes-hit) (y.0 yes-hit)
+      | inr absent ↦ grind only (x.1 absent, y.1 absent)
+    ]
+
+pub semi : Unique Semicolon
+semi a _ _ (Ok _) (Ok _) (inl x) (inl y) = (move.skip {a = a} x.1 y.1, refl)
+semi _ _ _ (Ok _) (Ok _) (inl x) (inr y) = absurd (y.0 x.0)
+semi _ _ _ (Ok _) (Ok _) (inr x) (inl y) = absurd (x.0 y.0)
+semi _ _ _ (Ok _) (Ok _) (inr x) (inr y) = grind only (x.2, y.2)
+semi _ _ _ (Ok _) (Err _) x y = absurd (grind only (x, y.0, y.1))
+semi _ _ _ (Err _) (Ok _) x y = absurd (grind only (y, x.0, x.1))
+semi _ _ _ (Err _) (Err _) x y = grind only (x.2, y.2)
+
+pub ident : Unique Ident
+ident a _ _ (Ok _) (Ok _) x y = (move.emit {a = a} x.1 y.1, refl)
+ident _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+ident _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+ident _ _ _ (Err _) (Err _) x y = grind only (x.1, y.1)
+
+pub name : Unique IdentifierName
+name a _ _ (Ok _) (Ok _) x y = (move.emit {a = a} x.1 y.1, refl)
+name _ _ _ (Ok _) (Err _) x y = absurd (grind only (x.0, y.0))
+name _ _ _ (Err _) (Ok _) x y = absurd (grind only (x.0, y.0))
+name _ _ _ (Err _) (Err _) x y = grind only (x, y)
+
+pub context : Unique ContextIdentifier
+context a _ _ (Ok _) (Ok _) x y = (move.emit {a = a} x.1 y.1, refl)
+context _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+context _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+context _ _ _ (Err _) (Err _) x y = grind only (x.1, y.1)
+
+pub property : Unique Property
+property a _ _ (Ok _) (Ok _) x y = (move.emit {a = a} x.1 y.1, refl)
+property _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+property _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+property _ _ _ (Err _) (Err _) x y = grind only (x.1, y.1)
+
+pub module-name : Unique Module
+module-name a _ _ (Ok _) (Ok _) x y = (move.emit {a = a} x.1 y.1, refl)
+module-name _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+module-name _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+module-name _ _ _ (Err _) (Err _) x y = grind only (x.1, y.1)
+
+pub attribute : Unique AttributeName
+attribute a _ _ (Ok _) (Ok _) (inl x) (inl y) = (move.emit {a = a} x.1 y.1, refl)
+attribute _ _ _ (Ok _) (Ok _) (inl x) (inr y) = absurd (grind only (x.0, y.0))
+attribute _ _ _ (Ok _) (Ok _) (inr x) (inl y) = absurd (grind only (x.0, y.0))
+attribute a _ _ (Ok _) (Ok _) (inr x) (inr y) = (move.emit {a = a} x.1 y.1, refl)
+attribute _ _ _ (Ok _) (Err _) x y = absurd (grind only (x, y.0, y.1))
+attribute _ _ _ (Err _) (Ok _) x y = absurd (grind only (y, x.0, x.1))
+attribute _ _ _ (Err _) (Err _) x y = grind only (x.2, y.2)
+
+pub member-end : (m : Mark) (k : ℕ) → Unique (MemberEnd m k)
+member-end _ _ _ _ _ (Ok _) (Ok _) (inl x) (inl y) =
+    (grind only (move.following x.1.1 y.1.1, x.2, y.2), refl)
+member-end _ _ _ _ _ (Ok _) (Ok _) (inl x) (inr y) = absurd (y.0 x.0)
+member-end _ _ _ _ _ (Ok _) (Ok _) (inr x) (inl y) = absurd (x.0 y.0)
+member-end _ _ _ _ _ (Ok _) (Ok _) (inr x) (inr y) = grind only (x.2, y.2)
+member-end _ _ _ _ _ (Ok _) (Err _) x y = absurd (grind only (x, y.0, y.1))
+member-end _ _ _ _ _ (Err _) (Ok _) x y = absurd (grind only (y, x.0, x.1))
+member-end _ _ _ _ _ (Err _) (Err _) x y = grind only (x.2, y.2)
+
+pub mapped : (k : ℕ) → Unique (MappedModifier k)
+mapped k a b c r s x y =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    let cases : sign ⊎ ¬ sign = grind in
+    elim cases [
+      | inl h ↦
+          let left = x.0 h in
+          let right = y.0 h in
+          expect k left.0 b c r s left.2 (rw (move.emit {a = a} left.1 right.1) right.2)
+      | inr h ↦ (take (x.1 h).0 (y.1 h).0, grind only ((x.1 h).1, (y.1 h).1))
+    ]
+
+pub same-line : {a : Parser} {k l : ℕ} → SameLine a k → SameLine a l → k ≡ l
+same-line x y = grind only (doc.agree x.2 y.2, x.3, y.3)
+
+pub after-dot : {a : Parser} {u v : Bool} → AfterDot a u → AfterDot a v → u ≡ v
+after-dot {a} x y =
+    let candidate = a.line ≡ true × 80 ≤ a.token.kind in
+    let cases : candidate ⊎ ¬ candidate = grind in
+    elim cases [
+      | inl h ↦
+          let first = x.1 h in
+          let other = y.1 h in
+          grind only (same-line {a = a} first.1 other.1, first.2, first.3, other.2, other.3)
+      | inr h ↦ grind only (x.0 h, y.0 h)
+    ]
+
+ordinary : (k : ℕ) (a b c : Parser) (r s : Step) → ¬ (a.token.kind ≡ 1) →
+    EntityHead false k a b r → EntityHead false k a c s → b ≡ c × r ≡ s
+ordinary _ a _ _ (Ok _) (Ok _) h x y = (move.emit {a = a} (x.2 h refl).1 (y.2 h refl).1, refl)
+ordinary _ _ _ _ (Ok _) (Err _) h x y = absurd (grind only ((x.2 h refl).0, (y.2 h refl).0))
+ordinary _ _ _ _ (Err _) (Ok _) h x y = absurd (grind only ((x.2 h refl).0, (y.2 h refl).0))
+ordinary _ _ _ _ (Err _) (Err _) h x y = grind only ((x.2 h refl).1, (y.2 h refl).1)
+
+pub entity-head : (strict : Bool) (k : ℕ) → Unique (EntityHead strict k)
+entity-head strict k a b c r s x y =
+    let cases : (a.token.kind ≡ 1) ⊎ ¬ (a.token.kind ≡ 1) = grind in
+    elim cases [
+      | inl eof ↦ grind only (x.0 eof, y.0 eof)
+      | inr h ↦
+          let mode : (strict ≡ true) ⊎ (strict ≡ false) = grind in
+          elim mode [
+            | inl t ↦ context a b c r s (x.1 h t) (y.1 h t)
+            | inr f ↦ ordinary k a b c r s h (rw f at x) (rw f at y)
+          ]
+    ]
+
+pub entity-right : (strict : Bool) → Unique (EntityRight strict)
+entity-right _ _ _ _ _ _ (inl x) (inl y) = grind only (x.1, x.2, y.1, y.2)
+entity-right _ a _ _ _ _ (inl x) (inr y) = absurd (grind only (after-dot {a = a} x.0 y.0))
+entity-right _ a _ _ _ _ (inr x) (inl y) = absurd (grind only (after-dot {a = a} x.0 y.0))
+entity-right strict a b c r s (inr x) (inr y) =
+    let cases : (a.token.kind ≡ 81) ⊎ ¬ (a.token.kind ≡ 81) = grind in
+    elim cases [
+      | inl private ↦ grind only (x.1 private, y.1 private)
+      | inr h ↦ entity-head strict 1003 a b c r s (x.2 h) (y.2 h)
+    ]
+
+pub field-end : (n start : ℕ) (typed init : Bool) → Unique (FieldEnd n start typed init)
+field-end n start typed init a b c r s x y =
+    let k = a.token.kind in
+    let decorator = k ≡ 60 × a.line ≡ false in
+    let call = k ≡ 21 in
+    let terminator = (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    let problem = init ≡ false × ¬ terminator × ((typed ≡ true) ⊎ Name n) in
+    let cases : decorator ⊎ call ⊎ (¬ decorator × ¬ call) = grind in
+    elim cases [
+      | inl dec ↦ grind only (x.0 dec, y.0 dec)
+      | inr (inl app) ↦ grind only (x.1 app, y.1 app)
+      | inr (inr h) ↦
+          let left = x.2 h.0 h.1 in
+          let right = y.2 h.0 h.1 in
+          let choice : problem ⊎ ¬ problem = grind in
+          elim choice [
+            | inl bad ↦ grind only (bad, left.0, left.1, right.0, right.1)
+            | inr ok ↦ semi a b c r s (left.2 (grind only (ok))) (right.2 (grind only (ok)))
+          ]
+    ]
+
+abbrev Until : (ℕ → Type 0) → ℕ → ℕ → ℕ → Type 0
+Until stop lo size x = (lo ≤ x × (lo < x → x ≤ size) × ((i : ℕ) → lo ≤ i → i < x → ¬ (stop i))) ×
+    (x < size → stop x)
+
+before : {stop : ℕ → Type 0} {lo size x y : ℕ} → Until stop lo size x → Until stop lo size y → x ≤ y
+before {y = y} a b = grind only (a.0.2 y b.0.0, b.0.0, a.0.1, b.1)
+
+first : {stop : ℕ → Type 0} {lo size x y : ℕ} → Until stop lo size x → Until stop lo size y → x ≡ y
+first {stop} a b = grind only (before {stop = stop} a b, before {stop = stop} b a)
+
+pub quote-end : {s : List ℕ} {lo q x y : ℕ} → AttributeEnd s lo q x → AttributeEnd s lo q y → x ≡ y
+quote-end {s} {q = q} = first {stop = λ i. get_or s i 0 ≡ q} {size = length s}
+
+pub path-end : {s : List ℕ} {lo x y : ℕ} → PathEnd s lo x → PathEnd s lo y → x ≡ y
+path-end {s} = first {stop = λ i. PathStop (get_or s i 0)} {size = length s}
+
+path-start : {a b c : Parser} → PathStart a b → PathStart a c → b ≡ c
+path-start {a} {b} {c} x y =
+    grind only (move.skip {a = record a { doc = true }} {b = record b { doc = true }} {c = record c { doc = true }}
+        x.0 y.0, x.1, y.1)
+
+path : {a b c : Parser} → PathScan a b → PathScan a c → b ≡ c
+path {a} {b} {c} x y =
+    let same = path-start {a = a} x.2 y.2 in
+    let end = path-end {s = x.0.source.now} {lo = x.0.token.end} {y = y.1} x.4 (rw same y.4) in
+    move.skip {a = record x.0 { token = record x.0.token { end = x.1 } }} {b = b} {c = c} x.5
+        (grind only (same, end, y.5))
+
+pub doc-path : {cap : ℕ} → Unique (DocPath cap)
+doc-path a _ _ _ _ (path-empty _ x _ l) (path-empty _ y _ r) = grind only (path-start {a = a} x y, l, r)
+doc-path a _ _ _ _ (path-empty _ x stop _) (path-space _ y _ _) = absurd (grind only (path-start {a = a} x y.2, stop, y.3))
+doc-path a _ _ _ _ (path-empty _ x stop _) (path-ok _ y _ _) = absurd (grind only (path-start {a = a} x y.2, stop, y.3))
+doc-path a _ _ _ _ (path-space _ x _ _) (path-empty _ y stop _) = absurd (grind only (path-start {a = a} x.2 y, stop, x.3))
+doc-path a _ _ _ _ (path-ok _ x _ _) (path-empty _ y stop _) = absurd (grind only (path-start {a = a} x.2 y, stop, x.3))
+doc-path a _ _ _ _ (path-space _ x _ l) (path-space _ y _ r) = grind only (path {a = a} x y, l, r)
+doc-path a _ _ _ _ (path-ok _ x _ l) (path-ok _ y _ r) = grind only (path {a = a} x y, l, r)
+doc-path a _ _ _ _ (path-space _ x h _) (path-ok _ y k _) = absurd (grind only (path {a = a} x y, h, k))
+doc-path a _ _ _ _ (path-ok _ x h _) (path-space _ y k _) = absurd (grind only (path {a = a} x y, h, k))

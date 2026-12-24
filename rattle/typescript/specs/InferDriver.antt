@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod InferDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Operand
+from Rattle.seedbed_typescript.specs.OperandRules cap use InferBound, unbounded, failed-bound, constraint, ambiguous,
+    ConstraintCalls, Infer, InferCalls, infer-name, infer-constraint, infer-finish, inferred
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, constraint-body
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+from Rattle.seedbed_typescript.specs.EntityDriver cap use head
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expression, Expressions
+from Rattle.seedbed_typescript.specs.UnionDriver cap use Rule
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Bound : Bool → Parser → Parser → Step → Type 0
+Bound mode a b r = (d : InferBound mode a b r) × ((g : Goal) → Need (ConstraintCalls d) g → Run g)
+
+pub bound : (mode : Bool) (a : Parser) → Ready cap 0 a → Expressions (cost cap 1 a) → Answer cap (Bound mode) a
+bound mode a cur evaluate =
+    let cases : (a.token.kind ≡ 96) ⊎ ¬ (a.token.kind ≡ 96) = grind only (cur.1) in
+    elim cases [
+      | inr absent ↦ (a, Ok tt, (unbounded absent refl, λ _ h. absurd h), frame.unchanged cap a cur.0)
+      | inl hit ↦
+          let p = advance a cur (grind only (hit)) in
+          bind p.0 (Expression false)
+              (evaluate false p.0 (p.3.0, grind only (p.3.1)) (grind only ((p.2.3 refl).0)))
+              (λ b e bad tail.
+                  let run : Run (constraint-body p.0 b (Err e)) = node bad.0 bad.1 in
+                  (b, Err e, (failed-bound hit p.1 bad.2, λ _ eq. rw eq run), frame.compose a p.0 b p.2 tail))
+              (λ x d step.
+                  let run : Run (constraint-body p.0 x (Ok tt)) = node d.0 d.1 in
+                  let question = mode ≡ true × x.token.kind ≡ 58 in
+                  let choice : question ⊎ ¬ question = grind only (hit) in
+                  elim choice [
+                    | inl h ↦ (a, Ok tt, (ambiguous hit p.1 d.2 h.0 h.1 refl, λ _ eq. rw eq run),
+                        frame.unchanged cap a cur.0)
+                    | inr h ↦ (x, Ok tt, (constraint hit p.1 d.2 h, λ _ eq. rw eq run),
+                        frame.compose a p.0 x p.2 step)
+                  ])
+    ]
+
+abbrev pub Direct : Bool → Parser → Parser → Step → Type 0
+Direct mode a b r = (d : Infer mode a b r) × ((g : Goal) → Need (InferCalls d) g → Run g) ×
+    (r ≡ Ok tt → Builds Operand a b)
+
+pub direct : (mode : Bool) (a : Parser) → a.token.kind ≡ 140 → Ready cap 0 a →
+    Expressions (cost cap 2 a) → Answer cap (Direct mode) a
+direct mode a hit cur evaluate =
+    let p = advance a cur (grind only (hit)) in
+    bind p.0 (EntityHead true 1003) (head true 1003 p.0 (grind only (hit)) p.3.0)
+        (λ b e bad tail. (b, Err e, (infer-name hit p.1 bad, λ _ h. absurd h,
+            λ ok. absurd (grind only (ok))), frame.compose a p.0 b p.2 tail))
+        (λ q name step.
+            let pre = frame.compose a p.0 q p.2 step in
+            let ready : Ready cap 0 q = frame.after a q cur pre (grind only (hit)) in
+            bind q (Bound mode) (bound mode q ready (λ flag x r lt.
+                evaluate flag x r (grind only (lt, (pre.3 refl).0))))
+                (λ b e bad tail. (b, Err e, (infer-constraint hit p.1 name bad.0, bad.1,
+                    λ ok. absurd (grind only (ok))), frame.compose a q b pre tail))
+                (λ x d done.
+                    let y = close (mark p.0) 169 x in
+                    let full = frame.wrap cap 169 a x (mark p.0) (frame.compose a q x pre done) in
+                    let row = frame.append cap (mark a) 196 y in
+                    (close (mark a) 196 y, Ok tt, (infer-finish hit p.1 name d.0 refl, d.1,
+                        λ _. (grind only (full.0.2, row.2), row.1.0, inr (inr (inl row.1.1)))),
+                        frame.wrap cap 196 a y (mark a) full)))
+
+pub total : (mode : Bool) (a : Parser) → a.token.kind ≡ 140 → Ready cap 0 a →
+    Expressions (cost cap 2 a) → Answer cap (Rule mode) a
+total mode a hit cur evaluate =
+    let d = direct mode a hit cur evaluate in
+    (d.0, d.1, (inferred d.2.0, d.2.1, d.2.2), d.3)

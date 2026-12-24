@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use Bool, true, false, List, ℕ, length, eqb, ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Identifier use
+    Allowed, Piece, Earliest, NamePrefix, empty-name, letter, NameStop, NameRun, Name, Decoded, ascii
+from Rattle.seedbed_typescript.specs.Ascii use End, part
+use Rattle.seedbed_typescript.specs.Ascii as narrow
+use Rattle.seedbed_typescript.specs.Utf8 as utf8
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+use Rattle.seedbed_typescript.specs.Spelling as spelling
+use Rattle.seedbed_typescript.specs.Keywords as keywords
+
+pub classified : {c : ℕ} {first : Bool} → Allowed c first true → Allowed c first false → ⊥
+classified {c} allowed denied =
+    let cases : (c < 128) ⊎ (128 ≤ c) = grind in
+    elim cases [
+      | inl low ↦ grind only (allowed.0 low, denied.0 low)
+      | inr high ↦ grind only (allowed.1 high, denied.1 high)
+    ]
+
+pub piece : {s : List ℕ} {i c w code d n issue : ℕ} →
+    Piece s i c w code → Piece s i d n issue → c ≡ d × w ≡ n × code ≡ issue
+piece (inl a) (inl b) = escapes.unique a.1 b.1
+piece (inl a) (inr b) = absurd (b.0 a.0)
+piece (inr a) (inl b) = absurd (a.0 b.0)
+piece (inr a) (inr b) = grind only (utf8.unique a.1 b.1, a.2, b.2)
+
+abbrev Letter : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ → Bool → Type 0
+Letter s origin i code offset seen stop kept pos flag =
+    (c w issue : ℕ) × i < length s × Piece s i c w issue × 0 < w ×
+    Allowed c (eqb i origin) true × Earliest code offset issue (i + w) kept pos ×
+    End part s (i + w) stop × flag ≡ (seen || eqb (get_or s i 0) 92)
+
+disjoint : {s : List ℕ} {origin i code offset stop kept pos : ℕ} {seen flag : Bool} →
+    NameStop s origin i → Letter s origin i code offset seen stop kept pos flag → ⊥
+disjoint {s} {origin} {i} end d =
+    elim (end d.3) [
+      | inl plain ↦
+          let one : Piece s i (get_or s i 0) 1 0 = inr (plain.2, ascii (grind) plain.1, grind) in
+          grind only (piece d.4 one, plain, d.6.0)
+      | inr other ↦
+          let same = piece d.4 other.3 in
+          elim other.4 [
+            | inl stalled ↦ grind only (same.1, d.5, stalled)
+            | inr bad ↦ classified d.6 (grind only (same.0, bad))
+          ]
+    ]
+
+advance : {s : List ℕ} {origin i code offset j k x y u v : ℕ} {seen a b : Bool} →
+    Letter s origin i code offset seen j x y a → Letter s origin i code offset seen k u v b →
+    j ≡ k × x ≡ u × y ≡ v × a ≡ b
+advance {s} {i = i} {k = k} left right =
+    let same = piece left.4 right.4 in
+    let tail : End part s (i + left.1) k = grind only (same.1, right.8) in
+    (narrow.unique {test = part} left.8 tail, grind only (same, left.7, right.7),
+        grind only (same, left.7, right.7), grind only (left.9, right.9))
+
+data Path (s : List ℕ) (origin stop code offset : ℕ) (flag : Bool) : ℕ → ℕ → ℕ → Bool → Type 0 where
+    done : NameStop s origin stop → Path s origin stop code offset flag stop code offset flag
+    more : {i j initial at kept pos : ℕ} {seen next : Bool} →
+        Letter s origin i initial at seen j kept pos next → Path s origin stop code offset flag j kept pos next →
+        Path s origin stop code offset flag i initial at seen
+
+rewind : {s : List ℕ} {origin stop code offset i kept pos : ℕ} {flag seen : Bool} →
+    NamePrefix s origin i kept pos seen → Path s origin stop code offset flag i kept pos seen →
+    Path s origin stop code offset flag origin 0 0 false
+rewind empty-name tail = tail
+rewind (letter {c = c} {w} {issue} pre lt d pos _ ok first rest eq) tail =
+    rewind pre (more (c, w, issue, lt, d, pos, ok, first, rest, eq) tail)
+
+same-path : {s : List ℕ} {origin j k x y u v : ℕ} {a b : Bool} {i code offset : ℕ} {seen : Bool} →
+    Path s origin j x y a i code offset seen → Path s origin k u v b i code offset seen →
+    j ≡ k × x ≡ u × y ≡ v × a ≡ b
+same-path (done _) (done _) = grind
+same-path (done end) (more step _) = absurd (disjoint end step)
+same-path (more step _) (done end) = absurd (disjoint end step)
+same-path {s} {origin} {k = k} {u = u} {v} {b = b} (more {j = j} {kept = kept} {pos} {next = next} a d) (more c e) =
+    let tail : Path s origin k u v b j kept pos next = grind only (advance a c, e) in
+    same-path d tail
+
+pub unique-run : {s : List ℕ} {origin j k x y u v : ℕ} {a b : Bool} →
+    NameRun s origin j x y a → NameRun s origin k u v b → j ≡ k × x ≡ u × y ≡ v × a ≡ b
+unique-run left right = same-path (rewind left.2 (done left.3)) (rewind right.2 (done right.3))
+
+pub unique : {s : List ℕ} {i : ℕ} {t u : Token} → Name s i t → Name s i u → t ≡ u
+unique (a, inl x) (b, inl y) =
+    let same = utf8.unique x.3 y.3 in
+    grind only (a, b, same, x.4, x.5, x.6, x.7, y.4, y.5, y.6, y.7)
+unique (_, inl x) (_, inr y) = absurd (grind only (unique-run x.2 y.2, y.1))
+unique (_, inr x) (_, inl y) = absurd (grind only (unique-run x.2 y.2, x.1))
+unique {s} {i} {t} {u} (a, inr x) (b, inr y) =
+    let same = unique-run x.2 y.2 in
+    let clean : eqb (get_or s i 0) 35 ≡ false → t.code ≡ 0 → t.kind ≡ u.kind = λ plain ok.
+        let left = x.4 plain in
+        let right = y.4 plain in
+        let other : u.code ≡ 0 = grind only (same.1, ok) in
+        let cases : (x.0 ≡ true) ⊎ (x.0 ≡ false) = grind in
+        elim cases [
+          | inl escaped ↦ spelling.unique (left.3 ok escaped)
+              (rw same.0 (right.3 other (grind only (escaped, same.3))))
+          | inr ordinary ↦ keywords.unique (left.2 ok ordinary)
+              (rw same.0 (right.2 other (grind only (ordinary, same.3))))
+        ] in
+    grind only (a, b, same, clean, x.3, y.3, x.4, y.4)
+
+abbrev pub Exact : List ℕ → ℕ → Token → Type 0
+Exact s i t = Name s i t × ((u : Token) → Name s i u → t ≡ u)
+
+pub exact : {s : List ℕ} {i : ℕ} {t : Token} → Name s i t → Exact s i t
+exact d = (d, λ _ other. unique d other)

@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌≡◌
+mod ContainerAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, left
+from Rattle.seedbed_typescript.specs.FileFields use Body
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Optional, One, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.StatementAgreement cap use rows, test
+from Rattle.seedbed_typescript.specs.StatementDispatch cap use Fields
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.SwitchLabels cap as labels
+use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
+use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
+
+pub data Clauses : View → Type 0 where
+    empty : Clauses nil
+    snoc : {pre kids : View} {k start stop : ℕ} → Clauses pre → schema.CaseOrDefaultClause k →
+        Layout k kids → Clauses (add pre k start stop kids)
+
+label : {s : List ℕ} {k i j : ℕ} {expr body : View} → labels.Head k expr → Body s i body j →
+    schema.CaseOrDefaultClause k × Layout k (join expr body)
+label (labels.matched d) body = (grind, schema.case-clause (test d) (rows body))
+label {body = v} labels.fallback body = (grind, rw (left v) (schema.default-clause (rows body)))
+
+clauses : {s : List ℕ} {v : View} → labels.Clauses s v → Clauses v × Many schema.CaseOrDefaultClause v
+clauses labels.empty = (empty, schema.empty)
+clauses (labels.extend earlier h body) =
+    let pre = clauses earlier in
+    let d = label h body in
+    (snoc pre.0 d.0 d.1, schema.append pre.1 d.0)
+
+abbrev pub Selection : ℕ → View → Type 0
+Selection stop v = (expr items : View) × (start : ℕ) × v ≡ add expr 270 start stop items ×
+    Clauses items × Layout 270 items
+
+selection : {s : List ℕ} {stop : ℕ} {v : View} → switches.Shape s stop v → Selection stop v
+selection (switches.selection-fields {cond} {items} {start} _ list) =
+    let d = clauses list in
+    (cond, items, start, refl, d.0, schema.case-block d.1)
+
+pub data Protected : View → Type 0 where
+    block : {start stop : ℕ} {kids : View} → Layout 242 kids → Protected (add nil 242 start stop kids)
+    caught : {start stop : ℕ} {variable body : View} →
+        Optional schema.VariableDeclaration variable → Protected body → Layout 300 (join variable body) →
+        Protected (add nil 300 start stop (join variable body))
+    pair : {x y : View} → Protected x → Protected y → Protected (join x y)
+
+binding : {v : View} → handlers.Binding v → Optional schema.VariableDeclaration v
+binding handlers.absent = inl refl
+binding handlers.variable = inr (row refl)
+
+body : {s : List ℕ} {v : View} → handlers.Block s v → Protected v × One schema.Block v
+body (handlers.braces d) = (block (schema.block (rows d.4)), row refl)
+
+clause : {s : List ℕ} {v : View} → handlers.Clause s v → Protected v
+clause (handlers.clause {binding = x} {body = y} d b) =
+    let child = body b in
+    caught {variable = x} {body = y} (binding d) child.0
+        (schema.catch-clause {slot-block = y} {slot-variableDeclaration = x} child.1 (binding d))
+
+handled : {s : List ℕ} {k : ℕ} {v : View} → handlers.Handled s k v → Protected v
+handled (handlers.alone d) = (body d).0
+handled (handlers.catches d arm) = pair (body d).0 (clause arm)
+
+handler : {s : List ℕ} {v : View} → handlers.Shape s v → Protected v
+handler (handlers.without-finally d _) = handled d
+handler (handlers.cleanup d b) = pair (handled d) (body b).0
+
+abbrev pub Modules : ℕ → View → Type 0
+Modules stop v = (i j : ℕ) (kids : View) → modules.Route (add nil 269 i j kids) v →
+    j ≡ stop × Layout 269 kids
+
+namespace : {s : List ℕ} {stop : ℕ} {v : View} → modules.Shape cap s stop v → Modules stop v
+namespace d i j kids path =
+    let found = modules.locate cap d path in
+    (found.1, schema.module-block (rows found.0.4))
+
+abbrev pub Children : ℕ → ℕ → View → Type 0
+Children k stop v = (k ≡ 256 → Selection stop v) × (k ≡ 259 → Protected v) × (k ≡ 268 → Modules stop v)
+
+pub prove : {s : List ℕ} {i k start stop : ℕ} {v : View} → Fields s i k start stop v → Children k stop v
+prove d = (λ h. selection (d.4 h), λ h. handler (d.5 h), λ h. namespace (d.10 h))

@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, cond, eqb, length, inl, inr, refl, ◌<◌, ◌≡◌
+mod TemplateDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, template-simple
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.TemplateRules cap use Substituted, values
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.AtomicRules cap use types
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, template
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below, within
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TemplateTokenDriver use token
+use Rattle.seedbed_typescript.specs.TemplateLoopDriver cap as loop
+
+pub total : (tagged : Bool) (a : Parser) → Ready cap 0 a → Tag a → Below (cost cap 3 a) →
+    (b : Parser) × (r : Step) × Run (template tagged a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) (cond (eqb a.token.kind 15) 15 229) b × length a.nodes < length b.nodes)
+total tagged a cur (inl simple) _ =
+    let d = token cap tagged a cur.0 in
+    let eq : cond (eqb a.token.kind 15) 15 229 ≡ a.token.kind = grind only (simple) in
+    (d.0, Ok tt, node (template-simple refl simple d.1) (λ _ h. absurd h),
+        d.2, λ _. (rw eq d.3, d.4))
+total tagged a cur (inr head) below =
+    let d = loop.total Substituted values 240 229 tagged (mark a) a cur head
+        (λ p depth ready.
+            let x = record p { no_in = false } in
+            let e = within (cost cap 3 a) x ready (grind only (depth)) below in
+            (record e.0 { no_in = p.no_in }, e.1,
+                ((e.0, project e.2, refl), λ _ h. rw h e.2), e.3)) in
+    let eq : ◌≡◌ {A = ℕ} (cond (eqb a.token.kind 15) 15 229) 229 = grind only (head) in
+    (d.0, d.1, node d.2.0 d.2.1, d.3, rw eq d.2.2)
+
+pub literal : (m : Mark) (a : Parser) → Ready cap 0 a → a.token.kind ≡ 16 → Entries (cost cap 2 a) →
+    Answer cap (loop.Result Entry types 205 false 204 m) a
+literal m a cur head entries =
+    loop.total Entry types 205 204 false m a cur head
+        (λ p depth ready.
+            let e = entries true p (ready.0, grind only (ready.1)) (grind only (depth)) in
+            (e.0, e.1, (e.2.1, λ _ h. rw h e.2.0), e.3))

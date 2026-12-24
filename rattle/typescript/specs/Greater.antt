@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use List, cond, eqb, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+abbrev suffix : List ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+suffix s stop plain equal =
+    cond (eqb (get_or s stop 0) 61) (equal, stop + 1) (plain, stop)
+
+abbrev pub longest : List ℕ → ℕ → ℕ × ℕ
+longest s i =
+    cond (eqb (get_or s i 0) 62)
+        (cond (eqb (get_or s (i + 1) 0) 62)
+            (cond (eqb (get_or s (i + 2) 0) 62)
+                (suffix s (i + 3) 50 73)
+                (suffix s (i + 2) 49 72))
+            (suffix s (i + 1) 32 34))
+        (0, i)
+
+abbrev pub Bounds : List ℕ → ℕ → (ℕ × ℕ) → Type 0
+Bounds s i pair =
+    i ≤ pair.1 × pair.1 ≤ i + 4 × (i < pair.1 → pair.1 ≤ length s)
+
+pub inside : (s : List ℕ) (i : ℕ) → i ≤ length s →
+    i ≤ (longest s i).1 × (longest s i).1 ≤ length s × ¬ ((longest s i).0 ≡ 1)
+inside s i room = grind only (room, with_elements)

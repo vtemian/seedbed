@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod UnionRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, Expect, Skip
+from Rattle.seedbed_typescript.specs.OperandRules cap use Rule, OperandParse, callable, function-test, BaseSyntax, OperandTypeCalls
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Constructor, Operand
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard, Phase, entry, body, Separated, SeparatedCalls
+from Rattle.seedbed_typescript.specs.CallableRules cap use CallableCalls, FailedTestCalls
+from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, provided, empty
+
+pub data Constituent (base : Rule) (mode union intersection : Bool)
+        (a : Parser) : Parser → Step → Type 0 where
+    probe-error : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test false) a a (Err e) →
+        b ≡ a → Constituent base mode union intersection a b (Err e)
+    function : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test true) a a (Ok tt) →
+        b ≡ a → e ≡ record { code = cond intersection 1387 1385; offset = a.end } →
+        Constituent base mode union intersection a b (Err e)
+    constructor : {b : Parser} {e : Diagnostic} → Guard union intersection → base (function-test false) a a (Ok tt) →
+        Constructor a true → b ≡ a → e ≡ record { code = cond intersection 1388 1386; offset = a.end } →
+        Constituent base mode union intersection a b (Err e)
+    operand : {b : Parser} {r : Step} →
+        (Guard union intersection → base (function-test false) a a (Ok tt) × Constructor a false) →
+        OperandParse base mode a b r → Constituent base mode union intersection a b r
+
+abbrev pub Intersection : Rule → Bool → Bool → Parser → Parser → Step → Type 0
+Intersection base mode union = Separated 51 194 (Constituent base mode union)
+
+abbrev pub Union : Rule → Bool → Parser → Parser → Step → Type 0
+Union base mode = Separated 52 193 (Intersection base mode)
+
+abbrev pub IntersectionType : ℕ → Type 0
+IntersectionType k = Operand k ⊎ (k ≡ 194)
+
+abbrev pub UnionType : ℕ → Type 0
+UnionType k = IntersectionType k ⊎ (k ≡ 193)
+
+abbrev pub Ordinary : Rule → Parser → Type 0
+Ordinary base a = a.depth < cap × Constructor (enter a) false × base (function-test false) (enter a) (enter a) (Ok tt)
+
+abbrev pub Head : Rule → Bool → Parser → Parser → Type 0
+Head base mode a p = Ordinary base a × Union base mode (enter a) p (Ok tt)
+
+abbrev pub Extends : Bool → Parser → Type 0
+Extends mode p = mode ≡ true × p.line ≡ false × p.token.kind ≡ 96
+
+abbrev pub Bound : Rule → Bool → Parser → Parser → Type 0
+Bound base mode a q = (p : Parser) × Head base mode a p × Extends mode p × Skip p q
+
+pub data Derive (base : Rule) : Phase → Parser → Parser → Step → Type 0 where
+    scoped : {mode : Bool} {a x b : Parser} {r : Step} →
+        Derive base (body mode) (type-start a) x r →
+        b ≡ type-return a x → Derive base (entry mode) a b r
+    exhausted : {mode : Bool} {a b : Parser} {e : Diagnostic} → cap ≤ a.depth →
+        b ≡ a → e ≡ depth-limit a → Derive base (body mode) a b (Err e)
+    binding-error : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < cap →
+        Constructor (enter a) false → base (function-test false) (enter a) (enter a) (Err e) → b ≡ enter a → Derive base (body mode) a b (Err e)
+    signature : {mode : Bool} {a b : Parser} {r : Step} → a.depth < cap →
+        base (callable mode) (enter a) b r → Derive base (body mode) a b r
+    invalid-union : {mode : Bool} {a b : Parser} {e : Diagnostic} → Ordinary base a →
+        Union base mode (enter a) b (Err e) → Derive base (body mode) a b (Err e)
+    plain : {mode : Bool} {a p b : Parser} → Head base mode a p → ¬ (Extends mode p) →
+        b ≡ record p { depth = a.depth } → Derive base (body mode) a b (Ok tt)
+    invalid-bound : {mode : Bool} {a q b : Parser} {e : Diagnostic} → Bound base mode a q →
+        Derive base (body false) q b (Err e) → Derive base (body mode) a b (Err e)
+    question : {mode : Bool} {a q x b : Parser} {e : Diagnostic} → Bound base mode a q →
+        Derive base (body false) q x (Ok tt) → Expect 58 x b (Err e) → Derive base (body mode) a b (Err e)
+    then-type : {mode : Bool} {a q x y b : Parser} {e : Diagnostic} → Bound base mode a q →
+        Derive base (body false) q x (Ok tt) → Expect 58 x y (Ok tt) →
+        Derive base (entry true) y b (Err e) → Derive base (body mode) a b (Err e)
+    colon : {mode : Bool} {a q x y t b : Parser} {e : Diagnostic} → Bound base mode a q →
+        Derive base (body false) q x (Ok tt) → Expect 58 x y (Ok tt) →
+        Derive base (entry true) y t (Ok tt) → Expect 59 t b (Err e) → Derive base (body mode) a b (Err e)
+    else-type : {mode : Bool} {a q x y t u b : Parser} {e : Diagnostic} → Bound base mode a q →
+        Derive base (body false) q x (Ok tt) → Expect 58 x y (Ok tt) →
+        Derive base (entry true) y t (Ok tt) → Expect 59 t u (Ok tt) →
+        Derive base (entry true) u b (Err e) → Derive base (body mode) a b (Err e)
+    conditional : {mode : Bool} {a q x y t u f b : Parser} → Bound base mode a q →
+        Derive base (body false) q x (Ok tt) → Expect 58 x y (Ok tt) →
+        Derive base (entry true) y t (Ok tt) → Expect 59 t u (Ok tt) →
+        Derive base (entry true) u f (Ok tt) → b ≡ record (close (mark a) 195 f) { depth = a.depth } →
+        Derive base (body mode) a b (Ok tt)
+
+abbrev pub ConstituentCalls : {mode union inter : Bool} {a b : Parser} {r : Step} →
+    Constituent BaseSyntax mode union inter a b r → Calls
+ConstituentCalls {a = a} (probe-error {e = e} _ d _) = FailedTestCalls {a = a} {e = e} d
+ConstituentCalls (function _ d _ _) = FunctionTestCalls d.0
+ConstituentCalls (constructor _ d _ _ _) = FunctionTestCalls d.0
+ConstituentCalls {union = union} {inter = inter} (operand head d) =
+    both (provided (Guard union inter) (λ g. FunctionTestCalls (head g).0.0)) (OperandTypeCalls d)
+
+abbrev pub UnionCalls : {mode : Bool} {a b : Parser} {r : Step} →
+    Union BaseSyntax mode a b r → Calls
+UnionCalls d = SeparatedCalls (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner) d
+
+abbrev pub TypeHeadCalls : {mode : Bool} {a p : Parser} → Head BaseSyntax mode a p → Calls
+TypeHeadCalls h = both (FunctionTestCalls h.0.2.0) (UnionCalls h.1)
+
+abbrev pub TypeCalls : {phase : Phase} {a b : Parser} {r : Step} →
+    Derive BaseSyntax phase a b r → Calls
+TypeCalls (scoped d _) = TypeCalls d
+TypeCalls (exhausted _ _ _) = empty
+TypeCalls (binding-error {a} {e = e} _ _ d _) = FailedTestCalls {a = enter a} {e = e} d
+TypeCalls (signature _ d) = CallableCalls d
+TypeCalls (invalid-union h d) = both (FunctionTestCalls h.2.0) (UnionCalls d)
+TypeCalls (plain head _ _) = TypeHeadCalls head
+TypeCalls (invalid-bound h d) = both (TypeHeadCalls h.1) (TypeCalls d)
+TypeCalls (question h d _) = both (TypeHeadCalls h.1) (TypeCalls d)
+TypeCalls (then-type h d _ t) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
+TypeCalls (colon h d _ t _) = both (TypeHeadCalls h.1) (both (TypeCalls d) (TypeCalls t))
+TypeCalls (else-type h d _ t _ f) =
+    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))
+TypeCalls (conditional h d _ t _ f _) =
+    both (TypeHeadCalls h.1) (both (TypeCalls d) (both (TypeCalls t) (TypeCalls f)))

@@ -1,0 +1,230 @@
+from RattleGenerated.Prelude use ℕ, Ok, true, false, ◌≡◌, ◌<◌
+mod Derivations (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark, Template
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as statements
+use Rattle.seedbed_typescript.specs.JumpRules cap as jumps
+use Rattle.seedbed_typescript.specs.NamespaceRules cap as namespaces
+use Rattle.seedbed_typescript.specs.ConditionRules cap as conditions
+use Rattle.seedbed_typescript.specs.StatementEntry cap as outcomes
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.ArrowRules cap as arrows
+use Rattle.seedbed_typescript.specs.AssignmentRules cap as assign
+use Rattle.seedbed_typescript.specs.AssignmentForms as assignments
+use Rattle.seedbed_typescript.specs.ClassElements cap as methods
+use Rattle.seedbed_typescript.specs.MethodRules cap as routines
+use Rattle.seedbed_typescript.specs.ObjectRules cap as objects
+use Rattle.seedbed_typescript.specs.ModuleRules cap as modules
+use Rattle.seedbed_typescript.specs.TypeArguments cap as ty
+use Rattle.seedbed_typescript.specs.DocRules cap as docs
+use Rattle.seedbed_typescript.specs.AnnotationRules cap as annotations
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+use Rattle.seedbed_typescript.specs.SeparatedTypes as phases
+use Rattle.seedbed_typescript.specs.ModifierRules cap as sigs
+use Rattle.seedbed_typescript.specs.PropertyRules cap as properties
+use Rattle.seedbed_typescript.specs.GenericRules cap as generics
+use Rattle.seedbed_typescript.specs.ParameterRules cap as params
+use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
+use Rattle.seedbed_typescript.specs.BindingRules cap as bindings
+use Rattle.seedbed_typescript.specs.ClassRules cap as classes
+use Rattle.seedbed_typescript.specs.MemberRules cap as members
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.ChainRules cap as atoms
+use Rattle.seedbed_typescript.specs.UnaryRules cap as unary
+use Rattle.seedbed_typescript.specs.BinaryRules cap as binary
+pub from Rattle.seedbed_typescript.specs.UnionRules cap use ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Components, TypePrefixCalls, SeparatedCalls
+pub from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, BasicCalls, PostfixTypeCalls, ConstraintCalls
+pub from Rattle.seedbed_typescript.specs.OperandRules cap use InferCalls, OperandTypeCalls
+pub from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeClause, Core, Bang, bang-depth, bang-child, ObjectLayer
+pub from Rattle.seedbed_typescript.specs.AtomicRules cap use ObjectSyntax, Atomic, ObjectCalls, TypeSpanCalls, TypeTemplateCalls
+pub from Rattle.seedbed_typescript.specs.AtomicRules cap use Question, AtomicCalls, BangCalls
+pub from Rattle.seedbed_typescript.specs.ReferenceRules cap use ParameterCall, ImportTypeCalls, ReferenceSourceCalls
+pub from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceCalls, NamedCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use ChildCalls, ForestCalls, ChildrenCalls, TagArguments, HeadCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules cap use JsxElementCalls
+pub from Rattle.seedbed_typescript.specs.DispatchRules cap use Modifiers, ModuleKeyword, NoDeclaration, Dispatch, bad-modifiers
+pub from Rattle.seedbed_typescript.specs.DispatchRules cap use decl-export, decl-import, decl-function, decl-class, decl-type
+pub from Rattle.seedbed_typescript.specs.DispatchRules cap use decl-enum, decl-module, missing-module, bad-list, decl-list
+pub from Rattle.seedbed_typescript.specs.DispatchRules cap use missing-declaration, DispatchCalls
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations cap use MappingCalls, MappedKeyCalls, MappedValueCalls, MappedCalls
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeDeclarationCalls
+pub from Rattle.seedbed_typescript.specs.TypeMembers cap use SignatureCalls, TypeMemberCalls, MemberPrefixCalls, MembersCalls
+pub from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBodyCalls
+pub from Rattle.seedbed_typescript.specs.EnumRules cap use EnumItemCalls, EnumPrefixCalls, EnumCalls
+pub from Rattle.seedbed_typescript.specs.ModuleRules cap use AliasHeadCalls, AliasCalls, ImportCalls, ExportHeadCalls
+pub from Rattle.seedbed_typescript.specs.ModuleRules cap use ExportCalls
+pub from Rattle.seedbed_typescript.specs.SourceRules cap use AttributeSteps, AttributeCalls, SourceExpression, SourceCalls
+pub from Rattle.seedbed_typescript.specs.SourceRules cap use OptionsCalls
+pub from Rattle.seedbed_typescript.specs.ClassRules cap use ClassPrefixCalls, ClassCalls
+pub from Rattle.seedbed_typescript.specs.MemberRules cap use MemberCalls
+pub from Rattle.seedbed_typescript.specs.ClassElements cap use FieldCalls, DecoratedCalls
+pub from Rattle.seedbed_typescript.specs.ObjectRules cap use PropertyStartCalls, KeyCalls, PropertyCalls
+pub from Rattle.seedbed_typescript.specs.MethodRules cap use MethodCalls, FunctionCalls
+pub from Rattle.seedbed_typescript.specs.NamespaceRules cap use ModuleCalls
+pub from Rattle.seedbed_typescript.specs.AssignmentRules cap use Body, Declined, Assignment
+pub from Rattle.seedbed_typescript.specs.FlowSteps cap use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls, CasesCalls
+pub from Rattle.seedbed_typescript.specs.FlowSteps cap use ClauseCalls, IterationCalls, SelectionCalls
+pub from Rattle.seedbed_typescript.specs.StatementSteps cap use Evaluation, Required, Prefix, Block
+pub from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
+pub from Rattle.seedbed_typescript.specs.ConditionRules cap use TestCalls, CatchCalls, LabelCalls
+pub from Rattle.seedbed_typescript.specs.JumpRules cap use PayloadChild, JumpChild, VariableList
+pub from Rattle.seedbed_typescript.specs.LoopRules cap use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
+pub from Rattle.seedbed_typescript.specs.LoopRules cap use LoopErrorCalls
+pub from Rattle.seedbed_typescript.specs.VariableRules cap use VariableCalls, VariableSteps, ListVariables
+pub from Rattle.seedbed_typescript.specs.ArrowRules cap use ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
+pub from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, MethodHeader
+pub from Rattle.seedbed_typescript.specs.CallableRules cap use FailedTestCalls, CallableHeadCalls, CallableGenericCalls
+pub from Rattle.seedbed_typescript.specs.CallableRules cap use CallableParamCalls, CallableCalls
+pub from Rattle.seedbed_typescript.specs.GenericRules cap use GenericPrefixCalls, GenericListCalls
+pub from Rattle.seedbed_typescript.specs.ConstraintRules cap use ConstraintValueCalls, AfterCalls, ExpressionConstraintCalls
+pub from Rattle.seedbed_typescript.specs.ConstraintRules cap use BoundCalls, GenericTailCalls
+pub from Rattle.seedbed_typescript.specs.ParameterLists cap use ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
+pub from Rattle.seedbed_typescript.specs.ParameterRules cap use ParameterCalls
+pub from Rattle.seedbed_typescript.specs.BindingRules cap use PatternItem, DestinationCalls, BindingCalls
+pub from Rattle.seedbed_typescript.specs.PropertyRules cap use InitCalls, NameCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules cap use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules cap use SummaryCalls, ModifiedCalls
+pub from Rattle.seedbed_typescript.specs.BinaryRules cap use InfixCalls, FailureCalls
+pub from Rattle.seedbed_typescript.specs.UnaryRules cap use UnaryHeadCalls, UnaryCalls
+pub from Rattle.seedbed_typescript.specs.HeritageRules cap use BaseCalls, HeritageCalls
+pub from Rattle.seedbed_typescript.specs.ChainRules cap use SuffixCalls, ChainCalls
+pub from Rattle.seedbed_typescript.specs.TailRules cap use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
+pub from Rattle.seedbed_typescript.specs.PrimaryRules cap use PrimaryCalls
+pub from Rattle.seedbed_typescript.specs.ItemRules cap use ElementCalls, PrefixCalls, ListCalls, GroupCalls
+pub from Rattle.seedbed_typescript.specs.TypeForms cap use ParenCalls, ThisCalls, NullableCalls, IndexCalls
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
+pub from Rattle.seedbed_typescript.specs.TupleRules cap use TuplePrefixCalls, TupleCalls
+pub from Rattle.seedbed_typescript.specs.DocRules cap use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
+pub from Rattle.seedbed_typescript.specs.DocRules cap use DocParameterCalls
+pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
+pub from Rattle.seedbed_typescript.specs.TypeArguments cap use ProbeCalls, TypeItemCalls, TypeArgumentCalls
+pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+pub from Rattle.seedbed_typescript.specs.TemplateRules cap use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
+pub from Rattle.seedbed_typescript.specs.ExpressionRules cap use Children
+pub from Rattle.seedbed_typescript.specs.Goals use Goal,
+    probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
+    annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
+    unary-expression, unary-in, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
+    class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
+    class-member, method, function, property, operand, operand-in, expression, condition, iteration, jump,
+    selection, cases, clause, handler, control, required, statement, prefix, block
+pub from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, provided, unless, guarded, Need
+
+abbrev pub Local : Goal → Type 0
+Local (probe heritage a b r) = ty.Speculate heritage a b r
+Local (doc-value a b r) = docs.DocValue a b r
+Local (doc-parameter a b r) = docs.DocParameter a b r
+Local (arrow-signature async a b r) = arrows.Signature async a b r
+Local (arrow-probe a b r) = arrows.Probe a b r
+Local (type-parameters mode a b r) = generics.GenericList mode a b r
+Local (type-arguments a b r) = ty.Arguments a b r
+Local (constraint-body a b r) = joins.Derive BaseSyntax (phases.body false) a b r
+Local (parameter mode a b r) = params.ParameterRun mode a b r
+Local (parameters bracket mode a b r) = lists.ParametersIn bracket mode a b r
+Local (annotation mode returned a b r) = annotations.AnnotationMode mode returned a b r
+Local (typed mode a b r) = joins.Derive BaseSyntax (phases.entry mode) a b r
+Local (jsx-element a b r) = jsx.Element a b r
+Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
+Local (seq done a b r) = expr.Sequence done a b r
+Local (arrow m async allow a b r) = assign.Derive (assignments.arrow m async allow) a b r
+Local (precedence min a b) = binary.Chain true min a b
+Local (rejected-infix min a b e) = binary.Failure min a b e
+Local (unary-in outer a b r) = unary.DeriveIn outer a b r
+Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (decoration a b r) = sigs.Decorator a b r
+Local (modifiers member a b r) = sigs.Modifiers member a b r
+Local (summary member a b r) = sigs.Summary member a b r
+Local (declaration a b r) = Dispatch a b r
+Local (import-statement m a b r) = modules.Import m a b r
+Local (export-statement m a b r) = modules.Export m a b r
+Local (namespace-body m k a b r) = namespaces.Module m k a b r
+Local (class m expr exported a b r) = classes.Class m expr exported a b r
+Local (decorated-class a b r) = methods.Decorated a b r
+Local (destructure part a b r) = bindings.Binding part a b r
+Local (binding-variable allow a b r) = decl.Variable allow a b r
+Local (variable-statement a b r) = jumps.VariableStatement a b r
+Local (variables loop a b r) = decl.Variables loop a b r
+Local (initialize a b r) = properties.Initializer a b r
+Local (property-name a b r) = properties.PropertyName a b r
+Local (field m k start opt a b r) = methods.ClassField m k start opt a b r
+Local (class-member a b r) = members.Member a b r
+Local (method m k async gen obj exported a b r) = routines.Method m k async gen obj exported a b r
+Local (function m expr async def exported a b r) = routines.Function m expr async def exported a b r
+Local (property a b r) = objects.Property a b r
+Local (operand-in allow a b r) = assign.Derive (assignments.assignment-in allow) a b r
+Local (expression a b r) = forms.Derive statements.expression a b r
+Local (condition a b r) = conditions.Condition a b r
+Local (iteration m a b r) = forms.Derive (statements.iteration m) a b r
+Local (jump m a b r) = jumps.Jump m a b r
+Local (selection m a b r) = forms.Derive (statements.selection m) a b r
+Local (cases g a b) = forms.Derive (statements.cases g) a b (Ok tt)
+Local (clause g c k a b) = forms.Derive (statements.clause g c k) a b (Ok tt)
+Local (handler m a b r) = forms.Derive (statements.handler m) a b r
+Local (control m a b r) = forms.Derive (statements.flow m) a b r
+Local (required a b r) = forms.Derive statements.required a b r
+Local (statement file a b r) = outcomes.Outcome file a b r × forms.Nested a b r ×
+    (a.depth < cap → Branch file (enter a) (jumps.child b r) r)
+Local (prefix a b) = forms.Derive statements.prefix a b (Ok tt)
+Local (block a b r) = forms.Derive statements.block a b r
+
+abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
+Needs (doc-value _ _ _) d g = Need (DocValueCalls d) g
+Needs (doc-parameter _ _ _) d g = Need (DocParameterCalls d) g
+Needs (arrow-signature _ _ _ _) d g = Need (ArrowSignatureCalls d) g
+Needs (arrow-probe _ _ _) d g = Need (ArrowProbeCalls d) g
+Needs (type-parameters _ _ _ _) d g = Need (GenericListCalls d) g
+Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
+Needs (constraint-body _ _ _) d g = Need (TypeCalls d) g
+Needs (parameter _ _ _ _) d g = Need (ParameterCalls d) g
+Needs (parameters _ _ _ _ _) d g = Need (ParametersCalls d) g
+Needs (annotation mode returned a b r) d g = Need (AnnotationCalls mode returned a b r d) g
+Needs (typed _ _ _ _) d g = Need (TypeCalls d) g
+Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
+Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
+Needs (seq _ _ _ _) d g = Children d g
+Needs (precedence _ _ _) d g = Need (InfixCalls d) g
+Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
+Needs (unary-in _ _ _ _) d g = Need (UnaryCalls d) g
+Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (decoration _ _ _) d g = Need (DecoratorCalls d) g
+Needs (modifiers _ _ _ _) d g = Need (ModifierCalls d) g
+Needs (summary member a b r) d g = Need (SummaryCalls {member = member} {a = a} {b = b} {r = r} d) g
+Needs (declaration _ _ _) d g = Need (DispatchCalls d) g
+Needs (import-statement _ _ _ _) d g = Need (ImportCalls d) g
+Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
+Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
+Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
+Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
+Needs (destructure _ _ _ _) d g = Need (BindingCalls d) g
+Needs (binding-variable _ _ _ _) d g = Need (VariableCalls d) g
+Needs (variable-statement a b r) d g = g ≡ VariableList {a = a} {b = b} r d
+Needs (variables _ _ _ _) d g = Need (ListVariables d) g
+Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
+Needs (property-name _ _ _) d g = Need (NameCalls d) g
+Needs (field _ _ _ _ _ _ _) d g = Need (FieldCalls d) g
+Needs (class-member _ _ _) d g = Need (MemberCalls d) g
+Needs (method _ _ _ _ _ _ _ _ _) d g = Need (MethodCalls d) g
+Needs (function _ _ _ _ _ _ _ _) d g = Need (FunctionCalls d) g
+Needs (property _ _ _) d g = Need (PropertyCalls d) g
+Needs (operand-in _ _ _ _) d g = Need (Assignment d) g
+Needs (arrow _ _ _ _ _ _) d g = Body d g
+Needs (expression _ _ _) d g = Evaluation d g
+Needs (condition _ _ _) d g = Need (TestCalls d) g
+Needs (iteration _ _ _ _) d g = Need (IterationCalls d) g
+Needs (jump _ _ _ _) d g = JumpChild d g
+Needs (selection _ _ _ _) d g = Need (SelectionCalls d) g
+Needs (cases _ _ _) d g = Need (CasesCalls d) g
+Needs (clause _ _ _ _ _) d g = Need (ClauseCalls d) g
+Needs (handler _ _ _ _) d g = Need (HandlerCalls d) g
+Needs (control _ _ _ _) d g = Need (ControlCalls d) g
+Needs (required _ _ _) d g = Required d g
+Needs (statement file a _ _) d g = (room : a.depth < cap) × Call {file = file} (d.2 room) g
+Needs (prefix _ _) d g = Prefix d g
+Needs (block _ _ _) d g = Block d g
+
+pub data Run : Goal → Type 0 where
+    node : {g : Goal} → (d : Local g) → ((c : Goal) → Needs g d c → Run c) → Run g

@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod FlowProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, condition, required
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Otherwise, OptionalSemi, Finish
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementEntry cap as forms
+use Rattle.seedbed_typescript.specs.StatementForms as statementForms
+use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+
+abbrev Header : Clause
+Header mode a b r =
+    (q : Parser) × Skip a q × (a.token.kind ≡ 92 → b ≡ q × r ≡ Ok tt) ×
+    (¬ (a.token.kind ≡ 92) → Evidence mode (condition q b r))
+
+header : Agrees Header
+header a _ c _ s x y =
+    let same = move.skip {a = a} x.1 y.1 in
+    let cases : (a.token.kind ≡ 92) ⊎ ¬ (a.token.kind ≡ 92) = grind in
+    elim cases [
+      | inl k ↦ grind only (x.2 k, y.2 k, same)
+      | inr h ↦ x.3 h c s (rw same (y.3 h))
+    ]
+
+abbrev End : Mark → Clause
+End m _ z b r = (u : Parser) × OptionalSemi z u × b ≡ close m 247 u × r ≡ Ok tt
+
+optional : {a b c : Parser} → OptionalSemi a b → OptionalSemi a c → b ≡ c
+optional {a} x y =
+    let cases : (a.token.kind ≡ 27) ⊎ ¬ (a.token.kind ≡ 27) = grind in
+    elim cases [
+      | inl k ↦ move.skip {a = a} (x.0 k) (y.0 k)
+      | inr h ↦ grind only (x.1 h, y.1 h)
+    ]
+
+end : (m : Mark) → Agrees (End m)
+end _ a _ _ _ _ x y = grind only (optional {a = a} x.1 y.1, x.2, y.2, x.3, y.3)
+
+abbrev Post : Mark → Clause
+Post m = Then (Token 117) (Then (Call condition) (End m))
+
+post : (m : Mark) → Agrees (Post m)
+post m = bind {f = Token 117} {g = Then (Call condition) (End m)} (token 117)
+    (bind {f = Call condition} {g = End m} (λ _ _ c _ s x y. x c s y) (end m))
+
+data Tail (m : Mark) (a : Parser) (mode : Bool) (x : Parser) : Parser → Step → Type 0 where
+    simple : {b : Parser} → ¬ (a.token.kind ≡ 92) → ¬ (Otherwise a x) →
+        b ≡ close m (forms.control a.token.kind) x → Tail m a mode x b (Ok tt)
+    alternative : {y z b : Parser} {r : Step} → Otherwise a x → Skip x y →
+        Evidence mode (required y z r) → Finish m 246 z b r → Tail m a mode x b r
+    loop : {b : Parser} {r : Step} → a.token.kind ≡ 92 → Post m mode x b r → Tail m a mode x b r
+
+tail : (m : Mark) (a : Parser) → Agrees (Tail m a)
+tail _ _ _ _ _ _ _ (simple _ _ x) (simple _ _ y) = grind only (x, y)
+tail _ _ _ _ _ _ _ (simple _ h _) (alternative k _ _ _) = absurd (h k)
+tail _ _ _ _ _ _ _ (simple h _ _) (loop k _) = absurd (h k)
+tail _ _ _ _ _ _ _ (alternative k _ _ _) (simple _ h _) = absurd (h k)
+tail m _ p b c r s (alternative {z = x} _ l run root) (alternative {z = y} _ t other eq) =
+    body.finish m 246 {x = x} {y = y} {b = b} {c = c} {r = r} {s = s} root eq
+        (run y s (rw (move.skip {a = p} l t) other))
+tail _ _ _ _ _ _ _ (alternative h _ _ _) (loop k _) = absurd (grind only (h.0, k))
+tail _ _ _ _ _ _ _ (loop k _) (simple h _ _) = absurd (h k)
+tail _ _ _ _ _ _ _ (loop k _) (alternative h _ _ _) = absurd (grind only (h.0, k))
+tail m _ p b c r s (loop _ x) (loop _ y) = post m p b c r s x y
+
+abbrev Plan : Mark → Parser → Clause
+Plan m a = Then Header (Then (Call required) (Tail m a))
+
+plan : (mode : Bool) → {m : Mark} {a b : Parser} {r : Step} → (d : Derive (statementForms.flow m) a b r) →
+    ((g : Goal) → Needs (links.control m a b r) d g → Evidence mode g) → Plan m a mode a b r
+plan _ (statementRules.header-error {q = q} step h _) child =
+    stop (q, step, λ k. absurd (h k), λ _. child _ refl)
+plan _ (statementRules.body-error {q = q} d _) child =
+    next (q, d.0, λ k. (d.1 k, refl), λ h. child _ (inl (h, refl))) (stop (child _ (inr refl)))
+plan _ (statementRules.plain {q = q} d _ k h root) child =
+    next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
+        (next (child _ (inr refl)) (simple k h root))
+plan _ (statementRules.alternative {q = q} d _ k step _ root) child =
+    next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
+        (next (child _ (inr (inl refl))) (alternative k step (child _ (inr (inr refl))) root))
+plan _ (statementRules.while-error {q = q} k step _ err) child =
+    next (q, step, λ _. (refl, refl), λ h. absurd (h k))
+        (next (child _ refl) (loop k (stop err)))
+plan _ (statementRules.condition-error {q = q} k step _ before _) child =
+    next (q, step, λ _. (refl, refl), λ h. absurd (h k))
+        (next (child _ (inl refl)) (loop k (next before (stop (child _ (inr refl))))))
+plan _ (statementRules.post-test {q = q} {u = u} k step _ before _ semi root) child =
+    next (q, step, λ _. (refl, refl), λ h. absurd (h k))
+        (next (child _ (inl refl)) (loop k (next before (next (child _ (inr refl)) (u, semi, root, refl)))))
+
+pub control : (m : Mark) (a b : Parser) (r : Step) → Advance (links.control m a b r)
+control m a b r d children _ c s (node y other) =
+    bind {f = Header} {g = Then (Call required) (Tail m a)} header
+        (bind {f = Call required} {g = Tail m a} (λ _ _ q _ t x u. x q t u) (tail m a)) a b c r s
+        (plan true d children) (plan false y other)

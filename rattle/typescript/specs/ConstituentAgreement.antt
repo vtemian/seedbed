@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod ConstituentAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Prediction use Definite, Pattern, Modifiers, AfterName, AfterBinding,
+    BoundAt, angle, direct, named, binding
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, destructure
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.CallablePrediction cap use Test
+from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard
+from Rattle.seedbed_typescript.specs.SeparatedProof cap use Item
+from Rattle.seedbed_typescript.specs.UnionProof cap use Items, Operand
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+use Rattle.seedbed_typescript.specs.CompilerTypeSeries cap as ts
+use Rattle.seedbed_typescript.specs.UnionRules cap as joins
+
+abbrev Parameters : Parser → Parser → Type 0
+Parameters a p = (q : Parser) × (ts.Paren a × Skip a q) × ¬ (Definite q) × Modifiers false q p
+
+pub data Start (a : Parser) : Bool → Type 0 where
+    other : {flag : Bool} → ts.NonParen a flag → Start a flag
+    immediate : {q : Parser} → ts.Paren a → Skip a q → Definite q → Start a true
+    name : {p : Parser} {flag : Bool} → Parameters a p → ¬ (Pattern p) → AfterName p flag → Start a flag
+    pattern : {p x : Parser} {r : Step} {flag : Bool} → Parameters a p → Pattern p →
+        Run (destructure target p x r) → BoundAt cap p x r → AfterBinding x r flag → Start a flag
+
+pub predict : {a : Parser} {flag : Bool} → Test a flag → Start a flag
+predict ((angle n h, _), _) = other (n, h)
+predict ((direct q h, _), _) = immediate q.0 q.1 h
+predict ((named p n h, _), _) = name p n h
+predict ((binding p pat frame tail, _), sub) = pattern p pat (sub _ refl) frame tail
+
+pub recover : {a : Parser} {flag : Bool} → Start a flag → Test a flag
+recover (other h) = ((angle h.0 h.1, tt), λ _ j. absurd j)
+recover (immediate k s h) = ((direct (k, s) h, tt), λ _ j. absurd j)
+recover (name p n h) = ((named p n h, tt), λ _ j. absurd j)
+recover (pattern p pat child frame tail) = ((binding p pat frame tail, project child), λ _ j. rw j child)
+
+active : {outer inner : Bool} → Guard outer inner ↔ ts.Active outer inner
+active = (λ h. grind only (h), λ h. grind only (h))
+
+constructor : {a : Parser} {flag : Bool} → Constructor a flag ↔ ts.Constructor a flag
+constructor = (λ d. (d.1, d.0), λ d. (d.1, d.0))
+
+pub data Meaning (mode outer inner : Bool) (a : Parser) : Parser → Step → Type 0 where
+    exhausted : {b p x : Parser} {e : Diagnostic} → ts.Active outer inner → Parameters a p → Pattern p →
+        Run (destructure target p x (Err e)) → BoundAt cap p x (Err e) → e.code ≡ 2321 →
+        b ≡ a → Meaning mode outer inner a b (Err e)
+    function : {b : Parser} {e : Diagnostic} → ts.Active outer inner → Start a true →
+        b ≡ a → e ≡ ts.issue a inner false → Meaning mode outer inner a b (Err e)
+    construct : {b : Parser} {e : Diagnostic} → ts.Active outer inner → Start a false → ts.Constructor a true →
+        b ≡ a → e ≡ ts.issue a inner true → Meaning mode outer inner a b (Err e)
+    operand : {b : Parser} {r : Step} → (ts.Active outer inner → Start a false × ts.Constructor a false) →
+        Operand mode false a b r → Meaning mode outer inner a b r
+
+pub forward : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    Item (Items mode outer) inner false a b r → Meaning mode outer inner a b r
+forward (joins.probe-error h d eq, sub) =
+    exhausted (active.0 h) d.0.2 d.0.3 (sub _ refl) d.0.4 d.0.5 eq
+forward (joins.function h d eq issue, sub) = function (active.0 h) (predict (d, sub)) eq issue
+forward {a = a} (joins.constructor h d k eq issue, sub) =
+    construct (active.0 h) (predict (d, sub)) ((constructor {a = a}).0 k) eq issue
+forward {a = a} (joins.operand h d, sub) =
+    operand (λ hit. let guard = active.1 hit in
+        (predict ((h guard).0, λ g n. sub g (inl (guard, n))), (constructor {a = a}).0 (h guard).1))
+        (d, λ g n. sub g (inr n))
+
+pub reverse : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    Meaning mode outer inner a b r → Item (Items mode outer) inner false a b r
+reverse (exhausted {p = p} {x} h head pat child frame limit eq) =
+    (joins.probe-error (active.1 h) ((p, x, head, pat, frame, limit), project child) eq, λ _ j. rw j child)
+reverse (function h fn eq issue) =
+    let d = recover fn in (joins.function (active.1 h) d.0 eq issue, d.1)
+reverse {a = a} (construct h fn ctor eq issue) =
+    let d = recover fn in (joins.constructor (active.1 h) d.0 ((constructor {a = a}).1 ctor) eq issue, d.1)
+reverse {a = a} (operand h d) =
+    (joins.operand (λ guard. let miss = h (active.0 guard) in ((recover miss.0).0, (constructor {a = a}).1 miss.1)) d.0,
+        λ g req. elim req [
+          | inl test ↦ (recover (h (active.0 test.0)).0).1 g test.1
+          | inr child ↦ d.1 g child
+        ])
+
+pub agreement : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    Item (Items mode outer) inner false a b r ↔ Meaning mode outer inner a b r
+agreement = (forward, reverse)

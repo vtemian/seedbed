@@ -1,0 +1,146 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TemplateProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use
+    Step, close, mark, TemplateToken, Rescan, TemplateSpan, TemplateIssue, TemplatePrefix, Template
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, seq, typed, Substituted, SpanCalls, TemplateCalls, TypeSpanCalls, TypeTemplateCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call
+from Rattle.seedbed_typescript.specs.LoopProof use Same, Loop, next, done, fail, stuck
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub token : (tagged : Bool) (a : Parser) {b c : Parser} → TemplateToken tagged a b → TemplateToken tagged a c → b ≡ c
+token tagged a {c = c} l u =
+    let retry = tagged ≡ true × ¬ (a.token.code ≡ 0) in
+    let cases : retry ⊎ ¬ retry = grind in
+    elim cases [
+      | inr h ↦ move.emit {a = a} {k = a.token.kind} (l.0 h) (u.0 h)
+      | inl h ↦
+          let p = l.1 h in
+          let q = u.1 h in
+          let x = record a { token = record a.token { code = p.0.code; offset = p.0.offset } } in
+          move.emit {a = x} {c = c} {k = a.token.kind} p.2 (rw (quotes.unique p.1 q.1) q.2)
+    ]
+
+rescan : {a b c : Parser} → Rescan a b → Rescan a c → b ≡ c
+rescan l u = grind only (quotes.unique l.0 u.0, l.1, u.1)
+
+span : (kind : ℕ) (tagged : Bool) (p x : Parser) {f g : Bool} {b c : Parser} →
+    TemplateSpan kind tagged p x f b → TemplateSpan kind tagged p x g c → b ≡ c × f ≡ g
+span _ tagged _ x {c = c} l u =
+    let eq = rescan {a = x} l.3 u.3 in
+    let same = token tagged l.0 {c = u.1} l.5 (rw eq u.5) in
+    grind only (eq, same, l.4, u.4, l.6, u.6)
+
+pub data End (kind : ℕ) (tagged : Bool) (root : ℕ) (m : Mark) (p x : Parser) : Step → Parser → Continue → Type 0 where
+    error : {e : Diagnostic} → End kind tagged root m p x (Err e) x (Err e)
+    brace : {e : Diagnostic} → ¬ (x.token.kind ≡ 20) → TemplateIssue x.token e → End kind tagged root m p x (Ok tt) x (Err e)
+    more : {b : Parser} → TemplateSpan kind tagged p x false b → End kind tagged root m p x (Ok tt) b (Ok true)
+    final : {y b : Parser} → TemplateSpan kind tagged p x true y → b ≡ close m root y →
+        End kind tagged root m p x (Ok tt) b (Ok false)
+
+end : {kind : ℕ} {tagged : Bool} {root : ℕ} {m : Mark} {p x b c : Parser} {t : Step} {r s : Continue} →
+    End kind tagged root m p x t b r → End kind tagged root m p x t c s → b ≡ c × r ≡ s
+end error error = (refl, refl)
+end (brace _ l) (brace _ u) = grind only (l, u)
+end (brace n _) (more h) = absurd (n h.2)
+end (more h) (brace n _) = absurd (n h.2)
+end (brace n _) (final h _) = absurd (n h.2)
+end (final h _) (brace n _) = absurd (n h.2)
+end {kind} {tagged} {p = p} {x} (more l) (more u) = ((span kind tagged p x l u).0, refl)
+end {kind} {tagged} {p = p} {x} (more l) (final u _) = absurd (grind only (span kind tagged p x l u))
+end {kind} {tagged} {p = p} {x} (final l _) (more u) = absurd (grind only (span kind tagged p x l u))
+end {kind} {tagged} {p = p} {x} (final l h) (final u k) = grind only (span kind tagged p x l u, h, k)
+
+abbrev Action : Clause → ℕ → Bool → ℕ → Mark → loops.Action
+Action sub kind tagged root m mode p b r =
+    (x : Parser) × (t : Step) × sub mode p x t × End kind tagged root m p x t b r
+
+same : {sub : Clause} (kind : ℕ) (tagged : Bool) (root : ℕ) (m : Mark) →
+    Agrees sub → Same (Action sub kind tagged root m)
+same _ _ _ _ agree p _ c _ s l u =
+    let eq = agree p l.0 u.0 l.1 u.1 l.2 u.2 in
+    end {c = c} {s = s} l.3 (rw (eq.0, eq.1) u.3)
+
+abbrev Plan : Clause → ℕ → Bool → ℕ → Mark → Clause
+Plan sub kind tagged root m mode a b r =
+    (a.token.kind ≡ 15 × TemplateToken tagged a b × r ≡ Ok tt) ⊎
+    (a.token.kind ≡ 16 × (p : Parser) × TemplateToken tagged a p × Loop (Action sub kind tagged root m) mode p b r)
+
+agree : {sub : Clause} (kind : ℕ) (tagged : Bool) (root : ℕ) (m : Mark) →
+    Agrees sub → Agrees (Plan sub kind tagged root m)
+agree _ tagged _ _ _ a _ _ _ _ (inl l) (inl u) = (token tagged a l.1 u.1, grind only (l.2, u.2))
+agree _ _ _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+agree _ _ _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+agree {sub} kind tagged root m child a b c r s (inr l) (inr u) =
+    loops.agree {action = Action sub kind tagged root m} (same {sub = sub} kind tagged root m child)
+        l.1 b c r s l.3 (rw (token tagged a l.2 u.2) u.3)
+
+abbrev Value : Clause
+Value mode a b r = (x : Parser) × Evidence mode (seq true (record a { no_in = false }) x r) ×
+    b ≡ record x { no_in = a.no_in }
+
+value : Agrees Value
+value _ _ _ _ s l u = grind only (l.1 u.0 s u.1, l.2, u.2)
+
+prefix : (mode : Bool) {tagged : Bool} {a p b : Parser} {r : Step} →
+    (d : TemplatePrefix Substituted 240 tagged a p) →
+    ((g : Goal) → Need (SpanCalls d) g → Evidence mode g) →
+    Loop (Action Value 240 tagged 229 (mark a)) mode p b r → Plan Value 240 tagged 229 (mark a) mode a b r
+prefix _ (gram.template-head {p} k h) _ tail = inr (k, p, h, tail)
+prefix mode (gram.template-more {x = x} pre d span lt) child tail =
+    prefix mode pre (λ g h. child g (inl h))
+        (next (x, Ok tt, (d.0, child _ (inr refl), d.2), more span) lt tail)
+
+plan : (mode : Bool) {tagged : Bool} {a b : Parser} {r : Step} →
+    (d : Template Substituted 240 tagged 229 (mark a) a b r) →
+    ((g : Goal) → Need (TemplateCalls d) g → Evidence mode g) → Plan Value 240 tagged 229 (mark a) mode a b r
+plan _ (gram.template-simple _ k h) _ = inl (k, h, refl)
+plan mode (gram.template-error {b = b} {e} pre d) child =
+    prefix mode pre (λ g h. child g (inl h))
+        (fail (b, Err e, (d.0, child _ (inr refl), d.2), error))
+plan mode (gram.template-brace {b = b} pre d n e) child =
+    prefix mode pre (λ g h. child g (inl h))
+        (fail (b, Ok tt, (d.0, child _ (inr refl), d.2), brace n e))
+plan mode (gram.template-stalled {x = x} pre d span le e) child =
+    prefix mode pre (λ g h. child g (inl h))
+        (stuck (x, Ok tt, (d.0, child _ (inr refl), d.2), more span) le e)
+plan mode (gram.template-tail {x = x} pre d span eq) child =
+    prefix mode pre (λ g h. child g (inl h))
+        (done (x, Ok tt, (d.0, child _ (inr refl), d.2), final span eq))
+
+pub template : (tagged : Bool) (a b : Parser) (r : Step) → Advance (links.template tagged a b r)
+template tagged a b r d child _ c s (node y other) =
+    agree {sub = Value} 240 tagged 229 (mark a) value a b c r s (plan true d child) (plan false y other)
+
+abbrev pub Literal : Mark → Clause
+Literal m = Plan (Call (typed true)) 205 false 204 m
+
+pub literal : (m : Mark) → Agrees (Literal m)
+literal m = agree {sub = Call (typed true)} 205 false 204 m (λ _ _ j _ z h d. h j z d)
+
+types : (mode : Bool) {m : Mark} {a p b : Parser} {r : Step} → (d : TemplatePrefix Entry 205 false a p) →
+    ((g : Goal) → Need (TypeSpanCalls d) g → Evidence mode g) →
+    Loop (Action (Call (typed true)) 205 false 204 m) mode p b r → Literal m mode a b r
+types _ (gram.template-head {p} k h) _ tail = inr (k, p, h, tail)
+types mode (gram.template-more {x = x} pre _ span lt) child tail =
+    types mode pre (λ g h. child g (inl h)) (next (x, Ok tt, child _ (inr refl), more span) lt tail)
+
+pub typed-plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Template Entry 205 false 204 m a b r) →
+    ((g : Goal) → Need (TypeTemplateCalls d) g → Evidence mode g) → Literal m mode a b r
+typed-plan _ (gram.template-simple bad _ _) _ = absurd (grind only (bad))
+typed-plan mode (gram.template-error {b = b} {e} pre _) child =
+    types mode pre (λ g h. child g (inl h)) (fail (b, Err e, child _ (inr refl), error))
+typed-plan mode (gram.template-brace {b = b} pre _ n e) child =
+    types mode pre (λ g h. child g (inl h)) (fail (b, Ok tt, child _ (inr refl), brace n e))
+typed-plan mode (gram.template-stalled {x = x} pre _ span le e) child =
+    types mode pre (λ g h. child g (inl h)) (stuck (x, Ok tt, child _ (inr refl), more span) le e)
+typed-plan mode (gram.template-tail {x = x} pre _ span eq) child =
+    types mode pre (λ g h. child g (inl h)) (done (x, Ok tt, child _ (inr refl), final span eq))

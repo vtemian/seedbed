@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌≡◌
+mod DeclarationAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.ModifierFields cap as mods
+use Rattle.seedbed_typescript.specs.VariableStatementFields cap as variables
+use Rattle.seedbed_typescript.specs.EnumFields cap as enums
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
+use Rattle.seedbed_typescript.specs.NamespaceFields cap as names
+
+pub row : {p : ℕ → Type 0} {k i j : ℕ} {kids : View} → p k → One p (add nil k i j kids)
+row {k = k} {i} {j} {kids} h = (i, j, (k, kids, h, refl))
+
+pub assoc : (a b c : View) → join (join a b) c ≡ join a (join b c)
+unfolding join
+assoc _ _ nil = refl
+assoc a b (add pre _ _ _ _) = grind only (assoc a b pre)
+
+pub modifiers : {f : Flags} {pre : View} → mods.Prefix f pre → Many schema.ModifierLike pre
+modifiers mods.empty = schema.empty
+modifiers (mods.keyword xs h _) = schema.append (modifiers xs) (grind only (h))
+modifiers (mods.decorator xs _) = schema.append (modifiers xs) (grind)
+
+pub binding : {s : List ℕ} {stop : ℕ} {v : View} → variables.Shape s stop v → Layout 244 v
+unfolding join
+binding d = rw d.9 (schema.variable-statement {slot-declarationList = add nil 262 d.1 d.2 d.5}
+    (row refl) (modifiers d.6))
+
+members : {s : List ℕ} {i j : ℕ} {v : View} → enums.Rows s i j v →
+    (id fields : View) × One schema.Identifier id × Many schema.EnumMember fields × v ≡ join id fields
+unfolding join
+members (enums.head {start = start} {stop} _ _ _ _) = (add nil 80 start stop nil, nil, row refl, schema.empty, refl)
+members (enums.snoc {start = start} {stop} {kids = kids} xs _ _) =
+    let d = members xs in
+    (d.0, add d.1 307 start stop kids, d.2, schema.append d.3 refl, grind only (d.4))
+
+pub enumeration : {s : List ℕ} {stop : ℕ} {v : View} → enums.Shape s stop v → Layout 267 v
+enumeration d =
+    let m = members d.6 in
+    rw (d.8, m.4) (schema.enum-declaration m.3 (modifiers d.5) m.2)
+
+namespace : {s : List ℕ} {stop k i start : ℕ} {pre v : View} →
+    Many schema.ModifierLike pre → names.Form s stop k i start pre v → Layout 268 v
+unfolding join
+namespace {stop = stop} {start = start} pre (names.path {j = j} {next = next} {rows = rows} d _ _) =
+    rw d.2 (schema.module-declaration {slot-body = add nil 268 next stop rows}
+        {slot-name = add nil d.0 start j nil} (inr (row (grind))) pre (row (grind only (d.1))))
+namespace {start = start} pre (names.ambient {j = j} d _ _) =
+    rw d.2 (schema.module-declaration {slot-body = nil} {slot-name = add nil d.0 start j nil}
+        (inl refl) pre (row (grind only (d.1))))
+namespace {stop = stop} {start = start} pre (names.group {j = j} {brace = brace} {rows = rows} d _) =
+    rw d.2 (schema.module-declaration {slot-body = add nil 269 brace stop rows}
+        {slot-name = add nil d.0 start j nil} (inr (row (grind))) pre (row (grind only (d.1))))
+
+pub module-layout : {s : List ℕ} {stop : ℕ} {v : View} → modules.Shape cap s stop v → Layout 268 v
+module-layout d = namespace (modifiers d.6) d.8

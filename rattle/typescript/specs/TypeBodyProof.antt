@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeBodyProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.TypeMembers cap use EndMembers, MemberPrefix, Members, TypeBody
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, MemberPrefixCalls, MembersCalls, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same, Loop
+use Rattle.seedbed_typescript.specs.TypeMembers cap as forms
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.TypeMemberProof cap as member
+
+abbrev lift : Bool → Step → Continue
+lift flag (Ok _) = Ok flag
+lift _ (Err e) = Err e
+
+abbrev Part : Action
+Part mode p b r =
+    (EndMembers p × (t : Step) × Expect 20 p b t × r ≡ lift false t) ⊎
+    (¬ (EndMembers p) × (t : Step) × member.Plan mode p b t × r ≡ lift true t)
+
+part : Same Part
+part p b c _ _ (inl l) (inl u) = grind only (terminal.expect 20 p b c l.1 u.1 l.2 u.2, l.3, u.3)
+part _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+part _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+part p b c _ _ (inr l) (inr u) = grind only (member.agree p b c l.1 u.1 l.2 u.2, l.3, u.3)
+
+abbrev pub Body : Clause
+Body = Loop Part
+
+pub agree-body : Agrees Body
+agree-body = loops.agree {action = Part} part
+
+prefix : (mode : Bool) {a p b : Parser} {r : Step} → (d : MemberPrefix a p) →
+    ((g : Goal) → Need (MemberPrefixCalls d) g → Evidence mode g) → Body mode p b r → Body mode a b r
+prefix _ forms.no-members _ tail = tail
+prefix mode (forms.next-member pre n d lt) sub tail =
+    prefix mode pre (λ g h. sub g (inl h))
+        (loops.next (inr (n, Ok tt, member.plan mode d (λ g h. sub g (inr h)), refl)) lt tail)
+
+pub body : (mode : Bool) {a b : Parser} {r : Step} → (d : Members a b r) →
+    ((g : Goal) → Need (MembersCalls d) g → Evidence mode g) → Body mode a b r
+body mode (forms.rejected-member {e = e} pre n d) sub =
+    prefix mode pre (λ g h. sub g (inl h))
+        (loops.fail (inr (n, Err e, member.plan mode d (λ g h. sub g (inr h)), refl)))
+body mode (forms.stalled-member pre n d le eq) sub =
+    prefix mode pre (λ g h. sub g (inl h))
+        (loops.stuck (inr (n, Ok tt, member.plan mode d (λ g h. sub g (inr h)), refl)) le eq)
+body mode (forms.close-members {r = Ok _} pre h d) sub = prefix mode pre sub (loops.done (inl (h, Ok tt, d, refl)))
+body mode (forms.close-members {r = Err e} pre h d) sub = prefix mode pre sub (loops.fail (inl (h, Err e, d, refl)))
+
+abbrev pub Plan : Clause
+Plan = Then (Token 19) Body
+
+pub agree : Agrees Plan
+agree = bind {f = Token 19} {g = Body} (token 19) agree-body
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : TypeBody a b r) →
+    ((g : Goal) → Need (TypeBodyCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (forms.missing-open d) _ = stop d
+plan mode (forms.opened h d) sub = next h (body mode d sub)

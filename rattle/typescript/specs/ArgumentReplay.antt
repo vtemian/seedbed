@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from RattleGenerated.Prelude use Result
+from Rattle.seedbed_typescript.specs.Goals use Need, type-arguments, probe
+from Rattle.seedbed_typescript.specs.TypeArguments use Prefix, angle, item, Arguments, left-error,
+    type-error, stalled, stop, final, Speculate, exhausted, absent, attempt, ProbeCalls, TypeItemCalls, TypeArgumentCalls
+
+before : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → (d : Prefix lo a b) →
+    (u : Prefix hi a b) × Carries (TypeItemCalls lo d) (TypeItemCalls hi u)
+before _ (angle start expect) = (angle start expect, none)
+before h (item {x = x} pre start d sep progress) =
+    let moved = before h pre in
+    (item {x = x} moved.0 start (entry h tt d) sep progress, join moved.1 (same tt))
+
+arguments : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : Arguments lo a b r) →
+    (u : Arguments hi a b r) × Carries (TypeArgumentCalls lo d) (TypeArgumentCalls hi u)
+arguments _ _ (left-error start expect) = (left-error start expect, none)
+arguments h clear (type-error pre start d) =
+    let moved = before h pre in
+    (type-error moved.0 start (entry h clear d), join moved.1 (same clear))
+arguments h _ (stalled {x = x} pre start d sep stuck e) =
+    let moved = before h pre in
+    (stalled {x = x} moved.0 start (entry h tt d) sep stuck e, join moved.1 (same tt))
+arguments h _ (stop pre end expect) =
+    let moved = before h pre in
+    (stop moved.0 end expect, moved.1)
+arguments h _ (final {x = x} pre start d end expect) =
+    let moved = before h pre in
+    (final {x = x} moved.0 start (entry h tt d) end expect, join moved.1 (same tt))
+
+pub list : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (type-arguments a b r)
+        (λ (d : Arguments lo a b r). Need (TypeArgumentCalls lo d))
+        (λ (d : Arguments hi a b r). Need (TypeArgumentCalls hi d))
+list h d clear = let t = arguments h clear d in (t.0, read t.1)
+
+pub speculate : {lo hi : ℕ} {heritage : Bool} {a b : Parser}
+    {r : Result Bool Diagnostic} → lo ≤ hi →
+    Lift (probe heritage a b r)
+        (λ (d : Speculate lo heritage a b r). Need (ProbeCalls lo d))
+        (λ (d : Speculate hi heritage a b r). Need (ProbeCalls hi d))
+speculate _ (exhausted _ _ _ code) clear = absurd (clear code)
+speculate _ (absent neg eq) _ = (absent neg eq, read none)
+speculate h (attempt {r = Ok _} start split d answer take rollback) _ =
+    (attempt start split (arguments h tt d).0 answer take rollback, read (same tt))
+speculate h (attempt {r = Err e} start split d answer take rollback) _ =
+    (attempt start split (arguments h answer.0 d).0 answer take rollback, read (same answer.0))

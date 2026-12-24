@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, cond, ◌↔◌, ◌≡◌, ◌⊎◌
+mod CompilerTypeSeries (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause
+from Rattle.seedbed_typescript.specs.SeparatedProof cap use Series
+
+abbrev pub Intersection : (Bool → Bool → Clause) → Bool → Clause
+Intersection operand outer = Series 51 194 (operand outer)
+
+abbrev pub Union : (Bool → Bool → Clause) → Clause
+Union operand = Series 52 193 (Intersection operand)
+
+abbrev pub Active : Bool → Bool → Type 0
+Active outer inner = (inner ≡ true) ⊎ (outer ≡ true)
+
+abbrev pub NonParen : Parser → Bool → Type 0
+NonParen a answer = ¬ (a.token.kind ≡ 21) × ((answer ≡ true) ↔ (a.token.kind ≡ 30))
+
+abbrev pub Paren : Parser → Type 0
+Paren a = a.token.kind ≡ 21
+
+abbrev pub Constructor : Parser → Bool → Type 0
+Constructor a answer =
+    let k = a.token.kind in
+    (¬ (k ≡ 128) → ((answer ≡ true) ↔ (k ≡ 105))) ×
+    (k ≡ 128 → (n : ℕ) × Nth a 1 n × ((answer ≡ true) ↔ (n ≡ 105)))
+
+abbrev pub issue : Parser → Bool → Bool → Diagnostic
+issue a inner ctor =
+    let fn = cond inner 1387 1385 in
+    let construct = cond inner 1388 1386 in
+    record { code = cond ctor construct fn; offset = a.end }

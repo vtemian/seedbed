@@ -1,0 +1,83 @@
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Semicolon, mark, enter
+from Rattle.seedbed_typescript.specs.StatementGrammar use At, Bare, Terminator, Leaf, root, leaf-span
+from Rattle.seedbed_typescript.specs.BlockGrammar use node
+from Rattle.seedbed_typescript.specs.BlockProof use Cursor, Attempt, Verified, standard
+from Rattle.seedbed_typescript.specs.Lexeme use Look, found
+use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.Statements as forms
+from Rattle.seedbed_typescript.specs.JumpRules 256 use allow-in
+from Prim.Native.Nat use suc
+from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌≡◌, inl, inr
+
+pub lower : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} → Look s i t line → i ≤ t.start
+lower (found _ _ sig) = sig.0
+
+pub advance : {s : List ℕ} {f i : ℕ} {t : Token} {xs : List Node} {a b : Parser} →
+    Cursor s f i xs a → At s i t → ¬ (t.kind ≡ 41) → Skip a b → Cursor s f t.end xs b
+advance cur token kind step =
+    let same = (look.unique cur.5 token.1).0 in
+    let next = standard (grind only (kind, same)) step.0.1 (grind only (cur.6)) in
+    grind only (cur.0, cur.1, cur.3, cur.4, cur.6, same, token.2, token.3, step.1, next)
+
+end : {s : List ℕ} {i j : ℕ} {p : Parser} →
+    Look s i p.token p.line → Terminator s i j → ¬ (forms.JumpTail p)
+end here term = grind only (look.unique here term.2, term.3)
+
+payload : {k : ℕ} {q u : Parser} {r : Step} →
+    Bare k → ¬ (forms.JumpTail q) → forms.Payload (forms.jump k) q u r → r ≡ Ok tt × u ≡ q
+payload k done d = d.3 (grind only (k, done)) (grind only (done)) (grind only (k))
+
+separator : {s : List ℕ} {f i j : ℕ} {xs : List Node} {a b : Parser} {r : Step} →
+    Cursor s f i xs a → Terminator s i j → Semicolon a b r → r ≡ Ok tt × Cursor s f j xs b
+separator {a} {b} {r = Ok _} cur term (inl semi) =
+    let same = look.unique cur.5 term.2 in
+    let clean : term.0.code ≡ 0 = grind only (same, term.3, semi.0) in
+    let hit = advance {a = a} {b = b} cur (term.1, term.2, clean, grind only (same, semi.0)) (grind only (same, semi.0)) semi.1 in
+    (grind, grind only (hit, same, term.3, semi.0))
+separator {r = Ok _} cur term (inr implicit) =
+    (grind, grind only (cur, look.unique cur.5 term.2, term.3, implicit))
+separator {r = Err _} cur term fail = absurd (grind only (look.unique cur.5 term.2, term.3, fail.0, fail.1))
+
+jump : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} {m : Mark} {a b : Parser} {r : Step} →
+    Cursor s f i xs a → At s i t → Bare t.kind → Terminator s t.end j → m ≡ mark a →
+    forms.Jump m a b r → r ≡ Ok tt × Cursor s f j (xs ++ [ node (root t.kind) t.start j xs ]) b
+jump {f} {xs} {a} cur x k term _ (forms.operand-error {q} skip d) =
+    let same = (look.unique cur.5 x.1).0 in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
+    let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
+    absurd (grind only (hit.0))
+jump {f} {xs} {a} cur x k term _ (forms.separator-error {q} {u} {b} {e} skip d fail) =
+    let same = (look.unique cur.5 x.1).0 in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
+    let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
+    let bad = separator {f = f} {xs = xs} {a = u} {b = b} {r = Err e} (rw hit.1 after) term fail in
+    absurd (grind only (bad.0))
+jump {f} {xs} {a} cur x k term start (forms.jumped {q} {u} {v} skip d semi eq) =
+    let same = (look.unique cur.5 x.1).0 in
+    let after = advance {a = allow-in a} {b = q} cur x (grind only (k)) skip in
+    let hit = payload {k = a.token.kind} {q = q} (grind only (same, k)) (end {p = q} after.5 term) d in
+    let last = separator {f = f} {xs = xs} {a = u} {b = v} {r = Ok tt} (rw hit.1 after) term semi in
+    (grind, grind only (last.1, same, start, eq, k, cur.4))
+
+step : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} {a b : Parser} {r : Step} →
+    At s i t → Leaf s t j → Cursor s (suc f) i xs a → Attempt a b r →
+    r ≡ Ok tt × Cursor s (suc f) j (xs ++ [ node (root t.kind) t.start j xs ]) b
+step x (inl semi) cur run =
+    let same = (look.unique cur.5 x.1).0 in
+    let hit = run.0 (grind only (cur.1)) (grind only (same, semi.0)) in
+    let next = standard (grind only (same, semi.0)) hit.1.0.1 (grind only (cur.6)) in
+    (hit.0, grind only (cur, same, semi, x.2, next, hit.1.1))
+step {f} {xs} {a} {b} {r} x (inr h) cur run =
+    let same = (look.unique cur.5 x.1).0 in
+    let d = run.2 (grind only (same, h.0)) (grind only (cur.1)) in
+    let hit = jump {f = f} {xs = xs} {a = enter a} {b = forms.child b r} (grind only (cur)) x h.0 h.1 (grind) d in
+    grind only (hit)
+
+pub verify : {s : List ℕ} {f i j : ℕ} {xs : List Node} {t : Token} →
+    At s i t → Leaf s t j → Verified s (suc f) i xs j (xs ++ [ node (root t.kind) t.start j xs ])
+verify x h =
+    (λ a cur. grind only (look.unique cur.5 x.1, h),
+     λ a b r cur run.
+        let hit = step {a = a} {b = b} x h cur run in
+        (hit.0, grind only (look.unique cur.5 x.1, leaf-span x h, lower hit.1.5), hit.1))

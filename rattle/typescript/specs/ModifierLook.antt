@@ -1,0 +1,82 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Prediction use Default, Export, ModifierKind, Modifier
+from Rattle.seedbed_typescript.specs.Signatures use ModifierWithConst, InMode
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub default : {a : Parser} {end : ℕ} {x y : Bool} → Default a end x → Default a end y → x ≡ y
+default {y = y} l r =
+    let same = (doc.agree l.2 r.2).0 in
+    let qualified = (l.0.kind ≡ 128) ⊎ (l.0.kind ≡ 134) in
+    let cases : qualified ⊎ ¬ qualified = grind in
+    elim cases [
+      | inl h ↦
+          let p = l.3.0 h in
+          let q = r.3.0 (rw (← same) h) in
+          let eq = doc.agree {u = q.0} {b = q.1} p.2 (rw same q.2) in
+          bit {y = y} p.3 (rw (same, eq.0, eq.1) q.3)
+      | inr h ↦ bit {y = y} (l.3.1 h) (rw same (r.3.1 (rw (← same) h)))
+    ]
+
+pub export : {a : Parser} {t : Token} {x y : Bool} → Export a t x → Export a t y → x ≡ y
+export {a} {t = t} {y = y} l r =
+    let cases : (t.kind ≡ 90) ⊎ (t.kind ≡ 156) ⊎ (¬ (t.kind ≡ 90) × ¬ (t.kind ≡ 156)) = grind in
+    elim cases [
+      | inl h ↦ default {a = a} (l.0 h) (r.0 h)
+      | inr (inl h) ↦
+          let p = l.1 h in
+          let q = r.1 h in
+          bit {y = y} p.3 (rw (doc.agree p.2 q.2).0 q.3)
+      | inr (inr h) ↦ bit (l.2 h.0 h.1) (r.2 h.0 h.1)
+    ]
+
+pub modifier : {a : Parser} {x y : Bool} → Modifier a x → Modifier a y → x ≡ y
+modifier {a} {y = y} l r =
+    let k = a.token.kind in
+    let candidate = ModifierKind k × ¬ (k ≡ 90) in
+    let cases : (k ≡ 90) ⊎ candidate ⊎ (¬ (k ≡ 90) × ¬ candidate) = grind in
+    elim cases [
+      | inl h ↦ default {a = a} (l.0 h) (r.0 h)
+      | inr (inr h) ↦ grind only (l.1 h.0 h.1, r.1 h.0 h.1)
+      | inr (inl h) ↦
+          let p = l.2 h in
+          let q = r.2 h in
+          let same = doc.agree p.2 q.2 in
+          let words : (k ≡ 87) ⊎ (k ≡ 95) ⊎ (¬ (k ≡ 87) × ¬ (k ≡ 95)) = grind in
+          elim words [
+            | inl token ↦ bit {y = y} (p.3 token) (rw same.0 (q.3 token))
+            | inr (inl token) ↦ export {a = a} {t = p.0} {y = y} (p.4 token) (rw same.0 (q.4 token))
+            | inr (inr pair) ↦ bit {y = y} (p.5 pair.0 pair.1) (rw (same.0, same.1) (q.5 pair.0 pair.1))
+          ]
+    ]
+
+pub with-const : {a : Parser} {x y : Bool} → ModifierWithConst a x → ModifierWithConst a y → x ≡ y
+with-const {a} {y = y} l r =
+    let cases : (a.token.kind ≡ 87) ⊎ ¬ (a.token.kind ≡ 87) = grind in
+    elim cases [
+      | inl h ↦
+          let p = l.0 h in
+          let q = r.0 h in
+          bit {y = y} p.2 (rw (terminal.same-line {a = a} p.1 q.1) q.2)
+      | inr h ↦ modifier {a = a} (l.1 h) (r.1 h)
+    ]
+
+pub in-mode : (member : Bool) {a : Parser} {x y : Bool} → InMode member a x → InMode member a y → x ≡ y
+in-mode false {a} l r = modifier {a = a} (l.0 refl) (r.0 refl)
+in-mode true {a} l r =
+    let cases : (a.token.kind ≡ 126) ⊎ ¬ (a.token.kind ≡ 126) = grind in
+    elim cases [
+      | inr h ↦ with-const {a = a} (l.1 refl h) (r.1 refl h)
+      | inl h ↦
+          let p = l.2 refl h in
+          let q = r.2 refl h in
+          let same = move.nth {p = a} p.1 q.1 in
+          let block : (p.0 ≡ 19) ⊎ ¬ (p.0 ≡ 19) = grind in
+          elim block [
+            | inl k ↦ grind only (p.2 k, q.2 (rw (← same) k))
+            | inr k ↦ with-const {a = a} (p.3 k) (q.3 (rw (← same) k))
+          ]
+    ]

@@ -1,0 +1,135 @@
+from RattleGenerated.Prelude use ℕ, Bool, Result, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ModifierProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use
+    parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use issue
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.ModifierRules cap use
+    flags, Noted, ModifierStep, ModifierPrefix, EndModifiers, Modifiers, Summary
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, decoration, ModifierPrefixCalls, ModifierCalls, SummaryCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.ModifierLook use in-mode
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ModifierRules cap as sigs
+use Rattle.seedbed_typescript.specs.DecoratorProof cap as decorators
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Output : Type 0
+Output = Result Flags Diagnostic
+
+abbrev Step : Bool → Bool → Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0
+Step member mode p phase seen q next static =
+    ModifierStep member p phase seen q next static ×
+    (p.token.kind ≡ 60 → Evidence mode (decoration p q (Ok tt)))
+
+noted : {f x y : Flags} {k : ℕ} → Noted f k x → Noted f k y → x ≡ y
+noted l r = grind only (bit l.0 r.0, bit l.1 r.1, bit l.2 r.2, bit l.3 r.3)
+
+finished : {member mode : Bool} {p q : Parser} {phase next : ℕ} {seen static : Bool} →
+    EndModifiers member p phase seen → Step member mode p phase seen q next static → ⊥
+finished {member} {p = p} (inl h) step =
+    grind only (in-mode member {a = p} h.0 (step.0.1 h.1).0)
+finished (inr (inl h)) step = (step.0.1 (grind only (h.0))).1 (h.1, h.0)
+finished (inr (inr h)) step = (step.0.0 h.0).0 h.1
+
+failed : {member : Bool} {p : Parser} {phase : ℕ} {seen : Bool} →
+    EndModifiers member p phase seen → p.token.kind ≡ 60 → ¬ (phase ≡ 3) → ⊥
+failed h k active = grind only (h, k, active)
+
+step : {member : Bool} {p q r : Parser} {phase n m : ℕ} {seen x y : Bool} →
+    Step member true p phase seen q n x → Step member false p phase seen r m y → q ≡ r × n ≡ m × x ≡ y
+step {p = p} {r = r} l u =
+    let cases : (p.token.kind ≡ 60) ⊎ ¬ (p.token.kind ≡ 60) = grind in
+    elim cases [
+      | inl h ↦
+          let a = l.0.0 h in
+          let b = u.0.0 h in
+          grind only (l.1 h r (Ok tt) (u.1 h), a.2, b.2, a.3, b.3)
+      | inr h ↦
+          let a = l.0.1 h in
+          let b = u.0.1 h in
+          grind only (move.emit {a = p} {k = p.token.kind} a.2 b.2, bit a.3 b.3, a.4, b.4, a.5, b.5)
+    ]
+
+data Tail (member mode : Bool) : Parser → ℕ → Bool → Flags → Parser → Output → Type 0 where
+    done : {p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} →
+        EndModifiers member p phase seen → Tail member mode p phase seen f p (Ok f)
+    fail : {p b : Parser} {phase : ℕ} {seen : Bool} {f : Flags} {e : Diagnostic} →
+        p.token.kind ≡ 60 → ¬ (phase ≡ 3) → Evidence mode (decoration p b (Err e)) →
+        Tail member mode p phase seen f b (Err e)
+    stuck : {p b : Parser} {phase n : ℕ} {seen x : Bool} {f : Flags} {e : Diagnostic} →
+        Step member mode p phase seen b n x → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Tail member mode p phase seen f b (Err e)
+    next : {p q b : Parser} {phase n : ℕ} {seen x : Bool} {f g : Flags} {r : Output} →
+        Step member mode p phase seen q n x → Noted f p.token.kind g → p.token.start < q.token.start →
+        Tail member mode q n x g b r → Tail member mode p phase seen f b r
+
+agree : {member : Bool} {p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} {b c : Parser} {r s : Output} →
+    Tail member true p phase seen f b r → Tail member false p phase seen f c s → b ≡ c × r ≡ s
+agree (done _) (done _) = (refl, refl)
+agree {p = p} (done h) (fail k live _) = absurd (failed {p = p} h k live)
+agree (done h) (stuck d _ _) = absurd (finished {mode = false} h d)
+agree (done h) (next d _ _ _) = absurd (finished {mode = false} h d)
+agree {p = p} (fail k live _) (done h) = absurd (failed {p = p} h k live)
+agree (stuck d _ _) (done h) = absurd (finished {mode = true} h d)
+agree (next d _ _ _) (done h) = absurd (finished {mode = true} h d)
+agree {c = c} (fail _ _ x) (fail {e = d} _ _ y) = grind only (x c (Err d) y)
+agree {c = c} (fail k _ x) (stuck y _ _) = absurd (grind only (x c (Ok tt) (y.1 k)))
+agree (fail k _ x) (next {q = q} y _ _ _) = absurd (grind only (x q (Ok tt) (y.1 k)))
+agree {c = c} (stuck x _ _) (fail {e = d} k _ y) = absurd (grind only (x.1 k c (Err d) y))
+agree {c = c} (next x _ _ _) (fail {e = d} k _ y) = absurd (grind only (x.1 k c (Err d) y))
+agree (stuck x _ e) (stuck y _ d) = grind only (step x y, e, d)
+agree (stuck x le _) (next y _ gt _) = absurd (grind only (step x y, le, gt))
+agree (next x _ gt _) (stuck y le _) = absurd (grind only (step x y, le, gt))
+agree {p = p} {f = f} {c = c} {s = s} (next x a _ xs) (next y b _ ys) =
+    let same = step x y in
+    agree {c = c} {s = s} xs (rw (same.0, same.1, same.2, noted {f = f} {k = p.token.kind} a b) ys)
+
+abbrev Plan : Bool → Bool → Parser → Parser → Output → Type 0
+Plan member mode a b r = Tail member mode a 0 false (flags false false false false) b r
+
+prefix : (mode : Bool) {member : Bool} {a p : Parser} {phase : ℕ} {seen : Bool} {f : Flags} {b : Parser} {r : Output} →
+    (d : ModifierPrefix member a p phase seen f) →
+    ((g : Goal) → Need (ModifierPrefixCalls d) g → Evidence mode g) →
+    Tail member mode p phase seen f b r → Plan member mode a b r
+prefix _ sigs.begin _ tail = tail
+prefix mode (sigs.applied pre d note lt) child tail =
+    prefix mode pre (λ g req. child g (inl req))
+        (next (d, λ h. child _ (inr (h, refl))) note lt tail)
+
+abbrev async : Output → Continue
+async (Ok f) = Ok f.asynchronous
+async (Err e) = Err e
+
+project : (mode : Bool) {member : Bool} {a b : Parser} {r : Continue} → (d : Modifiers member a b r) →
+    ((g : Goal) → Need (ModifierCalls d) g → Evidence mode g) →
+    (t : Output) × Plan member mode a b t × r ≡ async t
+project mode (sigs.exhausted {f = f} pre h) child = (Ok f, prefix mode pre child (done h), refl)
+project mode (sigs.decorator-error {e = e} pre live d) child =
+    (Err e, prefix mode pre (λ g req. child g (inl req))
+        (fail (decorators.at d) live (child _ (inr refl))), refl)
+project mode (sigs.stalled-modifier {e = e} pre d le eq) child =
+    (Err e, prefix mode pre (λ g req. child g (inl req))
+        (stuck (d, λ h. child _ (inr (h, refl))) le eq), refl)
+
+pub modifiers : (member : Bool) (a b : Parser) (r : Continue) → Advance (links.modifiers member a b r)
+modifiers _ _ _ _ d child _ _ _ (node u other) =
+    let x = project true d child in
+    let y = project false u other in
+    grind only (agree x.1 y.1, x.2, y.2)
+
+plan : (mode member : Bool) (a b : Parser) (r : Output) → (d : Summary member a b r) →
+    ((g : Goal) → Need (SummaryCalls {member = member} {a = a} {b = b} {r = r} d) g → Evidence mode g) →
+    Plan member mode a b r
+plan mode _ _ _ (Ok _) d child = prefix mode d.2 child (done d.3)
+plan mode _ _ _ (Err e) d child =
+    let x = project mode d child in
+    let eq : x.0 ≡ Err e = grind only (x.2) in
+    rw (← eq) x.1
+
+pub summary : (member : Bool) (a b : Parser) (r : Output) → Advance (links.summary member a b r)
+summary member a b r d child _ c s (node y other) =
+    agree (plan true member a b r d child) (plan false member a c s y other)

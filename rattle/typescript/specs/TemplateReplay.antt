@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Template, TemplatePrefix, Step, mark,
+    template-head, template-more, template-simple, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.Goals use template, Need, seq
+from Rattle.seedbed_typescript.specs.Replay use Lift
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.TemplateRules use Substituted, SpanCalls, TemplateCalls
+from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
+
+before : {lo hi : ℕ} {tagged : Bool} {a p : Parser} → lo ≤ hi →
+    (d : TemplatePrefix (Substituted lo) 240 tagged a p) →
+    (u : TemplatePrefix (Substituted hi) 240 tagged a p) × Carries (SpanCalls lo d) (SpanCalls hi u)
+before _ (template-head start emit) = (template-head start emit, none)
+before h (template-more {x = x} pre d span advance) =
+    let moved = before h pre in
+    (template-more {x = x} moved.0 (d.0, sequence h d.1, d.2) span advance, join moved.1 (same tt))
+
+pub lift : {lo hi : ℕ} {tagged : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (template tagged a b r)
+        (λ (d : Template (Substituted lo) 240 tagged 229 (mark a) a b r). Need (TemplateCalls lo d))
+        (λ (d : Template (Substituted hi) 240 tagged 229 (mark a) a b r). Need (TemplateCalls hi d))
+lift _ (template-simple k start emit) _ = (template-simple k start emit, read none)
+lift h (template-error pre d) clear =
+    let moved = before h pre in
+    (template-error moved.0 (d.0, sequence h d.1, d.2), read (join moved.1 (same clear)))
+lift h (template-brace pre d missing e) _ =
+    let moved = before h pre in
+    (template-brace moved.0 (d.0, sequence h d.1, d.2) missing e, read (join moved.1 (same tt)))
+lift h (template-stalled {x = x} pre d span stuck e) _ =
+    let moved = before h pre in
+    (template-stalled {x = x} moved.0 (d.0, sequence h d.1, d.2) span stuck e, read (join moved.1 (same tt)))
+lift h (template-tail {x = x} {y} pre d span end) _ =
+    let moved = before h pre in
+    (template-tail {x = x} {y = y} moved.0 (d.0, sequence h d.1, d.2) span end, read (join moved.1 (same tt)))

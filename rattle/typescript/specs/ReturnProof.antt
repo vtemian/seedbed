@@ -1,0 +1,141 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod ReturnProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Predicate, Return
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocLead, DocOptional, DocValue
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, ReturnCalls, typed
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.AnnotationRules cap as ty
+use Rattle.seedbed_typescript.specs.DocRules cap as docRules
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.DocScan as scan
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+exclusive : {n k : ℕ} → n ≡ k → ((true ≡ true) ↔ (n ≡ 142)) → ((false ≡ true) ↔ (k ≡ 142)) → ⊥
+exclusive same l r = grind only (same, l, r)
+
+predicate : {a : Parser} → Predicate a true → Predicate a false → ⊥
+predicate {a} x y =
+    let h : ContextName a a.token.kind = grind only (x.0) in
+    let l = x.1 h in
+    let r = y.1 h in
+    exclusive (terminal.same-line {a = a} l.1 r.1) l.2 r.2
+
+abbrev Is : Clause
+Is = Then (Token 142) (Call (typed true))
+
+is-type : Agrees Is
+is-type = bind {f = Token 142} {g = Call (typed true)} (token 142) (λ _ _ j _ z h d. h j z d)
+
+abbrev pub Result : Clause
+Result mode a b r =
+    (Predicate a false × Evidence mode (typed true a b r)) ⊎
+    (Predicate a true × (q x : Parser) × Emit 80 a q × Is mode q x r × Finish (mark a) 183 x b r)
+
+pub agree : Agrees Result
+agree _ _ c _ s (inl x) (inl y) = x.1 c s y.1
+agree a _ _ _ _ (inl x) (inr y) = absurd (predicate {a = a} y.0 x.0)
+agree a _ _ _ _ (inr x) (inl y) = absurd (predicate {a = a} x.0 y.0)
+agree a b c r s (inr x) (inr y) =
+    let same = move.emit {a = a} {k = 80} x.3 y.3 in
+    body.finish (mark a) 183 {x = x.2} {y = y.2} {b = b} {c = c} {r = r} {s = s}
+        x.5 y.5 (is-type x.1 x.2 y.2 r s x.4 (rw same y.4))
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Return a b r) →
+    ((g : Goal) → Need (ReturnCalls d) g → Evidence mode g) → Result mode a b r
+plan _ (ty.ordinary h _) child = inl (h, child _ refl)
+plan _ (ty.missing-is {q} {b} h step e) _ = inr (h, q, b, step, stop e, refl)
+plan _ (ty.rejected-type {q} {b = b} h step k _) child = inr (h, q, b, step, next k (child _ refl), refl)
+plan _ (ty.predicate {q} {y = y} h step k _ eq) child = inr (h, q, y, step, next k (child _ refl), eq)
+
+pub annotation : (conditional returned : Bool) (a b : Parser) (r : Step) →
+    Advance (links.annotation conditional returned a b r)
+annotation conditional returned a b r x child _ c s (node y other) =
+    let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind in
+    elim cases [
+      | inr h ↦ grind only (x.0 h, y.0 h)
+      | inl h ↦
+        let l = x.1 h in
+        let u = y.1 h in
+        let same = move.skip {a = a} l.1 u.1 in
+        let flags : (returned ≡ true) ⊎ (returned ≡ false) = grind in
+        elim flags [
+          | inl ret ↦ agree l.0 b c r s
+                (plan true (l.2 ret) (λ g req. child g (h, inl (ret, req))))
+                (rw same (plan false (u.2 ret) (λ g req. other g (h, inl (ret, req)))))
+          | inr plain ↦ child (typed conditional l.0 b r) (h, inr (plain, refl)) c s
+                (rw same (other _ (h, inr (plain, refl))))
+        ]
+    ]
+
+rest : {a p q : Parser} {x y : Bool} → DocRest a x p → DocRest a y q → p ≡ q × x ≡ y
+rest {a} {x = x} {y} l r =
+    let same : x ≡ y = grind only (l.0, r.0) in
+    let cases : (x ≡ true) ⊎ (x ≡ false) = grind in
+    elim cases [
+      | inl h ↦ (move.skip {a = a} (l.1 h) (r.1 (rw (← same) h)), same)
+      | inr h ↦ (grind only (l.2 h, r.2 (rw (← same) h)), same)
+    ]
+
+pub lead : {a p q : Parser} {v w : Bool} {i j : ℕ} →
+    DocLead a v p i → DocLead a w q j → p ≡ q × v ≡ w × i ≡ j
+lead {a} {v = v} x y =
+    let same = rest {a = record a { doc = true }} x.0 y.0 in
+    let cases : (v ≡ true) ⊎ (v ≡ false) = grind in
+    (same.0, same.1, elim cases [
+      | inl h ↦ (scan.unique (x.1 h).2 (y.1 (rw (← same.1) h)).2).2
+      | inr h ↦ grind only (x.2 h, y.2 (rw (← same.1) h))
+    ])
+
+optional : (m : Mark) {p b c : Parser} → DocOptional m p b → DocOptional m p c → b ≡ c
+optional m {p} x y =
+    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦
+          let l = x.0 h in
+          let r = y.0 h in
+          grind only (move.skip {a = p} l.1 r.1, l.2, r.2)
+      | inr h ↦ grind only (x.1 h, y.1 h)
+    ]
+
+abbrev Scoped : Parser → Clause
+Scoped outer mode a b r = (q : Parser) × Result mode a q r × b ≡ docRules.restore outer q
+
+scoped : (outer : Parser) → Agrees (Scoped outer)
+scoped outer a b c r s x y =
+    let eq = agree a x.0 y.0 r s x.1 y.1 in
+    (grind only (eq.0, x.2, y.2), eq.1)
+
+abbrev End : Mark → Bool → ℕ → ℕ → Clause
+End m variadic n i _ q b r =
+    (x : Parser) × (variadic ≡ true → x ≡ close m 319 (docRules.anchored m n i q)) × (variadic ≡ false → x ≡ q) × DocOptional m x b × r ≡ Ok tt
+
+end : (m : Mark) (variadic : Bool) (n i : ℕ) → Agrees (End m variadic n i)
+end m _ _ _ _ b c _ _ x y =
+    let same : x.0 ≡ y.0 = grind only (x.1, x.2, y.1, y.2) in
+    (optional m {p = x.0} {b = b} {c = c} x.3 (rw same y.3), grind only (x.4, y.4))
+
+abbrev Value : Clause
+Value mode a b r = (p : Parser) × (v : Bool) × (i : ℕ) × DocLead a v p i ×
+    Then (Scoped a) (End (mark a) v p.token.start i) mode p b r
+
+value : (mode : Bool) {a b : Parser} {r : Step} → (d : DocValue a b r) →
+    ((g : Goal) → Needs (links.doc-value a b r) d g → Evidence mode g) → Value mode a b r
+value mode (docRules.missing-value {variadic} {display} {p} {q} d x back) child =
+    (p, variadic, display, d, stop (q, plan mode x child, back))
+value mode {a} (docRules.parameter-value {variadic} {display} {p} {q} {x} d y left right tail) child =
+    (p, variadic, display, d, next {p = docRules.restore a q} (q, plan mode y child, refl) (x, left, right, tail, refl))
+
+pub doc-value : (a b : Parser) (r : Step) → Advance (links.doc-value a b r)
+doc-value a b r d child _ c s (node u other) =
+    let x = value true d child in
+    let y = value false u other in
+    let same = lead {a = a} {p = x.0} {q = y.0} {v = x.1} {w = y.1} {i = x.2} {j = y.2} x.3 y.3 in
+    bind {f = Scoped a} {g = End (mark a) x.1 x.0.token.start x.2} (scoped a) (end (mark a) x.1 x.0.token.start x.2)
+        x.0 b c r s x.4 (rw (same.0, same.1, same.2) y.4)

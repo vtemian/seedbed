@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌<◌, ◌≤◌, ◌≡◌
+mod HeritageProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageKeyword, BaseComma, ClauseEnd
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.Prediction use BaseStart, BaseEnd
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, HeritageCalls
+use Rattle.seedbed_typescript.specs.HeritageRules cap as atoms
+use Rattle.seedbed_typescript.specs.BaseProof cap as base
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub data Pending : Type 0 where
+    at : Phase → Pending
+    gate : ℕ → Phase → Pending
+    comma : Mark → ℕ → Pending
+    failed : Diagnostic → Pending
+
+abbrev pub after : Pending → Step → Pending
+after state (Ok _) = state
+after _ (Err e) = failed e
+
+pub data Tail (mode : Bool) : Pending → Parser → Parser → Step → Type 0 where
+    fail : {p : Parser} {e : Diagnostic} → Tail mode (failed e) p p (Err e)
+    stuck : {n : ℕ} {f : Phase} {p : Parser} {e : Diagnostic} →
+        p.token.start ≤ n → e ≡ issue p.token 1128 → Tail mode (gate n f) p p (Err e)
+    go : {n : ℕ} {f : Phase} {p b : Parser} {r : Step} →
+        n < p.token.start → Tail mode (at f) p b r → Tail mode (gate n f) p b r
+    finish : {p : Parser} → Tail mode (at complete) p p (Ok tt)
+    leave : {p b : Parser} {r : Step} → ¬ (HeritageKeyword p) →
+        Tail mode (at complete) p b r → Tail mode (at clauses) p b r
+    begin : {m : Mark} {p q b : Parser} {r : Step} → HeritageKeyword p → m ≡ mark p → Skip p q →
+        Tail mode (at (bases m true)) q b r → Tail mode (at clauses) p b r
+    read : {m : Mark} {p x b : Parser} {t r : Step} → BaseStart p true → base.Plan mode p x t →
+        Tail mode (after (comma m p.token.start) t) x b r → Tail mode (at (bases m true)) p b r
+    sep : {m : Mark} {n : ℕ} {more : Bool} {x y b : Parser} {r : Step} → BaseComma x more y →
+        Tail mode (gate n (bases m more)) y b r → Tail mode (comma m n) x b r
+    close : {m : Mark} {more : Bool} {p q b : Parser} {r : Step} → ClauseEnd m more p q →
+        Tail mode (gate m.start clauses) q b r → Tail mode (at (bases m more)) p b r
+    bad : {m : Mark} {more : Bool} {p : Parser} {e : Diagnostic} →
+        (more ≡ true → BaseStart p false) → ¬ (BaseEnd p.token.kind) → e ≡ issue p.token (cond more 1109 1005) →
+        Tail mode (at (bases m more)) p p (Err e)
+
+delimiter : (a : Parser) {x y : Parser} {s t : Bool} → BaseComma a s x → BaseComma a t y → s ≡ t × x ≡ y
+delimiter a {s = true} {t = true} l u = (refl, move.skip {a = a} (l.1 refl) (u.1 refl))
+delimiter _ {s = true} {t = false} l u = absurd (grind only (l.0, u.0))
+delimiter _ {s = false} {t = true} l u = absurd (grind only (l.0, u.0))
+delimiter _ {s = false} {t = false} l u = (refl, grind only (l.2 refl, u.2 refl))
+
+same : {i : Pending} {a b c : Parser} {r s : Step} →
+    Tail true i a b r → Tail false i a c s → b ≡ c × r ≡ s
+same fail fail = (refl, refl)
+same (stuck _ e) (stuck _ d) = grind only (e, d)
+same (stuck le _) (go lt _) = absurd (grind only (lt, le))
+same (go lt _) (stuck le _) = absurd (grind only (lt, le))
+same (go _ x) (go _ y) = same x y
+same finish finish = (refl, refl)
+same (leave _ x) (leave _ y) = same x y
+same (leave n _) (begin h _ _ _) = absurd (n h)
+same (begin h _ _ _) (leave n _) = absurd (n h)
+same {a = a} {c = c} {s = s} (begin {m} _ h l x) (begin {m = j} _ k u y) =
+    let eq : m ≡ j = grind only (h, k) in
+    same {c = c} {s = s} x (rw (eq, move.skip {a = a} l u) y)
+same {a = a} {c = c} {s = s} (read {x = p} {t = t} _ l x) (read {x = q} {t = v} _ u y) =
+    let eq = base.agree a p q t v l u in
+    same {c = c} {s = s} x (rw (eq.0, eq.1) y)
+same {a = a} (read h _ _) (close d _) = absurd (grind only (base.begins a h (d.0 refl)))
+same {a = a} (close d _) (read h _ _) = absurd (grind only (base.begins a h (d.0 refl)))
+same {a = a} (read h _ _) (bad n _ _) = absurd (grind only (base.begins a h (n refl)))
+same {a = a} (bad n _ _) (read h _ _) = absurd (grind only (base.begins a h (n refl)))
+same {a = a} {c = c} {s = s} (sep l x) (sep u y) =
+    let eq = delimiter a l u in
+    same {c = c} {s = s} x (rw (eq.0, eq.1) y)
+same {c = c} {s = s} (close {q = p} l x) (close {q = q} u y) =
+    let eq : p ≡ q = grind only (l.2, u.2) in
+    same {c = c} {s = s} x (rw eq y)
+same (close d _) (bad _ n _) = absurd (n d.1)
+same (bad _ n _) (close d _) = absurd (n d.1)
+same (bad _ _ e) (bad _ _ d) = grind only (e, d)
+
+abbrev pub Plan : Clause
+Plan mode = Tail mode (at clauses)
+
+pub agree : Agrees Plan
+agree _ _ _ _ _ = same
+
+rewind : (mode : Bool) {a : Parser} {f : Phase} {p b : Parser} {t r : Step} → (d : Heritage a f p t) →
+    ((g : Goal) → Need (HeritageCalls d) g → Evidence mode g) →
+    Tail mode (after (at f) t) p b r → Plan mode a b r
+rewind _ atoms.initial _ tail = tail
+rewind mode (atoms.keyword pre k m step) sub tail =
+    rewind mode pre sub (begin k m step tail)
+rewind mode (atoms.next-base pre k d punct lt) sub tail =
+    rewind mode pre (λ g h. sub g (inl h))
+        (read k (base.plan mode d (λ g h. sub g (inr h))) (sep punct (go lt tail)))
+rewind mode (atoms.next-clause pre end lt) sub tail =
+    rewind mode pre sub (close end (go lt tail))
+rewind mode (atoms.bad-base pre k d) sub tail =
+    rewind mode pre (λ g h. sub g (inl h)) (read k (base.plan mode d (λ g h. sub g (inr h))) tail)
+rewind mode (atoms.base-stalled pre k d punct le e) sub fail =
+    rewind mode pre (λ g h. sub g (inl h))
+        (read k (base.plan mode d (λ g h. sub g (inr h))) (sep punct (stuck le e)))
+rewind mode (atoms.bad-follower pre k n e) sub fail = rewind mode pre sub (bad k n e)
+rewind mode (atoms.clause-stalled pre end le e) sub fail = rewind mode pre sub (close end (stuck le e))
+rewind mode (atoms.end-clauses pre n) sub tail = rewind mode pre sub (leave n tail)
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Heritage a complete b r) →
+    ((g : Goal) → Need (HeritageCalls d) g → Evidence mode g) → Plan mode a b r
+plan mode {r = Ok _} d sub = rewind mode d sub finish
+plan mode {r = Err _} d sub = rewind mode d sub fail

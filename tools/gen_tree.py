@@ -355,7 +355,7 @@ class Renderer:
         lines.append("}")
         return "\n".join(lines)
 
-    def render(self) -> str:
+    def render(self, prelude: str = "use alloc::vec::Vec;") -> str:
         enums = [self.simple_enum(item) for item in self.definitions if item.name in self.simple]
         nodes = [
             self.product(item) if item.product is not None else self.sum_enum(item)
@@ -383,7 +383,7 @@ class Renderer:
         lists = [self.list_struct(kind) for kind in self.lists.values()]
         header = "\n".join(
             [
-                "use alloc::vec::Vec;",
+                prelude,
                 "",
                 "use crate::error::ParseError;",
                 "use crate::text::TextRange;",

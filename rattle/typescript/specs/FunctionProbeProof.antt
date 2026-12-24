@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌
+mod FunctionProbeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.Prediction use
+    FunctionAt, angle, direct, binding, named, Ready, Definite, Pattern, Head, AfterName, AfterBinding
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.CallableRules cap use FailedBinding
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, FunctionTestCalls, FailedTestCalls, destructure
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.ModifierPath as modifiers
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub constructor : (a : Parser) {x y : Bool} → Constructor a x → Constructor a y → x ≡ y
+constructor a {y = y} l u =
+    let cases : (a.token.kind ≡ 128) ⊎ ¬ (a.token.kind ≡ 128) = grind in
+    elim cases [
+      | inr n ↦ bit (l.1 n) (u.1 n)
+      | inl h ↦
+          let p = l.0 h in
+          let q = u.0 h in bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+    ]
+
+name : (p : Parser) {x y : Bool} → AfterName p x → AfterName p y → x ≡ y
+name p {y = y} l u =
+    let k = p.token.kind in
+    let valid = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166) in
+    let cases : valid ⊎ ¬ valid = grind in
+    elim cases [
+      | inr n ↦ grind only (l.0 n, u.0 n)
+      | inl h ↦
+          let a = l.1 h in
+          let b = u.1 h in
+          bit {y = y} a.4 (rw (move.nth {p = p} a.2 b.2, move.nth {p = p} a.3 b.3) b.4)
+    ]
+
+abbrev Decide : Parser → Step → Continue → Type 0
+Decide x (Ok _) r = (answer : Bool) × AfterBinding x (Ok tt) answer × r ≡ Ok answer
+Decide _ (Err e) r = (e.code ≡ 2321 × r ≡ Err e) ⊎ (¬ (e.code ≡ 2321) × r ≡ Ok false)
+
+decide : (x : Parser) (t : Step) {r s : Continue} → Decide x t r → Decide x t s → r ≡ s
+decide _ (Err _) l u = grind only (l, u)
+decide x (Ok _) l u =
+    let eq = move.nth {p = x} l.1.1 u.1.1 in
+    let same = bit {y = u.0} l.1.2 (rw eq u.1.2) in
+    grind only (l.2, u.2, same)
+
+abbrev Test : Bool → Parser → Continue → Type 0
+Test mode p r =
+    (¬ (Pattern p) × (answer : Bool) × AfterName p answer × r ≡ Ok answer) ⊎
+    (Pattern p × (x : Parser) × (t : Step) × Evidence mode (destructure target p x t) × Decide x t r)
+
+test : (p : Parser) {r s : Continue} → Test true p r → Test false p s → r ≡ s
+test p (inl l) (inl u) = grind only (name p l.2 u.2, l.3, u.3)
+test _ (inl l) (inr u) = absurd (l.0 u.0)
+test _ (inr l) (inl u) = absurd (u.0 l.0)
+test _ {s = s} (inr l) (inr u) =
+    let eq = l.3 u.1 u.2 u.3 in decide l.1 l.2 {s = s} l.4 (rw (eq.0, eq.1) u.4)
+
+head : (a : Parser) {p q : Parser} → Head a p → Head a q → p ≡ q
+head a l u =
+    modifiers.unique false {a = l.0} l.3 (rw (move.skip {a = a} l.1.1 u.1.1) u.3)
+
+pub data Plan (mode : Bool) (a : Parser) : Continue → Type 0 where
+    other : {answer : Bool} → ¬ (a.token.kind ≡ 21) → ((answer ≡ true) ↔ (a.token.kind ≡ 30)) →
+        Plan mode a (Ok answer)
+    immediate : {q : Parser} → Ready a q → Definite q → Plan mode a (Ok true)
+    checked : {p : Parser} {r : Continue} → Head a p → Test mode p r → Plan mode a r
+
+pub agree : (a : Parser) {r s : Continue} → Plan true a r → Plan false a s → r ≡ s
+agree _ (other _ l) (other _ u) = grind only (bit l u)
+agree _ (other n _) (immediate h _) = absurd (n h.0)
+agree _ (other n _) (checked h _) = absurd (n h.1.0)
+agree _ (immediate h _) (other n _) = absurd (n h.0)
+agree _ (checked h _) (other n _) = absurd (n h.1.0)
+agree _ (immediate _ _) (immediate _ _) = refl
+agree a (immediate h k) (checked l _) = absurd (l.2 (rw (move.skip {a = a} l.1.1 h.1) k))
+agree a (checked l _) (immediate h k) = absurd (l.2 (rw (move.skip {a = a} l.1.1 h.1) k))
+agree a {s = s} (checked {p} h l) (checked k u) = test p {s = s} l (rw (head a h k) u)
+
+pub plan : (mode : Bool) {a : Parser} {answer : Bool} → (d : FunctionAt cap a answer) →
+    ((g : Goal) → Need (FunctionTestCalls d) g → Evidence mode g) → Plan mode a (Ok answer)
+plan _ (angle h k) _ = other h k
+plan _ (direct h k) _ = immediate h k
+plan _ (named {answer = answer} h k d) _ = checked h (inl (k, answer, d, refl))
+plan _ (binding {x = x} {r = Ok _} {answer} h k _ d) sub =
+    checked h (inr (k, x, Ok tt, sub _ refl, (answer, d, refl)))
+plan _ (binding {x = x} {r = Err e} h k _ d) sub =
+    checked h (inr (k, x, Err e, sub _ refl, inr (d.0, grind only (d.1))))
+
+pub failed : (mode : Bool) (a : Parser) (e : Diagnostic) → (d : FailedBinding a e) →
+    ((g : Goal) → Need (FailedTestCalls {a = a} {e = e} d) g → Evidence mode g) → Plan mode a (Err e)
+failed _ _ e d sub = checked d.0.2 (inr (d.0.3, d.0.1, Err e, sub _ refl, inl (d.0.5, refl)))

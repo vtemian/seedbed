@@ -1,0 +1,48 @@
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds, leaf-span, Forest, empty, leaf, block, File, finish, Stable, stable, valid
+from Rattle.seedbed_typescript.specs.BlockProof use Match, Plan, done, cons, verify-block, execute
+from Rattle.seedbed_typescript.specs.JumpProof use verify
+use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.File as file
+from RattleGenerated.Prelude use List, ℕ, Bool, Ok, length, ◌≤◌, ◌≡◌
+
+width : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} → Forest s f i xs j ys → i ≤ j
+width empty = grind
+width (leaf x h tail) = grind only (leaf-span x h, width tail)
+width (block x l inside y r tail) =
+    let left = bounds x (grind only (l)) in
+    let right = bounds y (grind only (r)) in
+    grind only (left, width inside, right, width tail)
+
+delimiter : {s : List ℕ} {i k : ℕ} {t : Token} → At s i t → t.kind ≡ k → Match s i k t.start t.end
+delimiter x k _ _ d = grind only (look.unique x.1 d, x.2, k)
+
+pub compile : {s : List ℕ} {f i j : ℕ} {xs ys : List Node} →
+    Forest s f i xs j ys → Plan s f i xs j ys
+compile empty = done
+compile (leaf x h tail) = cons (verify x h) (compile tail)
+compile (block x l inside y r tail) =
+    let left = bounds x (grind only (l)) in
+    let right = bounds y (grind only (r)) in
+    cons (verify-block (delimiter x l) (compile inside) (delimiter y r)
+        (grind only (left, width inside, right))) (compile tail)
+
+abbrev pub Agrees : List ℕ → file.Output → Type 0
+Agrees s result = (f first : ℕ) (ys : List Node) → f ≤ 256 → File s f first ys →
+    result ≡ Ok (finish first (length s) ys) × Stable s f first ys
+
+pub raw : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Agrees s result
+raw {s} (a, b, status, init, steps, report) f first ys room d =
+    let start : a.token.start ≡ first = grind only (look.unique init.3 d.3.1, d.4) in
+    let end : Match s d.2 1 (length s) (length s) = λ t line h.
+        grind only (look.unique d.6.1 h, d.6.2, d.7, d.8, d.9) in
+    let hit = execute {a = a} {b = b} {r = status}
+        (init.0, grind only (room, init.5), init.4, init.7, init.6, init.3, (init.11.1, init.11.2))
+        start (compile d.5) end steps in
+    (grind only (hit, report), stable d)
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Agrees s result
+checked (input, parsed, finish-check) f first ys room d =
+    let hit = raw parsed f first ys room d in
+    let verdict = rw hit.0 at finish-check in
+    (verdict.0 (valid d), hit.1)

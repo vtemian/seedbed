@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌+◌
+mod JsxLists (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, jsx-element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.JsxContainers cap use row
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use branch, vacant
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, JsxAttributeLike, JsxAttributeValue, JsxChild
+from Rattle.seedbed_typescript.specs.JsxTree use Checked, Meaning, Attributes, Children
+use Rattle.seedbed_typescript.specs.JsxTree as tree
+use Rattle.seedbed_typescript.specs.JsxContainers cap as containers
+use Rattle.seedbed_typescript.specs.JsxNames as names
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.JsxTokens as tokens
+
+abbrev pub Runs : Calls → Type 0
+Runs cs = (g : Goal) → Need cs g → Run g
+
+abbrev pub Nested : Calls → Type 0
+Nested cs = (x y : Parser) → Need cs (jsx-element x y (Ok tt)) → Meaning x y
+
+abbrev Value : Parser → Parser → Type 0
+Value a b = (v : View) × One JsxAttributeValue v × Checked v × Output a b v
+
+value : {a b : Parser} → (d : jsx.Value a b (Ok tt)) →
+    Runs (jsx.ValueCalls d) → Nested (jsx.ValueCalls d) → Value a b
+value {a} {b} (jsx.braces _ d) next _ =
+    let c = containers.derive d next in
+    (add nil 295 a.token.start b.end c.0, row (grind), tree.expression tree.empty (inr refl) c.1, c.2)
+value {a} {b} (jsx.element _ _ _) _ ih =
+    let c = ih a b refl in
+    (add nil c.0 a.token.start b.end c.1, row (grind only (c.2)), tree.nested tree.empty c.3 c.4, c.5)
+value {a} {b} (jsx.text _ (tokens.trivia _ d)) _ _ =
+    (add nil 11 a.token.start a.token.end nil, row (grind), tree.string tree.empty, leaf 11 a b d)
+value {a} {b} (jsx.text _ (tokens.quoted {i} _ _ d)) _ _ =
+    let p = record a { token = record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 } } in
+    (add nil 11 a.token.start (i + 1) nil, row (grind), tree.string tree.empty, leaf 11 p b d)
+
+abbrev Item : (ℕ → Type 0) → Parser → Parser → Type 0
+Item accepts a b =
+    (k i j : ℕ) × (kids : View) × accepts k × Checked (add nil k i j kids) × Output a b (add nil k i j kids)
+
+item : {a b : Parser} → (d : jsx.Attribute a b (Ok tt)) →
+    Runs (jsx.JsxItemCalls d) → Nested (jsx.JsxItemCalls d) → Item JsxAttributeLike a b
+unfolding join
+item {a} {b} (jsx.spread _ d) next _ =
+    let c = containers.derive d next in
+    (294, a.token.start, b.end, c.0, grind, tree.expression tree.empty (inl refl) c.1, c.2)
+item {a} {b} (jsx.bare {p} _ h _ eq) _ _ =
+    let n = names.derive h in
+    let v = add nil n.0 a.token.start p.end n.1 in
+    let layout : Layout 292 v = schema.jsx-attribute {slot-initializer = nil} {slot-name = v}
+        (inl refl) (row (n.3 refl)) in
+    (292, a.token.start, b.end, v, grind, tree.nested tree.empty layout (tree.tag {tag = false} {a = a} {b = p} n), finish a p b 292 n.5 eq)
+item {a} {b} (jsx.initialized {p} {q} {x} _ h k d eq) next ih =
+    let n = names.derive h in
+    let v = add nil n.0 a.token.start p.end n.1 in
+    let t = value d next ih in
+    let layout : Layout 292 (join v t.0) = schema.jsx-attribute {slot-initializer = t.0} {slot-name = v}
+        (inr t.1) (row (n.3 refl)) in
+    let out = merge a q x (before a p q n.5 k.1) t.3 in
+    (292, a.token.start, b.end, join v t.0, grind, tree.nested tree.empty layout (tree.merge (tree.tag {tag = false} {a = a} {b = p} n) t.2),
+        finish a x b 292 out eq)
+
+abbrev ListOf : (ℕ → Type 0) → Parser → Parser → Type 0
+ListOf accepts a b = (v : View) × Many accepts v × Checked v × Output a b v
+
+append : {accepts : ℕ → Type 0} (a p b : Parser) → ListOf accepts a p → Item accepts p b → ListOf accepts a b
+unfolding join
+append a p b l r =
+    (add l.0 r.0 r.1 r.2 r.3, schema.append l.1 r.4, tree.merge l.2 r.5, merge a p b l.3 r.6)
+
+prefix : {a p : Parser} → (d : jsx.Prefix a p) →
+    Runs (jsx.JsxPrefixCalls d) → Nested (jsx.JsxPrefixCalls d) → ListOf JsxAttributeLike a p
+prefix {a} jsx.empty _ _ = (nil, schema.empty, tree.empty, grind only (vacant a.nodes))
+prefix {a} {p = b} (jsx.append {p} pre _ d _) next ih =
+    append a p b (prefix pre (λ g h. next g (inl h)) (λ x y h. ih x y (inl h)))
+        (item d (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)))
+
+pub attributes : {a b : Parser} → (d : jsx.Attributes a b (Ok tt)) →
+    Runs (jsx.JsxListCalls d) → Nested (jsx.JsxListCalls d) → Attributes a b
+attributes {a} {b} (jsx.done {p} pre _ eq) next ih =
+    let xs = prefix pre next ih in
+    (xs.0, schema.jsx-attributes xs.1, xs.2,
+        grind only (eq, xs.3, branch 293 (tokens.list-mark a).start b.end xs.0 a.nodes))
+
+child : {a b : Parser} → (d : jsx.Child a b (Ok tt)) →
+    Runs (jsx.ChildCalls d) → Nested (jsx.ChildCalls d) → Item JsxChild a b
+child {a} {b} (jsx.nested _ _ _ _ _) _ ih =
+    let c = ih a b refl in
+    (c.0, a.token.start, b.end, c.1, grind only (c.2), tree.nested tree.empty c.3 c.4, c.5)
+child {a} {b} (jsx.interpolation _ _ d) next _ =
+    let c = containers.derive d next in
+    (295, a.token.start, b.end, c.0, grind, tree.expression tree.empty (inr refl) c.1, c.2)
+child {a} {b} (jsx.content {pos = i} {x} _ _ _ _ reset eq) _ _ =
+    (12, i, b.end, nil, grind, tree.nested tree.empty schema.jsx-text tree.empty,
+        grind only (reset.1, eq, branch 12 i b.end nil a.nodes, vacant a.nodes))
+
+forest : {a b : Parser} → (d : jsx.Forest a b) →
+    Runs (jsx.ForestCalls d) → Nested (jsx.ForestCalls d) → Children a b
+forest {a} jsx.start _ _ = (nil, schema.empty, tree.empty, grind only (vacant a.nodes))
+forest {a} {b} (jsx.more {p} pre d _) next ih =
+    append {accepts = JsxChild} a p b (forest pre (λ g h. next g (inl h)) (λ x y h. ih x y (inl h)))
+        (child d (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)))
+
+pub children : {n : ℕ} {f : Bool} {a b : Parser} → (d : jsx.Children n f a b (Ok tt)) →
+    Runs (jsx.ChildrenCalls d) → Nested (jsx.ChildrenCalls d) → Children a b
+children (jsx.close-tag pre _) next ih = forest pre next ih

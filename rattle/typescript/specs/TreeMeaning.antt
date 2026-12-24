@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use List, ℕ, length, Ok, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.File use StatementRoots, begin, next, Roots, rootAt, Output
+from Rattle.seedbed_typescript.specs.Statements use Statement
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_elem?, get_elem?-eq-get_or
+from std.Option use some
+
+pub data Body : View → Type 0 where
+    none : Body nil
+    statement : {v children : View} {kind start end : ℕ} → Body v → Statement kind →
+        Body (add v kind start end children)
+
+abbrev blank : Node
+blank = record { kind = 0; start = 0; end = 0; first = 0 }
+
+pub found : {xs : List Node} {hi : ℕ} → 0 < hi → hi ≤ length xs →
+    get_elem? xs (hi - 1) ≡ some (rootAt xs hi)
+found {xs} p q = get_elem?-eq-get_or xs blank (grind only (p, q))
+
+body : {xs : List Node} {hi size : ℕ} → Valid xs size → StatementRoots xs 0 hi →
+    (v : View) × Body v × Means xs 0 hi v
+body _ (begin _) = (nil, none, empty)
+body {xs} file (next {lo} {hi} pre lt room start kind) =
+    let n = rootAt xs hi in
+    let pos : 0 < hi = grind only (lt) in
+    let hit = found {xs = xs} {hi = hi} pos room in
+    let bound : hi - 1 < length xs = grind only (room, pos) in
+    let entry = file.1 (hi - 1) n bound hit in
+    let prefix = body file pre in
+    let tree = add prefix.0 n.kind n.start n.end entry.2.0 in
+    let index : hi ≡ suc (hi - 1) = grind only (pos) in
+    let step : Means xs 0 (suc (hi - 1)) tree =
+        snoc {n = n} hit bound (grind) entry.0.0 (rw start prefix.2) entry.2.1 in
+    (tree, statement prefix.1 kind, rw (← index) at step)
+
+abbrev pub FileView : ℕ → ℕ → View → View
+FileView start size stmts = add nil 308 start size (add stmts 1 size size nil)
+
+abbrev pub Tree : List Node → ℕ → Type 0
+Tree xs size =
+    (start : ℕ) × (stmts : View) × Body stmts × Means xs 0 (length xs) (FileView start size stmts) ×
+    ((other : View) → Means xs 0 (length xs) other → other ≡ FileView start size stmts)
+
+pub assemble : {xs : List Node} {size : ℕ} {stmts : View} →
+    Valid xs size → Means xs 0 (length xs - 2) stmts →
+    Means xs 0 (length xs) (FileView (rootAt xs (length xs)).start size stmts)
+assemble {xs} {size} {stmts} file pre =
+    let i = length xs - 2 in
+    let j = length xs - 1 in
+    let root = rootAt xs (length xs) in
+    let eof = rootAt xs j in
+    let upper : j < length xs = grind only (file.0) in
+    let lower : i < length xs = grind only (file.0) in
+    let source = found {xs = xs} {hi = length xs} (grind only (file.0)) (grind) in
+    let last : get_elem? xs i ≡ some eof = grind only (found {xs = xs} {hi = j} (grind only (file.0)) (grind)) in
+    let frame = file.2 root eof source last in
+    let tail : Means xs 0 (suc i) (add stmts eof.kind eof.start eof.end nil) =
+        snoc {n = eof} last lower (grind) (grind only (frame.6))
+            (rw frame.6 pre) (rw frame.6 empty) in
+    let children : Means xs root.first j (add stmts 1 size size nil) =
+        grind only (tail, frame, file.0) in
+    let all = snoc {lo = 0} {n = root} {siblings = nil} source upper (grind) (grind only (frame.1)) (rw frame.1 empty) children in
+    grind only (all, file.0, frame)
+
+pub decode : {xs : List Node} {size : ℕ} → Valid xs size → Roots xs 0 → Tree xs size
+decode {xs} file roots =
+    let statements = body file roots.1 in
+    let full = assemble file statements.2 in
+    ((rootAt xs (length xs)).start, statements.0, statements.1, full, λ _ d. unique d full)
+
+abbrev pub Interpreted : ℕ → Output → Type 0
+Interpreted size out = (xs : List Node) → out ≡ Ok xs → Tree xs size

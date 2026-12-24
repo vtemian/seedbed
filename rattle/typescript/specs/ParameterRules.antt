@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ParameterRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, Reject, close, mark, Take, Emit
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Rest, Receiver, Modifiers, ParameterHeadCalls, decorator-input
+from Rattle.seedbed_typescript.specs.BindingRules cap use Target
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode
+from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, modifiers, destructure, target, annotation, initialize
+
+abbrev pub Start : ℕ → Type 0
+Start k =
+    (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎
+    (k ≡ 30) ⊎ (k ≡ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 60) ⊎
+    (80 ≤ k × k ≤ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 97) ⊎
+    (102 ≤ k × k ≤ 103) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎
+    (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub Stop : ℕ → Type 0
+Stop k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
+
+abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
+Forbidden p b e = let k = p.token.kind in
+    (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
+
+pub data ParameterRun (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false (decorator-input a) b (Err e) → ParameterRun conditional a b (Err e)
+    modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
+        e ≡ record { code = 1433; offset = a.end } → ParameterRun conditional a b (Err e)
+    this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → AnnotationMode conditional false x b (Err e) → ParameterRun conditional a b (Err e)
+    this-parameter : {q x y b : Parser} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → AnnotationMode conditional false x y (Ok tt) →
+        b ≡ close (mark a) 170 y → ParameterRun conditional a b (Ok tt)
+    forbidden : {p b : Parser} {e : Diagnostic} → Rest a p → Forbidden p b e → ParameterRun conditional a b (Err e)
+    target-error : {p b : Parser} {e : Diagnostic} → Rest a p → Target p b (Err e) → ParameterRun conditional a b (Err e)
+    annotation-error : {y b : Parser} {e : Diagnostic} → Named a y →
+        AnnotationMode conditional false y b (Err e) → ParameterRun conditional a b (Err e)
+    default-error : {y z b : Parser} {e : Diagnostic} → Named a y →
+        AnnotationMode conditional false y z (Ok tt) → Initializer z b (Err e) → ParameterRun conditional a b (Err e)
+    named : {y z u b : Parser} → Named a y → AnnotationMode conditional false y z (Ok tt) →
+        Initializer z u (Ok tt) → b ≡ close (mark a) 170 u → ParameterRun conditional a b (Ok tt)
+
+abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
+Parameter conditional a b r =
+    Start a.token.kind × ParameterRun conditional a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
+
+abbrev pub ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → ParameterRun mode a b r → Calls
+ParameterCalls {a = a} (modifier-error {b} {e} _) = one (modifiers false (decorator-input a) b (Err e))
+ParameterCalls (modified-this head _ _) = ParameterHeadCalls head.0
+ParameterCalls {mode} (this-error {x} {b} {e} head _ _ _) =
+    both (ParameterHeadCalls head.0) (one (annotation mode false x b (Err e)))
+ParameterCalls {mode} (this-parameter {x} {y} head _ _ _ _) =
+    both (ParameterHeadCalls head.0) (one (annotation mode false x y (Ok tt)))
+ParameterCalls (forbidden rest _) = ParameterHeadCalls rest.1
+ParameterCalls (target-error {p} {b} {e} rest _) =
+    both (ParameterHeadCalls rest.1) (one (destructure target p b (Err e)))
+ParameterCalls {mode} (annotation-error {y} {b} {e} name _) =
+    both (ParameterHeadCalls name.2.1)
+        (both (one (destructure target name.0 name.1 (Ok tt))) (one (annotation mode false y b (Err e))))
+ParameterCalls {mode} (default-error {y} {z} {b} {e} name _ _) =
+    both (ParameterHeadCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))))
+ParameterCalls {mode} (named {y} {z} {u} name _ _ _) =
+    both (ParameterHeadCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
+        (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))))

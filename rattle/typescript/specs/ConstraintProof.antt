@@ -1,0 +1,139 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ConstraintProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Emit, mark, close, enter, depth-limit, issue
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use
+    ConstraintValue, ExpressionConstraint, ExpressionBound, TypeAfter, TypeBound, GenericTail, resume
+from Rattle.seedbed_typescript.specs.Tree use Appended
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, typed, unary-expression, ConstraintValueCalls, AfterCalls, BoundCalls, ExpressionConstraintCalls, GenericTailCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use argument, bit
+use Rattle.seedbed_typescript.specs.ConstraintRules cap as sigs
+use Rattle.seedbed_typescript.specs.InfixProof cap as infixes
+use Rattle.seedbed_typescript.specs.CopyProof as copy
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Power : Parser → Clause
+Power a mode p b r =
+    (¬ (p.token.kind ≡ 43) × b ≡ record p { depth = a.depth } × r ≡ Ok tt) ⊎
+    (p.token.kind ≡ 43 × (q x : Parser) × Emit 43 p q × Evidence mode (binary 11 q x r) ×
+        b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ record (close (mark a) 227 x) { depth = a.depth } ])
+
+power : (a : Parser) → Agrees (Power a)
+power _ _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+power _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 y.0)
+power _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 x.0)
+power _ p _ _ r s (inr x) (inr y) =
+    let same = move.emit {a = p} {k = 43} x.3 y.3 in
+    grind only (infixes.operands 11 x.1 x.2 y.2 r s x.4 (rw same y.4), x.5, y.5)
+
+abbrev Value : Clause
+Value mode a b r =
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × Then (Call unary-expression) (Power a) mode (enter a) b r)
+
+value : Agrees Value
+value _ _ _ _ _ (inl x) (inl y) = grind only (x, y)
+value _ _ _ _ _ (inl x) (inr y) = absurd (grind only (x.0, y.0))
+value _ _ _ _ _ (inr x) (inl y) = absurd (grind only (x.0, y.0))
+value a b c r s (inr x) (inr y) =
+    bind {f = Call unary-expression} {g = Power a} (λ _ _ j _ z h d. h j z d) (power a) (enter a) b c r s x.1 y.1
+
+project : (mode : Bool) {a b : Parser} {r : Step} → (d : ConstraintValue a b r) →
+    ((g : Goal) → Need (ConstraintValueCalls d) g → Evidence mode g) → Value mode a b r
+project _ (sigs.too-deep ge e) _ = inl (ge, e.0, grind only (e.1))
+project _ (sigs.unary-error lt _) child = inr (lt, stop (child _ refl))
+project _ (sigs.single-value d h eq) child = inr (d.0, next (child _ refl) (inl (h, eq, refl)))
+project _ (sigs.power-error {q = q} {b} d k step _) child =
+    inr (d.0, next (child _ (inl refl)) (inr (k, q, b, step, child _ (inr refl), refl)))
+project _ (sigs.power-value {q = q} {x} d k step _ eq) child =
+    inr (d.0, next (child _ (inl refl)) (inr (k, q, x, step, child _ (inr refl), eq)))
+
+abbrev After : Bool → ℕ → Clause
+After flag k mode a b r = (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
+    (a.token.kind ≡ k → (q : Parser) × Skip a q × Evidence mode (typed flag q b r))
+
+after : (flag : Bool) (k : ℕ) → Agrees (After flag k)
+after _ k a _ c _ s x y =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl h ↦ (x.1 h).2 c s (rw (move.skip {a = a} (x.1 h).1 (y.1 h).1) (y.1 h).2)
+      | inr h ↦ grind only (x.0 h, y.0 h)
+    ]
+
+default : (mode flag : Bool) (a b : Parser) (r : Step) → (d : TypeAfter flag 64 a b r) →
+    ((g : Goal) → Need (AfterCalls {mode = flag} {a = a} {b = b} {r = r} d) g → Evidence mode g) →
+    After flag 64 mode a b r
+default _ _ _ _ _ d child = (d.0, λ h. ((d.1 h).0, (d.1 h).1, child _ (h, refl)))
+
+abbrev Copy : Parser → Clause
+Copy x _ p b r = (ok : Bool) × Appended p.nodes x.nodes b.nodes ok × b ≡ record p { nodes = b.nodes } ×
+    (ok ≡ true → r ≡ Ok tt) × (ok ≡ false → r ≡ Err (issue p.token 0))
+
+append : (x : Parser) → Agrees (Copy x)
+append _ _ _ c _ _ l r = grind only (copy.agrees l.1 c.nodes r.0 r.1, l.2, l.3, l.4, r.2, r.3, r.4)
+
+abbrev End : Bool → Parser → Step → Clause
+End _ _ (Err e) = λ _ p b r. b ≡ p × r ≡ Err e
+End flag x (Ok _) = Then (After flag 64) (Copy x)
+
+end : (flag : Bool) (x : Parser) (t : Step) → Agrees (End flag x t)
+end _ _ (Err _) = λ _ _ _ _ _ l r. grind only (l, r)
+end flag x (Ok _) = bind {f = After flag 64} {g = Copy x} (after flag 64) (append x)
+
+abbrev Expression : Bool → Clause
+Expression flag mode a b r = (x : Parser) × (t : Step) ×
+    Value mode (record a { nodes = [] }) x t × End flag x t mode (resume a x) b r
+
+expression : (flag : Bool) → Agrees (Expression flag)
+expression flag a b c r s l u =
+    let same = value (record a { nodes = [] }) l.0 u.0 l.1 u.1 l.2 u.2 in
+    end flag l.0 l.1 (resume a l.0) b c r s l.3 (rw (same.0, same.1) u.3)
+
+fallback : (mode : Bool) {flag : Bool} {a b : Parser} {r : Step} → (d : ExpressionConstraint flag a b r) →
+    ((g : Goal) → Need (ExpressionConstraintCalls d) g → Evidence mode g) → Expression flag mode a b r
+fallback mode (sigs.expression-error {x} {e = e} d eq) child = (x, Err e, project mode d child, (eq, refl))
+fallback mode {flag} {a} {b} {r} (sigs.fallback-default-error {x} d tail) child =
+    (x, Ok tt, project mode d (λ g req. child g (inl req)),
+        stop (default mode flag (resume a x) b r tail (λ g req. child g (inr req))))
+fallback mode {flag} {a} (sigs.with-value {x} {p} {ok = ok} d tail added eq l u) child =
+    (x, Ok tt, project mode d (λ g req. child g (inl req)),
+        next (default mode flag (resume a x) p (Ok tt) tail (λ g req. child g (inr req))) (ok, added, eq, l, u))
+
+abbrev Fallback : Parser → Type 0
+Fallback a = a.token.kind ≡ 96 × (q : Parser) × Skip a q × ExpressionBound q true
+
+bound : (mode flag : Bool) (a b : Parser) (r : Step) → (d : TypeBound flag a b r) →
+    ((g : Goal) → Need (BoundCalls {mode = flag} {a = a} {b = b} {r = r} d) g → Evidence mode g) →
+    ¬ (Fallback a) × After flag 96 mode a b r
+bound _ _ a _ _ d child =
+    let exclusive : Fallback a → ⊥ = λ h.
+        let x = d.1 h.0 in
+        let same = move.skip {a = a} x.1 h.2 in
+        let eq = argument {a = x.0} {y = h.3.0} x.2.1 (rw same h.3.1) in
+        let conflict : false ≡ true = bit x.2.2 (rw (same, eq) h.3.2) in
+        absurd (grind only (conflict)) in
+    (exclusive, (d.0, λ h. ((d.1 h).0, (d.1 h).1, child _ (h, refl))))
+
+abbrev pub Tail : Bool → Clause
+Tail flag mode a b r =
+    (¬ (Fallback a) × Then (After flag 96) (After flag 64) mode a b r) ⊎
+    (a.token.kind ≡ 96 × (q : Parser) × Skip a q × ExpressionBound q true × Expression flag mode q b r)
+
+pub agree : (flag : Bool) → Agrees (Tail flag)
+agree flag a b c r s (inl x) (inl y) =
+    bind {f = After flag 96} {g = After flag 64} (after flag 96) (after flag 64) a b c r s x.1 y.1
+agree _ _ _ _ _ _ (inl x) (inr y) = absurd (x.0 (y.0, y.1, y.2, y.3))
+agree _ _ _ _ _ _ (inr x) (inl y) = absurd (y.0 (x.0, x.1, x.2, x.3))
+agree flag a b c r s (inr x) (inr y) = expression flag x.1 b c r s x.4 (rw (move.skip {a = a} x.2 y.2) y.4)
+
+pub plan : (mode : Bool) {flag : Bool} {a b : Parser} {r : Step} → (d : GenericTail flag a b r) →
+    ((g : Goal) → Need (GenericTailCalls d) g → Evidence mode g) → Tail flag mode a b r
+plan mode {flag} {a} {b} {r} (sigs.bound-error d) child =
+    let h = bound mode flag a b r d child in inl (h.0, stop h.1)
+plan mode {flag} {a} {b} {r} (sigs.default-type {q} d tail) child =
+    let h = bound mode flag a q (Ok tt) d (λ g req. child g (inl req)) in
+    inl (h.0, next h.1 (default mode flag q b r tail (λ g req. child g (inr req))))
+plan mode (sigs.fallback {q} left h d) child = inr (left.0, q, left.1, h, fallback mode d child)

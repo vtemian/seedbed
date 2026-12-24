@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌≡◌
+mod ModuleAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Optional, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, modifiers
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
+use Rattle.seedbed_typescript.specs.EntityFields as entities
+use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
+use Rattle.seedbed_typescript.specs.ImportFields cap as imports
+use Rattle.seedbed_typescript.specs.ExportFields cap as exports
+use Rattle.seedbed_typescript.specs.SourceFields cap as sources
+
+source : {s : List ℕ} {i j : ℕ} {v : View} → sources.Shape s i j v →
+    (name attrs : View) × One ts.Expression name × Optional schema.ImportAttributes attrs × v ≡ join name attrs
+unfolding join
+source (sources.simple {v = v} d) = (v, nil, sources.one d, inl refl, refl)
+source (sources.options {first = first} {end = end} {v} {rows} d _ _ _ _) =
+    (v, add nil 301 first end rows, sources.one d, inr (row refl), refl)
+
+path : {s : List ℕ} {i j : ℕ} {v : View} → entities.Path s i j v → One schema.ModuleReference v
+path entities.first = row (grind)
+path (entities.dot _ _ _) = row (grind)
+
+reference : {s : List ℕ} {j : ℕ} {v : View} → imports.Reference s j v → One schema.ModuleReference v
+reference (imports.path d _) = path d.1
+reference (imports.external _ _) = row (grind)
+
+clause : {v : View} → clauses.Optional v → Optional schema.ImportClause v
+clause (inl h) = inl h
+clause (inr d) = inr (rw d.5 (row refl))
+
+incoming : {s : List ℕ} {k j : ℕ} {pre v : View} →
+    Many schema.ModifierLike pre → imports.Core s k j v → Layout k (join pre v)
+incoming pre (imports.renamed d r) =
+    schema.import-equals-declaration pre (reference r) (d.0, d.1, (80, nil, refl, d.2))
+incoming pre (imports.direct d r) =
+    let h = source r in
+    rw h.4 (schema.import-declaration h.3 (clause d) pre h.2)
+
+bindings : {v : View} → exports.Bindings v → Optional schema.NamedExportBindings v
+bindings (inl d) = inr (rw d.4 (row (grind)))
+bindings (inr (inl h)) = inl h
+bindings (inr (inr d)) = inr (rw d.4 (row (grind)))
+
+outgoing : {s : List ℕ} {k j : ℕ} {pre v : View} →
+    Many schema.ModifierLike pre → exports.Core s k j v → Layout k (join pre v)
+unfolding join
+outgoing pre (exports.value {i} {j} d) = schema.export-assignment (i, j, expressions.assignment d) pre
+outgoing pre exports.namespace = schema.namespace-export-declaration pre (row refl)
+outgoing pre (exports.named {i} {j} {v} _ _) =
+    schema.export-declaration {slot-attributes = nil} {slot-exportClause = add nil 280 i j v}
+        {slot-moduleSpecifier = nil} (inl refl) (inr (row (grind))) pre (inl refl)
+outgoing pre (exports.remote d r) =
+    let h = source r in
+    rw h.4 (schema.export-declaration h.3 (bindings d) pre (inr h.2))
+
+pub load : {s : List ℕ} {k stop : ℕ} {v : View} → imports.Shape s k stop v → Layout k v
+load d = rw d.10 (incoming (modifiers d.6) d.8)
+
+pub publish : {s : List ℕ} {k stop : ℕ} {v : View} → exports.Shape s k stop v → Layout k v
+publish d = rw d.10 (outgoing (modifiers d.6) d.8)

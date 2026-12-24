@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use List, ℕ, length, [], inl, inr, ◌⊎◌, ◌∷◌, ◌++◌, refl, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.Forest use View, Means, Forest, empty, snoc, nil, add, extend
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Prim.Native.Nat use suc
+from native.List use get_or, get_elem?, get_or-append, get_elem?-eq-get_or
+from std.Option use some
+
+abbrev pub Grows : List Node → List Node → Type 0
+Grows xs ys = Preserves xs ys × Forest ys (length xs) (length ys)
+
+pub preserve : {xs ys : List Node} {lo hi : ℕ} {v : View} →
+    Preserves xs ys → Means xs lo hi v → Means ys lo hi v
+preserve _ empty = empty
+preserve {xs} {ys} keep (snoc {i = i} {n} found lt l u pre kids) =
+    let room : i < length ys = grind only (keep.0, lt) in
+    let same : get_elem? ys i ≡ some n =
+        grind only (keep.1 i n lt, found, get_elem?-eq-get_or xs n lt, get_elem?-eq-get_or ys n room) in
+    snoc same room l u (preserve keep pre) (preserve keep kids)
+
+append : {xs : List Node} {lo mid hi : ℕ} {v : View} →
+    lo ≤ mid → Forest xs lo mid → Means xs mid hi v → Forest xs lo hi
+append _ pre empty = pre
+append room pre (snoc {n = n} {children = children} found lt l u left right) =
+    let earlier = append room pre left in
+    (add earlier.0 n.kind n.start n.end children, snoc found lt (grind only (room, l)) u earlier.1 right)
+
+pub identity : {xs : List Node} → Grows xs xs
+identity = ((grind, λ _ _ _. refl), (nil, empty))
+
+pub compose : {xs ys zs : List Node} → Grows xs ys → Grows ys zs → Grows xs zs
+compose a b =
+    ((grind only (a.0.0, b.0.0), λ i d lt.
+        grind only (a.0.1 i d lt, b.0.1 i d (grind only (a.0.0, lt)))),
+     append a.0.0 (a.1.0, preserve b.0 a.1.1) b.1.1)
+
+shift : {xs : List Node} {i j k : ℕ} → i ≡ j → Forest xs j k → Forest xs i k
+shift eq d = rw eq d
+
+pub wrap : {xs ys : List Node} {n : Node} →
+    Grows xs ys → n.first ≡ length xs → Grows xs (ys ++ [ n ])
+wrap {xs} {ys} {n} d start =
+    let keep : Preserves ys (ys ++ [ n ]) = (grind with_elements, λ i x lt. get_or-append ys [ n ] x i lt) in
+    let root : get_elem? (ys ++ [ n ]) (length ys) ≡ some n = grind with_elements in
+    let children : Forest (ys ++ [ n ]) n.first (length ys) = shift start (d.1.0, preserve keep d.1.1) in
+    let alone = extend {lo = length xs} root (grind with_elements) (grind only (start))
+        (grind only (start, d.0.0), children) (rw (← start) (nil, empty)) in
+    let after : length (ys ++ [ n ]) ≡ suc (length ys) = grind with_elements in
+    ((grind only (d.0.0, keep.0), λ i x lt.
+        grind only (d.0.1 i x lt, keep.1 i x (grind only (lt, d.0.0)))), rw after alone)
+
+pub cut : {xs : List Node} {lo hi : ℕ} {v : View} →
+    Means xs lo hi v → (j : ℕ) → lo ≤ j → j ≤ hi → Forest xs lo j
+cut {lo = lo} empty j l u =
+    let eq : lo ≡ j = grind only (l, u) in
+    rw eq (nil, empty)
+cut (snoc {i = i} {n} {siblings = pre} {children = kids} hit room l u left right) j a b =
+    let cases : (j ≡ suc i) ⊎ (j ≤ n.first) ⊎ (n.first < j × j ≤ i) = grind only (b) in
+    elim cases [
+      | inl last ↦ rw last (add pre n.kind n.start n.end kids, snoc hit room l u left right)
+      | inr (inl early) ↦ cut left j a early
+      | inr (inr late) ↦
+          let tail = cut right j (grind only (late.0)) late.1 in
+          append l (pre, left) tail.1
+    ]

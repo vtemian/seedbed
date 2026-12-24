@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, method, function
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.ParameterListReplay use list
+from Rattle.seedbed_typescript.specs.HeaderReplay use header
+from Rattle.seedbed_typescript.specs.MethodRules use Method, generic-error, parameter-error, return-error,
+    block-error, missing, complete, Function, missing-keyword, invalid-name, function as named, MethodCalls, FunctionCalls
+
+pub member : {lo hi : ℕ} {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Method lo m k async gen obj exported a b r) →
+    (u : Method hi m k async gen obj exported a b r) × Carries (MethodCalls lo d) (MethodCalls hi u)
+member h clear (generic-error d) = (generic-error (generics h clear d), same clear)
+member h clear (parameter-error pre d) =
+    (parameter-error (generics h tt pre) (list h clear d).0, join (same tt) (same clear))
+member h clear (return-error d) = let moved = header h clear d in (return-error moved.0, moved.1)
+member h clear (block-error d test err) =
+    let moved = header h tt d in (block-error moved.0 test (derive h clear err), join moved.1 (same clear))
+member h _ (missing d test stop err) =
+    let moved = header h tt d in (missing moved.0 test stop err, moved.1)
+member h _ (complete d block semi end) =
+    let moved = header h tt d in
+    (complete moved.0 (λ k. derive h tt (block k)) semi end, join moved.1 (guard (λ _. same tt)))
+
+pub lift : {lo hi : ℕ} {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (method m k async gen obj exported a b r)
+        (λ (d : Method lo m k async gen obj exported a b r). Need (MethodCalls lo d))
+        (λ (d : Method hi m k async gen obj exported a b r). Need (MethodCalls hi d))
+lift h d clear = let x = member h clear d in (x.0, read x.1)
+
+pub declaration : {lo hi : ℕ} {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Function lo m expr async def exported a b r) →
+    (u : Function hi m expr async def exported a b r) × Carries (FunctionCalls lo d) (FunctionCalls hi u)
+declaration _ _ (missing-keyword err) = (missing-keyword err, none)
+declaration _ _ (invalid-name intro plain required err) = (invalid-name intro plain required err, none)
+declaration h clear (named intro name d) = (named intro name (member h clear d).0, same clear)
+
+pub routine : {lo hi : ℕ} {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (function m expr async def exported a b r)
+        (λ (d : Function lo m expr async def exported a b r). Need (FunctionCalls lo d))
+        (λ (d : Function hi m expr async def exported a b r). Need (FunctionCalls hi d))
+routine h d clear = let x = declaration h clear d in (x.0, read x.1)

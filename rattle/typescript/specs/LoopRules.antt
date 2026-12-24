@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod LoopRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Expect, issue
+from Rattle.seedbed_typescript.specs.VariableRules cap use Variables
+from Rattle.seedbed_typescript.specs.Prediction use Variables as Predicted
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Assignment, Sequence
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, variables, seq, operand
+
+abbrev pub Open : Parser → Bool → Parser → Step → Type 0
+Open a awaited b r =
+    (p q : Parser) × Skip a p × Take 135 p q × ((awaited ≡ true) ↔ (p.token.kind ≡ 135)) × Expect 21 q b r
+
+abbrev pub Initial : Parser → Parser → Step → Type 0
+Initial p x r =
+    let q = record p { no_in = true } in
+    (Predicted true q true × Variables true q x r) ⊎
+    (Predicted true q false ×
+        (p.token.kind ≡ 27 → x ≡ q × r ≡ Ok tt) × (¬ (p.token.kind ≡ 27) → Sequence true q x r))
+
+abbrev pub Prefix : Parser → Bool → Parser → Type 0
+Prefix a awaited b =
+    (p x : Parser) × Open a awaited p (Ok tt) × Initial p x (Ok tt) × b ≡ record x { no_in = false }
+
+abbrev pub Classic : Bool → Parser → Type 0
+Classic awaited p = awaited ≡ false × ¬ (p.token.kind ≡ 165) × ¬ (p.token.kind ≡ 103)
+
+abbrev pub Test : Parser → Parser → Step → Type 0
+Test p q r =
+    let absent = (p.token.kind ≡ 27) ⊎ (p.token.kind ≡ 22) in
+    (absent → q ≡ p × r ≡ Ok tt) × (¬ absent → Sequence true p q r)
+
+abbrev pub Increment : Parser → Parser → Step → Type 0
+Increment p q r =
+    (p.token.kind ≡ 22 → q ≡ p × r ≡ Ok tt) × (¬ (p.token.kind ≡ 22) → Sequence true p q r)
+
+abbrev pub Tested : Bool → Parser → Parser → Type 0
+Tested awaited p q =
+    (x : Parser) × Classic awaited p × Expect 27 p x (Ok tt) × Test x q (Ok tt)
+
+pub data Header (a b : Parser) (k : ℕ) : Type 0 where
+    of-loop : {awaited : Bool} {p x : Parser} → Prefix a awaited p → Expect 165 p x (Ok tt) →
+        Assignment x b (Ok tt) → k ≡ 251 → Header a b k
+    in-loop : {awaited : Bool} {p x : Parser} → Prefix a awaited p → awaited ≡ false → Expect 103 p x (Ok tt) →
+        Sequence true x b (Ok tt) → k ≡ 250 → Header a b k
+    classic : {awaited : Bool} {p q x : Parser} → Prefix a awaited p → Tested awaited p q →
+        Expect 27 q x (Ok tt) → Increment x b (Ok tt) → k ≡ 249 → Header a b k
+
+pub data Error (a b : Parser) (e : Diagnostic) : Type 0 where
+    opening : {awaited : Bool} → Open a awaited b (Err e) → Error a b e
+    initial : {awaited : Bool} {p : Parser} → Open a awaited p (Ok tt) → Initial p b (Err e) → Error a b e
+    missing-of : {awaited : Bool} {p : Parser} → Prefix a awaited p → awaited ≡ true → b ≡ p → ¬ (b.token.kind ≡ 165) → e ≡ issue b.token 1005 → Error a b e
+    of-error : {awaited : Bool} {p x : Parser} → Prefix a awaited p → Expect 165 p x (Ok tt) →
+        Assignment x b (Err e) → Error a b e
+    in-error : {awaited : Bool} {p x : Parser} → Prefix a awaited p → awaited ≡ false → Expect 103 p x (Ok tt) → Sequence true x b (Err e) → Error a b e
+    first-semi : {awaited : Bool} {p : Parser} → Prefix a awaited p → Classic awaited p →
+        Expect 27 p b (Err e) → Error a b e
+    test-error : {awaited : Bool} {p x : Parser} → Prefix a awaited p → Classic awaited p →
+        Expect 27 p x (Ok tt) → Test x b (Err e) → Error a b e
+    second-semi : {awaited : Bool} {p q : Parser} → Prefix a awaited p → Tested awaited p q →
+        Expect 27 q b (Err e) → Error a b e
+    increment-error : {awaited : Bool} {p q x : Parser} → Prefix a awaited p → Tested awaited p q →
+        Expect 27 q x (Ok tt) → Increment x b (Err e) → Error a b e
+
+abbrev pub Close : Parser → Parser → Parser → Step → Type 0
+Close a x b r = Expect 22 record x { no_in = a.no_in } b r
+
+abbrev pub InitialCalls : (p x : Parser) → (r : Step) → Initial p x r → Calls
+InitialCalls p x r (inl _) = one (variables true (record p { no_in = true }) x r)
+InitialCalls p x r (inr _) = unless p.token.kind 27 (one (seq true (record p { no_in = true }) x r))
+
+abbrev pub LoopPrefixCalls : {a : Parser} {awaited : Bool} {p : Parser} → Prefix a awaited p → Calls
+LoopPrefixCalls pre = InitialCalls pre.0 pre.1 (Ok tt) pre.3
+
+abbrev pub TestedCalls : {awaited : Bool} {p q : Parser} → Tested awaited p q → Calls
+TestedCalls {awaited} {p} {q} d =
+    unless d.0.token.kind 27 (unless d.0.token.kind 22 (one (seq true d.0 q (Ok tt))))
+
+abbrev pub HeaderCalls : {a b : Parser} {k : ℕ} → Header a b k → Calls
+HeaderCalls {a} {b} (of-loop {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Ok tt)))
+HeaderCalls {a} {b} (in-loop {awaited} {p} {x} pre _ _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Ok tt)))
+HeaderCalls {a} {b} (classic {awaited} {p} {q} {x} pre d _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
+        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (unless x.token.kind 22 (one (seq true x b (Ok tt)))))
+
+abbrev pub LoopErrorCalls : {a b : Parser} {e : Diagnostic} → Error a b e → Calls
+LoopErrorCalls (opening _) = empty
+LoopErrorCalls {a} {b} {e} (initial {awaited} {p} _ d) = InitialCalls p b (Err e) d
+LoopErrorCalls {a} (missing-of {awaited} {p} pre _ _ _ _) =
+    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
+LoopErrorCalls {a} {b} {e} (of-error {awaited} {p} {x} pre _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Err e)))
+LoopErrorCalls {a} {b} {e} (in-error {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
+LoopErrorCalls {a} (first-semi {awaited} {p} pre _ _) =
+    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
+LoopErrorCalls {a} {b} {e} (test-error {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
+LoopErrorCalls {a} (second-semi {awaited} {p} {q} pre d _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (TestedCalls {awaited = awaited} {p = p} {q = q} d)
+LoopErrorCalls {a} {b} {e} (increment-error {awaited} {p} {q} {x} pre d _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
+        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (one (seq true x b (Err e))))

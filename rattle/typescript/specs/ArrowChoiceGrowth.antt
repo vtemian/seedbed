@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Some, inl, inr, refl, ◌||◌, ◌≡◌
+mod ArrowChoiceGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use arrow, arrow-probe
+from Rattle.seedbed_typescript.specs.ArrowChoice use Choice, Required, miss, attempt, no-miss
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use All, Grows, identity
+from Rattle.seedbed_typescript.specs.Tracking use track
+
+pub restored : {cap : ℕ} {allow : Bool} {a b : Parser} → Choice cap allow a b (Ok false) → b ≡ a
+restored (miss _) = refl
+restored {cap} (attempt {h = h} {r = Ok _} _ out) = grind only (out, no-miss cap h.3)
+restored (attempt {r = Err _} _ out) = grind only (out)
+
+pub committed : {cap : ℕ} {allow : Bool} {a b : Parser} → (d : Choice cap allow a b (Ok true)) →
+    All (Required cap d) → Grows a b
+committed (attempt {r = Err _} _ out) _ = absurd (grind only (out))
+committed {allow = allow} {a} {b} (attempt {q} {x} {h = h} {r = Ok _} _ out) next =
+    let same : b ≡ x = grind only (out) in
+    let pre = next (arrow-probe a q (Ok (Some h))) (inl refl) in
+    rw same (next (arrow (mark a) h.0 (allow || h.1) q x (Ok tt)) (inr refl) (track a) refl pre)

@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod HeaderRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌||◌
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
+from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, type-parameters, parameters, annotation
+
+abbrev pub scoped : Bool → Bool → Bool → Parser → Parser
+scoped async gen outer a = record a { in_async = async; generator = gen; decorator_await = outer }
+
+abbrev pub context : Bool → Bool → Parser → Parser
+context async gen a = scoped async gen a.decorator_await a
+
+abbrev pub restore : Parser → Parser → Parser
+restore a b = context a.in_async a.generator b
+
+abbrev pub local-params : Bool → Parser → Parser → Parser
+local-params async a = scoped async false a.in_async
+
+abbrev pub local-result : Parser → Parser → Parser
+local-result a = scoped a.in_async a.generator a.decorator_await
+
+abbrev pub method-params : Bool → Bool → Bool → Parser → Parser → Parser
+method-params async gen exported a = scoped async gen (a.in_async || exported)
+
+abbrev pub method-result : Bool → Parser → Parser → Parser
+method-result exported a = scoped (a.in_async || exported) a.generator a.decorator_await
+
+abbrev pub Header : Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Header async gen exported a x r = (q p : Parser) × Generics a q (Ok tt) ×
+    Parameters false (method-params async gen exported a q) p (Ok tt) ×
+    Annotation true (method-result exported a p) x r
+
+abbrev pub SignatureHeader : Parser → Parser → Parser → Parser → Parser → Parser → Step → Calls
+SignatureHeader a generic q p restored x r =
+    both (one (type-parameters true a generic (Ok tt)))
+        (both (one (parameters false true q p (Ok tt))) (one (annotation true true restored x r)))
+
+abbrev pub MethodHeader : (async gen exported : Bool) → (a x : Parser) → (r : Step) →
+    Header async gen exported a x r → Calls
+MethodHeader async gen exported a x r h =
+    SignatureHeader a h.0 (method-params async gen exported a h.0) h.1 (method-result exported a h.1) x r

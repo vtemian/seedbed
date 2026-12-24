@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], None, Some, length, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌↔◌
+mod ArrowFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Emit, close
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, arrow-signature, arrow-probe, Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, vacant, append, branch
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SignatureLists cap use Series, empty, snoc
+from Rattle.seedbed_typescript.specs.SignatureFields cap use Layout, ResultType, absent, typed, arrow
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Prefix, Compound, annotated, Attempt, AttemptCalls, ResultOfProbe, provisional, commit
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub data Modifier : Bool → View → Type 0 where
+    plain : Modifier false nil
+    keyword : {start stop : ℕ} → Modifier true (add nil 134 start stop nil)
+
+lead : (a p : Parser) (async : Bool) → Prefix a p async →
+    (v : View) × Modifier async v × Output a p v
+lead a p true d = (add nil 134 a.token.start a.token.end nil, keyword, leaf 134 a p (d.3 refl))
+lead a _ false d = (nil, plain, grind only (d.4 refl, vacant a.nodes))
+
+final : (a b : Parser) {pre kids : View} {k start stop : ℕ} → Output a b (add pre k start stop kids) →
+    ((annotated (length a.nodes) b ≡ true) ↔ ¬ ((k ≡ 134) ⊎ (k ≡ 169) ⊎ (k ≡ 170)))
+final a b {pre} {kids} {k} {start} {stop} rows =
+    let xs = encode pre a.nodes in
+    let size = (interpret pre a.nodes).0.0 in
+    let bound = (interpret kids xs).0.0 in
+    let eq = append pre k start stop kids a.nodes in
+    let hit = branch k start stop kids xs in
+    grind only (rows, size, bound, eq, hit, with_elements)
+
+bare : (a b : Parser) {async : Bool} {v types args : View} →
+    Modifier async v → Series 169 types → Series 170 args →
+    Output a b (join v (join types args)) → annotated (length a.nodes) b ≡ false
+unfolding join
+bare a b plain empty empty d = grind only (d, vacant a.nodes)
+bare a b keyword empty empty d = grind only (final a b d)
+bare a b _ (snoc _) empty d = grind only (final a b d)
+bare a b _ _ (snoc _) d = grind only (final a b d)
+
+classify : (a b : Parser) {async : Bool} {v types args ret : View} →
+    Modifier async v → Series 169 types → Series 170 args → ResultType ret →
+    Output a b (join v (join (join types args) ret)) → ((annotated (length a.nodes) b ≡ true) ↔ ¬ (ret ≡ nil))
+unfolding join
+classify a b flag t p absent d = grind only (bare a b flag t p d)
+classify a b _ _ _ (typed k) d = grind only (final a b d, k)
+
+abbrev Header : Bool → Bool → View → Type 0
+Header async annotation kids =
+    (lead sig t p r : View) × Modifier async lead × Layout sig t p r ×
+        ((annotation ≡ true) ↔ ¬ (r ≡ nil)) × kids ≡ join lead sig
+
+abbrev pub Shape : ArrowHead → View → Type 0
+Shape h kids = h.3 ≡ None × (prefix : View) × (start stop : ℕ) × Header h.0 h.2 prefix ×
+    kids ≡ add prefix 39 start stop nil
+
+abbrev pub Pending : ArrowHead → Parser → View → Type 0
+Pending h b kids = h.3 ≡ Some b.token.start × b.token.kind ≡ 19 × h.1 ≡ false × h.2 ≡ true × Header h.0 h.2 kids
+
+abbrev pub Meaning : Parser → Parser → ResultOfProbe → Type 0
+Meaning a b r = (h : ArrowHead) → r ≡ Ok (Some h) → Grows [] a.nodes →
+    (kids : View) × (Shape h kids ⊎ Pending h b kids) × Output a b kids
+
+abbrev Signature : Parser → Parser → Type 0
+Signature p x = (v t args r : View) × Layout v t args r × Output p x v
+
+single : (p x : Parser) → (q : Parser) → Emit 80 p q →
+    x ≡ close (mark p) 170 q → Signature p x
+unfolding join
+single p x q d end =
+    let id = add nil 80 p.token.start p.token.end nil in
+    let row = add nil 170 p.token.start x.end id in
+    (row, nil, row, nil, (empty, snoc empty, absent, refl), finish p q x 170 (leaf 80 p q d) end)
+
+contents : {a x : Parser} {async sure : Bool} → (d : Attempt a x async sure true) →
+    ((g : Goal) → Need (AttemptCalls d) g → Run g) → Grows [] a.nodes →
+    (kids : View) × Header async (annotated (length a.nodes) x) kids × Output a x kids
+contents {a} {x} {async} d calls rows =
+    let p = d.0 in
+    let pre = lead a p async d.1 in
+    let decoded = interpret pre.0 a.nodes in
+    let valid : Grows [] p.nodes = compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows
+        (rw pre.2 (decoded.0, (pre.0, decoded.1))) in
+    let cases : Compound p.token.kind ⊎ ¬ (Compound p.token.kind) = grind in
+    let sig : Signature p x = elim cases [
+      | inl full ↦
+          let child = calls (arrow-signature async p x (Ok tt)) (full, grind only ((d.4 full).2.0 refl)) in
+          let z = arrow child refl valid in
+          (z.0, z.1.0, z.1.1, z.1.2, z.1.3, z.2)
+      | inr simple ↦
+          let arg = (d.5 simple).2 refl in
+          single p x arg.0 arg.1 arg.2
+    ] in
+    let out = merge a p x pre.2 sig.5 in
+    let ready = classify a x pre.1 sig.4.0 sig.4.1 sig.4.2 (rw sig.4.3 at out) in
+    (join pre.0 sig.0, (pre.0, sig.0, sig.1, sig.2, sig.3, pre.1, sig.4, ready, refl), out)
+
+read : {a b : Parser} {h : ArrowHead} → Run (arrow-probe a b (Ok (Some h))) →
+    Grows [] a.nodes → (kids : View) × (Shape h kids ⊎ Pending h b kids) × Output a b kids
+unfolding join
+read {a} {b} (node (provisional d hold) calls) rows =
+    let v = contents d calls rows in
+    (v.0, inr (refl, hold.1.0, refl, refl, rw hold.2 at v.1), v.2)
+read {a} {b} (node (commit {x} d _ token) calls) rows =
+    let v = contents d calls rows in
+    (add v.0 39 x.token.start x.token.end nil,
+        inl (refl, v.0, x.token.start, x.token.end, v.1, refl), merge a x b v.2 (leaf 39 x b token))
+
+pub derive : {a b : Parser} {r : ResultOfProbe} → Run (arrow-probe a b r) → Meaning a b r
+derive actual h ok rows = read (rw ok at actual) rows

@@ -1,0 +1,108 @@
+from RattleGenerated.Prelude use Bool, true, false, ℕ, List, length, cond, eqb, ◌+◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ◌*◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+
+abbrev pub Decimal : ℕ → Type 0
+Decimal b = 48 ≤ b × b ≤ 57
+
+abbrev pub Valid : ℕ → Type 0
+Valid b = Decimal b ⊎ (65 ≤ b × b ≤ 70) ⊎ (97 ≤ b × b ≤ 102)
+
+abbrev pub Hex : ℕ → ℕ → Type 0
+Hex b d =
+    (Decimal b × d + 48 ≡ b) ⊎ (65 ≤ b × b ≤ 70 × d + 55 ≡ b) ⊎
+    (97 ≤ b × b ≤ 102 × d + 87 ≡ b) ⊎ (¬ (Valid b) × d ≡ 16)
+
+pub data HexRun (s : List ℕ) (start : ℕ) : ℕ → ℕ → Type 0 where
+    zero : HexRun s start start 0
+    append : {i v w d : ℕ} → HexRun s start i v → i < length s →
+        Hex (get_or s i 0) d → d < 16 →
+        (v ≤ 1114111 → w ≡ v * 16 + d) → (1114111 < v → w ≡ v) →
+        HexRun s start (i + 1) w
+
+abbrev pub Fixed : List ℕ → ℕ → ℕ → Type 0
+Fixed s start j = start ≤ j × ((k : ℕ) → start ≤ k → k < j → Valid (get_or s k 0))
+
+abbrev pub Notice : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Notice c at code pos d i = d ≡ cond (eqb c 0) code c × i ≡ cond (eqb c 0) pos at
+
+abbrev pub Braced : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Braced s start c at d i =
+    (stop : ℕ) × (value : ℕ) × HexRun s start stop value × start ≤ stop × stop ≤ length s ×
+    (stop < length s → ¬ (Valid (get_or s stop 0))) ×
+    (stop ≡ start → Notice c at 1125 start d i) ×
+    (start < stop → 1114111 < value → Notice c at 1198 start d i) ×
+    (start < stop → value ≤ 1114111 →
+        (get_or s stop 0 ≡ 125 → d ≡ c × i ≡ at) ×
+        (¬ (get_or s stop 0 ≡ 125) → Notice c at (cond (eqb stop (length s)) 1126 1199) stop d i))
+
+abbrev pub Short : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Short s start end c at d i =
+    (j : ℕ) × Fixed s start j × j ≤ end ×
+    (j ≡ end → d ≡ c × i ≡ at) ×
+    (j < end → ¬ (Valid (get_or s j 0)) × Notice c at 1125 j d i)
+
+abbrev pub Escape : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Escape s slash c at d i =
+    let b = get_or s (slash + 1) 0 in
+    let x = get_or s (slash + 2) 0 in
+    let high = (b ≡ 56) ⊎ (b ≡ 57) in
+    let octal = Decimal b × (¬ (b ≡ 48) ⊎ Decimal x) in
+    let brace = b ≡ 117 × x ≡ 123 in
+    let fixed = (b ≡ 120) ⊎ (b ≡ 117) in
+    (high → Notice c at 1488 slash d i) ×
+    (¬ high → octal → Notice c at 1487 slash d i) ×
+    (brace → Braced s (slash + 3) c at d i) ×
+    (¬ brace → fixed → Short s (slash + 2) (slash + 2 + cond (eqb b 120) 2 4) c at d i) ×
+    (¬ octal → ¬ fixed → d ≡ c × i ≡ at)
+
+abbrev pub delimiter : List ℕ → ℕ → ℕ
+delimiter s start = let b = get_or s start 0 in cond (eqb b 125) 96 b
+
+abbrev pub literal : List ℕ → ℕ → ℕ
+literal s start = let b = get_or s start 0 in cond (eqb b 125) 18 (cond (eqb b 96) 15 11)
+
+abbrev pub Substitution : List ℕ → ℕ → ℕ → Type 0
+Substitution s start i = delimiter s start ≡ 96 × get_or s i 0 ≡ 36 × get_or s (i + 1) 0 ≡ 123
+
+abbrev pub Break : List ℕ → ℕ → ℕ → Type 0
+Break s start i = ¬ (delimiter s start ≡ 96) × ((get_or s i 0 ≡ 10) ⊎ (get_or s i 0 ≡ 13))
+
+abbrev pub Interior : List ℕ → ℕ → ℕ → Type 0
+Interior s start i = i < length s × ¬ (get_or s i 0 ≡ delimiter s start) ×
+    ¬ (Substitution s start i) × ¬ (Break s start i)
+
+abbrev pub Move : List ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Move s tagged i c at j d pos =
+    let slash = get_or s i 0 ≡ 92 in
+    let joined = get_or s (i + 1) 0 ≡ 13 × get_or s (i + 2) 0 ≡ 10 in
+    (¬ slash → j ≡ i + 1 × d ≡ c × pos ≡ at) ×
+    (slash → i + 1 < length s × (joined → j ≡ i + 3) × (¬ joined → j ≡ i + 2) ×
+        (tagged ≡ true → d ≡ c × pos ≡ at) × (tagged ≡ false → Escape s i c at d pos))
+
+pub data Prefix (s : List ℕ) (start : ℕ) (tagged : Bool) : ℕ → ℕ → ℕ → Type 0 where
+    begin : start < length s → Prefix s start tagged (start + 1) 0 0
+    advance : {i c at j d pos : ℕ} → Prefix s start tagged i c at → Interior s start i →
+        Move s tagged i c at j d pos → Prefix s start tagged j d pos
+
+abbrev pub Shape : Token → ℕ → ℕ → ℕ → Type 0
+Shape t start end k = t.start ≡ start × t.end ≡ end × t.kind ≡ k
+
+pub data Scan (s : List ℕ) (start : ℕ) (tagged : Bool) (t : Token) : Type 0 where
+    outside : length s ≤ start → Shape t start start 0 → t.code ≡ 0 → t.offset ≡ 0 → Scan s start tagged t
+    closed : {i c at : ℕ} → Prefix s start tagged i c at → i < length s →
+        get_or s i 0 ≡ delimiter s start → Shape t start (i + 1) (literal s start) →
+        t.code ≡ c → t.offset ≡ at → Scan s start tagged t
+    splice : {i c at : ℕ} → Prefix s start tagged i c at → i < length s → Substitution s start i →
+        Shape t start (i + 2) (cond (eqb (get_or s start 0) 125) 17 16) →
+        t.code ≡ c → t.offset ≡ at → Scan s start tagged t
+    line-end : {i c at : ℕ} → Prefix s start tagged i c at → i < length s →
+        ¬ (get_or s i 0 ≡ delimiter s start) → Break s start i →
+        Shape t start i 11 → Notice c at 1002 i t.code t.offset → Scan s start tagged t
+    dangling : {i c at : ℕ} → Prefix s start tagged i c at → Interior s start i →
+        get_or s i 0 ≡ 92 → i + 1 ≡ length s → Shape t start (length s) (literal s start) →
+        Notice c at 1126 (length s) t.code t.offset → Scan s start tagged t
+    exhausted : {i c at : ℕ} → Prefix s start tagged i c at → i ≡ length s →
+        Shape t start i (literal s start) →
+        Notice c at (cond (eqb (delimiter s start) 96) 1160 1002) i t.code t.offset → Scan s start tagged t

@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌≡◌
+mod LoopPath (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use iteration, required
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.StatementRules cap use for-body
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopGrowth true use header
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix
+from Rattle.seedbed_typescript.specs.Fields use Output, join, append-one, merge, before, finish, agree
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.BodyFields cap use required-body
+from Rattle.seedbed_typescript.specs.FlowFields cap use Arm
+from native.List use take-length
+
+abbrev pub Last : List ℕ → View → Type 0
+Last _ nil = ⊥
+Last s (add _ k i j kids) = Arm s (add nil k i j kids)
+
+tail : (pre : View) → {s : List ℕ} {body : View} → Arm s body → Last s (join pre body)
+tail pre {s} {body} d =
+    let one : Arm s (add nil d.3.0 d.1 d.2 d.3.1) = rw (← d.3.3) d in
+    rw d.3.3 (rw (append-one pre d.3.0 d.1 d.2 d.3.1) one)
+
+pub derive : (a b : Parser) (k : ℕ) (kids : View) →
+    Run (iteration (mark a) a b (Ok tt)) → Ready a → Builds a b k kids → Last a.source.now kids
+derive a b k kids (node (for-body {k = op} {x = x} {y} {z} d token _ end) next) cur built =
+    let lead = header d (λ g n. run (next g (inl n))) in
+    let ready = pass (record x { no_in = a.no_in }) y (advance a x cur lead) token.1 in
+    let item = required-body y z (next (required y z (Ok tt)) (inr refl)) (λ _. ready.0) ready.1 in
+    let rows : Output a x lead.0.1.0 =
+        grind only (interval lead.0.1.1 (grind), prefix lead.0.0, take-length x.nodes) in
+    let pre = before a (record x { no_in = a.no_in }) y rows token.1 in
+    let output = finish a z b op (merge a y z pre item.2) end in
+    let eq = agree a b {x = add nil k a.token.start b.end kids}
+        {y = add nil op a.token.start b.end (join lead.0.1.0 item.0)} built output in
+    let same : a.source.now ≡ y.source.now = grind only ((lead.1 cur.0).3, token.1.1) in
+    let body : Arm a.source.now item.0 = (y.end, y.token.start, z.end, rw same item.1) in
+    let fields : kids ≡ join lead.0.1.0 item.0 = grind only (eq) in
+    rw fields (tail lead.0.1.0 body)

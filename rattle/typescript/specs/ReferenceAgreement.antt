@@ -1,0 +1,163 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌, ◌≤◌
+mod ReferenceAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed, type-arguments
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TypeAgreement cap use child
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use assoc, row
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.NamedProof cap use Word
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Reference, Primitive
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Assertion, bare, asserted
+from Rattle.seedbed_typescript.specs.DocRules cap use DocFunction, doc-result
+from Rattle.seedbed_typescript.specs.SourceFields cap use import-options
+from Rattle.seedbed_typescript.specs.ChainAgreement cap use type-list
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as args
+use Rattle.seedbed_typescript.specs.EntityFields as entities
+use Rattle.seedbed_typescript.specs.ReferenceRules cap as r
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+
+abbrev Checked : Calls → Type 0
+Checked calls = (g : Goal) → Need calls g → Run g
+
+optional : (k : ℕ) (p : Parser) (flag : Bool) (q : Parser) → r.Optional k p flag q → q.nodes ≡ p.nodes
+optional _ _ _ _ (inl d) = grind only (d.2.1)
+optional _ _ _ _ (inr d) = grind only (d.2)
+
+start : (a : Parser) (query imp : Bool) (x : Parser) → r.ReferenceStart a query imp x → x.nodes ≡ a.nodes
+start a query imp x d = grind only (optional 114 a query d.0 d.1, optional 102 d.0 imp x d.2)
+
+abbrev Import : Parser → Parser → Type 0
+Import a z = (arg attrs : View) × One ts.TypeNode arg × schema.Optional schema.ImportAttributes attrs ×
+    Output a z (join arg attrs)
+
+argument : (a : Parser) (query : Bool) (y : Parser) → (d : r.ImportArgument r.NamedSyntax a query y) →
+    Run (typed true d.1 y (Ok tt)) → (v : View) × One ts.TypeNode v × Output a y v
+argument a query y d call =
+    let t = child d.1 y d.4 call in
+    (t.0, t.1, grind only (start a query true d.0 d.2, d.3.1.1, t.2))
+
+source : (a : Parser) (query : Bool) (z : Parser) → (d : r.ImportSource r.NamedSyntax a query z) →
+    Checked (r.ImportTypeCalls d) → Import a z
+unfolding join
+source a query z (y, d, inl h) next =
+    let t = argument a query y d (next (typed true d.1 y (Ok tt)) refl) in
+    (t.0, nil, t.1, inl refl, grind only (h.1, t.2))
+source a query z (y, d, inr h) next =
+    let t = argument a query y d (next (typed true d.1 y (Ok tt)) (inl refl)) in
+    let opt = import-options h.3 (λ g n. next g (inr n)) refl in
+    (t.0, opt.0, t.1, inr opt.1, merge a y z t.2 (after y h.0 z h.2 opt.2))
+
+abbrev Base : ℕ → Parser → Parser → Type 0
+Base k a p = (v : View) × Output a p v × ((xs : View) → Many ts.TypeNode xs → Layout k (join v xs))
+
+ordinary : (query : Bool) (a p : Parser) (v : View) → Output a p v → One schema.EntityName v →
+    Base (cond query 187 184) a p
+ordinary true _ _ v out name = (v, out, λ _ xs. schema.type-query name xs)
+ordinary false _ _ v out name = (v, out, λ _ xs. schema.type-reference xs name)
+
+base : (a : Parser) (query imp : Bool) (p : Parser) → (d : r.ReferenceBase r.NamedSyntax a query imp p) →
+    Checked (r.ReferenceSourceCalls d.1) → Base (cond imp 206 (cond query 187 184)) a p
+base a query imp p (y, inl plain, inl absent-name) _ = absurd (grind only (plain.0, absent-name.0))
+base a query imp p (y, inl plain, inr h) _ =
+    let name = entities.named h.2 in
+    let eq : h.0 ≡ y = elim h.1 [
+      | inl t ↦ t.1
+      | inr t ↦ absurd (grind only (plain.0, t.0))
+    ] in
+    rw plain.0 (ordinary query a p name.0
+        (grind only (start a query false y plain.1, eq, name.2)) (entities.one name.1))
+base a query imp p (y, inr imported, tail) next =
+    let t = source a query imported.1 imported.2 next in
+    let name : (v : View) × schema.Optional schema.EntityName v × Output y p v = elim tail [
+      | inl h ↦ (nil, inl refl, grind only (h.2, vacant y.nodes))
+      | inr h ↦
+          let e = entities.named h.2 in
+          (e.0, inr (entities.one e.1), elim h.1 [
+            | inl u ↦ absurd (grind only (imported.0, u.0))
+            | inr u ↦ after y h.0 p u.1.1 e.2
+          ])
+    ] in
+    let out = merge a y p (before a imported.1 y t.4 imported.3.1) name.2 in
+    let v = join t.0 (join t.1 name.0) in
+    let rows : Output a p v = grind only (out, assoc t.0 t.1 name.0) in
+    rw imported.0 (v, rows, λ xs ty.
+        rw (assoc t.0 (join t.1 name.0) xs) (rw (assoc t.1 name.0 xs) (schema.import-type t.2 t.3 name.1 ty)))
+
+abbrev pub Meaning : Mark → Parser → Parser → Type 0
+Meaning m a b = (x : Parser) × (v : View) × Layout (last b).kind v × Output a x v ×
+    b ≡ close m (last b).kind x
+
+result : (m : Mark) (a p x b : Parser) (k : ℕ) → Base k a p → (xs : View) →
+    Many ts.TypeNode xs → Output p x xs → b ≡ close m k x → Meaning m a b
+result m a p x b k v xs types rows end =
+    let eq : (last b).kind ≡ k = grind only (end, with_elements) in
+    (x, join v.0 xs, rw eq (v.2 xs types), merge a p x v.1 rows, grind only (eq, end))
+
+pub derive : {m : Mark} {a b : Parser} → (d : r.Reference r.NamedSyntax m a b (Ok tt)) →
+    Checked (r.ReferenceCalls d) → Meaning m a b
+derive {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d (inl h) end) next =
+    result m a p x b (cond imp 206 (cond query 187 184)) (base a query imp p d next)
+        nil schema.empty (grind only (h.1, vacant p.nodes)) end
+derive {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d (inr _) end) next =
+    let v = base a query imp p d (λ g n. next g (inl n)) in
+    let t = args.derive (next (type-arguments p x (Ok tt)) (inr refl)) in
+    result m a p x b (cond imp 206 (cond query 187 184)) v t.0 (type-list t.1) t.2 end
+
+pub build : (a b : Parser) → Meaning (mark a) a b →
+    (v : View) × Layout (last b).kind v × Builds a b (last b).kind v
+build a b t = (t.1, t.2, finish a t.0 b (last b).kind t.3 t.4)
+
+predicate : {m : Mark} {a b : Parser} → Assertion m a b (Ok tt) → (last b).kind ≡ 183
+predicate (bare _ _ end) = grind only (end, with_elements)
+predicate (asserted _ _ _ end) = grind only (end, with_elements)
+
+function : {m : Mark} {a b : Parser} → DocFunction m a b (Ok tt) → (last b).kind ≡ 318
+function (doc-result _ _ _ end) = grind only (end, with_elements)
+
+pub named : (a b : Parser) → Word a.token.kind → (d : r.NamedBase r.NamedSyntax (mark a) a b (Ok tt)) →
+    Checked (r.NamedCalls {m = mark a} {a = a} {b = b} {r = Ok tt} d) →
+    Reference (last b).kind → Meaning (mark a) a b
+unfolding join
+named a b word d next root =
+    let k = a.token.kind in
+    let cases : r.ReferenceWord k ⊎ (k ≡ 116) ⊎ (Primitive k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
+        grind only (word) in
+    elim cases [
+      | inl h ↦ derive (d.0 h) (λ g n. next g (inr (inl (h, n))))
+      | inr (inl h) ↦ absurd (grind only (root, (d.1 h).0.1, with_elements))
+      | inr (inr (inl h)) ↦
+          let p = d.2 h.0 h.1 in
+          let dot : (p.0 ≡ 25) ⊎ ¬ (p.0 ≡ 25) = grind in
+          elim dot [
+            | inl matched ↦ derive (p.2 matched) (λ g n. next g (inr (inr (inl (h, (matched, n))))))
+            | inr absent ↦ absurd (grind only (h.0, root, (p.3 absent).0.1, with_elements))
+          ]
+      | inr (inr (inr (inl h))) ↦
+          let p = d.3 h in
+          let test : (80 ≤ p.0) ⊎ (p.0 < 80) = grind in
+          elim test [
+            | inl matched ↦ absurd (grind only (root, predicate (p.2 matched)))
+            | inr absent ↦ derive (p.3 absent) (λ g n. next g (inr (inr (inr (h, inr (absent, n))))))
+          ]
+      | inr (inr (inr (inr h))) ↦
+          let p = d.4 h in
+          let paren : (p.0 ≡ 21) ⊎ ¬ (p.0 ≡ 21) = grind in
+          elim paren [
+            | inl matched ↦ absurd (grind only (root, function (p.2 matched)))
+            | inr absent ↦
+                let t = p.3 absent in
+                let v = add nil 80 a.token.start a.token.end nil in
+                let eq : (last b).kind ≡ 184 = grind only (t.2, with_elements) in
+                (t.0, v, rw eq (schema.type-reference {slot-typeArguments = nil} schema.empty (row (grind))),
+                    leaf 80 a t.0 t.1, grind only (eq, t.2))
+          ]
+    ]

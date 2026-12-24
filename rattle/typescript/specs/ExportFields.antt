@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ExportFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout, namespace-export
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, operand, export-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.Slots use Token, token
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, leaf
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ending, ends
+from Rattle.seedbed_typescript.specs.ModuleBindings use TypeOnly, ExportBindings, named-exports, reexport, awaiting
+from Rattle.seedbed_typescript.specs.ModuleRules cap use ExportHead, ExportHeadCalls,
+    assigned, global-name, local-list, remote-list, exported
+from Rattle.seedbed_typescript.specs.ModuleGrowth true use outgoing
+from Rattle.seedbed_typescript.specs.BindingListGrowth true use exports
+use Rattle.seedbed_typescript.specs.AssignmentFields cap as operands
+use Rattle.seedbed_typescript.specs.SourceFields cap as sources
+use Rattle.seedbed_typescript.specs.SpecifierFields as names
+
+abbrev pub ListField : View → Type 0
+ListField v = (i j : ℕ) × (rows : View) × names.Series false rows × v ≡ add nil 280 i j rows × Layout 280 rows
+
+abbrev pub Bindings : View → Type 0
+Bindings v = ListField v ⊎ (v ≡ nil) ⊎ ((i j : ℕ) × (xs : View) × names.Name xs × v ≡ add nil 281 i j xs × Layout 281 xs)
+
+type-only : (a b : Parser) → TypeOnly a b → b.nodes ≡ a.nodes
+type-only a b d =
+    let cases : (a.token.kind ≡ 156) ⊎ ¬ (a.token.kind ≡ 156) = grind in
+    elim cases [ | inl h ↦ grind only ((d.0 h).1) | inr h ↦ grind only (d.1 h) ]
+
+abbrev pub Group : Parser → Parser → Type 0
+Group a b = (v : View) × Bindings v × Output a b v
+
+bindings : {a b : Parser} → ExportBindings a b (Ok tt) → Group a b
+bindings {a} {b} (named-exports {p} d _ items) =
+    let xs = names.derive items in
+    let v = add nil 280 p.token.start b.end xs.0 in
+    let list : ListField v = (p.token.start, b.end, xs.0, xs.1, refl, xs.3) in
+    (v, inl list, grind only (type-only a p d, xs.2))
+bindings {a} {b} (reexport (inl d) _) =
+    (nil, inr (inl refl), grind only (type-only a d.0 d.1, d.2.1.1, vacant a.nodes))
+bindings {a} {b} (reexport (inr d) _) =
+    let v = names.name d.1 d.2 d.5 in
+    let pre = after d.0 d.3.1 d.2 d.3.2.1 (after d.3.1 d.1 d.2 d.3.3.1 v.2) in
+    let out = finish d.0 d.2 b 281 pre d.6 in
+    (add nil 281 d.0.token.start b.end v.0, inr (inr (d.0.token.start, b.end, v.0, v.1, refl, namespace-export (names.one v.1))),
+        grind only (type-only a d.0 d.3.0, out))
+
+pub checked : {a b : Parser} {r : Step} → ExportBindings a b r → r ≡ Ok tt → Group a b
+checked {r = Err _} _ ok = absurd (grind only (ok))
+checked {r = Ok _} d _ = bindings d
+
+pub data Core (s : List ℕ) : ℕ → ℕ → View → Type 0 where
+    value : {i j : ℕ} {v : View} → operands.Shape s i j v → Core s 278 j v
+    namespace : {i j : ℕ} → Core s 271 j (add nil 80 i j nil)
+    named : {i j : ℕ} {v : View} → names.Series false v → Layout 280 v → Core s 279 j (add nil 280 i j v)
+    remote : {i j : ℕ} {v w : View} → Bindings v → sources.Shape s i j w → Core s 279 j (join v w)
+
+head : {a : Parser} {k : ℕ} {b : Parser} → (d : ExportHead a k b) →
+    ((g : Goal) → Need (ExportHeadCalls d) g → Run g) → Ready a →
+    (v : View) × a.token.kind ≡ 95 × Core a.source.now k b.end v × Output a b v
+head {a} {b = b} (assigned {x} d _) calls cur =
+    let now = pass a d.0 cur d.1.1 in
+    let v = operands.derive (calls (operand (awaiting x) b (Ok tt)) refl) (pass d.0 x now d.3) in
+    (v.0, d.1.0, value {i = x.token.start} (grind only (d.1.1.1, d.3.1, v.1)),
+     after a d.0 b d.1.1 (after d.0 x b d.3 v.2))
+head {a} {b = b} (global-name {p} {x} d t n) _ _ =
+    let op = (n.1 (λ h. absurd (grind only ((n.0 h).1))) refl).1 in
+    let out = after a d.0 b d.1.1 (after d.0 p b d.2.1 (after p x b t.1 (leaf 80 x b op))) in
+    (add nil 80 x.token.start b.end nil, d.1.0, namespace, grind only (op.1, out))
+head {a} {b = b} (local-list {p} d (named-exports {p = q} phase _ items) _) _ _ =
+    let v = names.derive items in
+    (add nil 280 q.token.start b.end v.0, d.0.0, named v.1 v.3,
+     grind only (v.2, type-only (awaiting p) q phase, d.0.1.1))
+head (local-list _ (reexport _ hit) miss) _ _ = absurd (miss hit)
+head {a} {b = b} (remote-list {x} d h) calls cur =
+    let prior = bindings d.3 in
+    let lead = before a d.1 x (after a d.0 d.1 d.2.0.1 prior.2) d.4.1 in
+    let move = exports d.3 in
+    let now = pass a d.0 cur d.2.0.1 in
+    let ready = advance (awaiting d.0) d.1 now move in
+    let v = sources.derive h calls (pass d.1 x ready d.4.1) in
+    let same : a.source.now ≡ x.source.now = grind only (d.2.0.1.1, (move.1 now.0).3, d.4.1.1) in
+    (join prior.0 v.0, d.2.0.0, remote {i = x.token.start} prior.1 (rw same v.1), merge a x b lead v.2)
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → View → Type 0
+Shape s k stop kids = (i kw end : ℕ) × (f : Flags) × (pre v : View) ×
+    Prefix f pre × Token s i 95 kw × Core s k end v × (Token s end 27 stop ⊎ stop ≡ end) × kids ≡ join pre v
+
+abbrev pub Meaning : Mark → Parser → Parser → Type 0
+Meaning m a b = (first : Parser) (f : Flags) (pre : View) →
+    m ≡ mark first → Prefix f pre → Output first a pre → Ready a →
+    (k : ℕ) × (kids : View) × Shape a.source.now k b.end kids × Builds first b k kids
+
+pub derive : {m : Mark} {a b : Parser} → Run (export-statement m a b (Ok tt)) → Meaning m a b
+derive {a = a} {b} (node (exported {k} {x} {y} d semi end) calls) first f pre eq prefix out cur =
+    let v = head d calls cur in
+    let move = outgoing d (λ g n. run (calls g n)) in
+    let stop = ending x y (advance a x cur move) semi in
+    let rows : Output a y v.0 = grind only (v.3, ends x y semi) in
+    (k, join pre v.0,
+     (a.end, a.token.end, x.end, f, pre, v.0, prefix, token a 95 (grind) cur.0 v.1, v.2,
+        grind only ((move.1 cur.0).3, stop, end), refl),
+     finish first (record y { in_async = a.in_async }) b k (merge first a y out rows) (grind only (eq, end)))

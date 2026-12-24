@@ -1,0 +1,128 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod ConditionalTypeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, mark, close, last, enter
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Syntax
+from Rattle.seedbed_typescript.specs.TypeStartAt cap use syntax-missing
+from Rattle.seedbed_typescript.specs.SeparatedTypes use body, entry
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, TypeCalls, TypeHeadCalls, Ordinary, Bound,
+    scoped, invalid-bound, question, then-type, colon, else-type, conditional
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, BaseSyntax
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, Expression
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Result : Bool → Parser → Type 0
+Result mode a = Answer cap (Expression mode) a
+
+pub bad : (mode : Bool) (a b : Parser) (e : Diagnostic) → Ordinary BaseSyntax a →
+    (d : Derive BaseSyntax (body mode) a b (Err e)) → ((g : Goal) → Need (TypeCalls d) g → Run g) →
+    Done cap (enter a) b (Err e) → Result mode a
+bad mode a b e choice d calls tail =
+    let full = (frame.nested cap a b (Err e) choice.0 tail).0 in
+    (b, Err e, (d, calls, ((λ le. absurd (grind only (le, choice.0)), λ _.
+        inr (choice.1, inr (inl (choice.2.0, λ ok. absurd (grind only (ok)))))),
+        full.0, λ ok. absurd (grind only (ok)), syntax-missing d)), full)
+
+pub success : (mode : Bool) (a x : Parser) → Ordinary BaseSyntax a →
+    (d : Derive BaseSyntax (body mode) a (frame.leave a x (Ok tt)) (Ok tt)) →
+    ((g : Goal) → Need (TypeCalls d) g → Run g) → Done cap (enter a) x (Ok tt) →
+    Builds Syntax a x → ¬ ((last x).kind ≡ 185) × ¬ ((last x).kind ≡ 186) →
+    (mode ≡ false → ¬ ((last x).kind ≡ 195)) → Result mode a
+success mode a x choice d calls step built other plain =
+    let full = (frame.nested cap a x (Ok tt) choice.0 step).0 in
+    (frame.leave a x (Ok tt), Ok tt, (d, calls, ((λ le. absurd (grind only (le, choice.0)), λ _.
+        inr (choice.1, inr (inl (choice.2.0, λ _. other)))), full.0,
+        λ _. ((full.0, refl, built.0, built.1, built.2), plain), syntax-missing d)), full)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Done cap (enter a) p (Ok tt) × Ready cap 3 p × Expressions (cost cap 13 p)
+
+after : (a p b : Parser) → Open a p → Done cap p b (Ok tt) → Open a b
+after a p b pre step =
+    (frame.compose (enter a) p b pre.0 step, frame.after p b pre.1 step (grind only (pre.1.1)),
+     λ mode x r lt. pre.2 mode x r (grind only (lt, (step.3 refl).0)))
+
+abbrev Branch : Parser → Parser → Step → Type 0
+Branch p b r = (d : Derive BaseSyntax (entry true) p b r) × ((g : Goal) → Need (TypeCalls d) g → Run g)
+
+branch : (a p : Parser) → Open a p → Answer cap Branch p
+branch a p pre =
+    let x = type-start p in
+    let d = pre.2 true x pre.1 (grind only (pre.1.1)) in
+    (type-return p d.0, d.1, (scoped d.2.0 refl, d.2.1), d.3)
+
+abbrev Head : Bool → Parser → Parser → Type 0
+Head mode a q = (h : Bound BaseSyntax mode a q) × ((g : Goal) → Need (TypeHeadCalls h.1) g → Run g)
+
+abbrev Test : Parser → Parser → Type 0
+Test q x = Expression false q x (Ok tt)
+
+branches : (mode : Bool) (a q x y t u : Parser) → Head mode a q → Test q x → Expect 58 x y (Ok tt) →
+    Branch y t (Ok tt) → Expect 59 t u (Ok tt) → Open a u → Result mode a
+branches mode a q x y t u head check first yes-branch second pre =
+    bind u Branch (branch a u pre)
+        (λ b e err tail.
+            bad mode a b e head.0.1.0 (else-type head.0 check.0 first yes-branch.0 second err.0)
+                (λ g j. elim j [
+                  | inl l ↦ head.1 g l
+                  | inr (inl l) ↦ check.1 g l
+                  | inr (inr (inl l)) ↦ yes-branch.1 g l
+                  | inr (inr (inr r)) ↦ err.1 g r
+                ]) (frame.compose (enter a) u b pre.0 tail))
+        (λ f no-branch step.
+            let full = frame.compose (enter a) u f pre.0 step in
+            let row = frame.append cap (mark a) 195 f in
+            success mode a (close (mark a) 195 f) head.0.1.0
+                (conditional head.0 check.0 first yes-branch.0 second no-branch.0 refl)
+                (λ g j. elim j [
+                  | inl l ↦ head.1 g l
+                  | inr (inl l) ↦ check.1 g l
+                  | inr (inr (inl l)) ↦ yes-branch.1 g l
+                  | inr (inr (inr r)) ↦ no-branch.1 g r
+                ]) (frame.wrap cap 195 (enter a) f (mark a) full)
+                (grind only (full.0.2, row.2), row.1.0, rw row.1.1 (grind))
+                (grind only (row.1.1)) (λ off. absurd (grind only (head.0.2.0, off))))
+
+first-branch : (mode : Bool) (a q x y : Parser) → Head mode a q → Test q x → Expect 58 x y (Ok tt) →
+    Open a y → Result mode a
+first-branch mode a q x y head check first pre =
+    bind y Branch (branch a y pre)
+        (λ b e err tail.
+            bad mode a b e head.0.1.0 (then-type head.0 check.0 first err.0)
+                (λ g j. elim j [
+                  | inl l ↦ head.1 g l
+                  | inr (inl l) ↦ check.1 g l
+                  | inr (inr r) ↦ err.1 g r
+                ]) (frame.compose (enter a) y b pre.0 tail))
+        (λ t d step.
+            let mid = after a y t pre step in
+            bind t (Expect 59) (expect cap 59 t mid.1.0)
+                (λ b e err tail.
+                    bad mode a b e head.0.1.0 (colon head.0 check.0 first d.0 err)
+                        (λ g j. elim j [
+                          | inl l ↦ head.1 g l
+                          | inr (inl l) ↦ check.1 g l
+                          | inr (inr r) ↦ d.1 g r
+                        ]) (frame.compose (enter a) t b mid.0 tail))
+                (λ u second done. branches mode a q x y t u head check first d second (after a t u mid done)))
+
+pub total : (mode : Bool) (a q : Parser) → Head mode a q → Open a q → Result mode a
+total mode a q head pre =
+    let d = pre.2 false q pre.1 (grind only (pre.1.1)) in
+    bind q (Expression false) d
+        (λ b e err tail.
+            bad mode a b e head.0.1.0 (invalid-bound head.0 err.0)
+                (λ g j. elim j [ | inl l ↦ head.1 g l | inr r ↦ err.1 g r ])
+                (frame.compose (enter a) q b pre.0 tail))
+        (λ x check step.
+            let mid = after a q x pre step in
+            bind x (Expect 58) (expect cap 58 x mid.1.0)
+                (λ b e err tail.
+                    bad mode a b e head.0.1.0 (question head.0 check.0 err)
+                        (λ g j. elim j [ | inl l ↦ head.1 g l | inr r ↦ check.1 g r ])
+                        (frame.compose (enter a) x b mid.0 tail))
+                (λ y first done. first-branch mode a q x y head check first (after a x y mid done)))

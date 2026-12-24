@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Quoted {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Quoted as rule
+use Rattle.seedbed_typescript.specs.QuoteProof as quotes
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use ◌≡◌, ◌+◌
+
+pub literal-escape-loop-i-init :
+    needs.literal-escape-loop-i-init-goal
+literal-escape-loop-i-init known =
+    let start : known.i-2.result ≡ known.args.slash + 3 = grind in
+    (grind, grind with_elements, rw start rule.zero)
+
+pub literal-escape-loop-i-preserved :
+    needs.literal-escape-loop-i-preserved-goal
+literal-escape-loop-i-preserved known =
+    (grind, grind, rw known.i-3.is
+      (rule.append {d = known.digit.result} known.loop-i.invariant.2
+        (grind) (grind with_elements) (grind) (grind with_elements) (grind)))
+
+pub literal-quoted-loop-i-init :
+    needs.literal-quoted-loop-i-init-goal
+literal-quoted-loop-i-init known =
+    (grind, grind, grind, rw known.i.is (rule.begin (grind)))
+
+pub literal-quoted-loop-i-preserved :
+    needs.literal-quoted-loop-i-preserved-goal
+literal-quoted-loop-i-preserved known =
+    (grind with_elements, grind with_elements, grind,
+        rule.advance known.loop-i.invariant.3 (grind with_elements) (grind with_elements))
+
+pub literal-quoted-returns-then-b-quote-clause-trace :
+    needs.literal-quoted-returns-then-b-quote-clause-trace-goal
+literal-quoted-returns-then-b-quote-clause-trace known =
+    quotes.exact (rule.closed known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind))
+
+pub literal-quoted-returns-then-byte_at-eq123-clause-trace :
+    needs.literal-quoted-returns-then-byte_at-eq123-clause-trace-goal
+literal-quoted-returns-then-byte_at-eq123-clause-trace known =
+    quotes.exact (rule.splice known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind))
+
+pub literal-quoted-returns-then-matches-clause-trace :
+    needs.literal-quoted-returns-then-matches-clause-trace-goal
+literal-quoted-returns-then-matches-clause-trace known =
+    quotes.exact (rule.line-end known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind with_elements) (grind))
+
+pub literal-quoted-returns-then-add-len-clause-trace :
+    needs.literal-quoted-returns-then-add-len-clause-trace-goal
+literal-quoted-returns-then-add-len-clause-trace known =
+    quotes.exact (rule.dangling known.loop-i.invariant.3 (grind with_elements) (grind with_elements) (grind) (grind with_elements) (grind))
+
+pub literal-quoted-returns-clause-trace :
+    needs.literal-quoted-returns-clause-trace-goal
+literal-quoted-returns-clause-trace known =
+    quotes.exact (rule.exhausted known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements))
+
+pub literal-escape-returns-then-byte_at-eq123-clause-trace :
+    needs.literal-escape-returns-then-byte_at-eq123-clause-trace-goal
+literal-escape-returns-then-byte_at-eq123-clause-trace known =
+    quotes.issue (grind with_elements)
+
+pub literal-quoted-returns-then-start-len-clause-trace :
+    needs.literal-quoted-returns-then-start-len-clause-trace-goal
+literal-quoted-returns-then-start-len-clause-trace known =
+    quotes.exact (rule.outside (grind) (grind) (grind) (grind))

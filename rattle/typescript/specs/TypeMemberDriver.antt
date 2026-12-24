@@ -1,0 +1,180 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod TypeMemberDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, issue
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeMember, TypeMemberCalls, MemberHead, MemberName,
+    MemberKey, PropertyKey, AccessorKind, SignatureStart, bad-start, call-signature, construct-signature,
+    index-signature, bad-key, accessor-signature, method-signature, bad-annotation, bad-initializer, property-signature
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Member
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
+from Rattle.seedbed_typescript.specs.Prediction use Index, TypeStart
+from Rattle.seedbed_typescript.specs.MemberPrediction use type-start
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, property-name
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, fail, member
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.SignatureModifierDriver cap use total as modifiers
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TypeSignatureDriver cap as signature
+use Rattle.seedbed_typescript.specs.TypeDriver cap as types
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as prop
+use Rattle.seedbed_typescript.specs.MemberKeyDriver cap as keys
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = (d : TypeMember a b r) × ((g : Goal) → Need (TypeMemberCalls d) g → Run g) ×
+    (r ≡ Ok tt → Builds Member a b)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Done cap a p (Ok tt) × Ready cap 1 p × Inputs (cost cap 6 p)
+
+after : (a p b : Parser) → Open a p → Done cap p b (Ok tt) → Open a b
+after a p b pre step =
+    (frame.compose a p b pre.0 step, frame.after p b pre.1 step (grind only (pre.1.1)),
+     narrow (cost cap 6 p) (cost cap 6 b) (grind only ((step.3 refl).0)) pre.2)
+
+built : (a x b : Parser) (k : ℕ) → Member k → Done cap a x (Ok tt) →
+    Root (mark a) k b × length x.nodes < length b.nodes → Builds Member a b
+built a x b k kind pre d = (grind only (pre.0.2, d.1), d.0.0, rw d.0.1 kind)
+
+call : (a x : Parser) (k : ℕ) → Open a x → signature.Result (mark a) k x
+call a x k pre =
+    signature.total (mark a) k x pre.1 (narrow (cost cap 6 x) (cost cap 5 x) (grind only (pre.1.1)) pre.2)
+
+property : (a q x y : Parser) → PropertyKey a q x y → Run (property-name q x (Ok tt)) →
+    Open a y → Answer cap Rule a
+property a q x y key name pre =
+    let result = types.annotate true y (pre.1.0, grind only (pre.1.1))
+        (λ mode p r lt. pre.2.1.0.1 mode p r (grind only (lt))) in
+    bind y (types.Annotated true false) result
+        (λ b e bad tail.
+            (b, Err e, (bad-annotation key (project bad.0),
+                λ _ j. elim j [ | inl l ↦ rw l name | inr r ↦ rw r bad.0 ], λ ok. absurd (grind only (ok))),
+                frame.compose a y b pre.0 tail))
+        (λ z annotation step.
+            let mid = after a y z pre step in
+            let init = prop.initializer z (mid.1.0, grind only (mid.1.1))
+                (λ p r lt. mid.2.1.0.0 p r (grind only (lt))) in
+            bind z prop.Initial init
+                (λ b e bad tail.
+                    (b, Err e, (bad-initializer key (project annotation.0) (project bad),
+                        λ _ j. elim j [
+                          | inl l ↦ rw l name
+                          | inr (inl l) ↦ rw l annotation.0
+                          | inr (inr r) ↦ rw r bad
+                        ], λ ok. absurd (grind only (ok))), frame.compose a z b mid.0 tail))
+                (λ t value tail.
+                    let full = after a z t mid tail in
+                    let d = member cap 172 (mark a) t full.1.0 in
+                    (d.0, d.1, (property-signature key (project annotation.0) (project value) d.2,
+                        λ _ j. elim j [
+                          | inl l ↦ rw l name
+                          | inr (inl l) ↦ rw l annotation.0
+                          | inr (inr r) ↦ rw r value
+                        ], λ ok. built a t d.0 172 (grind) full.0 (d.4 ok)), frame.compose a t d.0 full.0 d.3)))
+
+kind : (p q : Parser) (k : ℕ) → Accessor 174 p q k → (k ≡ 174) ⊎ AccessorKind k
+kind p q k d =
+    let word = (p.token.kind ≡ 139) ⊎ (p.token.kind ≡ 153) in
+    let cases : word ⊎ ¬ word = grind in
+    elim cases [
+      | inr miss ↦ inl (d.0 miss)
+      | inl hit ↦
+          let t = d.1 hit in
+          let key = LiteralProperty t.0 ⊎ (t.0 ≡ 23) in
+          let next : key ⊎ ¬ key = grind only (hit) in
+          elim next [
+            | inr absent ↦ inl (t.2.1 absent)
+            | inl present ↦ grind only (t.2.0 present)
+          ]
+    ]
+
+starts : (k : ℕ) → SignatureStart k ⊎ ¬ (SignatureStart k)
+starts k = grind
+
+named : (a p : Parser) → MemberHead a p → Index p false → Open a p → Answer cap Rule a
+named a p head ordinary pre =
+    let d = keys.accessor 174 p pre.1.0 in
+    let q = d.1 in
+    let key : MemberName a q d.0 = (p, head, ordinary, d.2) in
+    let mid = after a p q pre d.3 in
+    let result = prop.name q (mid.1.0, grind only (mid.1.1))
+        (λ z r lt. mid.2.1.0.0 z r (grind only (lt))) in
+    bind q prop.Name result
+        (λ b e bad tail. (b, Err e, (bad-key key (project bad), λ _ j. rw j bad, λ ok. absurd (grind only (ok))),
+            frame.compose a q b mid.0 tail))
+        (λ x name step.
+            let selected = after a q x mid step in
+            elim (kind p q d.0 d.2) [
+              | inr accessor ↦
+                  let s = call a x d.0 selected in
+                  (s.0, s.1, (accessor-signature key accessor (project name) s.2,
+                      λ g j. elim j [ | inl l ↦ rw l name | inr r ↦ s.3 g r ],
+                      λ ok. built a x s.0 d.0 (grind only (accessor)) selected.0 (s.5 ok)),
+                      frame.compose a x s.0 selected.0 s.4)
+              | inl plain ↦
+                  let opt = take cap 58 x selected.1.0 in
+                  let y = opt.0 in
+                  let full = after a x y selected opt.2 in
+                  let label : MemberKey a q x y = (rw plain at key, project name, opt.1) in
+                  elim (starts y.token.kind) [
+                    | inr field ↦ property a q x y (label, field) name full
+                    | inl invoke ↦
+                        let s = call a y 174 full in
+                        (s.0, s.1, (method-signature label invoke s.2,
+                            λ g j. elim j [ | inl l ↦ rw l name | inr r ↦ s.3 g r ],
+                            λ ok. built a y s.0 174 (grind) full.0 (s.5 ok)), frame.compose a y s.0 full.0 s.4)
+                  ]
+            ])
+
+dispatch : (a p : Parser) → MemberHead a p → Open a p → Answer cap Rule a
+dispatch a p head pre =
+    let d = keys.index p in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (pre.1.1) in
+    elim cases [
+      | inr miss ↦ named a p head (rw miss at d.1) pre
+      | inl hit ↦
+          let lower = narrow (cost cap 6 p) (cost cap 5 p) (grind only (hit)) pre.2 in
+          let s = params.index (mark a) p pre.1 lower.1.0 in
+          (s.0, s.1, (index-signature head (rw hit at d.1) s.2.0, s.2.1,
+              λ ok. built a p s.0 182 (grind) pre.0 (s.2.2 ok)), frame.compose a p s.0 pre.0 s.3)
+    ]
+
+allowed : (a : Parser) → TypeStart a true → Open a a → Answer cap Rule a
+allowed a hit pre =
+    elim (starts a.token.kind) [
+      | inl invoke ↦
+          let s = call a a 180 pre in
+          (s.0, s.1, (call-signature hit invoke s.2, s.3, λ ok. built a a s.0 180 (grind) pre.0 (s.5 ok)), s.4)
+      | inr other ↦
+          let t = nth a 1 in
+          let new = a.token.kind ≡ 105 × SignatureStart t.0 in
+          let next : new ⊎ ¬ new = grind only (other) in
+          elim next [
+            | inl ctor ↦
+                let p = skip a in
+                let mid = after a a p.0 pre (frame.skip cap a p.0 pre.1.0 p.1) in
+                let s = call a p.0 181 mid in
+                (s.0, s.1, (construct-signature hit ctor.0 t.1 ctor.1 p.1 s.2, s.3,
+                    λ ok. built a p.0 s.0 181 (grind) mid.0 (s.5 ok)), frame.compose a p.0 s.0 mid.0 s.4)
+            | inr normal ↦
+                let d = modifiers true a pre.1.0 in
+                dispatch a d.0 (hit, other, λ eq. (t.0, t.1, λ sig. normal (eq, sig)), d.1) (after a a d.0 pre d.2)
+          ]
+    ]
+
+pub total : (a : Parser) → Ready cap 1 a → Inputs (cost cap 6 a) → Answer cap Rule a
+total a cur inputs =
+    let d = type-start a cur.0 in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦ allowed a (rw hit at d.1) (frame.unchanged cap a cur.0, cur, inputs)
+      | inr miss ↦
+          (a, Err (issue a.token 1131), (bad-start (rw miss at d.1) (refl, refl),
+              λ _ j. absurd j, λ ok. absurd (grind only (ok))), fail cap 1131 a cur.0 (grind only (miss)))
+    ]

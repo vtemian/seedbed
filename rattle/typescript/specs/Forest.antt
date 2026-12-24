@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use List, ℕ, length, [], ◌∷◌, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+
+pub data View : Type 0 where
+    nil : View
+    add : View → ℕ → ℕ → ℕ → View → View
+
+pub data Means (nodes : List Node) : ℕ → ℕ → View → Type 0 where
+    empty : {i : ℕ} → Means nodes i i nil
+    snoc : {lo i : ℕ} {n : Node} {siblings children : View} →
+        get_elem? nodes i ≡ some n → i < length nodes → lo ≤ n.first → n.first ≤ i →
+        Means nodes lo n.first siblings → Means nodes n.first i children →
+        Means nodes lo (suc i) (add siblings n.kind n.start n.end children)
+
+abbrev pub Forest : List Node → ℕ → ℕ → Type 0
+Forest nodes lo hi = (view : View) × Means nodes lo hi view
+
+abbrev pub Layout : List Node → ℕ → Type 0
+Layout nodes stop = (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
+    n.first ≤ i × Forest nodes n.first i
+
+same : {nodes : List Node} {lo hi start stop : ℕ} {x y : View} →
+    Means nodes lo hi x → Means nodes start stop y → lo ≡ start → hi ≡ stop → x ≡ y
+same empty empty _ _ = refl
+same empty (snoc _ _ l u _ _) p q = absurd (grind only (l, u, p, q))
+same (snoc _ _ l u _ _) empty p q = absurd (grind only (l, u, p, q))
+same (snoc {n = n} l _ _ _ a b) (snoc {n = m} u _ _ _ c d) p q =
+    let eq : n ≡ m = grind only (l, u, q) in
+    let index = same a c p (grind only (eq)) in
+    let kids = same b d (grind only (eq)) (grind only (q)) in
+    grind only (eq, index, kids)
+
+pub unique : {nodes : List Node} {lo hi : ℕ} {x y : View} →
+    Means nodes lo hi x → Means nodes lo hi y → x ≡ y
+unique a b = same a b refl refl
+
+pub zero : {nodes : List Node} {i : ℕ} {v : View} → Means nodes i i v → v ≡ nil
+zero d = unique d empty
+
+pub peel : {nodes : List Node} {lo i : ℕ} {n : Node} →
+    get_elem? nodes i ≡ some n → lo ≤ i → Forest nodes lo (suc i) → lo ≤ n.first × Forest nodes lo n.first
+peel _ lt (_, empty) = absurd (grind only (lt))
+peel {n = n} found _ (_, snoc {n = m} {siblings} hit _ left _ before _) =
+    let same : n ≡ m = grind only (found, hit) in
+    rw same (left, (siblings, before))
+
+pub extend : {nodes : List Node} {lo i : ℕ} {n : Node} →
+    get_elem? nodes i ≡ some n → i < length nodes → lo ≤ n.first →
+    n.first ≤ i × Forest nodes n.first i → Forest nodes lo n.first → Forest nodes lo (suc i)
+extend {n = n} found lt left d before = (add before.0 n.kind n.start n.end d.1.0, snoc found lt left d.0 before.1 d.1.1)
+
+lookup : {nodes : List Node} {lo hi : ℕ} {v : View} → Means nodes lo hi v →
+    (i : ℕ) (n : Node) → lo ≤ i → i < hi → get_elem? nodes i ≡ some n → n.first ≤ i × Forest nodes n.first i
+lookup empty _ _ l u _ = absurd (grind only (l, u))
+lookup (snoc {i = j} {n = m} {children = kids} found _ _ lower before inside) i n l u hit =
+    let cases : (i ≡ j) ⊎ (i < j × i < m.first) ⊎ (i < j × m.first ≤ i) = grind only (u) in
+    elim cases [
+      | inl last ↦
+          let eq : n ≡ m = grind only (found, last, hit) in
+          rw eq (rw last (lower, (kids, inside)))
+      | inr side ↦ elim side [
+          | inl early ↦ lookup before i n l early.1 hit
+          | inr late ↦ lookup inside i n late.1 late.0 hit
+        ]
+    ]
+
+pub layout : {nodes : List Node} {hi : ℕ} → Forest nodes 0 hi → Layout nodes hi
+layout d i n lt found = lookup d.1 i n (grind) lt found
+
+abbrev pub Leaf : Node
+Leaf = record { kind = 243; start = 2; end = 3; first = 0 }
+
+abbrev pub Inner : Node
+Inner = record { kind = 242; start = 1; end = 4; first = 0 }
+
+abbrev pub Outer : ℕ → Node
+Outer i = record { kind = 242; start = 0; end = 5; first = i }
+
+pub nested : Means [ Leaf, Inner, Outer 0 ] 0 3
+    (add nil 242 0 5 (add nil 242 1 4 (add nil 243 2 3 nil)))
+nested = snoc {n = Outer 0} refl (grind) (grind) (grind) empty
+    (snoc {n = Inner} refl (grind) (grind) (grind) empty
+        (snoc {n = Leaf} refl (grind) (grind) (grind) empty empty))
+
+pub crossing : ¬ (Layout [ Leaf, Inner, Outer 1 ] 3)
+crossing good =
+    let outer = good 2 (Outer 1) (grind) refl in
+    let bad = peel {i = 1} {n = Inner} refl (grind) outer.1 in
+    grind only (bad.0)

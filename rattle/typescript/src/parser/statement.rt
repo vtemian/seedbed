@@ -1,0 +1,1039 @@
+use super::*;
+
+ghost { use Rattle.seedbed_typescript.specs.VariableLoop as for_boundary };
+ghost { use Rattle.seedbed_typescript.specs.VariableResult as variable_result };
+ghost { use Rattle.seedbed_typescript.specs.InvalidNameAgreement as name_test };
+ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
+ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
+ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
+ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
+ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
+ghost { use Rattle.seedbed_typescript.specs.ExportFields as export_fields };
+ghost { use Rattle.seedbed_typescript.specs.ImportFields as import_fields };
+ghost { use Rattle.seedbed_typescript.specs.LoopAction as loopAction };
+ghost { use Rattle.seedbed_typescript.specs.VariableFields as variable_fields };
+ghost { use Rattle.seedbed_typescript.specs.VariableListFields as variable_lists };
+ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
+ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
+ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
+ghost { use Rattle.seedbed_typescript.specs.Names as names };
+ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
+ghost { use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses };
+ghost { use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers };
+
+#[total]
+fn restricted(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ forms.Restricted k }
+{
+    matches!(k, ACCESSOR_KW | PUBLIC_KW | PRIVATE_KW | PROTECTED_KW | STATIC_KW | READONLY_KW)
+}
+
+#[total]
+fn misplaced(p: &Parser) -> bool
+    ensures prediction { forms.Misplaced p.now result }
+{
+    let kind = p.kind();
+    if kind == IMPORT_KW {
+        let next = p.nth(1);
+        return next < IDENTIFIER
+            && !matches!(next, STRING_LITERAL | OPEN_BRACE | OPEN_PAREN | DOT | LESS_THAN | ASTERISK);
+    }
+    if kind == EXPORT_KW {
+        return !starts_declaration(p);
+    }
+    if restricted(kind) {
+        return peek_same_line(p) >= IDENTIFIER && !starts_declaration(p);
+    }
+    matches!(
+        kind,
+        CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | DOT | DOT_DOT_DOT | COMMA | QUESTION_DOT
+            | EQUALS_GREATER_THAN | QUESTION | COLON | CASE_KW | CATCH_KW | DEFAULT_KW | ELSE_KW
+            | EXTENDS_KW | FINALLY_KW | EQUALS..=ASTERISK_ASTERISK_EQUALS | PERCENT_EQUALS..=CARET_EQUALS
+    )
+}
+
+#[total]
+pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
+    ensures frame { grammar.Frame p.old p.new }
+    ensures start { forms.Start file p.old p.new result }
+    ensures nested { forms.Nested p.old p.new result }
+    ensures run { links.Selected file p.old p.new result }
+    ensures compiler { kinds.Dispatch p.old p.new result }
+    ensures choice { dispatch_test.Verdict 256 file p.old p.new result }
+    ensures jumps { forms.Jumps p.old p.new result }
+    ensures grammar { forms.Variables p.old p.new result }
+    ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.enter()?;
+    if misplaced(p) {
+        let missing = matches!(p.kind(), CATCH_KW | FINALLY_KW) || file && p.at(DEFAULT_KW);
+        return Err(p.fail(if missing { 1005 } else { 1128 }));
+    }
+    let mark = p.mark();
+    match p.kind() {
+        OPEN_BRACE => parse_block(p)?,
+        SEMICOLON => {
+            p.bump();
+            p.finish(mark, EMPTY_STATEMENT);
+        }
+        IF_KW | WHILE_KW | WITH_KW | DO_KW => parse_control(p, mark)?,
+        FOR_KW => parse_for(p, mark)?,
+        SWITCH_KW => parse_switch(p, mark)?,
+        TRY_KW => parse_try(p, mark)?,
+        BREAK_KW | CONTINUE_KW | RETURN_KW | THROW_KW | DEBUGGER_KW => parse_jump(p, mark)?,
+        IMPORT_KW if !matches!(p.nth(1), OPEN_PAREN | DOT | LESS_THAN) => parse_import(p, mark)?,
+        CONST_KW if p.nth(1) == ENUM_KW => parse_declaration(p)?,
+        VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p, false) => {
+            parse_variables(p, false)?;
+            p.semi()?;
+            p.finish(mark, VARIABLE_STATEMENT);
+        }
+        EXPORT_KW | CLASS_KW | FUNCTION_KW | ENUM_KW | AT => parse_declaration(p)?,
+        k if contextual_declaration(k) && starts_declaration(p) => parse_declaration(p)?,
+        _ => {
+            prove! { forms.Ordinary p.old };
+            expression_statement(p)?
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+#[total]
+fn contextual_declaration(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ forms.ContextualDecl k }
+{
+    matches!(
+        k, ASYNC_KW | ABSTRACT_KW | DECLARE_KW | TYPE_KW | INTERFACE_KW | MODULE_KW
+        | NAMESPACE_KW | GLOBAL_KW | ACCESSOR_KW | PRIVATE_KW | PROTECTED_KW
+        | PUBLIC_KW | STATIC_KW | READONLY_KW
+    )
+}
+
+#[total]
+fn expression_statement(p: &mut Parser) -> Step
+    ensures derivation { forms.Derive forms.expression p.old p.new result }
+    ensures compiler { name_test.Meaning 256 p.old p.new result }
+    ensures run { links.Run (links.expression p.old p.new result) }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root {
+        result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new ×
+            (((forms.last p.new).kind ≡ 245) ⊎ ((forms.last p.new).kind ≡ 257))
+    }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let head = p.kind();
+    let outer = p.no_in;
+    p.no_in = false;
+    parse_sequence(p)?;
+    p.no_in = outer;
+    let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
+    if name && p.at(COLON) {
+        p.bump();
+        required_statement(p)?;
+        p.finish(mark, LABELED_STATEMENT);
+    } else {
+        if name && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+            if head == DECLARE_KW {
+                p.finish(mark, EXPRESSION_STATEMENT);
+                return Ok(());
+            }
+            return Err(name_error(p, head, mark.start));
+        }
+        p.semi()?;
+        p.finish(mark, EXPRESSION_STATEMENT);
+    }
+    Ok(())
+}
+
+#[total]
+fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
+    ensures { result ≡ forms.nameError head start p.now }
+{
+    let code = match head {
+        TYPE_KW => if p.at(EQUALS) { 1439 } else { 2457 },
+        INTERFACE_KW => if p.at(OPEN_BRACE) { 1438 } else { 2427 },
+        MODULE_KW | NAMESPACE_KW => if p.at(OPEN_BRACE) { 1437 } else { 2819 },
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => return p.fail(1434),
+        _ => {
+            let code = match head {
+                LET_KW => 1440,
+                IS_KW => 1228,
+                _ => 1434,
+            };
+            return Diagnostic { code, offset: start };
+        }
+    };
+    if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+        return Diagnostic { code, offset: p.token.start };
+    }
+    p.fail(code)
+}
+
+const REJECT_DECLARATION: usize = 0;
+const START_DECLARATION: usize = 1;
+const SKIP_MODIFIER: usize = 2;
+
+#[total]
+fn declaration_step(p: &mut Parser) -> usize
+    ensures prediction { predict.DeclAction p.old result }
+    ensures progress { result ≡ 2 → ¬ (p.old.token.kind ≡ 1) }
+    ensures state { p.new ≡ p.old }
+{
+    let kind = p.kind();
+    let starts = match kind {
+        VAR_KW | LET_KW | CONST_KW | FUNCTION_KW | CLASS_KW | ENUM_KW => true,
+        AWAIT_KW | USING_KW => starts_variables(p, false),
+        IMPORT_KW => {
+            let next = p.nth(1);
+            next >= IDENTIFIER || matches!(next, STRING_LITERAL | ASTERISK | OPEN_BRACE)
+        }
+        EXPORT_KW => {
+            let next = p.nth(1);
+            let tail = if next == TYPE_KW { p.nth(2) } else { next };
+            if matches!(tail, EQUALS | ASTERISK | OPEN_BRACE | DEFAULT_KW | AS_KW | AT) {
+                return START_DECLARATION;
+            }
+            return SKIP_MODIFIER;
+        }
+        STATIC_KW => return SKIP_MODIFIER,
+        ABSTRACT_KW | ACCESSOR_KW | ASYNC_KW | DECLARE_KW | PRIVATE_KW | PROTECTED_KW
+        | PUBLIC_KW | READONLY_KW => {
+            let (next, line, _) = p.scan_at(p.token.end);
+            if line {
+                return REJECT_DECLARATION;
+            }
+            if kind == DECLARE_KW && next.kind == TYPE_KW {
+                return START_DECLARATION;
+            }
+            return SKIP_MODIFIER;
+        }
+        GLOBAL_KW => matches!(p.nth(1), OPEN_BRACE | IDENTIFIER | EXPORT_KW),
+        TYPE_KW | INTERFACE_KW | DEFER_KW | MODULE_KW | NAMESPACE_KW => {
+            let (next, line, _) = p.scan_at(p.token.end);
+            let string = matches!(kind, MODULE_KW | NAMESPACE_KW) && next.kind == STRING_LITERAL;
+            if !line && (string || context_name(p, next.kind)) {
+                return START_DECLARATION;
+            }
+            return REJECT_DECLARATION;
+        }
+        _ => false,
+    };
+    if starts { START_DECLARATION } else { REJECT_DECLARATION }
+}
+
+#[total]
+fn starts_declaration(p: &Parser) -> bool
+    ensures prediction { predict.Declaration p.now result }
+    ensures agreement { predictions.DeclarationAgreement p.now result }
+    ensures compiler { declaration_test.Exact p.now result }
+{
+    let mut look = Parser {
+        source: p.source,
+        token: p.token,
+        end: p.end,
+        line: p.line,
+        error: p.error,
+        nodes: Vec::new(),
+        depth: p.depth,
+        tsx: p.tsx,
+        no_in: p.no_in,
+        generator: p.generator,
+        in_async: p.in_async,
+        decorator_await: p.decorator_await,
+        schedule: p.schedule,
+        left: p.left,
+        reparsing: p.reparsing,
+        doc: p.doc,
+        doc_token: p.doc_token,
+    };
+    loop {
+        let action = declaration_step(&mut look);
+        if action != SKIP_MODIFIER {
+            return action == START_DECLARATION;
+        }
+        look.bump();
+    }
+}
+
+#[total]
+pub(super) fn parse_block(p: &mut Parser) -> Step
+    ensures derivation { forms.Derive forms.block p.old p.new result }
+    ensures run { links.Run (links.block p.old p.new result) }
+    ensures agreement { blockRuns.Agreement p.old p.new result }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 242 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
+        parse_statement(p, false)?;
+        p.progress(before)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(mark, BLOCK);
+    Ok(())
+}
+
+#[total]
+fn starts_resource(p: &Parser, plain_for: bool) -> bool
+    ensures prediction { predict.Binding plain_for p.now result }
+{
+    if plain_for && p.at(OF_KW) {
+        let next = p.nth(1);
+        return matches!(next, EQUALS | SEMICOLON | COLON);
+    }
+    !p.line && (p.at(OPEN_BRACE) || binding_name(p.kind()))
+}
+
+#[total]
+fn starts_variables(p: &mut Parser, in_for: bool) -> bool
+    ensures prediction { predict.Variables in_for p.old result }
+    ensures agreement { predictions.VariableAgreement in_for p.old result }
+    ensures compiler { (result ≡ true) ↔ binding_test.Starts in_for p.old }
+    ensures head { result ≡ true → decl.Head p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures state { p.new ≡ p.old }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if p.at(LET_KW) {
+        let next = p.nth(1);
+        return in_for || binding_name(next) || matches!(next, OPEN_BRACE | OPEN_BRACKET);
+    }
+    if !matches!(p.kind(), AWAIT_KW | USING_KW) {
+        return matches!(p.kind(), CONST_KW | VAR_KW);
+    }
+    let save = p.save();
+    let awaited = p.eat(AWAIT_KW);
+    let using = p.eat(USING_KW);
+    let result = using && starts_resource(p, in_for && !awaited);
+    p.restore(save);
+    result
+}
+
+#[total]
+fn missing_list(p: &Parser) -> bool
+    ensures prediction { decl.Omitted p.now result }
+{
+    if !p.at(OF_KW) {
+        return false;
+    }
+    let next = p.scan_at(p.token.end).0;
+    context_name(p, next.kind) && p.scan_at(next.end).0.kind == CLOSE_PAREN
+}
+
+#[total]
+fn variable_start(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ decl.Start p.now }
+{
+    binding_name(p.kind()) || matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | PRIVATE_IDENTIFIER)
+}
+
+#[total]
+pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
+    requires { decl.Head p.old }
+    ensures derivation { decl.Variables in_for p.old p.new result }
+    ensures choice { variable_result.Declarations 256 in_for p.old p.new result }
+    ensures fields { result ≡ Ok tt → variable_lists.Meaning 256 in_for p.old p.new }
+    ensures compiler { result ≡ Ok tt → var_schema.Declarations 256 p.old p.new }
+    ensures run { links.Run (links.variables in_for p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 262 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let outer = p.no_in;
+    if p.eat(AWAIT_KW) && !p.at(USING_KW) {
+        return Err(p.fail(1005));
+    }
+    p.bump();
+    if missing_list(p) {
+        p.finish(mark, VARIABLE_DECLARATION_LIST);
+        return Ok(());
+    }
+    p.no_in = in_for;
+    loop {
+        let before = p.token.start;
+        if !variable_start(p) {
+            if p.line || matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | IN_KW | EQUALS_GREATER_THAN) {
+                break;
+            }
+            if matches!(p.kind(), BREAK_KW..=WITH_KW) {
+                return Err(p.fail(1389));
+            }
+            return Err(p.fail(1134));
+        }
+        parse_variable(p, !in_for)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+        p.progress(before)?;
+    }
+    p.no_in = outer;
+    p.finish(mark, VARIABLE_DECLARATION_LIST);
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
+    ensures derivation { decl.Variable allow p.old p.new result }
+    ensures choice { variable_result.Declarator 256 allow p.old p.new result }
+    ensures fields { result ≡ Ok tt → variable_fields.Meaning 256 allow p.old p.new }
+    ensures compiler { result ≡ Ok tt → var_schema.Meaning 256 p.old p.new }
+    ensures run { links.Run (links.binding-variable allow p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 261 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    if p.at(PRIVATE_IDENTIFIER) {
+        return Err(p.fail(18029));
+    }
+    let pattern = matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET);
+    parse_binding(p)?;
+    if allow && !pattern && !p.line {
+        p.take(EXCLAMATION);
+    }
+    parse_annotation(p, true)?;
+    initializer(p)?;
+    p.finish(mark, VARIABLE_DECLARATION);
+    Ok(())
+}
+
+#[total]
+fn condition(p: &mut Parser) -> Step
+    ensures derivation { forms.Condition p.old p.new result }
+    ensures run { links.Run (links.condition p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.expect(OPEN_PAREN)?;
+    grouped(p, CLOSE_PAREN)
+}
+
+#[total]
+fn parse_control(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
+    ensures run { links.Run (links.control mark p.old p.new result) }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root mark (forms.control p.old.token.kind) p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let kind = match p.kind() {
+        IF_KW => IF_STATEMENT,
+        DO_KW => DO_STATEMENT,
+        WHILE_KW => WHILE_STATEMENT,
+        _ => WITH_STATEMENT,
+    };
+    p.bump();
+    if kind == DO_STATEMENT {
+        required_statement(p)?;
+        p.expect(WHILE_KW)?;
+        condition(p)?;
+        p.eat(SEMICOLON);
+    } else {
+        condition(p)?;
+        required_statement(p)?;
+        if kind == IF_STATEMENT && p.eat(ELSE_KW) {
+            required_statement(p)?;
+        }
+    }
+    p.finish(mark, kind);
+    Ok(())
+}
+
+#[total]
+fn required_body_error(p: &Parser) -> usize
+    ensures prediction {
+        (¬ (result ≡ 0) → forms.Misplaced p.now true × result ≡ forms.BodyError p.now.token.kind) ×
+        (result ≡ 0 → forms.Misplaced p.now false)
+    }
+{
+    if !misplaced(p) {
+        return 0;
+    }
+    let kind = p.kind();
+    if matches!(kind, CATCH_KW | FINALLY_KW | EQUALS_GREATER_THAN) {
+        1005
+    } else {
+        1109
+    }
+}
+
+#[total]
+fn required_statement(p: &mut Parser) -> Step
+    ensures derivation { forms.Derive forms.required p.old p.new result }
+    ensures run { links.Run (links.required p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let error = required_body_error(p);
+    if error != 0 {
+        if restricted(p.kind()) {
+            p.enter()?;
+            expression_statement(p)?;
+            p.leave();
+            return Ok(());
+        }
+        return Err(p.fail(error));
+    }
+    parse_statement(p, false)
+}
+
+#[total]
+fn parse_for(p: &mut Parser, mark: Mark) -> Step
+    ensures run { links.Run (links.iteration mark p.old p.new result) }
+    ensures fields { loopAction.Result mark p.old p.new result }
+    ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
+    ensures choice { for_boundary.Meaning 256 mark p.old p.new result }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Span mark p.new × 249 ≤ (forms.last p.new).kind × (forms.last p.new).kind ≤ 251 }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.bump();
+    let awaited = p.take(AWAIT_KW);
+    p.expect(OPEN_PAREN)?;
+    let saved = p.no_in;
+    p.no_in = true;
+    if starts_variables(p, true) {
+        parse_variables(p, true)?;
+    } else if !p.at(SEMICOLON) {
+        parse_sequence(p)?;
+    }
+    p.no_in = false;
+    prove! { links.LoopPrefix args.p.old awaited p.old };
+    if awaited && !p.at(OF_KW) {
+        return Err(p.fail(1005));
+    }
+    let kind = if p.eat(OF_KW) {
+        parse_expr(p, true)?;
+        FOR_OF_STATEMENT
+    } else if p.eat(IN_KW) {
+        parse_sequence(p)?;
+        FOR_IN_STATEMENT
+    } else {
+        p.expect(SEMICOLON)?;
+        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
+            parse_sequence(p)?;
+        }
+        p.expect(SEMICOLON)?;
+        if !p.at(CLOSE_PAREN) {
+            parse_sequence(p)?;
+        }
+        FOR_STATEMENT
+    };
+    prove! { grammar.Frame args.p.old p.old };
+    prove! { links.LoopHeader args.p.old p.old kind };
+    p.no_in = saved;
+    p.expect(CLOSE_PAREN)?;
+    required_statement(p)?;
+    p.finish(mark, kind);
+    Ok(())
+}
+
+#[total]
+fn clause_error(p: &Parser) -> usize
+    ensures prediction {
+        (¬ (result ≡ 0) → forms.Misplaced p.now true × result ≡ forms.CaseError p.now.token.kind) ×
+        (result ≡ 0 → forms.Misplaced p.now false)
+    }
+{
+    if !misplaced(p) {
+        return 0;
+    }
+    let kind = p.kind();
+    if matches!(kind, CATCH_KW | FINALLY_KW) {
+        1005
+    } else {
+        1129
+    }
+}
+
+#[total]
+fn parse_switch(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.selection mark) p.old p.new result }
+    ensures run { links.Run (links.selection mark p.old p.new result) }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root mark 256 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.bump();
+    condition(p)?;
+    let block = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
+        let clause = p.mark();
+        let kind = if p.eat(CASE_KW) {
+            grouped(p, COLON)?;
+            CASE_CLAUSE
+        } else if p.eat(DEFAULT_KW) {
+            p.expect(COLON)?;
+            DEFAULT_CLAUSE
+        } else {
+            return Err(p.fail(1130));
+        };
+        while !matches!(p.kind(), CASE_KW | DEFAULT_KW | CLOSE_BRACE | END_OF_FILE) {
+            let before = p.token.start;
+            let code = clause_error(p);
+            if code != 0 {
+                return Err(p.fail(code));
+            }
+            parse_statement(p, false)?;
+            p.progress(before)?;
+        }
+        p.finish(clause, kind);
+        p.progress(before)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(block, CASE_BLOCK);
+    p.finish(mark, SWITCH_STATEMENT);
+    Ok(())
+}
+
+#[total]
+fn parse_try(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.handler mark) p.old p.new result }
+    ensures run { links.Run (links.handler mark p.old p.new result) }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root mark 259 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.bump();
+    parse_block(p)?;
+    prove! { links.Protected args.p.old p.old };
+    let clause = p.mark();
+    if p.eat(CATCH_KW) {
+        if p.eat(OPEN_PAREN) {
+            parse_variable(p, false)?;
+            p.expect(CLOSE_PAREN)?;
+        }
+        prove! { links.Handling clause args.p.old p.old };
+        parse_block(p)?;
+        p.finish(clause, CATCH_CLAUSE);
+    } else if !p.at(FINALLY_KW) {
+        return Err(p.fail(1472));
+    }
+    prove! { links.Handled args.p.old p.old };
+    if p.eat(FINALLY_KW) {
+        parse_block(p)?;
+    }
+    p.finish(mark, TRY_STATEMENT);
+    Ok(())
+}
+
+#[total]
+fn parse_jump(p: &mut Parser, mark: Mark) -> Step
+    ensures run { links.Run (links.jump mark p.old p.new result) }
+    ensures derivation { forms.Jump mark p.old p.new result }
+    ensures agreement { functional.JumpAgreement mark p.old p.new result }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root mark (forms.jump p.old.token.kind) p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let kind = match p.kind() {
+        BREAK_KW => BREAK_STATEMENT,
+        CONTINUE_KW => CONTINUE_STATEMENT,
+        RETURN_KW => RETURN_STATEMENT,
+        THROW_KW => THROW_STATEMENT,
+        _ => DEBUGGER_STATEMENT,
+    };
+    let outer = p.no_in;
+    p.no_in = false;
+    p.bump();
+    if kind == THROW_STATEMENT && p.line {
+        let empty = Mark {
+            first: p.nodes.len(),
+            start: p.end,
+        };
+        p.finish(empty, IDENTIFIER);
+    } else if kind == THROW_STATEMENT {
+        parse_sequence(p)?;
+    } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+        if kind == RETURN_STATEMENT {
+            parse_sequence(p)?;
+        } else if kind != DEBUGGER_STATEMENT {
+            context_identifier(p)?;
+        }
+    }
+    p.semi()?;
+    p.no_in = outer;
+    p.finish(mark, kind);
+    Ok(())
+}
+
+#[total]
+fn module_name(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
+    ensures transition { grammar.Module p.old p.new result }
+    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures {
+        let t = p.old.token in
+        elim result [
+          | Ok _ ↦ names.ModuleName t.kind × p.new.end ≡ t.end ×
+              names.Leaf p.old.nodes p.new.nodes t (cond (eqb t.kind 11) 11 80)
+          | Err e ↦ ¬ (names.ModuleName t.kind) × p.new ≡ p.old × names.Reject t e
+        ]
+    }
+{
+    if p.at(STRING_LITERAL) {
+        p.leaf();
+    } else if is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER) {
+        p.emit(IDENTIFIER);
+    } else {
+        return Err(p.fail(1003));
+    }
+    Ok(())
+}
+
+#[total]
+fn module_name_kind(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ names.ModuleName k }
+{
+    is_name(k) || matches!(k, PRIVATE_IDENTIFIER | STRING_LITERAL)
+}
+
+#[total]
+fn type_specifier(p: &Parser) -> bool
+    ensures prediction { predict.TypeSpecifier p.now result }
+{
+    if !p.at(TYPE_KW) {
+        return false;
+    }
+    let first = p.nth(1);
+    if first != AS_KW {
+        return module_name_kind(first);
+    }
+    let second = p.nth(2);
+    if second != AS_KW {
+        return !module_name_kind(second);
+    }
+    module_name_kind(p.nth(3))
+}
+
+#[total]
+fn parse_specifier(p: &mut Parser, importing: bool) -> Step
+    ensures derivation { modules.Specifier importing p.old p.new result }
+    ensures fields { result ≡ Ok tt → specifiers.Item importing p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    if p.at(FROM_KW) && p.nth(1) == STRING_LITERAL {
+        return Err(p.fail(1005));
+    }
+    if type_specifier(p) {
+        p.bump();
+    }
+    prove! { modules.SpecifierStart args.p.old p.old };
+    if p.nth(1) == AS_KW {
+        module_name(p)?;
+        p.expect(AS_KW)?;
+    }
+    prove! { modules.SpecifierTarget args.p.old p.old };
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    if importing && !p.at(PRIVATE_IDENTIFIER) && !context_name(p, p.kind()) {
+        return Err(p.fail(1003));
+    }
+    module_name(p)?;
+    p.finish(mark, if importing { IMPORT_SPECIFIER } else { EXPORT_SPECIFIER });
+    Ok(())
+}
+
+#[total]
+fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
+    ensures derivation { modules.Specifiers importing p.old p.new result }
+    ensures fields { result ≡ Ok tt → specifiers.Meaning importing p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let list = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
+        parse_specifier(p, importing)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+        p.progress(before)?;
+    }
+    prove! { modules.EndSpecifiers importing args.p.old p.old };
+    p.expect(CLOSE_BRACE)?;
+    p.finish(
+        list,
+        if importing {
+            NAMED_IMPORTS
+        } else {
+            NAMED_EXPORTS
+        },
+    );
+    Ok(())
+}
+
+#[total]
+fn parse_module_specifier(p: &mut Parser) -> Step
+    ensures derivation { modules.ModuleSpecifier p.old p.new result }
+    ensures run { ¬ (p.old.token.kind ≡ 11) → links.Run (links.seq true p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.take(STRING_LITERAL) {
+        return Ok(());
+    }
+    parse_sequence(p)
+}
+
+#[total]
+fn parse_module_source(p: &mut Parser) -> Step
+    ensures derivation { links.ModuleSource p.old p.new result }
+    ensures fields { result ≡ Ok tt → source_fields.Meaning 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    parse_module_specifier(p)?;
+    if p.line || !matches!(p.kind(), WITH_KW | ASSERT_KW) {
+        return Ok(());
+    }
+    let list = p.mark();
+    p.bump();
+    parse_attribute_list(p, list)
+}
+
+#[total]
+fn attribute_name(p: &mut Parser) -> Step
+    ensures transition { modules.AttributeName p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if p.at(STRING_LITERAL) {
+        p.leaf();
+    } else if p.kind() >= IDENTIFIER {
+        p.emit(IDENTIFIER);
+    } else {
+        return Err(p.fail(1478));
+    }
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
+    ensures derivation { links.AttributeList list p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.expect(OPEN_BRACE)?;
+    let mut more = true;
+    while more && !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
+        let item = p.mark();
+        attribute_name(p)?;
+        p.expect(COLON)?;
+        parse_expr(p, true)?;
+        p.finish(item, IMPORT_ATTRIBUTE);
+        more = p.eat(COMMA);
+        p.progress(before)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(list, IMPORT_ATTRIBUTES);
+    Ok(())
+}
+
+#[total]
+fn parse_alias(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Alias mark p.old p.new result }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Root mark 272 p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.ident()?;
+    p.expect(EQUALS)?;
+    let module = p.mark();
+    if p.at(REQUIRE_KW) && p.nth(1) == OPEN_PAREN {
+        p.bump();
+        p.expect(OPEN_PAREN)?;
+        parse_module_specifier(p)?;
+        p.expect(CLOSE_PAREN)?;
+        p.finish(module, EXTERNAL_MODULE_REFERENCE);
+    } else {
+        entity_name(p, true, 1003)?;
+    }
+    prove! { links.AliasHead args.p.old p.old };
+    p.semi()?;
+    p.finish(mark, IMPORT_EQUALS_DECLARATION);
+    Ok(())
+}
+
+#[total]
+fn import_phase(p: &Parser) -> bool
+    ensures prediction { predict.ImportPhase p.now result }
+{
+    if !matches!(p.kind(), DEFER_KW | TYPE_KW) {
+        return false;
+    }
+    let next = p.nth(1);
+    if p.at(DEFER_KW) {
+        if next == FROM_KW {
+            return p.nth(2) != STRING_LITERAL;
+        }
+        return !matches!(next, COMMA | EQUALS);
+    }
+    if next == FROM_KW {
+        return matches!(p.nth(2), FROM_KW | EQUALS);
+    }
+    context_name(p, next) || matches!(next, OPEN_BRACE | ASTERISK)
+}
+
+#[total]
+fn import_bindings(p: &mut Parser) -> Step
+    ensures derivation { modules.Bindings p.old p.new result }
+    ensures fields { result ≡ Ok tt → clauses.Group p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    let name = p.mark();
+    if !p.eat(ASTERISK) {
+        return parse_specifiers(p, true);
+    }
+    p.expect(AS_KW)?;
+    entity_head(p, true, 1003)?;
+    p.finish(name, NAMESPACE_IMPORT);
+    Ok(())
+}
+
+#[total]
+fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
+    ensures derivation { modules.Clause clause default p.old p.new result }
+    ensures fields { result ≡ Ok tt → clauses.Meaning clause default p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if default {
+        p.ident()?;
+    }
+    if !default || p.eat(COMMA) {
+        prove! { modules.BindingStart default args.p.old p.old };
+        import_bindings(p)?;
+    }
+    prove! { modules.Bound default args.p.old p.old };
+    p.finish(clause, IMPORT_CLAUSE);
+    p.expect(FROM_KW)
+}
+
+#[total]
+pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Import mark p.old p.new result }
+    ensures fields { result ≡ Ok tt → import_fields.Meaning 256 mark p.old p.new }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Span mark p.new × forms.Import (forms.last p.new).kind }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.expect(IMPORT_KW)?;
+    let clause = p.mark();
+    let phase = import_phase(p);
+    let deferred = phase && p.at(DEFER_KW);
+    if phase {
+        p.bump();
+    }
+    let default = context_name(p, p.kind());
+    prove! { modules.ImportStart args.p.old clause default deferred p.old };
+    if default && !deferred && !matches!(p.nth(1), COMMA | FROM_KW) {
+        return parse_alias(p, mark);
+    }
+    if default || matches!(p.kind(), ASTERISK | OPEN_BRACE) {
+        import_clause(p, clause, default)?;
+    }
+    prove! { modules.ImportHead args.p.old p.old };
+    parse_module_source(p)?;
+    p.semi()?;
+    p.finish(mark, IMPORT_DECLARATION);
+    Ok(())
+}
+
+#[total]
+fn export_bindings(p: &mut Parser) -> Step
+    ensures derivation { modules.ExportBindings p.old p.new result }
+    ensures compiler { result ≡ Ok tt → export_fields.Group 256 p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    p.eat(TYPE_KW);
+    let name = p.mark();
+    if !p.eat(ASTERISK) {
+        return parse_specifiers(p, false);
+    }
+    if p.eat(AS_KW) {
+        if p.at(END_OF_FILE) {
+            return Err(Diagnostic { code: 1003, offset: p.end });
+        }
+        module_name(p)?;
+        p.finish(name, NAMESPACE_EXPORT);
+    }
+    prove! { modules.StarExport args.p.old p.old };
+    if !p.at(FROM_KW) {
+        return Err(p.fail(1005));
+    }
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Export mark p.old p.new result }
+    ensures fields { result ≡ Ok tt → export_fields.Meaning 256 mark p.old p.new }
+    ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root { result ≡ Ok tt → forms.Span mark p.new × forms.Export (forms.last p.new).kind }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = p.in_async;
+    p.expect(EXPORT_KW)?;
+    let kind = match p.kind() {
+        DEFAULT_KW | EQUALS => {
+            p.bump();
+            p.in_async = true;
+            parse_expr(p, true)?;
+            EXPORT_ASSIGNMENT
+        }
+        AS_KW => {
+            p.bump();
+            p.expect(NAMESPACE_KW)?;
+            entity_head(p, true, 1003)?;
+            NAMESPACE_EXPORT_DECLARATION
+        }
+        _ => {
+            p.in_async = true;
+            export_bindings(p)?;
+            if p.eat(FROM_KW) {
+                parse_module_source(p)?;
+            }
+            EXPORT_DECLARATION
+        }
+    };
+    prove! { links.ExportHead args.p.old kind p.old };
+    p.semi()?;
+    p.in_async = outer;
+    p.finish(mark, kind);
+    Ok(())
+}

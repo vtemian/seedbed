@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use Bool, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌≤◌, ◌<◌, ◌⊎◌
+mod JsxChildProof (cap : ℕ) where
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.JsxTokens use End, ChildError, TextAt, Closing, unclosed
+from Rattle.seedbed_typescript.specs.JsxRules cap use Child, Forest, Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, jsx-element, ChildCalls, ForestCalls, ChildrenCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
+from Rattle.seedbed_typescript.specs.LoopProof use LoopBy, Action, Same
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.JsxExpressionProof cap as expr
+use Rattle.seedbed_typescript.specs.JsxTextProof as text
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+
+abbrev After : Diagnostic → Parser → Step → Continue → Type 0
+After missing b (Ok _) r = r ≡ Ok true
+After missing b (Err err) r = (e : Diagnostic) × ChildError b missing err e × r ≡ Err e
+
+after : (missing : Diagnostic) (b : Parser) (u : Step) (r s : Continue) →
+    After missing b u r → After missing b u s → r ≡ s
+after _ _ (Ok _) _ _ l u = grind only (l, u)
+after _ b (Err e) _ _ l u =
+    let absent = ¬ (e.code ≡ 2321) × End b in
+    let cases : absent ⊎ ¬ absent = grind in
+    elim cases [
+      | inl h ↦ grind only (l.1.0 h, u.1.0 h, l.2, u.2)
+      | inr n ↦ grind only (l.1.1 n, u.1.1 n, l.2, u.2)
+    ]
+
+abbrev Angle : Parser → Type 0
+Angle p = get_or p.source.now p.end 0 ≡ 60 × ¬ (get_or p.source.now (p.end + 1) 0 ≡ 47)
+
+abbrev Brace : Parser → Type 0
+Brace p = get_or p.source.now p.end 0 ≡ 123
+
+abbrev Embedded : Clause
+Embedded mode p b r = (Angle p × Evidence mode (jsx-element p b r)) ⊎ (Brace p × expr.Plan false false mode p b r)
+
+embedded : Agrees Embedded
+embedded _ _ c _ s (inl l) (inl u) = l.1 c s u.1
+embedded _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0.0, u.0))
+embedded _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0.0))
+embedded p b c r s (inr l) (inr u) = expr.agree false false p b c r s l.1 u.1
+
+abbrev Inside : Diagnostic → Action
+Inside missing mode p b r =
+    (p.end < length p.source.now × (x : Step) × Embedded mode p b x × After missing b x r) ⊎
+    (TextAt p × (x : Step) × text.Content missing p b x × r ≡ elim x [ | Ok _ ↦ Ok true | Err e ↦ Err e ])
+
+same : (missing : Diagnostic) → Same (Inside missing)
+same missing p b c r s (inl l) (inl u) =
+    let eq = embedded p b c l.1 u.1 l.2 u.2 in
+    (eq.0, after missing b l.1 r s l.3 (rw (eq.0, eq.1) u.3))
+same _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.2, u.0.1))
+same _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0.1, u.2))
+same missing p b c _ _ (inr l) (inr u) =
+    grind only (text.content missing p b c l.1 u.1 l.2 u.2, l.3, u.3)
+
+abbrev Part : Diagnostic → Action
+Part missing mode p b r =
+    (length p.source.now ≤ p.end × b ≡ p × r ≡ Err missing) ⊎
+    (Closing p × b ≡ p × r ≡ Ok false) ⊎
+    Inside missing mode p b r
+
+before : (missing : Diagnostic) (mode : Bool) (p b : Parser) (r : Continue) →
+    Inside missing mode p b r → p.end < length p.source.now × ¬ (Closing p)
+before _ _ _ _ _ (inl l) = (l.0, λ h. grind only (l.2, h))
+before _ _ _ _ _ (inr l) = (l.0.0, λ h. l.0.1 (inl h.1))
+
+step : (missing : Diagnostic) → Same (Part missing)
+step _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+step _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.0.0))
+step _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.0.0, u.0))
+step _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l, u)
+step m p _ c _ s (inl l) (inr (inr u)) = absurd (grind only (l.0, (before m false p c s u).0))
+step m p b _ r _ (inr (inr l)) (inl u) = absurd (grind only ((before m true p b r l).0, u.0))
+step m p _ c _ s (inr (inl l)) (inr (inr u)) = absurd ((before m false p c s u).1 l.0)
+step m p b _ r _ (inr (inr l)) (inr (inl u)) = absurd ((before m true p b r l).1 u.0)
+step m p b c r s (inr (inr l)) (inr (inr u)) = same m p b c r s l u
+
+abbrev pub Plan : Diagnostic → Clause
+Plan m = LoopBy (λ p. p.end) (Part m)
+
+pub agree : (m : Diagnostic) → Agrees (Plan m)
+agree m = loops.by-metric (λ p. p.end) {action = Part m} (step m)
+
+child : (m : Diagnostic) (mode : Bool) {p b : Parser} {r : Step} {s : Continue} → (d : Child p b r) →
+    ((g : Goal) → Need (ChildCalls d) g → Evidence mode g) → After m b r s → Part m mode p b s
+child _ _ {r = r} (jsx.nested lt h n _ _) sub k = inr (inr (inl (lt, r, inl ((h, n), sub _ refl), k)))
+child _ mode {r = r} (jsx.interpolation lt h d) sub k =
+    inr (inr (inl (lt, r, inr (h, expr.plan false false mode d sub), k)))
+child _ _ (jsx.content h d lt pos reset eq) _ k =
+    inr (inr (inr (h, Ok tt, text.text d lt pos reset eq, k)))
+
+forest : (m : Diagnostic) (mode : Bool) {a p b : Parser} {r : Step} → (d : Forest a p) →
+    ((g : Goal) → Need (ForestCalls d) g → Evidence mode g) → Plan m mode p b r → Plan m mode a b r
+forest _ _ jsx.start _ tail = tail
+forest m mode (jsx.more pre d lt) sub tail =
+    forest m mode pre (λ g n. sub g (inl n))
+        (loops.next (child m mode d (λ g n. sub g (inr n)) refl) lt tail)
+
+pub plan : (mode : Bool) {loc : ℕ} {f : Bool} {a b : Parser} {r : Step} → (d : Children loc f a b r) →
+    ((g : Goal) → Need (ChildrenCalls d) g → Evidence mode g) → Plan (unclosed loc f) mode a b r
+plan mode (jsx.eof pre le eq) sub =
+    forest _ mode pre sub (loops.fail (inl (le, refl, grind only (eq))))
+plan mode (jsx.close-tag pre h) sub =
+    forest _ mode pre sub (loops.done (inr (inl (h, refl, refl))))
+plan mode (jsx.child-error {e = e} pre d h) sub =
+    forest _ mode pre (λ g n. sub g (inl n))
+        (loops.fail (child _ mode d (λ g n. sub g (inr n)) (e, h, refl)))
+plan mode (jsx.text-eof {e = e} pre h end reset eq) sub =
+    forest _ mode pre sub (loops.fail (inr (inr (inr (h, Err e, text.eof end reset eq, refl)))))
+plan mode (jsx.text-error {e = e} pre h end lt eq) sub =
+    forest _ mode pre sub (loops.fail (inr (inr (inr (h, Err e, text.error end lt eq, refl)))))
+plan mode (jsx.no-progress pre d le eq) sub =
+    forest _ mode pre (λ g n. sub g (inl n))
+        (loops.stuck (child _ mode d (λ g n. sub g (inr n)) refl) le eq)

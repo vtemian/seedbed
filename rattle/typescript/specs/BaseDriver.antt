@@ -1,0 +1,168 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod BaseDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, issue
+from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart
+from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
+from Rattle.seedbed_typescript.specs.TypeForms cap use Star
+from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Question
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.AtomicProof cap use Raw
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, atom
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.OperandDriver cap use Bases
+from Rattle.seedbed_typescript.specs.NamedProof cap use Word
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape, Names, absent
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.TypeLiteralDriver cap as literals
+use Rattle.seedbed_typescript.specs.TypeContainerDriver cap as containers
+use Rattle.seedbed_typescript.specs.TypeGroupDriver cap as groups
+use Rattle.seedbed_typescript.specs.NamedDriver cap as named
+
+abbrev Result : Parser → Type 0
+Result a = Answer cap (Basic false) a
+
+pub collect : (a b : Parser) (r : Step) → Frame a b →
+    (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) →
+    Names a b r → Literals (mark a) a b r → Star a b r → InvalidBase a b r →
+    (a.token.kind ≡ 19 → containers.Object a b r) → (a.token.kind ≡ 23 → containers.ListType a b r) →
+    (a.token.kind ≡ 21 → groups.Paren a b r) → (a.token.kind ≡ 110 → groups.This a b r) →
+    (Question a → groups.QuestionType a b r) → (a.token.kind ≡ 16 → containers.Substitution a b r) →
+    Raw false a b r
+collect a b r frame shape names lit star invalid obj tuple paren this question template =
+    let core : Atomic a b r =
+        (frame, λ ok. ((shape ok).0.0, (shape ok).0.1, (shape ok).1), names.0, names.1.0,
+         λ h. (obj h).0, λ h. (tuple h).0, (λ h. (paren h).0, λ h. (this h).0),
+         lit, (star, λ h. (question h).0), invalid, λ h. (template h).0) in
+    (core, λ g j. elim j [
+      | inl (inl h) ↦ names.1.1 g h
+      | inl (inr (inl h)) ↦ (template h.0).1 g h.1
+      | inl (inr (inr h)) ↦ (question h.0).1 g h.1
+      | inr (inl h) ↦ (obj h.0).1 g h.1
+      | inr (inr (inl h)) ↦ (tuple h.0).1 g h.1
+      | inr (inr (inr (inl h))) ↦ (paren h.0).1 g h.1
+      | inr (inr (inr (inr h))) ↦ (this h.0).1 g h.1
+    ])
+
+assemble : (a b : Parser) (r : Step) → Done cap a b r → (r ≡ Ok tt → Shape a b) →
+    Names a b r → Literals (mark a) a b r → Star a b r → InvalidBase a b r →
+    (a.token.kind ≡ 19 → containers.Object a b r) → (a.token.kind ≡ 23 → containers.ListType a b r) →
+    (a.token.kind ≡ 21 → groups.Paren a b r) → (a.token.kind ≡ 110 → groups.This a b r) →
+    (Question a → groups.QuestionType a b r) → (a.token.kind ≡ 16 → containers.Substitution a b r) →
+    (a.token.kind ≡ 54 → containers.NonNull a b r) → Result a
+assemble a b r done shape names lit star invalid obj tuple paren this question template bang =
+    let t = collect a b r done.0 (λ ok. (shape ok, grind only ((done.3 ok).0)))
+        names lit star invalid obj tuple paren this question template in
+    let d : BaseSyntax atom a b r = (t.0, λ h. (bang h).0) in
+    (b, r, (d, λ g j. elim j [ | inl h ↦ t.1 g h | inr h ↦ (bang h.0).1 g h.1 ]), done)
+
+nonliteral : (a b : Parser) (r : Step) → ¬ (literals.Start a) → Literals (mark a) a b r
+nonliteral _ _ _ other =
+    (λ h. absurd (other (inl h)), λ h. absurd (other (inr (inl h))), λ h. absurd (other (inr (inr h))))
+
+abbrev Special : Parser → Type 0
+Special a = (a.token.kind ≡ 19) ⊎ (a.token.kind ≡ 23) ⊎ (a.token.kind ≡ 21) ⊎ (a.token.kind ≡ 110) ⊎
+    Question a ⊎ (a.token.kind ≡ 16) ⊎ (a.token.kind ≡ 54)
+
+simple : (a b : Parser) (r : Step) → Done cap a b r → (r ≡ Ok tt → Shape a b) →
+    Names a b r → Literals (mark a) a b r → Star a b r → InvalidBase a b r → ¬ (Special a) → Result a
+simple a b r done shape names lit star invalid other =
+    assemble a b r done shape names lit star invalid
+        (λ h. absurd (grind only (other, h))) (λ h. absurd (grind only (other, h)))
+        (λ h. absurd (grind only (other, h))) (λ h. absurd (grind only (other, h)))
+        (λ h. absurd (grind only (other, h))) (λ h. absurd (grind only (other, h)))
+        (λ h. absurd (grind only (other, h)))
+
+special : (a b : Parser) (r : Step) → Done cap a b r → (r ≡ Ok tt → Shape a b) → Special a →
+    (a.token.kind ≡ 19 → containers.Object a b r) → (a.token.kind ≡ 23 → containers.ListType a b r) →
+    (a.token.kind ≡ 21 → groups.Paren a b r) → (a.token.kind ≡ 110 → groups.This a b r) →
+    (Question a → groups.QuestionType a b r) → (a.token.kind ≡ 16 → containers.Substitution a b r) →
+    (a.token.kind ≡ 54 → containers.NonNull a b r) → Result a
+special a b r done shape hit =
+    assemble a b r done shape (absent a b r (grind only (hit))) (nonliteral a b r (grind only (hit)))
+        (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+
+total : (a : Parser) → Ready cap 0 a → Inputs (cost cap 9 a) → Bases (cost cap 9 a) → Result a
+total a cur inputs evaluate =
+    let cases : (¬ (BaseStart a.token.kind) ⊎ (Word a.token.kind ⊎ (a.token.kind ≡ 1)) ⊎
+        literals.Start a ⊎ literals.All a) ⊎ Special a = grind only (cur.1) in
+    elim cases [
+      | inl (inl hit) ↦
+          let r = Err (issue a.token 1110) in
+          simple a a r (fail cap 1110 a cur.0 (grind only (hit))) (λ ok. absurd (grind only (ok)))
+              (absent a a r (grind only (hit))) (nonliteral a a r (grind only (hit)))
+              (λ h. absurd (grind only (hit, h))) (λ _. (refl, refl)) (grind only (hit))
+      | inl (inr (inl hit)) ↦
+          let d = named.total a cur inputs hit in
+          simple a d.0 d.1 d.3 d.2.1 d.2.0 (nonliteral a d.0 d.1 (grind only (hit)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h))) (grind only (hit))
+      | inl (inr (inr (inl hit))) ↦
+          let d = literals.literal a cur.0 hit in
+          simple a d.0 d.1 d.3 d.2.1 (absent a d.0 d.1 (grind only (hit))) d.2.0
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h))) (grind only (hit))
+      | inl (inr (inr (inr hit))) ↦
+          let d = literals.star a cur.0 hit in
+          simple a d.0 d.1 d.3 d.2.1 (absent a d.0 d.1 (grind only (hit)))
+              (nonliteral a d.0 d.1 (grind only (hit))) d.2.0 (λ h. absurd (grind only (hit, h))) (grind only (hit))
+      | inr (inl hit) ↦
+          let d = containers.object a hit cur inputs in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ _. d.2) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inl hit)) ↦
+          let d = containers.tuple a hit cur inputs in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ _. d.2)
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inr (inl hit))) ↦
+          let d = groups.paren a hit cur inputs.1.0.1 in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ _. d.2) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inr (inr (inl hit)))) ↦
+          let d = groups.this a hit cur inputs.1.0.1 in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ _. d.2)
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inr (inr (inr (inl hit))))) ↦
+          let d = groups.question a hit cur inputs.1.0.1 in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ _. d.2) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inr (inr (inr (inr (inl hit)))))) ↦
+          let d = containers.template a hit cur inputs in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ _. d.2)
+              (λ h. absurd (grind only (hit, h)))
+      | inr (inr (inr (inr (inr (inr (inr hit)))))) ↦
+          let d = containers.bang a hit cur evaluate in
+          special a d.0 d.1 d.3 d.2.2 (grind only (hit))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ h. absurd (grind only (hit, h))) (λ h. absurd (grind only (hit, h)))
+              (λ _. d.2)
+    ]
+
+pub bases : (n : ℕ) → Inputs n → Bases n
+bases zero _ = λ _ _ lt. absurd (grind only (lt))
+bases (suc n) inputs =
+    let sub = bases n (narrow (suc n) n (grind) inputs) in
+    λ a cur lt. total a (cur.0, grind only (cur.1))
+        (narrow (suc n) (cost cap 9 a) (grind only (lt)) inputs)
+        (λ p r lower. sub p r (grind only (lt, lower)))

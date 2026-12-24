@@ -1,0 +1,138 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, None, Some, Option, length, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+mod JsxChildDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.JsxTokens use End, Closing, unclosed, TextAt
+from Rattle.seedbed_typescript.specs.JsxRules cap use
+    Child, ChildCalls, nested, interpolation, content, Forest, ForestCalls, start, more,
+    Children, ChildrenCalls, eof, close-tag, child-error, text-eof, text-error, no-progress
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.JsxAttributeDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.MovementDriver use reset
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.JsxExpressionDriver cap as expr
+use Rattle.seedbed_typescript.specs.JsxTextDriver as text
+
+abbrev Item : Parser → Parser → Step → Type 0
+Item a b r = (d : Child a b r) × ((g : Goal) → Need (ChildCalls d) g → Run g)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (pre : Forest a p) × ((g : Goal) → Need (ForestCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+abbrev pub Kids : ℕ → Bool → Parser → Parser → Step → Type 0
+Kids loc f a b r = (d : Children loc f a b r) × ((g : Goal) → Need (ChildrenCalls d) g → Run g) ×
+    (r ≡ Ok tt → Closing b)
+
+abbrev Next : ℕ → Bool → Parser → Parser → Type 0
+Next loc f a p = Answer cap (Kids loc f) a ⊎ ((b : Parser) × Open a b × p.end < b.end)
+
+push : (loc : ℕ) (f : Bool) (a p : Parser) → Open a p → Answer cap Item p → Next loc f a p
+push loc f a p pre next =
+    bind p Item next
+        (λ b err bad step.
+            let d = frame.compose a p b pre.2 step in
+            let cases : End b ⊎ ¬ (End b) = grind only (step.2) in
+            elim cases [
+              | inl end ↦ inl (b, Err (unclosed loc f),
+                  (child-error pre.0 bad.0 (λ _. refl, λ miss. absurd (miss (step.2, end))),
+                      λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ], λ ok. absurd (grind only (ok))),
+                  (d.0, d.1, grind only (end), λ ok. absurd (grind only (ok))))
+              | inr inside ↦ inl (b, Err err,
+                  (child-error pre.0 bad.0 (λ hit. absurd (inside hit.1), λ _. refl),
+                      λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ], λ ok. absurd (grind only (ok))), d)
+            ])
+        (λ b d step.
+            let full = frame.compose a p b pre.2 step in
+            let ready : Ready cap 6 b = frame.after p b pre.3 step (grind only (pre.3.1)) in
+            let progress : (p.end < b.end) ⊎ (b.end ≤ p.end) = grind only (pre.3.1) in
+            elim progress [
+              | inl lt ↦ inr (b, (more pre.0 d.0 lt,
+                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], full, ready), lt)
+              | inr stuck ↦ inl (b, Err (issue b.token 1128),
+                  (no-progress pre.0 d.0 stuck refl,
+                      λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], λ ok. absurd (grind only (ok))),
+                  frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))))
+            ])
+
+classify : (x : Option Diagnostic) → (x ≡ None) ⊎ ((e : Diagnostic) × x ≡ Some e)
+classify None = inl refl
+classify (Some e) = inr (e, refl)
+
+raw : (loc : ℕ) (f : Bool) (a p : Parser) → Open a p → TextAt p → Next loc f a p
+raw loc f a p pre txt =
+    let s = p.source.now in
+    let d = text.total s p.end (grind only (txt.0)) in
+    let cases : (d.0 ≡ length s) ⊎ (d.0 < length s) = grind only (d.4) in
+    elim cases [
+      | inl end ↦
+          let b = reset p (length s) in
+          let step = frame.reset cap p b.0 (length s) pre.3.0.1 b.1 (grind only (txt.0)) in
+          let full = frame.compose a p b.0 pre.2 step in
+          inl (b.0, Err (unclosed loc f),
+              (text-eof {problem = d.1} pre.0 txt (rw end at d.2) b.1 refl, pre.1, λ ok. absurd (grind only (ok))),
+              (full.0, full.1, grind only (end), λ ok. absurd (grind only (ok))))
+      | inr inside ↦
+          elim (classify d.1) [
+            | inr err ↦ inl (p, Err err.0,
+                (text-error {end = d.0} pre.0 txt (rw (← err.1) d.2) inside refl, pre.1, λ ok. absurd (grind only (ok))),
+                (pre.2.0, pre.2.1, d.5 err.0 err.1, λ ok. absurd (grind only (ok))))
+            | inl good ↦
+                let pos = text.position s p.end d.0 in
+                let m = record (mark p) { start = pos.0 } in
+                let x = reset p d.0 in
+                let step = frame.reset cap p x.0 d.0 pre.3.0.1 x.1 (d.3, d.4) in
+                push loc f a p pre (close m 12 x.0, Ok tt,
+                    (content {end = d.0} txt (rw (← good) d.2) inside pos.1 x.1 refl, λ _ h. absurd h), frame.wrap cap 12 p x.0 m step)
+          ]
+    ]
+
+tick : (loc : ℕ) (f : Bool) (a p : Parser) → Open a p → Inputs (cost cap 3 p) → Next loc f a p
+tick loc f a p pre inputs =
+    let s = p.source.now in
+    let c = get_or s p.end 0 in
+    let cases : (length s ≤ p.end) ⊎ TextAt p ⊎
+        (p.end < length s × c ≡ 123) ⊎ (p.end < length s × c ≡ 60) = grind only (pre.3.1) in
+    elim cases [
+      | inl end ↦ inl (p, Err (unclosed loc f), (eof pre.0 end refl, pre.1, λ ok. absurd (grind only (ok))),
+          (pre.2.0, pre.2.1, grind only (end), λ ok. absurd (grind only (ok))))
+      | inr (inl txt) ↦ raw loc f a p pre txt
+      | inr (inr (inl brace)) ↦
+          let d = expr.total false false p pre.3 (λ q r lt. inputs.0 q r (grind only (lt))) in
+          push loc f a p pre (d.0, d.1, (interpolation brace.0 brace.1 d.2.0, d.2.1), d.3)
+      | inr (inr (inr left)) ↦
+          let slash = get_or s (p.end + 1) 0 ≡ 47 in
+          let tag : slash ⊎ ¬ slash = grind only (left) in
+          elim tag [
+            | inl stop ↦ inl (p, Ok tt, (close-tag pre.0 (grind only (stop, left, with_elements)), pre.1,
+                λ _. grind only (stop, left, with_elements)), pre.2)
+            | inr inner ↦
+                let d = inputs.1 p (pre.3.0, grind only (pre.3.1)) (grind only (left)) in
+                push loc f a p pre (d.0, d.1,
+                    (nested left.0 left.1 inner (d.3.0, λ ok. (d.3.3 ok).0) d.4, λ _ h. rw h d.2), d.3)
+          ]
+    ]
+
+loop : (n loc : ℕ) (f : Bool) (a p : Parser) → Open a p → Inputs (cost cap 3 a) →
+    length a.source.now < p.end + n → Answer cap (Kids loc f) a
+loop zero _ _ _ _ pre _ bound =
+    absurd (grind only (bound, pre.2.0.0, pre.3.0.0.0, pre.3.0.0.1, pre.3.0.0.2))
+loop (suc n) loc f a p pre inputs bound =
+    let below = narrow (cost cap 3 a) (cost cap 3 p) (grind only ((pre.2.3 refl).0)) inputs in
+    elim (tick loc f a p pre below) [
+      | inl result ↦ result
+      | inr d ↦ loop n loc f a d.0 d.1 inputs (grind only (bound, d.2))
+    ]
+
+pub total : (loc : ℕ) (f : Bool) (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) →
+    Answer cap (Kids loc f) a
+total loc f a cur inputs =
+    loop (suc (length a.source.now)) loc f a a (start, λ _ h. absurd h, frame.unchanged cap a cur.0, cur)
+        inputs (grind only (cur.1))

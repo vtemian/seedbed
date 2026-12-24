@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Direct, join, single, direct-split
+from Rattle.seedbed_typescript.specs.HandlerFields use Block, braces, Binding, absent, variable, Clause, clause,
+    Handled, alone, catches, Shape, without-finally, cleanup
+from Rattle.seedbed_typescript.specs.BlockFields use Braces
+
+pub data Route (v : View) : View → Type 0 where
+    outer : {rows : View} → Direct v rows → Route v rows
+    inner : {rows kids : View} {i j : ℕ} → Direct (add nil 300 i j kids) rows → Direct v kids → Route v rows
+
+split : {v : View} (left right : View) → Route v (join left right) → Route v left ⊎ Route v right
+split left right (outer d) =
+    elim (direct-split left right d) [
+      | inl a ↦ inl (outer a)
+      | inr b ↦ inr (outer b)
+    ]
+split left right (inner d h) =
+    elim (direct-split left right d) [
+      | inl a ↦ inl (inner a h)
+      | inr b ↦ inr (inner b h)
+    ]
+
+body : {cap : ℕ} {s : List ℕ} {v rows : View} → Block cap s rows → Route v rows → Block cap s v
+body (braces d) (outer h) = rw (single h) (braces d)
+body (braces _) (inner h _) = absurd (grind only (single h))
+
+skip : {cap i j : ℕ} {kids v : View} → Binding cap v → ¬ (Direct (add nil 242 i j kids) v)
+skip absent d = elim d [ ]
+skip variable d = absurd (grind only (single d))
+
+catch-body : {cap i j : ℕ} {s : List ℕ} {kids rows : View} →
+    Clause cap s rows → Route (add nil 242 i j kids) rows → Block cap s (add nil 242 i j kids)
+catch-body (clause _ _) (outer h) = absurd (grind only (single h))
+catch-body {cap} {i} {j} {kids = kids} (clause {binding = name} {body = block} arg value) (inner h d) =
+    let path : Direct (add nil 242 i j kids) (join name block) = grind only (single h, d) in
+    elim (direct-split name block path) [
+      | inl bad ↦ absurd (skip {cap = cap} arg bad)
+      | inr good ↦ body {cap = cap} value (outer good)
+    ]
+
+lead : {cap token i j : ℕ} {s : List ℕ} {kids rows : View} →
+    Handled cap s token rows → Route (add nil 242 i j kids) rows → Block cap s (add nil 242 i j kids)
+lead {cap} (alone d) hit = body {cap = cap} d hit
+lead {cap} (catches {body = left} {arm = right} d h) hit =
+    elim (split left right hit) [
+      | inl first ↦ body {cap = cap} d first
+      | inr next ↦ catch-body {cap = cap} h next
+    ]
+
+select : {cap i j : ℕ} {s : List ℕ} {kids rows : View} →
+    Shape cap s rows → Route (add nil 242 i j kids) rows → Block cap s (add nil 242 i j kids)
+select {cap} (without-finally d _) hit = lead {cap = cap} d hit
+select {cap} (cleanup {pre} {body = last} d h) hit =
+    elim (split pre last hit) [
+      | inl first ↦ lead {cap = cap} d first
+      | inr next ↦ body {cap = cap} h next
+    ]
+
+pub contents : {cap : ℕ} {s : List ℕ} {kids : View} {a b : ℕ} →
+    Block cap s (add nil 242 a b kids) → Braces cap s a b kids
+contents (braces d) = d
+
+pub locate : {cap i j : ℕ} {s : List ℕ} {kids rows : View} →
+    Shape cap s rows → Route (add nil 242 i j kids) rows → Braces cap s i j kids
+locate {cap} d hit = contents {cap = cap} (select {cap = cap} d hit)

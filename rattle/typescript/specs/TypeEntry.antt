@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeEntry (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, enter as entered, Span, mark, last, Step, issue
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Prediction use FunctionAt, BindingDepthAt, Nth
+
+abbrev pub Primitive : ℕ → Type 0
+Primitive k =
+    (k ≡ 116) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 146) ⊎
+    (150 ≤ k × k ≤ 151) ⊎ (154 ≤ k × k ≤ 155) ⊎ (k ≡ 157) ⊎ (k ≡ 159) ⊎ (k ≡ 163)
+
+abbrev pub Reference : ℕ → Type 0
+Reference k = (k ≡ 184) ⊎ (k ≡ 187) ⊎ (k ≡ 206)
+
+abbrev pub Base : ℕ → Type 0
+Base k = Primitive k ⊎ Reference k ⊎ (k ≡ 183) ⊎ (k ≡ 188) ⊎ (k ≡ 190) ⊎
+    (197 ≤ k × k ≤ 198) ⊎ (201 ≤ k × k ≤ 202) ⊎ (k ≡ 204) ⊎
+    (313 ≤ k × k ≤ 316) ⊎ (k ≡ 318)
+
+abbrev pub Operand : ℕ → Type 0
+Operand k = Base k ⊎ (k ≡ 189) ⊎ (k ≡ 196) ⊎ (199 ≤ k × k ≤ 200)
+
+abbrev pub Syntax : ℕ → Type 0
+Syntax k = Operand k ⊎ (185 ≤ k × k ≤ 186) ⊎ (193 ≤ k × k ≤ 195)
+
+abbrev pub TupleItem : ℕ → Type 0
+TupleItem k = Syntax k ⊎ (k ≡ 191) ⊎ (k ≡ 192)
+
+abbrev pub Member : ℕ → Type 0
+Member k = (k ≡ 172) ⊎ (k ≡ 174) ⊎ (178 ≤ k × k ≤ 182)
+
+abbrev pub Lead : ℕ → ℕ → Type 0
+Lead k root =
+    ((k ≡ 42) ⊎ (k ≡ 67) → root ≡ 313) × ((k ≡ 58) ⊎ (k ≡ 61) → (root ≡ 314) ⊎ (root ≡ 315)) ×
+    (k ≡ 54 → root ≡ 316) × (k ≡ 100 → (root ≡ 318) ⊎ (root ≡ 184)) ×
+    (k ≡ 21 → root ≡ 197) × (k ≡ 23 → root ≡ 190) ×
+    (k ≡ 19 → (root ≡ 188) ⊎ (root ≡ 201)) ×
+    (k ≡ 110 → (root ≡ 198) ⊎ (root ≡ 183)) × (k ≡ 16 → root ≡ 204) ×
+    ((9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 41) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112) → root ≡ 202) ×
+    (k ≡ 116 → root ≡ 116) × (k ≡ 131 → (root ≡ 183) ⊎ (root ≡ 184)) ×
+    (k ≡ 141 → root ≡ 184) × (Primitive k → (root ≡ k) ⊎ (root ≡ 184)) ×
+    (k ≡ 102 → root ≡ 206) × (k ≡ 114 → (root ≡ 187) ⊎ (root ≡ 206))
+
+abbrev pub Parsed : Parser → Parser → Type 0
+Parsed a b =
+    Frame a b × a.depth ≡ b.depth × length a.nodes < length b.nodes ×
+    Span (mark a) b × Syntax (last b).kind
+
+abbrev pub Constructor : Parser → Bool → Type 0
+Constructor p answer =
+    let k = p.token.kind in
+    (k ≡ 128 → (n : ℕ) × Nth p 1 n × ((answer ≡ true) ↔ (n ≡ 105))) ×
+    (¬ (k ≡ 128) → ((answer ≡ true) ↔ (k ≡ 105)))
+
+abbrev pub Dispatch : Parser → Parser → Step → Type 0
+Dispatch a b r =
+    let p = record a { depth = a.depth + 1 } in
+    let k = (last b).kind in
+    (cap ≤ a.depth → b ≡ a × r ≡ Err (depth-limit a)) ×
+    (a.depth < cap →
+        (Constructor p true × (r ≡ Ok tt → k ≡ 186)) ⊎
+        (Constructor p false ×
+            ((FunctionAt cap p true × (r ≡ Ok tt → k ≡ 185)) ⊎
+             (FunctionAt cap p false × (r ≡ Ok tt → ¬ (k ≡ 185) × ¬ (k ≡ 186))) ⊎
+             ((e : Diagnostic) × BindingDepthAt cap p e × b ≡ p × r ≡ Err e))))
+
+abbrev pub BaseStart : ℕ → Type 0
+BaseStart k =
+    (k ≡ 1) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 41) ⊎ (k ≡ 42) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 67) ⊎ (80 ≤ k)
+
+abbrev pub Missing : ℕ → Type 0
+Missing k = (k ≡ 1) ⊎ (¬ (BaseStart k) × ¬ (k ≡ 30) × ¬ (k ≡ 51) × ¬ (k ≡ 52))
+
+abbrev pub Rejected : Parser → Parser → Step → Type 0
+Rejected a b r =
+    b ≡ a × r ≡ Err (cond (eqb a.token.kind 1) record { code = 1110; offset = a.end } (issue a.token 1110))
+
+abbrev pub MissingResult : Parser → Parser → Step → Type 0
+MissingResult a b r = a.depth < cap → Missing a.token.kind → Rejected (entered a) b r
+
+abbrev pub Body : Bool → Parser → Parser → Step → Type 0
+Body conditional a b r =
+    Dispatch a b r × Frame a b ×
+    (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195))) × MissingResult a b r
+
+abbrev pub type-start : Parser → Parser
+type-start a = record a { in_async = false; generator = false; decorator_await = false }
+
+abbrev pub type-return : Parser → Parser → Parser
+type-return a x = record x { in_async = a.in_async; generator = a.generator; decorator_await = a.decorator_await }
+
+pub data EntryMode (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    enter : {x b : Parser} {r : Step} →
+        Body conditional (type-start a) x r →
+        b ≡ type-return a x → EntryMode conditional a b r
+
+abbrev pub Entry : Parser → Parser → Step → Type 0
+Entry = EntryMode true

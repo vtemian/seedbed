@@ -1,0 +1,109 @@
+from RattleGenerated.Prelude use ℕ, length, Bool, None, Ok, Err, [], ◌∷◌, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or-append
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use parser-Parser as Parser,
+    parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, advance, emitted, mark, close, enter, Skip, Emit, Reset,
+    frame-bound, frame-compose
+from Rattle.seedbed_typescript.specs.Budget use Frame
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.JumpRules use child
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Fresh, Ready, later
+use Rattle.seedbed_typescript.specs.DepthRoom as room
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.Cursor use Moves, point
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+
+abbrev pub Done : ℕ → Parser → Parser → Step → Type 0
+Done cap a b r = Frame cap a b × Fresh b × Clear r ×
+    (r ≡ Ok tt → b.depth ≡ a.depth × Moves (point a) (point b))
+
+pub same : (cap : ℕ) (p : Parser) → Frame cap p p
+same _ _ = (refl, refl, grind, (λ _. refl, grind, grind), λ _ _ _. refl, refl, refl, refl)
+
+pub bump : (cap : ℕ) (p : Parser) (t : Token) (line : Bool) → Frame cap p (advance p t line)
+bump _ p _ _ =
+    (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl, refl, refl, refl)
+
+emission : (cap k : ℕ) (p : Parser) (t : Token) (line : Bool) → Frame cap p (emitted k p t line)
+emission _ _ p _ _ =
+    (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl, refl, refl, refl)
+
+pub append : (cap : ℕ) (m : Mark) (k : ℕ) (p : Parser) →
+    Frame cap p (close m k p) × Root m k (close m k p) × length p.nodes < length (close m k p).nodes
+append cap m k p =
+    ((refl, refl, grind with_elements, (λ _. refl, grind, grind),
+        λ i d lt. get_or-append p.nodes
+            [ record { kind = k; first = m.first; start = m.start; end = p.end } ] d i lt, refl, refl, refl),
+        grind with_elements, grind with_elements)
+
+pub compose : {cap : ℕ} (a p b : Parser) {r : Step} →
+    Done cap a p (Ok tt) → Done cap p b r → Done cap a b r
+compose a p b pre d =
+    (frame-compose {a = a} {b = p} {c = b} pre.0 d.0, d.1, d.2,
+        λ ok. (grind only ((pre.3 refl).0, (d.3 ok).0), cursor.compose (pre.3 refl).1 (d.3 ok).1))
+
+pub after : {cap x y : ℕ} (a b : Parser) →
+    Ready cap x a → Done cap a b (Ok tt) → y ≤ x → Ready cap y b
+after a b cur d le = later a b cur (d.3 refl).1 (d.3 refl).0 d.1 le
+
+pub unchanged : (cap : ℕ) (a : Parser) → State a → Done cap a a (Ok tt)
+unchanged cap a cur = (same cap a, cur.1, tt, λ _. (refl, cursor.identity))
+
+pub skip : (cap : ℕ) (a b : Parser) → State a → Skip a b → Done cap a b (Ok tt)
+skip cap a b cur d =
+    (rw d.1 (bump cap a b.token b.line), (room.skip a b cur d).1, tt,
+        λ _. (grind only (d.1), cursor.skip a b d))
+
+pub emit : (cap k : ℕ) (a b : Parser) → State a → Emit k a b →
+    Done cap a b (Ok tt) × Root (mark a) k b × length a.nodes < length b.nodes
+emit cap k a b cur d =
+    let p = emitted k a b.token b.line in
+    let row = append cap (mark a) k p in
+    let frame = frame-compose {cap = cap} {a = a} {b = p} {c = close (mark a) k p}
+        (emission cap k a b.token b.line) row.0 in
+    ((rw d.1 frame, (room.emit a b cur d).1, tt, λ _. (grind only (d.1), cursor.emit {a = a} {b = b} d)),
+        rw d.1 row.1, rw d.1 row.2)
+
+pub wrap : (cap k : ℕ) (a b : Parser) (m : Mark) →
+    Done cap a b (Ok tt) → Done cap a (close m k b) (Ok tt)
+wrap cap k a b m d =
+    (frame-compose {a = a} {b = b} {c = close m k b} d.0 (append cap m k b).0,
+        d.1, tt, d.3)
+
+abbrev pub leave : Parser → Parser → Step → Parser
+leave a b (Ok _) = record b { depth = a.depth }
+leave _ b (Err _) = b
+
+pub nested : (cap : ℕ) (a b : Parser) (r : Step) →
+    a.depth < cap → Done cap (enter a) b r →
+    Done cap a (leave a b r) r × child cap (leave a b r) r ≡ b ×
+        (¬ (r ≡ Ok tt) → a.depth < (leave a b r).depth)
+nested cap a b (Ok _) _ d =
+    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind, grind), d.0.4, d.0.5, d.0.6, d.0.7), d.1, tt,
+        λ _. (refl, (d.3 refl).1)), grind only ((d.3 refl).0), λ bad. absurd (bad refl))
+nested cap a b (Err _) lt d =
+    let bound = frame-bound {cap = cap} {a = enter a} {b = b} d.0 (grind only (lt)) in
+    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind only (d.0.3.1), λ _. bound), d.0.4, d.0.5, d.0.6, d.0.7), d.1, d.2,
+        λ bad. absurd (grind only (bad))), refl, grind only (d.0.3.1))
+
+pub state : {cap : ℕ} (a b : Parser) → State a → Done cap a b (Ok tt) → State b
+state a b cur d = (((d.3 refl).1 cur.0).0, d.1)
+
+pub revised : (cap k : ℕ) (a b : Parser) (t : Token) →
+    Fresh (record a { token = t }) → Emit k (record a { token = t }) b →
+    a.end ≤ t.end × t.end ≤ length a.source.now → Done cap a b (Ok tt)
+revised cap k a b t fresh d range =
+    let p = record a { token = t } in
+    let q = emitted k p b.token b.line in
+    let row = append cap (mark p) k q in
+    let frame = frame-compose {cap = cap} {a = p} {b = q} {c = close (mark p) k q}
+        (emission cap k p b.token b.line) row.0 in
+    (rw d.1 frame, room.emitted p b fresh d,
+        tt, λ _. (grind only (d.1), rw d.1 (cursor.revised a b t d.0 (λ _. range))))
+
+pub reset : (cap : ℕ) (a b : Parser) (i : ℕ) → Fresh a → Reset a i b →
+    a.end ≤ i × i ≤ length a.source.now → Done cap a b (Ok tt)
+reset cap a b i fresh d range =
+    (rw d.1 (same cap a), ((doc.bounds d.0.1).4, rw d.1 fresh.1), tt,
+        λ _. (grind only (d.1), cursor.reset a b i d (λ _. range)))

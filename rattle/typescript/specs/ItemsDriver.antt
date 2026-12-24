@@ -1,0 +1,154 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, cond, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Prim.Native.Nat use zero, suc
+mod ItemsDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, issue
+from Rattle.seedbed_typescript.specs.AtomStart use ObjectStart, ExpressionAt, Import, ItemStart,
+    Allowed, Inside, Code, Opens
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.ItemRules cap use Element, bad-start, object, hole, spread, value, Prefix,
+    open-list, next-item, Items, ended, final-item, failed-item, stalled-item, ElementCalls, PrefixCalls, ListCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.ObjectDriver cap use finish
+use Rattle.seedbed_typescript.specs.ObjectDriver cap as objects
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Item : ℕ → Parser → Parser → Step → Type 0
+Item k p b r = (d : Element k p b r) × ((g : Goal) → Need (ElementCalls d) g → Run g)
+
+abbrev Open : ℕ → Parser → Parser → Type 0
+Open k a p = (pre : Prefix k a p) × ((g : Goal) → Need (PrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+abbrev pub Listed : ℕ → Parser → Parser → Step → Type 0
+Listed k a b r = (d : Items k a b r) × ((g : Goal) → Need (ListCalls d) g → Run g)
+
+ordinary : (k : ℕ) (p : Parser) (level : ℕ) → (b : Bool) ×
+    ((b ≡ true) ↔ (ExpressionAt p level ⊎ (p.token.kind ≡ 26) ⊎
+        (k ≡ 24 × ((p.token.kind ≡ 25) ⊎ (p.token.kind ≡ 28)))))
+ordinary k p level =
+    let t = p.token.kind in
+    flag (ExpressionAt p level ⊎ (t ≡ 26) ⊎ (k ≡ 24 × ((t ≡ 25) ⊎ (t ≡ 28)))) (grind)
+
+pub start : (k : ℕ) (p : Parser) → (b : Bool) × ItemStart k p b
+start k p =
+    let cases : (k ≡ 20) ⊎ (¬ (k ≡ 20) × p.token.kind ≡ 102) ⊎ (¬ (k ≡ 20) × ¬ (p.token.kind ≡ 102)) = grind in
+    elim cases [
+      | inl obj ↦
+          let d = flag (ObjectStart p.token.kind) (grind only (obj)) in
+          (d.0, (λ _. d.1, λ bad. absurd (bad obj), λ bad. absurd (bad obj)))
+      | inr (inl imp) ↦
+          let t = nth p 1 in
+          let d = flag (Import t.0 ⊎ (t.0 ≡ 25)) (grind only (imp)) in
+          (d.0, (λ bad. absurd (imp.0 bad), λ _ _. (t.0, t.1, d.1), λ _ bad. absurd (bad imp.1)))
+      | inr (inr other) ↦
+          let d = ordinary k p (precedence p.token.kind) in
+          (d.0, (λ bad. absurd (other.0 bad), λ _ bad. absurd (other.1 bad), λ _ _. d.1))
+    ]
+
+array : (k : ℕ) (p : Parser) → Allowed k p → ¬ (k ≡ 20) → p.token.kind ≡ 28 → k ≡ 24
+array k p allowed other comma =
+    let admitted = (allowed.1.2 other (grind only (comma))).0 refl in
+    grind only (admitted, comma)
+
+element : (k : ℕ) (p : Parser) → Allowed k p → Ready cap 6 p → Inputs (cost cap 7 p) → Answer cap (Item k) p
+element k p allowed cur inputs =
+    let cases : (k ≡ 20) ⊎ (¬ (k ≡ 20) × p.token.kind ≡ 28) ⊎ (¬ (k ≡ 20) × p.token.kind ≡ 26) ⊎
+        (¬ (k ≡ 20) × ¬ (p.token.kind ≡ 28) × ¬ (p.token.kind ≡ 26)) = grind only (cur.1) in
+    elim cases [
+      | inl obj ↦
+          let d = objects.total p cur (narrow (cost cap 7 p) (cost cap 6 p) (grind only (obj)) inputs) in
+          (d.0, d.1, (object allowed obj (d.3.0, λ ok. (d.3.3 ok).0), λ _ h. rw h d.2), d.3)
+      | inr (inl comma) ↦
+          let m = record (mark p) { start = p.end } in
+          (close m 233 p, Ok tt, (hole allowed (array k p allowed comma.0 comma.1) comma.1 refl,
+              λ _ h. absurd h), frame.wrap cap 233 p p m (frame.unchanged cap p cur.0))
+      | inr (inr (inl dots)) ↦
+          let q = advance p (cur.0, grind only (cur.1)) (grind only (dots)) in
+          let d = inputs.1.0.0 q.0 q.3 (grind only ((q.2.3 refl).0)) in
+          let b = finish p 231 d.0 d.1 (frame.compose p q.0 d.0 q.2 d.3) in
+          (b.0, d.1, (spread allowed dots.0 dots.1 q.1
+              (d.3.0, λ ok. (d.4 ok, (d.3.3 ok).0)) b.1, λ _ h. rw h d.2), b.2)
+      | inr (inr (inr other)) ↦
+          let d = inputs.1.0.0 p cur (grind only (other)) in
+          (d.0, d.1, (value allowed other.0 other.1 other.2
+              (d.3.0, λ ok. (d.4 ok, (d.3.3 ok).0)), λ _ h. rw h d.2), d.3)
+    ]
+
+item : (k : ℕ) (p : Parser) → Inside k p → Ready cap 6 p → Inputs (cost cap 7 p) → Answer cap (Item k) p
+item k p inside cur inputs =
+    let d = start k p in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦ element k p (inside, rw hit at d.1) cur inputs
+      | inr miss ↦
+          (p, Err (issue p.token (Code k)),
+              (bad-start inside (rw miss at d.1) (refl, refl), λ _ h. absurd h),
+              fail cap (Code k) p cur.0 (grind only (miss)))
+    ]
+
+items : (n k : ℕ) (a p : Parser) → Open k a p → Inputs (cost cap 7 a) →
+    length p.source.now < p.token.start + n → Answer cap (Listed k) a
+items zero _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) k a p pre inputs bound =
+    let cases : Inside k p ⊎ ¬ (Inside k p) = grind only (bound) in
+    elim cases [
+      | inr stop ↦
+          let d = expect cap k (record p { no_in = a.no_in }) pre.3.0 in
+          (d.0, d.1, (ended pre.0 stop d.2, pre.1), frame.compose a p d.0 pre.2 d.3)
+      | inl inside ↦
+          let lower = narrow (cost cap 7 a) (cost cap 7 p) (grind only ((pre.2.3 refl).0)) inputs in
+          bind p (Item k) (item k p inside pre.3 lower)
+              (λ b e bad tail. (b, Err e, (failed-item pre.0 bad.0,
+                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ]), frame.compose a p b pre.2 tail))
+              (λ x d step.
+                  let prefix = frame.compose a p x pre.2 step in
+                  let ready : Ready cap 6 x = frame.after p x pre.3 step (grind only (bound)) in
+                  let comma : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (bound) in
+                  elim comma [
+                    | inr last ↦
+                        let c = expect cap k (record x { no_in = a.no_in }) ready.0 in
+                        (c.0, c.1, (final-item pre.0 d.0 last c.2,
+                            λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ]),
+                            frame.compose a x c.0 prefix c.3)
+                    | inl more ↦
+                        let q = advance x (ready.0, grind only (ready.1)) (grind only (more)) in
+                        let b = q.0 in
+                        let full = frame.compose a x b prefix q.2 in
+                        let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) =
+                            grind only (more) in
+                        elim progress [
+                          | inr stuck ↦
+                              (b, Err (issue b.token 1128), (stalled-item pre.0 d.0 (more, q.1) stuck refl,
+                                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ]),
+                                  frame.compose a b b full (fail cap 1128 b q.3.0 (grind only (stuck))))
+                          | inl lt ↦
+                              items n k a b (next-item pre.0 d.0 (more, q.1) lt,
+                                  λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], full, q.3)
+                                  inputs (grind only (bound, lt, step.0.0, q.2.0.0))
+                        ]
+                  ])
+    ]
+
+pub total : (k : ℕ) (a : Parser) → Ready cap 0 a → Opens k a → Inputs (cost cap 7 a) → Answer cap (Listed k) a
+total k a cur opens inputs =
+    let source = cond (eqb k 22) (record a { no_in = false }) a in
+    let cases : (source ≡ record a { no_in = false }) ⊎ (source ≡ a) = grind only (cur.1) in
+    let first : (p : Parser) × Skip source p × Done cap a p (Ok tt) × Ready cap 6 p =
+        elim cases [
+          | inl eq ↦
+              let x = advance (record a { no_in = false }) cur (grind only (opens)) in
+              (x.0, rw eq x.1, x.2, x.3)
+          | inr eq ↦
+              let x = advance a cur (grind only (opens)) in
+              (x.0, rw eq x.1, x.2, x.3)
+        ] in
+    items (suc (length first.0.source.now)) k a first.0
+        (open-list opens first.1, λ _ h. absurd h, first.2, first.3) inputs (grind only (cur.1))

@@ -1,0 +1,253 @@
+from RattleGenerated.Prelude use ℕ, Bool, length, true, false, Ok, Err, None, Some, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ArrowProbeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead
+use Rattle.seedbed_typescript.specs.Goals as goals
+from Rattle.seedbed_typescript.specs.ParameterGrowth true use prefix as before-params
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, consumes
+use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace, Required, Tentative, deferred, provisional
+from Rattle.seedbed_typescript.specs.ArrowRules cap use Angle, Ambiguous
+from Rattle.seedbed_typescript.specs.ArrowLook use exclude
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.ArrowReturn use decide as doc
+from Rattle.seedbed_typescript.specs.HeaderRules cap use local-params, local-result
+from Rattle.seedbed_typescript.specs.ArrowRules cap use
+    Signature, generic-error, parameter-error, returned, Prefix, Compound, Definite, Excluded, Attempt, AttemptCalls,
+    ResultOfProbe, head, absent, newline, excluded, rejected, rollback, missing, commit
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, arrow-probe, arrow-signature
+from Rattle.seedbed_typescript.specs.ArrowPrediction cap use candidate, prefix, definite
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use annotate
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.MethodDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.ParameterDriver cap as param
+use Rattle.seedbed_typescript.specs.ParameterListDriver cap as params
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+
+abbrev pub Signed : Bool → Parser → Parser → Step → Type 0
+Signed async a b r = Run (arrow-signature async a b r)
+
+parameters-move : (a b : Parser) → Run (goals.parameters false true a b (Ok tt)) →
+    Valid (point a) → a.end < b.end
+parameters-move a b (node (lists.stop {p} pre _ token) next) cur =
+    let moved = (before-params pre (λ g n. run (next g n))).1 cur in
+    grind only (moved.2, consumes p b token.1 moved.0 (grind only (token.0)))
+parameters-move a b (node (lists.final {p} {x} pre _ _ token) next) cur =
+    let left = (before-params pre (λ g n. run (next g (inl n)))).1 cur in
+    let moved = (run (next (goals.parameter true p x (Ok tt)) (inr refl))).1 left.0 in
+    grind only (left.2, moved.2, consumes x b token.1 moved.0 (grind only (token.0)))
+
+signed-move : (async : Bool) (a b : Parser) → Signed async a b (Ok tt) → Valid (point a) → a.end < b.end
+signed-move async a b (node (returned {p} {q} _ _ _) next) cur =
+    let moved = (run (next (goals.type-parameters true a p (Ok tt)) (inl refl))).1 cur in
+    let args = next (goals.parameters false true (local-params async a p) q (Ok tt)) (inr (inl refl)) in
+    let lt = parameters-move (local-params async a p) q args moved.0 in
+    let ret = next (goals.annotation true true (local-result a q) b (Ok tt)) (inr (inr refl)) in
+    let stop = (run ret).1 ((run args).1 moved.0).0 in
+    grind only (moved.2, lt, stop.2)
+
+pub signature : (async : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 5 a) → token.Answer cap (Signed async) a
+signature async a cur inputs =
+    let below = narrow (cost cap 5 a) (cost cap 4 a) (grind only (cur.1)) inputs in
+    let generics = generic.total true a (cur.0, grind only (cur.1)) (below.0.1, below.1) in
+    bind a (generic.ListRule true) generics
+        (λ b e bad done.
+            (b, Err e, node (generic-error (generic.summary bad done)) (λ _ h. rw h bad.0), done))
+        (λ p type-list pre.
+            let g = generic.summary type-list pre in
+            let ready : Ready cap 1 p = frame.after a p cur pre (grind only (cur.1)) in
+            let parameters = params.total false true (local-params async a p) ready
+                (param.narrow (cost cap 5 a) (cost cap 4 p) (grind only ((pre.3 refl).0)) inputs.0) in
+            bind (local-params async a p) (params.ListRule false true) parameters
+                (λ b e bad done.
+                    (b, Err e, node (parameter-error g (project bad))
+                        (λ _ h. elim h [ | inl l ↦ rw l type-list.0 | inr r ↦ rw r bad ]),
+                        frame.compose a p b pre done))
+                (λ q list mid.
+                    let start = frame.compose a p q pre mid in
+                    let now : Ready cap 0 q = frame.after a q cur start (grind only (cur.1)) in
+                    let d = annotate (local-result a q) now (λ mode x r lt.
+                        inputs.0.1 mode x r (grind only (lt, (start.3 refl).0))) in
+                    (d.0, d.1, node (returned g (project list) (project d.2.0)) (λ _ h. elim h [
+                      | inl l ↦ rw l type-list.0
+                      | inr (inl l) ↦ rw l list
+                      | inr (inr r) ↦ rw r d.2.0
+                    ]), frame.compose a q d.0 start d.3)))
+
+abbrev pub Answer : Parser → Type 0
+Answer a = (b : Parser) × (r : ResultOfProbe) × Run (arrow-probe a b r) × Done cap a b (erase r) ×
+    (r ≡ Ok None → b ≡ a) × ((h : ArrowHead) → r ≡ Ok (Some h) → a.end < b.end)
+
+decline : (a : Parser) → State a → Run (arrow-probe a a (Ok None)) → Answer a
+decline a cur d = (a, Ok None, d, frame.unchanged cap a cur, λ _. refl, λ _ bad. absurd (grind only (bad)))
+
+error : (a b : Parser) (e : Diagnostic) → Run (arrow-probe a b (Err e)) → Done cap a b (Err e) → Answer a
+error a b e run done =
+    (b, Err e, run, done, λ bad. absurd (grind only (bad)), λ _ bad. absurd (grind only (bad)))
+
+finish : (a x : Parser) (async sure : Bool) → State a → Done cap a x (Ok tt) →
+    (d : Attempt a x async sure true) → ((g : Goal) → Need (AttemptCalls d) g → Run g) → a.end < x.end → Answer a
+finish a x async sure cur pre d calls strict =
+    let now = frame.state a x cur pre in
+    let cases : (x.token.kind ≡ 39) ⊎ ¬ (x.token.kind ≡ 39) = grind only (now.0.2) in
+    elim cases [
+      | inl arrow ↦
+          let b = emit 39 x in
+          let done = (frame.emit cap 39 x b.0 now b.1).0 in
+          let width = now.0.4 (grind only (arrow)) in
+          let lt : a.end < b.0.end = grind only (width, strict, now.0.0, b.1.1) in
+          (b.0, Ok (Some (head a x async sure)), node (commit d arrow b.1) calls, frame.compose a x b.0 pre done,
+              λ bad. absurd (grind only (bad)), λ _ _. lt)
+      | inr miss ↦
+          let choice : Required a x sure ⊎ Tentative a x sure ⊎ (sure ≡ false × ¬ (Brace a x)) =
+              grind only (miss, doc x.nodes (length a.nodes)) in
+          elim choice [
+            | inl required ↦ error a x (issue x.token 1005) (node (missing d miss required refl) calls)
+                (frame.compose a x x pre (token.fail cap 1005 x now (grind only (miss))))
+            | inr (inl maybe) ↦
+                (x, Ok (Some (deferred x async)), node (provisional d maybe) calls, pre,
+                    λ bad. absurd (grind only (bad)), λ _ _. strict)
+            | inr (inr uncertain) ↦ decline a cur (node (rollback d uncertain.0 (λ _. (miss, uncertain.1))) calls)
+          ]
+    ]
+
+abbrev Trial : Parser → Parser → Bool → Bool → Type 0
+Trial a p async sure = Prefix a p async × (async ≡ true → p.line ≡ false) ×
+    (Definite p sure × (Excluded p → sure ≡ true)) × Done cap a p (Ok tt) × Ready cap 1 p
+
+following : (async : Bool) (p : Parser) → (n : ℕ) × Following async p n
+following true p =
+    let n = same-line p in (n.0, (λ _. n.1, grind))
+following false p =
+    let n = nth p 1 in (n.0, (grind, λ _. n.1))
+
+single : (a p : Parser) (async sure : Bool) → State a → Trial a p async sure →
+    ¬ (Compound p.token.kind) → Answer a
+single a p async sure cur pre plain =
+    let n = following async p in
+    let cases : (ContextName p p.token.kind × n.0 ≡ 39) ⊎ (ContextName p p.token.kind → ¬ (n.0 ≡ 39)) =
+        grind only (plain) in
+    elim cases [
+      | inl hit ↦
+          let q = emit 80 p in
+          let x = close (mark p) 170 q.0 in
+          let d : Attempt a x async sure true =
+              (p, pre.0, pre.1, pre.2, λ bad. absurd (plain bad), λ _.
+                  (λ miss. absurd (miss hit.0), λ _. (n.0, n.1, grind only (hit)),
+                      λ _. (q.0, q.1, refl), grind only (hit))) in
+          let mid = frame.wrap cap 170 p q.0 (mark p) (frame.emit cap 80 p q.0 pre.4.0 q.1).0 in
+          finish a x async sure cur (frame.compose a p x pre.3 mid) d (λ _ h. absurd (plain h.0))
+              (grind only (((pre.3.3 refl).1 cur.0).2, pre.4.0.0.0, pre.4.0.0.4 (grind only (hit.0.0)), q.1.1))
+      | inr miss ↦
+          let negative = pre.2.0.1 (grind only (plain)) (grind only (plain)) in
+          let d : Attempt a p async sure false =
+              (p, pre.0, pre.1, pre.2, λ bad. absurd (plain bad), λ _.
+                  (λ _. refl, λ name. (n.0, n.1, grind only (miss name)), λ bad. absurd (grind only (bad)), λ _. refl)) in
+          decline a cur (node (rollback d negative (λ bad. absurd (grind only (bad)))) (λ _ h. absurd (plain h.0)))
+    ]
+
+compound : (a p : Parser) (async sure : Bool) → State a → Trial a p async sure →
+    Compound p.token.kind → token.Answer cap (Signed async) p → Answer a
+compound a p async sure cur pre form (b, Err e, bad, done) =
+    let cases : (sure ≡ true) ⊎ (sure ≡ false) = grind only (form) in
+    elim cases [
+      | inl definite ↦
+          error a b e (node (rejected pre.0 pre.1 (rw definite at pre.2.0) (project bad))
+              (λ _ h. rw h bad)) (frame.compose a p b pre.3 done)
+      | inr tentative ↦
+          let d : Attempt a b async sure false =
+              (p, pre.0, pre.1, pre.2, λ _.
+                  (Err e, project bad, grind only (form),
+                      λ other eq. (tentative, grind only (eq, done.2))), λ miss. absurd (miss form)) in
+          decline a cur (node (rollback d tentative (λ wrong. absurd (grind only (wrong))))
+              (λ _ h. rw h.1 bad))
+    ]
+compound a p async sure cur pre form (x, Ok _, child, done) =
+    let d : Attempt a x async sure true =
+        (p, pre.0, pre.1, pre.2, λ _. (Ok tt, project child, grind only (form),
+            λ _ bad. absurd (grind only (bad))), λ miss. absurd (miss form)) in
+    finish a x async sure cur (frame.compose a p x pre.3 done) d (λ _ h. rw h.1 child)
+        (grind only (((pre.3.3 refl).1 cur.0).2, signed-move async p x child pre.4.0.0))
+
+ambiguous : (p : Parser) (h t : ℕ) → (¬ (Ambiguous p h t)) ⊎ ¬ (¬ (Ambiguous p h t))
+ambiguous p h t =
+    let id = (h ≡ 110) ⊎ ContextName p h in
+    let name : id ⊎ ¬ id = grind in
+    let cases : Ambiguous p h t ⊎ ¬ (Ambiguous p h t) = elim name [
+      | inl ok ↦ grind only (ok)
+      | inr miss ↦ grind only (miss)
+    ] in
+    elim cases [
+      | inl hit ↦ inr (λ bad. bad hit)
+      | inr miss ↦ inl miss
+    ]
+
+choose : (p : Parser) (sure : Bool) → (sure ≡ false × Excluded p) ⊎ (Excluded p → sure ≡ true)
+choose p sure =
+    let cases : (sure ≡ true) ⊎ (sure ≡ false × Angle p) ⊎
+        (sure ≡ false × p.token.kind ≡ 21) ⊎ (¬ (Angle p) × ¬ (p.token.kind ≡ 21)) = grind in
+    elim cases [
+      | inl certain ↦ inr (λ _. certain)
+      | inr (inl tag) ↦ inl (tag.0, inl tag.1)
+      | inr (inr (inl paren)) ↦
+          let first = nth p 1 in
+          let second = nth p 2 in
+          let d = flag (¬ (Ambiguous p first.0 second.0)) (ambiguous p first.0 second.0) in
+          let eq = exclude p first.0 second.0 {b = d.0} paren.1 first.1 second.1 d.1 in
+          let split : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (paren) in
+          elim split [
+            | inl blocked ↦ inl (paren.0, eq.0 blocked)
+            | inr ok ↦ inr (λ n. absurd (grind only (ok, eq.1 n)))
+          ]
+      | inr (inr (inr plain)) ↦ inr (λ n. elim n [
+          | inl tag ↦ absurd (plain.0 tag)
+          | inr left ↦ absurd (plain.1 left.0)
+        ])
+    ]
+
+attempt : (a p : Parser) (async : Bool) → Ready cap 1 a → Prefix a p async →
+    (async ≡ true → p.line ≡ false) → Done cap a p (Ok tt) → Inputs (cost cap 6 a) → Answer a
+attempt a p async cur start line pre inputs =
+    let ready : Ready cap 1 p = frame.after a p cur pre (grind only (cur.1)) in
+    let d = definite p in
+    let cases = choose p d.0 in
+    elim cases [
+      | inl stop ↦ decline a cur.0 (node (excluded start line (rw stop.0 at d.1) stop.1) (λ _ h. absurd h))
+      | inr other ↦
+          let trial : Trial a p async d.0 = (start, line, (d.1, other), pre, ready) in
+          let choice : Compound p.token.kind ⊎ ¬ (Compound p.token.kind) = grind only (cur.1) in
+          elim choice [
+            | inr plain ↦ single a p async d.0 cur.0 trial plain
+            | inl form ↦
+                let below = narrow (cost cap 6 a) (cost cap 5 p) (grind only ((pre.3 refl).0)) inputs in
+                compound a p async d.0 cur.0 trial form (signature async p ready below)
+          ]
+    ]
+
+pub total : (a : Parser) → Ready cap 1 a → Inputs (cost cap 6 a) → Answer a
+total a cur inputs =
+    let d = candidate a in
+    let cases : (d.0 ≡ false) ⊎ (d.0 ≡ true) = grind only (cur.1) in
+    elim cases [
+      | inl miss ↦ decline a cur.0 (node (absent (rw miss at d.1)) (λ _ h. absurd h))
+      | inr hit ↦
+          let pre = prefix a cur.0 (rw hit at d.1) in
+          let lines : (pre.1 ≡ true × pre.0.line ≡ true) ⊎ (pre.1 ≡ true → pre.0.line ≡ false) =
+              grind only (hit) in
+          elim lines [
+            | inl split ↦ decline a cur.0 (node (newline (rw split.0 at pre.2) split.1) (λ _ h. absurd h))
+            | inr same ↦ attempt a pre.0 pre.1 cur pre.2 same pre.3 inputs
+          ]
+    ]

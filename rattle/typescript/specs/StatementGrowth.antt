@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, inl, inr, refl
+mod StatementGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, Step
+from Rattle.seedbed_typescript.specs.Goals use seq, expression, required, statement, prefix, block, condition
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose
+from Rattle.seedbed_typescript.specs.StatementRules use labeled, standalone-declare, bare, restricted-body, body,
+    opening, append, closing
+from Rattle.seedbed_typescript.specs.ExpressionRules use Group, grouped
+from Rattle.seedbed_typescript.specs.ItemRules use GroupCalls
+from Rattle.seedbed_typescript.specs.ConditionRules use tested
+
+pub group : {cap k : ℕ} {a b : Parser} → (d : Group cap k a b (Ok tt)) →
+    All (GroupCalls cap d) → Grows a b
+group {a = a} {b} (grouped {x} _ right) next =
+    compose (next (seq true (record a { no_in = false }) x (Ok tt)) refl)
+        (skip (record x { no_in = a.no_in }) b right.1)
+
+pub test : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (condition a b r)
+test {r = Err _} _ _ = tt
+test {a = a} {r = Ok _} (tested {q} left d) next = compose (skip a q left.1) (group d next)
+
+pub evaluate : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (expression a b r)
+evaluate {r = Err _} _ _ = tt
+evaluate {a = a} {r = Ok _} (labeled {p = p} {q} {x} d _ colon _ end) next =
+    let label : Grows a p = rw d.3 (next (seq true (record a { no_in = false }) d.0 (Ok tt)) (inl refl)) in
+    let tail = next (required q x (Ok tt)) (inr refl) in
+    root {a = a} {b = x} {k = 257} (compose (compose label (skip p q colon)) tail) end
+evaluate {a = a} {r = Ok _} (standalone-declare {p = p} d _ _ end) next =
+    let value : Grows a p = rw d.3 (next (seq true (record a { no_in = false }) d.0 (Ok tt)) refl) in
+    root {a = a} {b = p} {k = 245} value end
+evaluate {a = a} {r = Ok _} (bare {p = p} {x} d _ _ token end) next =
+    let value : Grows a p = rw d.3 (next (seq true (record a { no_in = false }) d.0 (Ok tt)) refl) in
+    root {a = a} {b = x} {k = 245} (compose value (semi p x token)) end
+
+pub nested : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (required a b r)
+nested {r = Err _} _ _ = tt
+nested {a = a} {b} {r = Ok _} (restricted-body _ _ _ _) next = next (expression (enter a) (enter b) (Ok tt)) refl
+nested {a = a} {b} {r = Ok _} (body _ _) next = next (statement false a b (Ok tt)) refl
+
+pub statements : {cap : ℕ} {a b : Parser} → GoalStep cap (prefix a b)
+statements {a = a} {b} (opening token) _ = skip a b token.1
+statements {a = a} {b} (append {b = p} _ _ _ _) next =
+    compose (next (prefix a p) (inl refl)) (next (statement false p b (Ok tt)) (inr refl))
+
+pub braces : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (block a b r)
+braces {r = Err _} _ _ = tt
+braces {a = a} {r = Ok _} (closing {b = p} {c} _ _ token end) next =
+    root {a = a} {b = c} {k = 242} (compose (next (prefix a p) refl) (skip p c token.1)) end

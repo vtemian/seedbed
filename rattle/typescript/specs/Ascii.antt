@@ -1,0 +1,36 @@
+from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric, is_ascii_digit
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, length, true, ℕ, ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+
+abbrev pub start_char : ℕ → Bool
+start_char b = is_ascii_alphabetic b || eqb b 95 || eqb b 36
+
+abbrev pub part : ℕ → Bool
+part b = is_ascii_alphanumeric b || eqb b 95 || eqb b 36
+
+abbrev pub digit : ℕ → Bool
+digit b = is_ascii_digit b
+
+abbrev pub space : ℕ → Bool
+space b = eqb b 9 || eqb b 11 || eqb b 12 || eqb b 32
+
+abbrev pub newline : List ℕ → ℕ → ℕ
+newline s i = cond (eqb (get_or s i 0) 13 && eqb (get_or s (i + 1) 0) 10) 2
+    (cond (eqb (get_or s i 0) 13 || eqb (get_or s i 0) 10) 1 0)
+
+abbrev pub Prefix : (ℕ → Bool) → List ℕ → ℕ → ℕ → Type 0
+Prefix test s start stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → test (get_or s j 0) ≡ true)
+
+abbrev pub End : (ℕ → Bool) → List ℕ → ℕ → ℕ → Type 0
+End test s start stop = Prefix test s start stop × (stop < length s → test (get_or s stop 0) ≡ false)
+
+before : {test : ℕ → Bool} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≤ j
+before {j = j} a b = grind only (a.0.2 j b.0.0, a.0.1, b.0.0, b.1)
+
+pub unique : {test : ℕ → Bool} {s : List ℕ} {start i j : ℕ} →
+    End test s start i → End test s start j → i ≡ j
+unique {test} a b = grind only (before {test = test} a b, before {test = test} b a)

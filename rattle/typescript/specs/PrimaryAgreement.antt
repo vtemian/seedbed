@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, inl, refl
+mod PrimaryAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.PrimaryFields cap as fields
+use Rattle.seedbed_typescript.specs.ElementAgreement cap as elements
+use Rattle.seedbed_typescript.specs.TemplateAgreement cap as template
+use Rattle.seedbed_typescript.specs.GroupedFields cap as groups
+
+pub child : {v : View} → groups.Child v → One ts.Expression v
+child d = (d.1, d.2, (d.0, d.3, (kinds.expression d.0).1 (inl d.4), d.5))
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    simple : {i j k : ℕ} → fields.Token k → Shape i j (add nil k i j nil)
+    meta : {i j : ℕ} {kids : View} → Layout 237 kids → Shape i j (add nil 237 i j kids)
+    grouped : {i j : ℕ} {kids : View} → Layout 218 kids → Shape i j (add nil 218 i j kids)
+    array : {i j : ℕ} {kids : View} → elements.Values kids → Layout 210 kids → Shape i j (add nil 210 i j kids)
+    object : {i j : ℕ} {kids : View} → Layout 211 kids → Shape i j (add nil 211 i j kids)
+    quoted : {i j : ℕ} {v : View} → template.Shape i j v → Shape i j v
+    function : {i j x : ℕ} {pre kids : View} → Shape i j (add nil 219 i j (add pre 242 x j kids))
+    class : {i j : ℕ} {kids : View} → Shape i j (add nil 232 i j kids)
+
+pub prove : {i j : ℕ} {v : View} → fields.Shape i j v → Shape i j v
+prove (fields.simple h) = simple h
+prove fields.meta = meta (schema.meta-property (row refl))
+prove (fields.grouped d) = grouped (schema.parenthesized-expression (child d))
+prove (fields.array d) =
+    let rows = elements.values (grind) d in
+    array rows (schema.array-literal-expression (elements.many rows))
+prove (fields.object d) = object (schema.object-literal-expression (elements.properties d))
+prove (fields.quoted d) = quoted (template.prove d)
+prove fields.function = function
+prove fields.class = class
+
+abbrev pub Group : Parser → Parser → Type 0
+Group a b = (v : View) × One ts.Expression v × Output a b v
+
+pub group : {a b : Parser} → groups.Meaning a b → Group a b
+group d = (d.0, child d.1, d.2)

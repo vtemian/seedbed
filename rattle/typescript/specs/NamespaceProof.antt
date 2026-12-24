@@ -1,0 +1,99 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+mod NamespaceProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, depth-limit, enter, mark, close, Expect, Semicolon
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use External, ModuleName, ModuleEnd, Module
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, ModuleCalls, statement, prefix
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
+use Rattle.seedbed_typescript.specs.BlocksAt cap as blocks
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.NamespaceRules cap as forms
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Name : ℕ → Clause
+Name k _ a b r = (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎ ModuleName k a b r
+
+name : (k : ℕ) → Agrees (Name k)
+name _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+name _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+name _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+name k a b c r s (inr l) (inr u) =
+    let dot : (k ≡ 25) ⊎ ¬ (k ≡ 25) = grind in
+    let external : External k a ⊎ ¬ (External k a) = grind in
+    elim dot [
+      | inl h ↦ terminal.name (enter a) b c r s (l.2 h) (u.2 h)
+      | inr n ↦ elim external [
+          | inl h ↦ (move.emit {a = enter a} {k = 11} (l.3 h).0 (u.3 h).0, grind only ((l.3 h).1, (u.3 h).1))
+          | inr o ↦ terminal.context (enter a) b c r s (l.4 n o) (u.4 n o)
+        ]
+    ]
+
+abbrev Block : Clause
+Block mode = blocks.Plan 269 (Call (statement false) mode)
+
+rewind : (mode : Bool) {a p : Parser} → Evidence mode (prefix a p) → blocks.Prefix (Call (statement false) mode) a p
+rewind true d = d
+rewind false d = blocks.rewind d
+
+data Body (mode : Bool) (p : Parser) : Bool → Parser → Step → Type 0 where
+    nested : {q x : Parser} {r : Step} → Expect 25 p q (Ok tt) →
+        Evidence mode (links.namespace-body (mark q) 25 q x r) → Body mode p false x r
+    empty : {x : Parser} {r : Step} → ¬ (p.token.kind ≡ 19) → Semicolon p x r → Body mode p true x r
+    body : {ambient : Bool} {x : Parser} {r : Step} →
+        (ambient ≡ true → p.token.kind ≡ 19) → (ambient ≡ false → ¬ (p.token.kind ≡ 25)) →
+        Block mode p x r → Body mode p ambient x r
+
+same : {p : Parser} {ambient : Bool} {x y : Parser} {r s : Step} →
+    Body true p ambient x r → Body false p ambient y s → x ≡ y × r ≡ s
+same {p} {y = y} {s = s} (nested {q} d l) (nested {q = t} e u) =
+    l y s (rw (terminal.expect 25 p q t (Ok tt) (Ok tt) d e).0 u)
+same (nested d _) (body _ n _) = absurd (n refl d.0)
+same (body _ n _) (nested d _) = absurd (n refl d.0)
+same {p} {x = x} {y} {r} {s} (empty _ l) (empty _ u) = terminal.semi p x y r s l u
+same (empty n _) (body h _ _) = absurd (n (h refl))
+same (body h _ _) (empty n _) = absurd (n (h refl))
+same (body _ _ l) (body _ _ u) = blocks.compare l u
+
+abbrev Rest : Mark → ℕ → Parser → Clause
+Rest m k a mode p b r = (ambient : Bool) × ((ambient ≡ true) ↔ ((k ≡ 162) ⊎ External k a)) ×
+    (x : Parser) × Body mode p ambient x r × ModuleEnd m x b r
+
+rest : (m : Mark) (k : ℕ) (a : Parser) → Agrees (Rest m k a)
+rest m k a p b c r s l u =
+    let eq = same {y = u.2} {s = s} l.3 (rw (bit l.1 u.1) u.3) in
+    restore {b = b} {c = c} {r = r} {s = s} (grind only (eq, l.4, u.4))
+
+abbrev Plan : Mark → ℕ → Clause
+Plan m k mode a = Then (Name k) (Rest m k a) mode a
+
+plan : (mode : Bool) {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → (d : Module m k a b r) →
+    ((g : Goal) → Need (ModuleCalls d) g → Evidence mode g) → Plan m k mode a b r
+plan _ (forms.module-depth le d) _ = stop (inl (le, d.0, grind only (d.1)))
+plan _ (forms.module-name d) _ = stop (inr d)
+plan _ (forms.dotted {x = x} h d end) sub =
+    next (inr h.0) (false, h.1, x, nested d (sub _ refl), end)
+plan _ (forms.ambient-end {x = x} h n d end) _ =
+    next (inr h.0) (true, h.1, x, empty n d, end)
+plan _ (forms.module-open {b = b} h d) _ =
+    next (inr h.1.0) (h.0, h.1.1, b, body h.2 h.3 (blocks.error d), refl)
+plan mode (forms.module-error {b = b} h _ more _) sub =
+    next (inr h.1.0) (h.0, h.1.1, b, body h.2 h.3
+        (rewind mode (sub _ (inl refl)) 269 _ _ (blocks.fail more (sub _ (inr refl)))), refl)
+plan mode (forms.module-stalled {b = b} h _ more _ le e) sub =
+    next (inr h.1.0) (h.0, h.1.1, b, body h.2 h.3
+        (rewind mode (sub _ (inl refl)) 269 _ _ (blocks.stuck more (sub _ (inr refl)) le e)), refl)
+plan mode (forms.module-close {p} {q = q} {r = Ok _} h _ n d end) sub =
+    next (inr h.1.0) (h.0, h.1.1, close (mark p) 269 q, body h.2 h.3
+        (rewind mode (sub _ refl) 269 _ _ (blocks.stop n d refl)), end)
+plan mode (forms.module-close {q = q} {r = Err _} h _ n d end) sub =
+    next (inr h.1.0) (h.0, h.1.1, q, body h.2 h.3
+        (rewind mode (sub _ refl) 269 _ _ (blocks.stop n d refl)), end)
+
+pub namespace-body : (m : Mark) (k : ℕ) (a b : Parser) (r : Step) → Advance (links.namespace-body m k a b r)
+namespace-body m k a b r d sub _ c s (node y other) =
+    bind {f = Name k} {g = Rest m k a} (name k) (rest m k a) a b c r s (plan true d sub) (plan false y other)

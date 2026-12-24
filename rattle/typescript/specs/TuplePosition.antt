@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, true, Ok, refl, ◌≡◌, ◌↔◌, ◌+◌, ◌<◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or, get_or-append
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, branch, interpret
+from Rattle.seedbed_typescript.specs.TypeArgumentFields use target
+from Rattle.seedbed_typescript.specs.TupleAgreement use relabel
+from Rattle.seedbed_typescript.specs.TupleRules 0 use child, OptionalRoot, OptionalItem
+from Rattle.seedbed_typescript.specs.CompilerFields use One
+from Rattle.seedbed_typescript.specs.CompilerKinds use TypeNode
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.TypeEntry use Entry
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Fields use agree
+use Rattle.seedbed_typescript.specs.TypeResult as types
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+rows : (xs : List Node) (x y : Node) (p : Parser) → p.nodes ≡ (xs ++ [ x ]) ++ [ y ] →
+    child p ≡ x × last p ≡ y
+rows xs x y p eq =
+    let blank : Node = record { kind = 0; first = 0; start = 0; end = 0 } in
+    let pos : length xs < length (xs ++ [ x ]) = grind with_elements in
+    let found : get_or (xs ++ [ x ]) (length xs) blank ≡ x = grind with_elements in
+    grind only (eq, found, get_or-append (xs ++ [ x ]) [ y ] blank (length xs) pos, with_elements)
+
+pub position : {a x : Parser} {v : View} → Builds a x ts.tuple_nullable v →
+    (one : One TypeNode v) → (OptionalRoot a x ↔ ts.TupleOptional (last x).kind a.token.start one.0)
+position {a} {x} {v} tree one =
+    let children = one.2.1 in
+    let n : Node = record { kind = one.2.0; start = one.0; end = one.1; first = length a.nodes } in
+    let m : Node = record { kind = ts.tuple_nullable; start = a.token.start; end = x.end; first = length a.nodes } in
+    let nodes = encode children a.nodes in
+    let eq : x.nodes ≡ (nodes ++ [ n ]) ++ [ m ] =
+        grind only (tree, one.2.3, branch 315 a.token.start x.end v a.nodes,
+            branch one.2.0 one.0 one.1 children a.nodes) in
+    let found = rows nodes n m x eq in
+    grind only (found.0, found.1, eq, (interpret children a.nodes).0.0, with_elements)
+
+abbrev pub Adjusted : Parser → Parser → Parser → Type 0
+Adjusted a x b = Grows [] a.nodes → (last x).kind ≡ ts.tuple_nullable →
+    (v : View) × Builds a x ts.tuple_nullable v × (one : One TypeNode v) ×
+    (ts.TupleOptional (last x).kind a.token.start one.0 → Builds a b ts.tuple_optional v) ×
+    (¬ (ts.TupleOptional (last x).kind a.token.start one.0) → b ≡ x)
+
+pub adjusted : {cap : ℕ} {a x b : Parser} → Entry cap a x (Ok tt) → Run cap (typed true a x (Ok tt)) →
+    OptionalItem a x b → Adjusted a x b
+adjusted {cap} {a} {x} {b} entry d item pre nullable =
+    let parsed = types.actual cap d refl pre in
+    let built = target cap a x entry (run d).0 in
+    let out : Builds a x 315 built.0 = grind only (built.2, nullable) in
+    let one = types.nullable cap parsed.1 (agree a x parsed.3 out) in
+    let same = position {a = a} {x = x} out one in
+    (built.0, out, one, λ h. relabel cap a x b built.0 out (same.1 h) item,
+        λ miss. item.1 (λ change. miss (same.0 change)))

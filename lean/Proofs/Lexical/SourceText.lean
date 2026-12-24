@@ -179,7 +179,7 @@ theorem check_text_loop_eq (source : Slice U8) (pos : Usize) (hp : pos.val ≤ s
     step with encoding.ascii_block_spec source pos hp as ⟨b, hb⟩
     split
     · rename_i ht
-      obtain ⟨hw, ha⟩ := hb ht
+      obtain ⟨hw, ha⟩ := hb.mp ht
       simp only [encoding.ASCII_BLOCK_WIDTH]
       step as ⟨e, he⟩
       apply WP.spec_mono (check_text_loop_eq source e (by scalar_tac))

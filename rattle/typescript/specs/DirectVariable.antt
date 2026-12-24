@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod DirectVariable (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, variable-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
+from Rattle.seedbed_typescript.specs.Induction cap use agreement as unique
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.StatementBudget cap use item
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.VariableLookahead as variables
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+
+abbrev pub Direct : Parser → Type 0
+Direct p =
+    variables.Starts false p ×
+    (p.token.kind ≡ 87 → ¬ ((doc.total p.source.now p.token.end (doc.mode p p.token.end)).0.kind ≡ 94))
+
+pub head : {p : Parser} → Direct p → Head p
+unfolding variables.Starts
+head guard = grind only (guard.0)
+
+pub select : (file : Bool) (p b : Parser) (r : Step) → Direct p → (d : Branch file p b r) →
+    ((g : Goal) → Call {file = file} d g → Run g) → Run (variable-statement p b r)
+select _ _ _ _ guard (inl (inl (inl d))) _ = absurd (grind only (head guard, d.0.3))
+select _ _ _ _ guard (inl (inl (inr d))) _ = absurd (grind only (head guard, d.1))
+select _ _ _ _ guard (inl (inr (inl d))) _ = absurd (grind only (head guard, d.1))
+select _ p _ _ guard (inl (inr (inr (inl d)))) _ =
+    elim d.1 [
+      | inl always ↦ absurd (grind only (head guard, always))
+      | inr (inl contextual) ↦ absurd (grind only (head guard, contextual.0))
+      | inr (inr enum) ↦ absurd (guard.1 enum.0 (variables.first {a = p} enum.1))
+    ]
+select _ _ _ _ _ (inl (inr (inr (inr _)))) sub = sub _ refl
+select _ _ _ _ guard (inr d) _ =
+    absurd (grind only ((variables.result (d.4 (head guard)).1).1 guard.0))
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r =
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × boundary.Statement (enter a) (child b r) r)
+
+pub forward : {file : Bool} {a b : Parser} {r : Step} →
+    Direct (enter a) → Run (statement file a b r) → Meaning a b r
+forward {file} {a} {b} {r} guard (node d sub) =
+    let cases : (cap ≤ a.depth) ⊎ (a.depth < cap) = grind in
+    elim cases [
+      | inl full ↦ inl (full, (d.0.0.0 full).1, (d.0.0.0 full).0)
+      | inr room ↦ inr (room, boundary.forward
+          (select file (enter a) (child b r) r guard (d.2 room) (λ g h. sub g (room, h))))
+    ]
+
+pub determined : {a b c : Parser} {r s : Step} → Meaning a b r → Meaning a c s → b ≡ c × r ≡ s
+determined (inl x) (inl y) = grind only (x, y)
+determined (inl x) (inr y) = absurd (grind only (x.0, y.0))
+determined (inr x) (inl y) = absurd (grind only (x.0, y.0))
+determined {b = b} {c} {r} {s} (inr x) (inr y) =
+    restore {b = b} {c = c} {r = r} {s = s}
+        (unique (boundary.reverse x.1) _ _ (boundary.reverse y.1))
+
+pub recover : {file : Bool} {a b c : Parser} {r s : Step} →
+    Direct (enter a) → Run (statement file a b r) → Meaning a c s → Run (statement file a c s)
+recover guard run candidate =
+    let same = determined (forward guard run) candidate in
+    rw (← same.0) (rw (← same.1) run)
+
+pub observed : {file : Bool} {a b : Parser} {r : Step} →
+    Direct (enter a) → Run (statement file a b r) →
+    (c : Parser) (s : Step) → (Run (statement file a c s) ↔ Meaning a c s)
+observed guard run _ _ = (forward guard, recover guard run)
+
+pub agreement : {file : Bool} {a b : Parser} {r : Step} →
+    Direct (enter a) → Ready cap 7 a → (Run (statement file a b r) ↔ Meaning a b r)
+agreement {file} {a} {b} {r} guard ready =
+    let d = item file a ready in
+    observed guard (d.2.1 cap (grind)).0 b r

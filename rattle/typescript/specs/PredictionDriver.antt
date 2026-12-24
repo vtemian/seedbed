@@ -1,0 +1,166 @@
+from RattleGenerated.Prelude use ℕ, [], Bool, length, true, false, cond, eqb, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use
+    Bindable, Binding, AfterAwait, Variables, lexical, ordinary, absent, resource,
+    ContextName, DeclModifier, DirectDecl, ExportForm, DeclPrefix, decl-start, decl-next,
+    DeclAction, Declaration, decl-end
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.VariableRules use Head
+from Rattle.seedbed_typescript.specs.StatementEntry use Misplaced, ImportFollower, Restricted, Invalid
+
+pub flag : (P : Type 0) → P ⊎ ¬ P → (b : Bool) × ((b ≡ true) ↔ P)
+flag _ (inl h) = (true, (λ _. h, λ _. refl))
+flag _ (inr h) = (false, (λ eq. absurd (grind only (eq)), λ p. absurd (h p)))
+
+pub binding : (loop : Bool) (p : Parser) → (b : Bool) × Binding loop p b
+binding loop p =
+    let k = p.token.kind in
+    let need = k ≡ 165 × loop ≡ true in
+    let cases : need ⊎ ¬ need = grind in
+    elim cases [
+      | inl special ↦
+          let t = nth p 1 in
+          let d = flag ((t.0 ≡ 64) ⊎ (t.0 ≡ 27) ⊎ (t.0 ≡ 59)) (grind) in
+          (d.0, (λ _. (t.0, t.1, d.1), λ no-case. absurd (no-case special)))
+      | inr normal ↦
+          let d = flag (p.line ≡ false × ((k ≡ 19) ⊎ Bindable k)) (grind) in
+          (d.0, (λ special. absurd (normal special), λ _. d.1))
+    ]
+
+after : (loop : Bool) (a q : Parser) → AfterAwait a q → (b : Bool) × Variables loop a b
+after loop a q pre =
+    let cases : (q.token.kind ≡ 160) ⊎ ¬ (q.token.kind ≡ 160) = grind in
+    elim cases [
+      | inr bad ↦ (false, absent pre bad refl)
+      | inl using ↦
+          let p = skip q in
+          let d = binding (cond (eqb a.token.kind 135) false loop) p.0 in
+          (d.0, resource pre using p.1 d.1)
+    ]
+
+pub variables : (loop : Bool) (a : Parser) → (b : Bool) × Variables loop a b
+variables loop a =
+    let k = a.token.kind in
+    let cases : (k ≡ 121) ⊎ (k ≡ 135) ⊎ (k ≡ 160) ⊎
+        (¬ (k ≡ 121) × ¬ (k ≡ 135) × ¬ (k ≡ 160)) = grind in
+    elim cases [
+      | inl kw ↦
+          let t = nth a 1 in
+          let d = flag ((loop ≡ true) ⊎ Bindable t.0 ⊎ (t.0 ≡ 19) ⊎ (t.0 ≡ 23)) (grind) in
+          (d.0, lexical kw t.1 d.1)
+      | inr (inl awaited) ↦
+          let q = skip a in
+          after loop a q.0 (inl (awaited, q.1))
+      | inr (inr (inl using)) ↦ after loop a a (inr (using, refl))
+      | inr (inr (inr other)) ↦
+          let d = flag ((k ≡ 87) ⊎ (k ≡ 115)) (grind) in
+          (d.0, ordinary other.0 other.1 other.2 d.1)
+    ]
+
+pub head : (cap : ℕ) {loop : Bool} {a : Parser} → Variables loop a true → Head cap a
+head _ (lexical k _ _) = grind only (k)
+head _ (ordinary _ _ _ d) = grind only (d.0 refl)
+head _ (absent _ _ eq) = absurd (grind only (eq))
+head _ (resource d _ _ _) = grind only (d)
+
+pub action : (p : Parser) → (n : ℕ) × DeclAction p n
+action p =
+    let k = p.token.kind in
+    let x = nth p 1 in
+    let y = nth p 2 in
+    let v = cond (eqb x.0 156) y.0 x.0 in
+    let t = doc.ahead p p.token.end in
+    let z = variables false p in
+    let using = (k ≡ 135) ⊎ (k ≡ 160) in
+    let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
+    let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166) ⊎ ambient in
+    let named = flag (t.1 ≡ false × (ContextName p t.0.kind ⊎ (ambient × t.0.kind ≡ 11))) (grind) in
+    let test = λ (n : ℕ).
+        (DirectDecl k → n ≡ 1) ×
+        (k ≡ 126 → n ≡ 2) ×
+        (DeclModifier k → (t.1 ≡ true → n ≡ 0) ×
+            (t.1 ≡ false → n ≡ cond (eqb k 138) (cond (eqb t.0.kind 156) 1 2) 2)) ×
+        (k ≡ 95 → (ExportForm v → n ≡ 1) × (¬ (ExportForm v) → n ≡ 2)) ×
+        (using → n ≤ 1 × eqb n 1 ≡ z.0) ×
+        (k ≡ 102 → n ≤ 1 × ((n ≡ 1) ↔ ((x.0 ≡ 11) ⊎ (x.0 ≡ 19) ⊎ (x.0 ≡ 42) ⊎ (80 ≤ x.0)))) ×
+        (k ≡ 162 → n ≤ 1 × ((n ≡ 1) ↔ ((x.0 ≡ 19) ⊎ (x.0 ≡ 80) ⊎ (x.0 ≡ 95)))) ×
+        (typed → n ≤ 1 × ((n ≡ 1) ↔ (named.0 ≡ true))) ×
+        (¬ (DirectDecl k) → ¬ (k ≡ 126) → ¬ (DeclModifier k) → ¬ (k ≡ 95) → ¬ using →
+            ¬ (k ≡ 102) → ¬ (k ≡ 162) → ¬ typed → n ≡ 0) in
+    let groups : DeclModifier k ⊎ (k ≡ 95) ⊎ using ⊎ (k ≡ 102) ⊎ (k ≡ 162) ⊎ typed ⊎
+        (¬ (DeclModifier k) × ¬ (k ≡ 95) × ¬ using × ¬ (k ≡ 102) × ¬ (k ≡ 162) × ¬ typed) = grind in
+    let cases : test 0 ⊎ test 1 ⊎ test 2 = elim groups [
+      | inl h ↦ grind only (h)
+      | inr (inl h) ↦ grind only (h)
+      | inr (inr (inl h)) ↦ grind only (h)
+      | inr (inr (inr (inl h))) ↦ grind only (h)
+      | inr (inr (inr (inr (inl h)))) ↦ grind only (h)
+      | inr (inr (inr (inr (inr (inl h))))) ↦ grind only (h)
+      | inr (inr (inr (inr (inr (inr h))))) ↦ grind only (h)
+    ] in
+    let r : (n : ℕ) × test n = elim cases [
+      | inl a ↦ (0, a)
+      | inr (inl a) ↦ (1, a)
+      | inr (inr a) ↦ (2, a)
+    ] in
+    let d = r.1 in
+    (r.0, (d.0, d.1,
+        λ h. (t.0, t.1, t.2, (d.2 h).0, (d.2 h).1),
+        λ h. (x.0, v, x.1, λ eq. let same : v ≡ y.0 = grind only (eq) in rw same y.1,
+            grind, (d.3 h).0, (d.3 h).1),
+        λ h. ((d.4 h).0, rw (d.4 h).1 z.1),
+        λ h. (x.0, x.1, (d.5 h).0, (d.5 h).1),
+        λ h. (x.0, x.1, (d.6 h).0, (d.6 h).1),
+        λ h. (t.0, t.1, t.2, (d.7 h).0,
+            (λ eq. named.1.0 ((d.7 h).1.0 eq), λ name. (d.7 h).1.1 (named.1.1 name))), d.8))
+
+declarations : (n : ℕ) (a p : Parser) → DeclPrefix a p →
+    (¬ (p.token.kind ≡ 1) → 0 < n × length p.source.now < p.token.end + n) →
+    (b : Bool) × Declaration a b
+declarations zero a p pre bound =
+    let eof : p.token.kind ≡ 1 = grind only (bound) in
+    (false, decl-end {n = 0} pre (grind only (eof)) (grind) (grind))
+declarations (suc n) a p pre bound =
+    let d = action p in
+    let cases : (d.0 ≡ 2) ⊎ ¬ (d.0 ≡ 2) = grind in
+    elim cases [
+      | inr stop ↦ (eqb d.0 1, decl-end pre d.1 stop (grind))
+      | inl again ↦
+          let more : DeclAction p 2 = rw again at d.1 in
+          let old = bound (grind only (more.8)) in
+          let q = skip p in
+          let span = q.1.0.0 in
+          declarations n a q.0 (decl-next pre more q.1) (λ ne.
+              grind only (ne, old.1, q.1.1, span.0, span.1, span.3, span.4.0))
+    ]
+
+pub declaration : (a : Parser) → (b : Bool) × Declaration a b
+declaration a =
+    declarations (suc (length a.source.now)) a (record a { nodes = [] }) decl-start (grind)
+
+pub misplaced : (cap : ℕ) (p : Parser) → (b : Bool) × Misplaced cap p b
+misplaced cap p =
+    let k = p.token.kind in
+    let x = nth p 1 in
+    let d = declaration p in
+    let t = doc.ahead p p.token.end in
+    let s = cond t.1 0 t.0.kind in
+    let test = λ (bad : Bool).
+        (k ≡ 102 → ((bad ≡ false) ↔ ImportFollower cap x.0)) ×
+        (k ≡ 95 → cond bad false true ≡ d.0) ×
+        (Restricted cap k → (s < 80 → bad ≡ false) × (80 ≤ s → cond bad false true ≡ d.0)) ×
+        (¬ (k ≡ 102) → ¬ (k ≡ 95) → ¬ (Restricted cap k) → ((bad ≡ true) ↔ Invalid cap k)) in
+    let groups : (k ≡ 102) ⊎ (k ≡ 95) ⊎ Restricted cap k ⊎
+        (¬ (k ≡ 102) × ¬ (k ≡ 95) × ¬ (Restricted cap k)) = grind in
+    let cases : test false ⊎ test true = elim groups [
+      | inl h ↦ grind only (h)
+      | inr (inl h) ↦ grind only (h)
+      | inr (inr (inl h)) ↦ grind only (h)
+      | inr (inr (inr h)) ↦ grind only (h)
+    ] in
+    let r : (b : Bool) × test b = elim cases [ | inl a ↦ (false, a) | inr a ↦ (true, a) ] in
+    (r.0, (λ h. (x.0, x.1, r.1.0 h), λ h. rw (r.1.1 h) d.1,
+        λ h. (s, (t.0, t.1, t.2, refl), (r.1.2 h).0, λ ge. rw ((r.1.2 h).1 ge) d.1), r.1.3))

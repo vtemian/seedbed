@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod DocFunctionProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, close
+from Rattle.seedbed_typescript.specs.DocRules cap use DocEnd, DocPrefix, DocList, DocFunction
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, doc-parameter, annotation, DocPrefixCalls, DocListCalls, DocFunctionCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.DocRules cap as ty
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+
+abbrev End : Parser → Parser → Step → Type 0
+End p b r = b ≡ p × r ≡ Ok tt
+
+abbrev Body : Clause
+Body mode p b r = comma.Tail (λ x. ¬ (DocEnd x)) DocEnd End (Call doc-parameter mode) b r p
+
+body : Agrees Body
+body _ _ _ _ _ = comma.finish {more = λ x. ¬ (DocEnd x)} {end = DocEnd} {final = End}
+    {f = Call doc-parameter true} {g = Call doc-parameter false}
+    (λ _ n h. n h) (λ _ _ _ _ _ l u. grind only (l, u)) (λ _ _ j _ z h d. h j z d)
+
+abbrev Begin : Clause
+Begin mode a b r = (p : Parser) × Skip a p × Then (Token 21) Body mode p b r
+
+begin : Agrees Begin
+begin a b c r s l u = bind {f = Token 21} {g = Body} (token 21) body
+    l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+prefix : (mode : Bool) {a p b : Parser} {r : Step} → (d : DocPrefix a p) →
+    ((g : Goal) → Need (DocPrefixCalls d) g → Evidence mode g) → Body mode p b r → Begin mode a b r
+prefix _ (ty.doc-open {p} _ h k) _ tail = (p, h, next k tail)
+prefix mode (ty.doc-more pre n _ k lt) sub tail =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.next n (sub _ (inr refl)) k lt tail)
+
+list : (mode : Bool) {a p : Parser} → (d : DocList a p) →
+    ((g : Goal) → Need (DocListCalls d) g → Evidence mode g) → Begin mode a p (Ok tt)
+list mode (ty.doc-end pre h) sub = prefix mode pre sub (comma.stop h (refl, refl))
+list mode (ty.doc-final pre n _ k) sub =
+    prefix mode pre (λ g h. sub g (inl h)) (comma.last n (sub _ (inr refl)) k (refl, refl))
+
+abbrev Result : Mark → Clause
+Result m mode q b r = (x : Parser) × Evidence mode (annotation true true q x r) ×
+    b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ]
+
+result : (m : Mark) → Agrees (Result m)
+result _ _ _ _ _ s l u = grind only (l.1 u.0 s u.1, l.2, u.2)
+
+abbrev pub Plan : Mark → Clause
+Plan m = Then Begin (Then (Token 22) (Result m))
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m = bind {f = Begin} {g = Then (Token 22) (Result m)} begin
+    (bind {f = Token 22} {g = Result m} (token 22) (result m))
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : DocFunction m a b r) →
+    ((g : Goal) → Need (DocFunctionCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (ty.doc-no-open {p} _ h e) _ = stop (p, h, stop e)
+plan mode (ty.doc-failed pre n _) sub =
+    stop (prefix mode pre (λ g h. sub g (inl h)) (comma.fail n (sub _ (inr refl))))
+plan mode (ty.doc-stalled pre n _ k le e) sub =
+    stop (prefix mode pre (λ g h. sub g (inl h)) (comma.stuck n (sub _ (inr refl)) k le e))
+plan mode (ty.doc-no-close d e) sub = next (list mode d sub) (stop e)
+plan mode (ty.doc-result {x = x} d k _ eq) sub =
+    next (list mode d (λ g h. sub g (inl h))) (next k (x, sub _ (inr refl), eq))

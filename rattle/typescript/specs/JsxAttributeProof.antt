@@ -1,0 +1,162 @@
+from RattleGenerated.Prelude use Bool, true, false, ℕ, Ok, Err, inl, inr, refl, ◌+◌, ◌≡◌, ◌⊎◌
+mod JsxAttributeProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Expect
+from Rattle.seedbed_typescript.specs.JsxTokens use AttributeString, Stop, list-mark, TagName, Priority
+from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
+from Rattle.seedbed_typescript.specs.JsxRules cap use Value, Attribute, Prefix, Attributes
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, jsx-element, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.LoopProof use Loop, Action, Same
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, quote-end
+use Rattle.seedbed_typescript.specs.JsxTokens as jsx
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsxRules
+use Rattle.seedbed_typescript.specs.JsxTagProof as tags
+use Rattle.seedbed_typescript.specs.JsxExpressionProof cap as expr
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+
+abbrev quoted : Parser → ℕ → Parser
+quoted a i = record a { token = record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 } }
+
+string : Unique AttributeString
+string a _ _ _ _ (jsx.trivia _ x) (jsx.trivia _ y) = (move.emit {a = a} {k = 11} x y, refl)
+string _ _ _ _ _ (jsx.trivia n _) (jsx.outside k _ _) = absurd (n k)
+string _ _ _ _ _ (jsx.trivia n _) (jsx.unterminated k _ _) = absurd (n k.0)
+string _ _ _ _ _ (jsx.trivia n _) (jsx.quoted k _ _) = absurd (n k.0)
+string _ _ _ _ _ (jsx.outside k _ _) (jsx.trivia n _) = absurd (n k)
+string _ _ _ _ _ (jsx.unterminated k _ _) (jsx.trivia n _) = absurd (n k.0)
+string _ _ _ _ _ (jsx.quoted k _ _) (jsx.trivia n _) = absurd (n k.0)
+string _ _ _ _ _ (jsx.outside _ _ x) (jsx.outside _ _ y) = grind only (x, y)
+string _ _ _ _ _ (jsx.outside _ le _) (jsx.unterminated k _ _) = absurd (grind only (le, k.1))
+string _ _ _ _ _ (jsx.outside _ le _) (jsx.quoted k _ _) = absurd (grind only (le, k.1))
+string _ _ _ _ _ (jsx.unterminated k _ _) (jsx.outside _ le _) = absurd (grind only (le, k.1))
+string _ _ _ _ _ (jsx.quoted k _ _) (jsx.outside _ le _) = absurd (grind only (le, k.1))
+string _ _ _ _ _ (jsx.unterminated _ x e) (jsx.unterminated _ y d) = grind only (x, e, y, d)
+string _ _ _ _ _ (jsx.unterminated k _ _) (jsx.quoted h lt _) = absurd (grind only (quote-end k.2 h.2, lt))
+string _ _ _ _ _ (jsx.quoted h lt _) (jsx.unterminated k _ _) = absurd (grind only (quote-end k.2 h.2, lt))
+string a b c _ _ (jsx.quoted {i} k _ x) (jsx.quoted h _ y) =
+    (move.emit {a = quoted a i} {b = b} {c = c} {k = 11} x (rw (quote-end k.2 h.2) y), refl)
+
+abbrev Bad : Parser → Parser → Step → Type 0
+Bad a b r = ¬ (a.token.kind ≡ 19) × ¬ (a.token.kind ≡ 30) × ¬ (a.token.kind ≡ 11) ×
+    (e : Diagnostic) × Priority a 1145 e × b ≡ a × r ≡ Err e
+
+abbrev Result : Parser → Parser → Step → Step → Type 0
+Result a b raw r =
+    (raw ≡ Ok tt × Adjacent a b × r ≡ Err (overlap a)) ⊎
+    ((raw ≡ Ok tt → ¬ (Adjacent a b)) × r ≡ raw)
+
+unique : {a b : Parser} {t r s : Step} → Result a b t r → Result a b t s → r ≡ s
+unique (inl l) (inl u) = grind only (l.2, u.2)
+unique (inl l) (inr u) = absurd (u.0 l.0 l.1)
+unique (inr l) (inl u) = absurd (l.0 u.0 u.1)
+unique (inr l) (inr u) = grind only (l.1, u.1)
+
+abbrev ValuePlan : Clause
+ValuePlan mode a b r =
+    (a.token.kind ≡ 19 × expr.Plan true false mode a b r) ⊎
+    (a.token.kind ≡ 30 × (t : Step) × Evidence mode (jsx-element a b t) × Result a b t r) ⊎
+    (a.token.kind ≡ 11 × AttributeString a b r) ⊎ Bad a b r
+
+value : Agrees ValuePlan
+value a b c r s (inl l) (inl u) = expr.agree true false a b c r s l.1 u.1
+value a b c r s (inr (inl l)) (inr (inl u)) =
+    let same = l.2 c u.1 u.2 in
+    (same.0, unique {a = a} {b = b} {t = l.1} l.3 (rw (same.0, same.1) u.3))
+value a b c r s (inr (inr (inl l))) (inr (inr (inl u))) = string a b c r s l.1 u.1
+value a _ _ _ _ (inr (inr (inr l))) (inr (inr (inr u))) =
+    grind only (expr.priority a 1145 l.4 u.4, l.5, l.6, u.5, u.6)
+value _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inl l) (inr (inr (inl u))) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inl l) (inr (inr (inr u))) = absurd (u.0 l.0)
+value _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inr (inl l)) (inr (inr (inl u))) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inr (inl l)) (inr (inr (inr u))) = absurd (u.1 l.0)
+value _ _ _ _ _ (inr (inr (inl l))) (inl u) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inr (inr (inl l))) (inr (inl u)) = absurd (grind only (l.0, u.0))
+value _ _ _ _ _ (inr (inr (inl l))) (inr (inr (inr u))) = absurd (u.2 l.0)
+value _ _ _ _ _ (inr (inr (inr l))) (inl u) = absurd (l.0 u.0)
+value _ _ _ _ _ (inr (inr (inr l))) (inr (inl u)) = absurd (l.1 u.0)
+value _ _ _ _ _ (inr (inr (inr l))) (inr (inr (inl u))) = absurd (l.2 u.0)
+
+value-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Value a b r) →
+    ((g : Goal) → Need (ValueCalls d) g → Evidence mode g) → ValuePlan mode a b r
+value-plan mode (jsxRules.braces k d) sub = inl (k, expr.plan true false mode d sub)
+value-plan _ {r = r} (jsxRules.element k _ root) sub =
+    inr (inl (k, r, sub _ refl, inr (λ ok. (root ok).1, refl)))
+value-plan _ (jsxRules.adjacent hit _ _) sub =
+    inr (inl (hit.1, Ok tt, sub _ refl, inl (refl, hit, refl)))
+value-plan _ (jsxRules.text k d) _ = inr (inr (inl (k, d)))
+value-plan _ (jsxRules.bad-value {e = e} n h k d eq) _ = inr (inr (inr (n, h, k, e, d, eq, refl)))
+
+abbrev Init : Mark → Clause
+Init m mode p b r = (¬ (p.token.kind ≡ 64) × b ≡ close m 292 p × r ≡ Ok tt) ⊎
+    ((q x : Parser) × Expect 64 p q (Ok tt) × ValuePlan mode q x r ×
+        b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close m 292 x ])
+
+init : (m : Mark) → Agrees (Init m)
+init _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+init _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.2.0)
+init _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.2.0)
+init _ p _ _ r s (inr l) (inr u) =
+    let eq = move.skip {a = p} l.2.1 u.2.1 in
+    grind only (value l.0 l.1 u.1 r s l.3 (rw eq u.3), l.4, u.4)
+
+abbrev Key : Clause
+Key _ = TagName false
+
+abbrev Item : Clause
+Item mode a b r = (a.token.kind ≡ 19 × expr.Plan true true mode a b r) ⊎
+    (¬ (a.token.kind ≡ 19) × Then Key (Init (mark a)) mode a b r)
+
+item : Agrees Item
+item a b c r s (inl l) (inl u) = expr.agree true true a b c r s l.1 u.1
+item _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+item _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+item a b c r s (inr l) (inr u) =
+    bind {f = Key} {g = Init (mark a)} (tags.unique false) (init (mark a)) a b c r s l.1 u.1
+
+attribute : (mode : Bool) {a b : Parser} {r : Step} → (d : Attribute a b r) →
+    ((g : Goal) → Need (JsxItemCalls d) g → Evidence mode g) → Item mode a b r
+attribute mode (jsxRules.spread k d) sub = inl (k, expr.plan true true mode d sub)
+attribute _ (jsxRules.bad-key n d) _ = inr (n, stop d)
+attribute _ (jsxRules.bare n d k eq) _ = inr (n, next d (inl (k, eq, refl)))
+attribute mode (jsxRules.initialized {q = q} {x} n d h v eq) sub =
+    inr (n, next d (inr (q, x, h, value-plan mode v sub, eq)))
+
+abbrev Part : Mark → Action
+Part m mode p b r = (Stop p × b ≡ close m 293 p × r ≡ Ok false) ⊎
+    (¬ (Stop p) × (u : Step) × Item mode p b u ×
+        r ≡ elim u [ | Ok _ ↦ Ok true | Err e ↦ Err e ])
+
+same : (m : Mark) → Same (Part m)
+same _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+same _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+same _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+same _ p b c _ _ (inr l) (inr u) = grind only (item p b c l.1 u.1 l.2 u.2, l.3, u.3)
+
+abbrev pub Plan : Clause
+Plan mode a = Loop (Part (list-mark a)) mode a
+
+pub agree : Agrees Plan
+agree a = loops.agree {action = Part (list-mark a)} (same (list-mark a)) a
+
+prefix : (mode : Bool) {a p b : Parser} {r : Step} → (d : Prefix a p) →
+    ((g : Goal) → Need (JsxPrefixCalls d) g → Evidence mode g) →
+    Loop (Part (list-mark a)) mode p b r → Plan mode a b r
+prefix _ jsxRules.empty _ tail = tail
+prefix mode (jsxRules.append pre n d lt) sub tail =
+    prefix mode pre (λ g k. sub g (inl k))
+        (loops.next (inr (n, Ok tt, attribute mode d (λ g k. sub g (inr k)), refl)) lt tail)
+
+pub plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Attributes a b r) →
+    ((g : Goal) → Need (JsxListCalls d) g → Evidence mode g) → Plan mode a b r
+plan mode (jsxRules.failed {e = e} pre n d) sub =
+    prefix mode pre (λ g k. sub g (inl k))
+        (loops.fail (inr (n, Err e, attribute mode d (λ g k. sub g (inr k)), refl)))
+plan mode (jsxRules.blocked pre n d le e) sub =
+    prefix mode pre (λ g k. sub g (inl k))
+        (loops.stuck (inr (n, Ok tt, attribute mode d (λ g k. sub g (inr k)), refl)) le e)
+plan mode (jsxRules.done pre k eq) sub = prefix mode pre sub (loops.done (inl (k, eq, refl)))

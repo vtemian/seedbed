@@ -1,0 +1,1431 @@
+pub from Rattle.seedbed_typescript.specs.Derivations 256 use Local, Needs, Run, node
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use ConstituentCalls, UnionCalls, TypeHeadCalls, TypeCalls
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Components, TypePrefixCalls, SeparatedCalls
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use BaseSyntax, BasicCalls, PostfixTypeCalls, ConstraintCalls
+pub from Rattle.seedbed_typescript.specs.OperandRules 256 use InferCalls, OperandTypeCalls
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use TypeClause, Core, Bang, bang-depth, bang-child, ObjectLayer
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use ObjectSyntax, Atomic, ObjectCalls, TypeSpanCalls, TypeTemplateCalls
+pub from Rattle.seedbed_typescript.specs.AtomicRules 256 use Question, AtomicCalls, BangCalls
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ParameterCall, ImportTypeCalls, ReferenceSourceCalls
+pub from Rattle.seedbed_typescript.specs.ReferenceRules 256 use ReferenceCalls, NamedCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ContainerCalls, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use ChildCalls, ForestCalls, ChildrenCalls, TagArguments, HeadCalls
+pub from Rattle.seedbed_typescript.specs.JsxRules 256 use JsxElementCalls
+pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use Modifiers, ModuleKeyword, NoDeclaration, Dispatch, bad-modifiers
+pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use decl-export, decl-import, decl-function, decl-class, decl-type
+pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use decl-enum, decl-module, missing-module, bad-list, decl-list
+pub from Rattle.seedbed_typescript.specs.DispatchRules 256 use missing-declaration, DispatchCalls
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use MappingCalls, MappedKeyCalls, MappedValueCalls, MappedCalls
+pub from Rattle.seedbed_typescript.specs.TypeDeclarations 256 use TypeDeclarationCalls
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use SignatureCalls, TypeMemberCalls, MemberPrefixCalls, MembersCalls
+pub from Rattle.seedbed_typescript.specs.TypeMembers 256 use TypeBodyCalls
+pub from Rattle.seedbed_typescript.specs.EnumRules 256 use EnumItemCalls, EnumPrefixCalls, EnumCalls
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use AliasHeadCalls, AliasCalls, ImportCalls, ExportHeadCalls
+pub from Rattle.seedbed_typescript.specs.ModuleRules 256 use ExportCalls
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use AttributeSteps, AttributeCalls, SourceExpression, SourceCalls
+pub from Rattle.seedbed_typescript.specs.SourceRules 256 use OptionsCalls
+pub from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassPrefixCalls, ClassCalls
+pub from Rattle.seedbed_typescript.specs.MemberRules 256 use MemberCalls
+pub from Rattle.seedbed_typescript.specs.ClassElements 256 use FieldCalls, DecoratedCalls
+pub from Rattle.seedbed_typescript.specs.ObjectRules 256 use PropertyStartCalls, KeyCalls, PropertyCalls
+pub from Rattle.seedbed_typescript.specs.MethodRules 256 use MethodCalls, FunctionCalls
+pub from Rattle.seedbed_typescript.specs.NamespaceRules 256 use ModuleCalls
+pub from Rattle.seedbed_typescript.specs.AssignmentRules 256 use Body, Declined, Assignment
+pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls, CasesCalls
+pub from Rattle.seedbed_typescript.specs.FlowSteps 256 use ClauseCalls, IterationCalls, SelectionCalls
+pub from Rattle.seedbed_typescript.specs.StatementSteps 256 use Evaluation, Required, Prefix, Block
+pub from Rattle.seedbed_typescript.specs.ChoiceRules 256 use Branch, Call
+pub from Rattle.seedbed_typescript.specs.ConditionRules 256 use TestCalls, CatchCalls, LabelCalls
+pub from Rattle.seedbed_typescript.specs.JumpRules 256 use PayloadChild, JumpChild, VariableList
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use InitialCalls, LoopPrefixCalls, TestedCalls, HeaderCalls
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use LoopErrorCalls
+pub from Rattle.seedbed_typescript.specs.VariableRules 256 use VariableCalls, VariableSteps, ListVariables
+pub from Rattle.seedbed_typescript.specs.ArrowRules 256 use ArrowSignatureCalls, AttemptCalls, ArrowProbeCalls
+pub from Rattle.seedbed_typescript.specs.HeaderRules 256 use SignatureHeader, MethodHeader
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use FailedTestCalls, CallableHeadCalls, CallableGenericCalls
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use CallableParamCalls, CallableCalls
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use GenericPrefixCalls, GenericListCalls
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use ConstraintValueCalls, AfterCalls, ExpressionConstraintCalls
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use BoundCalls, GenericTailCalls
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use ParameterPrefixCalls, ParametersCalls, IndexSignatureCalls
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use ParameterCalls
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use PatternItem, DestinationCalls, BindingCalls
+pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use InitCalls, NameCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls, ParameterHead, ParameterHeadCalls
+pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use InfixCalls, FailureCalls
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use UnaryHeadCalls, UnaryCalls
+pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
+pub from Rattle.seedbed_typescript.specs.ChainRules 256 use SuffixCalls, ChainCalls
+pub from Rattle.seedbed_typescript.specs.TailRules 256 use NewCalls, CallArguments, TaggedCalls, TypeCall, TailCalls
+pub from Rattle.seedbed_typescript.specs.PrimaryRules 256 use PrimaryCalls
+pub from Rattle.seedbed_typescript.specs.ItemRules 256 use ElementCalls, PrefixCalls, ListCalls, GroupCalls
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use ParenCalls, ThisCalls, NullableCalls, IndexCalls
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameterCalls, TupleValueCalls, TupleMemberCalls
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TuplePrefixCalls, TupleCalls
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use DocParameterCalls
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use ProbeCalls, TypeItemCalls, TypeArgumentCalls
+pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
+pub from Rattle.seedbed_typescript.specs.TemplateRules 256 use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
+pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
+pub from Rattle.seedbed_typescript.specs.Goals use Goal,
+    probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
+    annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
+    unary-expression, unary-in, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
+    class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
+    class-member, method, function, property, operand, operand-in, expression, condition, iteration, jump,
+    selection, cases, clause, handler, control, required, statement, prefix, block
+pub from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, provided, unless, guarded, Need
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, Frame, enter, mark, Skip, close, issue, Expect, Template
+use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.Jsx as jsx
+use Rattle.seedbed_typescript.specs.Prediction as predict
+use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Loops as loops
+use Rattle.seedbed_typescript.specs.Expressions as expr
+use Rattle.seedbed_typescript.specs.Arrows as arrows
+use Rattle.seedbed_typescript.specs.ArrowGuard 256 as guard
+use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
+use Rattle.seedbed_typescript.specs.Assignments as assign
+use Rattle.seedbed_typescript.specs.Methods as methods
+use Rattle.seedbed_typescript.specs.Modules as modules
+use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Unions as joins
+from Rattle.seedbed_typescript.specs.Signatures use context
+use Rattle.seedbed_typescript.specs.Signatures as sigs
+use Rattle.seedbed_typescript.specs.Classes as classes
+use Rattle.seedbed_typescript.specs.Declarations as decl
+use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.Unary as unary
+use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
+use Rattle.seedbed_typescript.specs.Binary as binary
+from native.List use get_or
+use Rattle.seedbed_typescript.specs.StatementLookahead 256 as dispatch-test
+from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+
+abbrev pub Satisfied : Calls → Type 0
+Satisfied empty = ⊤
+Satisfied (one g) = Run g
+Satisfied (both x y) = Satisfied x × Satisfied y
+Satisfied (provided p f) = (h : p) → Satisfied (f h)
+Satisfied (unless k n child) = ¬ (k ≡ n) → Satisfied child
+
+pub supply : (calls : Calls) → Satisfied calls → (g : Goal) → Need calls g → Run g
+supply empty _ _ impossible = elim impossible [ ]
+supply (one _) run _ eq = rw eq run
+supply (both x y) d g (inl left) = supply x d.0 g left
+supply (both x y) d g (inr right) = supply y d.1 g right
+supply (provided _ f) d g h = supply (f h.0) (d h.0) g h.1
+supply (unless _ _ child) d g h = supply child (d h.0) g h.1
+
+abbrev pub DocValue : Parser → Parser → Step → Type 0
+DocValue a b r = ty.DocValue a b r × Run (doc-value a b r)
+
+pub checked-doc-value : {a b : Parser} {r : Step} → (d : ty.DocValue a b r) →
+    Satisfied (DocValueCalls d) → DocValue a b r
+checked-doc-value d calls = (d, node d (supply (DocValueCalls d) calls))
+
+abbrev pub DocParameter : Parser → Parser → Step → Type 0
+DocParameter a b r = ty.DocParameter a b r × Run (doc-parameter a b r)
+
+pub checked-doc-parameter : {a b : Parser} {r : Step} → (d : ty.DocParameter a b r) →
+    Satisfied (DocParameterCalls d) → DocParameter a b r
+checked-doc-parameter d calls = (d, node d (supply (DocParameterCalls d) calls))
+
+abbrev pub ArrowSignature : Bool → Parser → Parser → Step → Type 0
+ArrowSignature async a b r =
+    (d : arrows.Signature async a b r) × Run (arrow-signature async a b r) × guard.Signature d
+
+pub checked-arrow-signature : {async : Bool} {a b : Parser} {r : Step} → (d : arrows.Signature async a b r) →
+    Satisfied (ArrowSignatureCalls d) → ArrowSignature async a b r
+checked-arrow-signature d calls = (d, node d (supply (ArrowSignatureCalls d) calls), guard.signature d)
+
+abbrev pub ArrowAttempt : Parser → Parser → Bool → Bool → Bool → Type 0
+ArrowAttempt a x async sure ok = (d : arrows.Attempt a x async sure ok) × Satisfied (AttemptCalls d)
+
+pub attempt-result : {a x : Parser} {async sure ok : Bool} →
+    ArrowAttempt a x async sure ok → ok ≡ true → ArrowAttempt a x async sure true
+attempt-result d eq = rw (← eq) d
+
+abbrev pub ArrowProbe : Parser → Parser → arrows.ResultOfProbe → Type 0
+ArrowProbe a b r =
+    (d : arrows.Probe a b r) × Run (arrow-probe a b r) × guard.Probe d
+
+pub checked-arrow-probe : {a b : Parser} {r : arrows.ResultOfProbe} → (d : arrows.Probe a b r) →
+    Satisfied (ArrowProbeCalls d) → ArrowProbe a b r
+checked-arrow-probe d calls = (d, node d (supply (ArrowProbeCalls d) calls), guard.probe d)
+
+abbrev pub ArrowDecision : Bool → Parser → Parser → trial.ResultOfChoice → Type 0
+ArrowDecision allow a b r = (d : trial.Choice allow a b r) × Satisfied (trial.Required d)
+
+pub decision : {allow : Bool} {a b p q : Parser} {r s : trial.ResultOfChoice} →
+    ArrowDecision allow a b r → a ≡ p → b ≡ q → r ≡ s → ArrowDecision allow p q s
+decision d x y z = rw (← x, ← y, ← z) d
+
+abbrev pub BinaryHead : Bool → Parser → Parser → Type 0
+BinaryHead allow a p = (d : assign.Head allow a p) × Satisfied (trial.Required d.0.1)
+
+pub assigned : {allow : Bool} {a b : Parser} {r : Step} → (d : assign.Derive (assign.assignment-in allow) a b r) →
+    Satisfied (Assignment d) → Run (operand-in allow a b r)
+assigned d calls = node d (supply (Assignment d) calls)
+
+abbrev pub Substitution : Parser → Parser → Step → Type 0
+Substitution a b r = (d : Substituted a b r) × Satisfied (SubstitutionCalls {a = a} {b = b} {r = r} d)
+
+pub substitution-result : {a b : Parser} {r s : Step} → Substitution a b r → r ≡ s → Substitution a b s
+substitution-result d h = rw (← h) d
+
+abbrev pub SpanPrefix : Bool → Parser → Parser → Type 0
+SpanPrefix tagged a p = (d : gram.TemplatePrefix Substituted 240 tagged a p) × Satisfied (SpanCalls d)
+
+abbrev pub ExpressionTemplate : Bool → Parser → Parser → Step → Type 0
+ExpressionTemplate tagged a b r = Run (template tagged a b r)
+
+pub checked-template : {tagged : Bool} {a b : Parser} {r : Step} →
+    (d : Template Substituted 240 tagged 229 (mark a) a b r) → Satisfied (TemplateCalls d) →
+    ExpressionTemplate tagged a b r
+checked-template d calls = node d (supply (TemplateCalls d) calls)
+
+abbrev pub Modified : Parser → Parser → Type 0
+Modified a p = (d : ParameterHead a p) × Satisfied (ParameterHeadCalls d)
+
+abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
+Parameter mode a b r = sigs.ParameterRun mode a b r × Run (parameter mode a b r)
+
+pub checked-parameter : {mode : Bool} {a b : Parser} {r : Step} →
+    (d : sigs.ParameterRun mode a b r) → Satisfied (ParameterCalls d) → Parameter mode a b r
+checked-parameter d calls = (d, node d (supply (ParameterCalls d) calls))
+
+abbrev pub ParameterPrefix : Bool → Bool → Parser → Parser → Type 0
+ParameterPrefix bracket mode a p = (pre : sigs.Prefix bracket mode a p) × Satisfied (ParameterPrefixCalls pre)
+
+abbrev pub Parameters : Bool → Bool → Parser → Parser → Step → Type 0
+Parameters bracket mode a b r =
+    (d : sigs.ParametersIn bracket mode a b r) × Run (parameters bracket mode a b r) × guard.ListCheck d
+
+pub checked-parameters : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    (d : sigs.ParametersIn bracket mode a b r) → Satisfied (ParametersCalls d) → Parameters bracket mode a b r
+checked-parameters d calls = (d, node d (supply (ParametersCalls d) calls), guard.parameters d)
+
+abbrev pub CallableHead : Bool → Parser → Parser → Type 0
+CallableHead ctor a p = (h : sigs.CallableHead ctor a p) × Satisfied (CallableHeadCalls h)
+
+abbrev pub CallableGenerics : Bool → Bool → Parser → Parser → Type 0
+CallableGenerics mode ctor a q =
+    (h : sigs.CallableGenerics mode ctor a q) × Satisfied (CallableGenericCalls h)
+
+abbrev pub CallableParameters : Bool → Bool → Parser → Parser → Type 0
+CallableParameters mode ctor a x =
+    (h : sigs.CallableParameters mode ctor a x) × Satisfied (CallableParamCalls h)
+
+abbrev pub Initializer : Parser → Parser → Step → Type 0
+Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)
+
+pub checked-initialize : {a b : Parser} {r : Step} →
+    (d : sigs.Initializer a b r) → Satisfied (InitCalls {a = a} {b = b} {r = r} d) → Initializer a b r
+checked-initialize {a} {b} {r} d calls = (d, node d (supply (InitCalls {a = a} {b = b} {r = r} d) calls))
+
+abbrev pub PropertyName : Parser → Parser → Step → Type 0
+PropertyName a b r = sigs.PropertyName a b r × Run (property-name a b r)
+
+pub checked-property-name : {a b : Parser} {r : Step} →
+    (d : sigs.PropertyName a b r) → Satisfied (NameCalls d) → PropertyName a b r
+checked-property-name d calls = (d, node d (supply (NameCalls d) calls))
+
+abbrev pub IndexSignature : Mark → Parser → Parser → Step → Type 0
+IndexSignature m a b r = (d : sigs.Index m a b r) × Satisfied (IndexSignatureCalls d)
+
+pub at-index : {m n : Mark} {a b : Parser} {r : Step} →
+    m ≡ n → IndexSignature m a b r → IndexSignature n a b r
+at-index h d = rw (← h) d
+
+abbrev pub ClassField : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Type 0
+ClassField m k start opt a b r = methods.ClassField m k start opt a b r × Run (field m k start opt a b r)
+
+pub checked-field : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    (d : methods.ClassField m k start opt a b r) → Satisfied (FieldCalls d) → ClassField m k start opt a b r
+checked-field d calls = (d, node d (supply (FieldCalls d) calls))
+
+abbrev pub Member : Parser → Parser → Step → Type 0
+Member a b r = classes.Member a b r × Run (class-member a b r)
+
+pub checked-class-member : {a b : Parser} {r : Step} →
+    (d : classes.Member a b r) → Satisfied (MemberCalls d) → Member a b r
+checked-class-member d calls = (d, node d (supply (MemberCalls d) calls))
+
+abbrev pub Method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Method m k async gen obj exported a b r =
+    methods.Method m k async gen obj exported a b r × Run (method m k async gen obj exported a b r)
+
+pub checked-method : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    (d : methods.Method m k async gen obj exported a b r) → Satisfied (MethodCalls d) →
+    Method m k async gen obj exported a b r
+checked-method d calls = (d, node d (supply (MethodCalls d) calls))
+
+abbrev pub Function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Function m expr async def exported a b r =
+    methods.Function m expr async def exported a b r × Run (function m expr async def exported a b r)
+
+pub checked-function : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    (d : methods.Function m expr async def exported a b r) → Satisfied (FunctionCalls d) →
+    Function m expr async def exported a b r
+checked-function d calls = (d, node d (supply (FunctionCalls d) calls))
+
+abbrev pub PropertyStart : Parser → Bool → ℕ → Parser → Type 0
+PropertyStart a async kind p = (head : methods.Prefix a async kind p) × Satisfied (PropertyStartCalls {a = a} head)
+
+abbrev pub Ordinary : Parser → Bool → Bool → Parser → Type 0
+Ordinary a async gen p = (d : methods.Ordinary a async gen p) × Satisfied (PropertyStartCalls {a = a} d.1)
+
+abbrev pub Key : Parser → Bool → Bool → Bool → Parser → Type 0
+Key a async gen short x = (d : methods.Key a async gen short x) × Satisfied (KeyCalls {a = a} d)
+
+abbrev pub Property : Parser → Parser → Step → Type 0
+Property a b r = Run (property a b r)
+
+pub member : {a b : Parser} {r : Step} → (d : methods.Property a b r) →
+    Satisfied (PropertyCalls d) → Property a b r
+member d calls = node d (supply (PropertyCalls d) calls)
+
+abbrev pub ListPrefix : ℕ → Parser → Parser → Type 0
+ListPrefix k a p = (d : atoms.Prefix k a p) × Satisfied (PrefixCalls d)
+
+abbrev pub Added : ℕ → Parser → ℕ → Parser → Type 0
+Added k a before x = (d : atoms.Added k a before x) ×
+    Satisfied (both (PrefixCalls d.1) (ElementCalls d.3))
+
+pub added : {k before : ℕ} {a p x : Parser} → ListPrefix k a p → before ≡ p.token.start →
+    ((d : atoms.Element k p x (Ok tt)) × Satisfied (ElementCalls d)) → Added k a before x
+added {p} pre start item = ((p, pre.0, start, item.0), (pre.1, item.1))
+
+abbrev pub Items : ℕ → Parser → Parser → Step → Type 0
+Items k a b r = (d : atoms.Items k a b r) × Satisfied (ListCalls d)
+
+abbrev pub Group : ℕ → Parser → Parser → Step → Type 0
+Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
+
+abbrev pub Container : Bool → Bool → Parser → Parser → Step → Type 0
+Container attribute spread a b r = (d : jsx.Container attribute spread a b r) × Satisfied (ContainerCalls d)
+
+abbrev pub JsxPrefix : Parser → Parser → Type 0
+JsxPrefix a p = (d : jsx.Prefix a p) × Satisfied (JsxPrefixCalls d)
+
+abbrev pub JsxItem : Parser → Parser → Step → Type 0
+JsxItem p b r = (d : jsx.Attribute p b r) × Satisfied (JsxItemCalls d)
+
+pub jsx-spread : {p b : Parser} {r : Step} → p.token.kind ≡ 19 →
+    Container true true p b r → JsxItem p b r
+jsx-spread h d = (jsx.spread h d.0, d.1)
+
+pub jsx-braces : {a p q x b : Parser} {r : Step} → ¬ (a.token.kind ≡ 19) → jsx.TagName false a p (Ok tt) →
+    Expect 64 p q (Ok tt) → q.token.kind ≡ 19 → Container true false q x r →
+    b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 292 x ] → JsxItem a b r
+jsx-braces h name equals kind d end =
+    (jsx.initialized h name equals (jsx.braces kind d.0) end, d.1)
+
+abbrev pub JsxAdded : Parser → ℕ → Parser → Type 0
+JsxAdded a before b =
+    (p : Parser) × JsxPrefix a p × before ≡ p.token.start × ¬ (jsx.Stop p) ×
+    JsxItem p b (Ok tt)
+
+abbrev pub JsxAttributes : Parser → Parser → Step → Type 0
+JsxAttributes a b r = (d : jsx.Attributes a b r) × Satisfied (JsxListCalls d)
+
+pub jsx-failed : {a p b : Parser} {e : Diagnostic} → JsxPrefix a p → ¬ (jsx.Stop p) →
+    JsxItem p b (Err e) → JsxAttributes a b (Err e)
+jsx-failed pre h d = (jsx.failed pre.0 h d.0, (pre.1, d.1))
+
+pub jsx-blocked : {a b : Parser} {before : ℕ} {e : Diagnostic} → JsxAdded a before b →
+    b.token.start ≤ before → e ≡ issue b.token 1128 → JsxAttributes a b (Err e)
+jsx-blocked d h err = (jsx.blocked d.1.0 d.3 d.4.0 (grind) err, (d.1.1, d.4.1))
+
+abbrev pub Forest : Parser → Parser → Type 0
+Forest a p = (d : jsx.Forest a p) × Satisfied (ForestCalls d)
+
+abbrev pub JsxChild : Parser → Parser → Step → Type 0
+JsxChild p b r = (d : jsx.Child p b r) × Satisfied (ChildCalls d)
+
+pub jsx-interpolation : {p b : Parser} {r : Step} → p.end < length p.source.now →
+    get_or p.source.now p.end 0 ≡ 123 → Container false false p b r → JsxChild p b r
+jsx-interpolation len brace d = (jsx.interpolation len brace d.0, d.1)
+
+abbrev pub JsxChildStep : Parser → ℕ → Parser → Type 0
+JsxChildStep a before b = (p : Parser) × Forest a p × before ≡ p.end × JsxChild p b (Ok tt)
+
+abbrev pub JsxChildren : ℕ → Bool → Parser → Parser → Step → Type 0
+JsxChildren n f a b r = (d : jsx.Children n f a b r) × Satisfied (ChildrenCalls d)
+
+abbrev pub JsxElement : Parser → Parser → Step → Type 0
+JsxElement a b r = Run (jsx-element a b r)
+
+pub checked-jsx : {a b : Parser} {r : Step} →
+    (d : jsx.Element a b r) → Satisfied (JsxElementCalls d) → JsxElement a b r
+checked-jsx d calls = node d (supply (JsxElementCalls d) calls)
+
+abbrev pub JsxHead : Parser → Bool → ℕ → ℕ → ℕ → Parser → Type 0
+JsxHead a f i j loc q = (h : jsx.Head a f i j loc q) × Satisfied (HeadCalls h)
+
+pub attrs-result : {a b : Parser} {r s : Step} → JsxAttributes a b r → r ≡ s → JsxAttributes a b s
+attrs-result d h = rw (← h) d
+
+abbrev pub JsxNamed : Parser → ℕ → ℕ → ℕ → Parser → Type 0
+JsxNamed a i j loc x = (d : jsx.Named a i j loc x) × Satisfied (TagArguments d.1 x)
+
+pub jsx-named : {a x p q : Parser} {f : Bool} {i j loc : ℕ} → JsxNamed a i j loc x →
+    f ≡ false → JsxAttributes x p (Ok tt) → ¬ (p.token.kind ≡ 44) → q ≡ p → JsxHead a f i j loc q
+jsx-named h test attrs stop eq = rw eq (jsx.named h.0 test attrs.0 stop, (h.1, attrs.1))
+
+pub kids-result : {n loc : ℕ} {f : Bool} {a b : Parser} {r s : Step} → JsxChildren n f a b r →
+    n ≡ loc → r ≡ s → JsxChildren loc f a b s
+kids-result d eq h = rw (← h) (rw (← eq) d)
+
+pub jsx-paired : {a : Parser} {i j loc : ℕ} {f : Bool} {q x p y b : Parser} {u r : Step} →
+    JsxHead a f i j loc q → Expect 32 q x (Ok tt) → p ≡ close (mark a) (cond f 290 287) x →
+    JsxChildren (cond f a.end loc) f p y u → jsx.Finish a f i j y u b r → JsxElement a b r
+jsx-paired h angle start kids finish =
+    checked-jsx (jsx.paired-element h.0 angle start kids.0 finish) (h.1, kids.1)
+
+pub jsx-child-error : {n : ℕ} {f : Bool} {a p b : Parser} {err e : Diagnostic} → Forest a p →
+    JsxChild p b (Err err) → jsx.ChildError b (jsx.unclosed n f) err e → JsxChildren n f a b (Err e)
+jsx-child-error pre child err = (jsx.child-error pre.0 child.0 err, (pre.1, child.1))
+
+pub jsx-stalled : {n before : ℕ} {f : Bool} {a b : Parser} {e : Diagnostic} → JsxChildStep a before b →
+    b.end ≤ before → e ≡ issue b.token 1128 → JsxChildren n f a b (Err e)
+jsx-stalled d h err = (jsx.no-progress d.1.0 d.3.0 (grind) err, (d.1.1, d.3.1))
+
+abbrev pub Primary : Bool → Bool → Parser → Parser → Step → Type 0
+Primary ctor deco a b r = (d : atoms.Primary ctor a b r) × Satisfied (PrimaryCalls deco d)
+
+abbrev pub Decorated : Parser → Parser → Step → Type 0
+Decorated a b r = Run (decorated-class a b r)
+
+pub decorated : {a b : Parser} {r : Step} → (d : methods.Decorated a b r) →
+    Satisfied (DecoratedCalls d) → Decorated a b r
+decorated d calls = node d (supply (DecoratedCalls d) calls)
+
+pub group : {ctor deco : Bool} {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
+    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary ctor deco a b r
+group start skip body end = (atoms.group start skip body.0 end, body.1)
+
+pub collection : {ctor deco : Bool} {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
+    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary ctor deco a b r
+collection delim items end = (atoms.collection delim items.0 end, items.1)
+
+abbrev pub Tail : Mark → Bool → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
+Tail m ctor heritage optional deco a b r = (d : atoms.Tail m ctor heritage optional deco a b r) × Satisfied (TailCalls d)
+
+pub checked-probe : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
+    (d : ty.Speculate heritage a b r) → Satisfied (ProbeCalls d) → Run (probe heritage a b r)
+checked-probe d calls = node d (supply (ProbeCalls d) calls)
+
+abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
+TypeList heritage applied a p = atoms.TypeList heritage applied a p × Run (TypeCall heritage applied a p)
+
+pub invoked : {m : Mark} {ctor heritage optional deco args : Bool} {a p x b : Parser} →
+    TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    Items 22 p x (Ok tt) → b ≡ close m 214 x → Tail m ctor heritage optional deco a b (Ok true)
+invoked {x} types ordinary start items end =
+    (atoms.call types.0 ordinary start (λ i. true, x, items.0, end), (types.1, items.1))
+
+pub failed-call : {m : Mark} {ctor heritage optional deco args : Bool} {a p b : Parser} {e : Diagnostic} →
+    TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    Items 22 p b (Err e) → Tail m ctor heritage optional deco a b (Err e)
+failed-call types ordinary start items = (atoms.call types.0 ordinary start items.0, (types.1, items.1))
+
+pub constructor : {m : Mark} {ctor heritage optional deco args : Bool} {a p b : Parser} {r : atoms.Continue} →
+    TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
+    ¬ (args ≡ true × p.token.kind ≡ 25) → ¬ (atoms.Index args deco p) →
+    (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+    (p.token.kind ≡ 21 → elim r [
+        | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
+        | Err e ↦ Items 22 p b (Err e)
+    ]) → Tail m ctor heritage optional deco a b r
+constructor {r = Ok _} types plain ctor dot generic miss bare lists =
+    (atoms.constructor types.0 plain ctor dot generic miss bare (λ h. ((lists h).0, (lists h).1.0)),
+     (types.1, λ h. (lists h).1.1))
+constructor {r = Err _} types plain ctor dot generic miss bare lists =
+    (atoms.constructor types.0 plain ctor dot generic miss bare (λ h. (lists h).0), (types.1, λ h. (lists h).1))
+
+abbrev pub Suffix : Mark → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Suffix m ctor heritage deco p b r = (d : atoms.Suffix m ctor heritage deco p b r) × Satisfied (SuffixCalls d)
+
+pub index : {m : Mark} {ctor heritage deco opt : Bool} {p q x y b : Parser} {r : Step} →
+    atoms.Ready ctor p opt q → atoms.Bracket deco opt q x → ¬ (x.token.kind ≡ 24) →
+    Group 24 x y r → atoms.Finish m 213 y b r → Suffix m ctor heritage deco p b r
+index question bracket valid body end = (atoms.index question bracket valid body.0 end, body.1)
+
+pub continued : {m : Mark} {ctor heritage deco opt : Bool} {p q b : Parser} {r : Step} →
+    atoms.Fallback ctor deco p opt q →
+    Tail m ctor heritage opt deco q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+    Suffix m ctor heritage deco p b r
+continued start body = (atoms.continued start body.0, body.1)
+
+abbrev pub ChainPrefix : Bool → Bool → Bool → Parser → Parser → Type 0
+ChainPrefix ctor heritage deco a p =
+    (d : atoms.Chain ctor heritage deco a false p (Ok tt)) × Satisfied (ChainCalls d)
+
+abbrev pub Extend : Bool → Bool → Bool → Parser → ℕ → Parser → Type 0
+Extend ctor heritage deco a before b = (d : atoms.Extend ctor heritage deco a before b) ×
+    Satisfied (both (ChainCalls d.1) (SuffixCalls d.3))
+
+pub extended : {ctor heritage deco : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage deco a p →
+    p.token.start ≡ before → Suffix (mark a) ctor heritage deco p b (Ok tt) → Extend ctor heritage deco a before b
+extended {p} pre start suffix = ((p, pre.0, start, suffix.0), (pre.1, suffix.1))
+
+abbrev pub InfixPrefix : ℕ → Parser → Parser → Type 0
+InfixPrefix min a b = (d : binary.Chain false min a b) × Satisfied (InfixCalls d)
+
+abbrev pub Binary : ℕ → Parser → Parser → Type 0
+Binary min a b = binary.Chain true min a b × Run (precedence min a b)
+
+pub finished : {min : ℕ} {a b : Parser} → (d : binary.Chain true min a b) →
+    Satisfied (InfixCalls d) → Binary min a b
+finished d calls = (d, node d (supply (InfixCalls d) calls))
+
+abbrev pub Failure : ℕ → Parser → Parser → Diagnostic → Type 0
+Failure min a b e = binary.Failure min a b e × Run (rejected-infix min a b e)
+
+pub failure : {min : ℕ} {a b : Parser} {e : Diagnostic} → (d : binary.Failure min a b e) →
+    Satisfied (FailureCalls d) → Failure min a b e
+failure d calls = (d, node d (supply (FailureCalls d) calls))
+
+abbrev pub TypeItems : Parser → Parser → Type 0
+TypeItems a b = (d : ty.Prefix a b) × Satisfied (TypeItemCalls d)
+
+pub checked-arguments : {a b : Parser} {r : Step} → (d : ty.Arguments a b r) →
+    Satisfied (TypeArgumentCalls d) → Run (type-arguments a b r)
+checked-arguments d calls = node d (supply (TypeArgumentCalls d) calls)
+
+abbrev pub UnaryHead : Parser → ℕ → Parser → Type 0
+UnaryHead a k b = (d : unary.Head a k b) × Satisfied (UnaryHeadCalls d)
+
+abbrev pub Unary : Bool → Parser → Parser → Step → Type 0
+Unary outer a b r = unary.DeriveIn outer a b r × Run (unary-in outer a b r) × powers.Admissible outer a b r
+
+pub checked-unary : {outer : Bool} {a b : Parser} {r : Step} → (d : unary.DeriveIn outer a b r) →
+    Satisfied (UnaryCalls d) → Unary outer a b r
+checked-unary d calls = (d, node d (supply (UnaryCalls d) calls), powers.prove d)
+
+abbrev pub Chain : Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Chain ctor heritage deco a b r = atoms.Chain ctor heritage deco a true b r × Run (chain ctor heritage deco a b r)
+
+pub checked-chain : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
+    (d : atoms.Chain ctor heritage deco a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage deco a b r
+checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
+
+pub begin : {ctor heritage deco : Bool} {a b : Parser} →
+    Primary ctor deco a b (Ok tt) → Frame a b → expr.Builds expr.Primary a b → expr.Lead a b →
+    b.depth ≡ a.depth → ChainPrefix ctor heritage deco a b
+begin atom frame built lead depth = (atoms.begin atom.0 frame built lead depth, atom.1)
+
+pub failed : {ctor heritage deco : Bool} {a b : Parser} {e : Diagnostic} →
+    Primary ctor deco a b (Err e) → Frame a b → Chain ctor heritage deco a b (Err e)
+failed atom frame = checked-chain (atoms.failed atom.0 frame) atom.1
+
+pub rejected : {ctor heritage deco : Bool} {a p b : Parser} {e : Diagnostic} →
+    ChainPrefix ctor heritage deco a p → Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a b (Err e)
+rejected pre suffix = checked-chain (atoms.rejected pre.0 suffix.0) (pre.1, suffix.1)
+
+pub done : {ctor heritage deco opt : Bool} {a p q x b : Parser} →
+    ChainPrefix ctor heritage deco a p → atoms.Fallback ctor deco p opt q →
+    Tail (mark a) ctor heritage opt deco q x (Ok false) →
+    b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a b (Ok tt)
+done pre start tail end = checked-chain (atoms.done pre.0 start tail.0 end) (pre.1, tail.1)
+
+pub project : {g : Goal} → Run g → Local g
+project (node d _) = d
+
+abbrev pub BasicRuns : Parser → Parser → Step → Type 0
+BasicRuns a b r =
+    (a.token.kind ≡ 19 → Run (block a b r)) ×
+    (forms.Flow a.token.kind → Run (control (mark a) a b r)) ×
+    (a.token.kind ≡ 113 → Run (handler (mark a) a b r)) ×
+    (a.token.kind ≡ 99 → Run (iteration (mark a) a b r)) ×
+    (forms.JumpKind a.token.kind → Run (jump (mark a) a b r)) ×
+    (a.token.kind ≡ 109 → Run (selection (mark a) a b r))
+
+abbrev pub Choice : Bool → Parser → Parser → Step → Type 0
+Choice file a b r =
+    ((forms.Basic file a b r × BasicRuns a b r) ⊎
+        (forms.StaticImport a b r × Run (import-statement (mark a) a b r)) ⊎
+        (forms.AtDeclaration a b r × Run (declaration a b r)) ⊎
+        (forms.Introduced a × Run (variable-statement a b r))) ⊎
+    (forms.Ordinary a × Run (expression a b r))
+
+abbrev pub Selected : Bool → Parser → Parser → Step → Type 0
+Selected file a b r = a.depth < 256 → Choice file (enter a) (forms.child b r) r
+
+abbrev pub branch : {file : Bool} {a b : Parser} {r : Step} → Choice file a b r → Branch file a b r
+branch (inl (inl basic)) = inl (inl basic.0)
+branch (inl (inr (inl imp))) = inl (inr (inl imp.0))
+branch (inl (inr (inr (inl decl)))) = inl (inr (inr (inl decl.0)))
+branch (inl (inr (inr (inr vars)))) = inl (inr (inr (inr (vars.0, project vars.1))))
+branch (inr ordinary) = inr ordinary.0
+
+pub satisfy : {file : Bool} {a b : Parser} {r : Step} → (d : Choice file a b r) →
+    (g : Goal) → Call {file = file} (branch {file = file} d) g → Run g
+satisfy (inl (inl basic)) g (inl h) = rw h.1 (basic.1.0 h.0)
+satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inl h))) = rw h.1 (basic.1.2 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inl h)))) = rw h.1 (basic.1.3 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inr (inl h))))) = rw h.1 (basic.1.4 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inr (inr h))))) = rw h.1 (basic.1.5 h.0)
+satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
+satisfy (inl (inr (inr (inl decl)))) g eq = rw eq decl.1
+satisfy (inl (inr (inr (inr vars)))) g eq = rw eq vars.1
+satisfy (inr ordinary) g eq = rw eq ordinary.1
+
+pub statement-choice : {file : Bool} {a b : Parser} {r : Step} →
+    (256 ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) → Selected file a b r → dispatch-test.Verdict file a b r
+statement-choice {file} {a} {b} {r} limit call =
+    dispatch-test.validate file a b r limit
+        (λ room. (branch {file = file} (call room), satisfy {file = file} (call room)))
+
+pub checked-choice : {a b : Parser} {r : Step} → Choice false a b r → forms.Derive forms.choice a b r
+checked-choice (inl (inl basic)) = forms.specialized (inl basic.0)
+checked-choice (inl (inr (inl imp))) = forms.specialized (inr (inl imp.0))
+checked-choice (inl (inr (inr (inl decl)))) = forms.specialized (inr (inr (inl decl.0)))
+checked-choice (inl (inr (inr (inr vars)))) = forms.specialized (inr (inr (inr (vars.0, project vars.1))))
+checked-choice (inr ordinary) = forms.ordinary ordinary.0 (project ordinary.1)
+
+pub checked : {a b : Parser} {r : Step} →
+    forms.Outcome false a b r → forms.Nested a b r → Selected false a b r → forms.Derive forms.statement a b r
+checked d nested next = forms.dispatch d nested.0 nested.1 nested.2 nested.3 nested.4
+    (λ room. checked-choice (next room))
+
+pub select : {file : Bool} {a b : Parser} {r : Step} →
+    forms.Outcome file a b r → forms.Nested a b r → Selected file a b r → Run (statement file a b r)
+select {file} d nested next =
+    node (d, nested, λ room. branch {file = file} (next room)) (λ g h. satisfy {file = file} (next h.0) g h.1)
+
+abbrev pub Base : Parser → Parser → Step → Type 0
+Base a b r = (d : atoms.Base a b r) × Satisfied (BaseCalls d)
+
+abbrev pub Heritage : atoms.Phase → Parser → Parser → Step → Type 0
+Heritage phase a b r = (d : atoms.Heritage a phase b r) × Satisfied (HeritageCalls d)
+
+pub next-base : {m : Mark} {sep : Bool} {a p x b : Parser} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+    atoms.BaseComma x sep b → p.token.start < b.token.start → Heritage (atoms.bases m sep) a b (Ok tt)
+next-base pre guard item comma moved =
+    (atoms.next-base pre.0 guard item.0 comma moved, (pre.1, item.1))
+
+pub base-stalled : {m : Mark} {sep : Bool} {a p x b : Parser} {e : Diagnostic} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+    atoms.BaseComma x sep b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+    Heritage atoms.complete a b (Err e)
+base-stalled pre guard item comma stuck err =
+    (atoms.base-stalled pre.0 guard item.0 comma stuck err, (pre.1, item.1))
+
+pub bad-base : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p b (Err e) →
+    Heritage atoms.complete a b (Err e)
+bad-base pre guard item = (atoms.bad-base pre.0 guard item.0, (pre.1, item.1))
+
+abbrev pub ClassPrefix : Bool → Parser → Parser → Type 0
+ClassPrefix exported a b = (d : classes.Prefix exported a b) × Satisfied (ClassPrefixCalls d)
+
+abbrev pub Class : Mark → Bool → Bool → Parser → Parser → Step → Type 0
+Class m expr exported a b r = classes.Class m expr exported a b r × Run (class m expr exported a b r)
+
+pub checked-class : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    (d : classes.Class m expr exported a b r) → Satisfied (ClassCalls d) → Class m expr exported a b r
+checked-class d calls = (d, node d (supply (ClassCalls d) calls))
+
+abbrev pub Parents : Bool → Parser → Parser → Parser → Step → Type 0
+Parents exported a x p r = (params : classes.Parameters a x) × Run (type-parameters true params.0 x (Ok tt)) ×
+    Heritage atoms.complete (record x { in_async = a.in_async || exported }) p r
+
+pub bases-error : {m : Mark} {expr exported : Bool} {a x b : Parser} {e : Diagnostic} →
+    Parents exported a x b (Err e) → Class m expr exported a b (Err e)
+bases-error d = checked-class (classes.bases-error (d.0, d.2.0)) (d.1, d.2.1)
+
+pub open-error : {m : Mark} {expr exported : Bool} {a x p b : Parser} {e : Diagnostic} →
+    Parents exported a x p (Ok tt) → Expect 19 p b (Err e) → Class m expr exported a b (Err e)
+open-error d bad = checked-class (classes.open-error (d.0, d.2.0) bad) (d.1, d.2.1)
+
+pub open-class : {exported : Bool} {a x p b : Parser} →
+    Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → ClassPrefix exported a b
+open-class d left = (classes.open-class (d.0, d.2.0) left, (d.1, d.2.1))
+
+abbrev pub EnumPrefix : Parser → Parser → Type 0
+EnumPrefix a b = (d : decl.EnumPrefix a b) × Satisfied (EnumPrefixCalls d)
+
+abbrev pub Enum : Mark → Parser → Parser → Step → Type 0
+Enum m a b r = (d : decl.Enum m a b r) × Satisfied (EnumCalls d)
+
+abbrev pub ModulePrefix : ℕ → Parser → Mark → Parser → Type 0
+ModulePrefix k a body x = (p : Parser) × forms.ModuleBody k a p × body ≡ mark p × Run (prefix p x)
+
+abbrev pub Module : Mark → ℕ → Parser → Parser → Step → Type 0
+Module m k a b r = Run (namespace-body m k a b r)
+
+pub checked-module : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    (d : forms.Module m k a b r) → Satisfied (ModuleCalls d) → Module m k a b r
+checked-module d calls = node d (supply (ModuleCalls d) calls)
+
+abbrev pub Signature : Mark → ℕ → Parser → Parser → Step → Type 0
+Signature m k a b r = (d : methods.TypeSignature m k a b r) × Satisfied (SignatureCalls d)
+
+abbrev pub TypeMember : Parser → Parser → Step → Type 0
+TypeMember a b r = (d : methods.TypeMember a b r) × Satisfied (TypeMemberCalls d)
+
+pub at-member : {m n : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    m ≡ n → Signature m k a b r → Signature n k a b r
+at-member h d = rw (← h) d
+
+pub member-result : {a b : Parser} {r s : Step} → TypeMember a b r → r ≡ s → TypeMember a b s
+member-result d h = rw (← h) d
+
+abbrev pub MemberPrefix : Parser → Parser → Type 0
+MemberPrefix a b = (d : methods.MemberPrefix a b) × Satisfied (MemberPrefixCalls d)
+
+abbrev pub Members : Parser → Parser → Step → Type 0
+Members a b r = (d : methods.Members a b r) × Satisfied (MembersCalls d)
+
+abbrev pub TypeBody : Parser → Parser → Step → Type 0
+TypeBody a b r = (d : methods.TypeBody a b r) × Satisfied (TypeBodyCalls d)
+
+pub members-result : {a b : Parser} {r s : Step} → Members a b r → r ≡ s → Members a b s
+members-result d h = rw (← h) d
+
+abbrev pub ConstraintValue : Parser → Parser → Step → Type 0
+ConstraintValue a b r = (d : sigs.ConstraintValue a b r) × Satisfied (ConstraintValueCalls d)
+
+abbrev pub Scratch : Parser → Parser → Step → Type 0
+Scratch a x r = ConstraintValue (record a { nodes = [] }) x r
+
+pub scratch-result : {a p x : Parser} {r s : Step} →
+    ConstraintValue p x r → p ≡ record a { nodes = [] } → r ≡ s → Scratch a x s
+scratch-result d start result = rw (← start) (rw (← result) d)
+
+abbrev pub ExpressionConstraint : Bool → Parser → Parser → Step → Type 0
+ExpressionConstraint mode a b r = (d : sigs.ExpressionConstraint mode a b r) × Satisfied (ExpressionConstraintCalls d)
+
+abbrev pub GenericTail : Bool → Parser → Parser → Step → Type 0
+GenericTail mode a b r = (d : sigs.GenericTail mode a b r) × Satisfied (GenericTailCalls d)
+
+pub tail-result : {mode : Bool} {a b : Parser} {r s : Step} →
+    GenericTail mode a b r → r ≡ s → GenericTail mode a b s
+tail-result d h = rw (← h) d
+
+abbrev pub GenericListPrefix : Bool → Parser → Parser → Type 0
+GenericListPrefix mode a b = (d : sigs.GenericListPrefix mode a b) × Satisfied (GenericPrefixCalls d)
+
+abbrev pub GenericList : Bool → Parser → Parser → Step → Type 0
+GenericList mode a b r = sigs.GenericList mode a b r × Run (type-parameters mode a b r)
+
+pub checked-generic-list : {mode : Bool} {a b : Parser} {r : Step} → (d : sigs.GenericList mode a b r) →
+    Satisfied (GenericListCalls d) → GenericList mode a b r
+checked-generic-list d calls = (d, node d (supply (GenericListCalls d) calls))
+
+abbrev pub MappedParameter : Parser → Parser → Step → Type 0
+MappedParameter a b r = (d : ty.MappedParameter a b r) × Satisfied (MappedParameterCalls d)
+
+pub mapped-parameter-result : {a b : Parser} {r s : Step} →
+    MappedParameter a b r → r ≡ s → MappedParameter a b s
+mapped-parameter-result d h = rw (← h) d
+
+abbrev pub Mapping : Parser → Parser → Type 0
+Mapping a x = (d : methods.Mapping a x) × Satisfied (MappingCalls {a = a} d)
+
+abbrev pub MappedKey : Parser → Parser → Type 0
+MappedKey a y = (d : methods.MappedKey a y) × Satisfied (MappedKeyCalls {a = a} d)
+
+abbrev pub MappedValue : Parser → Parser → Type 0
+MappedValue a z = (d : methods.MappedValue a z) × Satisfied (MappedValueCalls {a = a} d)
+
+abbrev pub Mapped : Mark → Parser → Parser → Step → Type 0
+Mapped m a b r = (d : methods.Mapped m a b r) × Satisfied (MappedCalls d)
+
+abbrev pub ObjectType : Mark → Parser → Parser → Step → Type 0
+ObjectType m a b r = a.token.kind ≡ 19 → ObjectLayer Mapped TypeBody m a b r
+
+pub heritage-result : {a b : Parser} {r s : Step} →
+    Heritage atoms.complete a b r → r ≡ s → Heritage atoms.complete a b s
+heritage-result d h = rw (← h) d
+
+pub type-body-result : {a b : Parser} {r s : Step} → TypeBody a b r → r ≡ s → TypeBody a b s
+type-body-result d h = rw (← h) d
+
+abbrev pub AliasType : Parser → Parser → Step → Type 0
+AliasType a b r = (d : ty.AliasType a b r) × Satisfied (AliasTypeCalls a b r d)
+
+pub alias-type-result : {a b : Parser} {r t : Step} → AliasType a b r → r ≡ t → AliasType a b t
+alias-type-result d eq = rw (← eq) d
+
+abbrev pub TypeDeclaration : Mark → Parser → Parser → Step → Type 0
+TypeDeclaration m a b r = (d : methods.TypeDeclaration m a b r) × Satisfied (TypeDeclarationCalls d)
+
+abbrev pub TypeHead : Parser → Parser → Type 0
+TypeHead a p = (h : methods.TypeHead a p) × Run (type-parameters true h.0 p (Ok tt))
+
+pub interface-bases : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    a.token.kind ≡ 120 → TypeHead a p → Heritage atoms.complete p b (Err e) →
+    TypeDeclaration m a b (Err e)
+interface-bases h header d = (methods.interface-bases h header.0 d.0, (header.1, d.1))
+
+abbrev pub ModuleSource : Parser → Parser → Step → Type 0
+ModuleSource a b r = (d : modules.ModuleSource a b r) × Satisfied (SourceCalls d)
+
+abbrev pub AttributePrefix : Parser → Bool → Parser → Type 0
+AttributePrefix a more b = (d : modules.Prefix a more b) × Satisfied (AttributeSteps d)
+
+abbrev pub AttributeList : Mark → Parser → Parser → Step → Type 0
+AttributeList m a b r = (d : modules.AttributeList m a b r) × Satisfied (AttributeCalls d)
+
+pub more-attributes : {a b : Parser} {more : Bool} →
+    AttributePrefix a more b → more ≡ true → AttributePrefix a true b
+more-attributes d h = rw (← h) d
+
+abbrev pub Options : Parser → Parser → Step → Type 0
+Options a b r = (d : modules.Options a b r) × Satisfied (OptionsCalls d)
+
+pub options-list : {a x b : Parser} {e : Diagnostic} →
+    modules.OptionsHead a x → AttributeList (mark x) x b (Err e) → Options a b (Err e)
+options-list head attrs = (modules.options-list head attrs.0, attrs.1)
+
+pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
+    modules.OptionsHead a x → AttributeList (mark x) x y (Ok tt) →
+    modules.Delimiter y more z → Expect 20 z b r → Options a b r
+options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)
+
+abbrev pub TupleValue : TypeClause
+TupleValue a b r = (d : ty.TupleValue a b r) × Satisfied (TupleValueCalls d)
+
+abbrev pub TupleMember : TypeClause
+TupleMember a b r = (d : ty.TupleMember a b r) × Satisfied (TupleMemberCalls d)
+
+pub named-tuple : {a x y b : Parser} {r : Step} →
+    ty.TupleHeading a x → TupleValue x y r →
+    b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r
+named-tuple head d eq = (ty.named head d.0 eq, d.1)
+
+pub unnamed-tuple : {a b : Parser} {r : Step} →
+    predict.Argument a true → ty.TupleLabel a false → TupleValue a b r → TupleMember a b r
+unnamed-tuple start label d = (ty.unnamed start label d.0, d.1)
+
+abbrev pub TuplePrefix : Parser → Parser → Type 0
+TuplePrefix a b = (d : ty.TuplePrefix a b) × Satisfied (TuplePrefixCalls d)
+
+abbrev pub Tuple : Mark → TypeClause
+Tuple m a b r = (d : ty.Tuple m a b r) × Satisfied (TupleCalls d)
+
+pub tuple-more : {a p x b : Parser} → TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) →
+    ty.Separator x b → p.token.start < b.token.start → TuplePrefix a b
+tuple-more pre more d sep step = (ty.tuple-more pre.0 more d.0 sep step, (pre.1, d.1))
+
+pub tuple-stalled : {m : Mark} {a p x b : Parser} {e : Diagnostic} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) → ty.Separator x b →
+    b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Tuple m a b (Err e)
+tuple-stalled pre more d sep stop eq = (ty.tuple-stalled pre.0 more d.0 sep stop eq, (pre.1, d.1))
+
+pub tuple-error : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p b (Err e) → Tuple m a b (Err e)
+tuple-error pre more d = (ty.tuple-error pre.0 more d.0, (pre.1, d.1))
+
+pub tuple-final : {m : Mark} {a p x b : Parser} {r : Step} →
+    TuplePrefix a p → ¬ (ty.TupleEnd p) → TupleMember p x (Ok tt) →
+    ¬ (x.token.kind ≡ 28) → ty.TupleClose m x b r → Tuple m a b r
+tuple-final pre more d stop end = (ty.tuple-final pre.0 more d.0 stop end, (pre.1, d.1))
+
+pub tuple-end : {m : Mark} {a p b : Parser} {r : Step} →
+    TuplePrefix a p → ty.TupleEnd p → ty.TupleClose m p b r → Tuple m a b r
+tuple-end pre stop end = (ty.tuple-end pre.0 stop end, pre.1)
+
+abbrev pub Grouping : Mark → TypeClause
+Grouping m a b r =
+    (a.token.kind ≡ 21 → (d : ty.Parenthesized m a b r) × Satisfied (ParenCalls d)) ×
+    (a.token.kind ≡ 110 → (d : ty.ThisType m a b r) × Satisfied (ThisCalls d))
+
+abbrev pub Assertion : Mark → TypeClause
+Assertion m a b r = (d : ty.Assertion m a b r) × Satisfied (AssertionCalls d)
+
+abbrev pub DocPrefix : Parser → Parser → Type 0
+DocPrefix a p = (d : ty.DocPrefix a p) × Satisfied (DocPrefixCalls d)
+
+abbrev pub DocList : Parser → Parser → Type 0
+DocList a p = (d : ty.DocList a p) × Satisfied (DocListCalls d)
+
+abbrev pub DocFunction : Mark → TypeClause
+DocFunction m a b r = (d : ty.DocFunction m a b r) × Satisfied (DocFunctionCalls d)
+
+abbrev pub NamedType : modules.NamedRule
+NamedType (modules.doc-function m) a b r = DocFunction m a b r
+NamedType (modules.assertion m) a b r = Assertion m a b r
+NamedType modules.parameter a b r = ty.Entry a b r × Run (typed true a b r)
+NamedType modules.options a b r = Options a b r
+NamedType modules.arguments a b r = ty.Arguments a b r × Run (type-arguments a b r)
+
+abbrev pub TypeSpanPrefix : Parser → Parser → Type 0
+TypeSpanPrefix a p = (d : gram.TemplatePrefix ty.Entry 205 false a p) × Satisfied (TypeSpanCalls d)
+
+abbrev pub TypeTemplate : Mark → TypeClause
+TypeTemplate m a b r = (d : Template ty.Entry 205 false 204 m a b r) × Satisfied (TypeTemplateCalls d)
+
+abbrev pub Rescanned : Mark → TypeClause
+Rescanned m a b r =
+    ty.Star a b r × (Question a → (d : ty.Nullable m a b r) × Satisfied (NullableCalls d))
+
+abbrev pub CoreType : TypeClause
+CoreType = Core NamedType ObjectType Tuple Grouping Rescanned TypeTemplate
+
+abbrev pub NonNull : Mark → TypeClause
+NonNull = Bang CoreType
+
+abbrev pub Index : Mark → TypeClause
+Index m a b r = (d : ty.TypeIndex m a b r) × Satisfied (IndexCalls d)
+
+abbrev pub InferBound : Bool → TypeClause
+InferBound mode a b r = (d : modules.InferBound mode a b r) × Satisfied (ConstraintCalls d)
+
+pub constraint-result : {mode : Bool} {a b : Parser} {r t : Step} →
+    InferBound mode a b r → r ≡ t → InferBound mode a b t
+constraint-result d eq = rw (← eq) d
+
+abbrev pub Infer : Bool → TypeClause
+Infer mode a b r = (d : modules.Infer mode a b r) × Satisfied (InferCalls d)
+
+abbrev pub Return : TypeClause
+Return a b r = (d : ty.Return a b r) × Satisfied (ReturnCalls d)
+
+pub return-result : {a b : Parser} {r t : Step} → Return a b r → r ≡ t → Return a b t
+return-result d eq = rw (← eq) d
+
+checked-annotation : {mode returned : Bool} {a b : Parser} {r : Step} →
+    (d : ty.AnnotationMode mode returned a b r) → Satisfied (AnnotationCalls mode returned a b r d) →
+    Run (annotation mode returned a b r)
+checked-annotation {mode} {returned} {a} {b} {r} d calls =
+    node d (supply (AnnotationCalls mode returned a b r d) calls)
+
+pub no-annotation : {mode returned : Bool} {a b : Parser} {r : Step} →
+    ¬ (a.token.kind ≡ 59) → b ≡ a → r ≡ Ok tt → Run (annotation mode returned a b r)
+no-annotation absent same ok =
+    checked-annotation ((λ _. (same, ok)), λ h. absurd (absent h)) (λ h. absurd (absent h))
+
+pub annotated : {mode : Bool} {a q b : Parser} {r : Step} →
+    a.token.kind ≡ 59 → Skip a q → ty.EntryMode mode q b r → Run (typed mode q b r) →
+    Run (annotation mode false a b r)
+annotated {q} colon skipped d run =
+    checked-annotation (λ absent. absurd (absent colon), λ _. (q, skipped, λ bad. absurd (grind only (bad)), λ _. d))
+        (λ _. (λ bad. absurd (grind only (bad)), λ _. run))
+
+pub annotated-return : {a q b : Parser} {r : Step} →
+    a.token.kind ≡ 59 → Skip a q → Return q b r → Run (annotation true true a b r)
+annotated-return {q} colon skipped d =
+    checked-annotation (λ absent. absurd (absent colon), λ _. (q, skipped, λ _. d.0, λ bad. absurd (grind only (bad))))
+        (λ _. (λ _. d.1, λ bad. absurd (grind only (bad))))
+
+abbrev pub FunctionProbe : Parser → Bool → Type 0
+FunctionProbe a answer = (d : sigs.FunctionProbe a answer) × Satisfied (FunctionTestCalls d.0)
+
+abbrev pub FailedBinding : Parser → Diagnostic → Type 0
+FailedBinding a e = (d : sigs.FailedBinding a e) × Satisfied (FailedTestCalls {a = a} {e = e} d)
+
+pub checked-callable-head : {ctor : Bool} {a p : Parser} →
+    (ctor ≡ true → ty.Constructor a true × (z : Parser) × gram.Take 128 a z × Expect 105 z p (Ok tt)) →
+    (ctor ≡ false → ty.Constructor a false × FunctionProbe a true × p ≡ a) → CallableHead ctor a p
+checked-callable-head {ctor = true} c _ =
+    let yes = c (grind) in (inl (grind, yes.0, yes.1, yes.2, yes.3), tt)
+checked-callable-head {ctor = false} _ f =
+    let yes = f (grind) in (inr (grind, yes.0, yes.1.0, yes.2), yes.1.1)
+
+abbrev pub BaseType : modules.Rule
+BaseType (modules.function-test answer) a _ r =
+    elim r [ | Ok _ ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
+BaseType (modules.callable mode) a b r = (d : sigs.Callable mode a b r) × Satisfied (CallableCalls d)
+BaseType (modules.inference mode) a b r = Infer mode a b r
+BaseType (modules.index m) a b r = Index m a b r
+BaseType modules.atom a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b r)
+
+abbrev pub TypePrefix : Parser → Parser → Type 0
+TypePrefix = modules.Postfix BaseType
+
+abbrev pub AliasHead : Parser → Parser → Type 0
+AliasHead a b = (h : modules.AliasHead a b) × Satisfied (AliasHeadCalls h)
+
+abbrev pub Alias : Mark → Parser → Parser → Step → Type 0
+Alias m a b r = (d : modules.Alias m a b r) × Satisfied (AliasCalls d)
+
+pub source-result : {a b : Parser} {r s : Step} → ModuleSource a b r → r ≡ s → ModuleSource a b s
+source-result d h = rw (← h) d
+
+abbrev pub Import : Mark → Parser → Parser → Step → Type 0
+Import m a b r = Run (import-statement m a b r)
+
+pub checked-import : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Import m a b r) → Satisfied (ImportCalls d) → Import m a b r
+checked-import d calls = node d (supply (ImportCalls d) calls)
+
+abbrev pub ExportHead : Parser → ℕ → Parser → Type 0
+ExportHead a k b = (h : modules.ExportHead a k b) × Satisfied (ExportHeadCalls h)
+
+abbrev pub Export : Mark → Parser → Parser → Step → Type 0
+Export m a b r = Run (export-statement m a b r)
+
+pub checked-export : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Export m a b r) → Satisfied (ExportCalls d) → Export m a b r
+checked-export d calls = node d (supply (ExportCalls d) calls)
+
+abbrev pub Decorator : Parser → Parser → Step → Type 0
+Decorator a b r = sigs.Decorator a b r × Run (decoration a b r)
+
+pub checked-decorator : {a b : Parser} {r : Step} →
+    (d : sigs.Decorator a b r) → Satisfied (DecoratorCalls d) → Decorator a b r
+checked-decorator d calls = (d, node d (supply (DecoratorCalls d) calls))
+
+abbrev pub ModifierPrefix : Bool → Parser → Parser → ℕ → Bool → Flags → Type 0
+ModifierPrefix member a p phase seen f =
+    (pre : sigs.ModifierPrefix member a p phase seen f) × Satisfied (ModifierPrefixCalls pre)
+
+abbrev pub Summary : Bool → Parser → Parser → Result Flags Diagnostic → Type 0
+Summary member a b r = sigs.Summary member a b r × Run (summary member a b r)
+
+pub scanned : {member seen : Bool} {a b : Parser} {phase : ℕ} {f : Flags} →
+    ModifierPrefix member a b phase seen f → sigs.EndModifiers member b phase seen → Summary member a b (Ok f)
+scanned {member} {seen} {a} {b} {phase} {f} pre stop =
+    let d : sigs.Summary member a b (Ok f) = (phase, seen, pre.0, stop) in
+    (d, node d (supply (ModifierPrefixCalls pre.0) pre.1))
+
+pub failed-scan : {member : Bool} {a b : Parser} {e : Diagnostic} →
+    (d : sigs.Modifiers member a b (Err e)) → Satisfied (ModifierCalls d) → Summary member a b (Err e)
+failed-scan d calls = (d, node d (supply (ModifierCalls d) calls))
+
+abbrev pub ModifierList : Bool → Parser → Parser → Result Bool Diagnostic → Type 0
+ModifierList member a b r = sigs.Modifiers member a b r × Run (modifiers member a b r)
+
+pub listed : {member : Bool} {a b : Parser} {f : Flags} →
+    Summary member a b (Ok f) → ModifierList member a b (Ok f.asynchronous)
+listed (d, node h calls) = (sigs.exhausted d.2 d.3, node (sigs.exhausted h.2 h.3) calls)
+
+pub failed-list : {member : Bool} {a b : Parser} {e : Diagnostic} →
+    Summary member a b (Err e) → ModifierList member a b (Err e)
+failed-list (d, node h calls) = (d, node h calls)
+
+abbrev pub Declaration : Parser → Parser → Step → Type 0
+Declaration a b r = Run (declaration a b r)
+
+pub checked-declaration : {a b : Parser} {r : Step} →
+    (d : Dispatch a b r) → Satisfied (DispatchCalls d) → Declaration a b r
+checked-declaration d calls = node d (supply (DispatchCalls d) calls)
+
+pub checked-test : {a b : Parser} {r : Step} →
+    (d : forms.Condition a b r) → Satisfied (TestCalls d) → Run (condition a b r)
+checked-test d calls = node d (supply (TestCalls d) calls)
+
+pub checked-control : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.flow m) a b r) → Satisfied (ControlCalls d) → Run (control m a b r)
+checked-control d calls = node d (supply (ControlCalls d) calls)
+
+abbrev pub Protected : Parser → Parser → Type 0
+Protected a b = (d : forms.Derive forms.protected a b (Ok tt)) × Satisfied (ProtectedCalls d)
+
+abbrev pub Handling : Mark → Parser → Parser → Type 0
+Handling m a x =
+    (q : Parser) × Protected a q × (h : forms.Catch q x (Ok tt)) × Satisfied (CatchCalls h) × m ≡ mark q
+
+abbrev pub Handled : Parser → Parser → Type 0
+Handled a b = (d : forms.Derive forms.handled a b (Ok tt)) × Satisfied (HandledCalls d)
+
+pub checked-handler : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.handler m) a b r) → Satisfied (HandlerCalls d) → Run (handler m a b r)
+checked-handler d calls = node d (supply (HandlerCalls d) calls)
+
+pub uncaught : {a b : Parser} → Protected a b → b.token.kind ≡ 98 → Handled a b
+uncaught d h = (forms.uncaught d.0 h, d.1)
+
+pub missing-handler : {m : Mark} {a b : Parser} {e : Diagnostic} →
+    Protected a b → ¬ (b.token.kind ≡ 85) → ¬ (b.token.kind ≡ 98) →
+    e ≡ issue b.token 1472 → Run (handler m a b (Err e))
+missing-handler d h k eq = checked-handler (forms.missing-handler d.0 h k eq) d.1
+
+pub checked-selection : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.selection m) a b r) → Satisfied (SelectionCalls d) → Run (selection m a b r)
+checked-selection d calls = node d (supply (SelectionCalls d) calls)
+
+pub checked-cases : {g : Mark} {a b : Parser} →
+    (d : forms.Derive (forms.cases g) a b (Ok tt)) → Satisfied (CasesCalls d) → Run (cases g a b)
+checked-cases d calls = node d (supply (CasesCalls d) calls)
+
+pub checked-clause : {g c : Mark} {k : ℕ} {a b : Parser} →
+    (d : forms.Derive (forms.clause g c k) a b (Ok tt)) → Satisfied (ClauseCalls d) → Run (clause g c k a b)
+checked-clause d calls = node d (supply (ClauseCalls d) calls)
+
+abbrev pub Binding : sigs.BindingPart → Parser → Parser → Step → Type 0
+Binding part a b r = sigs.Binding part a b r × Run (destructure part a b r)
+
+pub checked-binding : {part : sigs.BindingPart} {a b : Parser} {r : Step} →
+    (d : sigs.Binding part a b r) → Satisfied (BindingCalls d) → Binding part a b r
+checked-binding d calls = (d, node d (supply (BindingCalls d) calls))
+
+pub checked-function-probe : {a p x : Parser} {r : Step} {result : Result Bool Diagnostic} →
+    predict.Head a p → predict.Pattern p → predict.Bound p x r → Binding sigs.target p x r →
+    ((answer : Bool) → result ≡ Ok answer → predict.AfterBinding x r answer) →
+    ((e : Diagnostic) → result ≡ Err e → r ≡ Err e × e.code ≡ 2321) →
+    elim result [ | Ok answer ↦ FunctionProbe a answer | Err e ↦ FailedBinding a e ]
+checked-function-probe {p = p} {x = x} {r = r} {result = Ok answer} h pat d run ok _ =
+    ((predict.binding {p = p} {x = x} {r = r} h pat d (ok answer (λ i. Ok answer)), run.0), run.1)
+checked-function-probe {p = p} {x = x} {result = Err e} h pat d run _ bad =
+    let fail = bad e (λ i. Err e) in
+    (((p, x, h, pat, rw (← fail.0) d, fail.1), rw (← fail.0) run.0), rw (← fail.0) run.1)
+
+pub checked-variable : {allow : Bool} {a b : Parser} {r : Step} →
+    (d : decl.Variable allow a b r) → Satisfied (VariableCalls d) → Run (binding-variable allow a b r)
+checked-variable d calls = node d (supply (VariableCalls d) calls)
+
+abbrev pub VariablePrefix : Bool → Parser → Parser → Type 0
+VariablePrefix loop a b = (d : decl.Prefix loop a b) × Satisfied (VariableSteps d)
+
+pub checked-variables : {loop : Bool} {a b : Parser} {r : Step} →
+    (d : decl.Variables loop a b r) → Satisfied (ListVariables d) → Run (variables loop a b r)
+checked-variables d calls = node d (supply (ListVariables d) calls)
+
+pub invalid-variable : {loop : Bool} {a b : Parser} {e : Diagnostic} →
+    VariablePrefix loop a b → ¬ (decl.Start b) → ¬ (decl.End b) →
+    ((83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1389) →
+    (¬ (83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1134) →
+    Run (variables loop a b (Err e))
+invalid-variable d start end reserved other = checked-variables (decl.invalid d.0 start end reserved other) d.1
+
+pub chosen-list : {file : Bool} {a b : Parser} {r : Step} →
+    forms.Introduced a → (d : forms.VariableStatement a b r) → Run (VariableList {a = a} {b = b} r d) → Choice file a b r
+chosen-list h d call = inl (inr (inr (inr (h, node d (λ g eq. rw eq call)))))
+
+abbrev pub LoopPrefix : Parser → Bool → Parser → Type 0
+LoopPrefix a awaited p =
+    (d : loops.Prefix a awaited p) × Satisfied (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} d)
+
+abbrev pub LoopHeader : Parser → Parser → ℕ → Type 0
+LoopHeader a b k = (d : loops.Header a b k) × Satisfied (HeaderCalls d)
+
+pub checked-iteration : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.iteration m) a b r) → Satisfied (IterationCalls d) → Run (iteration m a b r)
+checked-iteration d calls = node d (supply (IterationCalls d) calls)
+
+pub checked-jump : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Jump m a b r) → ((g : Goal) → JumpChild d g → Run g) → Run (jump m a b r)
+checked-jump d calls = node d calls
+
+parameter-syntax : {a y : Parser} {query : Bool} →
+    modules.ImportArgument NamedType a query y → modules.ImportArgument modules.NamedSyntax a query y
+parameter-syntax d = (d.0, d.1, d.2, d.3, d.4.0)
+
+import-syntax : {a z : Parser} {query : Bool} →
+    modules.ImportSource NamedType a query z → modules.ImportSource modules.NamedSyntax a query z
+import-syntax (y, arg, inl plain) = (y, parameter-syntax arg, inl plain)
+import-syntax (y, arg, inr (q, comma, skip, opts)) = (y, parameter-syntax arg, inr (q, comma, skip, opts.0))
+
+source-syntax : {a y : Parser} {query imported : Bool} →
+    modules.ReferenceSource NamedType a query imported y → modules.ReferenceSource modules.NamedSyntax a query imported y
+source-syntax (inl plain) = inl plain
+source-syntax (inr (h, z, src, closed)) = inr (h, z, import-syntax src, closed)
+
+base-syntax : {a b : Parser} {query imported : Bool} →
+    modules.ReferenceBase NamedType a query imported b → modules.ReferenceBase modules.NamedSyntax a query imported b
+base-syntax (y, src, name) = (y, source-syntax src, name)
+
+reference-syntax : {m : Mark} {a b : Parser} {r : Step} →
+    modules.Reference NamedType m a b r → modules.Reference modules.NamedSyntax m a b r
+reference-syntax (modules.import-open start bad) = modules.import-open start bad
+reference-syntax (modules.import-type start opened bad) = modules.import-type start opened bad.0
+reference-syntax (modules.import-options arg comma skip opts) = modules.import-options (parameter-syntax arg) comma skip opts.0
+reference-syntax (modules.import-close src bad) = modules.import-close (import-syntax src) bad
+reference-syntax (modules.reference-name src bad) = modules.reference-name (source-syntax src) bad
+reference-syntax (modules.reference-args pre head bad) = modules.reference-args (base-syntax pre) head bad.0
+reference-syntax (modules.reference-end pre (inl plain) eq) = modules.reference-end (base-syntax pre) (inl plain) eq
+reference-syntax (modules.reference-end pre (inr tail) eq) =
+    modules.reference-end (base-syntax pre) (inr (tail.0, tail.1.0)) eq
+
+named-syntax : {m : Mark} {a b : Parser} {r : Step} →
+    modules.NamedBase NamedType m a b r → modules.NamedBase modules.NamedSyntax m a b r
+named-syntax d =
+    ((λ word. reference-syntax (d.0 word)), d.1,
+     (λ prim other. let n = d.2 prim other in (n.0, n.1, (λ dot. reference-syntax (n.2 dot)), n.3)),
+     (λ asserts. let n = d.3 asserts in (n.0, n.1, (λ word. (n.2 word).0), λ small. reference-syntax (n.3 small))),
+     (λ h. let n = d.4 h in (n.0, n.1, (λ paren. (n.2 paren).0), n.3)), d.5)
+
+project-object : {m : Mark} {a b : Parser} {r : Step} →
+    ObjectLayer Mapped TypeBody m a b r → ObjectLayer methods.Mapped methods.TypeBody m a b r
+project-object (inl d) = inl (d.0, d.1.0)
+project-object (inr d) = inr (d.0, d.1, d.2.0, d.3)
+
+object-syntax : {m : Mark} {a b : Parser} {r : Step} → ObjectType m a b r → ObjectSyntax m a b r
+object-syntax d h = project-object (d h)
+
+core-syntax : {a b : Parser} {r : Step} → CoreType a b r → Atomic a b r
+core-syntax d =
+    (d.0, d.1, d.2, named-syntax d.3, object-syntax d.4, (λ h. (d.5 h).0),
+        (λ h. (d.6.0 h).0, λ h. (d.6.1 h).0), d.7, (d.8.0, λ h. (d.8.1 h).0), d.9, λ h. (d.10 h).0)
+
+bang-syntax : {m : Mark} {a b : Parser} {r : Step} → NonNull m a b r → Bang Atomic m a b r
+bang-syntax (bang-depth skip full same reason) = bang-depth skip full same reason
+bang-syntax (bang-child skip room d more end) =
+    bang-child skip room (core-syntax d) (λ h. bang-syntax (more h)) end
+
+pub syntax-base : {a b : Parser} {r : Step} → BaseType modules.atom a b r → BaseSyntax modules.atom a b r
+syntax-base d = (core-syntax d.0, λ h. bang-syntax (d.1 h))
+
+postfix-syntax : {a b : Parser} → modules.Postfix BaseType a b → modules.Postfix BaseSyntax a b
+postfix-syntax (modules.atom-type head d) = modules.atom-type head (syntax-base d)
+postfix-syntax (modules.suffix-type pre (inl d) step) = modules.suffix-type (postfix-syntax pre) (inl d) step
+postfix-syntax (modules.suffix-type pre (inr d) step) =
+    modules.suffix-type (postfix-syntax pre) (inr (d.0, d.1.0)) step
+
+operand-syntax : {mode : Bool} {a b : Parser} {r : Step} →
+    modules.OperandParse BaseType mode a b r → modules.OperandParse BaseSyntax mode a b r
+operand-syntax (modules.operator-limit k skip full issue) = modules.operator-limit k skip full issue
+operand-syntax (modules.operator-error k skip room d) = modules.operator-error k skip room (operand-syntax d)
+operand-syntax (modules.operator-type k skip room d depth end) =
+    modules.operator-type k skip room (operand-syntax d) depth end
+operand-syntax (modules.inferred d) = modules.inferred d.0
+operand-syntax (modules.base-error head d) = modules.base-error head (syntax-base d)
+operand-syntax (modules.suffix-error pre k d) = modules.suffix-error (postfix-syntax pre) k d.0
+operand-syntax (modules.suffix-stalled pre (inl d) stop issue) =
+    modules.suffix-stalled (postfix-syntax pre) (inl d) stop issue
+operand-syntax (modules.suffix-stalled pre (inr d) stop issue) =
+    modules.suffix-stalled (postfix-syntax pre) (inr (d.0, d.1.0)) stop issue
+operand-syntax (modules.suffix-end pre k) = modules.suffix-end (postfix-syntax pre) k
+
+constituent-syntax : {mode union inter : Bool} {a b : Parser} {r : Step} →
+    joins.Constituent BaseType mode union inter a b r → joins.Constituent BaseSyntax mode union inter a b r
+constituent-syntax (joins.probe-error guard d eq) = joins.probe-error guard d.0 eq
+constituent-syntax (joins.function guard fn eq issue) = joins.function guard fn.0 eq issue
+constituent-syntax (joins.constructor guard fn ctor eq issue) = joins.constructor guard fn.0 ctor eq issue
+constituent-syntax (joins.operand head d) = joins.operand (λ g. ((head g).0.0, (head g).1)) (operand-syntax d)
+
+abbrev Transfer : (Bool → TypeClause) → (Bool → TypeClause) → Type 0
+Transfer part out = (active : Bool) (a b : Parser) (r : Step) → part active a b r → out active a b r
+
+prefix-syntax : {op : ℕ} {part out : Bool → TypeClause} {a b : Parser} {active : Bool} →
+    Transfer part out → joins.Prefix op part a active b → joins.Prefix op out a active b
+prefix-syntax convert (joins.begin head) = joins.begin head
+prefix-syntax convert (joins.more pre item sep step) =
+    joins.more (prefix-syntax convert pre) (convert _ _ _ _ item) sep step
+
+list-syntax : {op kind : ℕ} {part out : Bool → TypeClause} {a b : Parser} {r : Step} →
+    Transfer part out → joins.Separated op kind part a b r → joins.Separated op kind out a b r
+list-syntax convert (joins.rejected pre item) = joins.rejected (prefix-syntax convert pre) (convert _ _ _ _ item)
+list-syntax convert (joins.stalled pre item sep stop issue) =
+    joins.stalled (prefix-syntax convert pre) (convert _ _ _ _ item) sep stop issue
+list-syntax convert (joins.done pre item stop eq) =
+    joins.done (prefix-syntax convert pre) (convert _ _ _ _ item) stop eq
+
+union-syntax : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Union BaseType mode a b r → joins.Union BaseSyntax mode a b r
+union-syntax d = list-syntax (λ _ _ _ _ inner. list-syntax (λ _ _ _ _ item. constituent-syntax item) inner) d
+
+ordinary-syntax : {a : Parser} → joins.Ordinary BaseType a → joins.Ordinary BaseSyntax a
+ordinary-syntax h = (h.0, h.1, h.2.0)
+
+head-syntax : {mode : Bool} {a p : Parser} → joins.Head BaseType mode a p → joins.Head BaseSyntax mode a p
+head-syntax h = (ordinary-syntax h.0, union-syntax h.1)
+
+bound-syntax : {mode : Bool} {a q : Parser} → joins.Bound BaseType mode a q → joins.Bound BaseSyntax mode a q
+bound-syntax h = (h.0, head-syntax h.1, h.2, h.3)
+
+pub type-syntax : {phase : joins.Phase} {a b : Parser} {r : Step} →
+    joins.Derive BaseType phase a b r → joins.Derive BaseSyntax phase a b r
+type-syntax (joins.scoped d eq) = joins.scoped (type-syntax d) eq
+type-syntax (joins.exhausted full eq issue) = joins.exhausted full eq issue
+type-syntax (joins.binding-error room ctor d eq) = joins.binding-error room ctor d.0 eq
+type-syntax (joins.signature room d) = joins.signature room d.0
+type-syntax (joins.invalid-union ordinary d) = joins.invalid-union (ordinary-syntax ordinary) (union-syntax d)
+type-syntax (joins.plain head stop eq) = joins.plain (head-syntax head) stop eq
+type-syntax (joins.invalid-bound h d) = joins.invalid-bound (bound-syntax h) (type-syntax d)
+type-syntax (joins.question h d q) = joins.question (bound-syntax h) (type-syntax d) q
+type-syntax (joins.then-type h d q t) = joins.then-type (bound-syntax h) (type-syntax d) q (type-syntax t)
+type-syntax (joins.colon h d q t c) = joins.colon (bound-syntax h) (type-syntax d) q (type-syntax t) c
+type-syntax (joins.else-type h d q t c f) =
+    joins.else-type (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f)
+type-syntax (joins.conditional h d q t c f eq) =
+    joins.conditional (bound-syntax h) (type-syntax d) q (type-syntax t) c (type-syntax f) eq
+
+import-children : {a z : Parser} {query : Bool} →
+    (d : modules.ImportSource NamedType a query z) → Satisfied (ImportTypeCalls (import-syntax d))
+unfolding import-syntax parameter-syntax
+import-children (_, arg, inl _) = arg.4.1
+import-children (_, arg, inr (_, _, _, opts)) = (arg.4.1, opts.1)
+
+source-children : {a y : Parser} {query imported : Bool} →
+    (d : modules.ReferenceSource NamedType a query imported y) → Satisfied (ReferenceSourceCalls (source-syntax d))
+unfolding source-syntax
+source-children (inl _) = tt
+source-children (inr (_, _, src, _)) = import-children src
+
+reference-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Reference NamedType m a b r) → Satisfied (ReferenceCalls (reference-syntax d))
+unfolding reference-syntax base-syntax parameter-syntax
+reference-children (modules.import-open _ _) = tt
+reference-children (modules.import-type _ _ d) = d.1
+reference-children (modules.import-options arg _ _ d) = (arg.4.1, d.1)
+reference-children (modules.import-close src _) = import-children src
+reference-children (modules.reference-name src _) = source-children src
+reference-children (modules.reference-args (_, src, _) _ d) = (source-children src, d.1)
+reference-children (modules.reference-end (_, src, _) (inl _) _) = source-children src
+reference-children (modules.reference-end (_, src, _) (inr tail) _) = (source-children src, tail.1.1)
+
+pub reference-run : {m : Mark} {a b : Parser} {r : Step} →
+    modules.Reference NamedType m a b r →
+    (d : modules.Reference modules.NamedSyntax m a b r) ×
+    ((g : Goal) → Need (ReferenceCalls d) g → Run g)
+reference-run d =
+    (reference-syntax d, supply (ReferenceCalls (reference-syntax d)) (reference-children d))
+
+named-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.NamedBase NamedType m a b r) → Satisfied (NamedCalls (named-syntax d))
+unfolding named-syntax
+named-children d = (λ h paren. ((d.4 h).2 paren).1,
+    (λ h. reference-children (d.0 h),
+     (λ h dot. reference-children ((d.2 h.0 h.1).2 dot),
+      λ h. (λ word. ((d.3 h).2 word).1, λ small. reference-children ((d.3 h).3 small)))))
+
+object-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : ObjectLayer Mapped TypeBody m a b r) → Satisfied (ObjectCalls (project-object d))
+unfolding project-object
+object-children (inl d) = d.1.1
+object-children (inr d) = d.2.1
+
+atomic-children : {a b : Parser} {r : Step} → (d : CoreType a b r) → Satisfied (AtomicCalls (core-syntax d))
+unfolding core-syntax object-syntax
+atomic-children d =
+    ((named-children d.3, (λ h. (d.10 h).1, λ h. (d.8.1 h).1)),
+     (λ h. object-children (d.4 h), (λ h. (d.5 h).1, (λ h. (d.6.0 h).1, λ h. (d.6.1 h).1))))
+
+bang-children : {m : Mark} {a b : Parser} {r : Step} →
+    (d : NonNull m a b r) → Satisfied (BangCalls (bang-syntax d))
+unfolding bang-syntax
+bang-children (bang-depth _ _ _ _) = tt
+bang-children (bang-child _ _ d more _) = (atomic-children d, λ h. bang-children (more h))
+
+basic-children : {a b : Parser} {r : Step} → (d : BaseType modules.atom a b r) → Satisfied (BasicCalls (syntax-base d))
+unfolding syntax-base
+basic-children d = (atomic-children d.0, λ h. bang-children (d.1 h))
+
+pub basic-run : {a b : Parser} {r : Step} → BaseType modules.atom a b r →
+    (d : BaseSyntax modules.atom a b r) × ((g : Goal) → Need (BasicCalls d) g → Run g)
+basic-run d = (syntax-base d, supply (BasicCalls (syntax-base d)) (basic-children d))
+
+postfix-children : {a b : Parser} → (d : modules.Postfix BaseType a b) → Satisfied (PostfixTypeCalls (postfix-syntax d))
+unfolding postfix-syntax
+postfix-children (modules.atom-type _ d) = basic-children d
+postfix-children (modules.suffix-type pre (inl _) _) = postfix-children pre
+postfix-children (modules.suffix-type pre (inr d) _) = (postfix-children pre, d.1.1)
+
+operand-children : {mode : Bool} {a b : Parser} {r : Step} →
+    (d : modules.OperandParse BaseType mode a b r) → Satisfied (OperandTypeCalls (operand-syntax d))
+unfolding operand-syntax
+operand-children (modules.operator-limit _ _ _ _) = tt
+operand-children (modules.operator-error _ _ _ d) = operand-children d
+operand-children (modules.operator-type _ _ _ d _ _) = operand-children d
+operand-children (modules.inferred d) = d.1
+operand-children (modules.base-error _ d) = basic-children d
+operand-children (modules.suffix-error pre _ d) = (postfix-children pre, d.1)
+operand-children (modules.suffix-stalled pre (inl _) _ _) = postfix-children pre
+operand-children (modules.suffix-stalled pre (inr d) _ _) = (postfix-children pre, d.1.1)
+operand-children (modules.suffix-end pre _) = postfix-children pre
+
+pub operand-run : {mode : Bool} {a b : Parser} {r t : Step} →
+    modules.OperandParse BaseType mode a b r → r ≡ t →
+    (d : modules.OperandParse BaseSyntax mode a b t) × ((g : Goal) → Need (OperandTypeCalls d) g → Run g)
+operand-run d ok =
+    rw (← ok) (operand-syntax d, supply (OperandTypeCalls (operand-syntax d)) (operand-children d))
+
+constituent-children : {mode union inter : Bool} {a b : Parser} {r : Step} →
+    (d : joins.Constituent BaseType mode union inter a b r) → Satisfied (ConstituentCalls (constituent-syntax d))
+unfolding constituent-syntax
+constituent-children (joins.probe-error _ d _) = d.1
+constituent-children (joins.function _ d _ _) = d.1
+constituent-children (joins.constructor _ d _ _ _) = d.1
+constituent-children (joins.operand head d) = (λ g. (head g).0.1, operand-children d)
+
+abbrev Preserves : {part out : Bool → TypeClause} → Transfer part out → Components out → Type 0
+Preserves {part} convert collect = (flag : Bool) (x y : Parser) (r : Step) (d : part flag x y r) →
+    Satisfied (collect flag x y r (convert flag x y r d))
+
+prefix-children : {op : ℕ} {part out : Bool → TypeClause} {a b : Parser} {active : Bool} →
+    (convert : Transfer part out) (collect : Components out) → Preserves convert collect →
+    (pre : joins.Prefix op part a active b) → Satisfied (TypePrefixCalls collect (prefix-syntax convert pre))
+unfolding prefix-syntax
+prefix-children convert collect prove (joins.begin _) = tt
+prefix-children convert collect prove (joins.more pre item _ _) =
+    (prefix-children convert collect prove pre, prove _ _ _ _ item)
+
+list-children : {op kind : ℕ} {part out : Bool → TypeClause} {a b : Parser} {r : Step} →
+    (convert : Transfer part out) (collect : Components out) → Preserves convert collect →
+    (d : joins.Separated op kind part a b r) → Satisfied (SeparatedCalls collect (list-syntax convert d))
+unfolding list-syntax
+list-children convert collect prove (joins.rejected pre item) =
+    (prefix-children convert collect prove pre, prove _ _ _ _ item)
+list-children convert collect prove (joins.stalled pre item _ _ _) =
+    (prefix-children convert collect prove pre, prove _ _ _ _ item)
+list-children convert collect prove (joins.done pre item _ _) =
+    (prefix-children convert collect prove pre, prove _ _ _ _ item)
+
+union-children : {mode : Bool} {a b : Parser} {r : Step} →
+    (d : joins.Union BaseType mode a b r) → Satisfied (UnionCalls (union-syntax d))
+unfolding union-syntax
+union-children d =
+    list-children (λ _ _ _ _ inner. list-syntax (λ _ _ _ _ item. constituent-syntax item) inner)
+        (λ _ _ _ _ inner. SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) inner)
+        (λ _ _ _ _ inner. list-children (λ _ _ _ _ item. constituent-syntax item)
+            (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. constituent-children item) inner) d
+
+pub union-run : {mode : Bool} {a b : Parser} {r : Step} → joins.Union BaseType mode a b r →
+    (d : joins.Union BaseSyntax mode a b r) × ((g : Goal) → Need (UnionCalls d) g → Run g)
+union-run d =
+    (union-syntax d, supply (UnionCalls (union-syntax d)) (union-children d))
+
+pub constituent-run : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    joins.Constituent BaseType mode outer inner a b r →
+    (d : joins.Constituent BaseSyntax mode outer inner a b r) × ((g : Goal) → Need (ConstituentCalls d) g → Run g)
+constituent-run d =
+    (constituent-syntax d, supply (ConstituentCalls (constituent-syntax d)) (constituent-children d))
+
+pub intersection-run : {mode union : Bool} {a b : Parser} {r : Step} → joins.Intersection BaseType mode union a b r →
+    (d : joins.Intersection BaseSyntax mode union a b r) ×
+    ((g : Goal) → Need (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) d) g → Run g)
+intersection-run d =
+    let body = list-syntax (λ _ _ _ _ item. constituent-syntax item) d in
+    let children = list-children (λ _ _ _ _ item. constituent-syntax item)
+        (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. constituent-children item) d in
+    (body, supply (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) body) children)
+
+head-children : {mode : Bool} {a p : Parser} → (h : joins.Head BaseType mode a p) →
+    Satisfied (TypeHeadCalls (head-syntax h))
+unfolding head-syntax ordinary-syntax
+head-children h = (h.0.2.1, union-children h.1)
+
+pub type-children : {phase : joins.Phase} {a b : Parser} {r : Step} →
+    (d : joins.Derive BaseType phase a b r) → Satisfied (TypeCalls (type-syntax d))
+unfolding type-syntax head-syntax bound-syntax ordinary-syntax
+type-children (joins.scoped d _) = type-children d
+type-children (joins.exhausted _ _ _) = tt
+type-children (joins.binding-error _ _ d _) = d.1
+type-children (joins.signature _ d) = d.1
+type-children (joins.invalid-union h d) = (h.2.1, union-children d)
+type-children (joins.plain head _ _) = head-children head
+type-children (joins.invalid-bound h d) = (head-children h.1, type-children d)
+type-children (joins.question h d _) = (head-children h.1, type-children d)
+type-children (joins.then-type h d _ t) = (head-children h.1, (type-children d, type-children t))
+type-children (joins.colon h d _ t _) = (head-children h.1, (type-children d, type-children t))
+type-children (joins.else-type h d _ t _ f) =
+    (head-children h.1, (type-children d, (type-children t, type-children f)))
+type-children (joins.conditional h d _ t _ f _) =
+    (head-children h.1, (type-children d, (type-children t, type-children f)))
+
+pub expression-run : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.body mode) a b r →
+    (d : joins.Derive BaseSyntax (joins.body mode) a b r) × ((g : Goal) → Need (TypeCalls d) g → Run g)
+expression-run d =
+    (type-syntax d, supply (TypeCalls (type-syntax d)) (type-children d))
+
+pub checked-constraint : {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.body false) a b r → Run (constraint-body a b r)
+checked-constraint d = node (type-syntax d) (supply (TypeCalls (type-syntax d)) (type-children d))
+
+pub checked-type : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.entry mode) a b r → Run (typed mode a b r)
+checked-type d = node (type-syntax d) (supply (TypeCalls (type-syntax d)) (type-children d))

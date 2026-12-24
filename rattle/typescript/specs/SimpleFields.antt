@@ -1,0 +1,113 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod SimpleFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Semicolon
+from Rattle.seedbed_typescript.specs.Goals use seq, expression, required
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.StatementRules cap use labeled, standalone-declare, bare
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Evaluated
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence, first, pair, done
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.ItemActions use sequence
+from Rattle.seedbed_typescript.specs.Cursor use restart
+from Rattle.seedbed_typescript.specs.ExpressionStart cap use live
+from Rattle.seedbed_typescript.specs.BodyFields cap use Aligned
+use Rattle.seedbed_typescript.specs.SequenceFields cap as expressions
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.Slots use Token, token, Starts, next as observe
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, field, kind, before, merge, finish, agree, append-one, join
+from Rattle.seedbed_typescript.specs.BodyFields cap use Named, required-body
+from Rattle.seedbed_typescript.specs.FlowFields cap use Arm
+use Rattle.seedbed_typescript.specs.BodyOrigin cap as origin
+
+pub data Shape (s : List ℕ) (start stop : ℕ) : ℕ → View → Type 0 where
+    plain : {k end : ℕ} {kids : View} → Expression k →
+        expressions.Shape s start end (add nil k start end kids) → Shape s start stop 245 (add nil k start end kids)
+    label : {end i begin k : ℕ} {name kids : View} →
+        Named s i begin stop (add nil k begin stop kids) →
+        Shape s start stop 257 (add (add nil 80 start end name) k begin stop kids)
+
+pub tail : {s : List ℕ} {a b k i j : ℕ} {pre kids : View} →
+    Shape s a b 257 (add pre k i j kids) → Arm s (add nil k i j kids)
+tail {b = stop} (label {i = pos} {begin} h) = (pos, begin, stop, h)
+
+source : {full : Bool} {a b : Parser} → Sequence full a b (Ok tt) → a.source ≡ b.source
+source (first d) = d.0.0
+source (pair d comma right eq _) = grind only (source d, comma.1.1, right.0.0, eq)
+source (done d _) = source d
+
+read : (a p : Parser) (d : Evaluated a p) →
+    Run (seq true (record a { no_in = false }) d.0 (Ok tt)) → Aligned a → Grows [] a.nodes →
+    (kids : View) × Expression (last p).kind × Output a p (add nil (last p).kind a.token.start p.end kids) ×
+    Grows [] p.nodes × a.source ≡ p.source ×
+    expressions.Shape a.source.now a.token.start p.end (add nil (last p).kind a.token.start p.end kids)
+read a p d actual cur rows =
+    let move : Grows a.nodes p.nodes = rw d.3 (run actual).0 in
+    let shape = sequence d.1 in
+    let root = field Expression a p rows move (rw d.3 shape.0) (rw d.3 shape.1) in
+    let built : Builds a p root.1.0 root.1.1 = rw (← root.1.3) root.2 in
+    let typed : Builds a p (last p).kind root.1.1 = rw (kind a p root.1.0 root.1.1 built) built in
+    let v = expressions.derive actual (cur (live actual), rows) in
+    let eq = agree a p {x = add nil (last p).kind a.token.start p.end root.1.1} {y = v.0} typed (rw d.3 v.2) in
+    (root.1.1, rw d.3 shape.1, typed, compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows move,
+        rw d.3 (source d.1), grind only (eq, v.1, d.3))
+
+pub ending : (p x : Parser) → Ready p → Semicolon p x (Ok tt) → Token p.source.now p.end 27 x.end ⊎ (x.end ≡ p.end)
+ending p x cur (inl d) = inl (grind only (token p 27 (grind) cur.0 d.0, d.1.1))
+ending _ _ _ (inr d) = inr (grind only (d.2))
+
+pub ends : (p x : Parser) → Semicolon p x (Ok tt) → x.nodes ≡ p.nodes
+ends _ _ (inl d) = grind only (d.1.1)
+ends _ _ (inr d) = grind only (d.2)
+
+derive : (a b : Parser) → Run (expression a b (Ok tt)) → Aligned a → Grows [] a.nodes →
+    (k : ℕ) × (kids : View) × Shape a.source.now a.token.start b.end k kids × Builds a b k kids
+derive a b (node (labeled {p = p} {q} {x} d head colon _ end) next) cur rows =
+    let name = read a p d (next (seq true (record a { no_in = false }) d.0 (Ok tt)) (inl refl)) cur rows in
+    let body = required-body q x (next (required q x (Ok tt)) (inr refl))
+        (restart {a = p} {b = q} colon) (rw colon.1 name.3) in
+    let h = body.1 in
+    let left = add nil 80 a.token.start p.end name.0 in
+    let result = finish a x b 257 (merge a q x (before a p q name.2 colon) body.2) end in
+    let post : b.end ≡ x.end = grind only (end) in
+    let same : a.source.now ≡ q.source.now = grind only (name.4, colon.1) in
+    let single : Named q.source.now q.end q.token.start x.end (add nil h.0 q.token.start x.end h.1) = rw (← h.3) h in
+    let value : Named a.source.now q.end q.token.start b.end (add nil h.0 q.token.start b.end h.1) = grind only (same, post, single) in
+    let kids = add left h.0 q.token.start b.end h.1 in
+    let built : Builds a b 257 kids =
+        grind only (result, h.3, post, head.0, append-one left h.0 q.token.start b.end h.1) in
+    (257, kids, label value, built)
+derive a b (node (standalone-declare {p = p} d _ _ end) next) cur rows =
+    let name = read a p d (next (seq true (record a { no_in = false }) d.0 (Ok tt)) refl) cur rows in
+    (245, add nil (last p).kind a.token.start p.end name.0, plain name.1 name.5, finish a p b 245 name.2 end)
+derive a b (node (bare {p = p} {x} d _ _ token end) next) cur rows =
+    let value = read a p d (next (seq true (record a { no_in = false }) d.0 (Ok tt)) refl) cur rows in
+    let kids = add nil (last p).kind a.token.start p.end value.0 in
+    let fields : Output a x kids = rw (ends p x token) value.2 in
+    (245, kids, plain value.1 value.5, finish a x b 245 fields end)
+
+active : (a b : Parser) → Run (expression a b (Ok tt)) → Live a
+active a b (node (labeled d _ _ _ _) child) =
+    live (child (seq true (record a { no_in = false }) d.0 (Ok tt)) (inl refl))
+active a b (node (standalone-declare d _ _ _) child) =
+    live (child (seq true (record a { no_in = false }) d.0 (Ok tt)) refl)
+active a b (node (bare d _ _ _ _) child) =
+    live (child (seq true (record a { no_in = false }) d.0 (Ok tt)) refl)
+
+pub starts : {s : List ℕ} {i k start stop : ℕ} {kids : View} →
+    origin.Evaluated s i k start stop kids → Starts s i start
+starts (a, b, src, pos, begin, _, actual, cur, _, _) =
+    grind only (src, pos, begin, observe a (cur (active a b actual)))
+
+pub resolve : {s : List ℕ} {i k start stop : ℕ} {kids : View} →
+    origin.Evaluated s i k start stop kids → Shape s start stop k kids
+resolve {k = k} {kids = kids} (a, b, same, _, start, stop, actual, cur, rows, built) =
+    let d = derive a b actual cur rows in
+    let eq = agree a b {x = add nil k a.token.start b.end kids}
+        {y = add nil d.0 a.token.start b.end d.1} built d.3 in
+    grind only (eq, same, start, stop, d.2)

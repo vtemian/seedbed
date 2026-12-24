@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart, ExpressionStart
+from Rattle.seedbed_typescript.specs.CompilerOperators use YieldToken, YieldImport
+from Rattle.seedbed_typescript.specs.Movement use nth
+
+abbrev pub More : Parser → Type 0
+More p =
+    p.line ≡ false × (YieldToken p.no_in p.token.kind ⊎
+        (p.token.kind ≡ 102 × (k : ℕ) × Nth p 1 k × YieldImport k))
+
+abbrev pub Decision : Parser → Bool → Type 0
+Decision p start =
+    (p.line ≡ false × ¬ (p.token.kind ≡ 26) × start ≡ true) ↔ More p
+
+ordinary : (p : Parser) → (ExpressionStart p ↔ YieldToken p.no_in p.token.kind)
+ordinary p = grind
+
+pub decide : (p : Parser) (start : Bool) → ItemStart 22 p start → Decision p start
+decide p start item =
+    let cases : (p.token.kind ≡ 102) ⊎ ¬ (p.token.kind ≡ 102) = grind in
+    elim cases [
+      | inl imp ↦
+          let n = item.1 (grind) imp in
+          (λ d. (d.0, inr (imp, n.0, n.1, grind only (n.2, d.2))),
+           λ d. (d.0, grind only (imp), elim d.1 [
+             | inl token ↦ absurd (grind only (imp, token))
+             | inr next ↦ grind only (n.2, nth {p = p} n.1 next.2, next.3)
+           ]))
+      | inr other ↦
+          let ok = item.2 (grind) other in
+          (λ d. (d.0, inl ((ordinary p).0 (grind only (ok, d.1, d.2)))),
+           λ d. elim d.1 [
+             | inl token ↦ (d.0, grind only (token), ok.1 (inl ((ordinary p).1 token)))
+             | inr next ↦ absurd (other next.0)
+           ])
+    ]

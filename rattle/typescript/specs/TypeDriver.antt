@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TypeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Body, EntryMode, enter, Syntax
+from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, scoped, TypeCalls
+from Rattle.seedbed_typescript.specs.SeparatedTypes use body
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode, AliasType, AliasTypeCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, BaseSyntax, typed, annotation
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Expression : Bool → Parser → Parser → Step → Type 0
+Expression mode a b r = (d : Derive BaseSyntax (body mode) a b r) ×
+    ((g : Goal) → Need (TypeCalls d) g → Run g) × Body mode a b r
+
+abbrev pub Expressions : ℕ → Type 0
+Expressions n = (mode : Bool) (a : Parser) → Ready cap 3 a → cost cap 0 a < n → Answer cap (Expression mode) a
+
+abbrev pub Entry : Bool → Parser → Parser → Step → Type 0
+Entry mode a b r = Run (typed mode a b r) × EntryMode mode a b r ×
+    b.generator ≡ a.generator × b.in_async ≡ a.in_async × (r ≡ Ok tt → Builds Syntax a b)
+
+abbrev pub Entries : ℕ → Type 0
+Entries n = (mode : Bool) (a : Parser) → Ready cap 3 a → cost cap 1 a < n → Answer cap (Entry mode) a
+
+pub total : (mode : Bool) (a : Parser) → Ready cap 3 a → Expressions (cost cap 1 a) → Answer cap (Entry mode) a
+total mode a cur evaluate =
+    let p = type-start a in
+    let d = evaluate mode p cur (grind only (cur.1)) in
+    let b = type-return a d.0 in
+    let built : d.1 ≡ Ok tt → Builds Syntax a b = λ ok.
+        let parsed = (d.2.2.2 ok).0 in (parsed.2, parsed.3, parsed.4) in
+    (b, d.1, (node (scoped d.2.0 refl) d.2.1, enter d.2.2 refl, refl, refl, built), d.3)
+
+pub entries : (n : ℕ) → Expressions n → Entries n
+entries n evaluate mode a cur lt =
+    total mode a cur (λ m p ready lower. evaluate m p ready (grind only (lt, lower)))
+
+abbrev pub Annotated : Bool → Bool → Parser → Parser → Step → Type 0
+Annotated mode returned a b r = Run (annotation mode returned a b r) ×
+    (¬ (a.token.kind ≡ 59) → r ≡ Ok tt × b ≡ a)
+
+pub annotate : (mode : Bool) (a : Parser) → Ready cap 0 a → Entries (cost cap 2 a) →
+    Answer cap (Annotated mode false) a
+annotate mode a cur evaluate =
+    let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind only (cur.1) in
+    elim cases [
+      | inr absent ↦
+          let rule : AnnotationMode mode false a a (Ok tt) = (λ _. (refl, refl), λ h. absurd (absent h)) in
+          (a, Ok tt, (node rule (λ _ h. absurd (absent h.0)), λ _. (refl, refl)), frame.unchanged cap a cur.0)
+      | inl colon ↦
+          let p = advance a cur (grind only (colon)) in
+          let d = evaluate mode p.0 (p.3.0, grind only (p.3.1)) (grind only ((p.2.3 refl).0)) in
+          let rule : AnnotationMode mode false a d.0 d.1 =
+              (λ bad. absurd (bad colon), λ _. (p.0, p.1, λ bad. absurd (grind only (bad)), λ _. d.2.1)) in
+          let run : Run (annotation mode false a d.0 d.1) = node rule (λ _ h. elim h.1 [
+            | inl bad ↦ absurd (grind only (bad.0))
+            | inr child ↦ rw child.1 d.2.0
+          ]) in
+          (d.0, d.1, (run, λ bad. absurd (bad colon)), frame.compose a p.0 d.0 p.2 d.3)
+    ]
+
+abbrev pub Alias : Parser → Parser → Step → Type 0
+Alias a b r = (d : AliasType a b r) × ((g : Goal) → Need (AliasTypeCalls a b r d) g → Run g)
+
+pub alias : (a : Parser) → Ready cap 3 a → Entries (cost cap 2 a) → Answer cap Alias a
+alias a cur evaluate =
+    let n = nth a 1 in
+    let cases : (a.token.kind ≡ 141 × ¬ (n.0 ≡ 25)) ⊎ (a.token.kind ≡ 141 → n.0 ≡ 25) =
+        grind only (cur.1) in
+    elim cases [
+      | inl intrinsic ↦
+          let b = emit 141 a in
+          let rule : AliasType a b.0 (Ok tt) =
+              (λ _. (n.0, n.1, λ _. (b.1, refl), λ bad. absurd (intrinsic.1 bad)),
+                  λ bad. absurd (bad intrinsic.0)) in
+          (b.0, Ok tt, (rule, λ _ h. elim h [
+            | inl bad ↦ absurd (bad.0 intrinsic.0)
+            | inr bad ↦ absurd (intrinsic.1 bad.1.0)
+          ]), (frame.emit cap 141 a b.0 cur.0 b.1).0)
+      | inr other ↦
+          let d = evaluate true a cur (grind only (cur.1)) in
+          let rule : AliasType a d.0 d.1 =
+              (λ hit. (n.0, n.1, λ bad. absurd (bad (other hit)), λ _. d.2.1), λ _. d.2.1) in
+          (d.0, d.1, (rule, λ _ h. elim h [
+            | inl child ↦ rw child.1 d.2.0
+            | inr child ↦ rw child.1.1 d.2.0
+          ]), d.3)
+    ]

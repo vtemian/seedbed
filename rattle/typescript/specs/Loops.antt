@@ -1,0 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use Open, Initial, Prefix, Classic, Test, Increment, Tested, Header
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use of-loop, in-loop, classic, Error, opening, initial, missing-of
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use of-error, in-error, first-semi, test-error, second-semi
+pub from Rattle.seedbed_typescript.specs.LoopRules 256 use increment-error, Close

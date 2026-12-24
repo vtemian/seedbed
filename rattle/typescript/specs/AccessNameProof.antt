@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use issue
+from Rattle.seedbed_typescript.specs.OptionalChain use decide
+from Rattle.seedbed_typescript.specs.AccessName use Read, Private, Blank, Blocked
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, fail, ident
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.EntityDriver as entity
+
+pub private-error : (cap : ℕ) (a : Parser) → State a → (e : Diagnostic) × Private a e × Done cap a a (Err e)
+private-error cap a cur =
+    let early = ¬ (a.token.code ≡ 0) × a.token.offset ≤ a.end in
+    let cases : early ⊎ ¬ early = grind only (cur.1) in
+    elim cases [
+      | inl hit ↦
+          (issue a.token 18030, (λ _. refl, λ bad. absurd (bad hit)), fail cap 18030 a cur (grind only (hit)))
+      | inr miss ↦
+          (record { code = 18030; offset = a.end }, (λ bad. absurd (miss bad), λ _. refl),
+              (frame.same cap a, cur.1, grind only (miss), λ ok. absurd (grind only (ok))))
+    ]
+
+pub total : (cap lo : ℕ) (opt : Bool) (a : Parser) → State a → Answer cap (Read lo opt) a
+total cap lo opt a cur =
+    let missing : Done cap a a (Err record { code = 1003; offset = a.end }) =
+        (frame.same cap a, cur.1, grind only (cur.1), λ ok. absurd (grind only (ok))) in
+    let blank : Blank a ⊎ ¬ (Blank a) = grind only (cur.1) in
+    let test : Blocked lo opt a ⊎ ¬ (Blocked lo opt a) = grind only (decide a.nodes lo) in
+    elim (entity.after-dot cap a) [
+      | inl line ↦ (a, Err record { code = 1003; offset = a.end }, inl (inl line, refl, refl), missing)
+      | inr name ↦ elim blank [
+          | inl eof ↦ (a, Err record { code = 1003; offset = a.end }, inl (inr eof, refl, refl), missing)
+          | inr present ↦ elim test [
+              | inl hit ↦
+                  let e = private-error cap a cur in
+                  (a, Err e.0, inr (name, present, inl (hit, refl, e.0, e.1, refl)), e.2)
+              | inr allowed ↦
+                  let d = ident cap a cur in
+                  (d.0, d.1, inr (name, present, inr (allowed, d.2)), d.3)
+            ]
+        ]
+    ]

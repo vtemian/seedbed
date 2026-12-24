@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌≡◌
+mod DocFunctionAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use annotation, doc-parameter
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, finish, merge, before, skip
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Layout, ParameterDeclaration
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.SignatureFields cap use result-type
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use result
+from Rattle.seedbed_typescript.specs.DocRules cap use DocPrefix, DocPrefixCalls, DocList, DocListCalls, DocFunction,
+    DocFunctionCalls, doc-open, doc-more, doc-end, doc-final, doc-result
+use Rattle.seedbed_typescript.specs.DocParameterAgreement cap as params
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    snoc : {pre kids : View} {i j : ℕ} → Checked pre → params.Parameter i j kids → Checked (add pre 170 i j kids)
+
+many : {v : View} → Checked v → Many ParameterDeclaration v
+many empty = schema.empty
+many (snoc pre _) = schema.append (many pre) refl
+
+abbrev Rows : Parser → Parser → Type 0
+Rows a b = (xs : View) × Checked xs × Output a b xs × Ready b
+
+item : (a p x : Parser) → Rows a p → Run (doc-parameter p x (Ok tt)) → Rows a x
+unfolding join
+item a p x pre child =
+    let v = params.derive child pre.3 in
+    (add pre.0 170 p.token.start x.end v.0, snoc pre.1 v.1,
+        merge a p x {y = add nil 170 p.token.start x.end v.0} pre.2 v.2, advance p x pre.3 (run child))
+
+prefix : {a b : Parser} → (d : DocPrefix a b) → Children (DocPrefixCalls d) → Ready a → Rows a b
+prefix {a} {b} (doc-open {p} _ kw op) _ cur =
+    (nil, empty, before a p b (skip a p kw) op.1, pass p b (pass a p cur kw) op.1)
+prefix {a} {b} (doc-more {p} {x} pre _ _ sep _) next cur =
+    let v = item a p x (prefix pre (λ g n. next g (inl n)) cur) (next (doc-parameter p x (Ok tt)) (inr refl)) in
+    (v.0, v.1, before a x b v.2 sep.1, pass x b v.3 sep.1)
+
+list : {a b : Parser} → (d : DocList a b) → Children (DocListCalls d) → Ready a → Rows a b
+list (doc-end pre _) next cur = prefix pre next cur
+list {a} {b} (doc-final {p} pre _ _ _) next cur =
+    item a p b (prefix pre (λ g n. next g (inl n)) cur) (next (doc-parameter p b (Ok tt)) (inr refl))
+
+abbrev pub Meaning : Mark → Parser → Parser → Type 0
+Meaning m a b = m ≡ mark a → Ready a → (args ret : View) × Checked args × Layout 318 (join args ret) ×
+    Builds a b 318 (join args ret)
+
+pub derive : {m : Mark} {a b : Parser} → (d : DocFunction m a b (Ok tt)) →
+    Children (DocFunctionCalls d) → Meaning m a b
+derive {a = a} {b} (doc-result {p} {q} {x} items close _ end) next start cur =
+    let args = list items (λ g n. next g (inl n)) cur in
+    let now = pass p q args.3 close.1 in
+    let ret = result-type q x (next (annotation true true q x (Ok tt)) (inr refl)) now.1 in
+    let out = merge a q x (before a p q args.2 close.1) ret.2 in
+    (args.0, ret.0, args.1, schema.js-doc-function-type (many args.1) (result ret.1),
+        finish a x b 318 out (grind only (start, end)))

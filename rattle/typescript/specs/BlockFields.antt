@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, List, length, true, false, Ok, [], inl, inr, refl, ◌<◌, ◌≡◌
+mod BlockFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Goals use statement, block, prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.StatementRules cap use opening, append, closing
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.Forest use View, Means, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose, preserve
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, before
+from Rattle.seedbed_typescript.specs.Fields use Output, skip, finish
+from Rattle.seedbed_typescript.specs.Slots use Token, token, next
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append as extend, locate
+use Rattle.seedbed_typescript.specs.NestedCursor cap as cursor
+use Rattle.seedbed_typescript.specs.TreeEncoding as tree
+use Rattle.seedbed_typescript.specs.Fields as fields
+
+abbrev pub Contents : ℕ → Parser → Parser → Type 0
+Contents origin a b = (v : View) × Output a b v × a.source.now ≡ b.source.now ×
+    Body a.source.now origin v b.end
+
+pub push : (origin : ℕ) (a p b : Parser) → Contents origin a p →
+    Ready p → Run (statement false p b (Ok tt)) → p.token.start < b.token.start → Contents origin a b
+push origin a p b pre (cur, forest) current lt =
+    let move = run current in
+    elim current [
+      | node d kids ↦
+          let ok = d.0.4 refl in
+          let k = (last b).kind in
+          let v = action p b move.0 ok.0.0 ok.1 in
+          let meanings = locate cap false p b k v.0 (node d kids) (cur, forest) v.1 lt in
+          (add pre.0 k p.token.start b.end v.0,
+              grind only (tree.append pre.0 k p.token.start b.end v.0 a.nodes, pre.1, v.1),
+              grind only (pre.2, (move.1 cur).3),
+              extend pre.3 (rw pre.2 (next p cur)) ok.0.1 (rw pre.2 meanings))
+    ]
+
+pub series : {a b : Parser} → Run (prefix a b) → Grows [] a.nodes → Contents a.token.end a b
+series {a} {b} (node (opening d) _) _ =
+    (nil, skip a b d.1, grind only (d.1.1), rw d.1.1 empty)
+series {a} {b} (node (append {b = p} _ more _ lt) calls) rows =
+    let prior = calls (prefix a p) (inl refl) in
+    let pre = series (calls (prefix a p) (inl refl)) rows in
+    let cur = cursor.block prior more.1 in
+    let forest = compose {xs = []} {ys = a.nodes} {zs = p.nodes} rows (run prior).0 in
+    push a.token.end a p b pre (cur, forest) (calls (statement false p b (Ok tt)) (inr refl)) lt
+
+abbrev pub Result : Parser → Parser → View → Type 0
+Result a b v = (end : ℕ) × a.token.kind ≡ 19 × Body a.source.now a.token.end v end ×
+    Token a.source.now end 20 b.end × Builds a b 242 v
+
+opening-kind : {a b : Parser} → Run (prefix a b) → a.token.kind ≡ 19
+opening-kind (node (opening d) _) = d.0
+opening-kind {a} (node (append {b = p} _ _ _ _) calls) = opening-kind (calls (prefix a p) (inl refl))
+
+pub derive : {a b : Parser} → Run (block a b (Ok tt)) → Grows [] a.nodes → (v : View) × Result a b v
+derive {a} {b} (node (closing {b = p} {c = q} _ stop right end) calls) rows =
+    let prior = calls (prefix a p) refl in
+    let cur = cursor.block prior (grind only (stop)) in
+    let pre = series prior rows in
+    let content = fields.before a p q {v = pre.0} pre.1 right.1 in
+    let close : Token a.source.now p.end 20 b.end = grind only (token p 20 (grind) cur stop, pre.2, end, right.1.1) in
+    (pre.0, (p.end, opening-kind prior, pre.3, close, finish a q b 242 {v = pre.0} content end))
+
+abbrev pub Braces : List ℕ → ℕ → ℕ → View → Type 0
+Braces s start stop rows = (i first end : ℕ) × Observed s i start first 19 ×
+    Body s first rows end × Token s end 20 stop
+
+pub delimiters : {a b : Parser} {v : View} → Ready a → Result a b v → Braces a.source.now a.token.start b.end v
+delimiters {a} cur d =
+    (a.end, a.token.end, d.0, grind only (ordinary cur.0 (grind only (d.1)), d.1), d.2, d.3)
+
+pub visible : {a b : Parser} {tree : View} → Run (block a b (Ok tt)) → Preserves b.nodes (encode tree []) →
+    (v : View) × Result a b v × Means (encode tree []) (length a.nodes) (length b.nodes)
+        (add nil 242 a.token.start b.end v)
+visible {a} {b} {tree} d keep =
+    let v = derive d (before {xs = a.nodes} {ys = b.nodes} {v = tree} (run d).0.0 keep) in
+    let raw = interpret (add nil 242 a.token.start b.end v.0) a.nodes in
+    (v.0, v.1, preserve keep (rw v.1.4 raw.1))

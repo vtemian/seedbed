@@ -1,0 +1,130 @@
+from RattleGenerated.Prelude use Bool, false, ℕ, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌, ◌+◌
+mod AtomicGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish, revised, restart
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark, close
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, compose, identity
+from Rattle.seedbed_typescript.specs.ReferenceGrowth enabled use named
+from Rattle.seedbed_typescript.specs.TemplateGrowth enabled use token, literal
+from Rattle.seedbed_typescript.specs.TupleGrowth enabled use tuple
+from Rattle.seedbed_typescript.specs.TypeMemberGrowth enabled use type-body
+from Rattle.seedbed_typescript.specs.TypeDeclarationGrowth enabled use mapped
+from Rattle.seedbed_typescript.specs.TypeMembers use TypeBody
+from Rattle.seedbed_typescript.specs.TypeDeclarations use Mapped
+from Rattle.seedbed_typescript.specs.TypeEntry use BaseStart
+from Rattle.seedbed_typescript.specs.Types use Negative, negative, LiteralStart
+from Rattle.seedbed_typescript.specs.AtomicRules use ObjectLayer, ObjectCalls, Atomic, AtomicCalls, Bang,
+    bang-child, BangCalls, Question
+from Rattle.seedbed_typescript.specs.NamedProof use Word
+from Rattle.seedbed_typescript.specs.OperandRules use BaseSyntax, atom, BasicCalls
+use Rattle.seedbed_typescript.specs.TypeForms as f
+
+pub index : {cap : ℕ} {m : Mark} {a b : Parser} → (d : f.TypeIndex cap m a b (Ok tt)) →
+    All (f.IndexCalls cap d) → Across m a b
+index {m = m} {a} {b} (f.array-type {p} {x} _ s _ e eq) _ = λ xs start pre.
+    finish m 189 x b start (compose (compose pre (skip a p s)) (skip p x e.1)) eq
+index {m = m} {a} {b} (f.indexed {p} {q} {x} _ s _ _ e eq) next = λ xs start pre.
+    let item = next (typed true p q (Ok tt)) refl in
+    finish m 200 x b start (compose (compose pre (skip a p s)) (compose item (skip q x e.1))) eq
+
+paren : {cap : ℕ} {m : Mark} {a b : Parser} → (d : f.Parenthesized cap m a b (Ok tt)) →
+    All (f.ParenCalls cap d) → Across m a b
+paren {m = m} {a} {b} (f.grouped {p} {x} {y} s _ e eq) next = λ xs start pre.
+    let item = next (typed true p x (Ok tt)) refl in
+    finish m 197 y b start (compose (compose pre (skip a p s)) (compose item (skip x y e.1))) eq
+
+receiver : {cap : ℕ} {a b : Parser} → (d : f.ThisType cap (mark a) a b (Ok tt)) →
+    All (f.ThisCalls cap d) → Grows a b
+receiver {a = a} {b} (f.receiver d _) _ = emit {a = a} {b = b} {k = 198} d
+receiver {a = a} (f.narrowed {p} {q} {x} d _ op _ eq) next =
+    let lead = compose (emit {a = a} {b = p} {k = 198} d) (skip p q op) in
+    root {a = a} {b = x} {k = 183} (compose lead (next (typed true q x (Ok tt)) refl)) eq
+
+star : (cap : ℕ) (a b : Parser) → (a.token.kind ≡ 42) ⊎ (a.token.kind ≡ 67) →
+    f.Star cap a b (Ok tt) → Grows a b
+star _ a b h d =
+    let t = a.token in
+    let split = t.kind ≡ 67 × t.start < t.end in
+    let cases : split ⊎ ¬ split = grind in
+    elim cases [
+      | inl match-k ↦
+          revised 313 a b (record t { end = t.start + 1 }) ((d h).1 match-k)
+              (λ cur. grind only (cur.0, match-k.1, cur.2))
+      | inr miss-k ↦ emit {a = a} {b = b} {k = 313} ((d h).2 miss-k)
+    ]
+
+question : (cap : ℕ) (a p : Parser) → f.AfterQuestion cap a p → Grows a p
+question _ a p d = restart a p (a.token.start + 1) (d.1, d.2) (λ cur. grind only (cur.0, d.0, cur.2))
+
+nullable : {cap : ℕ} {m : Mark} {a b : Parser} → (d : f.Nullable cap m a b (Ok tt)) →
+    All (f.NullableCalls cap d) → Across m a b
+nullable {cap} {m} {a} {b} (f.unknown-type {p} d _ eq) _ = λ xs start pre.
+    finish m 314 p b start (compose pre (question cap a p d)) eq
+nullable {cap} {m} {a} {b} (f.nullable-type {p} {x} d _ _ eq) next = λ xs start pre.
+    let first = question cap a p d in
+    finish m 315 x b start (compose (compose pre first) (next (typed true p x (Ok tt)) refl)) eq
+
+minus : (a b : Parser) → Negative (mark a) a b (Ok tt) → Grows a b
+minus a b (negative {p} {x} s _ number end) =
+    let value = compose (skip a p s) (emit {a = p} {b = x} {k = p.token.kind} number) in
+    let unary = root {a = a} {b = x} {c = close (mark a) 225 x} {k = 225} value refl in
+    root {a = a} {b = close (mark a) 225 x} {k = 202} unary end
+
+object : (cap : ℕ) (a b : Parser) → (d : ObjectLayer cap (Mapped cap) (TypeBody cap) (mark a) a b (Ok tt)) →
+    All (ObjectCalls cap {m = mark a} {a = a} {b = b} {r = Ok tt} d) → Grows a b
+object _ a b (inl d) next = mapped d.1 next (track a) refl identity
+object _ a b (inr d) next = root {a = a} {b = d.1} {k = 188} (type-body d.2 next) d.3
+
+plain : (cap : ℕ) (a b : Parser) → ¬ (a.token.kind ≡ 54) → (d : Atomic cap a b (Ok tt)) →
+    All (AtomicCalls cap {a = a} {b = b} {r = Ok tt} d) → Grows a b
+plain cap a b other d next =
+    let k = a.token.kind in
+    let cases :
+        (¬ (BaseStart cap k) ⊎ (k ≡ 1) ⊎ LiteralStart k ⊎ (k ≡ 15)) ⊎
+        ((k ≡ 41) ⊎ ((k ≡ 42) ⊎ (k ≡ 67)) ⊎ Question cap a ⊎ (k ≡ 16)) ⊎
+        ((k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 110) ⊎ Word cap k) = grind only (other) in
+    elim cases [
+      | inl (inl h) ↦ absurd (grind only (d.9 h))
+      | inl (inr (inl h)) ↦ absurd (grind only (d.3.5 h))
+      | inl (inr (inr (inl h))) ↦
+          let x = d.7.1 h in
+          root {a = a} {b = x.0} {k = 202} (emit {a = a} {b = x.0} {k = k} x.1) x.2
+      | inl (inr (inr (inr h))) ↦
+          let x = d.7.2 h in
+          root {a = a} {b = x.0} {k = 202} (token true a x.0 x.1) x.2
+      | inr (inl (inl h)) ↦ minus a b (d.7.0 h)
+      | inr (inl (inr (inl h))) ↦ star cap a b h d.8.0
+      | inr (inl (inr (inr (inl h)))) ↦
+          nullable (d.8.1 h) (λ g n. next g (inl (inr (inr (h, n))))) (track a) refl identity
+      | inr (inl (inr (inr (inr h)))) ↦
+          literal (d.10 h) (λ g n. next g (inl (inr (inl (h, n))))) (track a) refl identity
+      | inr (inr (inl h)) ↦ object cap a b (d.4 h) (λ g n. next g (inr (inl (h, n))))
+      | inr (inr (inr (inl h))) ↦
+          tuple (d.5 h) (λ g n. next g (inr (inr (inl (h, n))))) (track a) refl identity
+      | inr (inr (inr (inr (inl h)))) ↦
+          paren (d.6.0 h) (λ g n. next g (inr (inr (inr (inl (h, n)))))) (track a) refl identity
+      | inr (inr (inr (inr (inr (inl h))))) ↦
+          receiver (d.6.1 h) (λ g n. next g (inr (inr (inr (inr (h, n))))))
+      | inr (inr (inr (inr (inr (inr h))))) ↦ named cap a b h d.3 (λ g n. next g (inl (inl n)))
+    ]
+
+bang : {cap : ℕ} {m : Mark} {a b : Parser} → (d : Bang cap (Atomic cap) m a b (Ok tt)) →
+    All (BangCalls cap d) → Across m a b
+bang {cap} {m} {a} {b} (bang-child {p = p} {x} op _ d more eq) next = λ xs start pre.
+    let cases : (p.token.kind ≡ 54) ⊎ ¬ (p.token.kind ≡ 54) = grind in
+    let child : Grows p x = elim cases [
+      | inl h ↦ bang (more h) (λ g n. next g (inr (h, n))) (track p) refl identity
+      | inr h ↦ plain cap (enter p) x h d (λ g n. next g (inl n))
+    ] in
+    finish m 316 (record x { depth = p.depth }) b start (compose (compose pre (skip a p op)) child) eq
+
+pub basic : (cap : ℕ) (a b : Parser) → (d : BaseSyntax cap atom a b (Ok tt)) →
+    All (BasicCalls cap {a = a} {b = b} {r = Ok tt} d) → Grows a b
+basic cap a b d next =
+    let cases : (a.token.kind ≡ 54) ⊎ ¬ (a.token.kind ≡ 54) = grind in
+    elim cases [
+      | inl h ↦ bang (d.1 h) (λ g n. next g (inr (h, n))) (track a) refl identity
+      | inr h ↦ plain cap a b h d.0 (λ g n. next g (inl n))
+    ]

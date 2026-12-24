@@ -1,0 +1,130 @@
+from RattleGenerated.Prelude use ℕ, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.StatementForms use Form
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.OutcomeReplay use room, outcome
+from Rattle.seedbed_typescript.specs.ChoiceReplay use special
+from Rattle.seedbed_typescript.specs.ConditionReplay use test as condition, capture, header, evaluated, discriminant, label
+from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
+from Rattle.seedbed_typescript.specs.LoopReplay use header as loop, failure as loop-error
+from Rattle.seedbed_typescript.specs.StatementRules use Derive, dispatch, specialized, ordinary, opening,
+    append, closing, missing-open, missing-close, rejected, stalled, restricted-depth, restricted-body,
+    missing-body, body, expression-error, labeled, standalone-declare, bad-name, bare, header-error,
+    body-error, plain, alternative, while-error, condition-error, post-test, try-error, protected-body,
+    missing-handler, catch-error, handler-error, caught, uncaught, no-finally, finalized, for-error,
+    for-close, for-body, discriminant-error, case-open-error, case-open, case-invalid, clause-error,
+    clause-start, invalid-in-clause, statement-error, clause-advance, statement-stalled, case-advance,
+    clause-stalled, case-close
+
+unfoldable pub derive : {lo hi : ℕ} {form : Form} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Derive lo form a b r → Derive hi form a b r
+derive {lo} h clear (dispatch {a} {b} d block flow handler iteration selection choose) =
+    let free = room {cap = lo} {file = false} {a = a} {b = b} clear d in
+    dispatch (outcome {file = false} {a = a} {b = b} h clear d)
+        (λ k _. derive h clear (block k free))
+        (λ k _. derive h clear (flow k free))
+        (λ k _. derive h clear (handler k free))
+        (λ k _. derive h clear (iteration k free))
+        (λ k _. derive h clear (selection k free))
+        (λ _. derive h clear (choose free))
+derive h clear (specialized {a} {b} {r} d) =
+    specialized (special {file = false} {a = a} {b = b} {r = r} h clear d)
+derive h clear (ordinary test d) =
+    ordinary test (derive h clear d)
+derive _ _ (opening intro) =
+    opening intro
+derive h _ (append pre more next progress) =
+    append (derive h tt pre) more (derive h tt next) progress
+derive h _ (closing pre test end wrap) =
+    closing (derive h tt pre) test end wrap
+derive _ _ (missing-open err) =
+    missing-open err
+derive h _ (missing-close pre test err) =
+    missing-close (derive h tt pre) test err
+derive h clear (rejected pre more err) =
+    rejected (derive h tt pre) more (derive h clear err)
+derive h _ (stalled pre more next stuck err) =
+    stalled (derive h tt pre) more (derive h tt next) stuck err
+derive _ clear (restricted-depth misplaced restricted limit exhausted) =
+    absurd (clear (grind only (exhausted)))
+derive h clear (restricted-body misplaced restricted free d) =
+    restricted-body misplaced restricted (grind only (h, free)) (derive h clear d)
+derive _ _ (missing-body misplaced allowed err) =
+    missing-body misplaced allowed err
+derive h clear (body test d) =
+    body test (derive h clear d)
+derive h _ (expression-error d) =
+    expression-error (sequence h d)
+derive h clear (labeled {a = a} value name skip d end) =
+    labeled (evaluated {a = a} h value) name skip (derive h clear d) end
+derive h _ (standalone-declare {a = a} value test token end) =
+    standalone-declare (evaluated {a = a} h value) test token end
+derive h _ (bad-name {a = a} value test token err) =
+    bad-name (evaluated {a = a} h value) test token err
+derive h _ (bare {a = a} value name test semi end) =
+    bare (evaluated {a = a} h value) name test semi end
+derive h clear (header-error skip test d) =
+    header-error skip test (condition h clear d).0
+derive h clear (body-error {a = a} pre d) =
+    body-error (header {a = a} h pre) (derive h clear d)
+derive h _ (plain {a = a} pre d test other end) =
+    plain (header {a = a} h pre) (derive h tt d) test other end
+derive h clear (alternative {a = a} pre then-part other skip else-part end) =
+    alternative (header {a = a} h pre) (derive h tt then-part) other skip (derive h clear else-part) end
+derive h _ (while-error test skip d err) =
+    while-error test skip (derive h tt d) err
+derive h clear (condition-error test skip d token err) =
+    condition-error test skip (derive h tt d) token (condition h clear err).0
+derive h _ (post-test test skip d token check semi end) =
+    post-test test skip (derive h tt d) token (condition h tt check).0 semi end
+derive h clear (try-error skip d) =
+    try-error skip (derive h clear d)
+derive h _ (protected-body skip d) =
+    protected-body skip (derive h tt d)
+derive h _ (missing-handler d test other err) =
+    missing-handler (derive h tt d) test other err
+derive h clear (catch-error d err) =
+    catch-error (derive h tt d) (capture h clear err).0
+derive h clear (handler-error d binding err) =
+    handler-error (derive h tt d) (capture h tt binding).0 (derive h clear err)
+derive h _ (caught d binding body-run end) =
+    caught (derive h tt d) (capture h tt binding).0 (derive h tt body-run) end
+derive h _ (uncaught d token) =
+    uncaught (derive h tt d) token
+derive h _ (no-finally d token end) =
+    no-finally (derive h tt d) token end
+derive h clear (finalized d token body-run end) =
+    finalized (derive h tt d) token (derive h clear body-run) end
+derive h clear (for-error err) =
+    for-error (loop-error h clear err).0
+derive h _ (for-close d err) =
+    for-close (loop h d).0 err
+derive h clear (for-body d close-paren body-run end) =
+    for-body (loop h d).0 close-paren (derive h clear body-run) end
+derive h clear (discriminant-error skip err) =
+    discriminant-error skip (condition h clear err).0
+derive h _ (case-open-error {a = a} pre err) =
+    case-open-error (discriminant {a = a} h pre) err
+derive h _ (case-open {a = a} pre marker intro) =
+    case-open (discriminant {a = a} h pre) marker intro
+derive h _ (case-invalid pre test err) =
+    case-invalid (derive h tt pre) test err
+derive h clear (clause-error {p = p} {k = k} pre err) =
+    clause-error (derive h tt pre) (label {a = p} {k = k} h clear err).0
+derive h _ (clause-start {p = p} {k = k} pre marker d) =
+    clause-start (derive h tt pre) marker (label {a = p} {k = k} h tt d).0
+derive h _ (invalid-in-clause pre more test err) =
+    invalid-in-clause (derive h tt pre) more test err
+derive h clear (statement-error pre more test d) =
+    statement-error (derive h tt pre) more test (derive h clear d)
+derive h _ (clause-advance pre more test d progress) =
+    clause-advance (derive h tt pre) more test (derive h tt d) progress
+derive h _ (statement-stalled pre more test d stuck err) =
+    statement-stalled (derive h tt pre) more test (derive h tt d) stuck err
+derive h _ (case-advance pre stop end progress) =
+    case-advance (derive h tt pre) stop end progress
+derive h _ (clause-stalled pre stop end stuck err) =
+    clause-stalled (derive h tt pre) stop end stuck err
+derive h _ (case-close pre stop right end) =
+    case-close (derive h tt pre) stop right end

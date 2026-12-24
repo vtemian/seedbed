@@ -1,0 +1,173 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod AttributeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Expect
+from Rattle.seedbed_typescript.specs.SourceRules cap use
+    AttributeName, Item, AttributeKey, Delimiter, Attribute, Prefix, first, append, AttributeList,
+    opening, name, colon, value, stalled, closing, AttributeSteps, AttributeCalls,
+    OptionsKey, OptionsHead, Options, OptionsCalls, options-open, options-key, options-colon, options-list, options-close
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Operand, Operands, Below
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, State, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+pub key : (a : Parser) → State a → Answer cap AttributeName a
+key a cur =
+    let k = a.token.kind in
+    let cases : (k ≡ 11) ⊎ (80 ≤ k) ⊎ (¬ (k ≡ 11) × k < 80) = grind only (cur.1.0) in
+    elim cases [
+      | inl quoted ↦
+          let d = emit 11 a in
+          (d.0, Ok tt, inl (quoted, d.1), (frame.emit cap 11 a d.0 cur d.1).0)
+      | inr (inl word) ↦
+          let d = emit 80 a in
+          (d.0, Ok tt, inr (word, d.1), (frame.emit cap 80 a d.0 cur d.1).0)
+      | inr (inr bad) ↦
+          (a, Err (issue a.token 1478), (bad.0, bad.1, (refl, refl)), token.fail cap 1478 a cur (grind only (bad)))
+    ]
+
+pub delimiter : (a : Parser) → State a →
+    (b : Parser) × (more : Bool) × Delimiter a more b × Done cap a b (Ok tt)
+delimiter a cur =
+    let cases : (a.token.kind ≡ 28) ⊎ ¬ (a.token.kind ≡ 28) = grind only (cur.1.0) in
+    elim cases [
+      | inl hit ↦
+          let b = skip a in
+          (b.0, true, inl (hit, refl, b.1), frame.skip cap a b.0 cur b.1)
+      | inr miss ↦ (a, false, inr (miss, refl, refl), frame.unchanged cap a cur)
+    ]
+
+abbrev pub ListRule : Mark → Parser → Parser → Step → Type 0
+ListRule m a b r = (d : AttributeList m a b r) × ((g : Goal) → Need (AttributeCalls d) g → Run g)
+
+abbrev Open : Parser → Bool → Parser → Type 0
+Open a more p = (pre : Prefix a more p) × ((g : Goal) → Need (AttributeSteps pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+abbrev Next : Mark → Parser → Parser → Type 0
+Next m a p = Answer cap (ListRule m) a ⊎
+    ((q : Parser) × (more : Bool) × Open a more q × p.token.start < q.token.start)
+
+advance : (m : Mark) (a p q : Parser) → Open a true p → AttributeKey p q → Done cap p q (Ok tt) →
+    Operand q → Next m a p
+advance m a p q pre got mid (b, Err e, bad, done, _) =
+    let rule : ListRule m a b (Err e) = (value pre.0 got (project bad),
+        λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq bad ]) in
+    inl (b, Err e, rule, frame.compose a q b (frame.compose a p q pre.2 mid) done)
+advance m a p q pre got mid (x, Ok _, child, done, _) =
+    let y = close (mark p) 302 x in
+    let step = frame.wrap cap 302 p x (mark p) (frame.compose p q x mid done) in
+    let end = delimiter y (frame.state p y pre.3.0 step) in
+    let d : Attribute p q x end.1 end.0 = (got, project child, end.2) in
+    let left = frame.compose p y end.0 step end.3 in
+    let full = frame.compose a p end.0 pre.2 left in
+    let ready : Ready cap 6 end.0 = frame.after p end.0 pre.3 left (grind only (pre.3.1)) in
+    let cases : (p.token.start < end.0.token.start) ⊎ (end.0.token.start ≤ p.token.start) =
+        grind only (ready.1) in
+    elim cases [
+      | inl lt ↦
+          let prefix : Prefix a end.1 end.0 = append pre.0 d lt in
+          inr (end.0, end.1, (prefix, λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq child ],
+              full, ready), lt)
+      | inr stuck ↦
+          let e = issue end.0.token 1128 in
+          let rule : ListRule m a end.0 (Err e) = (stalled pre.0 d stuck refl,
+              λ g h. elim h [ | inl k ↦ pre.1 g k | inr eq ↦ rw eq child ]) in
+          inl (end.0, Err e, rule,
+              frame.compose a end.0 end.0 full (token.fail cap 1128 end.0 ready.0 (grind only (stuck))))
+    ]
+
+item : (m : Mark) (a p : Parser) → Open a true p → Item p → Operands a → Next m a p
+item m a p pre start evaluate =
+    bind p AttributeName (key p pre.3.0)
+        (λ b e bad done. inl (b, Err e, (name pre.0 start bad, pre.1), frame.compose a p b pre.2 done))
+        (λ x field left.
+            bind x (Expect 59) (token.expect cap 59 x (frame.state p x pre.3.0 left))
+                (λ b e bad done. inl (b, Err e, (colon pre.0 start field bad, pre.1),
+                    frame.compose a x b (frame.compose a p x pre.2 left) done))
+                (λ q colon-token right.
+                    let mid = frame.compose p x q left right in
+                    let ready : Ready cap 6 q = frame.after p q pre.3 mid (grind only (pre.3.1)) in
+                    advance m a p q pre (x, start, field, colon-token) mid
+                        (evaluate q ready (grind only ((pre.2.3 refl).0, (mid.3 refl).0)))))
+
+finish : (m : Mark) (a p : Parser) (more : Bool) → Open a more p →
+    (more ≡ true → ¬ (Item p)) → Answer cap (ListRule m) a
+finish m a p more pre stop =
+    bind p (Expect 20) (token.expect cap 20 p pre.3.0)
+        (λ b e d done. (b, Err e, (closing pre.0 stop d refl, pre.1), frame.compose a p b pre.2 done))
+        (λ b d done. (close m 301 b, Ok tt, (closing pre.0 stop d refl, pre.1),
+            frame.wrap cap 301 a b m (frame.compose a p b pre.2 done)))
+
+items : (n : ℕ) (m : Mark) (a p : Parser) (more : Bool) → Open a more p → Operands a →
+    length p.source.now < p.token.start + n → Answer cap (ListRule m) a
+items zero _ _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc _) m a p false pre _ _ = finish m a p false pre (λ h. absurd (grind only (h)))
+items (suc n) m a p true pre evaluate bound =
+    let cases : Item p ⊎ ¬ (Item p) = grind only (bound) in
+    elim cases [
+      | inr stop ↦ finish m a p true pre (λ _. stop)
+      | inl start ↦
+          elim (item m a p pre start evaluate) [
+            | inl result ↦ result
+            | inr next ↦ items n m a next.0 next.1 next.2 evaluate
+                (grind only (bound, next.3, pre.2.0.0, next.2.2.0.0))
+          ]
+    ]
+
+pub total : (m : Mark) (a : Parser) → Ready cap 6 a → Operands a → Answer cap (ListRule m) a
+total m a cur evaluate =
+    bind a (Expect 19) (token.expect cap 19 a cur.0)
+        (λ b e bad done. (b, Err e, (opening bad, λ _ h. absurd h), done))
+        (λ p brace done.
+            items (suc (length p.source.now)) m a p true
+                (first brace, λ _ h. absurd h, done, frame.after a p cur done (grind only (cur.1)))
+                evaluate (grind only (cur.1)))
+
+abbrev pub OptionRule : Parser → Parser → Step → Type 0
+OptionRule a b r = (d : Options a b r) × ((g : Goal) → Need (OptionsCalls d) g → Run g)
+
+body : (a q : Parser) → OptionsKey a q → Ready cap 6 a → Done cap a q (Ok tt) →
+    Below (cost cap 2 a) → Answer cap OptionRule a
+body a q key cur pre evaluate =
+    bind q (Expect 59) (token.expect cap 59 q (frame.state a q cur.0 pre))
+        (λ b e bad done.
+            (b, Err e, (options-colon key bad, λ _ h. absurd h), frame.compose a q b pre done))
+        (λ x d done.
+            let prefix : OptionsHead a x = (q, key, d) in
+            let left = frame.compose a q x pre done in
+            let ready : Ready cap 6 x = frame.after a x cur left (grind only (cur.1)) in
+            let below : Operands x = λ p r lt. evaluate p r (grind only (lt, (left.3 refl).0)) in
+            bind x (ListRule (mark x)) (total (mark x) x ready below)
+                (λ b e bad end. (b, Err e, (options-list prefix bad.0, bad.1), frame.compose a x b left end))
+                (λ y attrs end.
+                    let comma = delimiter y (frame.state x y ready.0 end) in
+                    let mid = frame.compose a y comma.0 (frame.compose a x y left end) comma.3 in
+                    let last = token.expect cap 20 comma.0 (frame.state a comma.0 cur.0 mid) in
+                    (last.0, last.1, (options-close prefix attrs.0 comma.2 last.2, attrs.1),
+                        frame.compose a comma.0 last.0 mid last.3)))
+
+pub options : (a : Parser) → Ready cap 6 a → Below (cost cap 2 a) → Answer cap OptionRule a
+options a cur evaluate =
+    bind a (Expect 19) (token.expect cap 19 a cur.0)
+        (λ b e bad done. (b, Err e, (options-open bad, λ _ h. absurd h), done))
+        (λ p brace pre.
+            let now = frame.state a p cur.0 pre in
+            let cases : (p.token.kind ≡ 132) ⊎ ¬ (p.token.kind ≡ 132) = grind only (cur.1) in
+            elim cases [
+              | inl assertion ↦
+                  let q = skip p in
+                  body a q.0 (p, brace, inl (assertion, q.1)) cur
+                      (frame.compose a p q.0 pre (frame.skip cap p q.0 now q.1)) evaluate
+              | inr other ↦
+                  bind p (Expect 118) (token.expect cap 118 p now)
+                      (λ b e bad done. (b, Err e, (options-key brace other bad, λ _ h. absurd h),
+                          frame.compose a p b pre done))
+                      (λ q d done. body a q (p, brace, inr (other, d)) cur (frame.compose a p q pre done) evaluate)
+            ])

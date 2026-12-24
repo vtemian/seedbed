@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
+from Rattle.seedbed_typescript.specs.Goals use Need, type-parameters
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join
+from Rattle.seedbed_typescript.specs.GenericRules use GenericPrefix, start-generic, add-modifier, TypeParameterHead,
+    invalid-generic, stalled-generic, generic-name, TypeParameter, GenericListPrefix, open-list, next-parameter,
+    GenericList, no-angles, head-error, tail-error, stalled-list, closed-list, last-parameter, Generics,
+    GenericPrefixCalls, GenericListCalls
+from Rattle.seedbed_typescript.specs.ConstraintRules use GenericTailCalls
+from Rattle.seedbed_typescript.specs.ConstraintReplay use tail
+
+modifiers : {lo hi : ℕ} {a p : Parser} {seen : Bool} → GenericPrefix lo a p seen → GenericPrefix hi a p seen
+modifiers (start-generic test) = start-generic test
+modifiers (add-modifier pre d flag advance) = add-modifier (modifiers pre) d flag advance
+
+pub head : {lo hi : ℕ} {a b : Parser} {r : Step} → TypeParameterHead lo a b r → TypeParameterHead hi a b r
+head (invalid-generic test stop more) = invalid-generic test stop more
+head (stalled-generic pre d stuck e) = stalled-generic (modifiers pre) d stuck e
+head (generic-name pre test id) = generic-name (modifiers pre) test id
+
+pub parameter : {lo hi : ℕ} {mode : Bool} {a b : Parser} → lo ≤ hi → (d : TypeParameter lo mode a b) →
+    (u : TypeParameter hi mode a b) × Carries (GenericTailCalls lo d.4) (GenericTailCalls hi u.4)
+parameter h d =
+    let moved = tail h tt d.4 in
+    ((d.0, d.1, d.2, head d.3, moved.0, d.5), moved.1)
+
+before : {lo hi : ℕ} {mode : Bool} {a b : Parser} → lo ≤ hi → (d : GenericListPrefix lo mode a b) →
+    (u : GenericListPrefix hi mode a b) × Carries (GenericPrefixCalls lo d) (GenericPrefixCalls hi u)
+before _ (open-list start) = (open-list start, none)
+before h (next-parameter {x = x} pre d sep advance) =
+    let moved = before h pre in
+    let item = parameter {b = x} h d in
+    (next-parameter {x = x} moved.0 item.0 sep advance, join moved.1 item.1)
+
+pub list : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : GenericList lo mode a b r) →
+    (u : GenericList hi mode a b r) × Carries (GenericListCalls lo d) (GenericListCalls hi u)
+list _ _ (no-angles test eq) = (no-angles test eq, none)
+list h _ (head-error pre test d) =
+    let moved = before h pre in (head-error moved.0 test (head d), moved.1)
+list h clear (tail-error pre test d t) =
+    let moved = before h pre in
+    let x = tail h clear t in
+    (tail-error moved.0 test (head d) x.0, join moved.1 x.1)
+list h _ (stalled-list {x = x} pre d sep stuck e) =
+    let moved = before h pre in
+    let item = parameter {b = x} h d in
+    (stalled-list {x = x} moved.0 item.0 sep stuck e, join moved.1 item.1)
+list h _ (closed-list pre test end) = let moved = before h pre in (closed-list moved.0 test end, moved.1)
+list h _ (last-parameter {x = x} pre d test end) =
+    let moved = before h pre in
+    let item = parameter {b = x} h d in
+    (last-parameter {x = x} moved.0 item.0 test end, join moved.1 item.1)
+
+pub lift : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (type-parameters mode a b r)
+        (λ (d : GenericList lo mode a b r). Need (GenericListCalls lo d))
+        (λ (d : GenericList hi mode a b r). Need (GenericListCalls hi d))
+lift h d clear = let x = list h clear d in (x.0, read x.1)
+
+pub generics : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Generics lo a b r → Generics hi a b r
+generics {a = a} {b} h clear d = ((list h clear d.0).0, frame-extend {a = a} {b = b} h d.1, d.2, d.3)

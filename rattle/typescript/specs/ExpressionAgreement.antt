@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, refl
+mod ExpressionAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Item
+from Rattle.seedbed_typescript.specs.CompilerFields use One
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.TemplateFields cap as templates
+use Rattle.seedbed_typescript.specs.PrimaryFields cap as values
+use Rattle.seedbed_typescript.specs.ChainFields cap as chains
+use Rattle.seedbed_typescript.specs.UnaryFields cap as operators
+use Rattle.seedbed_typescript.specs.BinaryFields cap as infixes
+use Rattle.seedbed_typescript.specs.AssignmentFields cap as assignments
+use Rattle.seedbed_typescript.specs.SequenceFields cap as sequences
+
+node : {p : ℕ → Type 0} {k i j : ℕ} {kids : View} → p k → Item p i j (add nil k i j kids)
+node {k = k} {kids = kids} h = (k, kids, h, refl)
+
+pub template : {i j : ℕ} {v : View} → templates.Shape i j v → Item ts.Left i j v
+template templates.literal = node (grind)
+template (templates.substituted _) = node (grind)
+
+pub primary : {i j : ℕ} {v : View} → values.Shape i j v → Item ts.Left i j v
+primary (values.simple h) = node (grind only (h))
+primary values.meta = node (grind)
+primary (values.grouped _) = node (grind)
+primary (values.array _) = node (grind)
+primary (values.object _) = node (grind)
+primary (values.quoted d) = template d
+primary values.function = node (grind)
+primary values.class = node (grind)
+
+pub chain : {ctor : Bool} {i j : ℕ} {v : View} → chains.Layout ctor i j v → Item ts.Left i j v
+chain (chains.atom d) = primary d
+chain (chains.construct _ _ _) = node (grind)
+chain (chains.property _ _ _ _) = node (grind)
+chain (chains.index _ _ _ _) = node (grind)
+chain (chains.non-null _) = node (grind)
+chain (chains.call _ _ _ _) = node (grind)
+chain (chains.tagged _ _ _ _ _) = node (grind)
+chain (chains.instantiate _ _) = node (grind)
+
+pub unary : {i j : ℕ} {v : View} → operators.Shape i j v → Item ts.Unary i j v
+unary (operators.base d) =
+    let root = chain d in
+    (root.0, root.1, grind only (root.2), root.3)
+unary (operators.tag h _ _) = node (grind only (h))
+unary (operators.post _) = node (grind)
+unary (operators.update _) = node (grind)
+unary (operators.prefix lo hi _) = node (grind only (lo, hi))
+unary (operators.assertion _ _) = node (grind)
+
+pub binary : {limit i j root : ℕ} {v : View} → infixes.Shape limit i j v root → Item ts.Expression i j v
+binary (infixes.atom d) =
+    let root = unary d in
+    (root.0, root.1, grind only (root.2), root.3)
+binary (infixes.assertion _ _ _ h _) = node (grind only (h))
+binary (infixes.binary _ _ _ _ _ _ _) = node (grind)
+
+pub assignment : {s : List ℕ} {i j : ℕ} {v : View} → assignments.Shape s i j v → Item ts.Expression i j v
+assignment (assignments.binary d) = binary d.1
+assignment assignments.bare = node (grind)
+assignment (assignments.yielding _ _) = node (grind)
+assignment (assignments.assignment _ _ _ _) = node (grind)
+assignment (assignments.choice _ _ _) = node (grind)
+assignment (assignments.arrow-block _ _) = node (grind)
+assignment (assignments.arrow-expression _ _) = node (grind)
+
+pub sequence : {s : List ℕ} {i j : ℕ} {v : View} → sequences.Shape s i j v → Item ts.Expression i j v
+sequence (sequences.single d) = assignment d
+sequence (sequences.comma _ _) = node (grind)
+
+pub expression : {s : List ℕ} {i j : ℕ} {v : View} → sequences.Shape s i j v → One ts.Expression v
+expression {i = i} {j} d = (i, j, sequence d)

@@ -1,0 +1,93 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod TemplateLoopDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, issue, close, TemplatePrefix, Template, template-head,
+    template-more, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.TemplateChildren use Child, Components, spans, calls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, progressed
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+from Rattle.seedbed_typescript.specs.JsxExpressionDriver cap use priority
+from Rattle.seedbed_typescript.specs.TemplateTokenDriver use token, span
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub Item : (child : Child) → Components child → Child
+Item child collect a b r = (d : child a b r) × ((g : Goal) → Need (collect a b r d) g → Run g)
+
+abbrev Open : (child : Child) → Components child → ℕ → Bool → Parser → Parser → Type 0
+Open child collect kind tagged a p =
+    (pre : TemplatePrefix child kind tagged a p) × ((g : Goal) → Need (spans collect pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 6 p
+
+abbrev pub Result : (child : Child) → Components child → ℕ → Bool → ℕ → Mark → Child
+Result child collect kind tagged root m a b r =
+    (d : Template child kind tagged root m a b r) × ((g : Goal) → Need (calls collect d) g → Run g) ×
+    (r ≡ Ok tt → Root m root b × length a.nodes < length b.nodes)
+
+abbrev Evaluate : (child : Child) → Components child → Parser → Type 0
+Evaluate child collect a =
+    (p : Parser) → p.depth ≡ a.depth → Ready cap 6 p → Answer cap (Item child collect) p
+
+loop : (n : ℕ) (child : Child) (collect : Components child) (kind root : ℕ) (tagged : Bool) (m : Mark)
+    (a p : Parser) → Open child collect kind tagged a p → Evaluate child collect a →
+    length p.source.now < p.token.start + n → Answer cap (Result child collect kind tagged root m) a
+loop zero _ _ _ _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+loop (suc n) child collect kind root tagged m a p pre evaluate bound =
+    bind p (Item child collect) (evaluate p (pre.2.3 refl).0 pre.3)
+        (λ b e bad step.
+            (b, Err e, (template-error pre.0 bad.0,
+                λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ],
+                λ ok. absurd (grind only (ok))), frame.compose a p b pre.2 step))
+        (λ x d step.
+            let prefix = frame.compose a p x pre.2 step in
+            let ready : Ready cap 6 x = frame.after p x pre.3 step (grind only (bound)) in
+            let cases : (x.token.kind ≡ 20) ⊎ ¬ (x.token.kind ≡ 20) = grind only (bound) in
+            elim cases [
+              | inr missing ↦
+                  let err = priority x 1005 ready.0 (grind only (missing)) in
+                  (x, Err err.0, (template-brace pre.0 d.0 missing err.1,
+                      λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ],
+                      λ ok. absurd (grind only (ok))), frame.compose a x x prefix err.2)
+              | inl right ↦
+                  let s = span cap kind tagged p x ready.0 right in
+                  let b = s.1 in
+                  let full = frame.compose a x b prefix s.3 in
+                  let tails : (s.0 ≡ true) ⊎ (s.0 ≡ false) = grind only (right) in
+                  elim tails [
+                    | inl tail ↦
+                        let row = frame.append cap m root b in
+                        (close m root b, Ok tt, (template-tail pre.0 d.0 (rw tail at s.2) refl,
+                            λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ],
+                            λ _. (row.1, grind only (full.0.2, row.2))), frame.wrap cap root a b m full)
+                    | inr more ↦
+                        let next : Ready cap 6 b = frame.after x b ready s.3 (grind only (more)) in
+                        let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) =
+                            grind only (more) in
+                        elim progress [
+                          | inr stuck ↦
+                              (b, Err (issue b.token 1128),
+                                  (template-stalled pre.0 d.0 (rw more at s.2) stuck refl,
+                                   λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ],
+                                   λ ok. absurd (grind only (ok))),
+                                  frame.compose a b b full (fail cap 1128 b next.0 (grind only (stuck))))
+                          | inl lt ↦
+                              loop n child collect kind root tagged m a b
+                                  (template-more pre.0 d.0 (rw more at s.2) lt,
+                                   λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ d.1 g r ], full, next)
+                                  evaluate (grind only (bound, lt, step.0.0, s.3.0.0))
+                        ]
+                  ]
+            ])
+
+pub total : (child : Child) (collect : Components child) (kind root : ℕ) (tagged : Bool) (m : Mark)
+    (a : Parser) → Ready cap 0 a → a.token.kind ≡ 16 → Evaluate child collect a →
+    Answer cap (Result child collect kind tagged root m) a
+total child collect kind root tagged m a cur head evaluate =
+    let d = token cap tagged a cur.0 in
+    let strict : a.end < d.0.end = grind only (d.5, cur.0.0.0, cur.0.0.4 (grind only (head))) in
+    let ready : Ready cap 6 d.0 = progressed a d.0 cur (d.2.3 refl).1 strict
+        (grind only ((d.2.3 refl).0)) d.2.1 (grind only (strict)) in
+    loop (suc (length d.0.source.now)) child collect kind root tagged m a d.0
+        (template-head head d.1, λ _ h. absurd h, d.2, ready) evaluate (grind only (head))

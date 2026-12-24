@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ThisTarget, refl, Bool, false, List, ℕ, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+mod Numbers {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Numbers as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Raw
+from Rattle.seedbed_typescript.specs.NumberProof use prefixed-unique, exact
+
+pub literal-digits-loop-i-init :
+    needs.literal-digits-loop-i-init-goal
+literal-digits-loop-i-init known =
+    (grind, grind, rule.fast (grind with_elements))
+
+pub literal-digits-loop-i-preserved :
+    needs.literal-digits-loop-i-preserved-goal
+literal-digits-loop-i-preserved known =
+    (grind, grind, rw known.i.is (rule.more known.loop-i.invariant.2 (grind) (grind with_elements)))
+
+separator-issue : {start base : ℕ} {after : Bool} {i next code at d pos : ℕ} →
+    rule.Separator start base after i next code at d pos →
+    (d ≡ code × pos ≡ at) ⊎ (code ≡ 0 × ((d ≡ 6188 × pos ≡ i) ⊎ (d ≡ 6189 × pos ≡ i + 1)))
+separator-issue {start} {base} {after} {i} {next} step =
+    let leading : (i ≡ start × after ≡ false) ⊎ ¬ (i ≡ start × after ≡ false) = grind in
+    let sep : (next ≡ 95) ⊎ ¬ (next ≡ 95) = grind in
+    let digit : rule.Digit base next ⊎ ¬ (rule.Digit base next) = grind in
+    grind only (leading, sep, digit, step)
+
+pub digit-issue : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i code pos : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    start ≤ i × ((code ≡ initial × pos ≡ offset) ⊎
+        (initial ≡ 0 × start ≤ pos × ((code ≡ 6188 × pos < i) ⊎ (code ≡ 6189 × pos ≤ i))))
+digit-issue (rule.fast first) = grind only (first)
+digit-issue (rule.more pre _ step) =
+    let prior = digit-issue pre in
+    elim step [
+      | inl digit ↦ grind only (prior, digit)
+      | inr separator ↦ grind only (prior, separator-issue separator.1)
+    ]
+
+pub radix-unique : {s : List ℕ} {start base missing : ℕ} {t u : Token} →
+    rule.Radix s start base missing → Raw s start t → Raw s start u → t ≡ u
+radix-unique {s} {start} {base} {missing} head a b =
+    let lt : start < length s = grind only (head.0) in
+    let x = ((a.2 lt).10 (grind only (head.1))).0 base missing head in
+    let y = ((b.2 lt).10 (grind only (head.1))).0 base missing head in
+    prefixed-unique x y
+
+pub literal-number-returns-in_120-clause-scan :
+    needs.literal-number-returns-in_120-clause-scan-goal
+literal-number-returns-in_120-clause-scan known =
+    exact (rule.radixed (grind with_elements) known.prefixed.ensures.prefix)
+
+pub literal-number-returns-in_111-clause-scan :
+    needs.literal-number-returns-in_111-clause-scan-goal
+literal-number-returns-in_111-clause-scan known =
+    exact (rule.radixed (grind with_elements) known.prefixed-in_111.ensures.prefix)
+
+pub literal-number-returns-in_98-clause-scan :
+    needs.literal-number-returns-in_98-clause-scan-goal
+literal-number-returns-in_98-clause-scan known =
+    exact (rule.radixed (grind with_elements) known.prefixed-in_98.ensures.prefix)
+
+pub literal-number-prove-3 :
+    needs.literal-number-prove-3-goal
+literal-number-prove-3 known =
+    (known.if-fraction.i, known.if-fraction.t.code, known.if-fraction.t.offset, known.prove-2,
+        grind, grind, λ yes. elim known.if-exponent.branch [
+          | inl step ↦ (step.borrow-digits-then-exponent.new.code, step.borrow-digits-then-exponent.new.offset,
+              grind only (step), grind only (step), grind only (step))
+          | inr absent ↦ absurd (grind only (yes, absent))
+        ])
+
+pub literal-number-returns-then-legacy-clause-scan :
+    needs.literal-number-returns-then-legacy-clause-scan-goal
+literal-number-returns-then-legacy-clause-scan known =
+    exact (rule.leading {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+        {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
+        (grind only (known.prove-3, known.if-legacy-2, known.bad-then-legacy.ensures)) (grind) (grind) (grind) (grind))
+
+pub literal-number-returns-clause-scan :
+    needs.literal-number-returns-clause-scan-goal
+literal-number-returns-clause-scan known =
+    exact (rule.ordinary {fraction = known.after-if-dot.fraction} {exponent = known.matches!match-byte_at.exponent}
+        {i = known.if-exponent.i} {code = known.if-exponent.t.code} {pos = known.if-exponent.t.offset}
+        (grind only (known.prove-3, known.if-legacy-2))
+        (grind only (known.after-if-not-fraction.branch, known.after-if-exponent.branch, known.numeric_tail.ensures.suffix)))

@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use Bool, ℕ, List, length, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌
+mod TupleGrowth (enabled : Bool) where
+from Prim.Native.Nat use ◌-◌
+from std.Option use some
+from native.List use set, length-set, get_or, get_elem?, get_or-set_same, get_or-set-ne, get_elem?-eq-get_or
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Goals use typed
+from Rattle.seedbed_typescript.specs.Tracking use combine, rows, move
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows as Rows
+from Rattle.seedbed_typescript.specs.Forest use Means, View, Forest, empty, nil, snoc, extend
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, compose
+from Rattle.seedbed_typescript.specs.TypeEntry use Entry, enter
+use Rattle.seedbed_typescript.specs.TupleRules as t
+
+relabel : {xs : List Node} {lo hi j : ℕ} {v : View} {old new : Node} →
+    get_elem? xs j ≡ some old → old.first ≡ new.first → Means xs lo hi v → Forest (set xs j new) lo hi
+relabel _ _ empty = (nil, empty)
+relabel {xs} {j = j} {new = new} hit shape (snoc {i = i} {n} read lt l u pre kids) =
+    let ys = set xs j new in
+    let size = length-set xs j new in
+    let room : i < length ys = grind only (size, lt) in
+    let row = get_or ys i n in
+    let found = get_elem?-eq-get_or ys n room in
+    let cases : (j ≡ i) ⊎ ¬ (j ≡ i) = grind in
+    let first : row.first ≡ n.first = elim cases [
+      | inl eq ↦ grind only (eq, hit, read, shape, get_or-set_same xs i new n lt)
+      | inr ne ↦ grind only (get_or-set-ne xs j i new n ne, get_elem?-eq-get_or xs n lt, read)
+    ] in
+    let left = relabel hit shape pre in
+    let right = relabel hit shape kids in
+    extend found room (grind only (first, l)) (grind only (first, u), rw first right) (rw first left)
+
+strict : {cap : ℕ} {a b : Parser} → Entry cap a b (Ok tt) → length a.nodes < length b.nodes
+strict (enter body end) = grind only ((body.2 refl).0.2, end)
+
+optional : (a x : Parser) → length a.nodes < length x.nodes → Rows a.nodes x.nodes →
+    Rows a.nodes (set x.nodes (length x.nodes - 1) (record (last x) { kind = 191 }))
+optional a x more d =
+    let j = length x.nodes - 1 in
+    let new = record (last x) { kind = 191 } in
+    let size = length-set x.nodes j new in
+    let hit : get_elem? x.nodes j ≡ some (last x) =
+        get_elem?-eq-get_or x.nodes record { kind = 0; start = 0; end = 0; first = 0 } (grind only (more)) in
+    let forest = relabel {new = new} hit refl d.1.1 in
+    ((grind only (more, size), λ i n lt.
+        grind only (get_or-set-ne x.nodes j i new n (grind only (more, lt)), d.0.1 i n lt)), rw size forest)
+
+value : {cap : ℕ} {a b : Parser} → (d : t.TupleValue cap a b (Ok tt)) →
+    All (t.TupleValueCalls cap d) → Grows a b
+value {a = a} (t.rest {p} {x} _ op _ eq) next =
+    root {a = a} {b = x} {k = 192} (compose (skip a p op) (next (typed true p x (Ok tt)) refl)) eq
+value {cap} {a} (t.element {x} _ d change) next =
+    let child = next (typed true a x (Ok tt)) refl in
+    let cases : t.OptionalRoot cap a x ⊎ ¬ (t.OptionalRoot cap a x) = grind in
+    elim cases [
+      | inl h ↦ rw (change.0 h) (combine enabled (optional a x (strict d) (rows enabled child)) (move enabled child))
+      | inr h ↦ rw (change.1 h) child
+    ]
+
+member : {cap : ℕ} {a b : Parser} → (d : t.TupleMember cap a b (Ok tt)) →
+    All (t.TupleMemberCalls cap d) → Grows a b
+member (t.unnamed _ _ d) next = value d next
+member {a = a} (t.named {x} {y} h d eq) next =
+    let id = emit {a = h.0} {b = h.1} {k = 80} h.4.1 in
+    let name = compose (take 26 a h.0 h.3.2) id in
+    let label = compose (take 58 h.1 h.2 h.5) (skip h.2 x h.6.1) in
+    root {a = a} {b = y} {k = 203} (compose (compose name label) (value d next)) eq
+
+prefix : {cap : ℕ} {a b : Parser} → (d : t.TuplePrefix cap a b) →
+    All (t.TuplePrefixCalls cap d) → Grows a b
+prefix {a = a} {b} (t.tuple-open _ op) _ = skip a b op
+prefix {b = b} (t.tuple-more {x = x} pre _ d sep _) next =
+    let before = prefix pre (λ g n. next g (inl n)) in
+    let item = member d (λ g n. next g (inr n)) in
+    compose (compose before item) (skip x b sep.1)
+
+pub tuple : {cap : ℕ} {m : Mark} {a b : Parser} → (d : t.Tuple cap m a b (Ok tt)) →
+    All (t.TupleCalls cap d) → Across m a b
+tuple {m = m} {b = b} (t.tuple-end {p} pre _ end) next = λ xs start prior.
+    let rows = compose (prefix pre next) (skip p end.0 end.1.1) in
+    finish m 190 end.0 b start (compose prior rows) end.2
+tuple {m = m} {b = b} (t.tuple-final {x = x} pre _ d _ end) next = λ xs start prior.
+    let before = prefix pre (λ g n. next g (inl n)) in
+    let item = member d (λ g n. next g (inr n)) in
+    let rows = compose (compose before item) (skip x end.0 end.1.1) in
+    finish m 190 end.0 b start (compose prior rows) end.2

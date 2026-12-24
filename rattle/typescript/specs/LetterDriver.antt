@@ -1,0 +1,136 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, [], ◌∷◌, length, inl, inr, refl,
+    eqb, cond, ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+use Rattle.seedbed_typescript.specs.SuffixProof as proof
+from Rattle.seedbed_typescript.specs.Tables use starts, parts
+from Rattle.seedbed_typescript.specs.Ascii use start_char, part
+from Rattle.seedbed_typescript.specs.Identifier use InTable, Allowed, Piece, Earliest,
+    NamePrefix, empty-name, letter, NameRun, Suffix, SuffixPrefix, begin, extend
+from Rattle.seedbed_typescript.specs.Runs use bytes
+use Rattle.seedbed_typescript.specs.DecodeDriver as decode
+use Rattle.seedbed_typescript.specs.EscapeDriver as escape
+
+absent : (x : ℕ × ℕ) (xs : List (ℕ × ℕ)) (c : ℕ) →
+    ¬ (x.0 ≤ c × c ≤ x.1) → ¬ (InTable xs c) → ¬ (InTable (x ∷ xs) c)
+absent x xs c miss rest (zero, u, eq, lo, hi) = miss (grind only (eq, lo, hi))
+absent x xs c miss rest (suc j, u, eq, lo, hi) = rest (j, u, eq, lo, hi)
+
+member : (xs : List (ℕ × ℕ)) (c : ℕ) → InTable xs c ⊎ ¬ (InTable xs c)
+member [] c = inr (λ h. grind only (h.2))
+member (x ∷ xs) c =
+    let cases : (x.0 ≤ c × c ≤ x.1) ⊎ ¬ (x.0 ≤ c × c ≤ x.1) = grind in
+    elim cases [
+      | inl hit ↦ inl (0, x, refl, hit.0, hit.1)
+      | inr miss ↦ elim (member xs c) [
+          | inl h ↦ inl (suc h.0, h.1, h.2, h.3, h.4)
+          | inr rest ↦ inr (absent x xs c miss rest)
+        ]
+    ]
+
+pub allowed : (c : ℕ) (first : Bool) → Allowed c first true ⊎ Allowed c first false
+allowed c first =
+    let cases : (c < 128) ⊎ (128 ≤ c) = grind in
+    elim cases [
+      | inl low ↦
+          let b = cond first (start_char c) (part c) in
+          let check : (true ≡ b) ⊎ (false ≡ b) = grind in
+          elim check [
+            | inl eq ↦ inl (λ _. eq, λ bad. absurd (grind only (low, bad)))
+            | inr eq ↦ inr (λ _. eq, λ bad. absurd (grind only (low, bad)))
+          ]
+      | inr high ↦ elim (member (cond first starts parts) c) [
+          | inl h ↦ inl (λ bad. absurd (grind only (bad, high)), λ _. grind only (h))
+          | inr h ↦ inr (λ bad. absurd (grind only (bad, high)), λ _. grind only (h))
+        ]
+    ]
+
+piece : (s : List ℕ) (i : ℕ) → i < length s →
+    (c w issue : ℕ) × Piece s i c w issue × i + w ≤ length s × ¬ (issue ≡ 2321)
+piece s i lt =
+    let cases : (get_or s i 0 ≡ 92) ⊎ ¬ (get_or s i 0 ≡ 92) = grind in
+    elim cases [
+      | inl slash ↦
+          let r = escape.total s i (grind only (lt)) in
+          (r.0, r.1, r.2, inl (slash, r.3.0), r.4, r.5)
+      | inr plain ↦
+          let r = decode.total s i in
+          (r.0, r.1, 0, inr (plain, r.2.0, refl), r.4 lt, grind)
+    ]
+
+keep : (c p issue stop : ℕ) → ¬ (c ≡ 2321) → ¬ (issue ≡ 2321) →
+    (d q : ℕ) × Earliest c p issue stop d q × ¬ (d ≡ 2321)
+keep c p issue stop old safe =
+    let cases : (c ≡ 0 × ¬ (issue ≡ 0)) ⊎ ¬ (c ≡ 0 × ¬ (issue ≡ 0)) = grind in
+    elim cases [
+      | inl first ↦ (issue, stop, (λ _. (refl, refl), λ bad. absurd (bad first)), safe)
+      | inr other ↦ (c, p, (λ bad. absurd (other bad), λ _. (refl, refl)), old)
+    ]
+
+abbrev Result : List ℕ → ℕ → Type 0
+Result s start = (j code pos : ℕ) × (flag : Bool) × NameRun s start j code pos flag × ¬ (code ≡ 2321)
+
+scan : (n : ℕ) (s : List ℕ) (start i code pos : ℕ) (seen : Bool) →
+    NamePrefix s start i code pos seen → start ≤ i → i ≤ length s →
+    ¬ (code ≡ 2321) → length s < i + n → Result s start
+scan zero _ _ _ _ _ _ _ _ room _ cap = absurd (grind only (room, cap))
+scan (suc n) s start i code pos seen pre lo room safe cap =
+    let cases : (i ≡ length s) ⊎ (i < length s) = grind only (room) in
+    elim cases [
+      | inl end ↦ (i, code, pos, seen, (lo, room, pre, λ lt. absurd (grind only (lt, end))), safe)
+      | inr lt ↦
+          let r = piece s i lt in
+          let width : (r.1 ≡ 0) ⊎ (0 < r.1) = grind in
+          elim width [
+            | inl empty ↦ (i, code, pos, seen,
+                (lo, room, pre, λ _. inr (r.0, r.1, r.2, r.3, inl empty)), safe)
+            | inr more ↦ elim (allowed r.0 (eqb i start)) [
+                | inr denied ↦ (i, code, pos, seen,
+                    (lo, room, pre, λ _. inr (r.0, r.1, r.2, r.3, inr denied)), safe)
+                | inl ok ↦
+                    let tail = bytes part s (i + r.1) in
+                    let d = keep code pos r.2 (i + r.1) safe r.5 in
+                    scan n s start tail.0 d.0 d.1 (seen || eqb (get_or s i 0) 92)
+                        (letter pre lt r.3 more r.4 ok d.2 tail.1 refl)
+                        (grind only (lo, tail.1.0.0)) (grind only (r.4, tail.1.0.0, tail.1.0.1))
+                        d.3 (grind only (more, cap, tail.1.0.0))
+              ]
+          ]
+    ]
+
+pub total : (s : List ℕ) (start : ℕ) → start ≤ length s → Result s start
+total s start room = scan (suc (length s)) s start start 0 0 false empty-name (grind) room (grind) (grind)
+
+abbrev Tail : List ℕ → ℕ → Bool → Type 0
+Tail s start jsx = (j : ℕ) × Suffix s start jsx j × start ≤ j × (start < j → j ≤ length s)
+
+extend-tail : (n : ℕ) (s : List ℕ) (start i : ℕ) (jsx : Bool) → SuffixPrefix s start jsx i →
+    start ≤ i → (start < i → i ≤ length s) → length s < i + n → Tail s start jsx
+extend-tail zero s start i jsx pre lo hi cap =
+    (i, (pre, λ lt. absurd (grind only (lt, cap))), lo, hi)
+extend-tail (suc n) s start i jsx pre lo hi cap =
+    let cases : (length s ≤ i) ⊎ (i < length s) = grind in
+    elim cases [
+      | inl end ↦ (i, (pre, λ lt. absurd (grind only (lt, end))), lo, hi)
+      | inr lt ↦
+          let r = decode.total s i in
+          let dash = jsx ≡ true × r.0 ≡ 45 in
+          let check : dash ⊎ ¬ dash = grind in
+          let more : dash ⊎ Allowed r.0 false true → Tail s start jsx = λ h.
+              extend-tail n s start (i + r.1) jsx (extend pre lt r.2.0 h)
+                  (grind only (lo)) (λ _. r.4 lt) (grind only (cap, r.3)) in
+          elim check [
+            | inl hyphen ↦ more (inl hyphen)
+            | inr ordinary ↦ elim (allowed r.0 false) [
+                | inl ok ↦ more (inr ok)
+                | inr denied ↦ (i, (pre, λ _. (r.0, r.1, r.2.0, ordinary, denied)), lo, hi)
+              ]
+          ]
+    ]
+
+pub suffix : (s : List ℕ) (start : ℕ) (jsx : Bool) →
+    (j : ℕ) × Suffix s start jsx j × start ≤ j × (start < j → j ≤ length s) ×
+        ((i : ℕ) → Suffix s start jsx i → j ≡ i)
+suffix s start jsx =
+    let r = extend-tail (suc (length s)) s start start jsx begin (grind) (grind) (grind) in
+    (r.0, r.1, r.2, r.3, λ _ other. proof.suffix r.1 other)

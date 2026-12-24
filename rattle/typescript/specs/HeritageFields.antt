@@ -1,0 +1,161 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod HeritageFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Root, Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, chain as chain-call, type-arguments
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, closed, finish, join, merge, field, before, agree
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, append
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls, HeritageKeyword, Base, BaseCalls, base-chain,
+    initial, keyword, next-base, next-clause, end-clauses
+from Rattle.seedbed_typescript.specs.ChainRules cap use Chain, begin, more, done, property, index, non-null, continued
+from Rattle.seedbed_typescript.specs.TailRules cap use Tail, stop, call, instantiate, tagged, constructor, new-index
+from Rattle.seedbed_typescript.specs.TypeArguments cap use absent, attempt
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.ChainFields cap as chains
+use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+use Rattle.seedbed_typescript.specs.ClassGrowth true as growth
+
+continuation : {m : Mark} {opt : Bool} {a b : Parser} →
+    Tail m false false opt false a b (Ok true) → Span m b
+continuation (tagged _ _ d) = grind only (d.3, with_elements)
+continuation (new-index _ c _ _ _) = absurd (grind only (c))
+continuation (constructor _ _ c _ _ _ _ _) = absurd (grind only (c))
+continuation (call _ _ _ d) = grind only (d.3, with_elements)
+continuation (instantiate _ _ _ _ _ _ eq) = grind only (eq, with_elements)
+
+prefix : {a b : Parser} → Chain false false false a false b (Ok tt) → Span (mark a) b
+prefix (begin _ _ d _ _) = d.1
+prefix (more _ (property _ _ _ _ _ eq) _) = grind only (eq, with_elements)
+prefix (more _ (index _ _ _ _ eq) _) = grind only (eq, with_elements)
+prefix (more _ (non-null _ _ _ eq) _) = grind only (eq, with_elements)
+prefix (more _ (continued _ d) _) = continuation d
+
+stationary : {m : Mark} {opt : Bool} {a b : Parser} →
+    Tail m false false opt false a b (Ok false) → opt ≡ false × b ≡ a
+stationary (constructor _ _ c _ _ _ _ _) = absurd (grind only (c))
+stationary (call _ _ _ d) = absurd (grind only (d.0))
+stationary (tagged _ _ d) = absurd (grind only (d.0))
+stationary (stop {args = true} _ _ _ _ h) = absurd (h (refl, refl))
+stationary (stop {args = false} l _ _ plain _) =
+    (plain, elim (l.1 (grind)) [ | absent _ eq ↦ eq | attempt _ _ _ _ _ eq ↦ eq refl ])
+
+span : {a b : Parser} → Chain false false false a true b (Ok tt) → Span (mark a) b
+span (done pre lead tail end) =
+    let same = stationary tail in
+    let pass = lead.0.2.1 (grind only (lead.0.1, same.0)) in
+    grind only (end, same.1, pass, prefix pre)
+
+root : {a b : Parser} → Base a b (Ok tt) → Root (mark a) 234 b
+root {a} {b} (base-chain {p} chain d) =
+    let cases : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in
+    let angle : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl h ↦ grind only (h, (d.0 h).0, span chain)
+      | inr n ↦ elim angle [
+          | inl k ↦ closed a (d.2 n k).0 b 234 (d.2 n k).2
+          | inr k ↦ closed a p b 234 (d.1 n k).0
+        ]
+    ]
+
+pub data Bases : View → Type 0 where
+    start-base : Bases nil
+    add-base : {pre kids : View} {i j : ℕ} → Bases pre → chains.Shape i j (add nil 234 i j kids) →
+        Bases (add pre 234 i j kids)
+
+abbrev Group : Parser → Parser → Type 0
+Group a b = (xs : View) × Bases xs × Output a b xs × Grows [] b.nodes
+
+start : (a : Parser) → Grows [] a.nodes → Group a a
+start a rows = (nil, start-base, rw (vacant a.nodes) refl, rows)
+
+skip : (a x b : Parser) → Group a x → Skip x b → Group a b
+skip a x b pre step = (pre.0, pre.1, before a x b pre.2 step, rw step.1 pre.3)
+
+push : (a q x : Parser) → Group a q → Root (mark q) 234 x → Grows q.nodes x.nodes → chains.Meaning q x → Group a x
+push a q x pre node moved shape =
+    let u = field (λ t. t ≡ 234) q x pre.3 moved node.0 node.1 in
+    let kids = u.1.1 in
+    let same = agree q x {x = shape.0} {y = u.0} shape.2 u.2 in
+    (add pre.0 234 q.token.start x.end kids, add-base pre.1 (grind only (shape.1, same, u.1.2, u.1.3)),
+        grind only (pre.2, u.1.2, u.1.3, u.2, append pre.0 234 q.token.start x.end kids a.nodes),
+        compose {xs = []} {ys = q.nodes} {zs = x.nodes} pre.3 moved)
+
+pub data Clauses (s : List ℕ) : View → Type 0 where
+    empty : Clauses s nil
+    snoc : {pre kids : View} {i start end k stop : ℕ} → Clauses s pre →
+        ((k ≡ 96) ⊎ (k ≡ 119)) → Observed s i start end k → Bases kids →
+        Clauses s (add pre 299 start stop kids)
+
+abbrev pub Result : Parser → Parser → Type 0
+Result a b = (xs : View) × Clauses a.source.now xs × Output a b xs × Ready b × b.source.now ≡ a.source.now
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → Result a b
+
+abbrev State : Phase → Parser → Parser → Type 0
+State clauses a b = Result a b
+State (bases m _) a b = (p : Parser) × Result a p × m ≡ mark p × HeritageKeyword p × Group p b
+State complete a b = Result a b
+
+abbrev Children : Calls → Type 0
+Children calls = (g : Goal) → Need calls g → Run g
+
+pub base : {a b : Parser} → (d : Base a b (Ok tt)) → Children (BaseCalls d) → chains.Meaning a b
+unfolding join
+base {a} {b} (base-chain {p} _ d) next =
+    let pre = chains.derive (next (chain-call false false false a p (Ok tt)) (inl refl)) in
+    let cases : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in
+    let angle : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl h ↦ rw (d.0 h).0 pre
+      | inr n ↦ elim angle [
+          | inl k ↦
+              let x = (d.2 n k).0 in
+              let args = types.derive (next (type-arguments p x (Ok tt)) (inr (n, (k, refl)))) in
+              (add nil 234 a.token.start b.end (join pre.0 args.0),
+                  chains.instantiate pre.1 args.1, finish a x b 234 (merge a p x pre.2 args.2) (d.2 n k).2)
+          | inr k ↦
+              (add nil 234 a.token.start b.end pre.0, chains.instantiate {types = nil} pre.1 types.empty,
+                  finish a p b 234 pre.2 (d.1 n k).0)
+        ]
+    ]
+
+pub derive : {a b : Parser} {phase : Phase} → (d : Heritage a phase b (Ok tt)) →
+    Children (HeritageCalls d) → Ready a → State phase a b
+derive {a} initial _ cur = (nil, empty, rw (vacant a.nodes) refl, cur, refl)
+derive {b = b} (keyword {p = p} pre h eq token) next cur =
+    let prior = derive pre next cur in
+    (p, prior, eq, h, skip p p b (start p prior.3.1) token)
+derive {b = b} (next-base {sep = sep} {p} {x} pre _ item d _) next cur =
+    let prior = derive pre (λ g n. next g (inl n)) cur in
+    let moved = growth.base item (λ g n. run (next g (inr n))) in
+    let shape = base item (λ g n. next g (inr n)) in
+    let xs = push prior.0 p x prior.4 (root item) moved.0 shape in
+    let cases : (sep ≡ true) ⊎ (sep ≡ false) = grind in
+    (prior.0, prior.1, prior.2, prior.3, elim cases [
+      | inl h ↦ skip prior.0 x b xs (d.1 h)
+      | inr h ↦ rw (d.2 h) xs
+    ])
+derive {a} {b} (next-clause {p = p} pre d lt) next cur =
+    let prior = derive pre next cur in
+    let q = prior.0 in
+    let xs = prior.1 in
+    let moved = growth.heritage (next-clause pre d lt) (λ g n. run (next g n)) in
+    let seen : Observed a.source.now q.end q.token.start q.token.end q.token.kind =
+        grind only (ordinary xs.3.0 (grind only (prior.3)), xs.4) in
+    let branch = finish q p b 299 prior.4.2 (grind only (prior.2, d.2)) in
+    (add xs.0 299 q.token.start b.end prior.4.0, snoc xs.1 prior.3 seen prior.4.1,
+        grind only (branch, xs.2, append xs.0 299 q.token.start b.end prior.4.0 a.nodes),
+        advance a b cur moved, grind only ((moved.1 cur.0).3))
+derive (end-clauses pre _) next cur = derive pre next cur
+
+pub complete-list : {a b : Parser} → (d : Heritage a complete b (Ok tt)) →
+    Children (HeritageCalls d) → Meaning a b
+complete-list = derive

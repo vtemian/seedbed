@@ -1,0 +1,145 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Sequences {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Expressions as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.SequenceProof as sequence
+from RattleGenerated.Prelude use inl, inr
+
+pub parser-expression-parse_sequence-loop-p-init :
+    needs.parser-expression-parse_sequence-loop-p-init-goal
+parser-expression-parse_sequence-loop-p-init known =
+    (grind, grind with_elements, grind with_elements,
+      links.node (rule.first (grind with_elements)) (λ g eq. rw eq (grind)))
+
+pub parser-expression-parse_sequence-loop-p-preserved :
+    needs.parser-expression-parse_sequence-loop-p-preserved-goal
+parser-expression-parse_sequence-loop-p-preserved known =
+    (grind, grind with_elements, grind with_elements,
+      links.node (rule.pair {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
+        (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind))
+        (λ g needed. elim needed [
+            | inl prefix ↦ rw prefix known.loop-p.invariant.3
+            | inr rhs ↦ rw rhs (grind)
+        ]))
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run known =
+    links.node (rule.missing (grind with_elements)) (λ g eq. rw eq (grind))
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known =
+    links.node
+        (rule.rejected {rhs = known.borrow-leaf.new} (links.project known.loop-p.invariant.3) (grind) (grind with_elements))
+        (λ g needed. elim needed [
+            | inl prefix ↦ rw prefix known.loop-p.invariant.3
+            | inr rhs ↦ rw rhs (grind)
+        ])
+
+pub parser-expression-parse_sequence-returns-in_err-progress-clause-run :
+    needs.parser-expression-parse_sequence-returns-in_err-progress-clause-run-goal
+parser-expression-parse_sequence-returns-in_err-progress-clause-run known =
+    links.node
+        (rule.stalled {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
+            (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind) (grind))
+        (λ g needed. elim needed [
+            | inl prefix ↦ rw prefix known.loop-p.invariant.3
+            | inr rhs ↦ rw rhs (grind)
+        ])
+
+pub parser-expression-parse_sequence-returns-clause-run :
+    needs.parser-expression-parse_sequence-returns-clause-run-goal
+parser-expression-parse_sequence-returns-clause-run known =
+    rw known.end-p (links.node (rule.done (links.project known.loop-p.invariant.3) (grind))
+        (λ g eq. rw eq known.loop-p.invariant.3))
+
+pub parser-expression-parse_sequence-returns-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-clause-derivation-goal
+parser-expression-parse_sequence-returns-clause-derivation known =
+    links.project (parser-expression-parse_sequence-returns-clause-run known)
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation known =
+    links.project (parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run known)
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation known =
+    links.project (parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known)
+
+pub parser-expression-parse_sequence-returns-in_err-progress-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-progress-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-progress-clause-derivation known =
+    links.project (parser-expression-parse_sequence-returns-in_err-progress-clause-run known)
+
+pub parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation-goal
+parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation known =
+    (rule.bad-sequence (grind), grind)
+
+pub parser-expression-grouped-returns-clause-derivation :
+    needs.parser-expression-grouped-returns-clause-derivation-goal
+parser-expression-grouped-returns-clause-derivation known =
+    (rule.grouped {x = known.borrow-parse_sequence.new} (grind) known.expect.ensures.transition, grind)
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-agreement :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-agreement-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-clause-agreement known =
+    sequence.agrees (parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run known)
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-agreement :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-agreement-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-agreement known =
+    sequence.agrees (parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known)
+
+pub parser-expression-parse_sequence-returns-in_err-progress-clause-agreement :
+    needs.parser-expression-parse_sequence-returns-in_err-progress-clause-agreement-goal
+parser-expression-parse_sequence-returns-in_err-progress-clause-agreement known =
+    sequence.agrees (parser-expression-parse_sequence-returns-in_err-progress-clause-run known)
+
+pub parser-expression-parse_sequence-returns-clause-agreement :
+    needs.parser-expression-parse_sequence-returns-clause-agreement-goal
+parser-expression-parse_sequence-returns-clause-agreement known =
+    sequence.agrees (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.SequenceFields 256 as fields
+
+pub parser-expression-parse_sequence-returns-clause-fields :
+    needs.parser-expression-parse_sequence-returns-clause-fields-goal
+parser-expression-parse_sequence-returns-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema
+
+pub parser-expression-parse_sequence-returns-clause-compiler :
+    needs.parser-expression-parse_sequence-returns-clause-compiler-goal
+parser-expression-parse_sequence-returns-clause-compiler known = λ ok ready.
+    let d = parser-expression-parse_sequence-returns-clause-fields known ok ready in
+    (d.0, schema.sequence d.1, d.2)
+
+use Rattle.seedbed_typescript.specs.ExpressionStart 256 as start
+
+pub parser-expression-parse_sequence-returns-clause-live :
+    needs.parser-expression-parse_sequence-returns-clause-live-goal
+parser-expression-parse_sequence-returns-clause-live known = λ _.
+    start.live (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.GroupedFields 256 as group-fields
+
+pub parser-expression-grouped-returns-clause-fields :
+    needs.parser-expression-grouped-returns-clause-fields-goal
+parser-expression-grouped-returns-clause-fields known = λ ok.
+    let d = rw ok at (parser-expression-grouped-returns-clause-derivation known) in
+    group-fields.derive d.0 (links.supply (links.GroupCalls d.0) d.1)
+
+use Rattle.seedbed_typescript.specs.PrimaryAgreement 256 as primary
+
+pub parser-expression-grouped-returns-clause-compiler :
+    needs.parser-expression-grouped-returns-clause-compiler-goal
+parser-expression-grouped-returns-clause-compiler known = λ ok.
+    primary.group {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-grouped-returns-clause-fields known ok)

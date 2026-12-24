@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod PropertyGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Property
+from Rattle.seedbed_typescript.specs.Goals use initialize, property-name, property, operand, modifiers, method
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, identity, compose
+from Rattle.seedbed_typescript.specs.StatementGrowth enabled use group
+from Rattle.seedbed_typescript.specs.PropertyRules use literal, computed
+use Rattle.seedbed_typescript.specs.ObjectRules as o
+
+pub initializer : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (initialize a b r)
+initializer {r = Err _} _ _ = tt
+initializer {a = a} {b} {r = Ok _} d next =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦ compose (skip a (d.1 h).0 (d.1 h).1) (next (operand (d.1 h).0 b (Ok tt)) (h, refl))
+      | inr h ↦ rw (d.0 h).0 identity
+    ]
+
+pub leaf : (a b : Parser) → Property a b (Ok tt) → Grows a b
+leaf a b d =
+    let k = a.token.kind in
+    let kind = cond (eqb k 81) 81 (cond (eqb k 9) 9 (cond (eqb k 10) 10 (cond (eqb k 11) 11 80))) in
+    emit {a = a} {b = b} {k = kind} d.1
+
+pub name : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (property-name a b r)
+name {r = Err _} _ _ = tt
+name {a = a} {b} {r = Ok _} (literal _ d) _ = leaf a b d
+name {a = a} {r = Ok _} (computed {q} {x} token d end) next =
+    root {a = a} {b = x} {k = 168} (compose (skip a q token.1) (group d next)) end
+
+pub key : (cap : ℕ) (a : Parser) (async gen short : Bool) (x : Parser) →
+    (d : o.Key cap a async gen short x) → All (o.KeyCalls cap {a = a} d) → Grows a x
+key _ a async _ _ x d next =
+    let lead = d.3.1 in
+    let mods = next (modifiers false a lead.1 (Ok async)) (inl refl) in
+    let prefix : Grows a d.3.0 = rw (lead.3.2 refl) mods in
+    let star = take 42 d.3.0 d.0 d.3.2 in
+    let prop = next (property-name d.0 d.1 (Ok tt)) (inr refl) in
+    let tail = compose (take 58 d.1 d.2 d.6) (take 54 d.2 x d.7) in
+    compose (compose prefix star) (compose prop tail)
+
+pub item : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (property a b r)
+item {r = Err _} _ _ = tt
+item {a = a} {r = Ok _} (o.spread {p} {x} _ token _ end) next =
+    root {a = a} {b = x} {k = 306} (compose (skip a p token) (next (operand p x (Ok tt)) refl)) end
+item {a = a} {r = Ok _} (o.accessor {p} {q} {x} {async = async} {k} d ne _ _ end) next =
+    let mods = next (modifiers false a d.1 (Ok async)) (inl refl) in
+    let prop = next (property-name p q (Ok tt)) (inr (inl refl)) in
+    let pre = compose (compose mods (skip d.1 p (d.3.3 ne))) prop in
+    rw end (next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl)) (track a) refl pre)
+item {cap} {a} {r = Ok _} (o.method {p} {x} {async = async} {gen} {short} d _ _ end) next =
+    let pre = key cap a async gen short p d (λ g h. next g (inl h)) in
+    rw end (next (method (mark a) 175 async gen true false p x (Ok tt)) (inr refl) (track a) refl pre)
+item {cap} {a} {r = Ok _} (o.shorthand {p} {x} d _ init same end) next =
+    let pre = key cap a d.0 false true p d.1 (λ g h. next g (inl h)) in
+    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    let body : Grows p x = elim cases [
+      | inl h ↦ let v = init h in compose (take 64 p v.0 v.1) (next (operand (record v.0 { no_in = false }) x (Ok tt)) (inr (h, refl)))
+      | inr h ↦ rw (same h).0 identity
+    ] in rw end (root {a = a} {b = x} {c = close (mark a) 305 x} {k = 305} (compose pre body) refl)
+item {cap} {a} {r = Ok _} (o.value {p} {q} {x} {short = short} d token _ end) next =
+    let pre = key cap a d.0 false short p d.1 (λ g h. next g (inl h)) in
+    let body = compose (skip p q token.1) (next (operand (record q { no_in = false }) x (Ok tt)) (inr refl)) in
+    rw end (root {a = a} {b = x} {c = close (mark a) 304 x} {k = 304} (compose pre body) refl)

@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ⊤, ℕ, Bool, [], ◌∷◌, ◌++◌, Result, Ok, Err, length, ◌≡◌
+mod GrowthAt (enabled : Bool) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Goals use Goal, Calls, Need
+use Rattle.seedbed_typescript.specs.Goals as goal
+from Rattle.seedbed_typescript.specs.Derivations use Local, Needs
+from Rattle.seedbed_typescript.specs.Tracking use track, Boundary, Advance, Transition
+use Rattle.seedbed_typescript.specs.Tracking as tracking
+
+abbrev pub Grows : Parser → Parser → Type 0
+Grows = Transition enabled
+
+pub identity : {x : Boundary} → Advance enabled x x
+identity = tracking.identity enabled
+
+pub compose : {x y z : Boundary} → Advance enabled x y → Advance enabled y z → Advance enabled x z
+compose = tracking.compose enabled
+
+pub wrap : {x y : Boundary} {n : Node} →
+    Advance enabled x y → n.first ≡ length x.0 → Advance enabled x (y.0 ++ [ n ], y.1)
+wrap = tracking.wrap enabled
+
+abbrev pub Across : Mark → Parser → Parser → Type 0
+Across m a b = (xs : Boundary) → length xs.0 ≡ m.first → Advance enabled xs (track a) → Advance enabled xs (track b)
+
+abbrev pub Append : {A : Type 0} → Parser → Parser → Result A Diagnostic → Type 0
+Append a b (Ok _) = Grows a b
+Append _ _ (Err _) = ⊤
+
+abbrev pub Enclose : {A : Type 0} → Mark → Parser → Parser → Result A Diagnostic → Type 0
+Enclose m a b (Ok _) = Across m a b
+Enclose _ _ _ (Err _) = ⊤
+
+abbrev pub Cases : Mark → Parser → Parser → Type 0
+Cases g a b = (ys : Boundary) × length ys.0 ≡ g.first × Advance enabled (track a) ys × Advance enabled ys (track b)
+
+abbrev pub Clause : Mark → Mark → Parser → Parser → Type 0
+Clause g c a b =
+    (ys zs : Boundary) × length ys.0 ≡ g.first × length zs.0 ≡ c.first ×
+    Advance enabled (track a) ys × Advance enabled ys zs × Advance enabled zs (track b)
+
+abbrev pub Growth : Goal → Type 0
+Growth (goal.probe _ a b r) = Append a b r
+Growth (goal.doc-value a b r) = Append a b r
+Growth (goal.doc-parameter a b r) = Append a b r
+Growth (goal.arrow-signature _ a b r) = Append a b r
+Growth (goal.arrow-probe a b r) = Append a b r
+Growth (goal.type-parameters _ a b r) = Append a b r
+Growth (goal.type-arguments a b r) = Append a b r
+Growth (goal.parameter _ a b r) = Append a b r
+Growth (goal.parameters _ _ a b r) = Append a b r
+Growth (goal.annotation _ _ a b r) = Append a b r
+Growth (goal.typed _ a b r) = Append a b r
+Growth (goal.constraint-body a b r) = Append a b r
+Growth (goal.jsx-element a b r) = Append a b r
+Growth (goal.template _ a b r) = Append a b r
+Growth (goal.seq _ a b r) = Append a b r
+Growth (goal.arrow m _ _ a b r) = Enclose m a b r
+Growth (goal.precedence _ a b) = Grows a b
+Growth (goal.rejected-infix _ _ _ _) = ⊤
+Growth (goal.unary-in _ a b r) = Append a b r
+Growth (goal.chain _ _ _ a b r) = Append a b r
+Growth (goal.decoration a b r) = Append a b r
+Growth (goal.modifiers _ a b r) = Append a b r
+Growth (goal.summary _ a b r) = Append a b r
+Growth (goal.declaration a b r) = Append a b r
+Growth (goal.import-statement m a b r) = Enclose m a b r
+Growth (goal.export-statement m a b r) = Enclose m a b r
+Growth (goal.namespace-body m _ a b r) = Enclose m a b r
+Growth (goal.class m _ _ a b r) = Enclose m a b r
+Growth (goal.decorated-class a b r) = Append a b r
+Growth (goal.destructure _ a b r) = Append a b r
+Growth (goal.binding-variable _ a b r) = Append a b r
+Growth (goal.variable-statement a b r) = Append a b r
+Growth (goal.variables _ a b r) = Append a b r
+Growth (goal.initialize a b r) = Append a b r
+Growth (goal.property-name a b r) = Append a b r
+Growth (goal.field m _ _ _ a b r) = Enclose m a b r
+Growth (goal.class-member a b r) = Append a b r
+Growth (goal.method m _ _ _ _ _ a b r) = Enclose m a b r
+Growth (goal.function m _ _ _ _ a b r) = Enclose m a b r
+Growth (goal.property a b r) = Append a b r
+Growth (goal.operand-in _ a b r) = Append a b r
+Growth (goal.expression a b r) = Append a b r
+Growth (goal.condition a b r) = Append a b r
+Growth (goal.iteration m a b r) = Enclose m a b r
+Growth (goal.jump m a b r) = Enclose m a b r
+Growth (goal.selection m a b r) = Enclose m a b r
+Growth (goal.cases g a b) = Cases g a b
+Growth (goal.clause g c _ a b) = Clause g c a b
+Growth (goal.handler m a b r) = Enclose m a b r
+Growth (goal.control m a b r) = Enclose m a b r
+Growth (goal.required a b r) = Append a b r
+Growth (goal.statement _ a b r) = Append a b r
+Growth (goal.prefix a b) = Grows a b
+Growth (goal.block a b r) = Append a b r
+
+abbrev pub All : Calls → Type 0
+All calls = (g : Goal) → Need calls g → Growth g
+
+abbrev pub Step : ℕ → Goal → Type 0
+Step cap g = (d : Local cap g) → ((c : Goal) → Needs cap g d c → Growth c) → Growth g

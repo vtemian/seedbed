@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use frame-extend, enter
+from Rattle.seedbed_typescript.specs.Replay use Lift
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.specs.UnaryReplay use derive
+from Rattle.seedbed_typescript.specs.BinaryRules use Begin, Chain, first, cast, pair, done, Failure,
+    depth, unary, adjacent, type-error, operand, cast-stalled, pair-stalled, InfixCalls, FailureCalls
+from Rattle.seedbed_typescript.specs.Goals use Need, precedence, rejected-infix
+
+pub begin : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → Begin lo a b → Begin hi a b
+begin {a = a} {b} h d =
+    (grind only (h, d.0), d.1, frame-extend {a = enter a} {b = b} h d.2, d.3, (derive h tt d.4).0)
+
+pub chain : {lo hi : ℕ} {full : Bool} {limit : ℕ} {a b : Parser} → lo ≤ hi → (d : Chain lo full limit a b) →
+    (u : Chain hi full limit a b) × Carries (InfixCalls lo d) (InfixCalls hi u)
+chain h (first {a = a} {b} d) = (first (begin {a = a} {b = b} h d.0, d.1), same tt)
+chain h (cast pre d advance) =
+    let moved = chain h pre in
+    (cast moved.0 (d.0, d.1, d.2, (d.3.0, d.3.1, d.3.2, d.3.3, entry h tt d.3.4, d.3.5)) advance, join moved.1 (same tt))
+chain h (pair pre op right end advance) =
+    let moved = chain h pre in
+    (pair moved.0 op (chain h right).0 end advance, join moved.1 (same tt))
+chain h (done pre end) = let moved = chain h pre in (done moved.0 end, moved.1)
+
+pub failure : {lo hi limit : ℕ} {a b : Parser} {e : Diagnostic} →
+    lo ≤ hi → ¬ (e.code ≡ 2321) → (d : Failure lo limit a b e) →
+    (u : Failure hi limit a b e) × Carries (FailureCalls lo d) (FailureCalls hi u)
+failure _ clear (depth _ _ limit) = absurd (clear (grind only (limit)))
+failure h clear (unary room d) = (unary (grind only (h, room)) (derive h clear d).0, same clear)
+failure h _ (adjacent {a = a} {b} d hit) = (adjacent (begin {a = a} {b = b} h d) hit, same tt)
+failure h clear (type-error pre scan test kind skip d) =
+    let moved = chain h pre in
+    (type-error moved.0 scan test kind skip (entry h clear d), join moved.1 (same clear))
+failure h clear (operand pre op d) =
+    let moved = chain h pre in
+    (operand moved.0 op (failure h clear d).0, join moved.1 (same clear))
+failure h _ (cast-stalled pre d stuck) =
+    let moved = chain h pre in
+    (cast-stalled moved.0 (d.0, d.1, d.2, (d.3.0, d.3.1, d.3.2, d.3.3, entry h tt d.3.4, d.3.5)) stuck, join moved.1 (same tt))
+failure h _ (pair-stalled pre op right end stuck) =
+    let moved = chain h pre in
+    (pair-stalled moved.0 op (chain h right).0 end stuck, join moved.1 (same tt))
+
+pub accepted : {lo hi limit : ℕ} {a b : Parser} → lo ≤ hi →
+    Lift (precedence limit a b)
+        (λ (d : Chain lo true limit a b). Need (InfixCalls lo d))
+        (λ (d : Chain hi true limit a b). Need (InfixCalls hi d))
+accepted h d _ = let x = chain h d in (x.0, read x.1)
+
+pub rejected : {lo hi : ℕ} {limit : ℕ} {a b : Parser} {e : Diagnostic} → lo ≤ hi →
+    Lift (rejected-infix limit a b e)
+        (λ (d : Failure lo limit a b e). Need (FailureCalls lo d))
+        (λ (d : Failure hi limit a b e). Need (FailureCalls hi d))
+rejected h d clear = let x = failure h clear d in (x.0, read x.1)

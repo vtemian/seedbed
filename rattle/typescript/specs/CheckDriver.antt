@@ -1,0 +1,110 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, length, [], Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, nil, add
+from Rattle.seedbed_typescript.specs.TreeShape use Infix, triple, Operator, Well, vacant, branch, well
+from Rattle.seedbed_typescript.specs.Tree use File
+from Rattle.seedbed_typescript.specs.TreeEncoding use exact, encode
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.ViewCheck use valid
+from Rattle.seedbed_typescript.specs.FileAction use tree
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileBudget use Finite, finite
+from Rattle.seedbed_typescript.specs.FileAgreement use checked-exact
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+use Rattle.seedbed_typescript.specs.FileReplay as replay
+use Rattle.seedbed_typescript.specs.SettledDriver as driver
+
+abbrev Test : ℕ → ℕ → View → Type 0
+Test start end (add (add (add nil _ i a _) k b c nil) _ d j _) =
+    i ≡ start × j ≡ end × a ≤ b × c ≤ d × Operator k
+Test _ _ nil = ⊥
+Test _ _ (add nil _ _ _ _) = ⊥
+Test _ _ (add (add nil _ _ _ _) _ _ _ _) = ⊥
+Test _ _ (add (add (add (add _ _ _ _ _) _ _ _ _) _ _ _ _) _ _ _ _) = ⊥
+Test _ _ (add (add (add nil _ _ _ _) _ _ _ (add _ _ _ _ _)) _ _ _ _) = ⊥
+
+test : {start end : ℕ} {v : View} → Infix start end v → Test start end v
+test (triple op lo hi) = (refl, refl, lo, hi, op)
+
+infix-ok : (start end : ℕ) (v : View) → Infix start end v ⊎ ¬ (Infix start end v)
+infix-ok start end (add (add (add nil left i a l) k b c nil) right d j r) =
+    let good = i ≡ start × j ≡ end × a ≤ b × c ≤ d × Operator k in
+    let cases : good ⊎ ¬ good = grind in
+    elim cases [
+      | inl ok ↦ inl (rw (← ok.0, ← ok.1) (triple ok.4 ok.2 ok.3))
+      | inr bad ↦ inr (λ h. bad (test h))
+    ]
+infix-ok _ _ nil = inr test
+infix-ok _ _ (add nil _ _ _ _) = inr test
+infix-ok _ _ (add (add nil _ _ _ _) _ _ _ _) = inr test
+infix-ok _ _ (add (add (add (add _ _ _ _ _) _ _ _ _) _ _ _ _) _ _ _ _) = inr test
+infix-ok _ _ (add (add (add nil _ _ _ _) _ _ _ (add _ _ _ _ _)) _ _ _ _) = inr test
+
+parts : {size k i j : ℕ} {pre kids : View} →
+    Well size (add pre k i j kids) →
+    Well size pre × Well size kids × i ≤ j × j ≤ size × (k ≡ 227 → Infix i j kids)
+parts (branch a b lo hi binary) = (a, b, lo, hi, binary)
+
+pub decide : (size : ℕ) (v : View) → Well size v ⊎ ¬ (Well size v)
+decide size nil = inl vacant
+decide size (add pre k i j kids) =
+    elim (decide size pre) [
+      | inr bad ↦ inr (λ h. bad (parts h).0)
+      | inl before ↦ elim (decide size kids) [
+          | inr bad ↦ inr (λ h. bad (parts h).1)
+          | inl inside ↦
+              let cases : ¬ (i ≤ j × j ≤ size) ⊎ (i ≤ j × j ≤ size × ¬ (k ≡ 227)) ⊎
+                  (i ≤ j × j ≤ size × k ≡ 227) = grind in
+              elim cases [
+                | inl bad ↦ inr (λ h. bad ((parts h).2, (parts h).3))
+                | inr (inl plain) ↦ inl (branch before inside plain.0 plain.1 (λ eq. absurd (plain.2 eq)))
+                | inr (inr binary) ↦ elim (infix-ok i j kids) [
+                    | inl ok ↦ inl (branch before inside binary.0 binary.1 (λ _. ok))
+                    | inr bad ↦ inr (λ h. bad ((parts h).4 binary.2))
+                  ]
+              ]
+        ]
+    ]
+
+pub encoded : {size start : ℕ} {body : View} {xs : List Node} →
+    xs ≡ encode (FileView start size body) [] → File xs size ⊎ ¬ (File xs size)
+encoded {size} {start} {body} {xs} d =
+    let rows = (exact (FileView start size body) xs).0 d in
+    elim (decide size (FileView start size body)) [
+      | inl ok ↦ inl (valid (start, body, rows, ok))
+      | inr bad ↦ inr (λ file. bad (well file rows))
+    ]
+
+pub check : {cap : ℕ} {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Parse cap s tsx (Ok xs) → File xs (length s) ⊎ ¬ (File xs (length s))
+check {s = s} {xs = xs} d =
+    let v = tree d in
+    encoded {size = length s} {start = v.1.0.token.start} {body = v.1.3} (rw (← v.1.8) v.2)
+
+pub total : {cap : ℕ} {s : List ℕ} {tsx : Bool} {raw : Output} →
+    Parse cap s tsx raw → Clear raw → (out : Output) × Checked cap s tsx out × Clear out
+total {raw = Err e} d clear = (Err e, (Err e, d, refl), clear)
+total {s = s} {raw = Ok xs} d _ =
+    elim (check d) [
+      | inl ok ↦ (Ok xs, (Ok xs, d, (λ _. refl, λ bad. absurd (bad ok))), tt)
+      | inr bad ↦ (Err record { code = 0; offset = length s },
+          (Ok xs, d, (λ ok. absurd (bad ok), λ _. refl)), grind)
+    ]
+
+abbrev pub Stable : ℕ → List ℕ → Bool → Output → Type 0
+Stable cap s tsx out =
+    Clear out × Exact (Finite Checked) s tsx out ×
+        ((hi : ℕ) → cap ≤ hi → Exact (Checked hi) s tsx out)
+
+pub settled : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → driver.Statements cap s →
+    (out : Output) × Stable cap s tsx out
+settled cap s tsx room evaluate =
+    let r = driver.total cap s tsx room evaluate in
+    let d = total ((r.1.2 cap (grind) r.0).0 refl) r.1.0 in
+    (d.0, (d.2,
+        finite {spec = Checked} (λ _ _ _ le ok x. replay.checked le ok x) (λ k _. checked-exact k)
+            (cap, (d.2, d.1)),
+        λ hi le. checked-exact hi (replay.checked le d.2 d.1)))

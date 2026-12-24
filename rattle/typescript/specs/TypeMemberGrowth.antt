@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod TypeMemberGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, skip, take, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, annotation, block, property-name, initialize
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.MethodGrowth enabled use index, member-end
+from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, local-params, local-result, SignatureHeader
+use Rattle.seedbed_typescript.specs.Prediction as pred
+use Rattle.seedbed_typescript.specs.TypeMembers as r
+
+mods : {a p : Parser} {seen : Bool} → pred.ModifiersTo true a p seen → Grows a p
+mods pred.first = identity
+mods (pred.more {p} {q} d _ _ act _) =
+    compose (mods d) (emit {a = p} {b = q} {k = p.token.kind} (act.1 refl))
+
+name : (cap : ℕ) (a q : Parser) (k : ℕ) → r.MemberName cap a q k → Grows a q
+name _ a q k h =
+    let cases : (k ≡ 174) ⊎ ¬ (k ≡ 174) = grind in
+    let acc : Grows h.0 q = elim cases [
+      | inl v ↦ rw (h.3.2 v) identity
+      | inr v ↦ skip h.0 q (h.3.3 v)
+    ] in
+    compose (mods h.1.3.1) acc
+
+header : (cap : ℕ) (a q p x : Parser) →
+    All (SignatureHeader cap a q (local-params cap false a q) p (local-result cap a p) x (Ok tt)) → Grows a x
+header cap a q p x next =
+    let types = next (type-parameters true a q (Ok tt)) (inl refl) in
+    let args = next (parameters false true (local-params cap false a q) p (Ok tt)) (inr (inl refl)) in
+    let ret = next (annotation true true (local-result cap a p) x (Ok tt)) (inr (inr refl)) in
+    compose (compose types args) ret
+
+signature : {cap : ℕ} {m : Mark} {k : ℕ} {a b : Parser} → (d : r.TypeSignature cap m k a b (Ok tt)) →
+    All (r.SignatureCalls cap d) → Across m a b
+signature {cap} {m} {k} {a} {b} (r.signature-end {p} {x} h _ end) next = λ xs start pre.
+    member-end m k x b end xs start (compose pre (header cap a h.0.0 p x next))
+signature {cap} {m} {k} {a} {b} (r.signature-body {p} {x} {y} h _ _ eq) next = λ xs start pre.
+    let lead = header cap a h.0.0 p x (λ g n. next g (inl n)) in
+    let body = next (block (context cap false false x) y (Ok tt)) (inr refl) in
+    finish m k (restore cap a y) b start (compose (compose pre lead) body) eq
+
+pub member : {cap : ℕ} {a b : Parser} → (d : r.TypeMember cap a b (Ok tt)) →
+    All (r.TypeMemberCalls cap d) → Grows a b
+member {a = a} (r.call-signature _ _ sig) next = signature sig next (track a) refl identity
+member {a = a} (r.construct-signature {p = p} _ _ _ _ op sig) next =
+    signature sig next (track a) refl (skip a p op)
+member {a = a} (r.index-signature h _ d) next = index d next (track a) refl (mods h.3.1)
+member {cap} {a} (r.accessor-signature {q} {x} {k = k} h _ _ sig) next =
+    let key = compose (name cap a q k h) (next (property-name q x (Ok tt)) (inl refl)) in
+    signature sig (λ g n. next g (inr n)) (track a) refl key
+member {cap} {a} (r.method-signature {q} {x} {y} h _ sig) next =
+    let key = compose (name cap a q 174 h.0) (next (property-name q x (Ok tt)) (inl refl)) in
+    signature sig (λ g n. next g (inr n)) (track a) refl (compose key (take 58 x y h.2))
+member {cap} {a} {b} (r.property-signature {q} {x} {y} {z} {t} d _ _ end) next =
+    let key = compose (name cap a q 174 d.0.0) (next (property-name q x (Ok tt)) (inl refl)) in
+    let ann = next (annotation true false y z (Ok tt)) (inr (inl refl)) in
+    let init = next (initialize z t (Ok tt)) (inr (inr refl)) in
+    member-end (mark a) 172 t b end (track a) refl (compose (compose key (take 58 x y d.0.2)) (compose ann init))
+
+prefix : {cap : ℕ} {a b : Parser} → (d : r.MemberPrefix cap a b) →
+    All (r.MemberPrefixCalls cap d) → Grows a b
+prefix r.no-members _ = identity
+prefix (r.next-member pre _ d _) next =
+    compose (prefix pre (λ g n. next g (inl n))) (member d (λ g n. next g (inr n)))
+
+pub members : {cap : ℕ} {a b : Parser} → (d : r.Members cap a b (Ok tt)) →
+    All (r.MembersCalls cap d) → Grows a b
+members {b = b} (r.close-members {p} d _ op) next = compose (prefix d next) (skip p b op.1)
+
+pub type-body : {cap : ℕ} {a b : Parser} → (d : r.TypeBody cap a b (Ok tt)) →
+    All (r.TypeBodyCalls cap d) → Grows a b
+type-body {a = a} (r.opened {p} op d) next = compose (skip a p op.1) (members d next)

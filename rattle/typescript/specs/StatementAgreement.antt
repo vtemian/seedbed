@@ -1,0 +1,114 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod StatementAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, left
+from Rattle.seedbed_typescript.specs.FileFields use Body, empty, append
+from Rattle.seedbed_typescript.specs.BodyFields cap use Test
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
+use Rattle.seedbed_typescript.specs.FlowFields cap as flow
+use Rattle.seedbed_typescript.specs.SimpleFields cap as simple
+use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
+use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
+use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+use Rattle.seedbed_typescript.specs.DeclarationAgreement cap as declarations
+use Rattle.seedbed_typescript.specs.SignatureAgreement cap as signatures
+use Rattle.seedbed_typescript.specs.ModuleAgreement cap as modules
+use Rattle.seedbed_typescript.specs.LoopAgreement as loops
+use Rattle.seedbed_typescript.specs.StatementDispatch cap as dispatch
+
+pub rows : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Many ts.Statement v
+rows empty = schema.empty
+rows (append {k = k} xs _ h _) = schema.append (rows xs) ((kinds.statement 256 k).1 (inl h))
+
+pub test : {v : View} → Test v → One ts.Expression v
+test d = (d.0, d.1, (d.2.0, d.2.1, (kinds.expression d.2.0).1 (inl d.2.2), d.2.3))
+
+arm : {s : List ℕ} {v : View} → flow.Arm s v → One ts.Statement v
+arm d = (d.1, d.2, (d.3.0, d.3.1, (kinds.statement 256 d.3.0).1 (inl d.3.2), d.3.3))
+
+condition : {s : List ℕ} {k : ℕ} {v : View} → flow.Shape s k v → Layout k v
+unfolding join
+condition (flow.simple (inl h) d a) =
+    rw h (schema.if-statement {slot-elseStatement = nil} (inl refl) (test d) (arm a))
+condition (flow.simple (inr (inl h)) d a) = rw h (schema.while-statement (test d) (arm a))
+condition (flow.simple (inr (inr h)) d a) = rw h (schema.with-statement (test d) (arm a))
+condition (flow.choice d a b) = schema.if-statement (inr (arm b)) (test d) (arm a)
+condition (flow.repeat a d) = schema.do-statement (test d) (arm a)
+
+expression : {s : List ℕ} {start stop k : ℕ} {v : View} →
+    simple.Shape s start stop k v → Layout k v
+unfolding join
+expression (simple.plain _ d) = schema.expression-statement (expressions.expression d)
+expression {start = start} {stop} (simple.label {end} {i} {begin} {k} {name} {kids} d) =
+    schema.labeled-statement {slot-label = add nil 80 start end name} {slot-statement = add nil k begin stop kids}
+        (row refl) (arm (i, begin, stop, d))
+
+jump : {s : List ℕ} {k end : ℕ} {t : Token} {line : Bool} {v : View} →
+    jumps.Child s k end t line v → Layout k v
+jump (jumps.expression (inl h) _ d) =
+    rw h.0 (schema.return-statement (inr (expressions.expression d)))
+jump (jumps.expression (inr h) _ d) =
+    rw h.0 (schema.throw-statement (expressions.expression d))
+jump (jumps.label (inl h) _) = rw h (schema.continue-statement (inr (row refl)))
+jump (jumps.label (inr h) _) = rw h (schema.break-statement (inr (row refl)))
+jump (jumps.missing h _) = rw h (schema.throw-statement (row (grind)))
+jump {k = k} (jumps.bare h) =
+    let cases : (k ≡ 252) ⊎ (k ≡ 253) ⊎ (k ≡ 254) ⊎ (k ≡ 260) = grind only (h) in
+    elim cases [
+      | inl a ↦ rw a (schema.continue-statement (inl refl))
+      | inr rest ↦ elim rest [
+          | inl b ↦ rw b (schema.break-statement (inl refl))
+          | inr tail ↦ elim tail [
+              | inl c ↦ rw c (schema.return-statement (inl refl))
+              | inr d ↦ rw d schema.debugger-statement
+            ]
+        ]
+    ]
+
+selection : {s : List ℕ} {stop : ℕ} {v : View} → switches.Shape s stop v → Layout 256 v
+unfolding join
+selection {stop = stop} (switches.selection-fields {cond} {items} {start} d _) =
+    schema.switch-statement {slot-caseBlock = add nil 270 start stop items} {slot-expression = cond} (row refl) (test d)
+
+block : {s : List ℕ} {v : View} → handlers.Block s v → One schema.Block v
+block (handlers.braces _) = row refl
+
+clause : {s : List ℕ} {v : View} → handlers.Clause s v → One schema.CatchClause v
+clause (handlers.clause _ _) = row refl
+
+handler : {s : List ℕ} {v : View} → handlers.Shape s v → Layout 259 v
+unfolding join
+handler (handlers.without-finally (handlers.alone _) h) = absurd (h refl)
+handler (handlers.without-finally (handlers.catches d a) _) =
+    schema.try-statement {slot-finallyBlock = nil} (inr (clause a)) (inl refl) (block d)
+handler (handlers.cleanup {body = v} (handlers.alone d) b) =
+    rw (← left v) (schema.try-statement {slot-catchClause = nil} (inl refl) (inr (block b)) (block d))
+handler (handlers.cleanup {body = v} (handlers.catches {body = x} {arm = y} d a) b) =
+    rw (assoc x y v) (schema.try-statement (inr (clause a)) (inr (block b)) (block d))
+
+pub prove : {s : List ℕ} {i start stop k : ℕ} {v : View} →
+    dispatch.Layout s i start stop v k → Meaning s i k start stop v → Layout k v
+prove (dispatch.braced d) _ = schema.block (rows d.3)
+prove (dispatch.flow _ d) _ = condition d
+prove (dispatch.iteration-layout k _) meaning = loops.prove k meaning
+prove (dispatch.simple-layout _ d) _ = expression d
+prove (dispatch.selection-layout d) _ = selection d
+prove (dispatch.protected-layout d) _ = handler d
+prove (dispatch.jump-layout _ d) _ = jump d.7
+prove (dispatch.routine d) _ = signatures.routine d
+prove (dispatch.object d) _ = signatures.object d
+prove (dispatch.empty d) _ = rw d.1 schema.empty-statement
+prove (dispatch.module-layout d) _ = declarations.module-layout d
+prove (dispatch.binding d) _ = declarations.binding d
+prove (dispatch.enumeration d) _ = declarations.enumeration d
+prove (dispatch.alias d) _ = signatures.alias d
+prove (dispatch.interface d) _ = signatures.interface d
+prove (dispatch.load _ d) _ = modules.load d
+prove (dispatch.publish _ d) _ = modules.publish d

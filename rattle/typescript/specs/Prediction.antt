@@ -1,0 +1,413 @@
+use Rattle.seedbed_typescript.specs.Budget as budget
+use Rattle.seedbed_typescript.specs.Goals as goals
+from RattleGenerated.Prelude use
+    Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Names use ModuleName
+from native.List use get_or
+
+pub data Steps (s : List ℕ) (first : Token) (mode : ℕ → Bool) : ℕ → Token → Type 0 where
+    here : Steps s first mode 0 first
+    next : {n : ℕ} {a b : Token} {line : Bool} →
+        Steps s first mode n a → doc.Read s a.end (mode a.end) b line → Steps s first mode (n + 1) b
+
+abbrev pub Nth : Parser → ℕ → ℕ → Type 0
+Nth p n k = (t : Token) × Steps p.source.now p.token (doc.mode p) n t × t.kind ≡ k
+
+abbrev pub Name : ℕ → Type 0
+Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
+
+abbrev pub ClosingSlash : Parser → Type 0
+ClosingSlash p =
+    let i = p.token.end in
+    p.tsx ≡ true × p.token.kind ≡ 30 × i < length p.source.now ×
+    get_or p.source.now i 0 ≡ 47 × ¬ (get_or p.source.now (i + 1) 0 ≡ 42)
+
+abbrev pub Adjacent : Parser → Parser → Type 0
+Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
+
+abbrev pub overlap : Parser → Diagnostic
+overlap a = record { code = 2657; offset = a.token.start }
+
+abbrev pub RetryOperand : Parser → ℕ → Type 0
+RetryOperand a k =
+    a.token.kind ≡ 135 × a.reparsing ≡ true × length a.schedule.now ≡ 0 ×
+    ((k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 30) ⊎ (k ≡ 44) ⊎ (46 ≤ k × k ≤ 47) ⊎ (54 ≤ k × k ≤ 55) ⊎ (k ≡ 69))
+
+abbrev pub OperandAhead : Parser → Parser → Type 0
+OperandAhead a q =
+    let k = q.token.kind in
+    (q.line ≡ false × (Name k ⊎ (k ≡ 81) ⊎ (9 ≤ k × k ≤ 11))) ⊎ RetryOperand a k
+
+abbrev pub Operand : Parser → Bool → Type 0
+Operand a result = (q : Parser) × Skip a q × ((result ≡ true) ↔ OperandAhead a q)
+
+abbrev pub ContextName : Parser → ℕ → Type 0
+ContextName p k =
+    ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
+    ¬ (k ≡ 127 × p.generator ≡ true) × ¬ (k ≡ 135 × p.in_async ≡ true)
+
+abbrev pub AfterAwait : Parser → Parser → Type 0
+AfterAwait a q =
+    (a.token.kind ≡ 135 × Skip a q) ⊎ (a.token.kind ≡ 160 × q ≡ a)
+
+abbrev pub Bindable : ℕ → Type 0
+Bindable k = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub Binding : Bool → Parser → Bool → Type 0
+Binding plainFor p answer =
+    let k = p.token.kind in
+    let need = k ≡ 165 × plainFor ≡ true in
+    (need → (next : ℕ) × Nth p 1 next ×
+        ((answer ≡ true) ↔ ((next ≡ 64) ⊎ (next ≡ 27) ⊎ (next ≡ 59)))) ×
+    (¬ need → ((answer ≡ true) ↔ (p.line ≡ false × ((k ≡ 19) ⊎ Bindable k))))
+
+pub data Variables (loop : Bool) (a : Parser) : Bool → Type 0 where
+    lexical : {k : ℕ} {answer : Bool} → a.token.kind ≡ 121 → Nth a 1 k →
+        ((answer ≡ true) ↔ ((loop ≡ true) ⊎ Bindable k ⊎ (k ≡ 19) ⊎ (k ≡ 23))) → Variables loop a answer
+    ordinary : {answer : Bool} → ¬ (a.token.kind ≡ 121) → ¬ (a.token.kind ≡ 135) →
+        ¬ (a.token.kind ≡ 160) → ((answer ≡ true) ↔ ((a.token.kind ≡ 87) ⊎ (a.token.kind ≡ 115))) →
+        Variables loop a answer
+    absent : {q : Parser} {answer : Bool} → AfterAwait a q →
+        ¬ (q.token.kind ≡ 160) → answer ≡ false → Variables loop a answer
+    resource : {q p : Parser} {answer : Bool} → AfterAwait a q →
+        q.token.kind ≡ 160 → Skip q p →
+        Binding (cond (eqb a.token.kind 135) false loop) p answer → Variables loop a answer
+
+abbrev pub OperandStart : ℕ → Type 0
+OperandStart k =
+    (9 ≤ k × k ≤ 11) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (46 ≤ k × k ≤ 47) ⊎ (54 ≤ k × k ≤ 55) ⊎
+    (k ≡ 60) ⊎ (k ≡ 69) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 86) ⊎ (k ≡ 91) ⊎ (k ≡ 97) ⊎
+    (k ≡ 100) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎
+    (k ≡ 114) ⊎ (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub Instantiation : Parser → Bool → Type 0
+Instantiation a answer =
+    let k = a.token.kind in
+    let adjacent = a.token.start ≡ a.end × ((k ≡ 35) ⊎ (k ≡ 37) ⊎ (k ≡ 39) ⊎ (k ≡ 64)) in
+    let ambiguous = (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41) in
+    let check = k ≡ 102 × a.line ≡ false in
+    (check → (t : ℕ) × Nth a 1 t × ((answer ≡ true) ↔ ¬ ((t ≡ 21) ⊎ (t ≡ 25) ⊎ (t ≡ 30)))) ×
+    (¬ check → ((answer ≡ true) ↔ (¬ adjacent × ¬ ambiguous ×
+        ((a.line ≡ true) ⊎ (0 < precedence k) ⊎ ¬ (OperandStart k)))))
+
+abbrev pub TypeCandidate : ℕ → Type 0
+TypeCandidate k =
+    (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 26) ⊎ (k ≡ 30) ⊎ (41 ≤ k × k ≤ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎
+    (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 80) ⊎ (k ≡ 87) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (k ≡ 102) ⊎
+    (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+pub data Parentheses (a : Parser) : Token → Type 0 where
+    start : Parentheses a a.token
+    peel : {t u : Token} {line : Bool} →
+        Parentheses a t → t.kind ≡ 21 → doc.Ahead a t.end u line → Parentheses a u
+
+abbrev pub Argument : Parser → Bool → Type 0
+Argument a answer =
+    (t : Token) × Parentheses a t ×
+    let k = t.kind in
+    let reserved = (k ≡ 135 × a.in_async ≡ true) ⊎ (k ≡ 127 × a.generator ≡ true) in
+    let parameter = (k ≡ 22) ⊎ (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    ¬ (k ≡ 21) ×
+    (k ≡ 41 → (u : Token) × (line : Bool) × doc.Ahead a t.end u line ×
+        ((answer ≡ true) ↔ ((u.kind ≡ 9) ⊎ (u.kind ≡ 10)))) ×
+    (¬ (k ≡ 41) → ((answer ≡ true) ↔
+        ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
+            (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61) × (reserved → a.token.kind ≡ 21)))))
+
+abbrev pub Default : Parser → ℕ → Bool → Type 0
+Default a end answer =
+    (t : Token) × (line : Bool) × doc.Ahead a end t line ×
+    let k = t.kind in
+    let qualified = (k ≡ 128) ⊎ (k ≡ 134) in
+    (qualified → (u : Token) × (newline : Bool) × doc.Ahead a t.end u newline ×
+        ((answer ≡ true) ↔ (newline ≡ false × ((k ≡ 128 × u.kind ≡ 86) ⊎ (k ≡ 134 × u.kind ≡ 100))))) ×
+    (¬ qualified → ((answer ≡ true) ↔ ((k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 120) ⊎ (k ≡ 60))))
+
+abbrev pub Target : ℕ → Type 0
+Target k =
+    (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎ (k ≡ 42)
+
+abbrev pub ExportTarget : ℕ → Type 0
+ExportTarget k = (k ≡ 60) ⊎ (Target k × ¬ (k ≡ 42) × ¬ (k ≡ 130) × ¬ (k ≡ 19))
+
+abbrev pub Export : Parser → Token → Bool → Type 0
+Export a t answer =
+    (t.kind ≡ 90 → Default a t.end answer) ×
+    (t.kind ≡ 156 → (u : Token) × (line : Bool) × doc.Ahead a t.end u line ×
+        ((answer ≡ true) ↔ ExportTarget u.kind)) ×
+    (¬ (t.kind ≡ 90) → ¬ (t.kind ≡ 156) → ((answer ≡ true) ↔ ExportTarget t.kind))
+
+abbrev pub ModifierKind : ℕ → Type 0
+ModifierKind k = (k ≡ 90) ⊎ (k ≡ 87) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎
+        (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
+
+abbrev pub Modifier : Parser → Bool → Type 0
+Modifier a answer =
+    let k = a.token.kind in
+    let candidate = ModifierKind k × ¬ (k ≡ 90) in
+    (k ≡ 90 → Default a a.token.end answer) ×
+    (¬ (k ≡ 90) → ¬ candidate → answer ≡ false) ×
+    (candidate → (t : Token) × (line : Bool) × doc.Ahead a a.token.end t line ×
+        (k ≡ 87 → ((answer ≡ true) ↔ (t.kind ≡ 94))) ×
+        (k ≡ 95 → Export a t answer) ×
+        (¬ (k ≡ 87) → ¬ (k ≡ 95) → ((answer ≡ true) ↔ (Target t.kind × ((k ≡ 126) ⊎ (line ≡ false))))))
+
+pub data ModifiersTo (emit : Bool) (a : Parser) : Parser → Bool → Type 0 where
+    first : ModifiersTo emit a a false
+    more : {p q : Parser} {seen next : Bool} →
+        ModifiersTo emit a p seen → Modifier p true → ¬ (seen ≡ true × p.token.kind ≡ 126) →
+        (emit ≡ false → Skip p q) × (emit ≡ true → Emit p.token.kind p q) →
+        ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) → ModifiersTo emit a q next
+
+abbrev pub Modifiers : Bool → Parser → Parser → Type 0
+Modifiers emit a p = (seen : Bool) × ModifiersTo emit a p seen ×
+    (Modifier p false ⊎ (seen ≡ true × p.token.kind ≡ 126))
+
+abbrev pub Tail : ℕ → ℕ → Type 0
+Tail k t = (k ≡ 28) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 22 × t ≡ 39)
+
+abbrev pub Pattern : Parser → Type 0
+Pattern p = (p.token.kind ≡ 19) ⊎ (p.token.kind ≡ 23)
+
+abbrev pub BoundAt : ℕ → Parser → Parser → Step → Type 0
+BoundAt cap a b r =
+    budget.Frame cap a b × (r ≡ Ok tt → b.depth ≡ a.depth × length a.nodes < length b.nodes ×
+        Span (mark a) b × (last b).kind ≡ cond (eqb a.token.kind 19) 207 208)
+
+abbrev pub Bound : Parser → Parser → Step → Type 0
+Bound = BoundAt 256
+
+abbrev pub Ready : Parser → Parser → Type 0
+Ready a q = a.token.kind ≡ 21 × Skip a q
+
+abbrev pub Definite : Parser → Type 0
+Definite q = (q.token.kind ≡ 26) ⊎ (q.token.kind ≡ 22)
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a p = (q : Parser) × Ready a q × ¬ (Definite q) × Modifiers false q p
+
+abbrev pub AfterBinding : Parser → Step → Bool → Type 0
+AfterBinding x r answer = elim r [
+    | Err e ↦ ¬ (e.code ≡ 2321) × answer ≡ false
+    | Ok _ ↦ (t : ℕ) × Nth x 1 t × ((answer ≡ true) ↔ Tail x.token.kind t)
+  ]
+
+abbrev pub BindingDepthAt : ℕ → Parser → Diagnostic → Type 0
+BindingDepthAt cap a e = (p x : Parser) × Head a p × Pattern p × BoundAt cap p x (Err e) × e.code ≡ 2321
+
+abbrev pub BindingDepth : Parser → Diagnostic → Type 0
+BindingDepth = BindingDepthAt 256
+
+abbrev pub AfterName : Parser → Bool → Type 0
+AfterName p answer =
+    let k = p.token.kind in
+    let name = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166) in
+    (¬ name → answer ≡ false) ×
+    (name → (u v : ℕ) × Nth p 1 u × Nth p 2 v × ((answer ≡ true) ↔ Tail u v))
+
+pub data FunctionAt (cap : ℕ) (a : Parser) : Bool → Type 0 where
+    angle : {answer : Bool} → ¬ (a.token.kind ≡ 21) →
+        ((answer ≡ true) ↔ (a.token.kind ≡ 30)) → FunctionAt cap a answer
+    direct : {q : Parser} → Ready a q → Definite q → FunctionAt cap a true
+    binding : {p x : Parser} {r : Step} {answer : Bool} →
+        Head a p → Pattern p → BoundAt cap p x r → AfterBinding x r answer → FunctionAt cap a answer
+    named : {p : Parser} {answer : Bool} →
+        Head a p → ¬ (Pattern p) → AfterName p answer → FunctionAt cap a answer
+
+abbrev pub Function : Parser → Bool → Type 0
+Function = FunctionAt 256
+
+abbrev pub FunctionTestCalls : {cap : ℕ} {a : Parser} {answer : Bool} → FunctionAt cap a answer → goals.Calls
+FunctionTestCalls (angle _ _) = goals.empty
+FunctionTestCalls (direct _ _) = goals.empty
+FunctionTestCalls (binding {p} {x} {r} _ _ _ _) = goals.one (goals.destructure goals.target p x r)
+FunctionTestCalls (named _ _ _) = goals.empty
+
+abbrev pub ContextIdentifier : Parser → Parser → Step → Type 0
+ContextIdentifier a b result =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let allowed = ContextName a k in
+    elim result [
+      | Ok _ ↦ allowed × Emit 80 a b
+      | Err e ↦ ¬ allowed ×
+          ((reserved × Reject 1359 a b e) ⊎ (k ≡ 81 × Reject 18016 a b e) ⊎
+            (¬ reserved × ¬ (k ≡ 81) × Reject 1003 a b e))
+    ]
+
+abbrev pub IndexTail : Parser → ℕ → Token → Bool → Type 0
+IndexTail p k t answer =
+    let l = t.kind in
+    let pair = ModifierKind k × ContextName p l in
+    (¬ (l ≡ 58) → ((answer ≡ true) ↔ (pair ⊎ (l ≡ 59) ⊎ (l ≡ 28)))) ×
+    (l ≡ 58 → (u : Token) × (line : Bool) × doc.Ahead p t.end u line ×
+        ((answer ≡ true) ↔ ((u.kind ≡ 24) ⊎ (u.kind ≡ 28) ⊎ (u.kind ≡ 59))))
+
+abbrev pub Index : Parser → Bool → Type 0
+Index p answer =
+    (¬ (p.token.kind ≡ 23) → answer ≡ false) ×
+    (p.token.kind ≡ 23 → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
+        let k = t.kind in
+        let candidate = ModifierKind k ⊎ ContextName p k in
+        (¬ candidate → ((answer ≡ true) ↔ ((k ≡ 24) ⊎ (k ≡ 26)))) ×
+        (candidate → (u : Token) × (newline : Bool) × doc.Ahead p t.end u newline ×
+            IndexTail p k u answer))
+
+abbrev pub ImportFollower : ℕ → Type 0
+ImportFollower k = (k ≡ 21) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub BaseEnd : ℕ → Type 0
+BaseEnd k = (k ≡ 1) ⊎ (k ≡ 19) ⊎ (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub BaseOperand : Parser → ℕ → Type 0
+BaseOperand a k =
+    ContextName a k ⊎ (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 86) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (105 ≤ k × k ≤ 106) ⊎
+    (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
+
+abbrev pub BaseStart : Parser → Bool → Type 0
+BaseStart a answer =
+    let k = a.token.kind in
+    (k ≡ 19 → (t : ℕ) × Nth a 1 t ×
+        (¬ (t ≡ 20) → answer ≡ true) ×
+        (t ≡ 20 → (u : ℕ) × Nth a 2 u ×
+            ((answer ≡ true) ↔ ((u ≡ 28) ⊎ (u ≡ 19) ⊎ (u ≡ 96) ⊎ (u ≡ 119))))) ×
+    (k ≡ 102 → (t : ℕ) × Nth a 1 t × ((answer ≡ true) ↔ ImportFollower t)) ×
+    (k ≡ 119 → (t : ℕ) × Nth a 1 t ×
+        (t ≡ 102 → (u : ℕ) × Nth a 2 u × ((answer ≡ true) ↔ ¬ (ImportFollower u))) ×
+        (¬ (t ≡ 102) → ((answer ≡ true) ↔ ¬ (OperandStart t ⊎ (t ≡ 21) ⊎ (15 ≤ t × t ≤ 16) ⊎
+            (0 < precedence t × ¬ (a.no_in ≡ true × t ≡ 103)))))) ×
+    (¬ (k ≡ 19) → ¬ (k ≡ 102) → ¬ (k ≡ 119) → ((answer ≡ true) ↔ BaseOperand a k))
+
+abbrev pub ClassModifier : ℕ → Type 0
+ClassModifier k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148) ⊎ (k ≡ 164)
+
+abbrev pub ClassFollower : ℕ → Bool → Type 0
+ClassFollower k line =
+    (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
+    (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
+
+pub data MemberScan (a : Parser) : Token → Bool → Bool → Type 0 where
+    first-member : MemberScan a a.token a.line false
+    skip-modifier : {t u : Token} {line seen newline : Bool} →
+        MemberScan a t line seen → ModifierKind t.kind → ¬ (ClassModifier t.kind) →
+        doc.Ahead a t.end u newline → MemberScan a u newline true
+
+abbrev pub ClassStart : Parser → Bool → Type 0
+ClassStart a answer =
+    let direct = (a.token.kind ≡ 60) ⊎ (a.token.kind ≡ 27) in
+    (direct → answer ≡ true) ×
+    (¬ direct → (t : Token) × (line seen : Bool) × MemberScan a t line seen ×
+        let k = t.kind in
+        let forced = ClassModifier k ⊎ (k ≡ 42) in
+        let name = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) in
+        let check = 83 ≤ k × k ≤ 166 × ¬ (k ≡ 139) × ¬ (k ≡ 153) in
+        ¬ (ModifierKind k × ¬ (ClassModifier k)) ×
+        (forced → answer ≡ true) ×
+        (¬ forced → name → ¬ check → answer ≡ true) ×
+        (¬ forced → name → check → (u : Token) × (nl : Bool) × doc.Ahead a t.end u nl ×
+            ((answer ≡ true) ↔ ClassFollower u.kind nl)) ×
+        (¬ forced → ¬ name → ((answer ≡ true) ↔ ((k ≡ 23) ⊎ (seen ≡ true × ClassFollower k line)))))
+
+abbrev pub TypeFollower : ℕ → Bool → Type 0
+TypeFollower k line =
+    (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 28) ⊎ (k ≡ 27) ⊎
+    (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
+
+pub data TypeScan (a : Parser) : Token → Bool → Bool → Type 0 where
+    first-type : TypeScan a a.token a.line false
+    type-modifier : {t u : Token} {line seen newline : Bool} →
+        TypeScan a t line seen → ModifierKind t.kind →
+        doc.Ahead a t.end u newline → TypeScan a u newline true
+
+abbrev pub TypeStart : Parser → Bool → Type 0
+TypeStart a answer =
+    let k = a.token.kind in
+    let invalid = (k ≡ 59) ⊎ (k ≡ 58) in
+    let direct = (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 139) ⊎ (k ≡ 153) in
+    (invalid → answer ≡ false) × (direct → answer ≡ true) ×
+    (¬ invalid → ¬ direct → (t : Token) × (line seen : Bool) × TypeScan a t line seen ×
+        let n = t.kind in
+        let name = (80 ≤ n) ⊎ (9 ≤ n × n ≤ 11) in
+        ¬ (ModifierKind n) × (n ≡ 23 → answer ≡ true) ×
+        (name → (u : Token) × (nl : Bool) × doc.Ahead a t.end u nl ×
+            ((answer ≡ true) ↔ TypeFollower u.kind nl)) ×
+        (¬ (n ≡ 23) → ¬ name → ((answer ≡ true) ↔ (seen ≡ true × TypeFollower n line))))
+
+abbrev pub MappedKey : Parser → Token → Bool → Type 0
+MappedKey p t answer =
+    (¬ (t.kind ≡ 23) → answer ≡ false) ×
+    (t.kind ≡ 23 → (u : Token) × (line : Bool) × doc.Ahead p t.end u line ×
+        (¬ (ContextName p u.kind) → answer ≡ false) ×
+        (ContextName p u.kind → (v : Token) × (nl : Bool) × doc.Ahead p u.end v nl ×
+            ((answer ≡ true) ↔ (v.kind ≡ 103))))
+
+abbrev pub Mapped : Parser → Bool → Type 0
+Mapped p answer =
+    (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
+    let sign = (t.kind ≡ 40) ⊎ (t.kind ≡ 41) in
+    (sign → (u : Token) × (nl : Bool) × doc.Ahead p t.end u nl × ((answer ≡ true) ↔ (u.kind ≡ 148))) ×
+    (t.kind ≡ 148 → (u : Token) × (nl : Bool) × doc.Ahead p t.end u nl × MappedKey p u answer) ×
+    (¬ sign → ¬ (t.kind ≡ 148) → MappedKey p t answer)
+
+abbrev pub DeclModifier : ℕ → Type 0
+DeclModifier k = (123 ≤ k × k ≤ 125) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (k ≡ 148)
+
+abbrev pub DirectDecl : ℕ → Type 0
+DirectDecl k = (k ≡ 86) ⊎ (k ≡ 87) ⊎ (k ≡ 94) ⊎ (k ≡ 100) ⊎ (k ≡ 115) ⊎ (k ≡ 121)
+
+abbrev pub ExportForm : ℕ → Type 0
+ExportForm k = (k ≡ 19) ⊎ (k ≡ 42) ⊎ (k ≡ 60) ⊎ (k ≡ 64) ⊎ (k ≡ 90) ⊎ (k ≡ 130)
+
+abbrev pub DeclAction : Parser → ℕ → Type 0
+DeclAction p n =
+    let k = p.token.kind in
+    let using = (k ≡ 135) ⊎ (k ≡ 160) in
+    let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
+    let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166) ⊎ ambient in
+    (DirectDecl k → n ≡ 1) ×
+    (k ≡ 126 → n ≡ 2) ×
+    (DeclModifier k → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
+        (line ≡ true → n ≡ 0) × (line ≡ false → n ≡ cond (eqb k 138) (cond (eqb t.kind 156) 1 2) 2)) ×
+    (k ≡ 95 → (u v : ℕ) × Nth p 1 u × (u ≡ 156 → Nth p 2 v) × (¬ (u ≡ 156) → v ≡ u) ×
+        (ExportForm v → n ≡ 1) × (¬ (ExportForm v) → n ≡ 2)) ×
+    (using → n ≤ 1 × Variables false p (eqb n 1)) ×
+    (k ≡ 102 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 11) ⊎ (u ≡ 19) ⊎ (u ≡ 42) ⊎ (80 ≤ u)))) ×
+    (k ≡ 162 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 19) ⊎ (u ≡ 80) ⊎ (u ≡ 95)))) ×
+    (typed → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line × n ≤ 1 ×
+        ((n ≡ 1) ↔ (line ≡ false × (ContextName p t.kind ⊎ (ambient × t.kind ≡ 11))))) ×
+    (¬ (DirectDecl k) → ¬ (k ≡ 126) → ¬ (DeclModifier k) → ¬ (k ≡ 95) → ¬ using →
+        ¬ (k ≡ 102) → ¬ (k ≡ 162) → ¬ typed → n ≡ 0)
+
+pub data DeclPrefix (a : Parser) : Parser → Type 0 where
+    decl-start : DeclPrefix a (record a { nodes = [] })
+    decl-next : {p q : Parser} → DeclPrefix a p → DeclAction p 2 → Skip p q → DeclPrefix a q
+
+pub data Declaration (a : Parser) : Bool → Type 0 where
+    decl-end : {p : Parser} {n : ℕ} {answer : Bool} → DeclPrefix a p → DeclAction p n →
+        ¬ (n ≡ 2) → ((answer ≡ true) ↔ (n ≡ 1)) → Declaration a answer
+
+abbrev pub TypeSpecifier : Parser → Bool → Type 0
+TypeSpecifier p answer =
+    (¬ (p.token.kind ≡ 156) → answer ≡ false) ×
+    (p.token.kind ≡ 156 → (a : ℕ) × Nth p 1 a ×
+        (¬ (a ≡ 130) → ((answer ≡ true) ↔ ModuleName a)) ×
+        (a ≡ 130 → (b : ℕ) × Nth p 2 b ×
+            (¬ (b ≡ 130) → ((answer ≡ true) ↔ ¬ (ModuleName b))) ×
+            (b ≡ 130 → (c : ℕ) × Nth p 3 c × ((answer ≡ true) ↔ ModuleName c))))
+
+abbrev pub ImportPhase : Parser → Bool → Type 0
+ImportPhase p answer =
+    let k = p.token.kind in
+    (¬ (k ≡ 166) → ¬ (k ≡ 156) → answer ≡ false) ×
+    (k ≡ 166 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 161 → (t : ℕ) × Nth p 2 t × ((answer ≡ true) ↔ ¬ (t ≡ 11))) ×
+        (¬ (n ≡ 161) → ((answer ≡ true) ↔ (¬ (n ≡ 28) × ¬ (n ≡ 64))))) ×
+    (k ≡ 156 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 161 → (t : ℕ) × Nth p 2 t × ((answer ≡ true) ↔ ((t ≡ 161) ⊎ (t ≡ 64)))) ×
+        (¬ (n ≡ 161) → ((answer ≡ true) ↔ (ContextName p n ⊎ (n ≡ 19) ⊎ (n ≡ 42)))))

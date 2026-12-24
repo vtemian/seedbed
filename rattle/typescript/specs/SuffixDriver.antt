@@ -1,0 +1,134 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod SuffixDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Span, issue, last, close
+from Rattle.seedbed_typescript.specs.Roots use Left
+from Rattle.seedbed_typescript.specs.ChainRules cap use Question, Ready as Prepared, Dot, IndexStart, Bracket, Bang,
+    Fallback, Suffix, SuffixCalls, optional-new, property, empty, index, non-null, continued
+from Rattle.seedbed_typescript.specs.TailRules cap use Tail, TailCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.AccessName use Read
+from Rattle.seedbed_typescript.specs.AccessNameProof use total as read
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, take, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.GroupDriver cap as groups
+use Rattle.seedbed_typescript.specs.TailDriver as tails
+
+abbrev pub StepResult : Mark → Bool → Bool → Bool → Parser → Type 0
+StepResult m ctor h deco p =
+    (b : Parser) × (r : Step) × (d : Suffix m ctor h deco p b r) ×
+    ((g : Goal) → Need (SuffixCalls d) g → Run g) × Done cap p b r ×
+    (r ≡ Ok tt → Span m b × Left (last b).kind × length p.nodes < length b.nodes)
+
+abbrev pub Stop : Mark → Bool → Bool → Bool → Parser → Type 0
+Stop m ctor h deco p =
+    (opt : Bool) × (q x : Parser) × Fallback ctor deco p opt q × (d : Tail m ctor h opt deco q x (Ok false)) ×
+    ((g : Goal) → Need (TailCalls d) g → Run g) × Done cap p x (Ok tt) ×
+    (ctor ≡ false → h ≡ false → x ≡ p)
+
+abbrev pub Result : Mark → Bool → Bool → Bool → Parser → Type 0
+Result m ctor h deco p = StepResult m ctor h deco p ⊎ Stop m ctor h deco p
+
+bad : {m : Mark} {ctor h deco : Bool} {p : Parser} (b : Parser) (e : Diagnostic)
+    (d : Suffix m ctor h deco p b (Err e)) → ((g : Goal) → Need (SuffixCalls d) g → Run g) →
+    Done cap p b (Err e) → StepResult m ctor h deco p
+bad b e d sub done = (b, Err e, d, sub, done, λ eq. absurd (grind only (eq)))
+
+more : {m : Mark} {ctor h deco : Bool} {p : Parser} (x : Parser) (k : ℕ) → Left k →
+    (d : Suffix m ctor h deco p (close m k x) (Ok tt)) → ((g : Goal) → Need (SuffixCalls d) g → Run g) →
+    Done cap p x (Ok tt) → StepResult m ctor h deco p
+more {m} {p = p} x k left d sub done =
+    let row = frame.append cap m k x in
+    (close m k x, Ok tt, d, sub, frame.wrap cap k p x m done,
+        λ _. (row.1.0, rw row.1.1 left, grind only (done.0.2, row.2)))
+
+fallback : (m : Mark) (ctor h deco opt : Bool) (p q : Parser) → Fallback ctor deco p opt q →
+    Done cap p q (Ok tt) → tails.Result cap deco m ctor h opt q → Result m ctor h deco p
+fallback m ctor h deco opt p q f pre (b, Err e, d, sub, tail, _, _) =
+    inl (bad b e (continued f d) sub (frame.compose p q b pre tail))
+fallback m ctor h deco opt p q f pre (b, Ok true, d, sub, tail, built, _) =
+    inl (b, Ok tt, continued f d, sub, frame.compose p q b pre tail, λ _.
+        ((built refl).0, (built refl).1, grind only (pre.0.2, (built refl).2)))
+fallback m ctor h deco opt p q f pre (b, Ok false, d, sub, tail, _, stop) =
+    inr (opt, q, b, f, d, sub, frame.compose p q b pre tail, λ plain ordinary.
+        let st = stop refl plain ordinary in
+        let miss : ¬ (p.token.kind ≡ 29) = λ k. absurd (grind only (st.0, f.0.1.1 k)) in
+        grind only (st.1, f.0.2.1 miss))
+
+dot : (m : Mark) (ctor h deco opt : Bool) (p q : Parser) → Prepared ctor p opt q → Dot opt q →
+    Done cap p q (Ok tt) → State q → StepResult m ctor h deco p
+dot m ctor h deco opt p q ready hit pre cur =
+    let start : (x : Parser) × (opt ≡ false → Skip q x) × (opt ≡ true → x ≡ q) × Done cap q x (Ok tt) =
+        elim hit [
+          | inl plain ↦
+              let d = skip q in
+              (d.0, λ _. d.1, λ eq. absurd (grind only (eq, plain.0)), frame.skip cap q d.0 cur d.1)
+          | inr optional ↦
+              (q, λ eq. absurd (grind only (eq, optional.0)), λ _. refl, frame.unchanged cap q cur)
+        ] in
+    let x = start.0 in
+    let mid = frame.compose p q x pre start.3 in
+    bind x (Read m.first opt) (read cap m.first opt x (frame.state q x cur start.3))
+        (λ b e err tail. bad b e (property ready hit start.1 start.2 err refl)
+            (λ _ j. absurd j) (frame.compose p x b mid tail))
+        (λ y d step. more y 212 (grind) (property ready hit start.1 start.2 d refl)
+            (λ _ j. absurd j) (frame.compose p x y mid step))
+
+group : (m : Mark) (ctor h deco opt : Bool) (p q x : Parser) → Prepared ctor p opt q → Bracket deco opt q x →
+    ¬ (x.token.kind ≡ 24) → Done cap p x (Ok tt) → groups.Result 24 x → StepResult m ctor h deco p
+group m ctor h deco opt p q x ready bracket present pre (b, Err e, d, sub, tail, _) =
+    bad b e (index ready bracket present d refl) sub (frame.compose p x b pre tail)
+group m ctor h deco opt p q x ready bracket present pre (y, Ok _, d, sub, tail, _) =
+    more y 213 (grind) (index ready bracket present d refl) sub (frame.compose p x y pre tail)
+
+select : (m : Mark) (ctor h deco opt : Bool) (p q : Parser) → Prepared ctor p opt q →
+    Done cap p q (Ok tt) → Ready cap 0 q → Inputs (cost cap 8 q) → Result m ctor h deco p
+select m ctor h deco opt p q ready pre cur inputs =
+    let cases : Dot opt q ⊎ (¬ (Dot opt q) × IndexStart deco opt q) ⊎ Bang opt q ⊎
+        (¬ (Dot opt q) × ¬ (IndexStart deco opt q) × ¬ (Bang opt q)) = grind only (cur.1) in
+    elim cases [
+      | inl prop ↦ inl (dot m ctor h deco opt p q ready prop pre cur.0)
+      | inr (inl left) ↦
+          let x = advance q cur (grind only (left.1.1)) in
+          let mid = frame.compose p q x.0 pre x.2 in
+          let br : Bracket deco opt q x.0 = (left.0, left.1, x.1) in
+          let end : (x.0.token.kind ≡ 24) ⊎ ¬ (x.0.token.kind ≡ 24) = grind only (cur.1) in
+          elim end [
+            | inl right ↦
+                inl (bad x.0 (issue x.0.token 1011) (empty ready br right (refl, refl)) (λ _ j. absurd j)
+                    (frame.compose p x.0 x.0 mid (fail cap 1011 x.0 x.3.0 (grind only (right)))))
+            | inr present ↦
+                let d = groups.group 24 x.0 x.3 (λ a r lt. inputs.1.0.0 a r (grind only (lt, (x.2.3 refl).0))) in
+                inl (group m ctor h deco opt p q x.0 ready br present mid d)
+          ]
+      | inr (inr (inl bang)) ↦
+          let x = skip q in
+          inl (more x.0 236 (grind) (non-null (rw bang.0 at ready) (rw bang.0 at bang) x.1 refl)
+              (λ _ j. absurd j) (frame.compose p q x.0 pre (frame.skip cap q x.0 cur.0 x.1)))
+      | inr (inr (inr rest)) ↦
+          fallback m ctor h deco opt p q (ready, rest.0, rest.1, rest.2) pre (tails.total cap deco m ctor h opt q cur inputs)
+    ]
+
+pub total : (m : Mark) (ctor h deco : Bool) (p : Parser) → Ready cap 0 p → Inputs (cost cap 8 p) →
+    Result m ctor h deco p
+total m ctor h deco p cur inputs =
+    let invalid = ctor ≡ true × p.token.kind ≡ 29 in
+    let cases : invalid ⊎ ¬ invalid = grind only (cur.1) in
+    elim cases [
+      | inl new ↦
+          inl (bad p (issue p.token 1209) (optional-new new.0 new.1 (refl, refl))
+              (λ _ j. absurd j) (fail cap 1209 p cur.0 (grind only (new))))
+      | inr allowed ↦
+          let opt = flag (p.token.kind ≡ 29) (grind only (allowed)) in
+          let q = take cap 29 p cur.0 in
+          let question : Question ctor p opt.0 q.0 = (allowed, opt.1, q.1) in
+          let ready : Ready cap 0 q.0 = frame.after p q.0 cur q.2 (grind only (cur.1)) in
+          select m ctor h deco opt.0 p q.0 question q.2 ready
+              (narrow (cost cap 8 p) (cost cap 8 q.0) (grind only ((q.2.3 refl).0)) inputs)
+    ]

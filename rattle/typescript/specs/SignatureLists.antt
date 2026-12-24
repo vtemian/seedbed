@@ -1,0 +1,79 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, true, [], inl, inr, refl, ◌≡◌
+mod SignatureLists (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Root, mark, Skip
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, parameters, parameter, type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose
+from Rattle.seedbed_typescript.specs.TreeEncoding use append, vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, field, before, closed
+from Rattle.seedbed_typescript.specs.GenericGrowth true use item
+use Rattle.seedbed_typescript.specs.GenericRules cap as g
+use Rattle.seedbed_typescript.specs.ParameterLists cap as p
+
+pub data Series (k : ℕ) : View → Type 0 where
+    empty : Series k nil
+    snoc : {pre kids : View} {start stop : ℕ} → Series k pre → Series k (add pre k start stop kids)
+
+abbrev pub Result : ℕ → Parser → Parser → Type 0
+Result k a b = (xs : View) × Series k xs × Output a b xs × Grows [] b.nodes
+
+abbrev Children : Calls → Type 0
+Children calls = (g : Goal) → Need calls g → Run g
+
+pub start : (k : ℕ) (a : Parser) → Grows [] a.nodes → Result k a a
+start _ a rows = (nil, empty, rw (vacant a.nodes) refl, rows)
+
+pub advance : (k : ℕ) (a x b : Parser) → Result k a x → Skip x b → Result k a b
+advance k a x b pre step = (pre.0, pre.1, before a x b pre.2 step, rw step.1 pre.3)
+
+pub push : (k : ℕ) (a q x : Parser) → Result k a q → Root (mark q) k x → Grows q.nodes x.nodes → Result k a x
+push k a q x pre root growth =
+    let u = field (λ t. t ≡ k) q x pre.3 growth root.0 root.1 in
+    let kids = u.1.1 in
+    (add pre.0 k q.token.start x.end kids, snoc pre.1,
+        grind only (pre.2, u.1.2, u.1.3, u.2, append pre.0 k q.token.start x.end kids a.nodes),
+        compose {xs = []} {ys = q.nodes} {zs = x.nodes} pre.3 growth)
+
+generic-prefix : {mode : Bool} {a b : Parser} → (d : g.GenericListPrefix mode a b) →
+    Children (g.GenericPrefixCalls d) → Grows [] a.nodes → Result 169 a b
+generic-prefix {a = a} {b} (g.open-list token) _ rows =
+    advance 169 a a b (start 169 a rows) token.1
+generic-prefix {mode} {a} {b} (g.next-parameter {p} {x} pre d sep _) next rows =
+    let left = generic-prefix pre (λ g h. next g (inl h)) rows in
+    let moved = item cap mode p x d (λ g h. run (next g (inr h))) in
+    let more = push 169 a p x left (closed p d.1 x 169 d.5) moved.0 in
+    advance 169 a x b more sep.1
+
+pub generics : {mode : Bool} {a b : Parser} →
+    Run (type-parameters mode a b (Ok tt)) → Grows [] a.nodes → Result 169 a b
+generics {a = a} (node (g.no-angles _ eq) _) rows = rw eq (start 169 a rows)
+generics {a = a} {b} (node (g.closed-list {p} pre _ stop) next) rows =
+    advance 169 a p b (generic-prefix pre next rows) stop.1
+generics {mode} {a} {b} (node (g.last-parameter {p} {x} pre d _ stop) next) rows =
+    let left = generic-prefix pre (λ g h. next g (inl h)) rows in
+    let moved = item cap mode p x d (λ g h. run (next g (inr h))) in
+    let more = push 169 a p x left (closed p d.1 x 169 d.5) moved.0 in
+    advance 169 a x b more stop.1
+
+parameter-prefix : {bracket mode : Bool} {a b : Parser} → (d : p.Prefix bracket mode a b) →
+    Children (p.ParameterPrefixCalls d) → Grows [] a.nodes → Result 170 a b
+parameter-prefix {a = a} {b} (p.left token) _ rows =
+    advance 170 a a b (start 170 a rows) token.1
+parameter-prefix {mode = mode} {a} {b} (p.item {p} {x} pre d sep _) next rows =
+    let left = parameter-prefix pre (λ g h. next g (inl h)) rows in
+    let moved = run (next (parameter mode p x (Ok tt)) (inr refl)) in
+    let more = push 170 a p x left (d.3 refl).1 moved.0 in
+    advance 170 a x b more sep.1
+
+pub params : {bracket mode : Bool} {a b : Parser} →
+    Run (parameters bracket mode a b (Ok tt)) → Grows [] a.nodes → Result 170 a b
+params {a = a} {b} (node (p.stop {p} pre _ stop) next) rows =
+    advance 170 a p b (parameter-prefix pre next rows) stop.1
+params {mode = mode} {a} {b} (node (p.final {p} {x} pre d _ stop) next) rows =
+    let left = parameter-prefix pre (λ g h. next g (inl h)) rows in
+    let moved = run (next (parameter mode p x (Ok tt)) (inr refl)) in
+    let more = push 170 a p x left (d.3 refl).1 moved.0 in
+    advance 170 a x b more stop.1

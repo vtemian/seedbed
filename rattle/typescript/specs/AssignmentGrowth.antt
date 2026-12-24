@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod AssignmentGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.ArrowChoiceGrowth enabled use committed
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, take, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Step
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, compose
+from Rattle.seedbed_typescript.specs.Goals use arrow, operand, operand-in, precedence, block
+from Rattle.seedbed_typescript.specs.AssignmentRules use bare-yield, yielded, lambda, plain, assign,
+    conditional, block as body, expression, context
+
+pub tail : {cap : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
+    GoalStep cap (arrow m async allow a b r)
+tail {r = Err _} _ _ = tt
+tail {cap} {allow} {m} {async} {a} {b} {r = Ok _} (body {x = x} _ _ end) next = λ xs start pre.
+    let child = next (block (record (context cap async a) { no_in = false }) x (Ok tt)) refl in
+    finish m 220 (record x { in_async = a.in_async; generator = a.generator; no_in = a.no_in }) b
+        start (compose pre child) end
+tail {cap} {allow} {m} {async} {a} {b} {r = Ok _} (expression {x = x} _ _ _ end) next = λ xs start pre.
+    let child = next (operand-in allow (context cap async a) x (Ok tt)) refl in
+    finish m 220 (record x { in_async = a.in_async; generator = a.generator; no_in = a.no_in }) b
+        start (compose pre child) end
+
+pub assignment : {cap : ℕ} {allow : Bool} {a b : Parser} {r : Step} → GoalStep cap (operand-in allow a b r)
+assignment {r = Err _} _ _ = tt
+assignment {a = a} {b} {r = Ok _} (bare-yield {p = p} d _ end) _ =
+    root {a = a} {b = p} {c = enter b} {k = 230} (skip (enter a) p d.2) end
+assignment {a = a} {b} {r = Ok _} (yielded {p = p} {q} {x} d _ star _ end) next =
+    let pre = compose (skip (enter a) p d.2) (take 42 p q star) in
+    root {a = a} {b = x} {c = enter b} {k = 230} (compose pre (next (operand q x (Ok tt)) refl)) end
+assignment {r = Ok _} (lambda _ d) next = committed d next
+assignment {a = a} {b} {r = Ok _} (plain {p = p} _ _ _ end) next =
+    rw (← end) at (next (precedence 1 (enter a) p) (inr refl))
+assignment {allow = allow} {a} {b} {r = Ok _} (assign {p = p} {q} {x} _ _ _ op _ end) next =
+    let left = next (precedence 1 (enter a) p) (inr (inl refl)) in
+    let token = emit {a = p} {b = q} {k = p.token.kind} op in
+    let right = next (operand-in allow q x (Ok tt)) (inr (inr refl)) in
+    root {a = a} {b = x} {c = enter b} {k = 227} (compose (compose left token) right) end
+assignment {allow = allow} {a} {b} {r = Ok _} (conditional {p = p} {q} {x} {y} {z} test _ _ op _ end) next =
+    let left = next (precedence 1 (enter a) p) (inr (inl refl)) in
+    let question = emit {a = p} {b = q} {k = 58} test.2 in
+    let positive = next (operand-in false (record q { no_in = false }) x (Ok tt)) (inr (inr (inl refl))) in
+    let colon = emit {a = record x { no_in = q.no_in }} {b = y} {k = 59} op in
+    let negative = next (operand-in allow y z (Ok tt)) (inr (inr (inr refl))) in
+    root {a = a} {b = z} {c = enter b} {k = 228}
+        (compose (compose (compose left question) positive) (compose colon negative)) end

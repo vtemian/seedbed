@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ThisTarget
+mod External {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.DescendantScan as descendants
+use Rattle.seedbed_typescript.specs.MetaProperty as property
+use Rattle.seedbed_typescript.specs.ExternalFile as file
+use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
+use Rattle.seedbed_typescript.specs.SiblingScan as siblings
+
+pub parser-external-marker_child-returns-then-first-pos-clause-match_child :
+    needs.parser-external-marker_child-returns-then-first-pos-clause-match_child-goal
+parser-external-marker_child-returns-then-first-pos-clause-match_child known =
+    siblings.reject known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is (grind)
+
+pub parser-external-marker_child-returns-then-kind-eq284-clause-match_child :
+    needs.parser-external-marker_child-returns-then-kind-eq284-clause-match_child-goal
+parser-external-marker_child-returns-then-kind-eq284-clause-match_child known =
+    siblings.found known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (λ _ _. grind)
+
+pub parser-external-marker_child-loop-pos-preserved :
+    needs.parser-external-marker_child-loop-pos-preserved-goal
+parser-external-marker_child-loop-pos-preserved known =
+    siblings.skip known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (grind) (grind) (λ _ _. grind)
+
+pub parser-external-marker_child-returns-clause-match_child :
+    needs.parser-external-marker_child-returns-clause-match_child-goal
+parser-external-marker_child-returns-clause-match_child known =
+    siblings.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-external-module_declarations-returns-then-marker_child-clause-declarations :
+    needs.parser-external-module_declarations-returns-then-marker_child-clause-declarations-goal
+parser-external-module_declarations-returns-then-marker_child-clause-declarations known =
+    siblings.found known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (λ v d. grind)
+
+pub parser-external-module_declarations-loop-pos-preserved :
+    needs.parser-external-module_declarations-loop-pos-preserved-goal
+parser-external-module_declarations-loop-pos-preserved known =
+    siblings.skip known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (grind) (grind) (indicator.marker {n = known.element-nodes.value} known.marker_child.ensures.match_child (grind))
+
+pub parser-external-module_declarations-returns-clause-declarations :
+    needs.parser-external-module_declarations-returns-clause-declarations-goal
+parser-external-module_declarations-returns-clause-declarations known =
+    siblings.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-external-import_meta-returns-then-first-sub-clause-property :
+    needs.parser-external-import_meta-returns-then-first-sub-clause-property-goal
+parser-external-import_meta-returns-then-first-sub-clause-property known =
+    property.wrong-width (grind)
+
+pub parser-external-import_meta-returns-then-end-len-clause-property :
+    needs.parser-external-import_meta-returns-then-end-len-clause-property-goal
+parser-external-import_meta-returns-then-end-len-clause-property known =
+    property.child (grind) known.element-nodes.is (grind)
+
+pub parser-external-import_meta-returns-clause-property :
+    needs.parser-external-import_meta-returns-clause-property-goal
+parser-external-import_meta-returns-clause-property known =
+    let head = property.keyword known.scan.ensures.spelling in
+    property.child (grind) known.element-nodes.is (grind)
+
+pub parser-external-contains_meta-returns-then-import_meta-clause-anywhere :
+    needs.parser-external-contains_meta-returns-then-import_meta-clause-anywhere-goal
+parser-external-contains_meta-returns-then-import_meta-clause-anywhere known =
+    descendants.found known.loop-pos-test.is known.element-nodes.is
+        (rw known.if-import_meta.is at known.import_meta.ensures.property)
+
+pub parser-external-contains_meta-returns-clause-anywhere :
+    needs.parser-external-contains_meta-returns-clause-anywhere-goal
+parser-external-contains_meta-returns-clause-anywhere known =
+    descendants.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-external-is_external-returns-then-len-lt2-clause-module :
+    needs.parser-external-is_external-returns-then-len-lt2-clause-module-goal
+parser-external-is_external-returns-then-len-lt2-clause-module known =
+    file.short (grind)
+
+pub parser-external-is_external-returns-then-module_declarations-clause-module :
+    needs.parser-external-is_external-returns-then-module_declarations-clause-module-goal
+parser-external-is_external-returns-then-module_declarations-clause-module known =
+    file.declaration (grind) known.if-module_declarations.is
+
+pub parser-external-is_external-returns-clause-module :
+    needs.parser-external-is_external-returns-clause-module-goal
+parser-external-is_external-returns-clause-module known =
+    file.expression (grind) known.if-module_declarations.is (grind)

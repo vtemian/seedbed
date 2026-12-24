@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import gen_dispatch
+import gen_tree
+import gen_xid
+
+ROOT = Path(__file__).resolve().parent.parent / "rattle"
+
+
+def outputs() -> dict[Path, str]:
+    definitions = gen_tree.read_module(gen_tree.SOURCE.read_text())
+    tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
+    fields = gen_tree.FieldsRenderer(definitions).render(set())
+    dispatch = ROOT / "src/parser/dispatch.rt"
+    return {
+        ROOT / "src/lexer/xid.rt": gen_xid.render(),
+        ROOT / "src/tree.rt": gen_tree.format_rust(tree),
+        ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
+        dispatch: gen_dispatch.generate(dispatch),
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate the Rattle tables and tree types.")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if sys.version_info[:2] != (3, 14):
+        raise SystemExit("run tools/gen_rattle.py with python3.14")
+    stale = False
+    for path, text in outputs().items():
+        if not args.check:
+            path.write_text(text)
+        elif not path.is_file() or path.read_bytes() != text.encode():
+            print(f"regenerate {path.relative_to(ROOT.parent)}")
+            stale = True
+    return int(stale)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

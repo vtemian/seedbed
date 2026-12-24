@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, length, refl, inl, inr, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use File, Binary, Span
+from Rattle.seedbed_typescript.specs.Forest use View, Means, Forest, nil, add, empty, snoc, peel
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well, vacant, branch, Infix, triple, operators
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView, found, assemble
+from Rattle.seedbed_typescript.specs.File use rootAt
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_or, get_elem?, get_elem?-eq-get_or
+from std.Option use some
+
+zero : {xs : List Node} {lo hi : ℕ} → Means xs lo hi nil → lo ≡ hi
+zero empty = refl
+
+split : {xs : List Node} {lo hi : ℕ} {a b : View} {k start end : ℕ} →
+    Means xs lo hi (add a k start end b) →
+    (i : ℕ) × (n : Node) × hi ≡ suc i × get_elem? xs i ≡ some n × i < length xs ×
+    n.kind ≡ k × n.start ≡ start × n.end ≡ end × Means xs lo n.first a × Means xs n.first i b
+split (snoc {i = i} {n} hit room _ _ pre kids) =
+    (i, n, refl, hit, room, refl, refl, refl, pre, kids)
+
+read : {xs : List Node} {i j : ℕ} {x : Node} → get_elem? xs i ≡ some x → i < length xs →
+    i ≡ j → (d : Node) → get_or xs j d ≡ x
+read {xs} hit lt eq d = grind only (hit, eq, get_elem?-eq-get_or xs d lt)
+
+binary : {xs : List Node} {i : ℕ} {n : Node} {kids : View} →
+    Infix n.start n.end kids → Means xs n.first i kids → Binary xs i n
+binary {i = i} {n} (triple {k = k} op left right) kids =
+    let r = split kids in
+    let m = split r.8 in
+    let l = split m.8 in
+    let middle = zero m.9 in
+    let row-r = read {j = i - 1} r.3 r.4 (grind only (r.2)) n in
+    let row-m = read {j = r.1.first - 1} m.3 m.4 (grind only (m.2)) n in
+    let row-l = read {j = r.1.first - 2} l.3 l.4 (grind only (l.2, m.2, middle)) n in
+    grind only (r.2, r.6, r.7, m.2, m.5, m.6, m.7, l.2, l.6, l.7, zero l.8, middle,
+        row-r, row-m, row-l, (operators k).1 op, left, right)
+
+abbrev Entries : List Node → ℕ → ℕ → ℕ → Type 0
+Entries xs size lo hi = (j : ℕ) (n : Node) → lo ≤ j → j < hi → get_elem? xs j ≡ some n →
+    Span size j n × (n.kind ≡ 227 → Binary xs j n) × Forest xs n.first j
+
+entries : {xs : List Node} {size lo hi : ℕ} {v : View} →
+    Means xs lo hi v → Well size v → Entries xs size lo hi
+entries empty _ _ _ l u _ = absurd (grind only (l, u))
+entries (snoc {i = i} {n = x} {children = v} row _ _ lower pre kids) (branch a b start end triple-ok) j n l u hit =
+    let cases : (j ≡ i) ⊎ (j < i × j < x.first) ⊎ (j < i × x.first ≤ j) = grind only (u) in
+    elim cases [
+      | inl eq ↦
+          let same : n ≡ x = grind only (row, hit, eq) in
+          rw (eq, same) ((lower, start, end), λ k. binary {n = x} (triple-ok k) kids, (v, kids))
+      | inr (inl left) ↦ entries pre a j n l left.1 hit
+      | inr (inr right) ↦ entries kids b j n right.1 right.0 hit
+    ]
+
+abbrev pub Checked : List Node → ℕ → Type 0
+Checked xs size = (start : ℕ) × (stmts : View) ×
+    Means xs 0 (length xs) (FileView start size stmts) × Well size (FileView start size stmts)
+
+pub valid : {xs : List Node} {size : ℕ} → Checked xs size → File xs size
+valid (_, _, d, ok) =
+    let root = split d in
+    let eof = split root.9 in
+    (grind only (root.2, eof.2),
+     λ i n lt hit. entries d ok i n (grind) lt hit,
+     λ x y a b. grind only (root.2, root.3, root.5, root.7, zero root.8, eof.2, eof.3,
+         eof.5, eof.6, eof.7, zero eof.9, a, b))
+
+pub checked : {xs : List Node} {size : ℕ} → File xs size → Checked xs size
+checked {xs} file =
+    let i = length xs - 2 in
+    let j = length xs - 1 in
+    let root = rootAt xs (length xs) in
+    let eof = rootAt xs j in
+    let hit = found {xs = xs} {hi = length xs} (grind only (file.0)) (grind) in
+    let last : get_elem? xs i ≡ some eof = grind only (found {xs = xs} {hi = j} (grind only (file.0)) (grind)) in
+    let frame = file.2 root eof hit last in
+    let row = file.1 j root (grind only (file.0)) hit in
+    let kids : Forest xs 0 (suc i) = grind only (row.2, frame.1, file.0) in
+    let body = (peel last (grind) kids).1 in
+    let stmts : Means xs 0 i body.0 = rw (← frame.6) body.1 in
+    let tree = assemble file stmts in
+    (root.start, body.0, tree, well file tree)
+
+pub equivalent : {xs : List Node} {size : ℕ} → File xs size ↔ Checked xs size
+equivalent = (checked, valid)
+
+pub test : {xs : List Node} {size : ℕ} {ok : Bool} →
+    (ok ≡ true ↔ File xs size) → (ok ≡ true ↔ Checked xs size)
+test d = (λ h. checked (d.0 h), λ h. d.1 (valid h))

@@ -1,0 +1,182 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod ObjectDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
+from Rattle.seedbed_typescript.specs.AtomStart use End
+from Rattle.seedbed_typescript.specs.ObjectRules cap use Prefix, Ordinary, Key, KeyCalls, Signature, Field, Exit,
+    spread, modifier-error, accessor-error, accessor, name-error, method, shorthand, missing-colon, value
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, property, modifiers
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, fail
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.MethodDriver cap as routine
+use Rattle.seedbed_typescript.specs.ModifierDriver cap as mods
+use Rattle.seedbed_typescript.specs.MemberKeyDriver cap as keys
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as prop
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = Run (property a b r)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Done cap a p (Ok tt) × Ready cap 6 p × Inputs (cost cap 6 p)
+
+after : (a p b : Parser) → Open a p → Done cap p b (Ok tt) → Open a b
+after a p b pre step =
+    (frame.compose a p b pre.0 step, frame.after p b pre.1 step (grind only (pre.1.1)),
+     narrow (cost cap 6 p) (cost cap 6 b) (grind only ((step.3 refl).0)) pre.2)
+
+pub finish : (a : Parser) (k : ℕ) (x : Parser) (r : Step) → Done cap a x r →
+    (b : Parser) × End a k x b r × Done cap a b r
+finish a k x (Ok _) d = (close (mark a) k x, refl, frame.wrap cap k a x (mark a) d)
+finish _ _ x (Err _) d = (x, refl, d)
+
+exit : (a x : Parser) (r : Step) → Done cap a x r → (b : Parser) × Exit a x b r × Done cap a b r
+exit a x (Ok _) d = (record x { no_in = a.no_in }, refl, d)
+exit _ x (Err _) d = (x, refl, d)
+
+assign : (a : Parser) (k : ℕ) (x : Parser) (r : Step) → Done cap a x r →
+    (b : Parser) × Exit a (elim r [ | Ok _ ↦ close (mark a) k x | Err _ ↦ x ]) b r × Done cap a b r
+assign a k x (Ok _) d = exit a (close (mark a) k x) (Ok tt) (frame.wrap cap k a x (mark a) d)
+assign _ _ x (Err _) d = (x, refl, d)
+
+abbrev Prepared : Parser → Bool → Parser → Type 0
+Prepared a short p =
+    (key : Field a short p) × ((g : Goal) → Need (KeyCalls {a = a} key.1) g → Run g)
+
+field : (a : Parser) (short : Bool) (p : Parser) (key : Field a short p) →
+    ((g : Goal) → Need (KeyCalls {a = a} key.1) g → Run g) → Open a p → Answer cap Rule a
+field a short p key sub pre =
+    let bundle : Prepared a short p = (key, sub) in
+    let cases : (p.token.kind ≡ 59) ⊎ (¬ (p.token.kind ≡ 59) × short ≡ false) ⊎
+        (¬ (p.token.kind ≡ 59) × short ≡ true) = grind only (pre.1.1) in
+    elim cases [
+      | inl colon ↦
+          let q = skip p in
+          let mid = after a p q.0 pre (frame.skip cap p q.0 pre.1.0 q.1) in
+          let d = mid.2.1.0.0 (record q.0 { no_in = false }) mid.1 (grind only (colon)) in
+          let b = assign a 304 d.0 d.1 (frame.compose a q.0 d.0 mid.0 d.3) in
+          (b.0, d.1, node (value key (colon, q.1) (project d.2) b.1)
+              (λ g h. elim h [ | inl l ↦ sub g l | inr r ↦ rw r d.2 ]), b.2)
+      | inr (inl miss) ↦
+          let f : Prepared a false p = rw miss.1 at bundle in
+          (p, Err (issue p.token 1005), node (missing-colon f.0 (miss.0, (refl, refl))) f.1,
+              frame.compose a p p pre.0 (fail cap 1005 p pre.1.0 (grind only (miss))))
+      | inr (inr hit) ↦
+          let f : Prepared a true p = rw hit.1 at bundle in
+          let init : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind only (hit) in
+          elim init [
+            | inl eq ↦
+                let q = take cap 64 p pre.1.0 in
+                let mid = after a p q.0 pre q.2 in
+                let d = mid.2.1.0.0 (record q.0 { no_in = false }) mid.1 (grind only (eq)) in
+                let b = assign a 305 d.0 d.1 (frame.compose a q.0 d.0 mid.0 d.3) in
+                (b.0, d.1, node (shorthand f.0 hit.0
+                    (λ _. (q.0, q.1, project d.2)) (λ bad. absurd (bad eq)) b.1)
+                    (λ g h. elim h [ | inl l ↦ f.1 g l | inr r ↦ rw r.1 d.2 ]), b.2)
+            | inr bare ↦
+                let b = assign a 305 p (Ok tt) pre.0 in
+                (b.0, Ok tt, node (shorthand f.0 hit.0
+                    (λ bad. absurd (bare bad)) (λ _. (refl, refl)) b.1)
+                    (λ g h. elim h [ | inl l ↦ f.1 g l | inr r ↦ absurd (bare r.0) ]), b.2)
+          ]
+    ]
+
+call : (a : Parser) (k : ℕ) (async gen : Bool) (x : Parser) → Open a x →
+    routine.Answer (mark a) k async gen true false x
+call a k async gen x pre =
+    let d = narrow (cost cap 6 x) (cost cap 5 x) (grind only (pre.1.1)) pre.2 in
+    routine.total (mark a) k async gen true false x (pre.1.0, grind only (pre.1.1)) d.0 d.1
+
+abbrev Head : Parser → Bool → Parser → Type 0
+Head a async p = Run (modifiers false a p (Ok async))
+
+decide : (gen : Bool) (x : Parser) → Signature gen x ⊎ ¬ (Signature gen x)
+decide gen x = grind
+
+abbrev Named : Parser → Bool → Bool → Bool → Parser → Type 0
+Named a async gen short p =
+    (key : Key a async gen short p) × ((g : Goal) → Need (KeyCalls {a = a} key) g → Run g)
+
+ordinary : (a : Parser) (async gen : Bool) (q : Parser) (start : Ordinary a async gen q) →
+    Head a async start.1.1 → Open a q → Answer cap Rule a
+ordinary a async gen q start mods-run pre =
+    let short = flag (ContextName q q.token.kind) (grind only (pre.1.1)) in
+    let name = prop.name q (pre.1.0, grind only (pre.1.1))
+        (λ z ready lt. pre.2.1.0.0 z ready (grind only (lt))) in
+    bind q prop.Name name
+        (λ b e bad tail. (b, Err e, node (name-error start (project bad))
+            (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r bad ]), frame.compose a q b pre.0 tail))
+        (λ x name-run step.
+            let selected = after a q x pre step in
+            let y = take cap 58 x selected.1.0 in
+            let mid = after a x y.0 selected y.2 in
+            let z = take cap 54 y.0 mid.1.0 in
+            let tail = after a y.0 z.0 mid z.2 in
+            let key : Key a async gen short.0 z.0 = (q, x, y.0, start, short.1, project name-run, y.1, z.1) in
+            let sub : (g : Goal) → Need (KeyCalls {a = a} key) g → Run g =
+                λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r name-run ] in
+            let bundle : Named a async gen short.0 z.0 = (key, sub) in
+            elim (decide gen z.0) [
+              | inl invoke ↦
+                  let d = call a 175 async gen z.0 tail in
+                  let b = exit a d.0 d.1 (frame.compose a z.0 d.0 tail.0 d.3) in
+                  (b.0, d.1, node (method key invoke (project d.2) b.1)
+                      (λ g h. elim h [ | inl l ↦ sub g l | inr r ↦ rw r d.2 ]), b.2)
+              | inr data-key ↦
+                  let off : gen ≡ false = grind only (data-key) in
+                  let f : Named a async false short.0 z.0 = rw off at bundle in
+                  field a short.0 z.0 (async, f.0, rw off at data-key) f.1 tail
+            ])
+
+named : (a : Parser) → ¬ (a.token.kind ≡ 26) → Ready cap 6 a → Inputs (cost cap 6 a) →
+    mods.ListAnswer false a → Answer cap Rule a
+named a other _ _ (b, Err e, bad, tail) =
+    (b, Err e, node (modifier-error other (project bad)) (λ _ h. rw h bad), tail)
+named a other cur inputs (p, Ok async, mods-run, step) =
+    let pre = after a a p (frame.unchanged cap a cur.0, cur, inputs) step in
+    let d = keys.accessor 175 p pre.1.0 in
+    let key : Prefix a async d.0 d.1 = (other, p, project mods-run, d.2) in
+    let change : (d.0 ≡ 175) ⊎ ¬ (d.0 ≡ 175) = grind only (other) in
+    elim change [
+      | inl same ↦
+          let q = take cap 42 p pre.1.0 in
+          ordinary a async (eqb p.token.kind 42) q.0
+              (p, (other, p, project mods-run, rw (same, d.4 same) at d.2), q.1, refl) mods-run (after a p q.0 pre q.2)
+      | inr special ↦
+          let mid = after a p d.1 pre d.3 in
+          let name = prop.name d.1 (mid.1.0, grind only (mid.1.1))
+              (λ z ready lt. mid.2.1.0.0 z ready (grind only (lt))) in
+          bind d.1 prop.Name name
+              (λ b e bad tail. (b, Err e, node (accessor-error key special (project bad))
+                  (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr r ↦ rw r bad ]), frame.compose a d.1 b mid.0 tail))
+              (λ x name-run next.
+                  let selected = after a d.1 x mid next in
+                  let result = call a d.0 false false x selected in
+                  let b = exit a result.0 result.1 (frame.compose a x result.0 selected.0 result.3) in
+                  (b.0, result.1, node (accessor key special (project name-run) (project result.2) b.1)
+                      (λ _ h. elim h [ | inl l ↦ rw l mods-run | inr (inl n) ↦ rw n name-run
+                          | inr (inr r) ↦ rw r result.2 ]), b.2))
+    ]
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs (cost cap 6 a) → Answer cap Rule a
+total a cur inputs =
+    let cases : (a.token.kind ≡ 26) ⊎ ¬ (a.token.kind ≡ 26) = grind only (cur.1) in
+    elim cases [
+      | inl dots ↦
+          let q = skip a in
+          let step = frame.skip cap a q.0 cur.0 q.1 in
+          let ready : Ready cap 6 q.0 = frame.after a q.0 cur step (grind only (dots)) in
+          let d = inputs.1.0.0 q.0 ready (grind only ((step.3 refl).0)) in
+          let b = finish a 306 d.0 d.1 (frame.compose a q.0 d.0 step d.3) in
+          (b.0, d.1, node (spread dots q.1 (project d.2) b.1) (λ _ h. rw h d.2), b.2)
+      | inr other ↦
+          let d = mods.total false a (cur.0, grind only (cur.1))
+              (λ ctor heritage deco x ready lt. inputs.1.0.2 ctor heritage deco x ready (grind only (lt))) in
+          named a other cur inputs (mods.listed false a d)
+    ]

@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Module, Expect, issue, mark, close
+from Rattle.seedbed_typescript.specs.Modules use TypeOnly, StarExport, ExportBindings, Specifiers
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Then, stop, next, bind
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, module-name
+use Rattle.seedbed_typescript.specs.Modules as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.SpecifierProof as specs
+
+typed : (a : Parser) {p q : Parser} → TypeOnly a p → TypeOnly a q → p ≡ q
+typed a l u =
+    let cases : (a.token.kind ≡ 156) ⊎ ¬ (a.token.kind ≡ 156) = grind in
+    elim cases [
+      | inl h ↦ move.skip {a = a} (l.0 h) (u.0 h)
+      | inr n ↦ grind only (l.1 n, u.1 n)
+    ]
+
+abbrev Name : Mark → Clause
+Name m _ q b r =
+    (q.token.kind ≡ 1 × b ≡ q × r ≡ Err (record { code = 1003; offset = q.end })) ⊎
+    (¬ (q.token.kind ≡ 1) × (x : Parser) × Module q x r × b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close m 281 x ])
+
+name : (m : Mark) → Agrees (Name m)
+name _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+name _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+name _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+name _ q _ _ r s (inr l) (inr u) = grind only (module-name q l.1 u.1 r s l.2 u.2, l.3, u.3)
+
+abbrev Alias : Mark → Clause
+Alias m mode x b r =
+    (¬ (x.token.kind ≡ 130) × b ≡ x × r ≡ Ok tt) ⊎
+    ((q : Parser) × Expect 130 x q (Ok tt) × Name m mode q b r)
+
+alias : (m : Mark) → Agrees (Alias m)
+alias _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+alias _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+alias _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+alias m x b c r s (inr l) (inr u) = name m l.0 b c r s l.2 (rw (move.skip {a = x} l.1.1 u.1.1) u.2)
+
+abbrev From : Clause
+From _ x b r = b ≡ x × (x.token.kind ≡ 161 → r ≡ Ok tt) × (¬ (x.token.kind ≡ 161) → r ≡ Err (issue x.token 1005))
+
+from-test : Agrees From
+from-test _ _ _ _ _ l u = grind only (l, u)
+
+abbrev Choice : Clause
+Choice mode p b r =
+    (¬ (p.token.kind ≡ 42) × Specifiers false p b r) ⊎
+    ((x : Parser) × Expect 42 p x (Ok tt) × Then (Alias (mark p)) From mode x b r)
+
+choice : Agrees Choice
+choice p b c r s (inl l) (inl u) = specs.unique false p b c r s l.1 u.1
+choice _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+choice _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+choice p b c r s (inr l) (inr u) =
+    bind {f = Alias (mark p)} {g = From} (alias (mark p)) from-test l.0 b c r s l.2
+        (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+
+abbrev Plan : Clause
+Plan mode a b r = (p : Parser) × TypeOnly a p × Choice mode p b r
+
+star : (mode : Bool) {a b : Parser} {r : Step} → StarExport a b → From mode b b r → Plan mode a b r
+star _ {b = b} (inl l) f = (l.0, l.1, inr (b, l.2, next (inl (l.3, refl, refl)) f))
+star _ (inr l) f =
+    (l.0, l.3.0, inr (l.3.1, l.3.2, next (inr (l.1, l.3.3, inr (l.4, l.2, l.5, l.6))) f))
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → ExportBindings a b r → Plan mode a b r
+plan _ (forms.named-exports {p} h n d) = (p, h, inl (n, d))
+plan _ (forms.star-eof {p} {b} h k e) =
+    (p, h.0, inr (h.1, h.2, stop (inr (b, h.3, inl (k, refl, grind only (e))))))
+plan _ (forms.star-error {p} {q} {b} h n d) =
+    (p, h.0, inr (h.1, h.2, stop (inr (q, h.3, inr (n, b, d, refl)))))
+plan mode (forms.missing-from h n e) = star mode h (refl, (λ k. absurd (n k)), (λ _. grind only (e)))
+plan mode (forms.reexport h k) = star mode h (refl, (λ _. refl), (λ n. absurd (n k)))
+
+pub unique : Unique ExportBindings
+unique a b c r s l u =
+    let p = plan true l in
+    let q = plan false u in
+    choice p.0 b c r s p.2 (rw (typed a p.1 q.1) q.2)

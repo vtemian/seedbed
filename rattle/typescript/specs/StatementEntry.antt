@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod StatementEntry (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use length
+from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, Emit, issue, mark, last, Span, enter
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted, Declaration as PredictDecl
+from Rattle.seedbed_typescript.specs.JumpRules cap use jump, JumpKind, child, Jumps, VariableStatement
+
+abbrev pub control : ℕ → ℕ
+control k = cond (eqb k 101) 246 (cond (eqb k 92) 247 (cond (eqb k 117) 248 255))
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 272) ⊎ (k ≡ 273)
+
+abbrev pub Export : ℕ → Type 0
+Export k = (k ≡ 271) ⊎ (k ≡ 278) ⊎ (k ≡ 279)
+
+abbrev pub Declaration : ℕ → Type 0
+Declaration k = (k ≡ 244) ⊎ (263 ≤ k × k ≤ 268) ⊎ Import k ⊎ Export k
+
+abbrev pub Statement : ℕ → Type 0
+Statement k = (242 ≤ k × k ≤ 260) ⊎ Declaration k
+
+abbrev pub Invalid : ℕ → Type 0
+Invalid k =
+    (k ≡ 20) ⊎ (k ≡ 22) ⊎ (24 ≤ k × k ≤ 26) ⊎ (28 ≤ k × k ≤ 29) ⊎ (k ≡ 39) ⊎
+    (58 ≤ k × k ≤ 59) ⊎ (64 ≤ k × k ≤ 68) ⊎ (70 ≤ k × k ≤ 79) ⊎ (84 ≤ k × k ≤ 85) ⊎
+    (k ≡ 90) ⊎ (k ≡ 93) ⊎ (k ≡ 96) ⊎ (k ≡ 98)
+
+abbrev pub ImportFollower : ℕ → Type 0
+ImportFollower n =
+    (n ≡ 11) ⊎ (n ≡ 19) ⊎ (n ≡ 21) ⊎ (n ≡ 25) ⊎ (n ≡ 30) ⊎ (n ≡ 42) ⊎ (80 ≤ n)
+
+abbrev pub Restricted : ℕ → Type 0
+Restricted k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148)
+
+abbrev pub Misplaced : Parser → Bool → Type 0
+Misplaced p bad =
+    let k = p.token.kind in
+    let declaration = PredictDecl p (cond bad false true) in
+    (k ≡ 102 → (n : ℕ) × Nth p 1 n × ((bad ≡ false) ↔ ImportFollower n)) ×
+    (k ≡ 95 → declaration) ×
+    (Restricted k → (n : ℕ) × SameLine p n × (n < 80 → bad ≡ false) × (80 ≤ n → declaration)) ×
+    (¬ (k ≡ 102) → ¬ (k ≡ 95) → ¬ (Restricted k) → ((bad ≡ true) ↔ Invalid k))
+
+abbrev pub misplaced : ℕ → ℕ → ℕ
+misplaced k code = cond (eqb k 85) 1005 (cond (eqb k 98) 1005 code)
+
+abbrev pub BodyError : ℕ → ℕ
+BodyError k = misplaced k (cond (eqb k 39) 1005 1109)
+
+abbrev pub ListError : Bool → ℕ → ℕ
+ListError file k = misplaced k (cond file (cond (eqb k 90) 1005 1128) 1128)
+
+abbrev pub Start : Bool → Parser → Parser → Step → Type 0
+Start file a b r =
+    let k = a.token.kind in
+    (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) ×
+    (a.depth < cap → k ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
+    (a.depth < cap → Misplaced (enter a) false ⊎
+        (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a)) ×
+    (a.depth < cap → ¬ (r ≡ Ok tt) → a.depth < b.depth)
+
+abbrev pub Lead : ℕ → ℕ → Type 0
+Lead k root =
+    (k ≡ 19 → root ≡ 242) × (k ≡ 27 → root ≡ 243) ×
+    ((k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118) → root ≡ control k) ×
+    (k ≡ 99 → 249 ≤ root × root ≤ 251) ×
+    (k ≡ 109 → root ≡ 256) × (k ≡ 113 → root ≡ 259) ×
+    (JumpKind k → root ≡ jump k)
+
+abbrev pub Produces : Parser → Parser → Type 0
+Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
+
+abbrev pub NonEnum : Parser → Type 0
+NonEnum a = a.token.kind ≡ 87 → (k : ℕ) × Nth a 1 k × ¬ (k ≡ 94)
+
+abbrev pub Variables : Parser → Parser → Step → Type 0
+Variables a b r =
+    let p = enter a in
+    Head a → a.depth < cap →
+    (a.token.kind ≡ 87 × Nth p 1 94) ⊎
+    (NonEnum p ×
+        (Predicted false p false ⊎ (Predicted false p true × VariableStatement p (child b r) r)))
+
+abbrev pub Outcome : Bool → Parser → Parser → Step → Type 0
+Outcome file a b result =
+    Start file a b result × Frame a b × Jumps a b result × Variables a b result ×
+    (result ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth)

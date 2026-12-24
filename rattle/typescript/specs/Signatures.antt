@@ -1,0 +1,34 @@
+pub from Rattle.seedbed_typescript.specs.HeaderRules 256 use context, restore, Header
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use ProbeBinding, FunctionProbe, FailedBinding, CallableHead
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use CallableGenerics, CallableParameters, Callable, missing-new
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use callable-generics, callable-parameters, missing-arrow
+pub from Rattle.seedbed_typescript.specs.CallableRules 256 use callable-return, callable-type
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use GenericStart, GenericStop, GenericStep, GenericPrefix
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use start-generic, add-modifier, TypeParameterHead, invalid-generic
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use stalled-generic, generic-name, TypeParameter, GenericListPrefix
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use open-list, next-parameter, GenericList, no-angles, head-error
+pub from Rattle.seedbed_typescript.specs.GenericRules 256 use tail-error, stalled-list, closed-list, last-parameter, Generics
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use TypeAfter, ExpressionBound, ConstraintValue, too-deep
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use unary-error, single-value, power-error, power-value, Scratch
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use resume, ExpressionConstraint, expression-error
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use fallback-default-error, with-value, TypeBound, GenericTail
+pub from Rattle.seedbed_typescript.specs.ConstraintRules 256 use bound-error, default-type, fallback
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use Prefix, left, item, Unexpected, ParametersIn, left-error
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use unexpected, rejected, stalled, stop, final, Parameters, Index
+pub from Rattle.seedbed_typescript.specs.ParameterLists 256 use list-error, type-error, signature
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use Start, Stop, Forbidden, Named, ParameterRun, modifier-error
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use modified-this, this-error, this-parameter, forbidden
+pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use target-error, annotation-error, default-error, named, Parameter
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use BindingName, ElementStart, hole, ElementHead, arrayMode, closer
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use More, EndPattern, Spread, Key, Rename, Destination, Binding
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use simple, depth-error, opened, another, stopped, last-item
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use stalled-item, item-error, invalid-element, omitted, key-error
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use colon-error, nested-error, nested, shorthand, initializer-error
+pub from Rattle.seedbed_typescript.specs.BindingRules 256 use initialized, Target
+pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use Initializer, PropertyName, literal, computed-error, computed
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use At, Decorator, decorator-depth, operand-error, decorated
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierWithConst, InMode, ModifierStep, flags, Noted
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierPrefix, begin, applied, EndModifiers, Modifiers
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use exhausted, decorator-error, stalled-modifier, Summary, Modified
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use Receiver, Rest
+pub from Rattle.seedbed_typescript.specs.Goals use BindingPart, target, items, element, selected

@@ -1,0 +1,123 @@
+# Seedbed in Rattle
+
+The [TypeScript experiment](typescript/README.md) has its own build, comparisons and proof inventory.
+
+This experiment targets x86-64 Linux with AVX2. Use only trusted inputs.
+[Rattle](https://github.com/anthropics/rattle) is an unmaintained research preview.
+The [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md)
+lists the compiler, checker and machine assumptions.
+
+## Build
+
+From the repository root, with rustup, GCC and Bazelisk installed as `bazel`,
+[bootstrap Rattle](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source)
+once. This takes several hours and needs about 32 GiB of RAM.
+
+```sh
+git clone https://github.com/anthropics/rattle.git .tools/rattle
+git -C .tools/rattle checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
+(cd .tools/rattle/antt && rustup target add x86_64-unknown-linux-musl)
+(cd .tools/rattle/rattle && ./bootstrap.sh)
+```
+
+From `rattle/`, build the examples and run the unit and grammar tests.
+
+```sh
+bazel build :tokens :tree :bench
+bazel test :unit :rules
+bazel-bin/tokens ../tools/diff_tokens.py
+bazel-bin/tree ../tools/diff_ast.py
+python3.14 ../tools/bench.py --binary bazel-bin/bench
+```
+
+For the full comparison, run `make -C rattle check` from the repository root
+with Python 3.14 and the pinned Rust toolchain installed. This checks generated
+files and runs the Rattle tests. It checks the Rust reference against CPython,
+then compares both implementations' output and exit codes on the same fixtures,
+including rejection offsets. It also checks that the benchmarks accept the
+same paths and count the same bytes and tokens. Use `make -C rattle corpus` for
+the same Rust comparison over Python's standard library.
+
+For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/checkout/rattle`
+to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
+directory containing `bootstrap.sh`.
+
+## Performance
+
+Run `make -C rattle bench` to compare Rattle at O3 with Cargo's ordinary
+release profile. All three Rattle programs use O3 with fallback disabled.
+The benchmark runs the two implementations in alternating order and checks
+that they accepted the same files and counted the same bytes and tokens.
+Each measurement is the median of six rounds, using the best of seven
+repetitions per stage in each round.
+
+On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
+accepted all 655 files in the Python 3.14.7 standard library installed
+there (11,774,511 bytes and 1,615,991 tokens). These two runs used the
+Rust code at `b188f39e` with rustc 1.96.0. Neither build used a training
+profile. Times include tokenization, parsing and the check pass.
+
+| Run | Rust release | Rattle O3 |
+| --- | ---: | ---: |
+| 1 | 107.15 ms | 110.26 ms |
+| 2 | 112.61 ms | 110.79 ms |
+
+The order reversed between runs. This workload shows no clear overall
+speed advantage for either compiler. Rattle tokenized faster in both runs.
+
+## Verification
+
+The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.
+All 199 grammar rules share a memo table and a depth budget. The tree dumper
+uses `parse_checked` to run the six post-parse checks. The node arena, token
+offsets and error values have the same public interface as in the Rust reference.
+
+The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
+the ASCII helpers. The contracts in `src/lexer/ascii.rt` specify the character
+classes, zero past the end of a slice, and the exact predicate for a 32-byte
+block. In `specs/Lib.antt`, `ascii_block_iff` proves that this predicate holds
+exactly when at least 32 bytes remain at the given position and each
+of the next 32 bytes lies in `1..=127`. The tests vary every byte in every
+position and check short tails.
+
+The cursor contracts cover the line rules from `lean/Proofs/Cursor.lean`
+and `lean/Proofs/Lexical/LineBlanks.lean`. In `specs/Lines.antt`, a newline
+is CRLF, a single CR or a single LF. A backslash joins lines only if a byte
+follows the newline. For any starting offset, `scan_blanks` returns the same
+stop or error as `between_tokens` for every recursion budget at least as
+large as the remaining input. On success each skipped byte is horizontal
+whitespace or part of a complete join in the skipped span. `scan_comment`
+stops at the first CR or LF, or exhausts the input. The loop invariants and
+decreasing measures are in `proofs/Invariants.antt`.
+
+The non-ASCII decoder keeps Seedbed's byte arithmetic. Its contract uses
+Unicode scalar values and the bytes of their canonical UTF-8 encoding.
+`decode_iff` in `specs/Utf8.antt` proves that a returned pair is exactly
+the first non-ASCII scalar at that offset and its encoded width, in both
+directions. Missing bytes cannot complete a sequence. ASCII input is
+handled separately by callers and gives `None` in this decoder.
+
+`check_text` accepts exactly NUL-free UTF-8. On failure it returns the first
+bad offset, with a valid prefix up to that byte. `NullByte` identifies an
+actual zero and `UnexpectedByte` identifies a suffix with no valid first
+character. The proof in `proofs/SourceText.antt` covers both the 32-byte
+ASCII path and the 1,024-byte windows, including multibyte characters that
+cross a window boundary. Encoding declarations are a separate check.
+
+The other contracts cover the initial token capacity, widening a 32-bit
+node index, and the parser's recursion budget and memo table. Each call to
+`descend` consumes one unit or returns `TooDeep` at the current token's
+start, with offset zero past the end. The memo contracts bound the slot
+index and separate a match's end from the two reserved values. Rattle also
+checks that reading the memo table terminates without a bounds failure.
+
+Run `python3.14 tools/gen_rattle.py --check` from the repository root to
+check the generated files without writing them. Omit `--check` to refresh
+them. The generators read Python 3.14's identifier classes, `Python.asdl`
+and `python.gram`. Rule dispatch uses the signatures in `rattle/src/parser/`.
+The repository's `make generate` also refreshes these four files.
+
+The existing Lean theorems apply to the Rust reference. A successful Rattle
+build checks the contracts written here. It does not transfer the reference's
+whole-file correctness proofs. Keep running `make check` at the repository root
+for the reference.

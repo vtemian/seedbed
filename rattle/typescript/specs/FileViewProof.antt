@@ -1,0 +1,153 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, length, None, Ok, Err, [], ◌∷◌, ◌++◌, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Tree use File as Valid, Preserves
+from Rattle.seedbed_typescript.specs.File use Initial, End, Complete, Output, Verdict
+from Rattle.seedbed_typescript.specs.FileRules use Parse
+from Rattle.seedbed_typescript.specs.FileReplay use parse as raise-file
+from Rattle.seedbed_typescript.specs.RunGrowth true use file as growth, prefix as advances
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+from Rattle.seedbed_typescript.specs.FileProof use exact
+from Rattle.seedbed_typescript.specs.VerdictProof use Correct
+from Rattle.seedbed_typescript.specs.Forest use Forest, Layout, layout, View, Means, nil, add, empty, snoc, unique
+from Rattle.seedbed_typescript.specs.StatementView use Sequence, prefix, bound, width, replay, forget
+from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well
+from Rattle.seedbed_typescript.specs.ViewCheck use valid
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens, eof
+from Rattle.seedbed_typescript.specs.TokenizedFile use Start, initial
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_elem?, get_or-append, get_elem?-eq-get_or
+from std.Option use some
+
+abbrev last : Parser → Node
+last p = record { kind = 1; first = length p.nodes; start = p.token.start; end = p.token.end }
+
+abbrev root : Parser → Parser → Node
+root a p = record { kind = 308; first = 0; start = a.token.start; end = p.token.end }
+
+abbrev Closed : Parser → Parser → List Node → Type 0
+Closed a p xs = xs ≡ (p.nodes ++ [ last p ]) ++ [ root a p ]
+
+preserve : {a p : Parser} {xs : List Node} → Closed a p xs → Preserves p.nodes xs
+preserve {a} {p} eq =
+    (grind only (eq, with_elements), λ i d lt.
+        grind only (eq, get_or-append p.nodes [ last p ] d i lt,
+            get_or-append (p.nodes ++ [ last p ]) [ root a p ] d i (grind only (lt, with_elements))))
+
+abbrev AtEnd : Parser → ℕ → Type 0
+AtEnd p size = p.token.kind ≡ 1 × p.token.start ≡ size × p.token.end ≡ size × p.token.code ≡ 0
+
+penultimate : (xs : List Node) (x y : Node) →
+    get_elem? ((xs ++ [ x ]) ++ [ y ]) (length xs) ≡ some x
+penultimate xs x y =
+    let ys = xs ++ [ x ] in
+    let pos : length xs < length ys = grind with_elements in
+    let room : length xs < length (ys ++ [ y ]) = grind with_elements in
+    let found : get_elem? ys (length xs) ≡ some x = grind with_elements in
+    grind only (found, get_or-append ys [ y ] x (length xs) pos,
+        get_elem?-eq-get_or ys x pos, get_elem?-eq-get_or (ys ++ [ y ]) x room)
+
+abbrev pub RawView : Parser → Parser → View → View
+RawView a p v = add nil 308 a.token.start p.token.end (add v 1 p.token.start p.token.end nil)
+
+assemble : {a p : Parser} {xs : List Node} {v : View} →
+    Closed a p xs → Means xs 0 (length p.nodes) v → Means xs 0 (length xs) (RawView a p v)
+assemble {a} {p} {xs} {v} eq before =
+    let i = length p.nodes in
+    let j = suc i in
+    let room : j < length xs = grind only (eq, with_elements) in
+    let end : get_elem? xs i ≡ some (last p) = rw eq (penultimate p.nodes (last p) (root a p)) in
+    let source : get_elem? xs j ≡ some (root a p) = rw eq (grind with_elements) in
+    let tail : Means xs 0 j (add v 1 p.token.start p.token.end nil) =
+        snoc {n = last p} end (grind only (room)) (grind) (grind) before empty in
+    let all = snoc {lo = 0} {n = root a p} {siblings = nil} source room (grind) (grind) empty tail in
+    grind only (all, eq, with_elements)
+
+abbrev pub Ends : List ℕ → Bool → Parser → Parser → Type 0
+Ends s tsx a p = (ts : List Token) → Tokens s ts →
+    Start s ts tsx a × 0 < length ts × get_elem? ts (length ts - 1) ≡ some (eof (length s)) ×
+        p.token.kind ≡ (eof (length s)).kind × p.token.start ≡ (eof (length s)).start ×
+        p.token.end ≡ (eof (length s)).end × p.token.code ≡ (eof (length s)).code
+
+abbrev pub Raw : List ℕ → Bool → List Node → Type 0
+Raw s tsx xs =
+    (a p b : Parser) × (v : View) × Initial s tsx a × End a p b × b.error ≡ None × xs ≡ b.nodes ×
+    AtEnd p (length s) × Ends s tsx a p × a.token.start + width v ≤ length s ×
+    ((cap : ℕ) → 256 ≤ cap → Sequence cap xs a p v) ×
+    Layout xs (length xs) × Means xs 0 (length xs) (FileView a.token.start (length s) v) ×
+    ((other : View) → Means xs 0 (length xs) other → other ≡ FileView a.token.start (length s) v)
+
+pub raw : {s : List ℕ} {tsx : Bool} {xs : List Node} → Parse 256 s tsx (Ok xs) → Raw s tsx xs
+raw (_, _, Err _, _, _, report) = absurd (grind only (report))
+raw {s} {tsx} {xs} (a, b, Ok _, origin, (p, pre, end), report) =
+    let nodes : xs ≡ b.nodes = grind only (report) in
+    let clean : b.error ≡ None = grind only (report) in
+    let closed : Closed a p xs = grind only (origin.6, end.2, nodes, with_elements) in
+    let built = growth {cap = 256} {a = a} {b = b} (p, pre, end) in
+    let forest : Forest xs 0 (length xs) = grind only (built.0.1, nodes, origin.6, with_elements) in
+    let rows = layout forest in
+    let before = prefix rows pre (preserve {a = a} {p = p} closed) in
+    let body = assemble {a = a} {p = p} {v = before.0} closed (grind only (before.2, origin.6, with_elements)) in
+    let start = cursor.initial {cap = 256} {s = s} {tsx = tsx} {p = a} origin in
+    let at-stop = (advances pre).1 start in
+    let size = cursor.ending {p = p} at-stop.0 end.0 in
+    let at-end : AtEnd p (length s) =
+        (end.0, grind only (size.0, at-stop.1, origin.0), grind only (size.1, at-stop.1, origin.0),
+            grind only (end.2, clean)) in
+    let full : Means xs 0 (length xs) (FileView a.token.start (length s) before.0) =
+        grind only (body, at-end.1, at-end.2) in
+    (a, p, b, before.0, origin, end, clean, nodes, at-end,
+        λ _ d. (initial d origin, grind only (d.2, with_elements), grind only (d.2, with_elements),
+            at-end.0, at-end.1, at-end.2, at-end.3),
+        grind only (bound before.1, at-end.1), λ _ h. replay h before.1, rows, full,
+        λ _ other. unique other full)
+
+pub derive-raw : {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Raw s tsx xs → (cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs)
+derive-raw (a, p, b, v, origin, end, clean, nodes, _, _, _, steps, _, _, _) cap h =
+    raise-file {lo = 256} h tt
+        (a, b, Ok tt, origin, (p, forget (steps 256 (grind)), end), grind only (clean, nodes))
+
+abbrev pub RawAgreement : List ℕ → Bool → Output → Type 0
+RawAgreement s tsx out = (xs : List Node) → (out ≡ Ok xs ↔ Raw s tsx xs)
+
+pub agrees-raw : {s : List ℕ} {tsx : Bool} {out : Output} →
+    Parse 256 s tsx out → RawAgreement s tsx out
+agrees-raw d xs =
+    (λ eq. raw ((exact d (Ok xs)).0 eq), λ tree. (exact d (Ok xs)).1 (derive-raw tree 256 (grind)))
+
+abbrev pub Accepted : List ℕ → Bool → List Node → Type 0
+Accepted s tsx xs =
+    (a p b : Parser) × (v : View) × Initial s tsx a × End a p b × b.error ≡ None × xs ≡ b.nodes ×
+    AtEnd p (length s) × Ends s tsx a p × a.token.start + width v ≤ length s ×
+    ((cap : ℕ) → 256 ≤ cap → Sequence cap xs a p v) ×
+    Means xs 0 (length xs) (FileView a.token.start (length s) v) ×
+    Well (length s) (FileView a.token.start (length s) v) ×
+    ((other : View) → Means xs 0 (length xs) other → other ≡ FileView a.token.start (length s) v)
+
+checked : {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Raw s tsx xs → Valid xs (length s) → Accepted s tsx xs
+checked (a, p, b, v, origin, end, clean, nodes, at-end, ends, limit, steps, _, tree, unique-view) file =
+    (a, p, b, v, origin, end, clean, nodes, at-end, ends, limit, steps, tree, well file tree, unique-view)
+
+pub accepted : {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Complete s tsx xs → Valid xs (length s) → Accepted s tsx xs
+accepted {s} {tsx} {xs} (a, b, origin, d, clean, nodes, _, _, _) =
+    checked (raw {s = s} {tsx = tsx} {xs = xs} (a, b, Ok tt, origin, d, grind only (clean, nodes)))
+
+pub derived : {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Accepted s tsx xs → (cap : ℕ) → 256 ≤ cap → Parse cap s tsx (Ok xs) × Valid xs (length s)
+derived (a, p, b, v, origin, end, clean, nodes, _, _, _, steps, tree, ok, _) cap h =
+    (raise-file {lo = 256} h tt
+        (a, b, Ok tt, origin, (p, forget (steps 256 (grind)), end), grind only (clean, nodes)),
+        valid (a.token.start, v, tree, ok))
+
+abbrev pub Agreement : List ℕ → Bool → Output → Type 0
+Agreement s tsx out = (xs : List Node) → (out ≡ Ok xs ↔ Accepted s tsx xs)
+
+pub agrees : {s : List ℕ} {tsx : Bool} {out : Output} →
+    Verdict s tsx out → Correct s tsx out → Agreement s tsx out
+agrees {s} {tsx} result correct xs =
+    (λ eq. let d : Verdict s tsx (Ok xs) = rw eq at result in accepted d.0 d.1,
+     λ d. (correct.0 xs).1 (derived d 256 (grind)))

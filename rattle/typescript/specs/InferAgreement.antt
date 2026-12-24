@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod InferAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Body
+from Rattle.seedbed_typescript.specs.OperandRules cap use InferBound, unbounded, failed-bound, constraint, ambiguous,
+    ConstraintCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, constraint-body
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+
+abbrev pub Bound : Bool → Parser → Parser → Step → Type 0
+Bound mode a b r = (d : InferBound mode a b r) × ((g : Goal) → Need (ConstraintCalls d) g → Run g)
+
+abbrev pub Decision : Bool → Parser → Parser → Parser → Step → Type 0
+Decision mode a x b (Ok _) =
+    (ts.InferCommit mode x.token.kind → b ≡ x) × (¬ (ts.InferCommit mode x.token.kind) → b ≡ a)
+Decision _ _ x b (Err _) = b ≡ x
+
+abbrev pub Meaning : Bool → Parser → Parser → Step → Type 0
+Meaning mode a b r =
+    (¬ (ts.InferStart a.token.kind) × r ≡ Ok tt × b ≡ a) ⊎
+    (ts.InferStart a.token.kind × (p x : Parser) × Skip a p × Body false p x r ×
+        ty.Production false p x r × Decision mode a x b r)
+
+forward : {mode : Bool} {a b : Parser} {r : Step} → (d : InferBound mode a b r) →
+    ((g : Goal) → Need (ConstraintCalls d) g → Run g) → Meaning mode a b r
+forward (unbounded miss same) _ = inl (miss, refl, same)
+forward (failed-bound {p} {b} {e} hit skip child) next =
+    inr (hit, p, b, skip, child, ty.constraint.0 (next (constraint-body p b (Err e)) refl), refl)
+forward (constraint {p} {b} hit skip child guard) next =
+    inr (hit, p, b, skip, child, ty.constraint.0 (next (constraint-body p b (Ok tt)) refl),
+        (λ _. refl, λ bad. absurd (grind only (guard, bad))))
+forward (ambiguous {p} {x} hit skip child mode question same) next =
+    inr (hit, p, x, skip, child, ty.constraint.0 (next (constraint-body p x (Ok tt)) refl),
+        (λ bad. absurd (grind only (mode, question, bad)), λ _. same))
+
+pub result : {mode : Bool} {a b : Parser} {r : Step} → Bound mode a b r → Meaning mode a b r
+result d = forward d.0 d.1
+
+trial : (mode : Bool) (a p x b : Parser) (r : Step) → ts.InferStart a.token.kind → Skip a p →
+    Body false p x r → Run (constraint-body p x r) → Decision mode a x b r → Bound mode a b r
+trial mode a p x b (Err e) hit skip child run same =
+    rw same (failed-bound hit skip child, λ _ eq. rw eq run)
+trial mode a p x b (Ok _) hit skip child run d =
+    let cases : ts.InferCommit mode x.token.kind ⊎ ¬ (ts.InferCommit mode x.token.kind) = grind in
+    elim cases [
+      | inl keep ↦ rw (d.0 keep) (constraint hit skip child (grind only (keep)), λ _ eq. rw eq run)
+      | inr rollback ↦ (ambiguous hit skip child (grind only (rollback)) (grind only (rollback)) (d.1 rollback), λ _ eq. rw eq run)
+    ]
+
+recover : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Bound mode a b r
+recover (inl d) = rw d.1 (unbounded d.0 d.2, λ _ h. absurd h)
+recover {mode} {a} {b} {r} (inr d) = trial mode a d.1 d.2 b r d.0 d.3 d.4 (ty.constraint.1 d.5) d.6
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → Bound mode a b r ↔ Meaning mode a b r
+agreement = (result, recover)

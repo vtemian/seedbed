@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeDeclarationProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Emit, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextIdentifier
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasType
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeName, TypeDeclaration
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, typed, type-parameters, AliasTypeCalls, TypeDeclarationCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.TypeDeclarations cap as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.TypeBodyProof cap as bodies
+use Rattle.seedbed_typescript.specs.HeritageProof cap as heritage
+use Rattle.seedbed_typescript.specs.AliasProof cap as aliases
+
+abbrev Begin : Parser → Clause
+Begin a _ p b r =
+    (p.token.kind ≡ 1 × b ≡ p × r ≡ Err (record { code = 1003; offset = p.end })) ⊎
+    (¬ (p.token.kind ≡ 1) × a.token.kind ≡ 156 × p.line ≡ true × b ≡ p × r ≡ Err (issue p.token 1142)) ⊎
+    (¬ (p.token.kind ≡ 1) × (a.token.kind ≡ 156 → p.line ≡ false) × ContextIdentifier p b r)
+
+begin : (a : Parser) → Agrees (Begin a)
+begin _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+begin _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (u.0 l.0)
+begin _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd (u.0 l.0)
+begin _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (l.0 u.0)
+begin _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd (l.0 u.0)
+begin _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l.3, l.4, u.3, u.4)
+begin _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (grind only (l.2, u.1 l.1))
+begin _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (grind only (l.1 u.1, u.2))
+begin _ p b c r s (inr (inr l)) (inr (inr u)) = terminal.context p b c r s l.2 u.2
+
+abbrev Name : Clause
+Name mode a b r = (p : Parser) × Skip a p × Begin a mode p b r
+
+name : Agrees Name
+name a b c r s l u = begin a l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+named : (mode : Bool) {a b : Parser} {r : Step} → TypeName a b r → Name mode a b r
+named _ h = (h.0, h.1, inr (inr (h.2, h.3, h.4)))
+
+abbrev Value : Clause
+Value mode a b r =
+    (a.token.kind ≡ 141 → (n : ℕ) × Nth a 1 n ×
+        (¬ (n ≡ 25) → Emit 141 a b × r ≡ Ok tt) × (n ≡ 25 → Evidence mode (typed true a b r))) ×
+    (¬ (a.token.kind ≡ 141) → Evidence mode (typed true a b r))
+
+value : Agrees Value
+value a _ c _ s l u =
+    let cases : (a.token.kind ≡ 141) ⊎ ¬ (a.token.kind ≡ 141) = grind in
+    elim cases [
+      | inr n ↦ l.1 n c s (u.1 n)
+      | inl h ↦
+          let p = l.0 h in
+          let q = u.0 h in
+          let eq = move.nth {p = a} p.1 q.1 in
+          let dot : (p.0 ≡ 25) ⊎ ¬ (p.0 ≡ 25) = grind in
+          elim dot [
+            | inl k ↦ p.3 k c s (q.3 (rw (← eq) k))
+            | inr n ↦
+                let x = p.2 n in
+                let y = q.2 (rw (← eq) n) in
+                (move.emit {a = a} {k = 141} x.0 y.0, grind only (x.1, y.1))
+          ]
+    ]
+
+alias : (mode : Bool) {a b : Parser} {r : Step} → (d : AliasType a b r) →
+    ((g : Goal) → Need (AliasTypeCalls a b r d) g → Evidence mode g) → Value mode a b r
+alias _ d sub = ((λ h. ((d.0 h).0, (d.0 h).1, (d.0 h).2, λ k. sub _ (inr (h, (k, refl))))), λ n. sub _ (inl (n, refl)))
+
+abbrev Alias : Mark → Clause
+Alias m = Then (Token 64) (Then Value (aliases.Semi m 266))
+
+abbrev Body : Mark → Clause
+Body m mode a b r = (x : Parser) × bodies.Plan mode a x r × b ≡ elim r [ | Ok _ ↦ close m 265 x | Err _ ↦ x ]
+
+body : (m : Mark) → Agrees (Body m)
+body _ a _ _ r s l u = grind only (bodies.agree a l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Rest : Mark → Parser → Clause
+Rest m a mode p b r =
+    (a.token.kind ≡ 156 × Alias m mode p b r) ⊎
+    (a.token.kind ≡ 120 × Then heritage.Plan (Body m) mode p b r)
+
+rest : (m : Mark) (a : Parser) → Agrees (Rest m a)
+rest m _ p b c r s (inl l) (inl u) =
+    bind {f = Token 64} {g = Then Value (aliases.Semi m 266)} (token 64)
+        (bind {f = Value} {g = aliases.Semi m 266} value (aliases.semi m 266)) p b c r s l.1 u.1
+rest _ _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+rest _ _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+rest m _ p b c r s (inr l) (inr u) =
+    bind {f = heritage.Plan} {g = Body m} heritage.agree (body m) p b c r s l.1 u.1
+
+abbrev pub Plan : Mark → Clause
+Plan m mode a = Then Name (Then (Call (type-parameters true)) (Rest m a)) mode a
+
+pub agree : (m : Mark) → Agrees (Plan m)
+agree m a = bind {f = Name} {g = Then (Call (type-parameters true)) (Rest m a)} name
+    (bind {f = Call (type-parameters true)} {g = Rest m a} (λ _ _ j _ z h d. h j z d) (rest m a)) a
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : TypeDeclaration m a b r) →
+    ((g : Goal) → Need (TypeDeclarationCalls d) g → Evidence mode g) → Plan m mode a b r
+plan _ (forms.missing-type-name {b} h k code off) _ = stop (b, h, inl (k, refl, grind only (code, off)))
+plan _ (forms.alias-line {b} k h n line e) _ = stop (b, h, inr (inl (n, k, line, refl, grind only (e))))
+plan mode {a = a} (forms.bad-type-name h) _ = stop (named mode {a = a} h)
+plan mode {a = a} (forms.bad-type-parameters h _) sub = next (named mode {a = a} h) (stop (sub _ refl))
+plan mode {a = a} (forms.alias-equals k h e) sub = next (named mode {a = a} h.1) (next (sub _ refl) (inl (k, stop e)))
+plan mode {a = a} (forms.alias-value k h e d) sub = next (named mode {a = a} h.1)
+    (next (sub _ (inl refl)) (inl (k, next e (stop (alias mode d (λ g x. sub g (inr x)))))))
+plan mode {a = a} (forms.alias-declaration {y = y} k h e d s eq) sub = next (named mode {a = a} h.1)
+    (next (sub _ (inl refl)) (inl (k, next e (next (alias mode d (λ g x. sub g (inr x))) (y, s, eq)))))
+plan mode {a = a} (forms.interface-bases k h d) sub = next (named mode {a = a} h.1)
+    (next (sub _ (inl refl)) (inr (k, stop (heritage.plan mode d (λ g x. sub g (inr x))))))
+plan mode {a = a} (forms.interface-declaration {x = x} k h d b eq) sub = next (named mode {a = a} h.1)
+    (next (sub _ (inl refl)) (inr (k, next (heritage.plan mode d (λ g t. sub g (inr (inl t))))
+        (x, bodies.plan mode b (λ g t. sub g (inr (inr t))), eq))))

@@ -1,0 +1,161 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod LoopDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Expect, Step, issue
+from Rattle.seedbed_typescript.specs.LoopRules cap use
+    Classic, Test, Increment, Tested, TestedCalls, Header, classic, of-loop, in-loop,
+    missing-of, of-error, in-error, first-semi, second-semi, test-error, increment-error
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, seq, Need
+from Rattle.seedbed_typescript.specs.DispatchAt cap use iteration
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.LoopBoundary cap use Start, Inputs, start, finish, fail
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use within, Answer, Operand
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Assignment
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+abbrev Middle : Parser → Bool → Parser → Parser → Type 0
+Middle a awaited p q = (tested : Tested awaited p q) ×
+    ((g : Goal) → Need (TestedCalls {awaited = awaited} {p = p} {q = q} tested) g → Run g) ×
+    Done cap a q (Ok tt) × Ready cap 6 q
+
+increment : (a p q x : Parser) (awaited : Bool) → Inputs a → Start a awaited p → Middle a awaited p q →
+    Expect 27 q x (Ok tt) → Done cap a x (Ok tt) → Ready cap 6 x → ¬ (x.token.kind ≡ 22) →
+    Answer x → Body iteration a
+increment a p q x awaited _ pre mid semi left _ present (b, Err e, bad, d, _) =
+    let inc : Increment x b (Err e) = (λ h. absurd (present h), λ _. project bad) in
+    fail a b e (frame.compose a x b left d)
+        (increment-error {awaited = awaited} {p = p} {q = q} pre.0 mid.0 semi inc)
+        (λ g h. elim h [
+          | inl dep ↦ pre.1 g dep
+          | inr (inl dep) ↦ mid.1 g dep
+          | inr (inr eq) ↦ rw eq bad
+        ])
+increment a p q x awaited evaluate pre mid semi left cur present (b, Ok _, child, d, _) =
+    let inc : Increment x b (Ok tt) = (λ h. absurd (present h), λ _. project child) in
+    finish a b 249 (grind only (present)) (frame.after x b cur d (grind only (present)))
+        (frame.compose a x b left d) evaluate.0.1
+        (classic {awaited = awaited} {p = p} {q = q} pre.0 mid.0 semi inc refl)
+        (λ g h. elim h [
+          | inl dep ↦ pre.1 g dep
+          | inr (inl dep) ↦ mid.1 g dep
+          | inr (inr dep) ↦ rw dep.1 child
+        ])
+
+second : (a p q : Parser) (awaited : Bool) → Inputs a → Start a awaited p → Middle a awaited p q →
+    token.Answer cap (Expect 27) q → Body iteration a
+second a p q awaited _ pre mid (b, Err e, bad, d) =
+    fail a b e (frame.compose a q b mid.2 d) (second-semi {awaited = awaited} {p = p} {q = q} pre.0 mid.0 bad)
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr dep ↦ mid.1 g dep ])
+second a p q awaited evaluate pre mid (x, Ok _, semi, d) =
+    let left = frame.compose a q x mid.2 d in
+    let cur : Ready cap 6 x = frame.after q x mid.3 d (grind only (semi.0)) in
+    let cases : (x.token.kind ≡ 22) ⊎ ¬ (x.token.kind ≡ 22) = grind only (semi.0) in
+    elim cases [
+      | inl absent ↦
+          let inc : Increment x x (Ok tt) = (λ _. (refl, refl), λ h. absurd (h absent)) in
+          finish a x 249 (grind only (absent)) cur left evaluate.0.1
+              (classic {awaited = awaited} {p = p} {q = q} pre.0 mid.0 semi inc refl)
+              (λ g h. elim h [
+                | inl dep ↦ pre.1 g dep
+                | inr (inl dep) ↦ mid.1 g dep
+                | inr (inr dep) ↦ absurd (dep.0 absent)
+              ])
+      | inr present ↦
+          increment a p q x awaited evaluate pre mid semi left cur present
+              (within (cost cap 5 a) x cur (grind only ((left.3 refl).0)) evaluate.0.0)
+    ]
+
+test : (a p x : Parser) (awaited : Bool) → Inputs a → Start a awaited p → Classic awaited p →
+    Expect 27 p x (Ok tt) → Done cap a x (Ok tt) → Ready cap 6 x →
+    ¬ ((x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 22)) → Answer x → Body iteration a
+test a p x awaited _ pre kind semi left _ present (b, Err e, bad, d, _) =
+    let t : Test x b (Err e) = (λ h. absurd (present h), λ _. project bad) in
+    fail a b e (frame.compose a x b left d) (test-error {awaited = awaited} {p = p} pre.0 kind semi t)
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr eq ↦ rw eq bad ])
+test a p x awaited evaluate pre kind semi left cur present (q, Ok _, child, d, _) =
+    let t : Test x q (Ok tt) = (λ h. absurd (present h), λ _. project child) in
+    let ready : Ready cap 6 q = frame.after x q cur d (grind only (present)) in
+    let mid : Middle a awaited p q =
+        ((x, kind, semi, t), λ _ h. rw h.1.1 child, frame.compose a x q left d, ready) in
+    second a p q awaited evaluate pre mid (token.expect cap 27 q ready.0)
+
+first : (a p : Parser) (awaited : Bool) → Inputs a → Start a awaited p → Classic awaited p →
+    token.Answer cap (Expect 27) p → Body iteration a
+first a p awaited _ pre kind (b, Err e, bad, d) =
+    fail a b e (frame.compose a p b pre.2 d) (first-semi {awaited = awaited} {p = p} pre.0 kind bad) pre.1
+first a p awaited evaluate pre kind (x, Ok _, semi, d) =
+    let left = frame.compose a p x pre.2 d in
+    let cur : Ready cap 6 x = frame.after p x pre.3 d (grind only (semi.0)) in
+    let absent = (x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 22) in
+    let cases : absent ⊎ ¬ absent = grind only (semi.0) in
+    elim cases [
+      | inl missing ↦
+          let t : Test x x (Ok tt) = (λ _. (refl, refl), λ h. absurd (h missing)) in
+          let mid : Middle a awaited p x = ((x, kind, semi, t),
+              λ _ h. absurd (grind only (missing, h.0, h.1.0)), left, cur) in
+          second a p x awaited evaluate pre mid (token.expect cap 27 x cur.0)
+      | inr present ↦
+          test a p x awaited evaluate pre kind semi left cur present
+              (within (cost cap 5 a) x cur (grind only ((left.3 refl).0)) evaluate.0.0)
+    ]
+
+iterate : (a p x : Parser) (awaited : Bool) → Inputs a → Start a awaited p →
+    Expect 165 p x (Ok tt) → Done cap a x (Ok tt) → Ready cap 6 x → Operand x → Body iteration a
+iterate a p x awaited _ pre kw left _ (b, Err e, bad, d, _) =
+    let miss : Assignment x b (Err e) = (d.0, λ ok. absurd (grind only (ok))) in
+    fail a b e (frame.compose a x b left d) (of-error {awaited = awaited} {p = p} pre.0 kw miss)
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr eq ↦ rw eq bad ])
+iterate a p x awaited evaluate pre kw left cur (b, Ok _, child, d, root) =
+    let hit : Assignment x b (Ok tt) = (d.0, λ ok. (root ok, (d.3 ok).0)) in
+    finish a b 251 (grind only (kw.0)) (frame.after x b cur d (grind only (kw.0)))
+        (frame.compose a x b left d) evaluate.0.1 (of-loop {awaited = awaited} {p = p} pre.0 kw hit refl)
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr eq ↦ rw eq child ])
+
+enumerate : (a p x : Parser) (awaited : Bool) → Inputs a → Start a awaited p → awaited ≡ false →
+    Expect 103 p x (Ok tt) → Done cap a x (Ok tt) → Ready cap 6 x → Answer x → Body iteration a
+enumerate a p x awaited _ pre sync kw left _ (b, Err e, bad, d, _) =
+    fail a b e (frame.compose a x b left d) (in-error {awaited = awaited} {p = p} pre.0 sync kw (project bad))
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr eq ↦ rw eq bad ])
+enumerate a p x awaited evaluate pre sync kw left cur (b, Ok _, child, d, _) =
+    finish a b 250 (grind only (kw.0)) (frame.after x b cur d (grind only (kw.0)))
+        (frame.compose a x b left d) evaluate.0.1 (in-loop {awaited = awaited} {p = p} pre.0 sync kw (project child) refl)
+        (λ g h. elim h [ | inl dep ↦ pre.1 g dep | inr eq ↦ rw eq child ])
+
+dispatch : (a p : Parser) (awaited : Bool) → Inputs a → Start a awaited p → Body iteration a
+dispatch a p awaited evaluate pre =
+    let k = p.token.kind in
+    let cases : (k ≡ 165) ⊎ (awaited ≡ true × ¬ (k ≡ 165)) ⊎
+        (awaited ≡ false × k ≡ 103) ⊎ Classic awaited p = grind only (pre.3.1) in
+    elim cases [
+      | inl kw ↦
+          let x = skip p in
+          let step = frame.skip cap p x.0 pre.3.0 x.1 in
+          let left = frame.compose a p x.0 pre.2 step in
+          let cur : Ready cap 6 x.0 = frame.after p x.0 pre.3 step (grind only (kw)) in
+          iterate a p x.0 awaited evaluate pre (kw, x.1) left cur
+              (evaluate.0.0 x.0 cur (grind only ((left.3 refl).0)))
+      | inr (inl miss) ↦
+          let d = token.fail cap 1005 p pre.3.0 (grind only (miss)) in
+          fail a p (issue p.token 1005) (frame.compose a p p pre.2 d)
+              (missing-of {awaited = awaited} {p = p} pre.0 miss.0 refl miss.1 refl) pre.1
+      | inr (inr (inl kw)) ↦
+          let x = skip p in
+          let step = frame.skip cap p x.0 pre.3.0 x.1 in
+          let left = frame.compose a p x.0 pre.2 step in
+          let cur : Ready cap 6 x.0 = frame.after p x.0 pre.3 step (grind only (kw)) in
+          enumerate a p x.0 awaited evaluate pre kw.0 (kw.1, x.1) left cur
+              (within (cost cap 5 a) x.0 cur (grind only ((left.3 refl).0)) evaluate.0.0)
+      | inr (inr (inr kind)) ↦ first a p awaited evaluate pre kind (token.expect cap 27 p pre.3.0)
+    ]
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs a → Body iteration a
+total a cur evaluate =
+    elim (start a cur evaluate) [
+      | inl result ↦ result
+      | inr pre ↦ dispatch a pre.1 pre.0 evaluate pre.2
+    ]

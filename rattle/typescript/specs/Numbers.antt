@@ -1,0 +1,146 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, ◌⊎◌, eqb, cond, true, false, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌, ◌||◌, ◌&&◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Notice
+from Rattle.seedbed_typescript.specs.Identifier use Name, LiteralRun, Escape
+from Rattle.seedbed_typescript.specs.Ascii use start_char, End, digit
+
+abbrev pub Digit : ℕ → ℕ → Type 0
+Digit base b =
+    (48 ≤ b × b ≤ 57 × b < 48 + base) ⊎
+    (65 ≤ b × b ≤ 70 × b < 55 + base) ⊎
+    (97 ≤ b × b ≤ 102 × b < 87 + base)
+
+abbrev pub Fast : List ℕ → ℕ → ℕ → ℕ → Type 0
+Fast s start base i =
+    (base ≡ 10 → End digit s start i) × (¬ (base ≡ 10) → i ≡ start)
+
+abbrev pub Separator : ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Separator start base after i next code pos kept at =
+    let leading = i ≡ start × after ≡ false in
+    let invalid = leading ⊎ (¬ (next ≡ 95) × ¬ (Digit base next)) in
+    (invalid → Notice code pos 6188 i kept at) ×
+    (¬ invalid → next ≡ 95 → Notice code pos 6189 (i + 1) kept at) ×
+    (¬ invalid → ¬ (next ≡ 95) → kept ≡ code × at ≡ pos)
+
+abbrev pub Move : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Move s start base after i code pos kept at =
+    let b = get_or s i 0 in
+    (Digit base b × kept ≡ code × at ≡ pos) ⊎
+    (b ≡ 95 × Separator start base after i (get_or s (i + 1) 0) code pos kept at)
+
+pub data Prefix (s : List ℕ) (start base : ℕ) (after : Bool) (initial offset : ℕ) : ℕ → ℕ → ℕ → Type 0 where
+    fast : {j : ℕ} → Fast s start base j → Prefix s start base after initial offset j initial offset
+    more : {i c at d pos : ℕ} → Prefix s start base after initial offset i c at → i < length s →
+        Move s start base after i c at d pos → Prefix s start base after initial offset (i + 1) d pos
+
+abbrev pub Digits : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Digits s start base after initial offset stop code pos =
+    Prefix s start base after initial offset stop code pos ×
+    (stop < length s → ¬ (Digit base (get_or s stop 0)) × ¬ (get_or s stop 0 ≡ 95))
+
+abbrev pub Radix : List ℕ → ℕ → ℕ → ℕ → Type 0
+Radix s start base missing =
+    let second = get_or s (start + 1) 0 in
+    start + 2 < length s × get_or s start 0 ≡ 48 ×
+    ((((second ≡ 120) ⊎ (second ≡ 88)) × base ≡ 16 × missing ≡ 1125) ⊎
+     (((second ≡ 111) ⊎ (second ≡ 79)) × base ≡ 8 × missing ≡ 1178) ⊎
+     (((second ≡ 98) ⊎ (second ≡ 66)) × base ≡ 2 × missing ≡ 1177))
+
+abbrev pub Prefixed : List ℕ → ℕ → ℕ → ℕ → Token → Type 0
+Prefixed s start base missing t =
+    (i code pos : ℕ) × Digits s (start + 2) base false 0 0 i code pos ×
+    (i ≡ start + 2 → Notice code pos missing i t.code t.offset) ×
+    (¬ (i ≡ start + 2) → t.code ≡ code × t.offset ≡ pos) ×
+    t.start ≡ start × t.kind ≡ cond (eqb (get_or s i 0) 110) 10 9 ×
+    t.end ≡ cond (eqb (get_or s i 0) 110) (i + 1) i
+
+abbrev pub Radices : List ℕ → ℕ → Token → Type 0
+Radices s start t = (base missing : ℕ) → Radix s start base missing → Prefixed s start base missing t
+
+abbrev pub LeadingZero : List ℕ → ℕ → Type 0
+LeadingZero s start = get_or s start 0 ≡ 48 × digit (get_or s (start + 1) 0) ≡ true
+
+abbrev pub OctalPrefix : List ℕ → ℕ → ℕ → Type 0
+OctalPrefix s start i =
+    start < i × i ≤ length s × ((j : ℕ) → start < j → j < i → Digit 8 (get_or s j 0))
+
+abbrev pub Octal : List ℕ → ℕ → ℕ → Type 0
+Octal s start i = OctalPrefix s start i × (i < length s → ¬ (Digit 8 (get_or s i 0)))
+
+abbrev pub Legacy : List ℕ → ℕ → Token → Type 0
+Legacy s start t = LeadingZero s start →
+    (i : ℕ) × Octal s start i × t.start ≡ start × t.kind ≡ 9 × t.offset ≡ start ×
+    (digit (get_or s i 0) ≡ false → t.code ≡ 1121 × t.end ≡ i) ×
+    (digit (get_or s i 0) ≡ true → t.code ≡ 1489 × (j : ℕ) × End digit s i j × j ≤ t.end)
+
+abbrev pub Follower : ℕ → ℕ → ℕ → Bool → Token → Type 0
+Follower i code pos identifier t =
+    t.end ≡ i ×
+    (identifier ≡ true → Notice code pos 1351 i t.code t.offset) ×
+    (identifier ≡ false → t.code ≡ code × t.offset ≡ pos)
+
+abbrev pub Single : List ℕ → ℕ → ℕ → Bool → Type 0
+Single s start stop answer =
+    (stop ≡ start + 1 → answer ≡ true) ×
+    (¬ (stop ≡ start + 1) →
+        (j : ℕ) × LiteralRun s (start + 1) j × j ≤ stop × (j ≡ stop → answer ≡ false) ×
+        (j < stop → get_or s j 0 ≡ 92 ×
+            (¬ (get_or s (j + 2) 0 ≡ 123) → answer ≡ false) ×
+            (get_or s (j + 2) 0 ≡ 123 →
+                (c w issue : ℕ) × Escape s j c w issue ×
+                ((answer ≡ true) ↔ (issue ≡ 0 × c < 65536 × j + w ≡ stop)))))
+
+abbrev pub Suffix : List ℕ → ℕ → ℕ → ℕ → Bool → ℕ → ℕ → Token → Type 0
+Suffix s start i kind scientific code pos t =
+    let b = get_or s i 0 in
+    t.kind ≡ kind × t.start ≡ start ×
+    (b ≡ 110 → (x : Token) × Name s i x × (single : Bool) × Single s i x.end single ×
+        (single ≡ true → t.end ≡ x.end × t.code ≡ cond scientific 1352 1353 × t.offset ≡ start) ×
+        (single ≡ false → Follower i code pos true t)) ×
+    (¬ (b ≡ 110) → b < 128 → Follower i code pos (start_char b) t) ×
+    (128 ≤ b → (x : Token) × Name s i x ×
+        (x.kind ≡ 0 → Follower i code pos false t) ×
+        (¬ (x.kind ≡ 0) → Follower i code pos true t))
+
+abbrev pub Whole : List ℕ → ℕ → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Whole s start legacy dot i code pos =
+    ((base missing : ℕ) → ¬ (Radix s start base missing)) ×
+    dot ≡ eqb (get_or s start 0) 46 × ((legacy ≡ true) ↔ LeadingZero s start) ×
+    (legacy ≡ true → (j : ℕ) × Octal s start j × digit (get_or s j 0) ≡ true ×
+        End digit s j i × code ≡ 0 × pos ≡ 0) ×
+    (legacy ≡ false → dot ≡ true → i ≡ start + 1 × code ≡ 0 × pos ≡ 0) ×
+    (legacy ≡ false → dot ≡ false →
+        Digits s (start + 1) 10 (cond (eqb (get_or s start 0) 48) false true) 0 0 i code pos)
+
+abbrev pub Fraction : List ℕ → ℕ → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Fraction s start legacy fraction j kept at =
+    (dot : Bool) × (i code pos : ℕ) × Whole s start legacy dot i code pos ×
+    fraction ≡ (dot || eqb (get_or s i 0) 46) ×
+    (fraction ≡ true → Digits s (cond dot i (i + 1)) 10 false code pos j kept at) ×
+    (fraction ≡ false → j ≡ i × kept ≡ code × at ≡ pos)
+
+abbrev pub Power : List ℕ → ℕ → Bool → Bool → Bool → ℕ → ℕ → ℕ → Type 0
+Power s start legacy fraction exponent j kept at =
+    (i code pos : ℕ) × Fraction s start legacy fraction i code pos ×
+    exponent ≡ (eqb (get_or s i 0) 101 || eqb (get_or s i 0) 69) ×
+    (exponent ≡ false → j ≡ i × kept ≡ code × at ≡ pos) ×
+    (exponent ≡ true →
+        let sign = get_or s (i + 1) 0 in
+        let first = cond (eqb sign 43 || eqb sign 45) (i + 2) (i + 1) in
+        (d q : ℕ) × Digits s first 10 false code pos j d q ×
+        (j ≡ first → Notice d q 1124 first kept at) ×
+        (¬ (j ≡ first) → kept ≡ d × at ≡ q))
+
+pub data Scan (s : List ℕ) (start : ℕ) (t : Token) : Type 0 where
+    radixed : {base missing : ℕ} → Radix s start base missing → Prefixed s start base missing t → Scan s start t
+    octal : LeadingZero s start → Octal s start t.end → digit (get_or s t.end 0) ≡ false →
+        t.start ≡ start → t.kind ≡ 9 → t.code ≡ 1121 → t.offset ≡ start → Scan s start t
+    leading : {fraction exponent : Bool} {code pos : ℕ} →
+        Power s start true fraction exponent t.end code pos →
+        t.start ≡ start → t.kind ≡ 9 → t.code ≡ 1489 → t.offset ≡ start → Scan s start t
+    ordinary : {fraction exponent : Bool} {i code pos : ℕ} →
+        Power s start false fraction exponent i code pos →
+        (let bigint = cond (fraction || exponent) false (eqb (get_or s i 0) 110) in
+         Suffix s start (cond bigint (i + 1) i) (cond bigint 10 9) (exponent && cond fraction false true) code pos t) →
+        Scan s start t

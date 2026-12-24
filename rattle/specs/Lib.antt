@@ -1,0 +1,71 @@
+pub mod Lines
+pub mod SourceText
+pub mod Utf8
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.core.specs.Sequences.Search use HasAny
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.core.specs.Text.Str use IsAscii
+from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
+from native.List use
+    get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-drop, get_or-take, length,
+    lengths
+from std.List use List
+from std.Logic use ◌↔◌
+from std.Option use some
+from std.Path use ◌∙◌, ◌≡◌
+
+abbrev pub ValidBlock : List ℕ → Type 0
+ValidBlock bytes = (length bytes ≡ 32) × IsAscii bytes × ¬ (HasAny (λ b. is_eq (nat_cmp b 0)) bytes)
+
+abbrev pub NonzeroAscii : List ℕ → Type 0
+NonzeroAscii bytes = (i b : ℕ) → get_elem? bytes i ≡ some b → 0 < b × b < 128
+
+pub valid_block_iff :
+    (bytes : List ℕ) → ValidBlock bytes ↔ ((length bytes ≡ 32) × NonzeroAscii bytes)
+valid_block_iff bytes = (forward, backward)
+  where
+    forward : ValidBlock bytes → (length bytes ≡ 32) × NonzeroAscii bytes
+    forward (width, ascii, no_zero) = (width,
+        λ i b found.
+          let nonzero : ¬ (b ≡ 0) = λ eq. no_zero (i, b, found, grind only eq) in
+          (grind only nonzero, ascii i b (grind only (get_elem?-eq-none, found)) found))
+
+    backward : (length bytes ≡ 32) × NonzeroAscii bytes → ValidBlock bytes
+    backward (width, valid) = (width, λ i b _ found. (valid i b found).1,
+        λ zero. grind only ((valid zero.0 zero.1 zero.2).0, zero.3))
+
+abbrev pub BlockAt : List ℕ → ℕ → Type 0
+BlockAt source pos = pos + 32 ≤ length source × ValidBlock (between source pos (pos + 32))
+
+abbrev pub AsciiSpan : List ℕ → ℕ → Type 0
+AsciiSpan source pos =
+    (i : ℕ) → i < 32 → 0 < get_or source (pos + i) 0 × get_or source (pos + i) 0 < 128
+
+mod _ (source : List ℕ) (pos : ℕ) where
+  abbrev block : List ℕ
+  block = between source pos (pos + 32)
+
+  at_index : (i : ℕ) → i < 32 → get_or block i 0 ≡ get_or source (pos + i) 0
+  at_index i lt = get_or-drop pos _ i 0 ∙ get_or-take (pos + 32) source (pos + i) 0 (grind only lt)
+
+  pub ascii_block_iff : BlockAt source pos ↔ (pos + 32 ≤ length source × AsciiSpan source pos)
+  ascii_block_iff = (forward, backward)
+    where
+      forward : BlockAt source pos → pos + 32 ≤ length source × AsciiSpan source pos
+      forward (fits, valid) =
+          let (width, all) = (valid_block_iff block).0 valid in
+          (fits,
+            λ i lt.
+              all i (get_or source (pos + i) 0)
+                (grind only (width, lt, get_elem?-eq-get_or block 0, at_index i lt)))
+
+      backward : pos + 32 ≤ length source × AsciiSpan source pos → BlockAt source pos
+      backward (fits, all) =
+          let width : length block ≡ 32 = grind only (lengths, fits) in
+          (fits,
+            (valid_block_iff block).1 (width,
+              λ i b found.
+                let lt : i < 32 = grind only (get_elem?-eq-none, found, width) in
+                grind only
+                  (get_elem?-eq-get_or block 0, lt, width, found, at_index i lt, all i lt)))

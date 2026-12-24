@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod TailRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌&&◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, issue, close
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Speculate, Arguments
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items, ListCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, one, guarded, both, template, probe, type-arguments
+
+abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
+TypeList heritage applied a p =
+    let forced = heritage ≡ true × a.token.kind ≡ 30 in
+    (forced → applied ≡ true × Arguments a p (Ok tt)) ×
+    (¬ forced → Speculate heritage a p (Ok applied))
+
+abbrev pub Later : Parser → Type 0
+Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
+
+abbrev pub Continue : Type 0
+Continue = Result Bool Diagnostic
+
+abbrev pub Wrap : (Parser → Parser → Step → Type 0) → Mark → ℕ → Parser → Parser → Continue → Type 0
+Wrap child m k a b answer = elim answer [
+    | Ok more ↦ more ≡ true × (x : Parser) × child a x (Ok tt) × b ≡ close m k x
+    | Err e ↦ child a b (Err e)
+  ]
+
+abbrev pub Member : Parser → Bool → Type 0
+Member p result =
+    (p.token.kind ≡ 29 → (n : ℕ) × Nth p 1 n × ((result ≡ true) ↔ (80 ≤ n))) ×
+    (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
+
+abbrev pub Index : Bool → Bool → Parser → Type 0
+Index args deco p = args ≡ true × deco ≡ false × p.token.kind ≡ 23
+
+pub data Tail (m : Mark) (ctor heritage optional deco : Bool) (a : Parser) : Parser → Continue → Type 0 where
+    probe-error : {b : Parser} {e : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
+        Speculate heritage a b (Err e) → Tail m ctor heritage optional deco a b (Err e)
+    arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
+        Arguments a b (Err e) → Tail m ctor heritage optional deco a b (Err e)
+    tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        Tag p → Wrap Body m 216 p b r → Tail m ctor heritage optional deco a b r
+    new-optional : {b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a b →
+        ctor ≡ true → b.token.kind ≡ 29 → e ≡ issue b.token 1209 → Tail m ctor heritage optional deco a b (Err e)
+    new-property : {b : Parser} {e : Diagnostic} → TypeList heritage true a b →
+        ctor ≡ true → b.token.kind ≡ 25 → e ≡ record { code = 1477; offset = a.token.start } →
+        Tail m ctor heritage optional deco a b (Err e)
+    new-index : {p b : Parser} → TypeList heritage true a p → ctor ≡ true → deco ≡ false →
+        p.token.kind ≡ 23 → b ≡ close m 234 p → Tail m ctor heritage optional deco a b (Ok true)
+    constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        ¬ (Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) → ¬ (args ≡ true × p.token.kind ≡ 25) →
+        ¬ (Index args deco p) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+        (p.token.kind ≡ 21 → elim r [
+            | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
+            | Err e ↦ Items 22 p b (Err e)
+        ]) → Tail m ctor heritage optional deco a b r
+    call : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        ctor ≡ false → p.token.kind ≡ 21 → Wrap (Items 22) m 214 p b r → Tail m ctor heritage optional deco a b r
+    missing : {p b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a p →
+        ctor ≡ false → Later p → optional ≡ true →
+        Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional deco a b (Err e)
+    dot : {b : Parser} {e : Diagnostic} → TypeList heritage true a b → Later b →
+        ctor ≡ false → optional ≡ false → heritage ≡ false → Member b true →
+        e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional deco a b (Err e)
+    instantiate : {p b : Parser} → TypeList heritage true a p → Later p → ctor ≡ false →
+        optional ≡ false → heritage ≡ false → Member p false →
+        b ≡ close m 234 p → Tail m ctor heritage optional deco a b (Ok true)
+    stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
+        optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional deco a b (Ok false)
+
+abbrev pub NewCalls : {a b : Parser} → (r : Continue) →
+    (a.token.kind ≡ 21 → elim r [
+        | Ok more ↦ more ≡ false × Items 22 a b (Ok tt)
+        | Err e ↦ Items 22 a b (Err e)
+    ]) → Calls
+NewCalls {a} (Ok _) items = guarded a.token.kind 21 (λ h. ListCalls (items h).1)
+NewCalls {a} (Err _) items = guarded a.token.kind 21 (λ h. ListCalls (items h))
+
+abbrev pub CallArguments : {m : Mark} {a b : Parser} → (r : Continue) →
+    Wrap (Items 22) m 214 a b r → Calls
+CallArguments (Ok _) wrap = ListCalls wrap.2
+CallArguments (Err _) items = ListCalls items
+
+abbrev pub TaggedCalls : {m : Mark} {a b : Parser} → (r : Continue) →
+    Wrap Body m 216 a b r → Calls
+TaggedCalls {m} {a} (Ok _) wrap = one (template true a wrap.1 (Ok tt))
+TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
+
+abbrev pub TypeCall : Bool → Bool → Parser → Parser → Goal
+TypeCall heritage applied a p =
+    cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
+
+abbrev pub TailCalls : {m : Mark} {ctor heritage optional deco : Bool} {a b : Parser} {r : Continue} →
+    Tail m ctor heritage optional deco a b r → Calls
+TailCalls {heritage} {a} (probe-error {b} {e} _ _) = one (probe heritage a b (Err e))
+TailCalls {a} (arguments-error {b} {e} _ _ _) = one (type-arguments a b (Err e))
+TailCalls {m} {heritage} {a} (tagged {p} {b} {args} {r} _ _ wrap) =
+    both (one (TypeCall heritage args a p)) (TaggedCalls {m = m} {a = p} {b = b} r wrap)
+TailCalls {heritage} {a} (new-optional {b} {args} _ _ _ _) = one (TypeCall heritage args a b)
+TailCalls {heritage} {a} (new-property {b} _ _ _ _) = one (TypeCall heritage true a b)
+TailCalls {heritage} {a} (new-index {p} _ _ _ _ _) = one (TypeCall heritage true a p)
+TailCalls {heritage} {a} (constructor {p} {b} {args} {r} _ _ _ _ _ _ _ items) =
+    both (one (TypeCall heritage args a p)) (NewCalls {a = p} {b = b} r items)
+TailCalls {m} {heritage} {a} (call {p} {b} {args} {r} _ _ _ wrap) =
+    both (one (TypeCall heritage args a p)) (CallArguments {m = m} {a = p} {b = b} r wrap)
+TailCalls {heritage} {a} (missing {p} {args} _ _ _ _ _) = one (TypeCall heritage args a p)
+TailCalls {heritage} {a} (dot {b} _ _ _ _ _ _ _) = one (TypeCall heritage true a b)
+TailCalls {heritage} {a} (instantiate {p} _ _ _ _ _ _ _) = one (TypeCall heritage true a p)
+TailCalls {heritage} {a} (stop {b} {args} _ _ _ _ _) = one (TypeCall heritage args a b)

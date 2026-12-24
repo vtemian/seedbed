@@ -1,0 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use Update, Postfix, Choose, Enter, Start, Head, operator, assertion
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use Power, Tag, Plain, Base, Derive, DeriveIn, jsx, invalid-tag, left-error, bare
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use postfix, depth, type-error, greater-error, update-error, update
+pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use operand-error, exponent, prefix

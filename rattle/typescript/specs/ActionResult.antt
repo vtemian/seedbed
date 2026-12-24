@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, Ok, [], ◌≡◌, ◌↔◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.File use Output, Parse
+from Rattle.seedbed_typescript.specs.FileProof use exact
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, injective
+from Rattle.seedbed_typescript.specs.FileAction use Program, tree, raise, unique, derive
+from Rattle.seedbed_typescript.specs.FileFields use Document, document
+from Rattle.seedbed_typescript.specs.StatementPath use Accessible, accessible, ThroughControls, through
+from Rattle.seedbed_typescript.specs.NestedFields use Blocks, blocks, Clauses, clauses, Controls, controls, Infixes, infix-trees,
+    Elements, elements, Unary, unary-trees, Expressions, expressions,
+    Parameters, parameter-trees, Generics, generic-trees, Bindings, binding-trees, Decorators, decorator-trees,
+    Properties, property-trees, Members, member-trees
+use Rattle.seedbed_typescript.specs.SourceAgreement as source
+from Rattle.seedbed_typescript.specs.NestedProductions use Entries, entries, Types, type-runs
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well
+use Rattle.seedbed_typescript.specs.StatementOrder as order
+from Rattle.seedbed_typescript.specs.Tree use File
+from Rattle.seedbed_typescript.specs.ViewCheck use valid
+from Rattle.seedbed_typescript.specs.VerdictProof use Correct
+
+abbrev pub Stable : List ℕ → Bool → View → Type 0
+Stable s tsx v =
+    ((cap : ℕ) → 256 ≤ cap → Program cap s tsx v) ×
+    ((cap : ℕ) (u : View) → Program cap s tsx u → u ≡ v) × Document s v ×
+    Blocks s tsx v × Clauses s tsx v × Controls s tsx v × Accessible s v × ThroughControls s v ×
+    Infixes s tsx v × Elements s tsx v × Unary s tsx v × Expressions s tsx v ×
+    Parameters s tsx v × Generics s tsx v × Bindings s tsx v × Decorators s tsx v ×
+    Properties s tsx v × Members s tsx v × source.Source (length s) v ×
+    Entries s tsx v × Types s tsx v
+
+pub stable : {s : List ℕ} {tsx : Bool} {v : View} → Program 256 s tsx v → Stable s tsx v
+stable d = (λ _ h. raise h d, λ _ _ other. unique other d, document d, blocks, clauses, controls,
+    accessible (document d), through (document d), infix-trees, elements, unary-trees, expressions,
+    parameter-trees, generic-trees, binding-trees, decorator-trees, property-trees, member-trees, source.prove (document d),
+    entries, type-runs)
+
+abbrev pub Agreement : (View → Type 0) → Output → Type 0
+Agreement accepts out =
+    ((xs : List Node) → (out ≡ Ok xs ↔ ((v : View) × accepts v × xs ≡ encode v []))) ×
+    ((v : View) → (out ≡ Ok (encode v []) ↔ accepts v))
+
+abbrev pub Raw : List ℕ → Bool → Output → Type 0
+Raw s tsx = Agreement (Stable s tsx)
+
+abbrev pub Checked : List ℕ → Bool → Output → Type 0
+Checked s tsx = Agreement (λ v. Stable s tsx v × Well (length s) v × order.File s v)
+
+pub equivalent : {accepts : View → Type 0} {out : Output} →
+    ((xs : List Node) → (out ≡ Ok xs ↔ ((v : View) × accepts v × xs ≡ encode v []))) →
+    Agreement accepts out
+equivalent d = (d, λ v.
+    (λ eq. let found = (d (encode v [])).0 eq in rw (injective {x = v} {y = found.0} found.2) found.1,
+     λ ok. (d (encode v [])).1 (v, ok, grind)))
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Parse s tsx out → Raw s tsx out
+raw {s} {tsx} d = equivalent {accepts = Stable s tsx} λ xs.
+    (λ eq. let built = tree ((exact d (Ok xs)).0 eq) in (built.0, stable built.1, built.2),
+     λ answer. (exact d (Ok xs)).1 (rw answer.2 (derive (answer.1.0 256 (grind)))))
+
+pub checks : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    Program cap s tsx v → Well (length s) v → File (encode v []) (length s)
+checks {v = v} (a, _, _, body, _, _, _, _, eq) ok = valid (a.token.start, body,
+    rw (← eq) (interpret v []).1, rw (← eq) ok)
+
+pub checked : {s : List ℕ} {tsx : Bool} {out : Output} → Correct s tsx out → Checked s tsx out
+checked {s} {tsx} d = equivalent {accepts = λ v. Stable s tsx v × Well (length s) v × order.File s v} λ xs.
+    (λ eq. let good = (d.0 xs).0 eq in
+        let built = tree good.0 in
+        let ok = well (rw built.2 at good.1) (interpret built.0 []).1 in
+        (built.0, (stable built.1, ok, order.file (document built.1) ok), built.2),
+     λ answer. let program = answer.1.0.0 256 (grind) in
+        (d.0 xs).1 (rw answer.2 (derive program, checks program answer.1.1)))

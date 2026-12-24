@@ -1,0 +1,161 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod PrimaryDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip, issue, mark, close, enter
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Constructor, Import, Unsupported, Tag, Slash, Reserved, PrimaryName
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use function, class, decorated, construct, import-target,
+    invalid, reserved
+from Rattle.seedbed_typescript.specs.PrimaryValueDriver cap use Result, built, bad
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, progressed, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use fail, take
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chain
+from Rattle.seedbed_typescript.specs.FunctionDriver cap use functions
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.PrimaryValueDriver cap as values
+use Rattle.seedbed_typescript.specs.ClassExpressionDriver cap as classes
+
+routine : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
+    (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) → Result ctor deco a
+routine ctor deco a cur inputs hit =
+    let p = take cap 134 a cur.0 in
+    let ready : Ready cap 1 p.0 = frame.after a p.0 cur p.2 (grind only (cur.1)) in
+    let d = functions (cost cap 8 a) inputs.0 inputs.1 (mark a) true (eqb a.token.kind 134) false false
+        p.0 ready (grind only ((p.2.3 refl).0)) in
+    (d.0, d.1, (function hit p.1 (d.3.0, λ ok. (d.3.3 ok).0) (λ ok. (d.4 ok).0), λ _ j. rw j d.2),
+        frame.compose a p.0 d.0 p.2 d.3, λ ok.
+            built {a = a} {b = d.0} (d.4 ok).0 (grind only (p.2.0.2, (d.4 ok).1))
+                (grind) (λ eq. grind only (eq, hit)))
+
+definition : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
+    (a.token.kind ≡ 60) ⊎ (a.token.kind ≡ 86) → Result ctor deco a
+definition ctor deco a cur inputs hit =
+    let lower = narrow (cost cap 8 a) (cost cap 3 a) (grind only (cur.1)) inputs in
+    let ready : Ready cap 2 a = (cur.0, grind only (cur.1)) in
+    elim hit [
+      | inl at-sign ↦
+          let d = classes.total a at-sign ready lower in
+          (d.0, d.1, (decorated at-sign (d.3.0, λ ok. (d.3.3 ok).0) (λ ok. (d.4 ok).0), λ _ j. rw j d.2),
+              d.3, λ ok. built {a = a} {b = d.0} (d.4 ok).0 (d.4 ok).1 (grind) (λ eq. grind only (eq, at-sign)))
+      | inr keyword ↦
+          let d = classes.enter-class (mark a) a ready lower in
+          (d.0, d.1, (class keyword (descend {p = a} cur (grind only (keyword))) d.4 (λ ok. (d.5 ok).0),
+              λ _ j. rw j d.2), d.3, λ ok.
+              built {a = a} {b = d.0} (d.5 ok).0 (d.5 ok).1 (grind) (λ eq. grind only (eq, keyword)))
+    ]
+
+finish : (ctor deco : Bool) (a p : Parser) → Constructor a → a.depth < cap → Skip (enter a) p →
+    Done cap (enter a) p (Ok tt) → Chain true false deco p → Result ctor deco a
+finish ctor deco a p hit room move pre (b, Err e, run, tail, _) =
+    let d = frame.compose (enter a) p b pre tail in
+    bad b e (construct hit room move (tail.0, λ ok. (tail.3 ok).0) refl, λ _ j. rw j run)
+        (frame.nested cap a b (Err e) room d).0
+finish ctor deco a p hit room move pre (x, Ok _, run, step, _) =
+    let y = close (mark a) 215 x in
+    let row = frame.append cap (mark a) 215 x in
+    let d = frame.compose (enter a) p x pre step in
+    let out = frame.nested cap a y (Ok tt) room (frame.wrap cap 215 (enter a) x (mark a) d) in
+    let b = frame.leave a y (Ok tt) in
+    (b, Ok tt, (construct hit room move (step.0, λ ok. (step.3 ok).0) out.1, λ _ j. rw j run),
+        out.0, λ _. built {a = a} {b = b} row.1 (grind only (d.0.2, row.2))
+            (grind) (λ eq. grind only (eq, hit.0)))
+
+new : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) → Constructor a → Result ctor deco a
+new ctor deco a cur inputs hit =
+    let room = descend {p = a} cur (grind only (hit.0)) in
+    let p = skip (enter a) in
+    let pre = frame.skip cap (enter a) p.0 cur.0 p.1 in
+    let strict : a.end < p.0.end = grind only (cur.0.0.0, cur.0.0.4 (grind only (hit.0)), p.1.1) in
+    let depth = (pre.3 refl).0 in
+    let ready : Ready cap 3 p.0 = progressed a p.0 cur (pre.3 refl).1 strict
+        (grind only (depth)) pre.1 (grind only (room)) in
+    let lt : cost cap 9 p.0 < cost cap 8 a =
+        smaller {cap = cap} {parent = 8} {child = 9} a p.0
+            (grind only (room, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+    finish ctor deco a p.0 hit room p.1 pre (inputs.1.0.2 true false deco p.0 ready lt)
+
+reject : (ctor deco : Bool) (a : Parser) (n : ℕ) → Ready cap 3 a → Unsupported ctor a n → Result ctor deco a
+reject ctor deco a n cur miss =
+    bad a (issue a.token 1109) (invalid {n = n} miss (refl, refl), λ _ j. absurd j)
+        (fail cap 1109 a cur.0 (grind only (cur.1)))
+
+keyword : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
+    (a.token.kind ≡ 102) ⊎ (a.token.kind ≡ 105) → Result ctor deco a
+keyword ctor deco a cur inputs key =
+    let cases : (ctor ≡ true × a.token.kind ≡ 102) ⊎
+        ((a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105)) = grind only (key) in
+    elim cases [
+      | inl refuse ↦ bad a (issue a.token 1109)
+          (import-target refuse.0 refuse.1 (refl, refl), λ _ j. absurd j) (fail cap 1109 a cur.0 (grind only (key)))
+      | inr allowed ↦
+          let t = nth a 1 in
+          let next : (t.0 ≡ 25) ⊎ (a.token.kind ≡ 105 × ¬ (t.0 ≡ 25)) ⊎
+              ((a.token.kind ≡ 102 × ctor ≡ false) × Import t.0) ⊎
+              (a.token.kind ≡ 102 × ctor ≡ false × ¬ (Import t.0) × ¬ (t.0 ≡ 25)) = grind only (allowed) in
+          elim next [
+            | inl dot ↦ values.target ctor deco a cur.0 allowed (rw dot at t.1)
+            | inr (inl cons) ↦ new ctor deco a cur inputs (cons.0, t.0, t.1, cons.1)
+            | inr (inr (inl imp)) ↦ values.imported ctor deco a t.0 cur.0 imp.0 t.1 imp.1
+            | inr (inr (inr miss)) ↦
+                let other : a.token.kind ≡ 102 → ctor ≡ false ×
+                    Nth a 1 t.0 × ¬ (Import t.0) × ¬ (t.0 ≡ 25) =
+                    λ _. (miss.1, t.1, miss.2, miss.3) in
+                reject ctor deco a t.0 cur (grind only (miss.0, other))
+          ]
+    ]
+
+bound : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
+    Bindable a.token.kind → Result ctor deco a
+bound ctor deco a cur inputs hit =
+    let cases : Reserved a ⊎ PrimaryName a = grind only (hit) in
+    elim cases [
+      | inl refuse ↦ bad a (issue a.token 1109)
+          (reserved refuse (refl, refl), λ _ j. absurd j) (fail cap 1109 a cur.0 (grind only (hit)))
+      | inr allowed ↦
+          let async : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind only (hit) in
+          elim async [
+            | inr plain ↦ values.context ctor deco a 0 cur.0 (allowed, λ eq. absurd (plain eq))
+            | inl prefix ↦
+                let t = same-line a in
+                let next : (t.0 ≡ 100) ⊎ ¬ (t.0 ≡ 100) = grind only (prefix) in
+                elim next [
+                  | inl yes-fn ↦ routine ctor deco a cur inputs (inr (prefix, rw yes-fn at t.1))
+                  | inr name ↦ values.context ctor deco a t.0 cur.0 (allowed, λ _. (t.1, name))
+                ]
+          ]
+    ]
+
+abbrev Branch : Bool → Parser → Type 0
+Branch ctor a =
+    let k = a.token.kind in
+    ((Leaf k) ⊎ (k ≡ 108) ⊎ Bindable k) ⊎
+    ((k ≡ 102) ⊎ (k ≡ 105)) ⊎
+    ((k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 19)) ⊎
+    ((k ≡ 100) ⊎ (k ≡ 60) ⊎ (k ≡ 86)) ⊎
+    (Tag a ⊎ Slash a) ⊎ Unsupported ctor a 0
+
+choose : (ctor : Bool) (a : Parser) → Branch ctor a
+choose ctor a = grind
+
+pub total : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) → Result ctor deco a
+total ctor deco a cur inputs =
+    let ready : Ready cap 0 a = (cur.0, grind only (cur.1)) in
+    elim (choose ctor a) [
+      | inl (inl lit) ↦ values.leaf ctor deco a cur.0 lit
+      | inl (inr (inl base)) ↦ values.base ctor deco a ready inputs base
+      | inl (inr (inr name)) ↦ bound ctor deco a cur inputs name
+      | inr (inl key) ↦ keyword ctor deco a cur inputs key
+      | inr (inr (inl (inl paren))) ↦ values.grouped ctor deco a ready paren inputs
+      | inr (inr (inl (inr (inl left)))) ↦ values.listed ctor deco a 210 ready (inl (left, refl)) inputs
+      | inr (inr (inl (inr (inr brace)))) ↦ values.listed ctor deco a 211 ready (inr (brace, refl)) inputs
+      | inr (inr (inr (inl (inl fn)))) ↦ routine ctor deco a cur inputs (inl fn)
+      | inr (inr (inr (inl (inr def)))) ↦ definition ctor deco a cur inputs def
+      | inr (inr (inr (inr (inl (inl tag))))) ↦ values.quoted ctor deco a ready tag inputs
+      | inr (inr (inr (inr (inl (inr re))))) ↦ values.pattern ctor deco a cur.0 re
+      | inr (inr (inr (inr (inr miss)))) ↦ reject ctor deco a 0 cur miss
+    ]

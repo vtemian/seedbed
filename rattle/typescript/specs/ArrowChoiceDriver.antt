@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Option, Bool, true, false, Ok, Err, None, Some, length, inl, inr, refl, ◌||◌, ◌<◌, ◌≡◌, ◌⊎◌
+mod ArrowChoiceDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Root, Step
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, arrow-probe
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use ResultOfChoice, Restore, keep, miss, failure, attempt
+from Rattle.seedbed_typescript.specs.ArrowChoiceProof cap use Plan
+from Rattle.seedbed_typescript.specs.ArrowBodyDriver cap use total as body, Answer as Body
+from Rattle.seedbed_typescript.specs.ArrowProbeDriver cap use Answer as Probe
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use BelowAt
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done, compose, unchanged
+
+abbrev pub Answer : Bool → Parser → Type 0
+Answer allow a = (b : Parser) × (r : ResultOfChoice) × Plan allow false a b r × Done cap a b (erase r) ×
+    (r ≡ Ok false → b ≡ a) × (r ≡ Ok true → Root (mark a) 220 b × length a.nodes < length b.nodes)
+
+kept : (a b : Parser) (r : Step) (pos : Option ℕ) → Done cap a b r →
+    Done cap a b (erase (keep r pos)) × ¬ (keep r pos ≡ Ok false) × (keep r pos ≡ Ok true → r ≡ Ok tt)
+kept a b (Ok _) None d = (d, grind, λ _. refl)
+kept a b (Ok _) (Some _) d = ((d.0, d.1, grind, grind), grind, grind)
+kept a b (Err _) None d = ((d.0, d.1, grind only (d.2), grind), grind, grind)
+kept a b (Err _) (Some _) d = ((d.0, d.1, grind only (d.2), grind), grind, grind)
+
+finish : (allow : Bool) (a q : Parser) (h : ArrowHead) → State a →
+    Run (arrow-probe a q (Ok (Some h))) → Done cap a q (Ok tt) →
+    Body (mark a) h.0 (allow || h.1) q → Answer allow a
+finish allow a q h cur probe pre (x, r, child, done, root) =
+    let cases : Restore allow h x r ⊎ ¬ (Restore allow h x r) =
+        elim r [ | Ok _ ↦ grind only (cur.1) | Err _ ↦ grind only (cur.1) ] in
+    elim cases [
+      | inl reset ↦
+          (a, Ok false, (attempt {x = x} {r = r} (project probe) (inl (reset, refl, refl)),
+              λ _ n. elim n [ | inl l ↦ rw l probe | inr t ↦ rw t child ]),
+              unchanged cap a cur, λ _. refl, λ bad. absurd (grind only (bad)))
+      | inr accept ↦
+          let eq = kept a x r h.3 (compose a q x pre done) in
+          (x, keep r h.3, (attempt {x = x} {r = r} (project probe) (inr (accept, refl, refl)),
+              λ _ n. elim n [ | inl l ↦ rw l probe | inr t ↦ rw t child ]),
+              eq.0, λ bad. absurd (eq.1 bad),
+              λ ok. ((root (eq.2 ok)).0, grind only (pre.0.2, (root (eq.2 ok)).1)))
+    ]
+
+pub total : (allow : Bool) (a : Parser) → Ready cap 6 a → a.depth < cap →
+    Statements (cost cap 0 a) → ((mode : Bool) → BelowAt mode (cost cap 0 a)) →
+    Probe (enter a) → Answer allow (enter a)
+total _ _ _ _ _ _ (b, Err e, bad, done, _, _) =
+    (b, Err e, (failure (project bad), λ _ h. rw h bad), done,
+        λ h. absurd (grind only (h)), λ h. absurd (grind only (h)))
+total _ a _ _ _ _ (q, Ok None, d, done, same, _) =
+    let decline : Run (arrow-probe (enter a) (enter a) (Ok None)) = rw (same refl) at d in
+    (enter a, Ok false, (miss (project decline), λ _ h. rw h decline), rw (same refl) at done,
+        λ _. refl, λ h. absurd (grind only (h)))
+total allow a cur lt statements below (q, Ok (Some h), d, pre, _, moves) =
+    let strict = moves h refl in
+    let depth = (pre.3 refl).0 in
+    let ready : Ready cap 6 q = progressed a q cur (pre.3 refl).1 strict
+        (grind only (depth)) pre.1 (grind only (strict)) in
+    let child = body (mark a) h.0 (allow || h.1) q ready
+        (λ x r less. statements x r (grind only (less, lt, depth)))
+        (λ x r less. below (allow || h.1) x r (grind only (less, lt, depth))) in
+    finish allow (enter a) q h cur.0 d pre child

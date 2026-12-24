@@ -1,0 +1,129 @@
+from RattleGenerated.Prelude use ℕ, Bool, Some, None, true, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod PrimaryValueDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, issue, mark, last, close
+from Rattle.seedbed_typescript.specs.Roots use Builds, Lead, Primary
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Name, Super, SuperAngle, super-error-at, Import, End, Delimiters, Tag, Slash
+from Rattle.seedbed_typescript.specs.PrimaryProof cap use Plan
+from Rattle.seedbed_typescript.specs.SuperDriver cap use angle
+from Rattle.seedbed_typescript.specs.PrimaryRules cap use literal, super, super-error, dynamic, name, regex,
+    template, meta, collection, group
+from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use fail, name as identifier
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.RegexDriver use total as scan
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ItemsDriver cap as items
+use Rattle.seedbed_typescript.specs.GroupDriver cap as groups
+use Rattle.seedbed_typescript.specs.TemplateDriver cap as templates
+
+abbrev pub Result : Bool → Bool → Parser → Type 0
+Result ctor deco a = (b : Parser) × (r : Step) × Plan ctor deco false a b r × Done cap a b r ×
+    (r ≡ Ok tt → Builds Primary a b × Lead a b)
+
+pub bad : {ctor deco : Bool} {a : Parser} (b : Parser) (e : Diagnostic) →
+    Plan ctor deco false a b (Err e) → Done cap a b (Err e) → Result ctor deco a
+bad b e d tail = (b, Err e, d, tail, λ ok. absurd (grind only (ok)))
+
+pub built : {a b : Parser} {k : ℕ} → Root (mark a) k b → length a.nodes < length b.nodes →
+    Primary k → ((last b).kind ≡ k → Lead a b) → Builds Primary a b × Lead a b
+built root growth kind lead = ((growth, root.0, rw root.1 kind), lead root.1)
+
+finish : (ctor deco : Bool) (a x : Parser) (r : Step) (k : ℕ) → Done cap a x r →
+    ((b : Parser) → End a k x b r → Plan ctor deco false a b r) →
+    Primary k → ((b : Parser) → (last b).kind ≡ k → Lead a b) → Result ctor deco a
+finish ctor deco a x (Err e) k tail plan _ _ = bad x e (plan x refl) tail
+finish ctor deco a x (Ok _) k step plan kind lead =
+    let row = frame.append cap (mark a) k x in
+    let b = close (mark a) k x in
+    (b, Ok tt, plan b refl, frame.wrap cap k a x (mark a) step, λ _.
+        built {a = a} {b = b} row.1 (grind only (step.0.2, row.2)) kind (lead b))
+
+pub leaf : (ctor deco : Bool) (a : Parser) → State a → Leaf a.token.kind → Result ctor deco a
+leaf ctor deco a cur hit =
+    let x = emit a.token.kind a in
+    let d = frame.emit cap a.token.kind a x.0 cur x.1 in
+    (x.0, Ok tt, (literal hit x.1, λ _ j. absurd j), d.0, λ _.
+        built {a = a} {b = x.0} d.1 d.2 (grind only (hit)) (λ eq. grind only (eq, hit)))
+
+pub context : (ctor deco : Bool) (a : Parser) (n : ℕ) → State a → Name a n → Result ctor deco a
+context ctor deco a n cur hit =
+    let x = emit 80 a in
+    let d = frame.emit cap 80 a x.0 cur x.1 in
+    let kind : ◌≡◌ {A = ℕ} (cond (eqb a.token.kind 81) 81 80) 80 = grind only (hit.0) in
+    (x.0, Ok tt, (name {n = n} hit (grind only (hit.0), rw kind x.1), λ _ j. absurd j), d.0, λ _.
+        built {a = a} {b = x.0} d.1 d.2 (grind) (λ eq. grind only (eq, hit.0)))
+
+pub base : (ctor deco : Bool) (a : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) → a.token.kind ≡ 108 → Result ctor deco a
+base ctor deco a ready inputs hit =
+    let cur = ready.0 in
+    let x = emit 108 a in
+    let d = frame.emit cap 108 a x.0 cur x.1 in
+    let cases : SuperAngle ctor x.0 ⊎ (Super ctor x.0.token.kind × ¬ (SuperAngle ctor x.0)) ⊎
+        ¬ (Super ctor x.0.token.kind) = grind only (hit) in
+    elim cases [
+      | inl trial ↦
+          let t = angle a x.0 ready inputs d.0 in
+          bad t.0 (super-error-at x.0 (Ok t.1))
+              (super-error {p = x.0} hit x.1 (Some (Ok t.1)) (trial, refl), λ _ j. rw j t.2)
+              (frame.compose a x.0 t.0 d.0 t.3)
+      | inr (inl ok) ↦
+          (x.0, Ok tt, (super hit x.1 ok, λ _ j. absurd j), d.0, λ _.
+              built {a = a} {b = x.0} d.1 d.2 (grind) (λ eq. grind only (eq, hit)))
+      | inr (inr miss) ↦
+          bad x.0 (issue x.0.token 1034)
+              (super-error {p = x.0} hit x.1 None (miss, (refl, refl)), λ _ j. absurd j)
+              (frame.compose a x.0 x.0 d.0 (fail cap 1034 x.0 (frame.state a x.0 cur d.0) (grind only (hit))))
+    ]
+
+pub imported : (ctor deco : Bool) (a : Parser) (n : ℕ) → State a → a.token.kind ≡ 102 × ctor ≡ false →
+    Nth a 1 n → Import n → Result ctor deco a
+imported ctor deco a n cur hit next imp =
+    let x = emit 102 a in
+    let d = frame.emit cap 102 a x.0 cur x.1 in
+    (x.0, Ok tt, (dynamic hit next imp x.1, λ _ j. absurd j), d.0, λ _.
+        built {a = a} {b = x.0} d.1 d.2 (grind) (λ eq. grind only (eq, hit)))
+
+pub target : (ctor deco : Bool) (a : Parser) → State a →
+    (a.token.kind ≡ 102 × ctor ≡ false) ⊎ (a.token.kind ≡ 105) → Nth a 1 25 → Result ctor deco a
+target ctor deco a cur hit next =
+    let p = skip a in
+    let pre = frame.skip cap a p.0 cur p.1 in
+    let q = skip p.0 in
+    let mid = frame.compose a p.0 q.0 pre (frame.skip cap p.0 q.0 (frame.state a p.0 cur pre) q.1) in
+    let d = identifier cap q.0 (frame.state a q.0 cur mid) in
+    finish ctor deco a d.0 d.1 237 (frame.compose a q.0 d.0 mid d.3)
+        (λ _ end. (meta hit next p.1 q.1 d.2 end, λ _ j. absurd j)) (grind) (λ _ eq. grind only (eq, hit))
+
+pub pattern : (ctor deco : Bool) (a : Parser) → State a → Slash a → Result ctor deco a
+pattern ctor deco a cur hit =
+    let d = scan cap a cur hit in
+    (d.0, d.1, (regex hit d.2, λ _ j. absurd j), d.3, λ ok.
+        built {a = a} {b = d.0} (d.4 ok).0 (d.4 ok).1 (grind) (λ eq. grind only (eq, hit)))
+
+pub quoted : (ctor deco : Bool) (a : Parser) → Ready cap 0 a → Tag a → Inputs (cost cap 8 a) →
+    Result ctor deco a
+quoted ctor deco a cur hit inputs =
+    let d = templates.total false a cur hit (λ p r lt. inputs.1.0.0 p r (grind only (lt))) in
+    (d.0, d.1, (template hit (d.3.0, λ ok. (d.3.3 ok).0), λ _ j. rw j d.2), d.3, λ ok.
+        built {a = a} {b = d.0} (d.4 ok).0 (d.4 ok).1 (grind only (hit)) (λ eq. grind only (eq, hit)))
+
+pub grouped : (ctor deco : Bool) (a : Parser) → Ready cap 0 a → a.token.kind ≡ 21 → Inputs (cost cap 8 a) →
+    Result ctor deco a
+grouped ctor deco a cur hit inputs =
+    let p = advance a cur (grind only (hit)) in
+    let d = groups.group 22 p.0 p.3 (λ x r lt. inputs.1.0.0 x r (grind only (lt, (p.2.3 refl).0))) in
+    finish ctor deco a d.0 d.1 218 (frame.compose a p.0 d.0 p.2 d.4)
+        (λ _ end. (group hit p.1 d.2 end, d.3)) (grind) (λ _ eq. grind only (eq, hit))
+
+pub listed : (ctor deco : Bool) (a : Parser) (k : ℕ) → Ready cap 0 a → Delimiters a.token.kind k →
+    Inputs (cost cap 8 a) → Result ctor deco a
+listed ctor deco a k cur hit inputs =
+    let lower = narrow (cost cap 8 a) (cost cap 7 a) (grind only (hit)) inputs in
+    let d = items.total (cond (eqb k 210) 24 20) a cur (grind only (hit)) lower in
+    finish ctor deco a d.0 d.1 k d.3 (λ _ end. (collection hit d.2.0 end, d.2.1))
+        (grind only (hit)) (λ _ eq. grind only (eq, hit))

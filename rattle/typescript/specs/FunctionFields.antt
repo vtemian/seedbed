@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod FunctionFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step
+from Rattle.seedbed_typescript.specs.Goals use method, function as routine
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.MethodRules cap use FunctionStart, FunctionName, function
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, after
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Slots use Token, token
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.MethodFields cap use Layout, derive as body
+
+pub data Star (s : List ℕ) (i : ℕ) : ℕ → Bool → View → Type 0 where
+    plain : Star s i i false nil
+    generator : {start stop : ℕ} → Observed s i start stop 42 →
+        Star s i stop true (add nil 42 start stop nil)
+
+pub data Name (s : List ℕ) (i : ℕ) (expr defaulted : Bool) : ℕ → View → Type 0 where
+    anonymous : (expr ≡ true) ⊎ (defaulted ≡ true) → Name s i expr defaulted i nil
+    named : {k start stop : ℕ} → Bindable k → Observed s i start stop k →
+        Name s i expr defaulted stop (add nil 80 start stop nil)
+
+start : (a p : Parser) (gen : Bool) → FunctionStart a gen p → Ready a →
+    (end : ℕ) × (v : View) × Token a.source.now a.end 100 end × Star a.source.now end p.end gen v ×
+        Output a p v × Ready p × p.source.now ≡ a.source.now
+start a p gen d cur =
+    let q = d.0 in
+    let hit = token a 100 (grind) cur.0 d.1.0 in
+    let now = pass a q cur d.1.1 in
+    let cases : (q.token.kind ≡ 42) ⊎ ¬ (q.token.kind ≡ 42) = grind in
+    elim cases [
+      | inl h ↦
+          let star = d.2.0 h in
+          let seen : Observed a.source.now a.token.end q.token.start q.token.end 42 =
+              grind only (ordinary now.0 (grind only (h)), d.1.1.1, h) in
+          let value : Star a.source.now a.token.end q.token.end true (add nil 42 q.token.start q.token.end nil) = generator seen in
+          let moved = emit {a = q} {b = p} {k = 42} star in
+          (a.token.end, add nil 42 q.token.start q.token.end nil, hit,
+              grind only (star.1, h, d.3, value), after a q p d.1.1 (leaf 42 q p star),
+              advance q p now moved, grind only (star.1, d.1.1.1))
+      | inr h ↦
+          let value : Star a.source.now a.token.end a.token.end false nil = plain in
+          (a.token.end, nil, hit, grind only (d.1.1.1, d.2.1 h, h, d.3, value),
+              grind only (d.1.1.1, d.2.1 h, vacant a.nodes), grind only (d.2.1 h, now),
+              grind only (d.1.1.1, d.2.1 h))
+    ]
+
+name : (p q : Parser) (expr def : Bool) → FunctionName expr def p q → Ready p →
+    (v : View) × Name p.source.now p.end expr def q.end v × Output p q v × Ready q × q.source.now ≡ p.source.now
+name p q expr def d cur =
+    let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind in
+    elim cases [
+      | inl h ↦
+          let token = d.0 h in
+          let value : Name p.source.now p.end expr def p.token.end (add nil 80 p.token.start p.token.end nil) =
+              named h (ordinary cur.0 (grind only (h))) in
+          let moved = emit {a = p} {b = q} {k = 80} token in
+          (add nil 80 p.token.start p.token.end nil, grind only (token.1, value), leaf 80 p q token,
+              advance p q cur moved, grind only (token.1))
+      | inr h ↦
+          let hit = d.1 h in
+          let value : Name p.source.now p.end expr def p.end nil = anonymous hit.0 in
+          (nil, grind only (hit.1, value), grind only (hit.1, vacant p.nodes),
+              grind only (hit.1, cur), grind only (hit.1))
+    ]
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → Bool → Bool → View → View → Type 0
+Shape s i stop expr def pre kids =
+    (end j l : ℕ) × (gen : Bool) × (star id tail : View) × Token s i 100 end × Star s end j gen star ×
+    Name s j expr def l id × Layout s (cond expr 219 263) stop tail × kids ≡ join (join (join pre star) id) tail
+
+abbrev pub Meaning : Mark → Bool → Bool → Parser → Parser → Type 0
+Meaning m expr def a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (kids : View) × Shape a.source.now a.end b.end expr def pre kids × Builds first b (cond expr 219 263) kids
+
+pub derive : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    Run (routine m expr async def exported a b r) → r ≡ Ok tt → Meaning m expr def a b
+derive {r = Err _} _ ok _ _ _ _ _ = absurd (grind only (ok))
+derive {m} {expr} {async} {def} {exported} {a} {b} {r = Ok _}
+    (node (function {gen} {p} {q} d n _) next) _ first pre same prior cur =
+    let op = start a p gen d cur in
+    let id = name p q expr def n op.5 in
+    let lead = merge first a p prior op.4 in
+    let prefix = merge first p q lead id.2 in
+    let v = body (next (method m (cond expr 219 263) async gen false exported q b (Ok tt)) refl)
+        refl first (join (join pre op.1) id.0) same prefix id.3 in
+    (join (join (join pre op.1) id.0) v.0, (op.0, p.end, q.end, gen, op.1, id.0, v.0,
+        op.2, op.3, grind only (op.6, id.1), grind only (op.6, id.4, v.1), refl), v.2)

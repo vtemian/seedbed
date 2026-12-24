@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌≡◌
+mod CompositionAt (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Run, Needs, node, seq
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Property
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Contract, Advance
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Condition, left-error, tested
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+abbrev pub Clause : Type 1
+Clause = Bool → Property
+
+abbrev pub Agrees : Clause → Type 0
+Agrees f = (a b c : Parser) (r s : Step) → f true a b r → f false a c s → b ≡ c × r ≡ s
+
+abbrev pub Evidence : Bool → Goal → Type 0
+Evidence true g = Contract g true
+Evidence false g = Run g
+
+abbrev pub Call : Rule → Clause
+Call f mode a b r = Evidence mode (f a b r)
+
+pub data Then (left right : Clause) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    stop : {b : Parser} {e : Diagnostic} → left mode a b (Err e) → Then left right mode a b (Err e)
+    next : {p b : Parser} {r : Step} →
+        left mode a p (Ok tt) → right mode p b r → Then left right mode a b r
+
+pub bind : {f g : Clause} → Agrees f → Agrees g → Agrees (Then f g)
+bind first _ a b c r s (stop x) (stop y) = first a b c r s x y
+bind first _ a b _ r _ (stop x) (next {p} y _) = absurd (grind only (first a b p r (Ok tt) x y))
+bind first _ a _ c _ s (next {p} x _) (stop y) = absurd (grind only (first a p c (Ok tt) s x y))
+bind first last a b c r s (next {p} x xs) (next {p = q} y ys) =
+    last p b c r s xs (rw (first a p q (Ok tt) (Ok tt) x y).0 ys)
+
+abbrev pub Token : ℕ → Clause
+Token k _ = Expect k
+
+pub token : (k : ℕ) → Agrees (Token k)
+token k = terminal.expect k
+
+abbrev Closing : ℕ → Bool → Clause
+Closing k mode _ a = Expect k (record a { no_in = mode })
+
+closing : (k : ℕ) (mode : Bool) → Agrees (Closing k mode)
+closing k mode a = terminal.expect k (record a { no_in = mode })
+
+abbrev pub Group : ℕ → Clause
+Group k mode a = Then (Call (seq true)) (Closing k a.no_in) mode (record a { no_in = false })
+
+pub group : (k : ℕ) → Agrees (Group k)
+group k a = bind {f = Call (seq true)} {g = Closing k a.no_in}
+    (λ _ _ c _ s left right. left c s right) (closing k a.no_in) (record a { no_in = false })
+
+abbrev Test : Clause
+Test = Then (Token 21) (Group 22)
+
+plan : (mode : Bool) → {a b : Parser} {r : Step} → (d : Condition a b r) →
+    ((g : Goal) → Needs (links.condition a b r) d g → Evidence mode g) → Test mode a b r
+plan _ (left-error d) _ = stop d
+plan _ (tested d (bad-sequence _)) child = next d (stop (child _ refl))
+plan _ (tested d (grouped _ close)) child = next d (next (child _ refl) close)
+
+pub condition : (a b : Parser) (r : Step) → Advance (links.condition a b r)
+condition a b r d children _ c s (node y other) =
+    bind {f = Token 21} {g = Group 22} (token 21) (group 22) a b c r s
+        (plan true d children) (plan false y other)

@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+mod TypeMemberAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output, before, merge, skip, agree
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, Optional, Modifier, ModifierLike
+from Rattle.seedbed_typescript.specs.CompilerKinds use TypeElement
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use assoc
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Goals use property-name, annotation, initialize
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use emit, take
+from Rattle.seedbed_typescript.specs.InitialFields cap use annotation-field, value-field
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeMember, TypeMemberCalls, MemberKey
+use Rattle.seedbed_typescript.specs.TypeMembers cap as r
+use Rattle.seedbed_typescript.specs.TypeBodyFields cap as bodies
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.Prediction as pred
+use Rattle.seedbed_typescript.specs.TypeSignatureAgreement cap as sig
+use Rattle.seedbed_typescript.specs.MemberAgreement cap as members
+use Rattle.seedbed_typescript.specs.PropertyFields cap as props
+use Rattle.seedbed_typescript.specs.VariableAgreement cap as vars
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+use Rattle.seedbed_typescript.specs.TupleAgreement cap as tuple
+
+widen : {v : View} → Many Modifier v → Many ModifierLike v
+widen schema.empty = schema.empty
+widen (schema.append pre h) = schema.append (widen pre) (grind only (h))
+
+mods : {a b : Parser} {seen : Bool} → pred.ModifiersTo true a b seen → Ready a →
+    (v : View) × Many Modifier v × Output a b v × Ready b
+unfolding join
+mods {a} pred.first cur = (nil, schema.empty, rw (vacant a.nodes) refl, cur)
+mods {a} (pred.more {p} {q} pre d _ act _) cur =
+    let v = mods pre cur in
+    let out = leaf p.token.kind p q (act.1 refl) in
+    let step = emit {a = p} {b = q} {k = p.token.kind} (act.1 refl) in
+    (add v.0 p.token.kind p.token.start p.token.end nil, schema.append v.1 (grind only (d.1)),
+        merge a p q v.2 out, advance p q v.3 step)
+
+key : (a q x y : Parser) → MemberKey a q x y → Run (property-name q x (Ok tt)) → Ready a →
+    (m n opt : View) × Many Modifier m × One schema.PropertyName n × Optional schema.QuestionToken opt ×
+        Output a y (join (join m n) opt) × Ready y
+key a q x y d child cur =
+    let pre = mods d.0.1.3.1 cur in
+    let h = d.0.3.2 refl in
+    let name = keys.derive child in
+    let opt = tuple.take 58 schema.QuestionToken refl x y d.2 in
+    let out = merge a q x (rw h pre.2) name.2 in
+    let now = advance q x (rw h pre.3) (run child) in
+    (pre.0, name.0, opt.0, pre.1, keys.one name.1, opt.1, merge a x y out opt.2, advance x y now (take 58 x y d.2))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (k : ℕ) × (xs : View) × TypeElement k × Layout k xs × Builds a b k xs
+
+pub derive : {a b : Parser} → (d : TypeMember a b (Ok tt)) → Children (TypeMemberCalls d) → Meaning a b
+derive {a} (r.call-signature _ _ s) next cur =
+    let v = sig.derive s next refl a nil refl sig.call (rw (vacant a.nodes) refl) cur in
+    (180, v.0, grind, v.1, v.2)
+derive {a} (r.construct-signature {p = p} _ _ _ _ op s) next cur =
+    let v = sig.derive s next refl a nil refl sig.construct (skip a p op) (pass a p cur op) in
+    (181, v.0, grind, v.1, v.2)
+derive {a} {b} (r.index-signature {p} h _ d) next cur =
+    let pre = mods h.3.1 cur in
+    let v = members.indexed {a = p} {b = b} (props.index d next refl) a pre.0 refl (widen pre.1) pre.2 pre.3 in
+    (182, v.0, grind, v.1, v.2)
+derive {a} (r.accessor-signature {q} {x} {k = k} h kind _ s) next cur =
+    let pre = mods h.1.3.1 cur in
+    let op = h.3.3 (grind only (kind)) in
+    let child = next (property-name q x (Ok tt)) (inl refl) in
+    let name = keys.derive child in
+    let out = merge a q x (before a h.0 q pre.2 op) name.2 in
+    let now = advance q x (pass h.0 q pre.3 op) (run child) in
+    let head = sig.accessor kind (widen pre.1) (keys.one name.1) in
+    let v = sig.derive s (λ g n. next g (inr n)) refl a (join pre.0 name.0) refl head out now in
+    (k, v.0, grind only (kind), v.1, v.2)
+derive {a} (r.method-signature {q} {x} {y} h _ s) next cur =
+    let pre = key a q x y h (next (property-name q x (Ok tt)) (inl refl)) cur in
+    let v = sig.derive s (λ g n. next g (inr n)) refl a (join (join pre.0 pre.1) pre.2) refl
+        (sig.method pre.3 pre.4 pre.5) pre.6 pre.7 in
+    (174, v.0, grind, v.1, v.2)
+derive {a} {b} (r.property-signature {q} {x} {y} {z} {t} d _ _ end) next cur =
+    let pre = key a q x y d.0 (next (property-name q x (Ok tt)) (inl refl)) cur in
+    let ann = next (annotation true false y z (Ok tt)) (inr (inl refl)) in
+    let ty = annotation-field ann refl pre.7 in
+    let init = value-field (next (initialize z t (Ok tt)) (inr (inr refl))) refl (advance y z pre.7 (run ann)) in
+    let out = merge a y t pre.6 (merge y z t ty.2 init.2) in
+    let tail = join ty.0 init.0 in
+    let xs = join (join (join pre.0 pre.1) pre.2) tail in
+    let eq : xs ≡ join pre.0 (join pre.1 (join pre.2 tail)) =
+        grind only (assoc (join pre.0 pre.1) pre.2 tail, assoc pre.0 pre.1 (join pre.2 tail)) in
+    let fields = schema.property-signature (vars.initializer init.1) pre.3 pre.4 pre.5 (vars.annotation ty.1) in
+    (172, xs, grind, rw eq fields, props.final 172 a t b out end)
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    snoc : {pre kids : View} {k start stop : ℕ} → Checked pre → TypeElement k → Layout k kids →
+        Checked (add pre k start stop kids)
+
+pub rows : {s : List ℕ} {i j : ℕ} {xs : View} → bodies.Series s i j xs → Checked xs
+rows bodies.empty = empty
+rows (bodies.snoc {k = k} {kids = kids} pre _ kind d) =
+    let v = derive d.2 d.3 d.4 in
+    let eq = agree d.0 d.1 {x = add nil v.0 d.0.token.start d.1.end v.1}
+        {y = add nil k d.0.token.start d.1.end kids} v.4 d.5 in
+    snoc (rows pre) kind (grind only (eq, v.3))

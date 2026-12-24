@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, length, cond, eqb, ◌||◌, ◌&&◌, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.LookProof use Exact, significant
+from Rattle.seedbed_typescript.specs.WindowDriver use look
+
+abbrev pub read : List ℕ → ℕ → Token × Bool
+read s i = ((look s i).0, (look s i).1)
+
+pub scanned : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Exact s i t line → (t, line) ≡ read s i
+scanned {s} {i} {t} {line} d = grind only ((look s i).3 t line d.0)
+
+abbrev Atom : ℕ → Bool
+Atom k = eqb k 80 || eqb k 9 || eqb k 10 || eqb k 11 ||
+    eqb k 97 || eqb k 106 || eqb k 110 || eqb k 112
+
+abbrev pub cut : List ℕ → Bool → ℕ → ℕ → ℕ → Bool → ℕ
+cut s probe k start end marked =
+    let head = (read s start).0 in
+    let op = read s head.end in
+    let value = (read s op.0.end).0 in
+    let tail = (read s value.end).0 in
+    let unary = eqb op.0.kind 54 || eqb op.0.kind 46 || eqb op.0.kind 47 || eqb op.0.kind 55 in
+    let done = eqb value.end end || (eqb tail.kind 27 && eqb tail.end end) in
+    let yes = probe && marked && eqb k 245 && eqb head.kind 135 && unary && Atom value.kind && done in
+    cond yes (cond (op.1 || eqb op.0.kind 55) head.end op.0.end) 0
+
+pub inert : (s : List ℕ) (k start end : ℕ) (marked : Bool) → cut s false k start end marked ≡ 0
+inert _ _ _ _ _ = grind
+
+abbrev pub Split : List ℕ → Bool → ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Split s probe k start end marked pos =
+    let head = (read s start).0 in
+    let op = read s head.end in
+    let value = (read s op.0.end).0 in
+    let tail = (read s value.end).0 in
+    probe ≡ true × marked ≡ true × k ≡ 245 × head.kind ≡ 135 ×
+    ((op.0.kind ≡ 54) ⊎ (op.0.kind ≡ 46) ⊎ (op.0.kind ≡ 47) ⊎ (op.0.kind ≡ 55)) ×
+    Atom value.kind ≡ true × ((value.end ≡ end) ⊎ (tail.kind ≡ 27 × tail.end ≡ end)) ×
+    (((op.1 ≡ true) ⊎ (op.0.kind ≡ 55)) → pos ≡ head.end) ×
+    (op.1 ≡ false → ¬ (op.0.kind ≡ 55) → pos ≡ op.0.end)
+
+pub interior : {s : List ℕ} {probe : Bool} {k start end : ℕ} {marked : Bool} {pos : ℕ} →
+    Split s probe k start end marked pos → start < pos × pos < end × end ≤ length s
+interior {s} {start = start} d =
+    let h = look s start in
+    let op = look s h.0.end in
+    let v = look s op.0.end in
+    let t = look s v.0.end in
+    let step : start < h.0.end × h.0.end ≤ length s = grind only (significant h.2, d.3) in
+    let mid : h.0.end < op.0.end × op.0.end ≤ length s = grind only (significant op.2, d.4, step) in
+    let last : op.0.end < v.0.end × v.0.end ≤ length s = grind only (significant v.2, d.5, mid) in
+    grind only (step, mid, last, significant t.2, d.6, d.7, d.8)
+
+pub boundary : (s : List ℕ) (probe : Bool) (k start end : ℕ) (marked : Bool) (pos : ℕ) →
+    Split s probe k start end marked pos ↔ (0 < pos × pos ≡ cut s probe k start end marked)
+boundary _ _ _ _ _ _ _ =
+    (λ h. (grind only (interior h), grind only (h)), λ d. grind only (d))

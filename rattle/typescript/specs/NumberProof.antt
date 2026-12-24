@@ -1,0 +1,211 @@
+from RattleGenerated.Prelude use Bool, List, ℕ, length, true, false, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Ascii use digit
+use Rattle.seedbed_typescript.specs.Ascii as ascii
+use Rattle.seedbed_typescript.specs.Numbers as rule
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+use Rattle.seedbed_typescript.specs.NameProof as names
+
+fast-bound : {s : List ℕ} {start base i j : ℕ} →
+    rule.Fast s start base i → rule.Fast s start base j → i ≤ j
+fast-bound {base = base} left right =
+    let decimal : base ≡ 10 ⊎ ¬ (base ≡ 10) = grind in
+    elim decimal [
+      | inl ten ↦ grind only (ascii.unique {test = digit} (left.0 ten) (right.0 ten))
+      | inr other ↦ grind only (left.1 other, right.1 other)
+    ]
+
+fast-before : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos : ℕ} →
+    rule.Fast s start base i → rule.Prefix s start base after initial offset j code pos → i ≤ j
+fast-before a (rule.fast b) = fast-bound a b
+fast-before a (rule.more pre _ _) = grind only (fast-before a pre)
+
+prefix-bound : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≤ j
+prefix-bound (rule.fast a) b = fast-before a b.0
+prefix-bound (rule.more pre room step) b =
+    let le = prefix-bound pre b in grind only (le, room, step, b.1)
+
+prefix-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Prefix s start base after initial offset i code pos →
+    rule.Prefix s start base after initial offset j d q → i ≡ j → code ≡ d × pos ≡ q
+prefix-unique (rule.fast _) (rule.fast _) _ = (refl, refl)
+prefix-unique (rule.fast a) (rule.more pre _ _) eq = absurd (grind only (fast-before a pre, eq))
+prefix-unique (rule.more pre _ _) (rule.fast b) eq = absurd (grind only (fast-before b pre, eq))
+prefix-unique (rule.more pre _ a) (rule.more other _ b) eq =
+    let same = prefix-unique pre other (grind only (eq)) in grind only (eq, same, a, b)
+
+pub digits-unique : {s : List ℕ} {start base initial offset : ℕ} {after : Bool} {i j code pos d q : ℕ} →
+    rule.Digits s start base after initial offset i code pos →
+    rule.Digits s start base after initial offset j d q → i ≡ j × code ≡ d × pos ≡ q
+digits-unique {i = i} {j = j} a b =
+    let eq : i ≡ j = grind only (prefix-bound a.0 b, prefix-bound b.0 a) in
+    let same = prefix-unique a.0 b.0 eq in (eq, same.0, same.1)
+
+pub prefixed-unique : {s : List ℕ} {start base missing : ℕ} {t u : Token} →
+    rule.Prefixed s start base missing t → rule.Prefixed s start base missing u → t ≡ u
+prefixed-unique a b =
+    let same = digits-unique a.3 b.3 in
+    grind only (same, a.4, b.4, a.5, b.5, a.6, b.6, a.7, b.7, a.8, b.8)
+
+octal-before : {s : List ℕ} {start i j : ℕ} →
+    rule.Octal s start i → rule.Octal s start j → i ≤ j
+octal-before {j = j} a b = grind only (a.0.2 j b.0.0, a.0.1, b.0.0, b.1)
+
+pub octal-unique : {s : List ℕ} {start i j : ℕ} →
+    rule.Octal s start i → rule.Octal s start j → i ≡ j
+octal-unique a b = grind only (octal-before a b, octal-before b a)
+
+whole-unique : {s : List ℕ} {start : ℕ} {legacy dot other : Bool} {i j code pos d q : ℕ} →
+    rule.Whole s start legacy dot i code pos → rule.Whole s start legacy other j d q →
+    dot ≡ other × i ≡ j × code ≡ d × pos ≡ q
+whole-unique {legacy = legacy} {dot} {other} a b =
+    let same : dot ≡ other = grind only (a.1, b.1) in
+    let zero : legacy ≡ true ⊎ legacy ≡ false = grind in
+    let point : dot ≡ true ⊎ dot ≡ false = grind in
+    elim zero [
+      | inl present ↦
+        let x = a.3 present in
+        let y = b.3 present in
+        let stop = octal-unique x.1 y.1 in
+        (same, ascii.unique {test = digit} x.3 (rw stop y.3), grind only (x.4, y.4), grind only (x.5, y.5))
+      | inr plain ↦ elim point [
+          | inl present ↦ grind only (same, a.4 plain present, b.4 plain (grind only (present, same)))
+          | inr absent ↦ grind only (same, digits-unique (a.5 plain absent) (b.5 plain (grind only (absent, same))))
+        ]
+    ]
+
+decimal : {s : List ℕ} {a b c p d q i j x y u v : ℕ} →
+    rule.Digits s a 10 false c p i x y → rule.Digits s b 10 false d q j u v →
+    a ≡ b × c ≡ d × p ≡ q → i ≡ j × x ≡ u × y ≡ v
+decimal {s} {a} {c = c} {p} {j = j} {u = u} {v} left right same =
+    let run : rule.Digits s a 10 false c p j u v = grind only (same, right) in
+    digits-unique left run
+
+fraction-unique : {s : List ℕ} {start : ℕ} {legacy f g : Bool} {i j code pos d q : ℕ} →
+    rule.Fraction s start legacy f i code pos → rule.Fraction s start legacy g j d q →
+    f ≡ g × i ≡ j × code ≡ d × pos ≡ q
+fraction-unique {f = f} {g} a b =
+    let body = whole-unique a.4 b.4 in
+    let same : f ≡ g = grind only (body, a.5, b.5) in
+    let point : f ≡ true ⊎ f ≡ false = grind in
+    elim point [
+      | inl present ↦ grind only (same, decimal (a.6 present) (b.6 (grind only (present, same))) (grind only (body)))
+      | inr absent ↦ grind only (same, body, a.7 absent, b.7 (grind only (absent, same)))
+    ]
+
+pub power-unique : {s : List ℕ} {start : ℕ} {legacy f g e h : Bool} {i j code pos d q : ℕ} →
+    rule.Power s start legacy f e i code pos → rule.Power s start legacy g h j d q →
+    f ≡ g × e ≡ h × i ≡ j × code ≡ d × pos ≡ q
+power-unique {e = e} {h} a b =
+    let body = fraction-unique a.3 b.3 in
+    let same : e ≡ h = grind only (body, a.4, b.4) in
+    let power : e ≡ true ⊎ e ≡ false = grind in
+    elim power [
+      | inl present ↦
+        let x = a.6 present in
+        let y = b.6 (grind only (present, same)) in
+        let run = decimal x.2 y.2 (grind only (body)) in
+        grind only (same, body, run, x.3, x.4, y.3, y.4)
+      | inr absent ↦ grind only (same, body, a.5 absent, b.5 (grind only (absent, same)))
+    ]
+
+single-unique : {s : List ℕ} {start stop : ℕ} {a b : Bool} →
+    rule.Single s start stop a → rule.Single s start stop b → a ≡ b
+single-unique {s} {start} {stop} left right =
+    let size : (stop ≡ start + 1) ⊎ ¬ (stop ≡ start + 1) = grind in
+    elim size [
+      | inl short ↦ grind only (left.0 short, right.0 short)
+      | inr long ↦
+        let x = left.1 long in
+        let y = right.1 long in
+        let first : ¬ (x.0 < y.0) = λ lt. y.1.1 x.0 x.1.0 lt (x.4 (grind only (lt, y.2))).0 in
+        let last : ¬ (y.0 < x.0) = λ lt. x.1.1 y.0 y.1.0 lt (y.4 (grind only (lt, x.2))).0 in
+        let eq : x.0 ≡ y.0 = grind only (first, last) in
+        let ends : (x.0 ≡ stop) ⊎ (x.0 < stop) = grind only (x.2) in
+        elim ends [
+          | inl end ↦ grind only (x.3 end, y.3 (grind only (eq, end)))
+          | inr lt ↦
+            let h = x.4 lt in
+            let k = y.4 (grind only (eq, lt)) in
+            let brace : get_or s (x.0 + 2) 0 ≡ 123 ⊎ ¬ (get_or s (x.0 + 2) 0 ≡ 123) = grind in
+            elim brace [
+              | inl braced ↦
+                let l = h.2 braced in
+                let r = k.2 (grind only (eq, braced)) in
+                let digits = escapes.unique {e = r.0} {n = r.1} {issue = r.2} l.3 (rw eq r.3) in
+                grind only (eq, digits, l.4, r.4)
+              | inr fixed ↦ grind only (h.1 fixed, k.1 (grind only (eq, fixed)))
+            ]
+        ]
+    ]
+
+follower : {i c p : ℕ} {flag : Bool} {t u : Token} →
+    rule.Follower i c p flag t → rule.Follower i c p flag u →
+    t.end ≡ u.end × t.code ≡ u.code × t.offset ≡ u.offset
+follower {flag = flag} x y =
+    let cases : (flag ≡ true) ⊎ (flag ≡ false) = grind in
+    grind only (cases, x, y)
+
+pub suffix-unique : {s : List ℕ} {start i kind : ℕ} {scientific : Bool} {c p : ℕ} {t u : Token} →
+    rule.Suffix s start i kind scientific c p t → rule.Suffix s start i kind scientific c p u → t ≡ u
+suffix-unique {s} {i = i} a b =
+    let cases : (get_or s i 0 ≡ 110) ⊎ (¬ (get_or s i 0 ≡ 110) × get_or s i 0 < 128) ⊎ (128 ≤ get_or s i 0) = grind in
+    elim cases [
+      | inl n ↦
+        let x = a.2 n in
+        let y = b.2 n in
+        let same = names.unique x.1 y.1 in
+        let size = single-unique {b = y.2} x.3 (grind only (same, y.3)) in
+        let width : (x.2 ≡ true) ⊎ (x.2 ≡ false) = grind in
+        elim width [
+          | inl short ↦ grind only (same, size, short, a.0, a.1, b.0, b.1, x.4 short, y.4)
+          | inr long ↦ grind only (a.0, a.1, b.0, b.1, follower (x.5 long) (y.5 (grind only (size, long))))
+        ]
+      | inr other ↦ elim other [
+          | inl plain ↦ grind only (a.0, a.1, b.0, b.1, follower (a.3 plain.0 plain.1) (b.3 plain.0 plain.1))
+          | inr wide ↦
+            let x = a.4 wide in
+            let y = b.4 wide in
+            let same = names.unique x.1 y.1 in
+            let unknown : (x.0.kind ≡ 0) ⊎ ¬ (x.0.kind ≡ 0) = grind in
+            elim unknown [
+              | inl bad ↦ grind only (a.0, a.1, b.0, b.1, follower (x.2 bad) (y.2 (grind only (same, bad))))
+              | inr ok ↦ grind only (a.0, a.1, b.0, b.1, follower (x.3 ok) (y.3 (grind only (same, ok))))
+            ]
+        ]
+    ]
+
+pub unique : {s : List ℕ} {start : ℕ} {t u : Token} →
+    rule.Scan s start t → rule.Scan s start u → t ≡ u
+unique (rule.radixed a x) (rule.radixed b y) =
+    prefixed-unique x (grind only (a.2, b.2, y))
+unique (rule.radixed a _) (rule.octal b _ _ _ _ _ _) = absurd (grind only (a.2, b.1))
+unique (rule.radixed {base} {missing} a _) (rule.leading b _ _ _ _) = absurd (b.3.4.0 base missing a)
+unique (rule.radixed {base} {missing} a _) (rule.ordinary b _) = absurd (b.3.4.0 base missing a)
+unique (rule.octal a _ _ _ _ _ _) (rule.radixed b _) = absurd (grind only (a.1, b.2))
+unique (rule.octal _ a _ i k c p) (rule.octal _ b _ j h d q) =
+    grind only (octal-unique a b, i, k, c, p, j, h, d, q)
+unique (rule.octal _ a end _ _ _ _) (rule.leading b _ _ _ _) =
+    let x = b.3.4.3 refl in absurd (grind only (octal-unique a x.1, end, x.2))
+unique (rule.octal a _ _ _ _ _ _) (rule.ordinary b _) = absurd (grind only (a, b.3.4.2))
+unique (rule.leading a _ _ _ _) (rule.radixed {base} {missing} b _) = absurd (a.3.4.0 base missing b)
+unique (rule.leading a _ _ _ _) (rule.octal _ b end _ _ _ _) =
+    let x = a.3.4.3 refl in absurd (grind only (octal-unique x.1 b, x.2, end))
+unique (rule.leading a i k c p) (rule.leading b j h d q) =
+    grind only (power-unique a b, i, k, c, p, j, h, d, q)
+unique (rule.leading a _ _ _ _) (rule.ordinary b _) = absurd (grind only (a.3.4.2, b.3.4.2))
+unique (rule.ordinary a _) (rule.radixed {base} {missing} b _) = absurd (a.3.4.0 base missing b)
+unique (rule.ordinary a _) (rule.octal b _ _ _ _ _ _) = absurd (grind only (a.3.4.2, b))
+unique (rule.ordinary a _) (rule.leading b _ _ _ _) = absurd (grind only (a.3.4.2, b.3.4.2))
+unique (rule.ordinary a x) (rule.ordinary b y) =
+    let eq = power-unique a b in
+    suffix-unique x (rw eq.0 (rw eq.1 (rw eq.2 (rw eq.3 (rw eq.4 y)))))
+
+abbrev pub Exact : List ℕ → ℕ → Token → Type 0
+Exact s i t = rule.Scan s i t × ((u : Token) → rule.Scan s i u → t ≡ u)
+
+pub exact : {s : List ℕ} {i : ℕ} {t : Token} → rule.Scan s i t → Exact s i t
+exact d = (d, λ _ other. unique d other)

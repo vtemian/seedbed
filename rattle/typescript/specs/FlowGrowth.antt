@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use Bool, ℕ, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod FlowGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Transitions enabled use root, skip, finish
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use control, handler, required, block, condition, binding-variable
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All, Grows, compose, identity
+from Rattle.seedbed_typescript.specs.StatementEntry use control as kind
+from Rattle.seedbed_typescript.specs.StatementForms use protected, handled
+from Rattle.seedbed_typescript.specs.StatementRules use Derive, plain, alternative, post-test, protected-body,
+    caught, uncaught, no-finally, finalized
+from Rattle.seedbed_typescript.specs.ConditionRules use OptionalSemi, Catch, unbound, bound, CatchCalls
+from Rattle.seedbed_typescript.specs.FlowSteps use ProtectedCalls, HandledCalls
+
+pub optional : (cap : ℕ) (a b : Parser) → OptionalSemi cap a b → Grows a b
+optional _ a b d =
+    let cases : (a.token.kind ≡ 27) ⊎ ¬ (a.token.kind ≡ 27) = grind in
+    elim cases [
+      | inl h ↦ skip a b (d.0 h)
+      | inr h ↦ rw (d.1 h) identity
+    ]
+
+pub flow : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (control m a b r)
+flow {r = Err _} _ _ = tt
+flow {cap} {m} {a} {b} {r = Ok _} (plain {q = q} {u} {x} header _ _ _ end) next = λ xs start pre.
+    let test = next (condition q u (Ok tt)) (inl refl) in
+    let body = next (required u x (Ok tt)) (inr refl) in
+    finish m (kind cap a.token.kind) x b start (compose (compose pre (skip a q header.0)) (compose test body)) end
+flow {m = m} {a} {b} {r = Ok _} (alternative {q = q} {u} {x} {y} {z} header _ _ token _ end) next = λ xs start pre.
+    let test = next (condition q u (Ok tt)) (inl refl) in
+    let left = next (required u x (Ok tt)) (inr (inl refl)) in
+    let right = next (required y z (Ok tt)) (inr (inr refl)) in
+    let lead = compose (compose pre (skip a q header.0)) test in
+    finish m 246 z b start (compose (compose lead left) (compose (skip x y token) right)) end
+flow {cap} {m} {a} {b} {r = Ok _} (post-test {q = q} {x} {y} {z} {u} _ first _ token _ semi end) next = λ xs start pre.
+    let body = next (required q x (Ok tt)) (inl refl) in
+    let test = next (condition y z (Ok tt)) (inr refl) in
+    let lead = compose (compose pre (skip a q first)) body in
+    finish m 247 u b start (compose (compose lead (skip x y token.1)) (compose test (optional cap z u semi))) end
+
+binding : {cap : ℕ} {a b : Parser} → (d : Catch cap a b (Ok tt)) → All (CatchCalls cap d) → Grows a b
+binding {a = a} {b} (unbound token _) _ = skip a b token.1
+binding {a = a} {b} (bound {p} {q} {x} token l _ r) next =
+    let lead = compose (skip a p token.1) (skip p q l.1) in
+    let value = next (binding-variable false q x (Ok tt)) refl in
+    compose (compose lead value) (skip x b r.1)
+
+guarded : {cap : ℕ} {a b : Parser} → (d : Derive cap protected a b (Ok tt)) →
+    All (ProtectedCalls cap d) → Grows a b
+guarded {a = a} {b} (protected-body {q = q} token _) next =
+    compose (skip a q token) (next (block q b (Ok tt)) refl)
+
+attempt : {cap : ℕ} {a b : Parser} → (d : Derive cap handled a b (Ok tt)) →
+    All (HandledCalls cap d) → Grows a b
+attempt (uncaught d _) next = guarded d next
+attempt (caught {q = q} {x} {y} d h _ end) next =
+    let lead = guarded d (λ g n. next g (inl n)) in
+    let head = binding h (λ g n. next g (inr (inl n))) in
+    let tail = next (block x y (Ok tt)) (inr (inr refl)) in
+    compose lead (root {a = q} {b = y} {k = 300} (compose head tail) end)
+
+pub exception : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → GoalStep cap (handler m a b r)
+exception {r = Err _} _ _ = tt
+exception {m = m} {b = b} {r = Ok _} (no-finally {q = q} d _ end) next = λ xs start pre.
+    finish m 259 q b start (compose pre (attempt d next)) end
+exception {m = m} {b = b} {r = Ok _} (finalized {q = q} {x} {y} d token _ end) next = λ xs start pre.
+    let lead = attempt d (λ g n. next g (inl n)) in
+    let body = next (block x y (Ok tt)) (inr refl) in
+    finish m 259 y b start (compose (compose pre lead) (compose (skip q x token.1) body)) end

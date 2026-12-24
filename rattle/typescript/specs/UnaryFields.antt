@@ -1,0 +1,81 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌
+mod UnaryFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, last, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, unary-in, chain, jsx-element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.JsxAgreement cap use derive as element
+from Rattle.seedbed_typescript.specs.JsxTree use Checked
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout
+from Rattle.seedbed_typescript.specs.Roots use Jsx
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Head, UnaryHeadCalls, required
+from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operator
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+pub from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+use Rattle.seedbed_typescript.specs.ChainFields cap as member
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.JsxTokens use leave
+use Rattle.seedbed_typescript.specs.UnaryRules cap as rules
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    base : {i j : ℕ} {v : View} → member.Shape i j v → Shape i j v
+    tag : {i j k : ℕ} {kids : View} → Jsx k → Layout k kids → Checked kids → Shape i j (add nil k i j kids)
+    post : {i x j : ℕ} {v : View} → member.Shape i x v → Shape i j (add nil 226 i j v)
+    update : {i x j : ℕ} {v : View} → member.Shape x j v → Shape i j (add nil 225 i j v)
+    prefix : {i x j k : ℕ} {v : View} → 221 ≤ k → k ≤ 225 →
+        Shape x j v → Shape i j (add nil k i j v)
+    assertion : {i l r x j t : ℕ} {kids v : View} → Syntax t → Shape x j v →
+        Shape i j (add nil 217 i j (join (add nil t l r kids) v))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+tagged : {a b : Parser} → Run (jsx-element a b (Ok tt)) → Meaning a b
+tagged {a} {b} d =
+    let s = element d in
+    (add nil s.0 a.token.start b.end s.1, tag s.2 s.3 s.4, s.5)
+
+wrap : {a u x b : Parser} {k : ℕ} → (d : Head a k u) →
+    ((g : Goal) → Need (UnaryHeadCalls d) g → Run g) → Meaning u x →
+    b ≡ leave (close (mark a) k x) → Meaning a b
+wrap {a} {u} {x} {b} {k} (rules.operator start other token) _ child eq =
+    let valid : 221 ≤ k × k ≤ 225 = grind only ((operator a k start).3, other) in
+    let pre = after (enter a) u x token child.2 in
+    let end : b.end ≡ x.end = grind only (eq) in
+    (add nil k a.token.start b.end child.0, prefix {x = u.token.start} valid.0 valid.1 (rw end child.1),
+        grind only (eq, finish a x (close (mark a) k x) k pre refl))
+wrap {a} {u} {x} {b} (rules.assertion {q} {x = t} _ l ty r) calls child eq =
+    let d = target q t ty (run (calls (typed true q t (Ok tt)) refl)).0 in
+    let v = add nil (last t).kind q.token.start t.end d.0 in
+    let pre = after (enter a) q u l.1 (before q t u {v = v} d.2 r.1) in
+    let out = merge a u x pre child.2 in
+    let end : b.end ≡ x.end = grind only (eq) in
+    (add nil 217 a.token.start b.end (join v child.0),
+        assertion {l = q.token.start} {r = t.end} {x = u.token.start} {kids = d.0} {v = child.0} d.1 (rw end child.1),
+        grind only (eq, finish a x (close (mark a) 217 x) 217 out refl))
+
+pub derive : {outer : Bool} {a b : Parser} → Run (unary-in outer a b (Ok tt)) → Meaning a b
+derive {a} {b} (node (rules.jsx _ _ _ _ _) calls) = tagged (calls (jsx-element a b (Ok tt)) refl)
+derive {a} {b} (node (rules.bare _ _ _) calls) =
+    let v = member.derive (calls (chain false false false a b (Ok tt)) refl) in
+    (v.0, base v.1, v.2)
+derive {a} {b} (node (rules.postfix {x = x} {y} _ _ token eq _) calls) =
+    let v = member.derive (calls (chain false false false a x (Ok tt)) refl) in
+    let out = before a x y v.2 token in
+    (add nil 226 a.token.start b.end v.0, post v.1, finish a y b 226 out eq)
+derive (node (rules.update (rules.assertion _ h _ _) op _ _) _) = absurd (grind only (h.0, op))
+derive {a} {b} (node (rules.update {u = u} {x} {k = k} (rules.operator start _ token) op _ eq) calls) =
+    let kind = start.0.5 (inr (inr (inr (inr op)))) in
+    let v = member.derive (calls (chain false false false u x (Ok tt)) (inr refl)) in
+    let out = after (enter a) u x token v.2 in
+    let end : b.end ≡ x.end = grind only (eq) in
+    (add nil 225 a.token.start x.end v.0, rw end (update v.1),
+        grind only (eq, kind, finish a x (close (mark a) k x) k out refl))
+derive (node (rules.prefix {u = u} {x} head _ _ _ _ eq) calls) =
+    let child : Meaning u x = elim (required u) [
+      | inl h ↦ tagged (calls (jsx-element u x (Ok tt)) (inr (inl (h, refl))))
+      | inr h ↦ derive (calls (unary-in false u x (Ok tt)) (inr (inr (h, refl))))
+    ] in
+    wrap head (λ g n. calls g (inl n)) child eq

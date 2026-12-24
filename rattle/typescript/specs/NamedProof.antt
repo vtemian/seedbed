@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod NamedProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Primitive
+from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.ReferenceRules cap use ReferenceWord, NamedBase, NamedSyntax, Reference
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, NamedCalls, ReferenceCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Evidence
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.DocFunctionProof cap as doc
+use Rattle.seedbed_typescript.specs.ReferenceProof cap as refs
+use Rattle.seedbed_typescript.specs.PredicateProof cap as predicate
+
+reference : (m : Mark) (a b c : Parser) (r s : Step) →
+    (x : Reference NamedSyntax m a b r) → (y : Reference NamedSyntax m a c s) →
+    ((g : Goal) → Need (ReferenceCalls x) g → Evidence true g) →
+    ((g : Goal) → Need (ReferenceCalls y) g → Evidence false g) → b ≡ c × r ≡ s
+reference m a b c r s x y sub other =
+    refs.agree m a b c r s (refs.plan true x sub) (refs.plan false y other)
+
+abbrev pub Named : Mark → Clause
+Named m mode a b r = (d : NamedBase NamedSyntax m a b r) × ((g : Goal) → Need (NamedCalls d) g → Evidence mode g)
+
+abbrev pub Word : ℕ → Type 0
+Word k = 80 ≤ k × ¬ (LiteralStart k) × ¬ (k ≡ 110)
+
+pub unique : (m : Mark) (a b c : Parser) (r s : Step) →
+    Word a.token.kind → Named m true a b r → Named m false a c s → b ≡ c × r ≡ s
+unique m a b c r s word (l, sub) (u, other) =
+    let k = a.token.kind in
+    let cases : ReferenceWord k ⊎ (k ≡ 116) ⊎ (Primitive k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
+        grind only (word) in
+    elim cases [
+      | inl h ↦ reference m a b c r s (l.0 h) (u.0 h)
+          (λ g n. sub g (inr (inl (h, n)))) (λ g n. other g (inr (inl (h, n))))
+      | inr (inl h) ↦
+          (move.emit {a = a} {k = 116} (l.1 h).0 (u.1 h).0, grind only ((l.1 h).1, (u.1 h).1))
+      | inr (inr (inl h)) ↦
+          let p = l.2 h.0 h.1 in
+          let q = u.2 h.0 h.1 in
+          let eq = move.nth {p = a} p.1 q.1 in
+          let dot : (p.0 ≡ 25) ⊎ ¬ (p.0 ≡ 25) = grind in
+          elim dot [
+            | inl matched ↦
+                let hq : q.0 ≡ 25 = rw (← eq) matched in
+                reference m a b c r s (p.2 matched) (q.2 hq)
+                    (λ g n. sub g (inr (inr (inl (h, (matched, n))))))
+                    (λ g n. other g (inr (inr (inl (h, (hq, n))))))
+            | inr absent ↦
+                let x = p.3 absent in
+                let y = q.3 (rw (← eq) absent) in
+                (move.emit {a = a} {k = k} x.0 y.0, grind only (x.1, y.1))
+          ]
+      | inr (inr (inr (inl h))) ↦
+          let p = l.3 h in
+          let q = u.3 h in
+          let eq = terminal.same-line {a = a} p.1 q.1 in
+          let test : (80 ≤ p.0) ⊎ (p.0 < 80) = grind in
+          elim test [
+            | inl matched ↦
+                let hq : 80 ≤ q.0 = rw (← eq) matched in
+                predicate.assertion m a b c r s
+                    (predicate.plan true (p.2 matched) (λ g n. sub g (inr (inr (inr (h, inl (matched, n)))))))
+                    (predicate.plan false (q.2 hq) (λ g n. other g (inr (inr (inr (h, inl (hq, n)))))))
+            | inr absent ↦
+                let hq : q.0 < 80 = rw (← eq) absent in
+                reference m a b c r s (p.3 absent) (q.3 hq)
+                    (λ g n. sub g (inr (inr (inr (h, inr (absent, n))))))
+                    (λ g n. other g (inr (inr (inr (h, inr (hq, n))))))
+          ]
+      | inr (inr (inr (inr h))) ↦
+          let p = l.4 h in
+          let q = u.4 h in
+          let eq = move.nth {p = a} p.1 q.1 in
+          let paren : (p.0 ≡ 21) ⊎ ¬ (p.0 ≡ 21) = grind in
+          elim paren [
+            | inl matched ↦
+                let hq : q.0 ≡ 21 = rw (← eq) matched in
+                doc.agree m a b c r s
+                    (doc.plan true (p.2 matched) (λ g n. sub g (inl (h, (matched, n)))))
+                    (doc.plan false (q.2 hq) (λ g n. other g (inl (h, (hq, n)))))
+            | inr absent ↦
+                let x = p.3 absent in
+                let y = q.3 (rw (← eq) absent) in
+                grind only (move.emit {a = a} {k = 80} x.1 y.1, x.2, y.2, x.3, y.3)
+          ]
+    ]

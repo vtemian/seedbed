@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeSuffixProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close
+from Rattle.seedbed_typescript.specs.DocRules cap use Start
+from Rattle.seedbed_typescript.specs.Types use Suffix
+from Rattle.seedbed_typescript.specs.TypeForms cap use TypeIndex
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, IndexCalls, typed
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+from Rattle.seedbed_typescript.specs.LoopProof use Same
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use begins
+use Rattle.seedbed_typescript.specs.TypeForms cap as ty
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+suffix : (p : Parser) {x y : ℕ} → Suffix p x → Suffix p y → x ≡ y
+suffix p l u =
+    let lines : (p.line ≡ true) ⊎ (p.line ≡ false) = grind in
+    elim lines [
+      | inl h ↦ grind only (l.0 h, u.0 h)
+      | inr h ↦
+          let a = l.1 h in
+          let b = u.1 h in
+          let cases : (p.token.kind ≡ 58) ⊎ ¬ (p.token.kind ≡ 58) = grind in
+          elim cases [
+            | inr n ↦ grind only (a.0, b.0, a.2, b.2, n)
+            | inl k ↦
+                let t = a.1 k in
+                let v = b.1 k in
+                let eq = move.skip {a = p} t.2 v.2 in
+                grind only (begins {a = t.0} {y = v.1} t.3 (rw eq v.3), t.4, v.4)
+          ]
+    ]
+
+abbrev Close : Mark → ℕ → Clause
+Close m k _ p b r = (x : Parser) × Expect 24 p x r × b ≡ elim r [ | Ok _ ↦ close m k x | Err _ ↦ x ]
+
+closing : (m : Mark) (k : ℕ) → Agrees (Close m k)
+closing _ _ p _ _ r s l u = grind only (terminal.expect 24 p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Bracket : Mark → Clause
+Bracket m mode p b r =
+    (Start p false × Close m 189 mode p b r) ⊎
+    (Start p true × Then (Call (typed true)) (Close m 200) mode p b r)
+
+bracket : (m : Mark) → Agrees (Bracket m)
+bracket m p b c r s (inl l) (inl u) = closing m 189 p b c r s l.1 u.1
+bracket _ p _ _ _ _ (inl l) (inr u) = absurd (grind only (begins {a = p} l.0 u.0))
+bracket _ p _ _ _ _ (inr l) (inl u) = absurd (grind only (begins {a = p} l.0 u.0))
+bracket m p b c r s (inr l) (inr u) =
+    bind {f = Call (typed true)} {g = Close m 200} (λ _ _ j _ z h d. h j z d) (closing m 200) p b c r s l.1 u.1
+
+abbrev Index : Mark → Clause
+Index m mode a b r = (p : Parser) × Skip a p × Bracket m mode p b r
+
+pub index : (m : Mark) → Agrees (Index m)
+index m a b c r s l u = bracket m l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : TypeIndex m a b r) →
+    ((g : Goal) → Need (IndexCalls d) g → Evidence mode g) → Index m mode a b r
+plan _ (ty.array-type {p} {x} _ h k d eq) _ = (p, h, inl (k, (x, d, eq)))
+plan _ (ty.bad-index {p} _ h k _) sub = (p, h, inr (k, stop (sub _ refl)))
+plan _ (ty.indexed {p} {q} {x} _ h k _ d eq) sub = (p, h, inr (k, next (sub _ refl) (x, d, eq)))
+
+abbrev lift : Step → Continue
+lift (Ok _) = Ok true
+lift (Err e) = Err e
+
+pub data Part (m : Mark) (mode : Bool) (p : Parser) : Parser → Continue → Type 0 where
+    done : Suffix p 0 → Part m mode p p (Ok false)
+    single : {x b : Parser} → Skip p x →
+        ((Suffix p 54 × b ≡ close m 316 x) ⊎ (Suffix p 58 × b ≡ close m 315 x)) → Part m mode p b (Ok true)
+    indexed : {b : Parser} {t : Step} → Suffix p 23 → Index m mode p b t → Part m mode p b (lift t)
+
+different : (m : Mark) (p : Parser) {x b : Parser} {n : ℕ} → Suffix p n →
+    ((Suffix p 54 × b ≡ close m 316 x) ⊎ (Suffix p 58 × b ≡ close m 315 x)) → (n ≡ 54) ⊎ (n ≡ 58)
+different _ p h (inl d) = inl (suffix p h d.0)
+different _ p h (inr d) = inr (suffix p h d.0)
+
+pub same : (m : Mark) → Same (Part m)
+same _ _ _ _ _ _ (done _) (done _) = (refl, refl)
+same m p _ _ _ _ (done h) (single {x} _ d) = absurd (grind only (different m p {x = x} h d))
+same m p _ _ _ _ (single {x} _ d) (done h) = absurd (grind only (different m p {x = x} h d))
+same _ p _ _ _ _ (done h) (indexed k _) = absurd (grind only (suffix p h k))
+same _ p _ _ _ _ (indexed k _) (done h) = absurd (grind only (suffix p h k))
+same m p _ _ _ _ (indexed h _) (single {x} _ d) = absurd (grind only (different m p {x = x} h d))
+same m p _ _ _ _ (single {x} _ d) (indexed h _) = absurd (grind only (different m p {x = x} h d))
+same m p b c _ _ (indexed {t = r} _ l) (indexed {t = s} _ u) = grind only (index m p b c r s l u)
+same _ p _ _ _ _ (single h (inl l)) (single k (inl u)) = grind only (move.skip {a = p} h k, l.1, u.1)
+same _ p _ _ _ _ (single h (inr l)) (single k (inr u)) = grind only (move.skip {a = p} h k, l.1, u.1)
+same _ p _ _ _ _ (single _ (inl l)) (single _ (inr u)) = absurd (grind only (suffix p l.0 u.0))
+same _ p _ _ _ _ (single _ (inr l)) (single _ (inl u)) = absurd (grind only (suffix p l.0 u.0))
+
+pub extension : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → Suffix a 23 → (d : TypeIndex m a b r) →
+    ((g : Goal) → Need (IndexCalls d) g → Evidence mode g) → Part m mode a b (lift r)
+extension mode h d sub = indexed h (plan mode d sub)

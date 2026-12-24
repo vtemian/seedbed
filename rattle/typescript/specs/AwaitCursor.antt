@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, List, [], length, Bool, true, false, cond, eqb, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_or, get_elem?, get_elem?-eq-get_or
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
+
+abbrev pub item : List Entry → ℕ → Entry
+item entries i = get_or entries i (0, false)
+
+unfoldable pub seek : List Entry → ℕ → ℕ
+seek _ zero = 0
+seek xs (suc i) = cond (item xs i).1 (seek xs i) (suc i)
+
+abbrev pub Boundary : List Entry → ℕ → ℕ → Type 0
+Boundary xs stop pos = pos ≤ stop ×
+    ((i : ℕ) → pos ≤ i → i < stop → (item xs i).1 ≡ true) ×
+    (0 < pos → (item xs (pos - 1)).1 ≡ false)
+
+pub boundary : (xs : List Entry) (stop : ℕ) → Boundary xs stop (seek xs stop)
+unfolding seek
+boundary _ zero = (grind, grind, grind)
+boundary xs (suc i) =
+    let prior = boundary xs i in
+    let choice : (item xs i).1 ≡ true ⊎ (item xs i).1 ≡ false = grind in
+    elim choice [
+      | inl yes-step ↦
+          (grind only (yes-step, prior.0), λ j lo hi. grind only (yes-step, prior.1 j, lo, hi),
+           grind only (yes-step, prior.2))
+      | inr stop ↦ (grind only (stop), grind only (stop), grind only (stop))
+    ]
+
+pub unique : {xs : List Entry} {stop p q : ℕ} → Boundary xs stop p → Boundary xs stop q → p ≡ q
+unique {p = p} {q} a b = grind only (a.0, b.0, a.1 (q - 1), b.1 (p - 1), a.2, b.2)
+
+abbrev pub Remaining : List Entry → ℕ → ℕ → Type 0
+Remaining xs stop pos = pos ≤ stop × seek xs stop ≡ seek xs pos
+
+pub step : {xs : List Entry} {stop pos i : ℕ} {entry : Entry} →
+    stop ≤ length xs → Remaining xs stop pos → pos ≡ suc i → get_elem? xs i ≡ some entry →
+    seek xs stop ≡ cond entry.1 (seek xs i) pos
+unfolding seek
+step {xs} {i = i} size cur eq hit =
+    let room : i < length xs = grind only (size, cur.0, eq) in
+    let read = get_elem?-eq-get_or xs (0, false) room in
+    grind only (hit, read, eq, cur.1)
+
+pub zero-left : {xs : List Entry} {stop pos : ℕ} → Remaining xs stop pos → pos ≤ 0 → seek xs stop ≡ 0
+unfolding seek
+zero-left cur done = grind only (cur.1, done)
+
+abbrev pub Cursor : Type 0
+Cursor = ℕ × Bool
+
+abbrev pub advance : List Entry → ℕ → Bool → ℕ → Cursor
+advance xs left active end =
+    let entry = item xs (left - 1) in
+    let resume : Cursor = (seek xs (left - 1), true) in
+    let consume : Cursor = (left - 1, false) in
+    cond (eqb (left - length xs) 0)
+      (cond (eqb left 0) (0, active)
+        (cond active
+          (cond (eqb end entry.0) consume
+            (cond (eqb (end - entry.0) 0) (left, true) resume))
+          (cond entry.1 resume consume)))
+      (0, false)
+
+pub crossed : (xs : List Entry) (left end : ℕ) → 0 < left → left ≤ length xs →
+    (item xs (left - 1)).0 < end → advance xs left true end ≡ (seek xs (left - 1), true)
+crossed xs left end positive room later = grind only (positive, room, later)
+
+pub aligned : (xs : List Entry) (left end : ℕ) → 0 < left → left ≤ length xs →
+    end ≡ (item xs (left - 1)).0 → advance xs left true end ≡ (left - 1, false)
+aligned xs left end positive room same = grind only (positive, room, same)
+
+pub waiting : (xs : List Entry) (left end : ℕ) → 0 < left → left ≤ length xs →
+    end < (item xs (left - 1)).0 → advance xs left true end ≡ (left, true)
+waiting xs left end positive room early = grind only (positive, room, early)
+
+pub bounded : (xs : List Entry) (left : ℕ) (active : Bool) (end : ℕ) →
+    (advance xs left active end).0 ≤ left × (advance xs left active end).0 ≤ length xs
+bounded xs left active end = grind only ((boundary xs (left - 1)).0)
+
+pub inert : (end : ℕ) → advance [] 0 false end ≡ (0, false)
+inert _ = refl
+
+abbrev pub activate : Parser → Parser
+activate p =
+    let next = advance p.schedule.now p.left p.reparsing p.end in
+    record p { left = next.0; reparsing = next.1; in_async = cond (eqb (length p.schedule.now) 0) false next.1 }
+
+pub script : (p : Parser) → p.schedule.now ≡ [] → p.left ≡ 0 → p.reparsing ≡ false →
+    activate p ≡ record p { in_async = false }
+script p none start plain = grind only (none, start, plain, inert p.end)
+
+pub probing : (p : Parser) → p.schedule.now ≡ [] → p.left ≡ 0 → p.reparsing ≡ true →
+    activate p ≡ record p { in_async = false }
+probing p none start active = grind only (none, start, active)
+
+pub limit : (p : Parser) →
+    (activate p).left ≤ p.left × (activate p).left ≤ length p.schedule.now
+limit p = bounded p.schedule.now p.left p.reparsing p.end

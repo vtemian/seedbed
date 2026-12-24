@@ -1,0 +1,108 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, length, inl, inr, refl, ◌<◌, ◌≡◌
+mod DispatchDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.DispatchAt cap use
+    Target, rule, braced, flow, iteration, selection, handler, jump, declared, imported, introduced, evaluated
+from Rattle.seedbed_typescript.specs.Routes cap use Route, Category, Body, choose
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Variables, Lead, Statement, Produces
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use Declared, Branch, Call
+from Rattle.seedbed_typescript.specs.StatementRules cap use Nested
+from Rattle.seedbed_typescript.specs.JumpRules cap use Jumps, child
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, last
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, statement, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, descend
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Prepared : Target → Bool → Parser → Parser → Step → Type 0
+Prepared i file a b r =
+    let p = enter a in
+    let q = child b r in
+    Jumps a b r × Variables a b r × Nested a b r ×
+    ((k : ℕ) → Category i p k → Statement k × Lead a.token.kind k) ×
+    ((d : Branch file p q r) × ((g : Goal) → Call {file = file} d g → Run g))
+
+prepare : (i : Target) (file : Bool) (a b : Parser) (r : Step) →
+    Misplaced (enter a) false → Route i (enter a) →
+    Run (rule i (enter a) (child b r) r) → Declared (Category i (enter a)) (enter a) (child b r) r →
+    Prepared i file a b r
+prepare braced _ _ _ _ _ impossible _ _ = absurd impossible
+prepare flow file a b r ok k d _ =
+    (grind only (k), grind only (k),
+        (grind only (k), λ _ _. project d, grind only (k), grind only (k), grind only (k)),
+        λ root cat. grind only (k, cat),
+        (inl (inl (inr (ok, inr (inr (inl k)), grind only (k)))),
+            λ g h. let eq : g ≡ rule flow (enter a) (child b r) r = grind only (k, h) in rw eq d))
+prepare iteration file a b r ok k d _ =
+    (grind only (k), grind only (k),
+        (grind only (k), grind only (k), grind only (k), λ _ _. project d, grind only (k)),
+        λ root cat. grind only (k, cat),
+        (inl (inl (inr (ok, inr (inr (inr (inl k))), grind only (k)))),
+            λ g h. let eq : g ≡ rule iteration (enter a) (child b r) r = grind only (k, h) in rw eq d))
+prepare selection file a b r ok k d _ =
+    (grind only (k), grind only (k),
+        (grind only (k), grind only (k), grind only (k), grind only (k), λ _ _. project d),
+        λ root cat. grind only (k, cat),
+        (inl (inl (inr (ok, inr (inr (inr (inr (inl k)))), grind only (k)))),
+            λ g h. let eq : g ≡ rule selection (enter a) (child b r) r = grind only (k, h) in rw eq d))
+prepare handler file a b r ok k d _ =
+    (grind only (k), grind only (k),
+        (grind only (k), grind only (k), λ _ _. project d, grind only (k), grind only (k)),
+        λ root cat. grind only (k, cat),
+        (inl (inl (inr (ok, inr (inr (inr (inr (inr (inl k))))), grind only (k)))),
+            λ g h. let eq : g ≡ rule handler (enter a) (child b r) r = grind only (k, h) in rw eq d))
+prepare jump file a b r ok k d _ =
+    (λ _ _. project d, grind only (k),
+        (grind only (k), grind only (k), grind only (k), grind only (k), grind only (k)),
+        λ root cat. grind only (k, cat),
+        (inl (inl (inr (ok, inr (inr (inr (inr (inr (inr (k)))))), grind only (k)))),
+            λ g h. let eq : g ≡ rule jump (enter a) (child b r) r = grind only (k, h) in rw eq d))
+prepare imported file a b r ok k d root =
+    (grind only (k.0), grind only (k.0), grind only (k.0),
+        λ _ cat. grind only (k.0, cat),
+        (inl (inr (inl (ok, k.0, (k.1, k.2, k.3), root))), λ _ eq. rw eq d))
+prepare declared file a b r ok k d root =
+    (grind only (k),
+        λ head _. inl (elim k [
+          | inl always ↦ absurd (grind only (head, always))
+          | inr (inl contextual) ↦ absurd (grind only (head, contextual.0))
+          | inr (inr enumeration) ↦ enumeration
+        ]), grind only (k), λ _ cat. grind only (k, cat),
+        (inl (inr (inr (inl (ok, k, root)))), λ _ eq. rw eq d))
+prepare introduced file a b r _ k d _ =
+    (grind only (k.1), λ _ _. inr (k.2, inr (k.3, project d)), grind only (k.1),
+        λ _ cat. grind only (k.1, cat),
+        (inl (inr (inr (inr (k, project d)))), λ _ eq. rw eq d))
+prepare evaluated file a b r _ k d _ =
+    (grind only (k.1), λ head _. inr ((k.4 head).0, inl (k.4 head).1), grind only (k.1),
+        λ _ cat. grind only (k.1, cat), (inr k, λ _ eq. rw eq d))
+
+pub finish : (i : Target) (file : Bool) (a : Parser) → Ready cap 7 a →
+    Misplaced (enter a) false → ¬ (a.token.kind ≡ 27) → Route i (enter a) →
+    Body i (enter a) → Answer cap file a
+finish i file a cur ok nonempty k (q, r, run, done, root) =
+    let room = descend {p = a} cur (grind) in
+    let b = frame.leave a q r in
+    let d = frame.nested cap a q r room done in
+    let h = prepare i file a b r ok k (rw d.1 run) (rw d.1 root) in
+    let result : r ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth = λ success.
+        let hit = root success in
+        let kinds = h.3 (last q).kind hit.1 in
+        ((grind only (success, hit.0), grind only (success, kinds.0), grind only (success, kinds.1)),
+            grind only (success, hit.2), (d.0.3 success).0) in
+    let step : Run (statement file a b r) =
+        node (((λ bad. absurd (grind only (room, bad)), λ _ semi. absurd (nonempty semi),
+                λ _. inl ok, λ _. d.2), d.0.0, h.0, h.1, result), h.2, λ _. h.4.0)
+            (λ g needs. h.4.1 g needs.1) in
+    (b, r, step, d.0)
+
+abbrev pub Bodies : Parser → Type 0
+Bodies p = (i : Target) → Route i p → Ready cap 6 p → Body i p
+
+pub total : (file : Bool) (a : Parser) → Ready cap 7 a →
+    Misplaced (enter a) false → ¬ (a.token.kind ≡ 19) → ¬ (a.token.kind ≡ 27) →
+    Bodies (enter a) → Answer cap file a
+total file a cur ok nonblock nonempty evaluate =
+    let pick = choose (enter a) ok nonblock nonempty in
+    finish pick.0 file a cur ok nonempty pick.1 (evaluate pick.0 pick.1 (cur.0, grind only (cur.1)))

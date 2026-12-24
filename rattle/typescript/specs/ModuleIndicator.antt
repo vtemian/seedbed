@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, eqb, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add
+from Rattle.seedbed_typescript.specs.SiblingScan use Predicate, Has, decide, Answer, Row
+
+abbrev pub Direct : ℕ → Bool → Predicate
+Direct marker reference kind _ = (kind ≡ marker) ⊎ (reference ≡ true × kind ≡ 284)
+
+abbrev pub Child : ℕ → Predicate
+Child parent = Direct 95 (eqb parent 272)
+
+abbrev pub Declaration : Predicate
+Declaration kind kids =
+    (kind ≡ 273) ⊎ (kind ≡ 278) ⊎ (kind ≡ 279) ⊎ Has (Child kind) kids
+
+abbrev pub External : View → Type 0
+External v = Has Declaration v
+
+pub external : (v : View) → External v ⊎ ¬ (External v)
+external = decide Declaration λ k kids.
+    let flags = decide (Child k) (λ _ _. grind) kids in
+    grind only (flags)
+
+pub marker : {xs : List Node} {i : ℕ} {n : Node} {flag result : Bool} →
+    Answer (Child n.kind) xs n.first i flag →
+    ((result ≡ true) ↔ ((n.kind ≡ 273) ⊎ (n.kind ≡ 278) ⊎ (n.kind ≡ 279) ⊎ (flag ≡ true))) →
+    Row Declaration xs i n result
+marker scan choice v d = grind only (choice, scan v d)
+
+pub answer : {xs : List Node} {lo hi : ℕ} {v : View} {x y : Bool} → Means xs lo hi v →
+    Answer Declaration xs lo hi x → Answer Declaration xs lo hi y → x ≡ y
+answer {v = v} d a b = grind only (a v d, b v d)
+
+pub exported : {pre kids : View} {i j l r x y : ℕ} →
+    External (add pre 244 i j (add (add nil 95 l r nil) 262 x y kids))
+unfolding Has
+exported = inl (inr (inr (inr (inr (inl (inl refl))))))
+
+pub required : {pre kids args : View} {i j l r : ℕ} →
+    External (add pre 272 i j (add kids 284 l r args))
+unfolding Has
+required = inl (inr (inr (inr (inl (inr (refl, refl))))))
+
+pub internal : {i j l r x y : ℕ} {name : View} →
+    ¬ (External (add nil 272 i j (add (add nil 80 l r nil) 167 x y name)))
+unfolding Has
+internal h = grind only (h)
+
+pub namespace : {i j l r : ℕ} →
+    ¬ (External (add nil 271 i j (add nil 80 l r nil)))
+unfolding Has
+namespace h = grind only (h)
+
+pub nested : {i j l r x y : ℕ} {body : View} →
+    ¬ (External (add nil 268 i j (add (add nil 80 x y nil) 269 l r body)))
+unfolding Has
+nested h = grind only (h)

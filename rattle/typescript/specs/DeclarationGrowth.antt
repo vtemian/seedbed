@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use Bool, ℕ, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod DeclarationGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish, semi
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark, close, Step
+from Rattle.seedbed_typescript.specs.Goals use declaration, summary, export-statement, import-statement, function, class,
+    variables, prefix, namespace-body, property-name, initialize
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
+from Rattle.seedbed_typescript.specs.TypeDeclarationGrowth enabled use type-decl
+use Rattle.seedbed_typescript.specs.NamespaceRules as ns
+use Rattle.seedbed_typescript.specs.EnumRules as e
+use Rattle.seedbed_typescript.specs.DispatchRules as d
+
+name : (cap k : ℕ) (a p : Parser) → ns.ModuleName cap k a p (Ok tt) → Grows a p
+name cap k a p d =
+    let dot : (k ≡ 25) ⊎ ¬ (k ≡ 25) = grind in
+    let ext : ns.External cap k a ⊎ ¬ (ns.External cap k a) = grind in
+    elim dot [
+      | inl h ↦ emit {a = enter a} {b = p} {k = 80} (d.2 h).1
+      | inr n ↦ elim ext [
+          | inl h ↦ emit {a = enter a} {b = p} {k = 11} (d.3 h).0
+          | inr o ↦ emit {a = enter a} {b = p} {k = 80} (d.4 n o).1
+        ]
+    ]
+
+pub namespace : {cap : ℕ} {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → GoalStep cap (namespace-body m k a b r)
+namespace {r = Err _} _ _ = tt
+namespace {cap} {m} {k} {a} {b} {r = Ok _} (ns.dotted {p} {q} {x} h op eq) next = λ xs start pre.
+    let lead = compose (name cap k a p h.0) (skip p q op.1) in
+    let nested = next (namespace-body (mark q) 25 q x (Ok tt)) refl (track q) refl identity in
+    finish m 268 x (enter b) start (compose (compose pre lead) nested) eq
+namespace {cap} {m} {k} {a} {b} {r = Ok _} (ns.ambient-end {p} {x} h _ op eq) _ = λ xs start pre.
+    finish m 268 x (enter b) start (compose (compose pre (name cap k a p h.0)) (semi p x op)) eq
+namespace {cap} {m} {k} {a} {b} {r = Ok _} (ns.module-close {p} {x} {q} h _ _ op eq) next = λ xs start pre.
+    let body = compose (next (prefix p x) refl) (skip x q op.1) in
+    let block = root {a = p} {b = q} {c = close (mark p) 269 q} {k = 269} body refl in
+    finish m 268 (close (mark p) 269 q) (enter b) start (compose (compose pre (name cap k a p h.1.0)) block) eq
+
+enum-prefix : {cap : ℕ} {a b : Parser} → (d : e.EnumPrefix cap a b) → All (e.EnumPrefixCalls cap d) → Grows a b
+enum-prefix {a = a} (e.enum-open {q} {x} h op eq) _ =
+    let id = emit {a = h.0} {b = q} {k = 80} h.2.1 in
+    rw eq (compose (compose (skip a h.0 h.1.1) id) (skip q x op.1))
+enum-prefix {b = b} (e.enum-next {p} {q} {x} {y} d item sep _) next =
+    let pre = enum-prefix d (λ g n. next g (inl n)) in
+    let key = next (property-name p q (Ok tt)) (inr (inl refl)) in
+    let value = next (initialize q x (Ok tt)) (inr (inr refl)) in
+    let member = root {a = p} {b = x} {k = 307} (compose key value) item.2 in
+    let end : Grows y b = elim sep [ | inl h ↦ skip y b h.1 | inr h ↦ rw h.1 identity ] in
+    compose (compose pre member) end
+
+enumeration : {cap : ℕ} {m : Mark} {a b : Parser} → (d : e.Enum cap m a b (Ok tt)) →
+    All (e.EnumCalls cap d) → Across m a b
+enumeration {cap} {m} {a} {b} (e.enum-end {p} {q} d _ op eq) next = λ xs start pre.
+    let end = skip (e.restoreEnum cap a p) q op.1 in
+    finish m 267 q b start (compose (compose pre (enum-prefix d next)) end) eq
+
+pub category : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (declaration a b r)
+category {r = Err _} _ _ = tt
+category {a = a} {b} {r = Ok _} (d.decl-export {p} {f = f} _ _) next =
+    next (export-statement (mark a) p b (Ok tt)) (inr refl) (track a) refl (next (summary false a p (Ok f)) (inl refl))
+category {a = a} {b} {r = Ok _} (d.decl-import {p} {f = f} _ _) next =
+    next (import-statement (mark a) p b (Ok tt)) (inr refl) (track a) refl (next (summary false a p (Ok f)) (inl refl))
+category {a = a} {b} {r = Ok _} (d.decl-function {p} {f = f} _ _) next =
+    let pre = next (summary false a p (Ok f)) (inl refl) in
+    next (function (mark a) false f.asynchronous f.defaulted f.exported p b (Ok tt)) (inr refl) (track a) refl pre
+category {a = a} {b} {r = Ok _} (d.decl-class {p} {f = f} _ _) next =
+    next (class (mark a) false f.exported p b (Ok tt)) (inr refl) (track a) refl (next (summary false a p (Ok f)) (inl refl))
+category {a = a} {r = Ok _} (d.decl-type {p} {f = f} _ _ h) next =
+    type-decl h (λ g n. next g (inr n)) (track a) refl (next (summary false a p (Ok f)) (inl refl))
+category {a = a} {r = Ok _} (d.decl-enum {p} {f = f} _ _ h) next =
+    enumeration h (λ g n. next g (inr n)) (track a) refl (next (summary false a p (Ok f)) (inl refl))
+category {a = a} {b} {r = Ok _} (d.decl-module {p} {x} {f = f} _ h) next =
+    let pre = next (summary false a p (Ok f)) (inl refl) in
+    let lead : Grows p x = elim h [ | inl t ↦ rw t.1 identity | inr t ↦ skip p x t.1 ] in
+    next (namespace-body (mark a) p.token.kind x b (Ok tt)) (inr refl) (track a) refl (compose pre lead)
+category {a = a} {r = Ok _} (d.decl-list {p} {x} {y} {f = f} _ _ _ op eq) next =
+    let pre = next (summary false a p (Ok f)) (inl refl) in
+    let body = next (variables false p x (Ok tt)) (inr refl) in
+    root {a = a} {b = y} {k = 244} (compose (compose pre body) (semi x y op)) eq

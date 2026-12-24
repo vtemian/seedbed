@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌↔◌, ◌≡◌
+mod InferProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close
+from Rattle.seedbed_typescript.specs.TokenDomain use after
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.OperandRules cap use Infer, InferCalls, infer-name, infer-constraint, infer-finish
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.InferAgreement cap as constraint
+use Rattle.seedbed_typescript.specs.InferBoundResult as bound
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Execution : Bool → Parser → Parser → Step → Type 0
+Execution mode a b r = (d : Infer mode a b r) × Children (InferCalls d)
+
+abbrev pub Name : Parser → Parser → Step → Type 0
+Name p q r = EntityHead true 1003 p q r × ((r ≡ Ok tt) ↔ ts.Name p.generator p.in_async p.token.kind)
+
+pub identify : {a p q : Parser} {r : Step} → Skip a p → EntityHead true 1003 p q r → Name p q r
+identify {a} {p} {r = Ok _} s d =
+    let k : ¬ (p.token.kind ≡ 1) = grind only (d.0) in
+    (d, grind only (k, after {a = a} s, (d.1 k refl).0))
+identify {a} {p} {r = Err _} s d =
+    (d, (λ bad. absurd (grind only (bad)), λ name.
+        let k : ¬ (p.token.kind ≡ 1) = grind only (name) in
+        absurd (grind only (name, after {a = a} s, (d.1 k refl).0))))
+
+pub data Parameter (mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → Name p b (Err e) → Parameter mode p b (Err e)
+    rejected : {q b : Parser} {e : Diagnostic} → Name p q (Ok tt) → bound.Result cap mode q b (Err e) →
+        Parameter mode p b (Err e)
+    named : {q x y : Parser} → Name p q (Ok tt) → bound.Result cap mode q x (Ok tt) →
+        y ≡ close (mark p) ts.type_inferParam x → Parameter mode p y (Ok tt)
+
+abbrev pub Meaning : Bool → Parser → Parser → Step → Type 0
+Meaning mode a b r = (p y : Parser) × Expected ts.type_infer a p (Ok tt) × Parameter mode p y r ×
+    b ≡ elim r [ | Ok _ ↦ close (mark a) ts.type_inferNode y | Err _ ↦ y ]
+
+pub forward : {mode : Bool} {a b : Parser} {r : Step} → Execution mode a b r → Meaning mode a b r
+forward {a = a} {b} (infer-name {p} k s bad, _) =
+    (p, b, (expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s), missing (identify {a = a} s bad), refl)
+forward {a = a} {b} (infer-constraint {p} k s n d, sub) =
+    (p, b, (expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s),
+        rejected (identify {a = a} s n) (bound.result (d, sub)), refl)
+forward {a = a} (infer-finish {p} {x = x} k s n d eq, sub) =
+    (p, close (mark p) ts.type_inferParam x, (expect {k = 140} {a = a} {b = p} {r = Ok tt}).0 (k, s),
+        named (identify {a = a} s n) (bound.result (d, sub)) refl, eq)
+
+pub reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Execution mode a b r
+reverse {a = a} (p, _, left, missing n, eq) =
+    let d = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 left in
+    rw eq (infer-name d.0 d.1 n.0, λ _ h. absurd h)
+reverse {a = a} (p, _, left, rejected n child, eq) =
+    let d = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 left in
+    let tail = constraint.agreement.1 child.0.0 in
+    rw eq (infer-constraint d.0 d.1 n.0 tail.0, tail.1)
+reverse {a = a} (p, _, left, named n child end, eq) =
+    let d = (expect {k = 140} {a = a} {b = p} {r = Ok tt}).1 left in
+    let tail = constraint.agreement.1 child.0.0 in
+    (infer-finish d.0 d.1 n.0 tail.0 (rw end at eq), tail.1)
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → (Execution mode a b r ↔ Meaning mode a b r)
+agreement = (forward, reverse)

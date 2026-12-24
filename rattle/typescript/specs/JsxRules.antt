@@ -1,0 +1,187 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod JsxRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use Option, Some, None, length, ◌+◌
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, enter, Reset, Expect, mark, close, issue
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence
+from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx
+from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
+from Rattle.seedbed_typescript.specs.JsxOpeningError use Diagnosis
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
+from Rattle.seedbed_typescript.specs.JsxTokens use Opened, MissingDots, End, AttributeString, Priority, TagName, Stop,
+    list-mark, TextAt, TextEnd, TextStart, unclosed, ChildError, Closing, ArgumentError, leave, Finish
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, empty as absent-call, seq, jsx-element, type-arguments
+
+pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Container attribute spread a b (Err e)
+    vacant : {p x b : Parser} → spread ≡ false → Expect 19 a p (Ok tt) → Expect 20 p x (Ok tt) →
+        b ≡ close (mark a) 295 x → Container attribute spread a b (Ok tt)
+    ellipsis : {b : Parser} {e : Diagnostic} → spread ≡ true → Expect 19 a b (Ok tt) →
+        MissingDots b e → Container attribute spread a b (Err e)
+    absent : {b : Parser} {e : Diagnostic} → Opened attribute spread a b → End b →
+        e ≡ record { code = 1109; offset = b.end } → Container attribute spread a b (Err e)
+    invalid : {x b : Parser} {e : Diagnostic} → Opened attribute spread a x → ¬ (End x) → Sequence true x b (Err e) →
+        Container attribute spread a b (Err e)
+    populated : {x y z b : Parser} {r : Step} → Opened attribute spread a x → ¬ (End x) → Sequence true x y (Ok tt) →
+        Expect 20 y z r → b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] →
+        Container attribute spread a b r
+
+pub data Value (a : Parser) : Parser → Step → Type 0 where
+    braces : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true false a b r → Value a b r
+    element : {b : Parser} {r : Step} → a.token.kind ≡ 30 → Body a b r →
+        (r ≡ Ok tt → Builds Jsx a b × ¬ (Adjacent a b)) → Value a b r
+    adjacent : {b : Parser} → Adjacent a b → Body a b (Ok tt) → Builds Jsx a b → Value a b (Err (overlap a))
+    text : {b : Parser} {r : Step} → a.token.kind ≡ 11 → AttributeString a b r → Value a b r
+    bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (a.token.kind ≡ 30) →
+        ¬ (a.token.kind ≡ 11) → Priority a 1145 e → b ≡ a → Value a b (Err e)
+
+pub data Attribute (a : Parser) : Parser → Step → Type 0 where
+    spread : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true true a b r → Attribute a b r
+    bad-key : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → TagName false a b (Err e) →
+        Attribute a b (Err e)
+    bare : {p b : Parser} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) → ¬ (p.token.kind ≡ 64) →
+        b ≡ close (mark a) 292 p → Attribute a b (Ok tt)
+    initialized : {p q x b : Parser} {r : Step} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) →
+        Expect 64 p q (Ok tt) → Value q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 292 x ] →
+        Attribute a b r
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    empty : Prefix a a
+    append : {p b : Parser} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        p.token.start < b.token.start → Prefix a b
+
+pub data Attributes (a : Parser) : Parser → Step → Type 0 where
+    failed : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Err e) →
+        Attributes a b (Err e)
+    blocked : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Attributes a b (Err e)
+    done : {p b : Parser} → Prefix a p → Stop p → b ≡ close (list-mark a) 293 p → Attributes a b (Ok tt)
+
+pub data Child (a : Parser) : Parser → Step → Type 0 where
+    nested : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 60 →
+        ¬ (get_or a.source.now (a.end + 1) 0 ≡ 47) → Body a b r → (r ≡ Ok tt → Builds Jsx a b) → Child a b r
+    interpolation : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 123 →
+        Container false false a b r → Child a b r
+    content : {end pos : ℕ} {x b : Parser} → TextAt a → TextEnd a.source.now a.end end None →
+        end < length a.source.now → TextStart a.source.now a.end end pos → Reset a end x →
+        b ≡ close (record (mark a) { start = pos }) 12 x → Child a b (Ok tt)
+
+pub data Forest (a : Parser) : Parser → Type 0 where
+    start : Forest a a
+    more : {p b : Parser} → Forest a p → Child p b (Ok tt) → p.end < b.end → Forest a b
+
+pub data Children (location : ℕ) (fragment : Bool) (a : Parser) : Parser → Step → Type 0 where
+    eof : {b : Parser} {e : Diagnostic} → Forest a b → length b.source.now ≤ b.end →
+        e ≡ unclosed location fragment → Children location fragment a b (Err e)
+    close-tag : {b : Parser} → Forest a b → Closing b → Children location fragment a b (Ok tt)
+    child-error : {p b : Parser} {err e : Diagnostic} → Forest a p → Child p b (Err err) →
+        ChildError b (unclosed location fragment) err e → Children location fragment a b (Err e)
+    text-eof : {p b : Parser} {problem : Option Diagnostic} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end (length p.source.now) problem → Reset p (length p.source.now) b →
+        e ≡ unclosed location fragment → Children location fragment a b (Err e)
+    text-error : {p b : Parser} {end : ℕ} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end end (Some e) → end < length p.source.now → b ≡ p →
+        Children location fragment a b (Err e)
+    no-progress : {p b : Parser} {e : Diagnostic} → Forest a p → Child p b (Ok tt) → b.end ≤ p.end →
+        e ≡ issue b.token 1128 → Children location fragment a b (Err e)
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = a.depth < cap × Expect 30 (enter a) p (Ok tt)
+
+abbrev pub Named : Parser → ℕ → ℕ → ℕ → Parser → Type 0
+Named a first last loc x =
+    (p y : Parser) × Start a p × ¬ (p.token.kind ≡ 32) × first ≡ length p.nodes × loc ≡ p.token.start ×
+    TagName true p y (Ok tt) × last ≡ length y.nodes ×
+    (y.token.kind ≡ 30 → Arguments y x (Ok tt)) × (¬ (y.token.kind ≡ 30) → x ≡ y)
+
+pub data Head (a : Parser) (f : Bool) (first last loc : ℕ) : Parser → Type 0 where
+    fragment : {p : Parser} → Start a p → p.token.kind ≡ 32 → f ≡ true →
+        first ≡ length p.nodes → last ≡ first → loc ≡ p.token.start → Head a f first last loc p
+    named : {x q : Parser} → Named a first last loc x → f ≡ false →
+        Attributes x q (Ok tt) → ¬ (q.token.kind ≡ 44) → Head a f first last loc q
+
+pub data Element (a : Parser) : Parser → Step → Type 0 where
+    depth : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → Exhausted a b e → Element a b (Err e)
+    angle : {b : Parser} {e : Diagnostic} → a.depth < cap → Expect 30 (enter a) b (Err e) → Element a b (Err e)
+    bad-tag : {p b : Parser} {e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p b (Err e) →
+        Element a b (Err e)
+    bad-types : {p x b : Parser} {err e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) →
+        TagName true p x (Ok tt) → x.token.kind ≡ 30 → Arguments x b (Err err) → ArgumentError p.token.start b err e →
+        Element a b (Err e)
+    bad-attributes : {i j loc : ℕ} {x b : Parser} {err e : Diagnostic} → Named a i j loc x →
+        Attributes x b (Err err) → Diagnosis loc b err e → Element a b (Err e)
+    self-closing : {i j loc : ℕ} {x p q z b : Parser} {r : Step} → Named a i j loc x →
+        Attributes x p (Ok tt) → Expect 44 p q (Ok tt) → Expect 32 q z r →
+        b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ] → Element a b r
+    bad-head : {i j loc : ℕ} {f : Bool} {q b : Parser} {e : Diagnostic} → Head a f i j loc q →
+        Expect 32 q b (Err e) → Element a b (Err e)
+    paired-element : {i j loc : ℕ} {f : Bool} {q x p y b : Parser} {u r : Step} → Head a f i j loc q →
+        Expect 32 q x (Ok tt) → p ≡ close (mark a) (cond f 290 287) x →
+        Children (cond f a.end loc) f p y u → Finish a f i j y u b r → Element a b r
+
+abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} →
+    Container attribute spread a b r → Calls
+ContainerCalls (opening _) = absent-call
+ContainerCalls (vacant _ _ _ _) = absent-call
+ContainerCalls (ellipsis _ _ _) = absent-call
+ContainerCalls (absent _ _ _) = absent-call
+ContainerCalls (invalid {x} {b} {e} _ _ _) = one (seq true x b (Err e))
+ContainerCalls (populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
+
+abbrev pub ValueCalls : {a b : Parser} {r : Step} → Value a b r → Calls
+ValueCalls (braces _ d) = ContainerCalls d
+ValueCalls {a} {b} {r} (element _ _ _) = one (jsx-element a b r)
+ValueCalls {a} {b} (adjacent _ _ _) = one (jsx-element a b (Ok tt))
+ValueCalls (text _ _) = absent-call
+ValueCalls (bad-value _ _ _ _ _) = absent-call
+
+abbrev pub JsxItemCalls : {a b : Parser} {r : Step} → Attribute a b r → Calls
+JsxItemCalls (spread _ d) = ContainerCalls d
+JsxItemCalls (bad-key _ _) = absent-call
+JsxItemCalls (bare _ _ _ _) = absent-call
+JsxItemCalls (initialized _ _ _ d _) = ValueCalls d
+
+abbrev pub JsxPrefixCalls : {a p : Parser} → Prefix a p → Calls
+JsxPrefixCalls empty = absent-call
+JsxPrefixCalls (append pre _ item _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+
+abbrev pub JsxListCalls : {a b : Parser} {r : Step} → Attributes a b r → Calls
+JsxListCalls (failed pre _ item) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+JsxListCalls (blocked pre _ item _ _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+JsxListCalls (done pre _ _) = JsxPrefixCalls pre
+
+abbrev pub ChildCalls : {a b : Parser} {r : Step} → Child a b r → Calls
+ChildCalls {a} {b} {r} (nested _ _ _ _ _) = one (jsx-element a b r)
+ChildCalls (interpolation _ _ d) = ContainerCalls d
+ChildCalls (content _ _ _ _ _ _) = absent-call
+
+abbrev pub ForestCalls : {a p : Parser} → Forest a p → Calls
+ForestCalls start = absent-call
+ForestCalls (more pre d _) = both (ForestCalls pre) (ChildCalls d)
+
+abbrev pub ChildrenCalls : {n : ℕ} {f : Bool} {a b : Parser} {r : Step} → Children n f a b r → Calls
+ChildrenCalls (eof pre _ _) = ForestCalls pre
+ChildrenCalls (close-tag pre _) = ForestCalls pre
+ChildrenCalls (child-error pre d _) = both (ForestCalls pre) (ChildCalls d)
+ChildrenCalls (text-eof pre _ _ _ _) = ForestCalls pre
+ChildrenCalls (text-error pre _ _ _ _) = ForestCalls pre
+ChildrenCalls (no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
+
+abbrev pub TagArguments : Parser → Parser → Calls
+TagArguments y x = guarded y.token.kind 30 (λ _. one (type-arguments y x (Ok tt)))
+
+abbrev pub HeadCalls : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → Head a f i j loc p → Calls
+HeadCalls (fragment _ _ _ _ _ _) = absent-call
+HeadCalls (named {x} name _ attrs _) = both (TagArguments name.1 x) (JsxListCalls attrs)
+
+abbrev pub JsxElementCalls : {a b : Parser} {r : Step} → Element a b r → Calls
+JsxElementCalls (depth _ _) = absent-call
+JsxElementCalls (angle _ _) = absent-call
+JsxElementCalls (bad-tag _ _ _) = absent-call
+JsxElementCalls (bad-types {x} {b} {err} _ _ _ _ _ _) = one (type-arguments x b (Err err))
+JsxElementCalls (bad-attributes {x} name attrs _) = both (TagArguments name.1 x) (JsxListCalls attrs)
+JsxElementCalls (self-closing {x} name attrs _ _ _) = both (TagArguments name.1 x) (JsxListCalls attrs)
+JsxElementCalls (bad-head h _) = HeadCalls h
+JsxElementCalls (paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)

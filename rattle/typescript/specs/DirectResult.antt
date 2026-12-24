@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ℕ, Bool, Err, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.RuleBudget use stable
+use Rattle.seedbed_typescript.specs.StatementBudget as budget
+use Rattle.seedbed_typescript.specs.DirectVariable as direct
+use Rattle.seedbed_typescript.specs.VariableBoundary as boundary
+use Rattle.seedbed_typescript.specs.JumpRules as jump
+
+abbrev pub Statement : Parser → Rule
+Statement a cap = direct.Meaning cap a
+
+unique : (a : Parser) → Determined (Statement a)
+unique a cap b r d c s other = direct.determined cap d other
+
+move : (a : Parser) → Replay (Statement a)
+move a cap hi b r (inl limit) clear le =
+    absurd (grind only (rw limit.2 at clear))
+move a cap hi b r (inr parsed) clear le =
+    let run = boundary.reverse cap parsed.1 in
+    inr (grind only (parsed.0, le), boundary.forward hi ((stable run clear).1 hi le).0)
+
+answer : (file : Bool) (a : Parser) (cap : ℕ) → direct.Direct cap (enter a) → Ready cap 7 a →
+    Answer (Statement a) cap
+answer file a cap guard ready =
+    let run = budget.item cap file a ready in
+    (run.0, run.1, direct.forward cap guard (run.2.1 cap (grind)).0, run.2.0)
+
+abbrev pub Whole : ℕ → Parser → Parser → Step → Type 0
+Whole cap a b r =
+    direct.Direct cap (enter a) → Verified (Statement a) cap b r (Ready cap 7 a)
+
+pub conclude : (cap : ℕ) (file : Bool) (a b : Parser) (r : Step) →
+    (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) →
+    (direct.Direct cap (enter a) → a.depth < cap →
+        boundary.Statement cap (enter a) (jump.child cap b r) r) → Whole cap a b r
+conclude cap file a b r full selected guard =
+    let cases : (cap ≤ a.depth) ⊎ (a.depth < cap) = grind in
+    let d : Statement a cap b r = elim cases [
+      | inl limit ↦ inl (limit, (full limit).1, (full limit).0)
+      | inr room ↦ inr (room, selected guard room)
+    ] in
+    actual (Statement a) (unique a) (move a) d (answer file a cap guard)

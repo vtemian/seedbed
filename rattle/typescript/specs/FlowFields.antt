@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ℕ, List, length, true, Ok, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod FlowFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Skip
+from Rattle.seedbed_typescript.specs.Goals use control, required, condition
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Cursor use restart
+from Rattle.seedbed_typescript.specs.StatementEntry cap use control as kind
+from Rattle.seedbed_typescript.specs.StatementRules cap use plain, alternative, post-test
+from Rattle.seedbed_typescript.specs.ConditionRules cap use tested, OptionalSemi
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.Forest use View, Means, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose, preserve
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, before
+from Rattle.seedbed_typescript.specs.Fields use join, Output, after, merge, finish
+from Rattle.seedbed_typescript.specs.BodyFields cap use Named, Test, required-body, test
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.GrowthAt true use identity
+
+abbrev pub Arm : List ℕ → View → Type 0
+Arm s v = (i start stop : ℕ) × Named s i start stop v
+
+shift : {s t : List ℕ} {v : View} → s ≡ t → Arm t v → Arm s v
+shift eq d = rw eq d
+
+pub data Shape (s : List ℕ) : ℕ → View → Type 0 where
+    simple : {k : ℕ} {cond body : View} →
+        ((k ≡ 246) ⊎ (k ≡ 248) ⊎ (k ≡ 255)) → Test cond → Arm s body → Shape s k (join cond body)
+    choice : {cond left right : View} → Test cond → Arm s left → Arm s right →
+        Shape s 246 (join cond (join left right))
+    repeat : {body cond : View} → Arm s body → Test cond → Shape s 247 (join body cond)
+
+leading : (a q u : Parser) → Skip a q → Run (condition q u (Ok tt)) → Grows [] a.nodes →
+    (v : View) × Test v × Output a u v × Ready u × a.source.now ≡ u.source.now
+leading a q u keyword (node (tested left group) calls) rows =
+    let d : Run (condition q u (Ok tt)) = node (tested left group) calls in
+    let cur : Ready q = (restart {a = a} {b = q} keyword (grind only (left.0)), rw keyword.1 rows) in
+    let value = test q u d cur.1 in
+    let move = run d in
+    (value.0, value.1, after a q u keyword value.2, advance q u cur move,
+        grind only (keyword.1, (move.1 cur.0).3))
+
+ending : (a p b : Parser) {v : View} → Output a p v → OptionalSemi p b → Output a b v
+ending a p b rows d =
+    let cases : (p.token.kind ≡ 27) ⊎ ¬ (p.token.kind ≡ 27) = grind in
+    elim cases [
+      | inl hit ↦ grind only (rows, (d.0 hit).1)
+      | inr miss ↦ rw (d.1 miss) rows
+    ]
+
+abbrev pub Fields : Parser → Parser → Type 0
+Fields a b = (k : ℕ) × (kids : View) × Shape a.source.now k kids × Builds a b k kids
+
+pub derive : (a b : Parser) → Run (control (mark a) a b (Ok tt)) → Grows [] a.nodes → Fields a b
+derive a b (node (plain {q = q} {u} {x} header _ ordinary _ end) calls) rows =
+    let cond = leading a q u header.0 (calls (condition q u (Ok tt)) (inl refl)) rows in
+    let arm = required-body u x (calls (required u x (Ok tt)) (inr refl)) (λ _. cond.3.0) cond.3.1 in
+    let body : Arm a.source.now arm.0 = (u.end, u.token.start, x.end, rw cond.4 arm.1) in
+    let k = kind a.token.kind in
+    (k, join cond.0 arm.0, simple (grind only (ordinary)) cond.1 body,
+        finish a x b k (merge a u x cond.2 arm.2) end)
+derive a b (node (alternative {q = q} {u} {x} {y} {z} header _ _ token _ end) calls) rows =
+    let cond = leading a q u header.0 (calls (condition q u (Ok tt)) (inl refl)) rows in
+    let d = calls (required u x (Ok tt)) (inr (inl refl)) in
+    let left = required-body u x d (λ _. cond.3.0) cond.3.1 in
+    let mid = advance u x cond.3 (run d) in
+    let right = required-body y z (calls (required y z (Ok tt)) (inr (inr refl)))
+        (restart {a = x} {b = y} token) (rw token.1 mid.1) in
+    let same : a.source.now ≡ y.source.now = grind only (cond.4, ((run d).1 cond.3.0).3, token.1) in
+    let first : Arm a.source.now left.0 = (u.end, u.token.start, x.end, rw cond.4 left.1) in
+    let second : Arm a.source.now right.0 = shift same (y.end, y.token.start, z.end, right.1) in
+    let tail = merge u x z left.2 (after x y z token right.2) in
+    (246, join cond.0 (join left.0 right.0), choice cond.1 first second,
+        finish a z b 246 (merge a u z cond.2 tail) end)
+derive a b (node (post-test {q = q} {x} {y} {z} {u} _ first _ token _ semi end) calls) rows =
+    let d = calls (required q x (Ok tt)) (inl refl) in
+    let pre : Grows [] q.nodes = rw first.1 rows in
+    let arm = required-body q x d (restart {a = a} {b = q} first) pre in
+    let mid = compose {xs = []} {ys = q.nodes} {zs = x.nodes} pre (run d).0 in
+    let cond = leading x y z token.1 (calls (condition y z (Ok tt)) (inr refl)) mid in
+    let same : a.source.now ≡ q.source.now = grind only (first.1) in
+    let body : Arm a.source.now arm.0 = shift same (q.end, q.token.start, x.end, arm.1) in
+    let all = merge a x z (after a q x first arm.2) cond.2 in
+    (247, join arm.0 cond.0, repeat body cond.1, finish a u b 247 (ending a z u all semi) end)
+
+pub visible : (a b : Parser) (tree : View) → Run (control (mark a) a b (Ok tt)) →
+    Preserves b.nodes (encode tree []) → (d : Fields a b) × Means (encode tree []) (length a.nodes) (length b.nodes)
+        (add nil d.0 a.token.start b.end d.1)
+visible a b tree d keep =
+    let move = run d (track a) refl (identity {x = track a}) in
+    let v = derive a b d (before {xs = a.nodes} {ys = b.nodes} {v = tree} move.0.0 keep) in
+    let rows = interpret (add nil v.0 a.token.start b.end v.1) a.nodes in
+    (v, preserve keep (rw v.3 rows.1))

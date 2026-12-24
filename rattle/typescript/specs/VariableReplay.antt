@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, binding-variable, variables
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
+from Rattle.seedbed_typescript.specs.VariableRules use Name, Variable, private-name, name-error, annotation-error,
+    initializer-error, declared, Prefix, begin, append, Variables, missing-using, empty, stopped, last, invalid,
+    item-error, stalled, VariableCalls, VariableSteps, ListVariables
+from Rattle.seedbed_typescript.specs.BindingReplay use binding
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+from Rattle.seedbed_typescript.specs.PropertyReplay use init
+
+name : {lo hi : ℕ} {allow : Bool} {a q : Parser} → lo ≤ hi → Name lo allow a q → Name hi allow a q
+name h d = (d.0, d.1, (binding h tt d.2).0, d.3)
+
+pub variable : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Variable lo allow a b r) →
+    (u : Variable hi allow a b r) × Carries (VariableCalls lo d) (VariableCalls hi u)
+unfolding name
+variable _ _ (private-name token err) = (private-name token err, none)
+variable h clear (name-error test d) = (name-error test (binding h clear d).0, same clear)
+variable h clear (annotation-error d err) =
+    (annotation-error (name h d) (annotation {mode = true} {returned = false} h err clear).0,
+        join (same tt) (same clear))
+variable h clear (initializer-error d ty err) =
+    (initializer-error (name h d) (annotation {mode = true} {returned = false} h ty tt).0 (init h err clear).0,
+        join (same tt) (join (same tt) (same clear)))
+variable h _ (declared d ty value end) =
+    (declared (name h d) (annotation {mode = true} {returned = false} h ty tt).0 (init h value tt).0 end,
+        join (same tt) (join (same tt) (same tt)))
+
+pub single : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (binding-variable allow a b r)
+        (λ (d : Variable lo allow a b r). Need (VariableCalls lo d))
+        (λ (d : Variable hi allow a b r). Need (VariableCalls hi d))
+single h d clear = let x = variable h clear d in (x.0, read x.1)
+
+prefix : {lo hi : ℕ} {loop : Bool} {a p : Parser} → lo ≤ hi → (d : Prefix lo loop a p) →
+    (u : Prefix hi loop a p) × Carries (VariableSteps lo d) (VariableSteps hi u)
+prefix _ (begin intro test set) = (begin intro test set, none)
+prefix h (append pre d sep progress) =
+    let moved = prefix h pre in
+    (append moved.0 (d.0, (variable h tt d.1).0) sep progress, join moved.1 (same tt))
+
+pub list : {lo hi : ℕ} {loop : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Variables lo loop a b r) →
+    (u : Variables hi loop a b r) × Carries (ListVariables lo d) (ListVariables hi u)
+list _ _ (missing-using test skip stop err) = (missing-using test skip stop err, none)
+list _ _ (empty intro test end) = (empty intro test end, none)
+list h _ (stopped pre test stop end) =
+    let moved = prefix h pre in (stopped moved.0 test stop end, moved.1)
+list h _ (last pre d test end) =
+    let moved = prefix h pre in
+    (last moved.0 (d.0, (variable h tt d.1).0) test end, join moved.1 (same tt))
+list h _ (invalid pre test stop keyword other) =
+    let moved = prefix h pre in (invalid moved.0 test stop keyword other, moved.1)
+list h clear (item-error pre d) =
+    let moved = prefix h pre in
+    (item-error moved.0 (d.0, (variable h clear d.1).0), join moved.1 (same clear))
+list h _ (stalled pre d sep stuck err) =
+    let moved = prefix h pre in
+    (stalled moved.0 (d.0, (variable h tt d.1).0) sep stuck err, join moved.1 (same tt))
+
+pub lift : {lo hi : ℕ} {loop : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (variables loop a b r)
+        (λ (d : Variables lo loop a b r). Need (ListVariables lo d))
+        (λ (d : Variables hi loop a b r). Need (ListVariables hi d))
+lift h d clear = let x = list h clear d in (x.0, read x.1)

@@ -1,0 +1,165 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Expect, Semicolon, Ident, IdentifierName,
+    Property, Module, MemberEnd, Split, issue, Root, close
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, ContextName
+from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
+from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
+from Rattle.seedbed_typescript.specs.DepthRoom use State, diagnostic
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+
+abbrev pub Answer : ℕ → (Parser → Parser → Step → Type 0) → Parser → Type 0
+Answer cap op a = (b : Parser) × (r : Step) × op a b r × Done cap a b r
+
+pub fail : (cap n : ℕ) (a : Parser) → State a → ¬ (n ≡ 2321) → Done cap a a (Err (issue a.token n))
+fail cap n a cur safe =
+    (frame.same cap a, cur.1, diagnostic {p = a} {n = n} cur.1 safe, λ bad. absurd (grind only (bad)))
+
+pub expect : (cap k : ℕ) (a : Parser) → State a → Answer cap (Expect k) a
+expect cap k a cur =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = skip a in
+          (d.0, Ok tt, (hit, d.1), frame.skip cap a d.0 cur d.1)
+      | inr miss ↦ (a, Err (issue a.token 1005), (miss, (refl, refl)), fail cap 1005 a cur (grind))
+    ]
+
+pub semi : (cap : ℕ) (a : Parser) → State a → Answer cap Semicolon a
+semi cap a cur =
+    let k = a.token.kind in
+    let asi = (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    let cases : (k ≡ 27) ⊎ (¬ (k ≡ 27) × asi) ⊎ (¬ (k ≡ 27) × ¬ asi) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = skip a in
+          (d.0, Ok tt, inl (hit, d.1), frame.skip cap a d.0 cur d.1)
+      | inr (inl auto) ↦ (a, Ok tt, inr (auto.0, auto.1, refl), frame.unchanged cap a cur)
+      | inr (inr miss) ↦
+          (a, Err (issue a.token 1005), (miss.0, miss.1, (refl, refl)), fail cap 1005 a cur (grind))
+    ]
+
+pub take : (cap k : ℕ) (a : Parser) → State a → (b : Parser) × Take k a b × Done cap a b (Ok tt)
+take cap k a cur =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = emit k a in
+          (d.0, (λ _. d.1, λ bad. absurd (bad hit)), (frame.emit cap k a d.0 cur d.1).0)
+      | inr miss ↦ (a, (λ h. absurd (miss h), λ _. refl), frame.unchanged cap a cur)
+    ]
+
+pub split : (cap : ℕ) (a : Parser) → State a → (b : Parser) × Split a b × Done cap a b (Ok tt)
+split cap a cur =
+    let shift = a.token.kind ≡ 48 × a.token.start < a.token.end in
+    let cases : shift ⊎ ¬ shift = grind in
+    elim cases [
+      | inl hit ↦
+          let b = record a { token = record a.token { kind = 30; end = a.token.start + 1 } } in
+          let d : Split a b = (λ _. refl, λ bad. absurd (bad hit)) in
+          (b, d, (frame.same cap a, cur.1, tt, λ _. (refl, cursor.split a b d)))
+      | inr miss ↦ (a, (λ h. absurd (miss h), λ _. refl), frame.unchanged cap a cur)
+    ]
+
+pub ident : (cap : ℕ) (a : Parser) → State a → Answer cap Ident a
+ident cap a cur =
+    let k = a.token.kind in
+    let cases : Identifier k ⊎ ¬ (Identifier k) = grind in
+    elim cases [
+      | inl hit ↦
+          let leaf = cond (eqb k 81) 81 80 in
+          let d = emit leaf a in
+          (d.0, Ok tt, (hit, d.1), (frame.emit cap leaf a d.0 cur d.1).0)
+      | inr miss ↦ (a, Err (issue a.token 1003), (miss, (refl, refl)), fail cap 1003 a cur (grind))
+    ]
+
+pub property : (cap : ℕ) (a : Parser) → State a → Answer cap Property a
+property cap a cur =
+    let k = a.token.kind in
+    let cases : LiteralProperty k ⊎ ¬ (LiteralProperty k) = grind in
+    elim cases [
+      | inl hit ↦
+          let leaf = cond (eqb k 81) 81 (cond (eqb k 9) 9 (cond (eqb k 10) 10 (cond (eqb k 11) 11 80))) in
+          let d = emit leaf a in
+          (d.0, Ok tt, (hit, d.1), (frame.emit cap leaf a d.0 cur d.1).0)
+      | inr miss ↦ (a, Err (issue a.token 1003), (miss, (refl, refl)), fail cap 1003 a cur (grind))
+    ]
+
+pub module-name : (cap : ℕ) (a : Parser) → State a → Answer cap Module a
+module-name cap a cur =
+    let k = a.token.kind in
+    let cases : ModuleName k ⊎ ¬ (ModuleName k) = grind in
+    elim cases [
+      | inl hit ↦
+          let leaf = cond (eqb k 11) 11 80 in
+          let d = emit leaf a in
+          (d.0, Ok tt, (hit, d.1), (frame.emit cap leaf a d.0 cur d.1).0)
+      | inr miss ↦ (a, Err (issue a.token 1003), (miss, (refl, refl)), fail cap 1003 a cur (grind))
+    ]
+
+pub name : (cap : ℕ) (a : Parser) → State a → Answer cap IdentifierName a
+name cap a cur =
+    let k = a.token.kind in
+    let cases : (80 ≤ k) ⊎ (k ≡ 1) ⊎ (k < 80 × ¬ (k ≡ 1)) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = emit 80 a in
+          (d.0, Ok tt, (hit, d.1), (frame.emit cap 80 a d.0 cur d.1).0)
+      | inr (inl eof) ↦
+          (a, Err record { code = 1003; offset = a.end }, (grind only (eof), refl, λ _. refl, λ bad. absurd (bad eof)),
+              (frame.same cap a, cur.1, grind, λ ok. absurd (grind only (ok))))
+      | inr (inr miss) ↦ (a, Err (issue a.token 1003), (miss.0, refl, λ h. absurd (miss.1 h), λ _. refl),
+          fail cap 1003 a cur (grind))
+    ]
+
+pub context : (cap : ℕ) (a : Parser) → State a → Answer cap ContextIdentifier a
+context cap a cur =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let cases : ContextName a k ⊎ reserved ⊎ (k ≡ 81) ⊎
+        (¬ (ContextName a k) × ¬ reserved × ¬ (k ≡ 81)) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = emit 80 a in
+          (d.0, Ok tt, (hit, d.1), (frame.emit cap 80 a d.0 cur d.1).0)
+      | inr (inl kw) ↦ (a, Err (issue a.token 1359), (grind only (kw), inl (kw, (refl, refl))),
+          fail cap 1359 a cur (grind))
+      | inr (inr (inl priv)) ↦ (a, Err (issue a.token 18016), (grind only (priv), inr (inl (priv, (refl, refl)))),
+          fail cap 18016 a cur (grind))
+      | inr (inr (inr bad)) ↦ (a, Err (issue a.token 1003),
+          (bad.0, inr (inr (bad.1, bad.2, (refl, refl)))), fail cap 1003 a cur (grind))
+    ]
+
+pub member : (cap k : ℕ) (m : Mark) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × MemberEnd m k a b r × Done cap a b r ×
+        (r ≡ Ok tt → Root m k b × length a.nodes < length b.nodes)
+member cap k m a cur =
+    let t = a.token.kind in
+    let separator = (t ≡ 27) ⊎ (t ≡ 28) in
+    let asi = (t ≡ 1) ⊎ (t ≡ 20) ⊎ (a.line ≡ true) in
+    let cases : separator ⊎ (¬ separator × asi) ⊎ (¬ separator × ¬ asi) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = skip a in
+          let done = frame.skip cap a d.0 cur d.1 in
+          let end = frame.append cap m k d.0 in
+          (close m k d.0, Ok tt, inl (hit, d.1.0, rw d.1.1 refl), frame.wrap cap k a d.0 m done,
+              λ _. (end.1, grind only (done.0.2, end.2)))
+      | inr (inl auto) ↦
+          let end = frame.append cap m k a in
+          (close m k a, Ok tt, inr (auto.0, auto.1, refl), frame.wrap cap k a a m (frame.unchanged cap a cur),
+              λ _. (end.1, end.2))
+      | inr (inr miss) ↦
+          (a, Err (issue a.token 1005), (miss.0, miss.1, (refl, refl)), fail cap 1005 a cur (grind),
+              λ ok. absurd (grind only (ok)))
+    ]
+
+pub bind : {cap : ℕ} (a : Parser) (op : Parser → Parser → Step → Type 0) {T : Type 0} →
+    Answer cap op a →
+    ((b : Parser) (e : Diagnostic) → op a b (Err e) → Done cap a b (Err e) → T) →
+    ((b : Parser) → op a b (Ok tt) → Done cap a b (Ok tt) → T) → T
+bind _ _ (b, Err e, d, done) bad _ = bad b e d done
+bind _ _ (b, Ok _, d, done) _ good = good b d done

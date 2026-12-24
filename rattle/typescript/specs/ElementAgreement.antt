@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, inl, refl, ◌≡◌
+mod ElementAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.CallFields cap as args
+
+pub data Values : View → Type 0 where
+    empty : Values nil
+    item : {v kids : View} {k i j : ℕ} → Values v → ts.Expression k →
+        (k ≡ 231 → Layout 231 kids) → (k ≡ 233 → i ≡ j × kids ≡ nil × Layout 233 kids) →
+        Values (add v k i j kids)
+
+pub many : {v : View} → Values v → Many ts.Expression v
+many empty = schema.empty
+many (item pre e _ _) = schema.append (many pre) e
+
+pub values : {k : ℕ} {v : View} → ¬ (k ≡ 20) → args.Series k v → Values v
+unfolding join
+values _ args.empty = empty
+values h (args.snoc _ (args.property eq _)) = absurd (h eq)
+values h (args.snoc d (args.hole _)) =
+    item (values h d) (grind) (λ eq. absurd (grind only (eq))) (λ _. (refl, refl, schema.omitted-expression))
+values h (args.snoc d (args.spread {op = op} _ e)) =
+    item (values h d) (grind) (λ _. schema.spread-element (row ((kinds.expression op).1 (inl e))))
+        (λ eq. absurd (grind only (eq)))
+values h (args.snoc d (args.value {op = op} _ e)) =
+    item (values h d) ((kinds.expression op).1 (inl e))
+        (λ eq. absurd (grind only (e, eq))) (λ eq. absurd (grind only (e, eq)))
+
+pub properties : {v : View} → args.Series 20 v → Many ts.ObjectElement v
+unfolding join
+properties args.empty = schema.empty
+properties (args.snoc d (args.property {op = op} _ h)) =
+    schema.append (properties d) ((kinds.property cap op).1 h)
+properties (args.snoc _ (args.hole eq)) = absurd (grind only (eq))
+properties (args.snoc _ (args.spread n _)) = absurd (n refl)
+properties (args.snoc _ (args.value n _)) = absurd (n refl)
+
+abbrev pub Meaning : ℕ → Parser → Parser → Type 0
+Meaning k a b = (v : View) × Output a b v × (k ≡ 20 → Many ts.ObjectElement v) × (¬ (k ≡ 20) → Values v)
+
+pub certified : {k : ℕ} {a b : Parser} → args.Meaning k a b → Meaning k a b
+certified d = (d.0, d.2, λ eq. properties (rw eq at d.1), λ n. values n d.1)

@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use Bool, true, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Types use Missing, MissingResult, EntryMode, enter
+from Rattle.seedbed_typescript.specs.Links use BaseType, type-syntax
+use Rattle.seedbed_typescript.specs.Unions as joins
+pub from Rattle.seedbed_typescript.specs.TypeStartAt 256 use syntax-missing
+
+pub missing-result : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.body mode) a b r → MissingResult a b r
+missing-result d = syntax-missing (type-syntax d)
+
+pub missing-never-succeeds : {mode : Bool} {a b : Parser} →
+    Missing a.token.kind → EntryMode mode a b (Ok tt) → ⊥
+missing-never-succeeds h (enter body _) =
+    let full = body.0.0 in
+    let bad = body.3 (grind only (full)) h in grind only (bad)
+
+pub no-empty-assertion : {a b : Parser} → a.token.kind ≡ 32 → EntryMode true a b (Ok tt) → ⊥
+no-empty-assertion greater d = missing-never-succeeds (grind) d

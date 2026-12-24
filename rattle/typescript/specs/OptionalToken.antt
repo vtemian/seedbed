@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, List, refl, inl, inr, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Take
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, Absent, absent
+from Rattle.seedbed_typescript.specs.Fields use join, Output, left, separate, Item
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Slots use Token, same-kind
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, branch
+
+abbrev pub Missing : List ℕ → ℕ → ℕ → Type 0
+Missing s i k = Absent s i k
+
+abbrev pub Leaf : ℕ → ℕ → ℕ → View
+Leaf k start stop = add nil k start stop nil
+
+abbrev pub Match : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Match s i k stop v =
+    (Missing s i k × stop ≡ i × v ≡ nil) ⊎
+    ((start : ℕ) × Observed s i start stop k × v ≡ Leaf k start stop)
+
+pub exact : (a b : Parser) (k : ℕ) → Valid (point a) → Delimiter k → Take k a b →
+    (v : View) × Match a.source.now a.end k b.end v × Output a b v ×
+        ((v ≡ nil) ↔ ¬ (a.token.kind ≡ k))
+exact a b k cur simple take =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inl h ↦
+          let hit = take.0 h in
+          (Leaf k a.token.start a.token.end,
+              inr (a.token.start, grind only (ordinary cur (grind only (simple, h)), h, hit.1),
+                  grind only (hit.1)),
+              grind only (branch k a.token.start a.token.end nil a.nodes, hit.1, vacant a.nodes),
+              grind only (h))
+      | inr h ↦
+          (nil, inl (absent cur simple h, grind only (take.1 h), refl),
+              grind only (take.1 h, vacant a.nodes), grind only (h))
+    ]
+
+leaf : (k start stop : ℕ) (v : View) → v ≡ Leaf k start stop → Item (λ h. h ≡ k) start stop v
+leaf k _ _ _ eq = (k, nil, refl, eq)
+
+pub unique : {s : List ℕ} {i k a b j l r : ℕ} {u v xs ys : View} →
+    Match s i k a u → Match s i k b v → join u xs ≡ join v ys →
+    Token s a j l → Token s b j r → ¬ (k ≡ j) → ¬ (k ≡ 42) → ¬ (j ≡ 42) →
+    u ≡ v × a ≡ b × xs ≡ ys
+unique {xs = xs} {ys} (inl x) (inl y) h _ _ _ _ _ =
+    grind only (x.1, y.1, x.2, y.2, left xs, left ys, h)
+unique (inl x) (inr y) _ l _ diff k j =
+    absurd (diff (same-kind (y.0, y.1) (rw x.1 at l) k j).0)
+unique (inr x) (inl y) _ _ r diff k j =
+    absurd (diff (same-kind (x.0, x.1) (rw y.1 at r) k j).0)
+unique {k = k} {a} {b} {u} {v} (inr x) (inr y) h _ _ _ _ _ =
+    let same = separate (leaf k x.0 a u x.2) (leaf k y.0 b v y.2) h in
+    (same.0, same.2, same.3)

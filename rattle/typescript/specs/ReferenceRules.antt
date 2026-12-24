@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ReferenceRules (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use inl, inr
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, close
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry, Primitive
+from Rattle.seedbed_typescript.specs.ModuleBindings use Dot, Entity
+from Rattle.seedbed_typescript.specs.SourceRules cap use Options, OptionsCalls
+from Rattle.seedbed_typescript.specs.TypeArguments cap use Arguments
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine, Assertion, AssertionCalls
+from Rattle.seedbed_typescript.specs.DocRules cap use DocFunction, DocFunctionCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, guarded, empty, typed, type-arguments
+
+abbrev pub Optional : ℕ → Parser → Bool → Parser → Type 0
+Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) ⊎
+    (¬ (p.token.kind ≡ k) × consumed ≡ false × q ≡ p)
+
+abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
+ReferenceStart a query fromImport x = (p : Parser) × Optional 114 a query p × Optional 102 p fromImport x
+
+pub data NamedPart : Type 0 where
+    parameter : NamedPart
+    options : NamedPart
+    arguments : NamedPart
+    assertion : Mark → NamedPart
+    doc-function : Mark → NamedPart
+
+abbrev pub NamedRule : Type 1
+NamedRule = NamedPart → Parser → Parser → Step → Type 0
+
+abbrev pub NamedSyntax : NamedRule
+NamedSyntax parameter = Entry
+NamedSyntax options = Options
+NamedSyntax arguments = Arguments
+NamedSyntax (assertion m) = Assertion m
+NamedSyntax (doc-function m) = DocFunction m
+
+abbrev pub ImportArgument : NamedRule → Parser → Bool → Parser → Type 0
+ImportArgument refs a query y = (x p : Parser) × ReferenceStart a query true x ×
+    Expect 21 x p (Ok tt) × refs parameter p y (Ok tt)
+
+abbrev pub ImportSource : NamedRule → Parser → Bool → Parser → Type 0
+ImportSource refs a query b = (y : Parser) × ImportArgument refs a query y ×
+    ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × refs options q b (Ok tt)))
+
+abbrev pub ReferenceSource : NamedRule → Parser → Bool → Bool → Parser → Type 0
+ReferenceSource refs a query fromImport b =
+    (fromImport ≡ false × ReferenceStart a query false b) ⊎
+    (fromImport ≡ true × (z : Parser) × ImportSource refs a query z × Expect 22 z b (Ok tt))
+
+abbrev pub ReferenceName : Bool → Bool → Parser → Parser → Step → Type 0
+ReferenceName query fromImport y b r =
+    let missing = cond fromImport 1110 (cond query 1003 1110) in
+    (q : Parser) × ((fromImport ≡ false × q ≡ y) ⊎ (fromImport ≡ true × Dot y q)) × Entity false missing q b r
+
+abbrev pub ReferenceBase : NamedRule → Parser → Bool → Bool → Parser → Type 0
+ReferenceBase refs a query fromImport b = (y : Parser) × ReferenceSource refs a query fromImport y ×
+    ((fromImport ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query fromImport y b (Ok tt))
+
+abbrev pub HasArguments : Bool → Bool → Parser → Type 0
+HasArguments query fromImport p = p.line ≡ false ×
+    ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((fromImport ≡ true) ⊎ (query ≡ false))))
+
+abbrev pub ReferenceTail : NamedRule → Bool → Bool → Parser → Parser → Type 0
+ReferenceTail refs query fromImport p x =
+    (¬ (HasArguments query fromImport p) × x ≡ p) ⊎ (HasArguments query fromImport p × refs arguments p x (Ok tt))
+
+pub data Reference (refs : NamedRule) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
+        Expect 21 x b (Err e) → Reference refs m a b (Err e)
+    import-type : {query : Bool} {x p b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
+        Expect 21 x p (Ok tt) → refs parameter p b (Err e) → Reference refs m a b (Err e)
+    import-options : {query : Bool} {y q b : Parser} {e : Diagnostic} → ImportArgument refs a query y →
+        y.token.kind ≡ 28 → Skip y q → refs options q b (Err e) → Reference refs m a b (Err e)
+    import-close : {query : Bool} {z b : Parser} {e : Diagnostic} → ImportSource refs a query z →
+        Expect 22 z b (Err e) → Reference refs m a b (Err e)
+    reference-name : {query imported : Bool} {y b : Parser} {e : Diagnostic} →
+        ReferenceSource refs a query imported y → ReferenceName query imported y b (Err e) →
+        Reference refs m a b (Err e)
+    reference-args : {query imported : Bool} {p b : Parser} {e : Diagnostic} →
+        ReferenceBase refs a query imported p → HasArguments query imported p → refs arguments p b (Err e) →
+        Reference refs m a b (Err e)
+    reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase refs a query imported p →
+        ReferenceTail refs query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
+        Reference refs m a b (Ok tt)
+
+abbrev pub ReferenceWord : ℕ → Type 0
+ReferenceWord k = 80 ≤ k × ¬ (Primitive k) × ¬ (k ≡ 97) × ¬ (k ≡ 100) × ¬ (k ≡ 106) ×
+    ¬ (k ≡ 110) × ¬ (k ≡ 112) × ¬ (k ≡ 131)
+
+abbrev pub NamedBase : NamedRule → Mark → Parser → Parser → Step → Type 0
+NamedBase refs m a b r =
+    let k = a.token.kind in
+    let ref = Reference refs m a b r in
+    (ReferenceWord k → ref) ×
+    (k ≡ 116 → Emit 116 a b × r ≡ Ok tt) ×
+    (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
+        (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
+    (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → refs (assertion m) a b r) × (n < 80 → ref)) ×
+    (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → refs (doc-function m) a b r) ×
+        (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
+
+abbrev pub ParameterCall : {a y : Parser} {query : Bool} → ImportArgument NamedSyntax a query y → Calls
+ParameterCall {y} d = one (typed true d.1 y (Ok tt))
+
+abbrev pub ImportTypeCalls : {a z : Parser} {query : Bool} → ImportSource NamedSyntax a query z → Calls
+ImportTypeCalls (_, arg, inl _) = ParameterCall arg
+ImportTypeCalls (_, arg, inr d) = both (ParameterCall arg) (OptionsCalls d.3)
+
+abbrev pub ReferenceSourceCalls : {a y : Parser} {query imported : Bool} →
+    ReferenceSource NamedSyntax a query imported y → Calls
+ReferenceSourceCalls (inl _) = empty
+ReferenceSourceCalls (inr d) = ImportTypeCalls d.2
+
+abbrev pub ReferenceCalls : {m : Mark} {a b : Parser} {r : Step} →
+    Reference NamedSyntax m a b r → Calls
+ReferenceCalls (import-open _ _) = empty
+ReferenceCalls (import-type {p} {b} {e} _ _ _) = one (typed true p b (Err e))
+ReferenceCalls (import-options arg _ _ d) = both (ParameterCall arg) (OptionsCalls d)
+ReferenceCalls (import-close src _) = ImportTypeCalls src
+ReferenceCalls (reference-name src _) = ReferenceSourceCalls src
+ReferenceCalls (reference-args {p} {b} {e} pre _ _) =
+    both (ReferenceSourceCalls pre.1) (one (type-arguments p b (Err e)))
+ReferenceCalls (reference-end pre (inl _) _) = ReferenceSourceCalls pre.1
+ReferenceCalls (reference-end {p} {x} pre (inr _) _) =
+    both (ReferenceSourceCalls pre.1) (one (type-arguments p x (Ok tt)))
+
+abbrev pub NamedCalls : {m : Mark} {a b : Parser} {r : Step} →
+    NamedBase NamedSyntax m a b r → Calls
+NamedCalls {a} d =
+    let k = a.token.kind in
+    both (guarded k 100 (λ h. let n = d.4 h in guarded n.0 21 (λ paren. DocFunctionCalls (n.2 paren))))
+        (both (provided (ReferenceWord k) (λ word. ReferenceCalls (d.0 word)))
+            (both (provided (Primitive k × ¬ (k ≡ 116)) (λ h.
+                let n = d.2 h.0 h.1 in guarded n.0 25 (λ dot. ReferenceCalls (n.2 dot))))
+                (guarded k 131 (λ h. let n = d.3 h in
+                    both (provided (80 ≤ n.0) (λ word. AssertionCalls (n.2 word)))
+                        (provided (n.0 < 80) (λ small. ReferenceCalls (n.3 small)))))))

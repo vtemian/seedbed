@@ -1,0 +1,122 @@
+from RattleGenerated.Prelude use ℕ, [], Bool, true, false, cond, eqb, inl, inr, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use
+    ClosingSlash, Adjacent, Binding, AfterAwait, Variables, lexical, ordinary, absent, resource
+from Rattle.seedbed_typescript.specs.Prediction use
+    DeclPrefix, decl-start, decl-next, DeclAction, Declaration, decl-end, DeclModifier
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.Maximal as max
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub binding : {loop : Bool} {a : Parser} {x y : Bool} →
+    Binding loop a x → Binding loop a y → x ≡ y
+binding {loop} {a} left right =
+    let need = a.token.kind ≡ 165 × loop ≡ true in
+    let cases : need ⊎ ¬ need = grind in
+    elim cases [
+      | inl h ↦
+          let l = left.0 h in
+          let r = right.0 h in
+          grind only (move.nth {p = a} l.1 r.1, l.2, r.2)
+      | inr h ↦ grind only (left.1 h, right.1 h)
+    ]
+
+after : {a p q : Parser} → AfterAwait a p → AfterAwait a q → p ≡ q
+after {a} (inl x) (inl y) = move.skip {a = a} x.1 y.1
+after (inl x) (inr y) = absurd (grind only (x.0, y.0))
+after (inr x) (inl y) = absurd (grind only (x.0, y.0))
+after (inr x) (inr y) = grind only (x.1, y.1)
+
+pub variables : {loop : Bool} {a : Parser} {x y : Bool} →
+    Variables loop a x → Variables loop a y → x ≡ y
+variables {a = a} (lexical _ t l) (lexical _ u r) = grind only (move.nth {p = a} t u, l, r)
+variables (lexical k _ _) (ordinary h _ _ _) = absurd (h k)
+variables (lexical k _ _) (absent h _ _) = absurd (grind only (k, h))
+variables (lexical k _ _) (resource h _ _ _) = absurd (grind only (k, h))
+variables (ordinary h _ _ _) (lexical k _ _) = absurd (h k)
+variables (ordinary _ _ _ l) (ordinary _ _ _ r) = grind only (l, r)
+variables (ordinary _ n m _) (absent h _ _) = absurd (grind only (n, m, h))
+variables (ordinary _ n m _) (resource h _ _ _) = absurd (grind only (n, m, h))
+variables (absent h _ _) (lexical k _ _) = absurd (grind only (k, h))
+variables (absent h _ _) (ordinary _ n m _) = absurd (grind only (n, m, h))
+variables (absent _ _ l) (absent _ _ r) = grind only (l, r)
+variables {a = a} (absent h n _) (resource d k _ _) = absurd (grind only (after {a = a} h d, n, k))
+variables (resource h _ _ _) (lexical k _ _) = absurd (grind only (k, h))
+variables (resource h _ _ _) (ordinary _ n m _) = absurd (grind only (n, m, h))
+variables {a = a} (resource d k _ _) (absent h n _) = absurd (grind only (after {a = a} h d, n, k))
+variables {loop} {a} (resource {q} {p} h _ t l) (resource {p = other} d _ u r) =
+    let same = move.skip {a = q} {c = other} t (rw (after {a = a} h d) u) in
+    binding {loop = cond (eqb a.token.kind 135) false loop} {a = p} l (rw same r)
+
+abbrev pub VariableAgreement : Bool → Parser → Bool → Type 0
+VariableAgreement loop a x = (y : Bool) → Variables loop a y → x ≡ y
+
+pub variable-agrees : {loop : Bool} {a : Parser} {x : Bool} →
+    Variables loop a x → VariableAgreement loop a x
+variable-agrees run _ other = variables run other
+
+pub action : {a : Parser} {n m : ℕ} → DeclAction a n → DeclAction a m → n ≡ m
+action {a} {n} {m} x y =
+    let k = a.token.kind in
+    let modifier : DeclModifier k → n ≡ m = λ h.
+        let l = x.2 h in
+        let r = y.2 h in
+        grind only (doc.agree l.2 r.2, l.3, r.3, l.4, r.4) in
+    let exported : k ≡ 95 → n ≡ m = λ h.
+        let l = x.3 h in
+        let r = y.3 h in
+        let first = move.nth {p = a} l.2 r.2 in
+        let second : l.0 ≡ 156 → l.1 ≡ r.1 = λ typed.
+            move.nth {p = a} (l.3 typed) (r.3 (grind only (first, typed))) in
+        let tail : l.1 ≡ r.1 = grind only (first, second, l.4, r.4) in
+        grind only (tail, l.5, l.6, r.5, r.6) in
+    let resource-start : ((k ≡ 135) ⊎ (k ≡ 160)) → n ≡ m = λ h.
+        let l = x.4 h in
+        let r = y.4 h in
+        grind only (l.0, r.0, variables l.1 r.1) in
+    let imported : k ≡ 102 → n ≡ m = λ h.
+        let l = x.5 h in
+        let r = y.5 h in
+        grind only (move.nth {p = a} l.1 r.1, l.2, l.3, r.2, r.3) in
+    let global : k ≡ 162 → n ≡ m = λ h.
+        let l = x.6 h in
+        let r = y.6 h in
+        grind only (move.nth {p = a} l.1 r.1, l.2, l.3, r.2, r.3) in
+    let named = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166) ⊎ (k ≡ 144) ⊎ (k ≡ 145) in
+    let typed : named → n ≡ m = λ h.
+        let l = x.7 h in
+        let r = y.7 h in
+        grind only (doc.agree l.2 r.2, l.3, l.4, r.3, r.4) in
+    grind only (x.0, y.0, x.1, y.1, modifier, exported, resource-start, imported, global, typed, x.8, y.8)
+
+abbrev Advance : Parser → Parser → Type 0
+Advance a b = DeclAction a 2 × Skip a b
+
+abbrev Stop : Parser → Type 0
+Stop a = (n : ℕ) × DeclAction a n × ¬ (n ≡ 2)
+
+rewind : {a p b : Parser} → DeclPrefix a p → max.Path Advance Stop b p →
+    max.Path Advance Stop b (record a { nodes = [] })
+rewind decl-start tail = tail
+rewind (decl-next pre d step) tail = rewind pre (max.more (d, step) tail)
+
+pub declaration : {a : Parser} {x y : Bool} → Declaration a x → Declaration a y → x ≡ y
+declaration {a} (decl-end {p} {n} l u stop left) (decl-end {n = m} r v end right) =
+    let same = max.unique {step = Advance} {halt = Stop}
+        (λ i j k d h. move.skip {a = i} d.1 h.1)
+        (λ i j halt d. halt.2 (action {a = i} halt.1 d.0))
+        (rewind l (max.done (n, u, stop))) (rewind r (max.done (m, v, end))) in
+    let result = action {a = p} {m = m} u (rw same v) in
+    grind only (left, right, result)
+
+abbrev pub DeclarationAgreement : Parser → Bool → Type 0
+DeclarationAgreement p x = (y : Bool) → Declaration p y → x ≡ y
+
+pub declaration-agrees : {a : Parser} {x : Bool} → Declaration a x → DeclarationAgreement a x
+declaration-agrees run _ other = declaration run other
+
+pub adjacent : (a p : Parser) → Adjacent a p ⊎ ¬ (Adjacent a p)
+adjacent a p =
+    let end : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    grind only (end)

@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same, guard, except
+from Rattle.seedbed_typescript.specs.Grammar use frame-extend
+from Rattle.seedbed_typescript.specs.ExpressionRules use Group, bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.ExpressionReplay use assignment, sequence
+from Rattle.seedbed_typescript.specs.ItemRules use Body, Element, bad-start, object, hole, spread, value, Prefix, open-list,
+    next-item, Items, ended, final-item, failed-item, stalled-item, ElementCalls, PrefixCalls, ListCalls, GroupCalls
+
+pub body : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Body lo a b r → Body hi a b r
+body {a = a} {b} larger d = (frame-extend {a = a} {b = b} larger d.0, d.1)
+
+pub group : {lo hi k : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : Group lo k a b r) →
+    (u : Group hi k a b r) × Carries (GroupCalls lo d) (GroupCalls hi u)
+group h clear (bad-sequence d) = (bad-sequence (sequence h d), same clear)
+group h _ (grouped d end) = (grouped (sequence h d) end, same tt)
+
+item : {lo hi k : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : Element lo k a b r) →
+    (u : Element hi k a b r) × Carries (ElementCalls lo d) (ElementCalls hi u)
+item _ _ (bad-start inside test err) = (bad-start inside test err, none)
+item {a = a} {b} h clear (object test kind d) =
+    (object test kind (body {a = a} {b = b} h d), same clear)
+item _ _ (hole test kind comma emit) = (hole test kind comma emit, none)
+item h clear (spread {q} {x} test kind dots skip d end) =
+    (spread {x = x} test kind dots skip (assignment {a = q} {b = x} h d) end, same clear)
+item {a = a} {b} h clear (value test kind comma plain d) =
+    (value test kind comma plain (assignment {a = a} {b = b} h d), same clear)
+
+before : {lo hi k : ℕ} {a b : Parser} → lo ≤ hi → (d : Prefix lo k a b) →
+    (u : Prefix hi k a b) × Carries (PrefixCalls lo d) (PrefixCalls hi u)
+before _ (open-list start skip) = (open-list start skip, none)
+before h (next-item pre d sep advance) =
+    let moved = before h pre in
+    let x = item h tt d in
+    (next-item moved.0 x.0 sep advance, join moved.1 x.1)
+
+pub items : {lo hi k : ℕ} {a b : Parser} {r : Step} → lo ≤ hi → Clear r → (d : Items lo k a b r) →
+    (u : Items hi k a b r) × Carries (ListCalls lo d) (ListCalls hi u)
+items h _ (ended pre test end) = let moved = before h pre in (ended moved.0 test end, moved.1)
+items h _ (final-item pre d test end) =
+    let moved = before h pre in
+    let x = item h tt d in
+    (final-item moved.0 x.0 test end, join moved.1 x.1)
+items h clear (failed-item pre d) =
+    let moved = before h pre in
+    let x = item h clear d in
+    (failed-item moved.0 x.0, join moved.1 x.1)
+items h _ (stalled-item pre d sep stuck e) =
+    let moved = before h pre in
+    let x = item h tt d in
+    (stalled-item moved.0 x.0 sep stuck e, join moved.1 x.1)

@@ -1,0 +1,144 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, cond, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Module, Expect, issue, mark, close
+from Rattle.seedbed_typescript.specs.Prediction use TypeSpecifier, Nth
+from Rattle.seedbed_typescript.specs.Modules use
+    SpecifierStart, SpecifierTarget, BadBinding, Specifier, Item, SpecifierPrefix, Specifiers
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Then, stop, next, bind, Token, token
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, module-name, expect
+from Rattle.seedbed_typescript.specs.ArgumentProof use bit
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.CommaProof as comma
+use Rattle.seedbed_typescript.specs.Modules as forms
+
+typed : (a : Parser) {x y : Bool} → TypeSpecifier a x → TypeSpecifier a y → x ≡ y
+typed a {y = y} l u =
+    let cases : (a.token.kind ≡ 156) ⊎ ¬ (a.token.kind ≡ 156) = grind in
+    elim cases [
+      | inr n ↦ grind only (l.0 n, u.0 n)
+      | inl h ↦
+          let p = l.1 h in
+          let q = u.1 h in
+          let eq = move.nth {p = a} p.1 q.1 in
+          let first : (p.0 ≡ 130) ⊎ ¬ (p.0 ≡ 130) = grind in
+          elim first [
+            | inr n ↦ bit {y = y} (p.2 n) (rw eq (q.2 (rw (← eq) n)))
+            | inl k ↦
+                let t = p.3 k in
+                let v = q.3 (rw (← eq) k) in
+                let same = move.nth {p = a} t.1 v.1 in
+                let second : (t.0 ≡ 130) ⊎ ¬ (t.0 ≡ 130) = grind in
+                elim second [
+                  | inr n ↦ bit {y = y} (t.2 n) (rw same (v.2 (rw (← same) n)))
+                  | inl j ↦
+                      let x = t.3 j in
+                      let z = v.3 (rw (← same) j) in
+                      bit {y = y} x.2 (rw (move.nth {p = a} x.1 z.1) z.2)
+                ]
+          ]
+    ]
+
+start : (a : Parser) {x y : Parser} → SpecifierStart a x → SpecifierStart a y → x ≡ y
+start a l u =
+    let eq = typed a l.2 u.2 in
+    let cases : (l.1 ≡ true) ⊎ (l.1 ≡ false) = grind in
+    elim cases [
+      | inl h ↦ move.skip {a = a} (l.3 h).1 (u.3 (rw (← eq) h)).1
+      | inr n ↦ grind only (l.4 n, u.4 (rw (← eq) n))
+    ]
+
+abbrev Name : Clause
+Name _ = Module
+
+abbrev Alias : Clause
+Alias mode p b r = (Nth p 1 130 × Then Name (Token 130) mode p b r) ⊎
+    ((n : ℕ) × Nth p 1 n × ¬ (n ≡ 130) × b ≡ p × r ≡ Ok tt)
+
+alias : Agrees Alias
+alias a b c r s (inl l) (inl u) = bind {f = Name} {g = Token 130} module-name (token 130) a b c r s l.1 u.1
+alias a _ _ _ _ (inl l) (inr u) = absurd (u.2 (move.nth {p = a} u.1 l.0))
+alias a _ _ _ _ (inr l) (inl u) = absurd (l.2 (move.nth {p = a} l.1 u.0))
+alias _ _ _ _ _ (inr l) (inr u) = grind only (l.3, u.3, l.4, u.4)
+
+abbrev Begin : Clause
+Begin mode a b r = (a.token.kind ≡ 161 × Nth a 1 11 × b ≡ a × r ≡ Err (issue a.token 1005)) ⊎
+    ((x : Parser) × SpecifierStart a x × Alias mode x b r)
+
+begin : Agrees Begin
+begin _ _ _ _ _ (inl l) (inl u) = grind only (l.2, l.3, u.2, u.3)
+begin a _ _ _ _ (inl l) (inr u) =
+    let p = u.1.0 l.0 in absurd (p.2 (move.nth {p = a} p.1 l.1))
+begin a _ _ _ _ (inr l) (inl u) =
+    let p = l.1.0 u.0 in absurd (p.2 (move.nth {p = a} p.1 u.1))
+begin a b c r s (inr l) (inr u) = alias l.0 b c r s l.2 (rw (start a l.1 u.1) u.2)
+
+target : (mode : Bool) {a p : Parser} → SpecifierTarget a p → Begin mode a p (Ok tt)
+target _ d =
+    let cases : (d.2 ≡ 130) ⊎ ¬ (d.2 ≡ 130) = grind in
+    inr (d.0, d.1, elim cases [
+      | inl h ↦ inl (rw (← h) d.3, next (d.4 h).1 (d.4 h).2)
+      | inr n ↦ inr (d.2, d.3, n, d.5 n, refl)
+    ])
+
+abbrev Finish : Bool → Mark → Clause
+Finish importing m _ p b r =
+    (p.token.kind ≡ 1 × b ≡ p × r ≡ Err record { code = 1003; offset = p.end }) ⊎
+    (¬ (p.token.kind ≡ 1) × BadBinding importing p × b ≡ p × r ≡ Err (issue p.token 1003)) ⊎
+    (¬ (p.token.kind ≡ 1) × ¬ (BadBinding importing p) × (x : Parser) × Module p x r ×
+        b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close m (cond importing 277 282) x ])
+
+finish : (importing : Bool) (m : Mark) → Agrees (Finish importing m)
+finish _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+finish _ _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (u.0 l.0)
+finish _ _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd (u.0 l.0)
+finish _ _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (l.0 u.0)
+finish _ _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd (l.0 u.0)
+finish _ _ _ _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (l.2, l.3, u.2, u.3)
+finish _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (u.1 l.1)
+finish _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (l.1 u.1)
+finish _ _ p _ _ r s (inr (inr l)) (inr (inr u)) = grind only (module-name p l.2 u.2 r s l.3 u.3, l.4, u.4)
+
+plan : (mode : Bool) {importing : Bool} {a b : Parser} {r : Step} → Specifier importing a b r →
+    Then Begin (Finish importing (mark a)) mode a b r
+plan _ (forms.stray-from h look d) = stop (inl (h, look, d.0, grind only (d.1)))
+plan _ (forms.bad-source {x} h look d) = stop (inr (x, h, inl (look, stop d)))
+plan _ (forms.missing-as {x} h look d e) = stop (inr (x, h, inl (look, next d e)))
+plan mode (forms.missing-name h k e) = next (target mode h) (inl (k, refl, grind only (e)))
+plan mode (forms.bad-binding h k n d) = next (target mode h) (inr (inl (k, n, d.0, grind only (d.1))))
+plan mode (forms.specifier {q = q} h k n d eq) = next (target mode h) (inr (inr (k, n, q, d, eq)))
+
+pub item : (importing : Bool) → Unique (Specifier importing)
+item imp a b c r s l u =
+    bind {f = Begin} {g = Finish imp (mark a)} begin (finish imp (mark a)) a b c r s (plan true l) (plan false u)
+
+abbrev Closing : Bool → Mark → Clause
+Closing imp m _ p b r = (q : Parser) × Expect 20 p q r ×
+    b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m (cond imp 276 280) q ]
+
+closing : (imp : Bool) (m : Mark) → Unique (Closing imp m true)
+closing _ _ a _ _ r s l u = grind only (expect 20 a l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Body : Bool → Mark → Clause
+Body imp m _ p b r = comma.Tail Item (λ x. ¬ (Item x)) (Closing imp m true) (Specifier imp) b r p
+
+body : (imp : Bool) (m : Mark) → Agrees (Body imp m)
+body imp m _ _ _ _ _ =
+    comma.finish {more = Item} {end = λ x. ¬ (Item x)} {final = Closing imp m true} {f = Specifier imp} {g = Specifier imp}
+        (λ _ h n. n h) (closing imp m) (item imp)
+
+prefix : (mode : Bool) {imp : Bool} {a p b : Parser} {r : Step} → SpecifierPrefix imp a p →
+    Body imp (mark a) mode p b r → Then (Token 19) (Body imp (mark a)) mode a b r
+prefix _ (forms.left-brace h) tail = next h tail
+prefix mode (forms.another pre h d punct lt) tail = prefix mode pre (comma.next h d punct lt tail)
+
+list : (mode : Bool) {imp : Bool} {a b : Parser} {r : Step} → Specifiers imp a b r →
+    Then (Token 19) (Body imp (mark a)) mode a b r
+list _ (forms.no-brace h) = stop h
+list mode (forms.bad-specifier pre h d) = prefix mode pre (comma.fail h d)
+list mode (forms.no-progress pre h d punct le e) = prefix mode pre (comma.stuck h d punct le e)
+list mode (forms.right-brace {q = q} (inl l) d eq) = prefix mode l.0 (comma.stop l.1 (q, d, eq))
+list mode (forms.right-brace {q = q} (inr l) d eq) = prefix mode l.1 (comma.last l.2 l.3 l.4 (q, d, eq))
+
+pub unique : (imp : Bool) → Unique (Specifiers imp)
+unique imp a b c r s l u = bind {f = Token 19} {g = Body imp (mark a)} (token 19) (body imp (mark a))
+    a b c r s (list true l) (list false u)

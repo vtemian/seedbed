@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Ident, Expect, mark, close
+from Rattle.seedbed_typescript.specs.Modules use Bindings, BindingStart, Bound, EntityHead
+from Rattle.seedbed_typescript.specs.Composition use Clause, Agrees, Then, stop, next, bind, Token, token
+from Rattle.seedbed_typescript.specs.TerminalProof use Unique, ident, expect, entity-head
+use Rattle.seedbed_typescript.specs.Modules as forms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.SpecifierProof as specs
+
+abbrev Name : Mark → Clause
+Name m _ p b r = (x : Parser) × EntityHead true 1003 p x r ×
+    b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close m 275 x ]
+
+name : (m : Mark) → Agrees (Name m)
+name _ p _ _ r s l u = grind only (entity-head true 1003 p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Star : Mark → Clause
+Star m = Then (Token 130) (Name m)
+
+abbrev Choice : Clause
+Choice mode a b r =
+    (¬ (a.token.kind ≡ 42) × forms.Specifiers true a b r) ⊎
+    ((p : Parser) × Expect 42 a p (Ok tt) × Star (mark a) mode p b r)
+
+choice : Agrees Choice
+choice a b c r s (inl l) (inl u) = specs.unique true a b c r s l.1 u.1
+choice _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+choice _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+choice a b c r s (inr l) (inr u) =
+    bind {f = Token 130} {g = Name (mark a)} (token 130) (name (mark a))
+        l.0 b c r s l.2 (rw (move.skip {a = a} l.1.1 u.1.1) u.2)
+
+select : (mode : Bool) {a b : Parser} {r : Step} → Bindings a b r → Choice mode a b r
+select _ (forms.listed n d) = inl (n, d)
+select _ (forms.missing-keyword {p} h d) = inr (p, h, stop d)
+select _ (forms.namespace {p} {q} {x} h k d eq) = inr (p, h, next k (x, d, eq))
+
+bindings : Unique Bindings
+bindings a b c r s l u = choice a b c r s (select true l) (select false u)
+
+abbrev Rest : Clause
+Rest _ p b r =
+    (¬ (p.token.kind ≡ 28) × b ≡ p × r ≡ Ok tt) ⊎ ((x : Parser) × Expect 28 p x (Ok tt) × Bindings x b r)
+
+rest : Agrees Rest
+rest _ _ _ _ _ (inl l) (inl u) = grind only (l.1, u.1, l.2, u.2)
+rest _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.1.0)
+rest _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.1.0)
+rest p b c r s (inr l) (inr u) = bindings l.0 b c r s l.2 (rw (move.skip {a = p} l.1.1 u.1.1) u.2)
+
+abbrev Local : Clause
+Local _ = Ident
+
+abbrev Begin : Bool → Clause
+Begin true = Then Local Rest
+Begin false = λ _. Bindings
+
+begin : (def : Bool) → Agrees (Begin def)
+begin true = bind {f = Local} {g = Rest} ident rest
+begin false = bindings
+
+prefix : (def mode : Bool) {a x b : Parser} {r : Step} →
+    BindingStart def a x → Bindings x b r → Begin def mode a b r
+prefix false _ h d = rw (← (h.0 refl)) d
+prefix true _ {x = x} h d = next (h.1 refl).1 (inr (x, (h.1 refl).2, d))
+
+bound : (def mode : Bool) {a b : Parser} → Bound def a b → Begin def mode a b (Ok tt)
+bound true _ (inl h) = next h.1 (inl (h.2, refl, refl))
+bound false _ (inl h) = absurd (grind only (h.0))
+bound def mode (inr h) = prefix def mode h.1 h.2
+
+abbrev From : Mark → Clause
+From m _ x = Expect 161 (close m 274 x)
+
+abbrev Plan : Mark → Bool → Clause
+Plan m def = Then (Begin def) (From m)
+
+plan : (def mode : Bool) {m : Mark} {a b : Parser} {r : Step} →
+    forms.Clause m def a b r → Plan m def mode a b r
+plan true _ (forms.default-error _ d) = stop (stop d)
+plan false _ (forms.default-error h _) = absurd (grind only (h))
+plan def mode (forms.bindings-error h d) = stop (prefix def mode h d)
+plan def mode (forms.from-keyword h d) = next (bound def mode h) d
+
+pub unique : (m : Mark) (def : Bool) → Unique (forms.Clause m def)
+unique m def a b c r s l u =
+    bind {f = Begin def} {g = From m} (begin def) (λ x. expect 161 (close m 274 x))
+        a b c r s (plan def true l) (plan def false u)

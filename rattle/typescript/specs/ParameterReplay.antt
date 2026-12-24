@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
+from Rattle.seedbed_typescript.specs.Goals use Need, parameter
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
+from Rattle.seedbed_typescript.specs.ParameterRules use Parameter, ParameterRun, ParameterCalls, Named, modifier-error,
+    modified-this, this-error, this-parameter, forbidden, target-error, annotation-error, default-error, named
+from Rattle.seedbed_typescript.specs.ModifierRules use ParameterHead, ParameterHeadCalls
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan, modified as advance
+from Rattle.seedbed_typescript.specs.BindingReplay use target
+from Rattle.seedbed_typescript.specs.PropertyReplay use init
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
+
+modified : {lo hi : ℕ} {a q : Parser} → lo ≤ hi → (d : ParameterHead lo a q) →
+    (u : ParameterHead hi a q) × Carries (ParameterHeadCalls lo d) (ParameterHeadCalls hi u)
+modified h d =
+    let moved = advance h d.1 in
+    ((d.0, moved.0, d.2), moved.1)
+
+name : {lo hi : ℕ} {a y : Parser} → lo ≤ hi → (d : Named lo a y) →
+    (u : Named hi a y) × Carries (ParameterHeadCalls lo d.2.1) (ParameterHeadCalls hi u.2.1)
+name h d =
+    let moved = modified h d.2.1 in
+    ((d.0, d.1, (d.2.0, moved.0, d.2.2, d.2.3), target h tt d.3, d.4), moved.1)
+
+run : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ParameterRun lo mode a b r) →
+    (u : ParameterRun hi mode a b r) × Carries (ParameterCalls lo d) (ParameterCalls hi u)
+unfolding name
+run h clear (modifier-error d) = (modifier-error (scan h clear d).0, same clear)
+run h _ (modified-this head test err) =
+    let moved = modified h head.0 in
+    (modified-this (moved.0, head.1) test err, moved.1)
+run {mode = mode} h clear (this-error head test emit d) =
+    let moved = modified h head.0 in
+    (this-error (moved.0, head.1) test emit (annotation {mode = mode} {returned = false} h d clear).0,
+        join moved.1 (same clear))
+run {mode = mode} h _ (this-parameter {y = y} head test emit d end) =
+    let moved = modified h head.0 in
+    (this-parameter {y = y} (moved.0, head.1) test emit (annotation {mode = mode} {returned = false} h d tt).0 end,
+        join moved.1 (same tt))
+run h _ (forbidden rest err) =
+    let moved = modified h rest.1 in
+    (forbidden (rest.0, moved.0, rest.2, rest.3) err, moved.1)
+run h clear (target-error rest d) =
+    let moved = modified h rest.1 in
+    (target-error (rest.0, moved.0, rest.2, rest.3) (target h clear d), join moved.1 (same clear))
+run {mode = mode} h clear (annotation-error {y} head d) =
+    let moved = name {y = y} h head in
+    (annotation-error moved.0 (annotation {mode = mode} {returned = false} h d clear).0,
+        join moved.1 (join (same tt) (same clear)))
+run {mode = mode} h clear (default-error {y} {z} head d init-value) =
+    let moved = name {y = y} h head in
+    (default-error {z = z} moved.0 (annotation {mode = mode} {returned = false} h d tt).0
+        (init {a = z} h init-value clear).0, join moved.1 (join (same tt) (join (same tt) (same clear))))
+run {mode = mode} h _ (named {y} {z} {u} head d init-value end) =
+    let moved = name {y = y} h head in
+    (named {z = z} {u = u} moved.0 (annotation {mode = mode} {returned = false} h d tt).0
+        (init {a = z} {b = u} h init-value tt).0 end, join moved.1 (join (same tt) (join (same tt) (same tt))))
+
+pub lift : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (parameter mode a b r)
+        (λ (d : ParameterRun lo mode a b r). Need (ParameterCalls lo d))
+        (λ (d : ParameterRun hi mode a b r). Need (ParameterCalls hi d))
+lift h d clear = let x = run h clear d in (x.0, read x.1)
+
+pub item : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Parameter lo mode a b r → Parameter hi mode a b r
+item {a = a} {b} h clear d = (d.0, (run h clear d.1).0, frame-extend {a = a} {b = b} h d.2, d.3)

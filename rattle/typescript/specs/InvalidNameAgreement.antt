@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, ⊤, ◌↔◌, ◌≡◌
+mod InvalidNameAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.StatementForms use expression, nameError, UnterminatedName
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Evaluated
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive, expression-error, labeled, standalone-declare,
+    bad-name, bare
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Verdict : ℕ → Parser → Diagnostic → Type 0
+Verdict k p e = (code : ℕ) × ts.InvalidName k p.token.kind code × Priority p code e
+
+pub agreement : (k start : ℕ) (p : Parser) → ts.DeclarationHead k → (e : Diagnostic) →
+    (e ≡ nameError k start p ↔ Verdict k p e)
+agreement k start p h e =
+    let blank = eqb p.token.kind 19 in
+    let code = cond (eqb k 156) (cond (eqb p.token.kind 64) 1439 2457)
+        (cond (eqb k 120) (cond blank 1438 2427) (cond blank 1437 2819)) in
+    (λ eq. (code, grind only (h), grind only (h, eq)), λ d. grind only (d.1, d.2))
+
+abbrev pub Check : {a b : Parser} {r : Step} → Derive expression a b r → Type 0
+Check (expression-error _) = ⊤
+Check (labeled _ _ _ _ _) = ⊤
+Check (standalone-declare _ _ _ _) = ⊤
+Check (bad-name {a} {b} {e} _ _ _ _) =
+    ts.DeclarationHead a.token.kind → Evaluated a b × UnterminatedName b × Verdict a.token.kind b e
+Check (bare _ _ _ _ _) = ⊤
+
+pub derive : {a b : Parser} {r : Step} → (d : Derive expression a b r) → Check d
+derive (expression-error _) = tt
+derive (labeled _ _ _ _ _) = tt
+derive (standalone-declare _ _ _ _) = tt
+derive (bad-name {a} {b} {e} ev name _ eq) = λ h.
+    (ev, name, (agreement a.token.kind a.token.start b h e).0 eq)
+derive (bare _ _ _ _ _) = tt
+
+abbrev pub Meaning : Parser → Parser → Step → Type 0
+Meaning a b r = (d : Derive expression a b r) × Check d
+
+pub result : {a b : Parser} {r : Step} → Derive expression a b r → Meaning a b r
+result d = (d, derive d)

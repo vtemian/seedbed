@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod TypeListProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Derivations cap use probe, type-arguments, TypeCall
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, TypeList, Member
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
+from Rattle.seedbed_typescript.specs.LoopProof use Action, Same
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub member : (a : Parser) {x y : Bool} → Member a x → Member a y → x ≡ y
+member a {y = y} l u =
+    let cases : (a.token.kind ≡ 29) ⊎ ¬ (a.token.kind ≡ 29) = grind in
+    elim cases [
+      | inr n ↦ bit (l.1 n) (u.1 n)
+      | inl h ↦
+          let p = l.0 h in
+          let q = u.0 h in
+          bit {y = y} p.2 (rw (move.nth {p = a} p.1 q.1) q.2)
+    ]
+
+abbrev Forced : Bool → Parser → Type 0
+Forced heritage a = heritage ≡ true × a.token.kind ≡ 30
+
+abbrev pub Plan : Bool → Action
+Plan heritage mode a b r =
+    (Forced heritage a × (u : Step) × Evidence mode (type-arguments a b u) ×
+        r ≡ elim u [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) ⊎
+    (¬ (Forced heritage a) × Evidence mode (probe heritage a b r))
+
+pub agree : (heritage : Bool) → Same (Plan heritage)
+agree _ _ _ c _ _ (inl l) (inl u) = grind only (l.2 c u.1 u.2, l.3, u.3)
+agree _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+agree _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+agree _ _ _ c _ s (inr l) (inr u) = l.1 c s u.1
+
+pub list : (mode heritage applied : Bool) (a p : Parser) → TypeList heritage applied a p →
+    Evidence mode (TypeCall heritage applied a p) → Plan heritage mode a p (Ok applied)
+list mode heritage applied a p h d =
+    let cases : Forced heritage a ⊎ ¬ (Forced heritage a) = grind in
+    elim cases [
+      | inl k ↦
+          let eq : TypeCall heritage applied a p ≡ type-arguments a p (Ok tt) = grind only (k) in
+          inl (k, Ok tt, rw (← eq) d, grind only ((h.0 k).0))
+      | inr n ↦
+          let eq : TypeCall heritage applied a p ≡ probe heritage a p (Ok applied) = grind only (n) in
+          inr (n, rw (← eq) d)
+    ]

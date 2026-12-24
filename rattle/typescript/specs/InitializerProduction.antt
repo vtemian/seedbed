@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use initialize, operand-in
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.ExpressionRules use Assignment
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
+from Rattle.seedbed_typescript.specs.CompilerLookahead use InitializerStart
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+use Rattle.seedbed_typescript.specs.Induction as induction
+use Rattle.seedbed_typescript.specs.BindingBudget as budget
+use Rattle.seedbed_typescript.specs.InitialFields as fields
+
+pub data Meaning (cap : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} {r : Step} → ¬ (InitializerStart a.token.kind) → b ≡ a → r ≡ Ok tt → Meaning cap a b r
+    present : {q b : Parser} {r : Step} → InitializerStart a.token.kind → Skip a q →
+        Assignment cap q b r → Run cap (operand-in true q b r) → Meaning cap a b r
+
+pub forward : {cap : ℕ} {a b : Parser} {r : Step} → Run cap (initialize a b r) → Meaning cap a b r
+forward {a = a} (node d sub) =
+    let cases : InitializerStart a.token.kind ⊎ ¬ (InitializerStart a.token.kind) = grind in
+    elim cases [
+      | inr n ↦ absent n (d.0 n).0 (d.0 n).1
+      | inl k ↦ let x = d.1 k in present k x.1 x.2 (sub _ (k, refl))
+    ]
+
+pub reverse : {cap : ℕ} {a b : Parser} {r : Step} → Meaning cap a b r → Run cap (initialize a b r)
+reverse (absent n eq ok) = node (λ _. (eq, ok), λ k. absurd (n k)) (λ _ h. absurd (n h.0))
+reverse (present {q} k step shape child) =
+    node (λ n. absurd (n k), λ _. (q, step, shape)) (λ _ h. rw h.1 child)
+
+pub agreement : (cap : ℕ) {a b : Parser} {r : Step} → (Run cap (initialize a b r) ↔ Meaning cap a b r)
+agreement _ = (forward, reverse)
+
+abbrev Spec : Parser → Rule
+Spec a cap = Meaning cap a
+
+unique : (a : Parser) → Determined (Spec a)
+unique a cap b r d c s other = induction.agreement cap (reverse d) c s (reverse other)
+
+move : (a : Parser) → Replay (Spec a)
+move a cap hi b r d clear le = forward ((stable (reverse d) clear).1 hi le).0
+
+answer : (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec a) cap
+answer a cap cur =
+    let d = budget.initializer cap a cur in
+    (d.0, d.1, forward (d.2.1 cap (grind)).0, d.2.0)
+
+abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
+Result cap a b r =
+    Verified (Spec a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.ValueField cap a b)
+
+pub result : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (initialize a b r) → Result cap a b r
+result {cap} {a} d =
+    (actual (Spec a) (unique a) (move a) (forward d) (answer a cap), fields.value-field cap d)
+
+pub total : (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec a) (bound a) b r
+total a cur =
+    let d = answer a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec a) (unique a) (move a) d.2 d.3)

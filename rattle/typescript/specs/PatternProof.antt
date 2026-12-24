@@ -1,0 +1,97 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod PatternProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Exhausted, enter, Skip
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.BindingRules cap use BindingName, More, EndPattern, arrayMode, closer
+from Rattle.seedbed_typescript.specs.Goals use target, element, items
+from Rattle.seedbed_typescript.specs.Derivations cap use node, destructure, property-name
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Property, Linked, Fixed
+from Rattle.seedbed_typescript.specs.CommaProof use Tail, Agree, stop, fail, last, stuck, next, finish
+use Rattle.seedbed_typescript.specs.BindingRules cap as sigs
+use Rattle.seedbed_typescript.specs.Goals as goals
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Item : Parser → Rule
+Item a = destructure (element (arrayMode a))
+
+abbrev Rest : Property → Parser → Parser → Step → Parser → Type 0
+Rest item a = Tail (More a) (λ p. ¬ (More a p)) (EndPattern a) item
+
+pub data Plan (item : Property) (a : Parser) : Parser → Step → Type 0 where
+    simple : {b : Parser} {r : Step} → ¬ (Pattern a) → BindingName a b r → Plan item a b r
+    full : {b : Parser} {e : Diagnostic} → Pattern a → cap ≤ a.depth → Exhausted a b e → Plan item a b (Err e)
+    begin : {q p b : Parser} {r : Step} → Pattern a → a.depth < cap → Skip (enter a) q →
+        p ≡ record q { no_in = false } → Rest item a b r p → Plan item a b r
+
+abbrev Prefix : Property → Parser → Parser → Type 0
+Prefix item a p = (b : Parser) (r : Step) → Rest item a b r p → Plan item a b r
+
+abbrev pub Pending : Parser → Parser → Type 0
+Pending a = Prefix (Fixed (Item a)) a
+
+rewind : {a p : Parser} → Linked (destructure items) a p (Ok tt) → Prefix (Linked (Item a)) a p
+rewind (node (sigs.opened pat lt step eq) _) _ _ tail = begin pat lt step eq tail
+rewind (node (sigs.another _ more _ sep lt) child) b r tail =
+    rewind (child _ (inl refl)) b r (next more (child _ (inr refl)) sep lt tail)
+
+plan : {a b : Parser} {r : Step} → Linked (destructure target) a b r → Plan (Linked (Item a)) a b r
+plan (node (sigs.simple pat d) _) = simple pat d
+plan (node (sigs.depth-error pat ge d) _) = full pat ge d
+plan (node (sigs.stopped _ h end) child) = rewind (child _ refl) _ _ (stop h end)
+plan (node (sigs.last-item _ h _ absent end) child) =
+    rewind (child _ (inl refl)) _ _ (last h (child _ (inr refl)) absent end)
+plan (node (sigs.stalled-item _ h _ sep le e) child) =
+    rewind (child _ (inl refl)) _ _ (stuck h (child _ (inr refl)) sep le e)
+plan (node (sigs.item-error _ h _) child) =
+    rewind (child _ (inl refl)) _ _ (fail h (child _ (inr refl)))
+
+name : (a b c : Parser) (r s : Step) → ¬ (Pattern a) → BindingName a b r → BindingName a c s → b ≡ c × r ≡ s
+name a b c r s pat x y =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let cases : (k ≡ 81) ⊎ reserved ⊎ (¬ (k ≡ 81) × ¬ reserved) = grind in
+    elim cases [
+      | inl h ↦ grind only ((x pat).0 h, (y pat).0 h)
+      | inr (inl h) ↦ grind only ((x pat).1 h, (y pat).1 h)
+      | inr (inr h) ↦ terminal.ident a b c r s ((x pat).2 h.0 h.1) ((y pat).2 h.0 h.1)
+    ]
+
+close : (a : Parser) → Agree (EndPattern a) (EndPattern a)
+close _ _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.1.0)
+close _ _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.1.0)
+close a p b c (Err e) (Err d) x y =
+    terminal.expect (closer a) (record p { no_in = a.no_in }) b c (Err e) (Err d) x y
+close a p b c (Ok _) (Ok _) x y =
+    let same = terminal.expect (closer a) (record p { no_in = a.no_in }) x.0 y.0 (Ok tt) (Ok tt) x.1 y.1 in
+    grind only (same.0, x.2, y.2)
+
+compare : {a u v : Parser} {t w : Step} → Plan (Fixed (Item a)) a u t → Plan (Linked (Item a)) a v w → u ≡ v × t ≡ w
+compare {a} {u} {v} {t} {w} (simple pat x) (simple _ y) = name a u v t w pat x y
+compare (simple h _) (full pat _ _) = absurd (h pat)
+compare (simple h _) (begin pat _ _ _ _) = absurd (h pat)
+compare (full pat _ _) (simple h _) = absurd (h pat)
+compare (begin pat _ _ _ _) (simple h _) = absurd (h pat)
+compare (full _ _ x) (full _ _ y) = grind only (x, y)
+compare (full _ ge _) (begin _ lt _ _ _) = absurd (grind only (ge, lt))
+compare (begin _ lt _ _ _) (full _ ge _) = absurd (grind only (ge, lt))
+compare {a} {v = v} {w = w} (begin {p = p} _ _ x l xs) (begin {p = q} _ _ y r ys) =
+    let same : p ≡ q = grind only (move.skip {a = enter a} x y, l, r) in
+    finish (λ _ m e. e m) (close a) (λ _ _ j _ z h d. h j z d) {c = v} {s = w} xs (rw same ys)
+
+pub determined : {a b : Parser} {r : Step} → Plan (Fixed (Item a)) a b r → Fixed (destructure target) a b r
+determined left _ _ other = compare left (plan other)
+
+pub data Selected (a : Parser) : Bool → Parser → Type 0 where
+    direct : {p b : Parser} → sigs.Spread true a p → Fixed (destructure target) p b (Ok tt) → Selected a true b
+    renamed : {p q x b : Parser} → sigs.Spread false a p → Fixed property-name p q (Ok tt) →
+        sigs.Rename p q → Expect 59 q x (Ok tt) → Fixed (destructure target) x b (Ok tt) → Selected a false b
+    short : {p b : Parser} → sigs.Spread false a p → Fixed property-name p b (Ok tt) →
+        ¬ (sigs.Rename p b) → Selected a false b
+
+abbrev pub Result : goals.BindingPart → Property
+Result target = Fixed (destructure target)
+Result items = λ a p _. Pending a p
+Result (element array) = Fixed (destructure (element array))
+Result (goals.selected array) = λ a b _. Selected a array b

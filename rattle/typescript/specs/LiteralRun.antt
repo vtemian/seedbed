@@ -1,0 +1,143 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, None, Ok, inl, inr, refl, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use advance, Emit, mark, close, enter, frame-compose
+from Rattle.seedbed_typescript.specs.Derivations 256 use Run, probe, operand, seq, node
+from Rattle.seedbed_typescript.specs.StatementGrammar use At
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf
+from Rattle.seedbed_typescript.specs.FrameDriver use append, bump
+from Rattle.seedbed_typescript.specs.Budget 256 use Frame
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.VariableExample use skip, read
+use Rattle.seedbed_typescript.specs.Roots as roots
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Prediction as predict
+use Rattle.seedbed_typescript.specs.PrimaryRules 256 as primary
+use Rattle.seedbed_typescript.specs.TypeArguments 256 as args
+use Rattle.seedbed_typescript.specs.TailRules 256 as tails
+use Rattle.seedbed_typescript.specs.UnaryRules 256 as unary
+use Rattle.seedbed_typescript.specs.BinaryRules 256 as binary
+use Rattle.seedbed_typescript.specs.ArrowRules 256 as arrows
+use Rattle.seedbed_typescript.specs.ArrowChoice 256 as choice
+use Rattle.seedbed_typescript.specs.AssignmentRules 256 as assign
+use Rattle.seedbed_typescript.specs.ExpressionRules 256 as expr
+
+abbrev pub Stop : ℕ → Type 0
+Stop k = (k ≡ 1) ⊎ (k ≡ 27)
+
+abbrev pub Next : ℕ → Type 0
+Next k = Stop k ⊎ (k ≡ 40) ⊎ (k ≡ 42)
+
+abbrev pub emit : Parser → Token → Bool → Parser
+emit a t line = close (mark a) a.token.kind (advance a t line)
+
+pub frame : (a : Parser) (t : Token) (line : Bool) → Leaf a.token.kind →
+    Frame a (emit a t line) × roots.Builds roots.Primary a (emit a t line)
+frame a t line leaf =
+    let b = advance a t line in
+    let row = append 256 (mark a) a.token.kind b in
+    (frame-compose {cap = 256} {a = a} {b = b} {c = emit a t line} (bump 256 a t line) row.0,
+        (row.2, row.1.0, grind only (leaf, row.1.1)))
+
+pub prefix : (limit : ℕ) (a : Parser) (t : Token) (at : At a.source.now a.token.end t) →
+    Leaf a.token.kind → Next t.kind → (t.kind ≡ 42 → doc.Script a) → a.depth < 256 →
+    links.InfixPrefix limit a (emit (enter a) t at.0)
+prefix limit a t at k end allow depth =
+    let u = enter a in
+    let v = emit u t at.0 in
+    let info = frame u t at.0 k in
+    let l = info.1 in
+    let built : Emit u.token.kind u v = ((skip u t at allow).0, grind only (k)) in
+    let pre : links.ChainPrefix false false false u v =
+        links.begin (primary.literal k built, tt) info.0 l
+            (grind only (k, (append 256 (mark u) u.token.kind (advance u t at.0)).1.1)) refl in
+    let probe-run : Run (probe false v v (Ok false)) =
+        links.checked-probe (args.absent (grind only (end)) refl) tt in
+    let tail : links.Tail (mark u) false false false false v v (Ok false) =
+        (tails.stop {args = false} ((λ h. absurd (grind only (h.0))), λ _. links.project probe-run)
+            (grind only (end)) refl refl (grind), probe-run) in
+    let lhs : links.Chain false false false u v (Ok tt) =
+        links.done {opt = false} {q = v} {x = v} pre (grind only (end)) tail refl in
+    let un : links.Unary true u v (Ok tt) = links.checked-unary
+        (unary.bare {a = u} {b = v} (grind only (k), (lhs.0, (info.0, λ _. refl), λ _. (l.0, l.1, inl l.2)))
+            (grind only (end)) (inr (grind only (k)))) lhs.1 in
+    (binary.first ((depth, refl, info.0, (l.0, l.1, inl (inl l.2)), un.0), grind only (k)), un.1)
+
+zero : {k : ℕ} → Stop k → precedence k ≡ 0
+zero (inl h) = rw h refl
+zero (inr h) = rw h refl
+
+pub done : {limit : ℕ} {a b : Parser} → links.InfixPrefix limit a (enter b) → Stop b.token.kind →
+    links.Binary limit a b
+done {b = b} pre end =
+    links.finished (binary.done pre.0 (enter b, grind only (end),
+        λ h. absurd (grind only (h.0.0, zero end)), grind)) pre.1
+
+lift : (a b : Parser) (t : Token) → At a.source.now a.token.end t →
+    Leaf a.token.kind → Next t.kind → (t.kind ≡ 42 → doc.Script a) → Stop b.token.kind → (enter a).depth < 256 →
+    links.Binary 1 (enter a) (enter b) → Frame a b → roots.Builds roots.Expression a b →
+    b.depth ≡ a.depth → Run (seq true a b (Ok tt))
+lift a b t at k next allow end depth bin keep builds same =
+    let h : links.ArrowProbe (enter a) (enter a) (Ok None) = links.checked-arrow-probe
+        (arrows.absent (grind only (k), λ _ _. refl, λ _ _.
+            (t.kind, (t, predict.next predict.here (read (enter a) t at allow), refl), grind only (next)))) tt in
+    let one : Run (operand a b (Ok tt)) = links.assigned {allow = true}
+        (assign.plain {p = enter b} (((grind only (k, depth)), choice.miss h.0), bin.0)
+            (grind only (end)) (grind only (end)) refl) (h.1, bin.1) in
+    let start : Run (seq false a b (Ok tt)) =
+        node (expr.first (keep, λ _. (builds, same))) (λ g eq. rw eq one) in
+    node (expr.done (links.project start) (grind only (end))) (λ g eq. rw eq start)
+
+pub sequence : (a : Parser) (t : Token) (at : At a.source.now a.token.end t) →
+    Leaf a.token.kind → Stop t.kind → (enter a).depth < 256 →
+    Run (seq true a (emit a t at.0) (Ok tt))
+sequence a t at k end depth =
+    let b = emit a t at.0 in
+    let bin : links.Binary 1 (enter a) (enter b) =
+        done {b = enter b} (prefix 1 (enter a) t at k (inl end) (grind only (end)) depth) end in
+    let info = frame a t at.0 k in
+    let l = info.1 in
+    lift a b t at k (inl end) (grind only (end)) end depth bin info.0 (l.0, l.1, inl (inl (inl (inl l.2)))) refl
+
+abbrev pub Operator : ℕ → Type 0
+Operator k = (k ≡ 40) ⊎ (k ≡ 42)
+
+pub rank : {k : ℕ} → Operator k → 0 < precedence k
+rank (inl h) = rw h (grind)
+rank (inr h) = rw h (grind)
+
+abbrev pub pair : Parser → Token → Bool → Token → Bool → Token → Bool → Parser
+pair a op l t m u n = close (mark a) 227 (emit (emit (emit a op l) t m) u n)
+
+pub two : (a : Parser) (op t u : Token) (left : At a.source.now a.token.end op)
+    (mid : At a.source.now op.end t) (right : At a.source.now t.end u) →
+    Leaf a.token.kind → Operator op.kind → Leaf t.kind → Stop u.kind →
+    doc.Script a → op.start < u.start → (enter (enter a)).depth < 256 →
+    Run (seq true a (pair a op left.0 t mid.0 u right.0) (Ok tt))
+two a op t u left mid right k sign leaf end script move depth =
+    let p = emit a op left.0 in
+    let q = emit p t mid.0 in
+    let r = emit q u right.0 in
+    let b = close (mark a) 227 r in
+    let x = enter (enter p) in
+    let y = enter (enter q) in
+    let next = precedence op.kind + 1 in
+    let l : links.InfixPrefix 1 (enter a) x = prefix 1 (enter a) op left k (inr sign) (λ _. script) (grind only (depth)) in
+    let step : binary.Infix 1 x next y =
+        (x, (grind only (sign), grind only (sign, rank sign), grind only (sign), grind only (sign),
+            ((skip x t mid (grind only (leaf))).0, grind only (sign)), grind only (sign))) in
+    let rhs : links.Binary next y (enter (enter r)) =
+        done {b = enter (enter r)} (prefix next y u right leaf (inl end) (grind only (end)) depth) end in
+    let whole : links.InfixPrefix 1 (enter a) (enter (enter b)) =
+        (binary.pair l.0 step rhs.0 refl move, (l.1, rhs.1)) in
+    let bin : links.Binary 1 (enter a) (enter b) = done {b = enter b} whole end in
+    let f = frame a op left.0 k in
+    let g : Frame p q = frame-compose {cap = 256} {a = p} {b = advance p t mid.0} {c = q}
+        (bump 256 p t mid.0) (append 256 (mark p) op.kind (advance p t mid.0)).0 in
+    let h = frame q u right.0 leaf in
+    let row = append 256 (mark a) 227 r in
+    let keep : Frame a b = frame-compose {cap = 256} {a = a} {b = r} {c = b}
+        (frame-compose {cap = 256} {a = a} {b = q} {c = r}
+            (frame-compose {cap = 256} {a = a} {b = p} {c = q} f.0 g) h.0) row.0 in
+    lift a b op left k (inr sign) (λ _. script) end (grind only (depth)) bin keep
+        (grind only (f.0.2, g.2, h.0.2, row.2), row.1.0, inl (inr (inl row.1.1))) refl

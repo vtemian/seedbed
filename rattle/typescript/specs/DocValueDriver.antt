@@ -1,0 +1,140 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, precise
+mod DocValueDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocLead, anchored, restore, DocOptional, DocStart, missing-value, parameter-value,
+    EndPath, PathStart, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, doc-value
+from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop
+from Rattle.seedbed_typescript.specs.Runs use cut
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+use Rattle.seedbed_typescript.specs.DocScan as scan
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TypeSuffixDriver cap use start
+from Rattle.seedbed_typescript.specs.ReturnDriver cap use Returned, total as returned
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.DepthRoom as room
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+
+pub path : (a : Parser) → State a → a.token.kind ≡ 144 → Answer cap DocPath a
+path a cur keyword =
+    let active = record a { doc = true } in
+    let first = skip active in
+    let p = record first.0 { doc = a.doc } in
+    let start : PathStart a p = ((first.1.0, grind only (first.1.1)), refl) in
+    let pre : Done cap a p (Ok tt) = frame.skip cap active first.0 cur first.1 in
+    let now = frame.state a p cur pre in
+    let cases : EndPath p.token.kind ⊎ ¬ (EndPath p.token.kind) = grind only (keyword) in
+    elim cases [
+      | inl end ↦ (close (mark a) 320 p, Ok tt, path-empty keyword start end refl,
+          frame.wrap cap 320 a p (mark a) pre)
+      | inr other ↦
+          let d = cut (λ j. PathStop (get_or p.source.now j 0)) p.token.end (length p.source.now)
+              (λ _. grind only (keyword)) now.0.2 in
+          let stop : PathEnd p.source.now p.token.end d.0 = ((d.1.0, λ _. d.1.1, d.1.2), d.1.3) in
+          let t = record p.token { end = d.0 } in
+          let w = record p { token = t } in
+          let x = skip w in
+          let step : Done cap p x.0 (Ok tt) =
+              (rw x.1.1 (frame.bump cap w x.0.token x.0.line),
+               (room.following x.1.0.1, rw x.1.1 (room.pending w x.0.token x.0.line now.1)),
+               tt, λ _. (grind only (x.1.1), rw x.1.1 (cursor.revised p x.0 t x.1.0
+                   (λ _. (grind only (now.0.0, now.0.1, d.1.0), d.1.1))))) in
+          let scan : PathScan a x.0 = (p, d.0, start, other, stop, x.1) in
+          let full = frame.compose a p x.0 pre step in
+          let spaces : Spaced x.0 ⊎ ¬ (Spaced x.0) = grind only (keyword) in
+          elim spaces [
+            | inl hit ↦ (x.0, Err record { code = 1005; offset = x.0.end }, path-space keyword scan hit refl,
+                (full.0, full.1, grind only (keyword), λ ok. absurd (grind only (ok))))
+            | inr ok ↦ (close (mark a) 320 x.0, Ok tt, path-ok keyword scan ok refl,
+                frame.wrap cap 320 a x.0 (mark a) full)
+          ]
+    ]
+
+pub predict : (a : Parser) → State a → (b : Bool) × DocStart a b
+predict a cur =
+    let k = a.token.kind in
+    let extra = (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    let cases : extra ⊎ ¬ extra = grind only (cur.0.2) in
+    elim cases [
+      | inl hit ↦ (true, (λ _. refl, λ bad. absurd (bad hit)))
+      | inr other ↦
+          let d = start a cur in
+          (d.0, (λ h. absurd (other h), λ _. d.1))
+    ]
+
+prefix : (a : Parser) → State a → (v : Bool) × (p : Parser) × DocRest a v p × Done cap a p (Ok tt)
+prefix a cur =
+    let cases : (a.token.kind ≡ 26) ⊎ ¬ (a.token.kind ≡ 26) = grind only (cur.0.2) in
+    elim cases [
+      | inl spread ↦
+          let p = skip a in
+          (true, p.0, (grind only (spread), λ _. p.1, λ bad. absurd (grind only (bad))), frame.skip cap a p.0 cur p.1)
+      | inr plain ↦ (false, a, (grind only (plain), λ bad. absurd (grind only (bad)), λ _. refl),
+          frame.unchanged cap a cur)
+    ]
+
+pub lead : (a : Parser) → State a →
+    (v : Bool) × (p : Parser) × (i : ℕ) × DocLead a v p i × Done cap a p (Ok tt)
+lead a cur =
+    let active = record a { doc = true } in
+    let d = prefix active cur in
+    let peek = scan.total a.source.now a.token.end (scan.mode active a.token.end) in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind in
+    elim cases [
+      | inl h ↦ (d.0, d.1, peek.2, (d.2, λ _. (peek.0, peek.1, peek.3.0),
+          λ bad. absurd (grind only (bad, h))), d.3)
+      | inr h ↦ (d.0, d.1, a.token.start, (d.2, λ bad. absurd (grind only (bad, h)), λ _. refl), d.3)
+    ]
+
+pub anchor : (a q : Parser) (n i : ℕ) → Done cap a q (Ok tt) →
+    Done cap a (anchored (mark a) n i q) (Ok tt)
+anchor a q n i d =
+    let xs = adjusted q.nodes (length a.nodes) n i in
+    let keep = precise q.nodes (length a.nodes) n i in
+    let moved : Done cap a (record q { nodes = xs }) (Ok tt) =
+        ((d.0.0, d.0.1, grind only (d.0.2, keep.0), d.0.3,
+            λ j t lt. grind only ((keep.1 j t (grind only (lt, d.0.2))).1 lt, d.0.4 j t lt), d.0.5, d.0.6, d.0.7), d.1, tt, d.3) in
+    let cases : anchored (mark a) n i q ≡ q ⊎ anchored (mark a) n i q ≡ record q { nodes = xs } =
+        grind only (keep.0) in
+    elim cases [
+      | inl h ↦ rw h d
+      | inr h ↦ rw h moved
+    ]
+
+rest : (v : Bool) (a q : Parser) (n i : ℕ) → Done cap a q (Ok tt) → (x : Parser) ×
+    (v ≡ true → x ≡ close (mark a) 319 (anchored (mark a) n i q)) × (v ≡ false → x ≡ q) × Done cap a x (Ok tt)
+rest true a q n i d =
+    let u = anchored (mark a) n i q in
+    (close (mark a) 319 u, λ _. refl, λ bad. absurd (grind only (bad)), frame.wrap cap 319 a u (mark a) (anchor a q n i d))
+rest false a q _ _ d = (q, λ bad. absurd (grind only (bad)), λ _. refl, d)
+
+abbrev pub Value : Parser → Parser → Step → Type 0
+Value a b r = Run (doc-value a b r)
+
+pub value : (a : Parser) → Ready cap 3 a → Entries (cost cap 3 a) → Answer cap Value a
+value a cur evaluate =
+    let p = lead a cur.0 in
+    let ready : Ready cap 3 p.1 = frame.after a p.1 cur p.4 (grind only (cur.1)) in
+    bind p.1 Returned (returned p.1 ready (λ mode q r lt. evaluate mode q r (grind only (lt, (p.4.3 refl).0))))
+        (λ b e bad tail. (restore a b, Err e, node (missing-value {display = p.2} p.3 bad.0 refl) bad.1,
+            frame.compose a p.1 b p.4 tail))
+        (λ q d step.
+            let x = rest p.0 a (restore a q) p.1.token.start p.2 (frame.compose a p.1 q p.4 step) in
+            let cases : (x.0.token.kind ≡ 64) ⊎ ¬ (x.0.token.kind ≡ 64) = grind only (cur.1) in
+            elim cases [
+              | inr end ↦ (x.0, Ok tt, node (parameter-value {display = p.2} p.3 d.0 x.1 x.2
+                  (λ hit. absurd (end hit), λ _. refl)) d.1, x.3)
+              | inl equal ↦
+                  let y = skip x.0 in
+                  let full = frame.compose a x.0 y.0 x.3 (frame.skip cap x.0 y.0 (frame.state a x.0 cur.0 x.3) y.1) in
+                  let opt : DocOptional (mark a) x.0 (close (mark a) 317 y.0) =
+                      (λ _. (y.0, y.1, refl), λ bad. absurd (bad equal)) in
+                  (close (mark a) 317 y.0, Ok tt, node (parameter-value {display = p.2} p.3 d.0 x.1 x.2 opt) d.1,
+                      frame.wrap cap 317 a y.0 (mark a) full)
+            ])

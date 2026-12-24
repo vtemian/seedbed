@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, false, inl, inr, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Template, TemplatePrefix, Step, mark, frame-extend,
+    template-head, template-more, template-simple, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, same, join, guard
+from Rattle.seedbed_typescript.specs.TypeEntry use Entry
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.specs.ReferenceReplay use named
+from Rattle.seedbed_typescript.specs.AnnotationReplay use assertion
+from Rattle.seedbed_typescript.specs.TypeDeclarations use Mapped
+from Rattle.seedbed_typescript.specs.TypeMembers use TypeBody
+from Rattle.seedbed_typescript.specs.TypeDeclarationReplay use mapped
+from Rattle.seedbed_typescript.specs.TypeMemberReplay use body
+from Rattle.seedbed_typescript.specs.TupleReplay use tuple
+from Rattle.seedbed_typescript.specs.TypeFormReplay use nullable, paren, this
+from Rattle.seedbed_typescript.specs.AtomicRules use ObjectLayer, ObjectCalls, TypeSpanCalls, TypeTemplateCalls,
+    Atomic, AtomicCalls, Bang, bang-depth, bang-child, BangCalls
+
+before : {lo hi : ℕ} {a p : Parser} → lo ≤ hi →
+    (d : TemplatePrefix (Entry lo) 205 false a p) →
+    (u : TemplatePrefix (Entry hi) 205 false a p) × Carries (TypeSpanCalls lo d) (TypeSpanCalls hi u)
+before _ (template-head start emit) = (template-head start emit, none)
+before h (template-more {x = x} pre d span advance) =
+    let moved = before h pre in
+    (template-more {x = x} moved.0 (entry h tt d) span advance, join moved.1 (same tt))
+
+template : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Template (Entry lo) 205 false 204 m a b r) →
+    (u : Template (Entry hi) 205 false 204 m a b r) × Carries (TypeTemplateCalls lo d) (TypeTemplateCalls hi u)
+template _ _ (template-simple k start emit) = (template-simple k start emit, none)
+template h clear (template-error pre d) =
+    let moved = before h pre in
+    (template-error moved.0 (entry h clear d), join moved.1 (same clear))
+template h _ (template-brace pre d missing e) =
+    let moved = before h pre in
+    (template-brace moved.0 (entry h tt d) missing e, join moved.1 (same tt))
+template h _ (template-stalled {x = x} pre d span stuck e) =
+    let moved = before h pre in
+    (template-stalled {x = x} moved.0 (entry h tt d) span stuck e, join moved.1 (same tt))
+template h _ (template-tail {x = x} {y} pre d span end) =
+    let moved = before h pre in
+    (template-tail {x = x} {y = y} moved.0 (entry h tt d) span end, join moved.1 (same tt))
+
+object : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ObjectLayer lo (Mapped lo) (TypeBody lo) m a b r) →
+    (u : ObjectLayer hi (Mapped hi) (TypeBody hi) m a b r) × Carries (ObjectCalls lo d) (ObjectCalls hi u)
+object h clear (inl d) = let moved = mapped h clear d.1 in (inl (d.0, moved.0), moved.1)
+object h clear (inr d) = let moved = body h clear d.2 in (inr (d.0, d.1, moved.0, d.3), moved.1)
+
+pub atomic : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Atomic lo a b r) →
+    (u : Atomic hi a b r) × Carries (AtomicCalls lo d) (AtomicCalls hi u)
+atomic {a = a} {b} h clear d =
+    let ref = named h clear d.3 in
+    ((frame-extend {a = a} {b = b} h d.0, d.1,
+        (λ k. let n = d.2 k in (n.0, n.1, (λ p. (assertion h clear (n.2 p)).0), n.3)), ref.0,
+        (λ k. (object h clear (d.4 k)).0), (λ k. (tuple h clear (d.5 k)).0),
+        ((λ k. (paren h clear (d.6.0 k)).0), λ k. (this h clear (d.6.1 k)).0), d.7,
+        (d.8.0, λ k. (nullable h clear (d.8.1 k)).0), d.9, λ k. (template h clear (d.10 k)).0),
+        join (join ref.1 (join (guard (λ k. (template h clear (d.10 k)).1))
+                            (guard (λ k. (nullable h clear (d.8.1 k)).1))))
+            (join (guard (λ k. (object h clear (d.4 k)).1))
+                (join (guard (λ k. (tuple h clear (d.5 k)).1))
+                    (join (guard (λ k. (paren h clear (d.6.0 k)).1))
+                        (guard (λ k. (this h clear (d.6.1 k)).1))))))
+
+pub bang : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Bang lo (Atomic lo) m a b r) →
+    (u : Bang hi (Atomic hi) m a b r) × Carries (BangCalls lo d) (BangCalls hi u)
+bang _ clear (bang-depth _ _ _ err) = absurd (clear (grind only (err)))
+bang h clear (bang-child {x = x} skip room d more end) =
+    let moved = atomic h clear d in
+    (bang-child {x = x} skip (grind only (h, room)) moved.0 (λ k. (bang h clear (more k)).0) end,
+        join moved.1 (guard (λ k. (bang h clear (more k)).1)))

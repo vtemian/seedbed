@@ -1,0 +1,63 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Item, join, left
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
+from Rattle.seedbed_typescript.specs.LoopSlots use Classic, Children
+from Rattle.seedbed_typescript.specs.EachFields use Each
+from Rattle.seedbed_typescript.specs.OptionalToken use Match
+from Rattle.seedbed_typescript.specs.Slots use Optional
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.ItemActions use Initializer
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+
+item : {p q : ℕ → Type 0} {i j : ℕ} {v : View} →
+    ((k : ℕ) → p k → q k) → Item p i j v → One q v
+item {i = i} {j} f d = (i, j, (d.0, d.1, f d.0 d.2, d.3))
+
+optional : {p q : ℕ → Type 0} {s : List ℕ} {i k j : ℕ} {v : View} →
+    ((r : ℕ) → p r → q r) → Optional p s i k j v → schema.Optional q v
+optional _ (inl d) = inl d.1
+optional f (inr d) = inr (item f d.4)
+
+awaited : {s : List ℕ} {i j : ℕ} {v : View} → Match s i 135 j v → schema.Optional schema.AwaitKeyword v
+awaited (inl d) = inl d.2
+awaited {j = j} (inr d) = inr (d.0, j, (135, nil, refl, d.2))
+
+init : (k : ℕ) → Initializer k → schema.ForInitializer k
+init k h = grind only (h)
+
+expr : (k : ℕ) → Expression k → ts.Expression k
+expr k h = (kinds.expression k).1 (inl h)
+
+classic : {s : List ℕ} {i start stop : ℕ} {a b c d : View} →
+    Classic s i start stop a b c d → Layout 249 (Children a b c d)
+classic h = schema.for-statement (optional expr h.9) (optional expr h.10) (optional init h.8)
+    (item (λ k e. (kinds.statement 256 k).1 (inl e)) h.12)
+
+each : {s : List ℕ} {i k start stop : ℕ} {a b c d : View} →
+    Each s i k start stop a b c d → Layout k (Children a b c d)
+each {a = a} {b} {c} {d} h =
+    let body : One ts.Statement d = item (λ k e. (kinds.statement 256 k).1 (inl e)) h.22 in
+    elim h.16 [
+      | inl form ↦
+          let eq : Children a b c d ≡ join b (join c d) = grind only (form.2, left (join b (join c d))) in
+          rw (form.0, eq) (schema.for-in-statement (item expr h.19) (item init h.15) body)
+      | inr form ↦
+          rw form.0 (schema.for-of-statement (awaited h.12) (item expr h.19) (item init h.15) body)
+    ]
+
+pub prove : {s : List ℕ} {i k start stop : ℕ} {v : View} →
+    Loop k → Meaning s i k start stop v → Layout k v
+prove {k = k} loop meaning =
+    let split : (k ≡ 249) ⊎ (k ≡ 250) ⊎ (k ≡ 251) = grind only (loop) in
+    elim split [
+      | inl h ↦
+          let slots = meaning.0 h in
+          rw (h, slots.4.1) (classic slots.4.0)
+      | inr h ↦
+          let slots = meaning.1 h in
+          rw slots.4.1 (each slots.4.0)
+    ]

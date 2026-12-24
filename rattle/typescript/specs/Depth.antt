@@ -1,0 +1,154 @@
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, Following, scanned, octal
+from Rattle.seedbed_typescript.specs.File use Initial
+use Rattle.seedbed_typescript.specs.File as file
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Links as links
+from native.List use get_or
+from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use List, ℕ, Bool, false, None, Ok, Err, inl, inr, length, ◌+◌, ◌<◌, ◌≡◌
+
+abbrev pub Brace : List ℕ → ℕ → Type 0
+Brace s i = i < length s × get_or s i 0 ≡ 123
+
+abbrev pub Open : ℕ → Token → Type 0
+Open i t = t.kind ≡ 19 × t.start ≡ i × t.end ≡ i + 1 × t.code ≡ 0 × t.offset ≡ 0
+
+pub brace-raw : {s : List ℕ} {i : ℕ} {t : Token} → Brace s i → scan.Raw s i t → Open i t
+brace-raw h raw =
+    let sym = (raw.2 h.0).14 (grind only (h.1)) (grind only (h.1)) (grind only (h.1))
+        (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) (grind only (h.1)) in
+    grind only (raw.0, sym, h.1)
+
+pub no-trivia : {s : List ℕ} {i j : ℕ} {line : Bool} →
+    ((t : Token) → scan.Raw s i t → 8 < t.kind) → scan.Leading s i j line → j ≡ i × line ≡ false
+no-trivia _ scan.empty = grind
+no-trivia known (scan.skip {t} pre raw _ hi _ _) =
+    let eq = no-trivia known pre in
+    let token = known t (rw (← eq.0) raw) in
+    grind only (token, hi)
+
+pub brace-look : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Brace s i → scan.Look s i t line → Open i t × line ≡ false
+brace-look h (scan.found pre raw _) =
+    let eq = no-trivia (λ t d. let k = (brace-raw h d).0 in grind only (k)) pre in
+    (brace-raw h (rw (← eq.0) raw), eq.1)
+
+abbrev pub Braces : List ℕ → ℕ → ℕ → Type 0
+Braces s i n = (j : ℕ) → j < n → Brace s (i + j)
+
+abbrev pub At : ℕ → ℕ → Parser → Type 0
+At i n a = Open i a.token × a.error ≡ None × Braces a.source.now (i + 1) n
+
+first : {s : List ℕ} {i n : ℕ} → Braces s i (suc n) → Brace s i
+first h = let byte = h 0 (grind) in grind only (byte)
+
+rest : {s : List ℕ} {i n : ℕ} → Braces s i (suc n) → Braces s (i + 1) n
+rest h j lt = let byte = h (j + 1) (grind) in grind only (byte)
+
+pub initial : {s : List ℕ} {tsx : Bool} {a : Parser} {n : ℕ} →
+    Braces s 0 (suc n) → Initial s tsx a → At 0 n a
+initial bytes init = ((brace-look (first bytes) init.3).0, init.7, rw init.0 (rest bytes))
+
+following : {s : List ℕ} {i : ℕ} {t u : Token} {mode line : Bool} →
+    Open i t → Brace s (i + 1) → Following s t mode u line → Open (i + 1) u
+following prev byte (scanned (_, doc.plain look _) _) = (brace-look byte (rw prev.2 at look)).0
+following prev byte (scanned (_, doc.starred look hit _) _) =
+    absurd (grind only ((brace-look byte (rw prev.2 at look)).0.0, hit.2))
+following prev _ (octal _ kind _ _ _) = absurd (grind only (kind, prev.0))
+
+pub advance : {a b : Parser} {i n : ℕ} →
+    At i (suc n) a → Skip a b → At (i + 1) n b × b.depth ≡ a.depth
+advance at-a skipped =
+    let token = following at-a.0 (first at-a.2) skipped.0.1 in
+    let tail = rest at-a.2 in
+    ((token, grind only (at-a.0.0, at-a.0.3, at-a.1, skipped.1), grind only (tail, skipped.1)), grind only (skipped.1))
+
+abbrev pub Exhaustion : ℕ → Parser → Step → Type 0
+Exhaustion offset b r = r ≡ Err record { code = 2321; offset = offset } × b.error ≡ None × b.depth ≡ 256
+
+abbrev Child : ℕ → Type 0
+Child n = (i : ℕ) (a b : Parser) (r : Step) →
+    At i n a → a.depth + n ≡ 256 → forms.Derive forms.statement a b r → Exhaustion (i + n) b r
+
+apply-child : {i n : ℕ} {a b : Parser} {r : Step} →
+    Child n → At i n a → a.depth + n ≡ 256 → forms.Derive forms.statement a b r → Exhaustion (i + n) b r
+apply-child {i} {a} {b} {r} ih = ih i a b r
+
+prefix : {n i : ℕ} {a b : Parser} → Child n → At i (suc n) a → a.depth + n ≡ 256 →
+    forms.Derive forms.prefix a b (Ok tt) → At (i + 1) n b × b.depth + n ≡ 256
+prefix {a} {b} ih here room (forms.opening opened) =
+    let next = advance {a = a} {b = b} here opened.1 in (next.0, grind only (room, next.1))
+prefix ih here room (forms.append pre _ good _) =
+    let next = prefix ih here room pre in
+    let bad = apply-child ih next.0 next.1 good in
+    absurd (grind only (bad.0))
+
+block : {n i : ℕ} {a b : Parser} {r : Step} → Child n → At i (suc n) a → a.depth + n ≡ 256 →
+    forms.Derive forms.block a b r → Exhaustion (i + suc n) b r
+block ih here room (forms.closing pre k _ _) =
+    let next = prefix ih here room pre in absurd (grind only (next.0.0.0, k))
+block _ here _ (forms.missing-open failed) = absurd (failed.0 here.0.0)
+block ih here room (forms.missing-close pre k _) =
+    let next = prefix ih here room pre in absurd (grind only (next.0.0.0, k))
+block ih here room (forms.rejected pre _ bad) =
+    let next = prefix ih here room pre in
+    let hit = apply-child ih next.0 next.1 bad in
+    grind only (hit)
+block ih here room (forms.stalled pre _ good _ _) =
+    let next = prefix ih here room pre in
+    let bad = apply-child ih next.0 next.1 good in
+    absurd (grind only (bad.0))
+
+unwind : {offset : ℕ} {b : Parser} {r : Step} → Exhaustion offset (forms.child b r) r → Exhaustion offset b r
+unwind {r = Ok _} hit = absurd (grind only (hit.0))
+unwind {r = Err _} hit = hit
+
+pub statement : (n : ℕ) → Child n
+statement zero i a b r here room (forms.dispatch out _ _ _ _ _ _) =
+    let stopped = out.0.0 (grind only (room)) in
+    grind only (stopped, here.1, here.0.1, room)
+statement (suc n) i a b r here room (forms.dispatch _ body _ _ _ _ _) =
+    unwind (block {a = enter a} (statement n) here (grind only (room)) (body here.0.0 (grind only (room))))
+
+pub linked : {file : Bool} {i : ℕ} {a b : Parser} {r : Step} →
+    (n : ℕ) → At i n a → a.depth + n ≡ 256 → links.Run (links.statement file a b r) → Exhaustion (i + n) b r
+linked zero here room run =
+    let stopped = (links.project run).0.0.0 (grind only (room)) in
+    grind only (stopped, here.1, here.0.1, room)
+linked {a} (suc n) here room run =
+    let body = (links.project run).1.0 here.0.0 (grind only (room)) in
+    unwind (block {a = enter a} (statement n) here (grind only (room)) body)
+
+unchanged : {a p : Parser} → At 0 256 a → a.depth ≡ 0 → file.Prefix a p → p ≡ a
+unchanged here start file.empty = grind
+unchanged here start (file.snoc pre done _) =
+    let same = unchanged here start pre in
+    let bad = linked 256 here (grind only (start)) (rw same at done.1) in
+    absurd (grind only (bad.0))
+
+failed : {a b : Parser} {r : Step} →
+    At 0 256 a → a.depth ≡ 0 → file.File a b r → Exhaustion 256 b r
+failed {r = Ok _} here start (_, pre, end) =
+    let same = unchanged here start pre in
+    absurd (grind only (same, end.0, here.0.0))
+failed {r = Err _} here start (_, pre, (_, inl run)) =
+    let same = unchanged here start pre in
+    linked 256 here (grind only (start)) (rw same at run)
+failed {r = Err _} here start (_, pre, (_, inr (done, _, _))) =
+    let same = unchanged here start pre in
+    let bad = linked 256 here (grind only (start)) (rw same at done.1) in
+    absurd (grind only (bad.0))
+
+abbrev pub Limit : List ℕ → file.Output → Type 0
+Limit s result = Braces s 0 257 → result ≡ Err record { code = 2321; offset = 256 }
+
+pub forced : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Parse s tsx result → Limit s result
+forced (a, b, status, init, steps, report) bytes =
+    let hit = failed {a = a} {b = b} {r = status} (initial {n = 256} bytes init) init.5 steps in
+    grind only (hit, report)
+
+pub checked : {s : List ℕ} {tsx : Bool} {result : file.Output} → file.Checked s tsx result → Limit s result
+checked (raw, parsed, finish) bytes = let hit = forced parsed bytes in grind only (hit, finish)

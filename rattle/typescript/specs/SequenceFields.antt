@@ -1,0 +1,41 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+mod SequenceFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Goals use seq, operand
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use first, pair, done
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use emit
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+use Rattle.seedbed_typescript.specs.AssignmentFields cap as operands
+
+pub data Shape (s : List ℕ) (i : ℕ) : ℕ → View → Type 0 where
+    single : {j : ℕ} {v : View} → operands.Shape s i j v → Shape s i j v
+    comma : {j x p q k : ℕ} {v w : View} → Shape s i j v → operands.Shape s k x w →
+        Shape s i x (add nil 227 i x (join (add v 28 p q nil) w))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Shape a.source.now a.token.start b.end v × Output a b v
+
+pub derive : {full : Bool} {a b : Parser} → Run (seq full a b (Ok tt)) → Meaning a b
+unfolding join
+derive {a = a} {b} (node (first _) calls) cur =
+    let v = operands.derive (calls (operand a b (Ok tt)) refl) cur in
+    (v.0, single v.1, v.2)
+derive {a = a} {b} (node (pair {b = p} {rhs} {stop} _ d _ end _) calls) cur =
+    let pre = calls (seq false a p (Ok tt)) (inl refl) in
+    let v = derive (calls (seq false a p (Ok tt)) (inl refl)) cur in
+    let move = run pre in
+    let now = advance a p cur move in
+    let ready = advance p rhs now (emit {a = p} {b = rhs} {k = 28} d.1) in
+    let w = operands.derive (calls (operand rhs stop (Ok tt)) (inr refl)) ready in
+    let kids = join (add v.0 28 p.token.start p.token.end nil) w.0 in
+    let out = merge a rhs stop (merge a p rhs v.2 (leaf 28 p rhs d.1)) w.2 in
+    (add nil 227 a.token.start b.end kids,
+     comma {k = rhs.token.start} v.1 (grind only ((move.1 cur.0).3, d.1.1, w.1, end)),
+     finish a stop b 227 out end)
+derive {a = a} {b} (node (done _ _) calls) cur =
+    derive (calls (seq false a b (Ok tt)) refl) cur

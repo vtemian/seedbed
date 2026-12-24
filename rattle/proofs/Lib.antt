@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Lines
+pub mod SourceText
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_python.crate.needs use
+    lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
+    lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
+    lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
+    lexer-encoding-text_character_end-returns-then-byte-lt128-goal
+from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
+from Rattle.seedbed_python.crate.proofs.SourceText use
+    ascii, block, character, earlier, malformed, no_error, valid_append
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from RattleGenerated.Prelude use inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use subst
+
+pub ruleset default_tactic = (with_elements, get_elem?-eq-none, blanks_error)
+
+pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
+lexer-cursor-scan_blanks-loop-pos-preserved known =
+    let ok = known.in_ok-pos.is in
+    let bounds = known.skip_blank-pos.ensures.progress known.in_ok-pos.field-0 ok in
+    blanks_next _ _ _ known.loop-pos.invariant known.check_bound.ensures.value
+      (grind with_elements) _ bounds.0 bounds.1 (grind only (known.skip_blank-pos.ensures.value, ok))
+
+pub lexer-cursor-scan_blanks-returns {𝓁} : lexer-cursor-scan_blanks-returns-goal {𝓁}
+lexer-cursor-scan_blanks-returns known =
+    elim known.not-then-pos-len.branch [
+      | inl way ↦ blanks_stop _ _ _ known.loop-pos.invariant (grind with_elements)
+      | inr way ↦ blanks_stop _ _ _ known.loop-pos.invariant (grind with_elements)
+    ]
+
+pub lexer-encoding-check_text-returns-in_err-pos {𝓁} : lexer-encoding-check_text-returns-in_err-pos-goal {𝓁}
+lexer-encoding-check_text-returns-in_err-pos known =
+    let bad = earlier known.args.source.now 0 known.loop-pos.pos known.in_err-pos.field-0
+          known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
+    ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
+
+pub lexer-encoding-check_text-loop-pos-preserved {𝓁} : lexer-encoding-check_text-loop-pos-preserved-goal {𝓁}
+lexer-encoding-check_text-loop-pos-preserved known =
+    valid_append _ _ _ _ known.loop-pos.invariant
+      (elim known.if-ascii_block.branch [
+        | inl way ↦
+            rw (way.pos-is, way.pos.is)
+              (block _ _ (known.ascii_block.ensures.value.0 way.if-ascii_block.is))
+        | inr way ↦ grind only (way.check_window-pos.ensures.value, way.in_ok-pos.is, way.pos-is)
+      ])
+
+pub lexer-encoding-check_window-loop-pos-preserved {𝓁} : lexer-encoding-check_window-loop-pos-preserved-goal {𝓁}
+lexer-encoding-check_window-loop-pos-preserved known =
+    let inv = known.loop-pos.invariant in
+    (inv.0, inv.1, valid_append _ _ _ _ inv.2
+      (grind only (known.text_character_end-pos.ensures.value, known.in_ok-pos.is)))
+
+pub lexer-encoding-text_character_end-returns-then-byte-lt128 {𝓁} :
+    lexer-encoding-text_character_end-returns-then-byte-lt128-goal {𝓁}
+lexer-encoding-text_character_end-returns-then-byte-lt128 known =
+    (grind, ascii _ _ known.requires (grind with_elements) (grind with_elements))
+
+pub lexer-encoding-text_character_end-returns {𝓁} : lexer-encoding-text_character_end-returns-goal {𝓁}
+lexer-encoding-text_character_end-returns known =
+    let model = Decodes known.args.source.now known.args.pos in
+    elim known.match-decode.branch [
+      | inl way ↦
+          let hit = subst model way.in-Some.is known.decode.ensures.value in
+          rw way.value-is
+            (grind only hit.1, character _ _ _ _ hit.0 hit.1 hit.2)
+      | inr way ↦
+          let miss = subst model way.in-None.is known.decode.ensures.value in
+          rw way.value-is
+            (known.requires, inr (grind, malformed known.args.source.now known.args.pos (grind with_elements) miss))
+    ]

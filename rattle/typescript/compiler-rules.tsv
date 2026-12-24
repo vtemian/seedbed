@@ -1,0 +1,246 @@
+compiler	status	productions	note
+parseAccessorDeclaration	mapped	class_member,parse_property,parse_member,parse_method	-
+parseAmbientExternalModuleDeclaration	mapped	module	-
+parseAnyContextualModifier	mapped	scan_modifiers,parse_modifiers	-
+parseArgumentExpression	mapped	items,parse_expr	-
+parseArgumentList	mapped	items	-
+parseArgumentOrArrayLiteralElement	mapped	items,parse_expr	-
+parseArrayBindingElement	mapped	binding_element	-
+parseArrayBindingPattern	mapped	parse_binding	-
+parseArrayLiteralExpression	mapped	parse_primary,items	-
+parseArrowFunctionExpressionBody	mapped	parse_arrow	-
+parseAssertsTypePredicate	mapped	parse_assertion	-
+parseAssignmentExpressionOrHigher	mapped	parse_expr	-
+parseAwaitExpression	partial	parse_unary,probe,reparse	The probe handles selected ambiguous operands without general script recovery
+parseBinaryExpressionOrHigher	mapped	parse_binary	-
+parseBinaryExpressionRest	mapped	parse_binary	-
+parseBindingIdentifier	mapped	context_identifier,parse_binding	-
+parseBlock	mapped	parse_block	-
+parseBracketedList	support	-	List productions consume their own delimiters
+parseBreakOrContinueStatement	mapped	parse_jump	-
+parseCallExpressionRest	mapped	parse_chain,parse_tail	-
+parseCaseBlock	mapped	parse_switch	-
+parseCaseClause	mapped	parse_switch	-
+parseCaseOrDefaultClause	mapped	parse_switch	-
+parseCatchClause	mapped	parse_try	-
+parseClassDeclaration	mapped	parse_class	-
+parseClassDeclarationOrExpression	mapped	parse_class	-
+parseClassElement	mapped	class_member	-
+parseClassExpression	mapped	parse_class	-
+parseClassMembers	mapped	parse_class	-
+parseClassStaticBlockBody	mapped	class_member,parse_block	-
+parseClassStaticBlockDeclaration	mapped	class_member,parse_block	-
+parseComputedPropertyName	mapped	parse_property_name	-
+parseConditionalExpressionRest	mapped	parse_expr	-
+parseConstructorName	mapped	class_member	-
+parseContextualModifier	mapped	scan_modifiers,parse_modifiers	-
+parseDebuggerStatement	mapped	parse_jump	-
+parseDeclaration	mapped	parse_declaration	-
+parseDeclarationWorker	partial	parse_declaration	MissingDeclaration recovery is absent
+parseDecoratedExpression	mapped	decorated_expression	-
+parseDecoratorExpression	mapped	decorator,parse_left	-
+parseDefaultClause	mapped	parse_switch	-
+parseDeleteExpression	mapped	parse_unary	-
+parseDelimitedList	support	-	List productions own separators and progress
+parseDoStatement	mapped	parse_control	-
+parseElementAccessExpressionRest	mapped	parse_chain,grouped	-
+parseEmptyStatement	mapped	parse_statement	-
+parseEntityName	mapped	entity_name	-
+parseEntityNameOfTypeReference	mapped	entity_name	-
+parseEnumDeclaration	mapped	enumeration	-
+parseEnumMember	mapped	enumeration	-
+parseErrorAt	support	-	The parser returns one code and byte offset
+parseErrorAtCurrentToken	support	-	Parser.fail uses the current token
+parseErrorAtPosition	support	-	Diagnostic carries a byte offset
+parseErrorAtRange	support	-	The diagnostic projection omits end offsets
+parseErrorForInvalidName	mapped	expression_statement	-
+parseErrorForMissingSemicolonAfter	partial	expression_statement,parse_jump	Tagged templates can report a different first error
+parseExpected	support	-	Parser.expect
+parseExpectedMatchingBrackets	support	-	Parser.expect without related diagnostic ranges
+parseExpectedToken	support	-	Parser.expect and Parser.emit
+parseExportAssignment	mapped	parse_export	-
+parseExportDeclaration	mapped	parse_export	-
+parseExportSpecifier	mapped	parse_specifier	-
+parseExpression	mapped	parse_sequence	-
+parseExpressionOrLabeledStatement	mapped	expression_statement	-
+parseExpressionWithTypeArguments	mapped	parse_heritage	-
+parseExternalModuleReference	mapped	parse_alias	-
+parseForOrForInOrForOfStatement	mapped	parse_for	-
+parseFunctionBlock	mapped	parse_method,parse_block	-
+parseFunctionBlockOrSemicolon	mapped	parse_method,parse_block	-
+parseFunctionDeclaration	mapped	parse_function	-
+parseFunctionExpression	mapped	parse_function	-
+parseFunctionOrConstructorType	mapped	type_expression	-
+parseFunctionOrConstructorTypeToError	partial	parse_constituent	First diagnostic only, without the recovered type
+parseHeritageClause	mapped	heritage	-
+parseHeritageClauses	mapped	heritage	-
+parseIdentifier	mapped	context_identifier	-
+parseIdentifierName	mapped	identifier_name	-
+parseIdentifierNameErrorOnUnicodeEscapeSequence	partial	jsx_ident	JSX spelling checks, without a separate recovered identifier
+parseIdentifierOrPattern	mapped	parse_binding	-
+parseIfStatement	mapped	parse_control	-
+parseImportAttribute	mapped	parse_attribute_list,attribute_name	-
+parseImportAttributes	mapped	parse_attribute_list	-
+parseImportClause	mapped	import_clause	-
+parseImportDeclarationOrImportEqualsDeclaration	mapped	parse_import	-
+parseImportEqualsDeclaration	mapped	parse_alias	-
+parseImportOrExportSpecifier	mapped	parse_specifier	-
+parseImportSpecifier	mapped	parse_specifier	-
+parseImportType	mapped	parse_reference,parse_attributes,parse_attribute_list	-
+parseIndexSignatureDeclaration	mapped	parse_index_signature	-
+parseInferType	mapped	parse_operand,parse_infer	-
+parseInitializer	mapped	initializer	-
+parseInterfaceDeclaration	mapped	type_declaration	-
+parseIntersectionTypeOrHigher	mapped	parse_intersection	-
+parseJSDocAllType	mapped	parse_base	-
+parseJSDocFunctionType	mapped	parse_base,parse_jsdoc_function	-
+parseJSDocNonNullableType	mapped	parse_base	-
+parseJSDocParameter	mapped	parse_doc_parameter	-
+parseJSDocType	partial	parse_doc_path,parse_doc_value	Scoped leading-star scanning preserves identifiers, but nested wrapper and JSDoc comment start positions can differ
+parseJSDocUnknownOrNullableType	mapped	parse_base	-
+parseJsxAttribute	mapped	attributes	-
+parseJsxAttributeName	mapped	attributes,tag_name	-
+parseJsxAttributeValue	mapped	attributes,attribute_string,jsx_expression	-
+parseJsxAttributes	partial	attributes	First error differs on malformed attribute containers
+parseJsxChild	mapped	children	-
+parseJsxChildren	mapped	children	-
+parseJsxClosingElement	mapped	closing_name	-
+parseJsxClosingFragment	mapped	closing_name	-
+parseJsxElementName	mapped	tag_name,jsx_ident	-
+parseJsxElementOrSelfClosingElementOrFragment	mapped	parse_jsx	-
+parseJsxExpression	mapped	jsx_expression	-
+parseJsxOpeningOrSelfClosingElementOrOpeningFragment	partial	parse_jsx	First error differs on incomplete generic tags
+parseJsxSpreadAttribute	mapped	attributes,jsx_expression	-
+parseJsxTagName	mapped	tag_name,jsx_ident	-
+parseJsxText	mapped	children	-
+parseKeywordAndNoDot	mapped	parse_base	-
+parseLeftHandSideExpressionOrHigher	mapped	parse_left	-
+parseList	support	-	Each list has its own loop
+parseListElement	support	-	Each list calls its own element rule
+parseLiteralLikeNode	mapped	parse_primary,parse_regex	-
+parseLiteralNode	mapped	parse_primary,parse_regex	-
+parseLiteralOfTemplateSpan	mapped	parse_template,parse_template_type	-
+parseLiteralTypeNode	mapped	parse_base	-
+parseMappedType	mapped	parse_mapped	-
+parseMappedTypeParameter	mapped	mapped_parameter	-
+parseMemberExpressionOrHigher	mapped	parse_chain	-
+parseMemberExpressionRest	mapped	parse_chain,parse_tail	-
+parseMethodDeclaration	mapped	parse_method	-
+parseModifiers	mapped	scan_modifiers,parse_modifiers	-
+parseModifiersForArrowFunction	mapped	arrow_start	-
+parseModifiersForConstructorType	mapped	type_expression	-
+parseModuleBlock	mapped	module	-
+parseModuleDeclaration	mapped	module	-
+parseModuleExportName	mapped	module_name	-
+parseModuleOrNamespaceDeclaration	mapped	module	-
+parseModuleReference	mapped	parse_alias	-
+parseModuleSpecifier	mapped	parse_module_specifier	-
+parseNameOfClassDeclarationOrExpression	mapped	parse_class	-
+parseNameOfParameter	mapped	parse_parameter	-
+parseNamedImportsOrExports	mapped	parse_specifiers	-
+parseNamespaceExport	mapped	export_bindings	-
+parseNamespaceExportDeclaration	mapped	parse_export	-
+parseNamespaceImport	mapped	import_bindings	-
+parseNewExpressionOrNewDotTarget	mapped	parse_primary,parse_chain	-
+parseNonArrayType	mapped	parse_base	-
+parseObjectBindingElement	mapped	binding_element	-
+parseObjectBindingPattern	mapped	parse_binding	-
+parseObjectLiteralElement	mapped	parse_property	-
+parseObjectLiteralExpression	mapped	parse_primary,items	-
+parseObjectTypeMembers	mapped	parse_type_body,parse_members	-
+parseOptional	support	-	Parser.eat
+parseOptionalBindingIdentifier	mapped	parse_function,parse_class	-
+parseOptionalToken	support	-	Parser.take
+parseParameter	mapped	parse_parameter	-
+parseParameterForSpeculation	partial	arrow_start,arrow_signature,parse_parameters,parse_parameter	Failed parameter tails can roll back an ambiguous arrow that the compiler recovers
+parseParameterWorker	partial	parse_parameter	Parameter errors stop the list before compiler recovery
+parseParameters	mapped	parse_parameters	-
+parseParametersWorker	mapped	parse_parameters,parse_jsdoc_function	-
+parseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
+parseParenthesizedExpression	mapped	parse_primary,grouped	-
+parseParenthesizedType	mapped	parse_base	-
+parsePossibleParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
+parsePostfixTypeOrHigher	mapped	parse_operand,parse_index_type	-
+parsePrefixUnaryExpression	mapped	parse_unary	-
+parsePrimaryExpression	mapped	parse_primary	-
+parsePrivateIdentifier	mapped	parse_primary,chain_name,literal_property	-
+parsePropertyAccessExpressionRest	mapped	parse_chain,chain_name	-
+parsePropertyDeclaration	mapped	parse_field	-
+parsePropertyName	mapped	parse_property_name	-
+parsePropertyNameWorker	mapped	parse_property_name	-
+parsePropertyOrMethodDeclaration	mapped	class_member	-
+parsePropertyOrMethodSignature	mapped	parse_member	-
+parseReturnStatement	mapped	parse_jump	-
+parseReturnType	mapped	parse_return_type,parse_return_annotation	-
+parseRightSideOfDot	mapped	entity_right,chain_name	-
+parseSemicolon	support	-	Parser.semi
+parseSemicolonAfterPropertyName	mapped	field_end	-
+parseSignatureMember	mapped	parse_signature	-
+parseSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
+parseSimpleUnaryExpression	mapped	parse_unary	-
+parseSourceFileWorker	partial	file,pass,preview,prepare,reparse	A clean first or trial tree is required to select the ordinary module context
+parseSpreadElement	mapped	items,parse_expr	-
+parseStatement	mapped	parse_statement	-
+parseSuperExpression	mapped	parse_primary	-
+parseSwitchStatement	mapped	parse_switch	-
+parseTaggedTemplateRest	partial	parse_tail,parse_template	Incomplete tagged templates can report a different first error
+parseTemplateExpression	mapped	parse_template	-
+parseTemplateHead	mapped	parse_template,parse_template_type	-
+parseTemplateMiddleOrTemplateTail	mapped	parse_template,parse_template_type	-
+parseTemplateSpan	mapped	parse_template	-
+parseTemplateSpans	mapped	parse_template	-
+parseTemplateType	mapped	parse_template_type	-
+parseTemplateTypeSpan	mapped	parse_template_type	-
+parseTemplateTypeSpans	mapped	parse_template_type	-
+parseThisTypeNode	mapped	parse_base,parse_assertion	-
+parseThisTypePredicate	mapped	parse_base	-
+parseThrowStatement	mapped	parse_jump	-
+parseTokenNode	support	-	Parser.leaf
+parseTryStatement	mapped	parse_try	-
+parseTupleElementNameOrTupleElementType	mapped	parse_tuple_member	-
+parseTupleElementType	mapped	parse_tuple_type	-
+parseTupleType	mapped	parse_tuple	-
+parseType	mapped	parse_type,type_expression	-
+parseTypeAliasDeclaration	mapped	type_declaration	-
+parseTypeAnnotation	mapped	parse_annotation	-
+parseTypeArgumentsInExpression	mapped	type_args	-
+parseTypeArgumentsOfTypeReference	mapped	parse_reference,parse_type_arguments	-
+parseTypeAssertion	mapped	parse_unary	-
+parseTypeLiteral	mapped	parse_type_body	-
+parseTypeMember	mapped	parse_member	-
+parseTypeMemberSemicolon	mapped	member_end	-
+parseTypeOfExpression	mapped	parse_unary	-
+parseTypeOperator	mapped	parse_operand	-
+parseTypeOperatorOrHigher	mapped	parse_operand	-
+parseTypeOrTypePredicate	mapped	parse_return_type	-
+parseTypeParameter	mapped	type_parameter_head,type_parameter_tail,expression_constraint,parse_type_parameters	-
+parseTypeParameterOfInferType	mapped	parse_infer,entity_head,infer_bound	-
+parseTypeParameters	mapped	parse_type_parameters	-
+parseTypePredicatePrefix	mapped	parse_return_type	-
+parseTypeQuery	mapped	parse_reference	-
+parseTypeReference	mapped	parse_reference	-
+parseUnaryExpressionOrHigher	mapped	parse_unary	-
+parseUnionOrIntersectionType	mapped	parse_union,parse_intersection,parse_constituent	-
+parseUnionTypeOrHigher	mapped	parse_union	-
+parseUpdateExpression	mapped	parse_unary	-
+parseVariableDeclaration	mapped	parse_variable	-
+parseVariableDeclarationAllowExclamation	mapped	parse_variable	-
+parseVariableDeclarationList	mapped	parse_variables	-
+parseVariableStatement	mapped	parse_statement,parse_declaration,parse_variables	-
+parseVoidExpression	mapped	parse_unary	-
+parseWhileStatement	mapped	parse_control	-
+parseWithStatement	mapped	parse_control	-
+parseYieldExpression	mapped	parse_expr	-
+reparseTopLevelAwait	partial	preview,probe,prepare,reparse	Recovered statement boundaries can differ when a reparse crosses several original statements
+tryParse	support	-	Parser.restore after speculative parsing
+tryParseAsyncSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
+tryParseConstraintOfInferType	partial	infer_bound	Speculative failure and recovery can differ
+tryParseConstructorDeclaration	mapped	class_member,parse_method	-
+tryParseDecorator	mapped	decorator	-
+tryParseImportAttributes	mapped	parse_module_source	-
+tryParseImportClause	mapped	import_clause	-
+tryParseModifier	mapped	scan_modifiers,parse_modifiers	-
+tryParseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
+tryParseSemicolon	support	-	Parser.semi
+tryParseTypeArguments	mapped	parse_type_arguments	-
+tryReparseOptionalChain	partial	parse_chain	Checks optional receivers, omits compiler node flags

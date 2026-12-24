@@ -1,0 +1,160 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement as lists
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, enter
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, expression, block, prefix
+from Rattle.seedbed_typescript.specs.Derivations use Local, Run, node
+from Rattle.seedbed_typescript.specs.StatementRules use Derive, dispatch, specialized, ordinary, opening, append,
+    closing, missing-open, missing-close, rejected, stalled
+use Rattle.seedbed_typescript.specs.StatementForms as form
+from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
+from Rattle.seedbed_typescript.specs.ConditionRules use More
+from Rattle.seedbed_typescript.specs.StatementEntry use Misplaced
+from Rattle.seedbed_typescript.specs.JumpRules use child
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, diagnostic, descend, smaller
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.SimpleStatement as item
+
+pub project : {cap : ℕ} {g : Goal} → Run cap g → Local cap g
+project (node d _) = d
+
+choice : {cap : ℕ} {a b : Parser} {r : Step} → (d : Branch cap false a b r) →
+    ((g : Goal) → Call cap {file = false} d g → Run cap g) → Derive cap form.choice a b r
+choice (inl d) _ = specialized d
+choice {a = a} {b} {r} (inr d) call = ordinary d (project (call (expression a b r) refl))
+
+pub derive : {cap : ℕ} {p q : Parser} {r : Step} →
+    Run cap (statement false p q r) → Derive cap form.statement p q r
+derive (node d kids) =
+    dispatch d.0 d.1.0 d.1.1 d.1.2 d.1.3 d.1.4
+        (λ room. choice (d.2 room) (λ g h. kids g (room, h)))
+
+abbrev pub Statements : ℕ → Parser → Type 0
+Statements cap a = (p : Parser) → Ready cap 7 p → More cap p →
+    p.source.now ≡ a.source.now → cost cap 0 p < cost cap 1 a → item.Answer cap false p
+
+abbrev pub Answer : ℕ → Parser → Type 0
+Answer cap a = (b : Parser) × (r : Step) × Run cap (block a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 242 b × length a.nodes < length b.nodes)
+
+abbrev Open : ℕ → Parser → Parser → Type 0
+Open cap a p = Run cap (prefix a p) × Done cap a p (Ok tt) × Ready cap 7 p
+
+finish : (cap : ℕ) (a p : Parser) → Open cap a p → p.token.kind ≡ 20 → Answer cap a
+finish cap a p pre kind =
+    let r = skip p in
+    let row = frame.append cap (mark a) 242 r.0 in
+    let done = frame.compose a p r.0 pre.1 (frame.skip cap p r.0 pre.2.0 r.1) in
+    let b = close (mark a) 242 r.0 in
+    let run : Run cap (block a b (Ok tt)) =
+        node (closing {c = r.0} (project pre.0) kind (kind, r.1) refl) (λ _ eq. rw eq pre.0) in
+    (b, Ok tt, run, frame.wrap cap 242 a r.0 (mark a) done, λ _. (row.1, grind only (done.0.2, row.2)))
+
+missing : (cap : ℕ) (a p : Parser) → Open cap a p → p.token.kind ≡ 1 → Answer cap a
+missing cap a p pre eof =
+    let e = issue p.token 1005 in
+    let run : Run cap (block a p (Err e)) =
+        node (missing-close (project pre.0) eof (grind only (eof), (refl, refl))) (λ _ eq. rw eq pre.0) in
+    (p, Err e, run, (pre.1.0, pre.1.1, diagnostic {p = p} {n = 1005} pre.1.1 (grind),
+        λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+
+continue : (cap : ℕ) (a p : Parser) → Open cap a p → More cap p → item.Answer cap false p →
+    Answer cap a ⊎ ((q : Parser) × Open cap a q × p.token.start < q.token.start)
+continue cap a p pre more (q, Err e, step, done) =
+    let run : Run cap (block a q (Err e)) =
+        node (rejected (project pre.0) more (derive step))
+            (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq step ]) in
+    inl (q, Err e, run, frame.compose a p q pre.1 done, λ ok. absurd (grind only (ok)))
+continue cap a p pre more (q, Ok _, step, done) =
+    let cur = frame.compose a p q pre.1 done in
+    let cases : (p.token.start < q.token.start) ⊎ (q.token.start ≤ p.token.start) = grind in
+    elim cases [
+      | inl lt ↦
+          let run : Run cap (prefix a q) =
+              node (append (project pre.0) more (derive step) lt)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq step ]) in
+          inr (q, (run, cur, frame.after p q pre.2 done (grind)), lt)
+      | inr stuck ↦
+          let e = issue q.token 1128 in
+          let run : Run cap (block a q (Err e)) =
+              node (stalled (project pre.0) more (derive step) stuck refl)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq step ]) in
+          inl (q, Err e, run, (cur.0, cur.1, diagnostic {p = q} {n = 1128} cur.1 (grind),
+              λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+    ]
+
+loop : (n cap : ℕ) (a p : Parser) → Statements cap a → Open cap a p →
+    length p.source.now < p.token.start + n → Answer cap a
+loop zero _ _ _ _ pre bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
+loop (suc n) cap a p evaluate pre bound =
+    let stop = ts.StopBlockStatements p.token.kind in
+    let cases : stop ⊎ ¬ stop = grind in
+    elim cases [
+      | inl (inl eof) ↦ missing cap a p pre eof
+      | inl (inr end) ↦ finish cap a p pre end
+      | inr inside ↦
+          let more = (lists.block cap p).1 inside in
+          let result = evaluate p pre.2 more (grind only (pre.1.0.0)) (grind only ((pre.1.3 refl).0)) in
+          elim (continue cap a p pre more result) [
+            | inl stop ↦ stop
+            | inr next ↦ loop n cap a next.0 evaluate next.1
+                (grind only (bound, next.2, pre.1.0.0, next.1.1.0.0))
+          ]
+    ]
+
+pub total : (cap : ℕ) (a : Parser) → Ready cap 0 a → Statements cap a → Answer cap a
+total cap a cur evaluate =
+    let cases : (a.token.kind ≡ 19) ⊎ ¬ (a.token.kind ≡ 19) = grind in
+    elim cases [
+      | inr bad ↦
+          let e = issue a.token 1005 in
+          let run : Run cap (block a a (Err e)) =
+              node (missing-open (bad, (refl, refl))) (λ _ h. absurd h) in
+          (a, Err e, run, (frame.same cap a, cur.0.1, diagnostic {p = a} {n = 1005} cur.0.1 (grind),
+              λ ok. absurd (grind only (ok))), λ ok. absurd (grind only (ok)))
+      | inl open-brace ↦
+          let r = skip a in
+          let d = frame.skip cap a r.0 cur.0 r.1 in
+          let move = consumes a r.0 r.1 cur.0.0 (grind only (open-brace)) in
+          let next : Ready cap 7 r.0 = progressed a r.0 cur (d.3 refl).1 move
+              (grind only ((d.3 refl).0)) d.1 (grind) in
+          let run : Run cap (prefix a r.0) =
+              node (opening (open-brace, r.1)) (λ _ h. absurd h) in
+          loop (suc (length r.0.source.now)) cap a r.0 evaluate (run, d, next) (grind)
+    ]
+
+abbrev pub Children : ℕ → Parser → Type 0
+Children cap a = (p : Parser) → Ready cap 7 p → More cap p →
+    p.source.now ≡ a.source.now → cost cap 0 p < cost cap 0 a → item.Answer cap false p
+
+pub as-statement : (cap : ℕ) (file : Bool) (a : Parser) →
+    Ready cap 7 a → a.token.kind ≡ 19 → Children cap a → item.Answer cap file a
+as-statement cap file a cur kind evaluate =
+    let room = descend {p = a} cur (grind) in
+    let start : Ready cap 0 (enter a) = (cur.0, grind only (cur.1)) in
+    let decrease : cost cap 1 (enter a) < cost cap 0 a =
+        smaller {cap = cap} {parent = 0} {child = 1} a (enter a)
+            (grind only (room)) (grind) (grind) (grind) in
+    let result = total cap (enter a) start (λ p ready more source lower.
+        evaluate p ready more source (grind only (decrease, lower))) in
+    let r = result.1 in
+    let b = frame.leave a result.0 r in
+    let d = frame.nested cap a result.0 r room result.3 in
+    let body : Run cap (block (enter a) (child cap b r) r) = rw d.1 result.2 in
+    let good : Misplaced cap (enter a) false = grind only (kind) in
+    let shape : r ≡ Ok tt → Root (mark a) 242 b × length a.nodes < length b.nodes = λ ok.
+        grind only (ok, result.4 ok) in
+    let run : Run cap (statement file a b r) =
+        node (((λ bad. absurd (grind only (room, bad)), grind only (kind),
+                λ _. inl good, λ _. d.2), d.0.0, grind only (kind), grind only (kind), λ ok.
+                (((shape ok).0.0, grind only ((shape ok).0.1), grind only (kind, (shape ok).0.1)),
+                    (shape ok).1, (d.0.3 ok).0)),
+            (λ _ _. project body, grind only (kind), grind only (kind), grind only (kind), grind only (kind)),
+            λ _. inl (inl (inr (good, inl kind, grind only (kind)))))
+            (λ g h. let eq : g ≡ block (enter a) (child cap b r) r = grind only (kind, h.1) in rw eq body) in
+    (b, r, run, d.0)

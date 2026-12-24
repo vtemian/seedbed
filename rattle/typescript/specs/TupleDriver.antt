@@ -1,0 +1,151 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod TupleDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close, Root, IdentifierName, Expect
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+from Rattle.seedbed_typescript.specs.TupleRules cap use TupleLabel, Named, TupleHeading, TupleMember, bad-start,
+    unnamed, bad-label, bad-colon, named, TupleMemberCalls, TupleEnd, TuplePrefix, tuple-open, tuple-more,
+    TuplePrefixCalls, TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end, tuple-final, TupleCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
+from Rattle.seedbed_typescript.specs.TupleValueDriver cap use Value, label
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, take, name, expect, fail
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.ArgumentPrediction as prediction
+use Rattle.seedbed_typescript.specs.TupleValueDriver cap as value
+
+abbrev Member : Parser → Parser → Step → Type 0
+Member a b r = (d : TupleMember a b r) × ((g : Goal) → Need (TupleMemberCalls d) g → Run g)
+
+heading : (a : Parser) → Ready cap 3 a → Argument a true → TupleLabel a true →
+    Entries (cost cap 3 a) → Answer cap Member a
+heading a cur start hit evaluate =
+    let p = take cap 26 a cur.0 in
+    let pre : Named a p.0 = (start, hit, p.1) in
+    bind p.0 IdentifierName (name cap p.0 (frame.state a p.0 cur.0 p.2))
+        (λ b e bad tail. (b, Err e, (bad-label pre bad, λ _ h. absurd h), frame.compose a p.0 b p.2 tail))
+        (λ q id step.
+            let first = frame.compose a p.0 q p.2 step in
+            let y = take cap 58 q (frame.state a q cur.0 first) in
+            let mid = frame.compose a q y.0 first y.2 in
+            bind y.0 (Expect 59) (expect cap 59 y.0 (frame.state a y.0 cur.0 mid))
+                (λ b e bad tail. (b, Err e, (bad-colon pre id y.1 bad, λ _ h. absurd h),
+                    frame.compose a y.0 b mid tail))
+                (λ x colon step.
+                    let head : TupleHeading a x = (p.0, q, y.0, pre, id, y.1, colon) in
+                    let full = frame.compose a y.0 x mid step in
+                    let ready : Ready cap 3 x = frame.after a x cur full (grind only (cur.1)) in
+                    bind x Value (value.total x ready (λ mode p r lt.
+                        evaluate mode p r (grind only (lt, (full.3 refl).0))))
+                        (λ b e bad tail. (b, Err e, (named head bad.0 refl, bad.1), frame.compose a x b full tail))
+                        (λ z d done. (close (mark a) 203 z, Ok tt, (named head d.0 refl, d.1),
+                            frame.wrap cap 203 a z (mark a) (frame.compose a x z full done)))))
+
+pub member : (a : Parser) → Ready cap 3 a → Entries (cost cap 3 a) → Answer cap Member a
+member a cur evaluate =
+    let test = prediction.total a cur.0 in
+    let cases : (test.0 ≡ false) ⊎ (test.0 ≡ true) = grind only (cur.1) in
+    elim cases [
+      | inl miss ↦ (a, Err (issue a.token 1110), (bad-start (rw miss at test.1) (refl, refl),
+          λ _ h. absurd h), fail cap 1110 a cur.0 (grind only (miss)))
+      | inr hit ↦
+          let d = label a in
+          let choice : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (hit) in
+          elim choice [
+            | inl name ↦ heading a cur (rw hit at test.1) (rw name at d.1) evaluate
+            | inr plain ↦
+                let child = value.total a cur (λ mode p r lt. evaluate mode p r (grind only (lt))) in
+                (child.0, child.1, (unnamed (rw hit at test.1) (rw plain at d.1) child.2.0, child.2.1), child.3)
+          ]
+    ]
+
+abbrev Parsed : Mark → Parser → Parser → Step → Type 0
+Parsed m a b r = (d : Tuple m a b r) × ((g : Goal) → Need (TupleCalls d) g → Run g)
+
+abbrev pub Rule : Mark → Parser → Parser → Step → Type 0
+Rule m a b r = (d : Tuple m a b r) × ((g : Goal) → Need (TupleCalls d) g → Run g) ×
+    (r ≡ Ok tt → Root m 190 b × length a.nodes < length b.nodes)
+
+finish : (m : Mark) (a p : Parser) → Ready cap 3 p → Done cap a p (Ok tt) →
+    ((b : Parser) (r : Step) → TupleClose m p b r → Parsed m a b r) → Answer cap (Rule m) a
+finish m a p ready pre close-rule =
+    bind p (Expect 24) (expect cap 24 p ready.0)
+        (λ b e bad tail.
+            let d = close-rule b (Err e) (b, bad, refl) in
+            (b, Err e, (d.0, d.1, λ ok. absurd (grind only (ok))), frame.compose a p b pre tail))
+        (λ x right step.
+            let d = close-rule (close m 190 x) (Ok tt) (x, right, refl) in
+            let full = frame.compose a p x pre step in
+            let row = frame.append cap m 190 x in
+            (close m 190 x, Ok tt, (d.0, d.1, λ _. (row.1, grind only (full.0.2, row.2))),
+                frame.wrap cap 190 a x m full))
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = (pre : TuplePrefix a p) × ((g : Goal) → Need (TuplePrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 3 p
+
+abbrev Next : Mark → Parser → Parser → Type 0
+Next m a p = Answer cap (Rule m) a ⊎ ((q : Parser) × Open a q × p.token.start < q.token.start)
+
+consume : (m : Mark) (a p : Parser) → Open a p → ¬ (TupleEnd p) → Answer cap Member p → Next m a p
+consume m a p pre more (b, Err e, bad, done) =
+    inl (b, Err e, (tuple-error pre.0 more bad.0,
+        λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ bad.1 g r ], λ ok. absurd (grind only (ok))),
+        frame.compose a p b pre.2 done)
+consume m a p pre more (x, Ok _, child, done) =
+    let before = frame.compose a p x pre.2 done in
+    let ready : Ready cap 3 x = frame.after p x pre.3 done (grind only (pre.3.1)) in
+    let cases : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (ready.1) in
+    elim cases [
+      | inr last ↦ inl (finish m a x ready before (λ _ _ end. (tuple-final pre.0 more child.0 last end,
+          λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ])))
+      | inl comma ↦
+          let q = skip x in
+          let mid = frame.skip cap x q.0 ready.0 q.1 in
+          let full = frame.compose a x q.0 before mid in
+          let now : Ready cap 3 q.0 = frame.after x q.0 ready mid (grind only (comma)) in
+          let progress : (p.token.start < q.0.token.start) ⊎ (q.0.token.start ≤ p.token.start) =
+              grind only (comma) in
+          elim progress [
+            | inl lt ↦
+                let prefix : TuplePrefix a q.0 = tuple-more pre.0 more child.0 (comma, q.1) lt in
+                inr (q.0, (prefix, λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ], full, now), lt)
+            | inr stuck ↦
+                let bad = fail cap 1128 q.0 now.0 (grind only (stuck)) in
+                inl (q.0, Err (issue q.0.token 1128), (tuple-stalled pre.0 more child.0 (comma, q.1) stuck refl,
+                    λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child.1 g r ], λ ok. absurd (grind only (ok))),
+                    frame.compose a q.0 q.0 full bad)
+          ]
+    ]
+
+items : (n : ℕ) (m : Mark) (a p : Parser) → Open a p → Entries (cost cap 4 a) →
+    length p.source.now < p.token.start + n → Answer cap (Rule m) a
+items zero _ _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) m a p pre evaluate bound =
+    let stop = ts.StopTupleElementTypes p.token.kind in
+    let end : stop ⊎ ¬ stop = grind only (bound) in
+    elim end [
+      | inl done ↦ finish m a p pre.3 pre.2 (λ _ _ d. (tuple-end pre.0 ((lists.tuple p).1 done) d, pre.1))
+      | inr inside ↦
+          let more : ¬ (TupleEnd p) = λ h. inside ((lists.tuple p).0 h) in
+          let child = member p pre.3 (λ mode q r lt. evaluate mode q r (grind only (lt, (pre.2.3 refl).0))) in
+          elim (consume m a p pre more child) [
+            | inl result ↦ result
+            | inr next ↦ items n m a next.0 next.1 evaluate
+                (grind only (bound, next.2, pre.2.0.0, next.1.2.0.0))
+          ]
+    ]
+
+pub total : (m : Mark) (a : Parser) → a.token.kind ≡ 23 → Ready cap 0 a →
+    Entries (cost cap 4 a) → Answer cap (Rule m) a
+total m a left cur evaluate =
+    let p = advance a cur (grind only (left)) in
+    items (suc (length p.0.source.now)) m a p.0
+        (tuple-open left p.1, λ _ h. absurd h, p.2, (p.3.0, grind only (p.3.1))) evaluate (grind only (left))

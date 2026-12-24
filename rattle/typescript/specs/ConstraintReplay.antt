@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, join, same, guard
+from Rattle.seedbed_typescript.specs.ConstraintRules use ConstraintValue, too-deep, unary-error, single-value,
+    power-error, power-value, ExpressionConstraint, expression-error, fallback-default-error, with-value,
+    GenericTail, bound-error, default-type, fallback, ConstraintValueCalls, ExpressionConstraintCalls, GenericTailCalls
+from Rattle.seedbed_typescript.specs.BinaryReplay use begin, chain, failure
+from Rattle.seedbed_typescript.specs.UnaryReplay use derive
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+
+value : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ConstraintValue lo a b r) →
+    (u : ConstraintValue hi a b r) × Carries (ConstraintValueCalls lo d) (ConstraintValueCalls hi u)
+value _ clear (too-deep _ (_, limit)) = absurd (clear (grind only (limit)))
+value h clear (unary-error room d) =
+    (unary-error (grind only (h, room)) (derive h clear d).0, same clear)
+value {a = a} h _ (single-value {p} d test end) =
+    (single-value {p = p} (begin {a = a} {b = p} h d) test end, same tt)
+value {a = a} h clear (power-error {p} d test emit rhs) =
+    (power-error {p = p} (begin {a = a} {b = p} h d) test emit (failure h clear rhs).0, join (same tt) (same clear))
+value {a = a} h _ (power-value {p} d test emit rhs end) =
+    (power-value {p = p} (begin {a = a} {b = p} h d) test emit (chain h rhs).0 end, join (same tt) (same tt))
+
+expression : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : ExpressionConstraint lo mode a b r) →
+    (u : ExpressionConstraint hi mode a b r) × Carries (ExpressionConstraintCalls lo d) (ExpressionConstraintCalls hi u)
+expression h clear (expression-error d end) =
+    let moved = value h clear d in (expression-error moved.0 end, moved.1)
+expression h clear (fallback-default-error d after) =
+    let moved = value h tt d in
+    (fallback-default-error moved.0
+        (after.0, λ k. let x = after.1 k in (x.0, x.1, entry h clear x.2)),
+        join moved.1 (guard (λ _. same clear)))
+expression h _ (with-value {p = p} {ok = ok} d after copy end added failed) =
+    let moved = value h tt d in
+    (with-value {p = p} {ok = ok} moved.0
+        (after.0, λ k. let x = after.1 k in (x.0, x.1, entry h tt x.2)) copy end added failed,
+        join moved.1 (guard (λ _. same tt)))
+
+pub tail : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : GenericTail lo mode a b r) →
+    (u : GenericTail hi mode a b r) × Carries (GenericTailCalls lo d) (GenericTailCalls hi u)
+tail h clear (bound-error d) =
+    (bound-error (d.0, λ k. let x = d.1 k in (x.0, x.1, x.2, entry h clear x.3)), guard (λ _. same clear))
+tail h clear (default-type {q} d after) =
+    (default-type {q = q} (d.0, λ k. let x = d.1 k in (x.0, x.1, x.2, entry h tt x.3))
+        (after.0, λ k. let x = after.1 k in (x.0, x.1, entry h clear x.2)),
+        join (guard (λ _. same tt)) (guard (λ _. same clear)))
+tail h clear (fallback start test d) =
+    let moved = expression h clear d in (fallback start test moved.0, moved.1)

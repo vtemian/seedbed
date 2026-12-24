@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ClassFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Emit
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, class, class-member, type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use append, vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next as starts
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SignatureLists cap use Series, generics
+from Rattle.seedbed_typescript.specs.HeritageFields cap use Clauses, complete-list
+from Rattle.seedbed_typescript.specs.ClassRules cap use ClassHead, Prefix, ClassPrefixCalls, open-class, another, end-class
+from Rattle.seedbed_typescript.specs.ClassGrowth true use head
+use Rattle.seedbed_typescript.specs.MemberFields cap as members
+
+pub data Name (s : List ℕ) (i : ℕ) : View → Type 0 where
+    unnamed : Name s i nil
+    named : {k start stop : ℕ} → Bindable k → Observed s i start stop k → Name s i (add nil 80 start stop nil)
+
+name : (a q : Parser) → ClassHead a q → Ready a →
+    (v : View) × Name a.source.now a.token.end v × Output a q v
+name a q d cur =
+    let p = d.0 in
+    let now = pass a p cur d.1.1 in
+    elim d.2 [
+      | inl h ↦ (nil, unnamed, grind only (h.1, d.1.1.1, vacant a.nodes))
+      | inr h ↦
+          let yes : Bindable p.token.kind = grind only (h.0.1) in
+          let emit : Emit 80 p q = grind only (yes, h.1.1) in
+          let seen : Observed a.source.now a.token.end p.token.start p.token.end p.token.kind =
+              grind only (d.1.1.1, ordinary now.0 (grind only (yes))) in
+          (add nil 80 p.token.start p.token.end nil, named yes seen, after a p q d.1.1 (leaf 80 p q emit))
+    ]
+
+pub data Members (s : List ℕ) (origin : ℕ) : View → ℕ → Type 0 where
+    empty : Members s origin nil origin
+    snoc : {pre kids : View} {i start k stop : ℕ} → Members s origin pre i → Starts s i start →
+        members.Kind k → members.Shape s stop k kids → Members s origin (add pre k start stop kids) stop
+
+abbrev pub Header : List ℕ → ℕ → View → ℕ → Type 0
+Header s i v first = (kw left : ℕ) × (id ty parents : View) × Token s i 86 kw × Name s kw id ×
+    Series 169 ty × Clauses s parents × Token s left 19 first × v ≡ join (join id ty) parents
+
+abbrev Parts : Parser → Parser → Type 0
+Parts a b = (xs ys : View) × (first : ℕ) × Header a.source.now a.end xs first ×
+    Members a.source.now first ys b.end × Output a b (join xs ys) × Ready b × b.source.now ≡ a.source.now
+
+prefix : {exported : Bool} {a b : Parser} → (d : Prefix exported a b) →
+    ((g : Goal) → Need (ClassPrefixCalls d) g → Run g) → Ready a → Parts a b
+unfolding join
+prefix {a = a} {b} (open-class {x} {p} d brace) next cur =
+    let q = d.0.0 in
+    let id = name a q d.0.1 cur in
+    let first = head cap a q d.0.1 in
+    let start = advance a q cur first in
+    let call = next (type-parameters true q x (Ok tt)) (inl refl) in
+    let ty = generics call start.1 in
+    let second = run call in
+    let bases = complete-list d.1 (λ g n. next g (inr n)) (advance q x start second) in
+    let xs = join (join id.0 ty.0) bases.0 in
+    let src : x.source.now ≡ a.source.now = grind only ((first.1 cur.0).3, (second.1 start.0).3) in
+    let out = before a p b (merge a x p (merge a q x id.2 ty.2) bases.2) brace.1 in
+    let hit = token p 19 (grind) bases.3.0 brace.0 in
+    let header : Header a.source.now a.end xs b.end =
+        (a.token.end, p.end, id.0, ty.0, bases.0, token a 86 (grind) cur.0 d.0.1.1.0, id.1, ty.1,
+            grind only (src, bases.1), grind only (brace.1.1, src, hit, bases.4), refl) in
+    (xs, nil, b.end, header, empty, out, pass p b bases.3 brace.1, grind only (brace.1.1, src, bases.4))
+prefix {a = a} {b} (another {p} pre _ _ _) next cur =
+    let prior = prefix pre (λ g h. next g (inl h)) cur in
+    let call = next (class-member p b (Ok tt)) (inr refl) in
+    let v = members.derive call refl prior.6 in
+    let moved = run call in
+    let xs = add prior.1 v.0 p.token.start b.end v.1 in
+    (prior.0, xs, prior.2, prior.3,
+        snoc prior.4 (grind only (prior.7, starts p prior.6.0)) v.2 (grind only (prior.7, v.3)),
+        grind only (v.4, prior.5, append (join prior.0 prior.1) v.0 p.token.start b.end v.1 a.nodes),
+        advance p b prior.6 moved, grind only (prior.7, (moved.1 prior.6.0).3))
+
+abbrev pub Shape : List ℕ → ℕ → ℕ → View → View → Type 0
+Shape s i stop pre kids = (xs ys : View) × (first last : ℕ) × Header s i xs first × Members s first ys last ×
+    Token s last 20 stop × kids ≡ join pre (join xs ys)
+
+abbrev pub Meaning : Mark → Bool → Parser → Parser → Type 0
+Meaning m expr a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (kids : View) × Shape a.source.now a.end b.end pre kids × Builds first b (cond expr 232 264) kids
+
+pub derive : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    Run (class m expr exported a b r) → r ≡ Ok tt → Meaning m expr a b
+derive {r = Err _} _ ok _ _ _ _ _ = absurd (grind only (ok))
+derive {expr = expr} {a = a} {b} {r = Ok _} (node (end-class {p} {q} d _ brace end) calls) _ first pre same prior cur =
+    let v = prefix d calls cur in
+    let out = merge first a q prior (before a p q v.5 brace.1) in
+    let hit = token p 20 (grind) v.6.0 brace.0 in
+    (join pre (join v.0 v.1), (v.0, v.1, v.2, p.end, v.3, v.4, grind only (v.7, hit, brace.1.1, end), refl),
+        finish first (record q { in_async = a.in_async }) b (cond expr 232 264) out (grind only (same, end)))

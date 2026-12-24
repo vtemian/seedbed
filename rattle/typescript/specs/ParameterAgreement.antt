@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod ParameterAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use parameter, modifiers, destructure, target, annotation, initialize
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, left, finish
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Transitions true use emit, take
+from Rattle.seedbed_typescript.specs.ParameterRules cap use this-parameter, named
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-input, ParameterHead
+from Rattle.seedbed_typescript.specs.ModifierFields cap use collect, leaf
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, modifiers as prefix
+from Rattle.seedbed_typescript.specs.TupleAgreement cap use take as optional
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, Optional, ModifierLike
+from Rattle.seedbed_typescript.specs.InitialFields cap use annotation-field, value-field
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.BindingFields cap as names
+use Rattle.seedbed_typescript.specs.BindingAgreement cap as binding
+use Rattle.seedbed_typescript.specs.VariableAgreement cap as fields
+
+head : (a q : Parser) → (d : ParameterHead a q) →
+    Run (modifiers false (decorator-input a) d.0 (Ok d.1.0)) → Ready a →
+    (v : View) × Many ModifierLike v × Output a q v × Ready q
+head a q d scan cur =
+    let mods = (collect scan).2 cur.1 in
+    let at = advance (decorator-input a) d.0 cur (run scan) in
+    (mods.0, prefix mods.1, rw d.2 mods.2, rw d.2 at)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (kids : View) × Layout 170 kids × Builds a b 170 kids
+
+receiver : {v name ty : View} → Many ModifierLike v → One schema.BindingName name → Optional ts.TypeNode ty →
+    Layout 170 (join v (join name ty))
+unfolding join
+receiver {v} {name} {ty} mods id ann =
+    let schema = schema.parameter {slot-dotDotDotToken = nil} {slot-initializer = nil} {slot-modifiers = v}
+        {slot-name = name} {slot-questionToken = nil} {slot-type = ty} (inl refl) (inl refl) mods id (inl refl) ann in
+    rw (left ty, left (join name ty)) at schema
+
+pub derive : {mode : Bool} {a b : Parser} → Run (parameter mode a b (Ok tt)) → Meaning a b
+derive {mode} {a} {b} (node (this-parameter {q} {x} {y} d _ token _ end) next) cur =
+    let pre = head a q d.0 (next (modifiers false (decorator-input a) d.0.0 (Ok d.0.1.0)) (inl refl)) cur in
+    let now = advance q x pre.3 (emit {a = q} {b = x} {k = 80} token) in
+    let ty = annotation-field (next (annotation mode false x y (Ok tt)) (inr refl)) refl now in
+    let out = merge a q y pre.2 (merge q x y (leaf 80 q x token) ty.2) in
+    (join pre.0 (join (add nil 80 q.token.start q.token.end nil) ty.0),
+        receiver {v = pre.0} {name = add nil 80 q.token.start q.token.end nil} {ty = ty.0}
+            pre.1 (row (inl refl)) (fields.annotation ty.1),
+        finish a y b 170 out end)
+derive {mode} {a} {b} (node (named {y} {z} {u} d _ _ end) next) cur =
+    let q = d.2.0 in
+    let h = d.2.1 in
+    let pre = head a q h (next (modifiers false (decorator-input a) h.0 (Ok h.1.0)) (inl refl)) cur in
+    let dots = optional 26 schema.DotDotDotToken refl q d.0 d.2.3 in
+    let p = advance q d.0 pre.3 (take 26 q d.0 d.2.3) in
+    let sub = next (destructure target d.0 d.1 (Ok tt)) (inr (inl refl)) in
+    let name = names.derive sub p in
+    let x = advance d.0 d.1 p (run sub) in
+    let question = optional 58 schema.QuestionToken refl d.1 y d.4 in
+    let before = advance d.1 y x (take 58 d.1 y d.4) in
+    let ann = next (annotation mode false y z (Ok tt)) (inr (inr (inl refl))) in
+    let ty = annotation-field ann refl before in
+    let init = value-field (next (initialize z u (Ok tt)) (inr (inr (inr refl)))) refl (advance y z before (run ann)) in
+    let tail = merge d.1 y u question.2 (merge y z u ty.2 init.2) in
+    let out = merge a q u pre.2 (merge q d.0 u dots.2 (merge d.0 d.1 u name.2 tail)) in
+    (join pre.0 (join dots.0 (join name.0 (join question.0 (join ty.0 init.0)))),
+        schema.parameter {slot-dotDotDotToken = dots.0} {slot-initializer = init.0} {slot-modifiers = pre.0}
+            {slot-name = name.0} {slot-questionToken = question.0} {slot-type = ty.0}
+            dots.1 (fields.initializer init.1) pre.1 (binding.binding (binding.prove name.1)) question.1
+            (fields.annotation ty.1), finish a u b 170 out end)
+
+pub success : {mode : Bool} {a b : Parser} {r : Step} →
+    Run (parameter mode a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok = absurd (grind only (ok))
+success {r = Ok _} d _ = derive d

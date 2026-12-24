@@ -1,0 +1,161 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, length, cond, eqb, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod BindingDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, close, issue, Expect
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, BoundAt
+from Rattle.seedbed_typescript.specs.Goals use target, element, items
+from Rattle.seedbed_typescript.specs.BindingRules cap use
+    BindingName, EndPattern, More, arrayMode, closer, simple, opened, another, stopped, last-item,
+    stalled-item, item-error
+from Rattle.seedbed_typescript.specs.BindingElementDriver cap use Target, Targets, Element
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, destructure
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, descend, smaller
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.BindingElementDriver cap as elements
+
+single : (a : Parser) → ¬ (Pattern a) → Ready cap 1 a → Answer cap Target a
+single a plain cur =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let cases : (k ≡ 81) ⊎ reserved ⊎ (¬ (k ≡ 81) × ¬ reserved) = grind only (plain) in
+    let d : Answer cap BindingName a = elim cases [
+      | inl priv ↦
+          (a, Err (issue a.token 18016), λ _. (λ _. (refl, refl),
+              λ bad. absurd (grind only (priv, bad)), λ bad. absurd (bad priv)),
+              token.fail cap 18016 a cur.0 (grind only (priv)))
+      | inr (inl word) ↦
+          (a, Err (issue a.token 1359), λ _. (λ bad. absurd (grind only (word, bad)),
+              λ _. (refl, refl), λ _ bad. absurd (bad word)), token.fail cap 1359 a cur.0 (grind only (word)))
+      | inr (inr other) ↦
+          let d = token.ident cap a cur.0 in
+          (d.0, d.1, λ _. (λ bad. absurd (other.0 bad), λ bad. absurd (other.1 bad), λ _ _. d.2), d.3)
+    ] in
+    (d.0, d.1, (node (simple plain d.2) (λ _ h. absurd h), d.2, λ h. absurd (plain h)), d.3)
+
+abbrev Open : Parser → Parser → Type 0
+Open a p = Run (destructure items a p (Ok tt)) × Done cap (enter a) p (Ok tt) × Ready cap 1 p
+
+abbrev Next : Parser → Parser → Type 0
+Next a p = Answer cap Target a ⊎ ((q : Parser) × Open a q × p.token.start < q.token.start)
+
+failure : (a b : Parser) (e : Diagnostic) → Pattern a → a.depth < cap →
+    Run (destructure target a b (Err e)) → Done cap (enter a) b (Err e) → Answer cap Target a
+failure a b e pattern room run done =
+    let out = frame.nested cap a b (Err e) room done in
+    (b, Err e, (run, λ bad. absurd (bad pattern), λ _. (out.0.0, λ ok. absurd (grind only (ok)))), out.0)
+
+finish : (a x : Parser) → Pattern a → a.depth < cap → Done cap (enter a) x (Ok tt) → Ready cap 1 x →
+    ((b : Parser) (r : Step) → EndPattern a x b r → Run (destructure target a b r)) → Answer cap Target a
+finish a x pattern room pre cur accept =
+    let p = record x { no_in = a.no_in } in
+    bind p (Expect (closer a)) (token.expect cap (closer a) p cur.0)
+        (λ b e bad done. failure a b e pattern room (accept b (Err e) bad) (frame.compose (enter a) p b pre done))
+        (λ y d done.
+            let k = cond (arrayMode a) 208 207 in
+            let z = close (mark a) k y in
+            let left = frame.compose (enter a) p y pre done in
+            let row = frame.append cap (mark a) k y in
+            let out = frame.nested cap a z (Ok tt) room (frame.wrap cap k (enter a) y (mark a) left) in
+            let b = frame.leave a z (Ok tt) in
+            let bound : BoundAt cap a b (Ok tt) = (out.0.0, λ _.
+                (refl, grind only (left.0.2, row.2), row.1.0, grind only (pattern, row.1.1))) in
+            (b, Ok tt, (accept b (Ok tt) (y, d, out.1), λ bad. absurd (bad pattern), λ _. bound), out.0))
+
+advance : (a p : Parser) → Pattern a → a.depth < cap → Open a p → More a p →
+    Answer cap (Element (arrayMode a)) p → Next a p
+advance a p pattern room pre more (b, Err e, bad, done) =
+    inl (failure a b e pattern room
+        (node (item-error (project pre.0) more (project bad))
+            (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq bad ]))
+        (frame.compose (enter a) p b pre.1 done))
+advance a p pattern room pre more (x, Ok _, child, done) =
+    let ready : Ready cap 1 x = frame.after p x pre.2 done (grind only (room)) in
+    let before = frame.compose (enter a) p x pre.1 done in
+    let cases : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind only (room) in
+    elim cases [
+      | inr last ↦
+          inl (finish a x pattern room before ready (λ _ _ end.
+              node (last-item (project pre.0) more (project child) last end)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ])))
+      | inl comma ↦
+          let q = skip x in
+          let mid = frame.skip cap x q.0 ready.0 q.1 in
+          let left = frame.compose (enter a) x q.0 before mid in
+          let now : Ready cap 1 q.0 = frame.after x q.0 ready mid (grind only (room)) in
+          let progress : (p.token.start < q.0.token.start) ⊎ (q.0.token.start ≤ p.token.start) =
+              grind only (comma) in
+          elim progress [
+            | inl lt ↦
+                let child-run : Run (destructure items a q.0 (Ok tt)) =
+                    node (another (project pre.0) more (project child) (comma, q.1) lt)
+                        (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ]) in
+                inr (q.0, (child-run, left, now), lt)
+            | inr stuck ↦
+                let bad = token.fail cap 1128 q.0 now.0 (grind only (room)) in
+                inl (failure a q.0 (issue q.0.token 1128) pattern room
+                    (node (stalled-item (project pre.0) more (project child) (comma, q.1) stuck refl)
+                        (λ _ h. elim h [ | inl eq ↦ rw eq pre.0 | inr eq ↦ rw eq child ]))
+                    (frame.compose (enter a) q.0 q.0 left bad))
+          ]
+    ]
+
+entries : (n : ℕ) (a p : Parser) → Pattern a → a.depth < cap → Open a p →
+    Below (cost cap 0 a) → Targets (cost cap 0 a) → length p.source.now < p.token.start + n → Answer cap Target a
+entries zero _ _ _ _ pre _ _ bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
+entries (suc n) a p pattern room pre evaluate targets bound =
+    let cases : More a p ⊎ ¬ (More a p) = grind only (bound) in
+    elim cases [
+      | inr stop ↦
+          finish a p pattern room pre.1 pre.2 (λ _ _ end.
+              node (stopped (project pre.0) stop end) (λ _ h. rw h pre.0))
+      | inl more ↦
+          let depth = (pre.1.3 refl).0 in
+          let lt : cost cap 4 p < cost cap 0 a =
+              smaller {cap = cap} {parent = 0} {child = 4} a p
+                  (grind only (room, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+          let d = elements.total (arrayMode a) p pre.2
+              (λ q ready lower. evaluate q ready (grind only (lt, lower)))
+              (λ q ready lower. targets q ready (grind only (lt, lower))) in
+          elim (advance a p pattern room pre more d) [
+            | inl result ↦ result
+            | inr next ↦ entries n a next.0 pattern room next.1 evaluate targets
+                (grind only (bound, next.2, pre.1.0.0, next.1.1.0.0))
+          ]
+    ]
+
+step : (a : Parser) → Ready cap 1 a → Below (cost cap 0 a) → Targets (cost cap 0 a) → Answer cap Target a
+step a cur evaluate targets =
+    let cases : Pattern a ⊎ ¬ (Pattern a) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦ single a plain cur
+      | inl pattern ↦
+          let room = descend {p = a} cur (grind only (pattern)) in
+          let q = skip (enter a) in
+          let p = record q.0 { no_in = false } in
+          let done = frame.skip cap (enter a) q.0 cur.0 q.1 in
+          let strict = consumes (enter a) q.0 q.1 cur.0.0 (grind only (pattern)) in
+          let ready : Ready cap 1 p = progressed a p cur (done.3 refl).1 strict
+              (grind only ((done.3 refl).0)) done.1 (grind only (room)) in
+          let run : Run (destructure items a p (Ok tt)) =
+              node (opened pattern room q.1 refl) (λ _ h. absurd h) in
+          entries (suc (length p.source.now)) a p pattern room (run, done, ready) evaluate targets
+              (grind only (room))
+    ]
+
+pub targets : (n : ℕ) → Below n → Targets n
+targets zero _ _ _ lt = absurd (grind only (lt))
+targets (suc n) evaluate a cur lt =
+    let prior = targets n (λ p ready lower. evaluate p ready (grind only (lower))) in
+    step a cur (λ p ready lower. evaluate p ready (grind only (lt, lower)))
+        (λ p ready lower. prior p ready (grind only (lt, lower)))
+
+pub total : (a : Parser) → Ready cap 1 a → Below (cost cap 0 a) → Answer cap Target a
+total a cur evaluate = step a cur evaluate (targets (cost cap 0 a) evaluate)

@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, length, [], ◌∷◌, ◌++◌, refl, ◌≤◌, ◌≡◌
+from Prim.Native.Nat use suc
+from std.List use append_assoc, append-nil
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Trail, begin, next
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Exact, exact, eof
+from Rattle.seedbed_typescript.specs.SelectDriver use First, first
+from Rattle.seedbed_typescript.specs.WindowDriver use walk
+pub from Rattle.seedbed_typescript.specs.WindowDriver use window, look, safe
+
+trail : {s : List ℕ} {end i : ℕ} {pre ts : List Token} →
+    Trail s pre i → Walk s end i ts → Trail s (pre ++ ts) end
+trail {pre = pre} d done = rw (append-nil pre) d
+trail {pre = pre} d (item {t = t} {rest} raw more tail) =
+    rw (← append_assoc pre [ t ] rest) (trail (next d raw more) tail)
+
+pub tokenize : (s : List ℕ) → (ts : List Token) × Exact s ts × First s ts
+tokenize s =
+    let tokens = walk (suc (length s)) s 0 (grind) (grind) in
+    let body : Trail s tokens.0 (length s) = trail begin tokens.1 in
+    let ts = tokens.0 ++ [ eof (length s) ] in
+    (ts, exact (tokens.0, body, refl), first (tokens.0, body, refl))
+
+pub agrees : {s : List ℕ} {ts : List Token} → Exact s ts → ts ≡ (tokenize s).0
+agrees {s} d = d.1 (tokenize s).0 (tokenize s).1.0

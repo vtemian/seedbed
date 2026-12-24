@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, refl, ◌≡◌, ◌<◌
+mod FunctionPath (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Direct, final-row, earlier, direct-split
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, procedure
+from Rattle.seedbed_typescript.specs.ModifierFields cap use Prefix, empty, keyword, decorator, derive as modifiers
+from Rattle.seedbed_typescript.specs.FunctionFields cap use Star, plain, generator, Name, anonymous, named,
+    Shape as Function, derive as fields
+from Rattle.seedbed_typescript.specs.MethodFields cap use Layout, signature, defined, Braces
+from Rattle.seedbed_typescript.specs.SignatureFields cap use Shape as Signature, ResultType, absent, typed
+use Rattle.seedbed_typescript.specs.SignatureLists cap as lists
+
+abbrev pub Shape : List ℕ → ℕ → View → Type 0
+Shape s stop kids = (i : ℕ) × (f : Flags) × (pre : View) × Prefix f pre ×
+    Function s i stop false f.defaulted pre kids
+
+pub derive : (a b : Parser) → Origin a b 263 → Ready a →
+    (kids : View) × Shape a.source.now b.end kids × Builds a b 263 kids
+derive a b (p, f, scan, procedure call) cur =
+    let prefix = modifiers scan cur.1 in
+    let moved = run scan in
+    let v = fields call refl a prefix.0 refl prefix.2 (advance a p cur moved) in
+    (v.0, (p.end, f, prefix.0, prefix.1, grind only (v.1, (moved.1 cur.0).3)), v.2)
+
+abbrev pub Outside : ℕ → View → Type 0
+Outside k v = (i j : ℕ) (rows : View) → ¬ (Direct (add nil k i j rows) v)
+
+pub none : {k : ℕ} → Outside k nil
+none _ _ _ hit = elim hit [ ]
+
+pub push : {pre kids : View} {n k start stop : ℕ} → Outside n pre → ¬ (k ≡ n) → Outside n (add pre k start stop kids)
+push _ other _ _ _ (final-row eq) = absurd (grind only (eq, other))
+push pre _ i j rows (earlier path) = pre i j rows path
+
+pub both : {left right : View} {k : ℕ} → Outside k left → Outside k right → Outside k (join left right)
+both {left} {right} a b i j rows hit =
+    elim (direct-split left right hit) [
+      | inl h ↦ a i j rows h
+      | inr h ↦ b i j rows h
+    ]
+
+pub prefix : {f : Flags} {pre : View} {n : ℕ} → Prefix f pre → 171 < n → Outside n pre
+prefix empty _ = none
+prefix (keyword pre k _) h = push (prefix pre h) (grind only (k, h))
+prefix (decorator pre _) h = push (prefix pre h) (grind only (h))
+
+star : {s : List ℕ} {i j : ℕ} {gen : Bool} {v : View} → Star s i j gen v → Outside 242 v
+star plain = none
+star (generator _) = push none (grind)
+
+name : {s : List ℕ} {i j : ℕ} {expr def : Bool} {v : View} → Name s i expr def j v → Outside 242 v
+name (anonymous _) = none
+name (named _ _) = push none (grind)
+
+pub params : {k n : ℕ} {v : View} → lists.Series k v → ¬ (k ≡ n) → Outside n v
+params lists.empty _ = none
+params (lists.snoc pre) h = push (params pre h) h
+
+result : {v : View} → ResultType v → Outside 242 v
+result absent = none
+result (typed k) = push none (grind only (k))
+
+head : {v : View} → Signature v → Outside 242 v
+head d = rw d.3.3 (both (both (params d.3.0 (grind)) (params d.3.1 (grind))) (result d.3.2))
+
+pub body : {s : List ℕ} {k stop i j : ℕ} {tail rows : View} →
+    Layout s k stop tail → Direct (add nil 242 i j rows) tail → Braces s i j rows × j ≡ stop
+body (signature d _) h = absurd (head d _ _ _ h)
+body (defined _ block) (final-row eq) = grind only (eq, block)
+body (defined d _) (earlier h) = absurd (head d _ _ _ h)
+
+pub locate : {s : List ℕ} {stop i j : ℕ} {kids rows : View} →
+    Shape s stop kids → Direct (add nil 242 i j rows) kids → Braces s i j rows × j ≡ stop
+locate {i = i} {j} {rows = rows} d hit =
+    let f = d.4 in
+    let prior = both (both (prefix d.3 (grind)) (star f.8)) (name f.9) in
+    elim (direct-split (join (join d.2 f.4) f.5) f.6 (rw f.11 at hit)) [
+      | inl h ↦ absurd (prior i j rows h)
+      | inr h ↦ body f.10 h
+    ]

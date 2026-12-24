@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
+mod PredicateProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Emit, close, Expect
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Subject, SubjectError, Assertion
+from Rattle.seedbed_typescript.specs.TypeForms cap use ThisType, ThisPredicate, Parenthesized
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, typed, AssertionCalls, ThisCalls, ParenCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.AnnotationRules cap as ty
+use Rattle.seedbed_typescript.specs.TypeForms cap as typeForms
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+
+abbrev SubjectPlan : Clause
+SubjectPlan _ q b r = elim r [
+    | Err e ↦ SubjectError q b e
+    | Ok _ ↦ Subject q.token.kind × Emit (cond (eqb q.token.kind 110) 198 80) q b
+]
+
+subject : Agrees SubjectPlan
+subject q _ _ (Ok _) (Ok _) l u = (move.emit {a = q} l.1 u.1, refl)
+subject _ _ _ (Ok _) (Err _) l u = absurd (u.0 l.0)
+subject _ _ _ (Err _) (Ok _) l u = absurd (l.0 u.0)
+subject q _ _ (Err _) (Err _) l u =
+    let k = q.token.kind in
+    let cases : (k ≡ 81) ⊎ (83 ≤ k × k ≤ 118) ⊎ (¬ (k ≡ 81) × ¬ (83 ≤ k × k ≤ 118)) = grind in
+    elim cases [
+      | inl h ↦ grind only (l.1 h, u.1 h)
+      | inr (inl h) ↦ grind only (l.2 h, u.2 h)
+      | inr (inr h) ↦ grind only (l.3 h.0 h.1, u.3 h.0 h.1)
+    ]
+
+abbrev Narrow : Mark → (Parser → Parser) → (Parser → Type 0) → Clause
+Narrow m done test mode p b r = (¬ (test p) × b ≡ done p × r ≡ Ok tt) ⊎
+    ((q x : Parser) × test p × Skip p q × Evidence mode (typed true q x r) ×
+        b ≡ elim r [ | Ok _ ↦ close m 183 x | Err _ ↦ x ])
+
+narrow : (m : Mark) (done : Parser → Parser) (test : Parser → Type 0) → Agrees (Narrow m done test)
+narrow _ _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+narrow _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.2)
+narrow _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.2)
+narrow _ _ _ p _ _ _ s (inr l) (inr u) =
+    grind only (l.4 u.1 s (rw (move.skip {a = p} l.3 u.3) u.4), l.5, u.5)
+
+abbrev Is : Parser → Type 0
+Is p = p.token.kind ≡ 142
+
+abbrev pub Assert : Mark → Clause
+Assert m mode a b r = (q : Parser) × Emit 131 a q × Then SubjectPlan (Narrow m (close m 183) Is) mode q b r
+
+pub assertion : (m : Mark) → Agrees (Assert m)
+assertion m a b c r s l u =
+    bind {f = SubjectPlan} {g = Narrow m (close m 183) Is} subject (narrow m (close m 183) Is) l.0 b c r s l.2
+        (rw (move.emit {a = a} {k = 131} l.1 u.1) u.2)
+
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Assertion m a b r) →
+    ((g : Goal) → Need (AssertionCalls d) g → Evidence mode g) → Assert m mode a b r
+plan _ (ty.bad-subject {q} h e) _ = (q, h, stop e)
+plan _ (ty.bare h n eq) _ = (h.0, h.1, next (h.2, h.3) (inl (n, eq, refl)))
+plan _ (ty.bad-type {x = x} {b} h k _) sub =
+    (h.0, h.1, next (h.2, h.3) (inr (x, b, k.0, k.1, sub _ refl, refl)))
+plan _ (ty.asserted {x = x} {y} h k _ eq) sub =
+    (h.0, h.1, next (h.2, h.3) (inr (x, y, k.0, k.1, sub _ refl, eq)))
+
+abbrev pub This : Mark → Clause
+This m mode a b r = (p : Parser) × Emit 198 a p × Narrow m (λ z. z) ThisPredicate mode p b r
+
+pub receiver : (m : Mark) → Agrees (This m)
+receiver m a b c r s l u =
+    narrow m (λ z. z) ThisPredicate l.0 b c r s l.2 (rw (move.emit {a = a} {k = 198} l.1 u.1) u.2)
+
+pub this-plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : ThisType m a b r) →
+    ((g : Goal) → Need (ThisCalls d) g → Evidence mode g) → This m mode a b r
+this-plan _ (typeForms.receiver {b} h n) _ = (b, h, inl (n, refl, refl))
+this-plan _ (typeForms.narrowed {p} {q} {x} h k t _ eq) sub = (p, h, inr (q, x, k, t, sub _ refl, eq))
+
+abbrev Closing : Mark → Clause
+Closing m _ x b r = (y : Parser) × Expect 22 x y r × b ≡ elim r [ | Ok _ ↦ close m 197 y | Err _ ↦ y ]
+
+closing : (m : Mark) → Agrees (Closing m)
+closing _ x _ _ r s l u = grind only (terminal.expect 22 x l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev pub Paren : Mark → Clause
+Paren m mode a b r = (p : Parser) × Skip a p × Then (Call (typed true)) (Closing m) mode p b r
+
+pub paren : (m : Mark) → Agrees (Paren m)
+paren m a b c r s l u =
+    bind {f = Call (typed true)} {g = Closing m} (λ _ _ j _ z h d. h j z d) (closing m)
+        l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
+
+pub paren-plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Parenthesized m a b r) →
+    ((g : Goal) → Need (ParenCalls d) g → Evidence mode g) → Paren m mode a b r
+paren-plan _ (typeForms.missing-inner {p} h _) sub = (p, h, stop (sub _ refl))
+paren-plan _ (typeForms.grouped {p} {y = y} h _ k eq) sub = (p, h, next (sub _ refl) (y, k, eq))

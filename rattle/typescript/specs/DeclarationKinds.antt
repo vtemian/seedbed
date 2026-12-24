@@ -1,0 +1,117 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod DeclarationKinds (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Step, Skip, Semicolon
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, declaration, summary, function, class,
+    export-statement, import-statement, namespace-body, variables
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DispatchRules cap use decl-export, decl-import, decl-function, decl-class,
+    decl-type, decl-enum, decl-module, decl-list, ModuleKeyword
+from Rattle.seedbed_typescript.specs.ModuleRules cap use exported, assigned, global-name, local-list, remote-list,
+    imported, alias, terminate
+from Rattle.seedbed_typescript.specs.ClassRules cap use end-class
+from Rattle.seedbed_typescript.specs.NamespaceRules cap use dotted, ambient-end, module-close
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use TypeDeclaration, TypeDeclarationCalls,
+    alias-declaration, interface-declaration
+from Rattle.seedbed_typescript.specs.EnumRules cap use Enum, EnumCalls, enum-end
+from Rattle.seedbed_typescript.specs.MethodRules cap use function as routine, complete
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub data Form (a p b : Parser) (f : Flags) : ℕ → Type 0 where
+    assignment : Run (export-statement (mark a) p b (Ok tt)) → Form a p b f 278
+    global : Run (export-statement (mark a) p b (Ok tt)) → Form a p b f 271
+    exports : Run (export-statement (mark a) p b (Ok tt)) → Form a p b f 279
+    renamed : Run (import-statement (mark a) p b (Ok tt)) → Form a p b f 272
+    imports : Run (import-statement (mark a) p b (Ok tt)) → Form a p b f 273
+    procedure : Run (function (mark a) false f.asynchronous f.defaulted f.exported p b (Ok tt)) → Form a p b f 263
+    object : Run (class (mark a) false f.exported p b (Ok tt)) → Form a p b f 264
+    type-alias : p.token.kind ≡ 156 → (d : TypeDeclaration (mark a) p b (Ok tt)) →
+        ((g : Goal) → Need (TypeDeclarationCalls d) g → Run g) → Form a p b f 266
+    interface : p.token.kind ≡ 120 → (d : TypeDeclaration (mark a) p b (Ok tt)) →
+        ((g : Goal) → Need (TypeDeclarationCalls d) g → Run g) → Form a p b f 265
+    enumeration : (d : Enum (mark a) p b (Ok tt)) →
+        ((g : Goal) → Need (EnumCalls d) g → Run g) → Form a p b f 267
+    namespace : {x : Parser} → ((p.token.kind ≡ 162 × x ≡ p) ⊎ (ModuleKeyword p.token.kind × Skip p x)) →
+        Run (namespace-body (mark a) p.token.kind x b (Ok tt)) → Form a p b f 268
+    binding : {x y : Parser} → boundary.Closed false p x → Semicolon x y (Ok tt) →
+        b ≡ close (mark a) 244 y → Form a p b f 244
+
+abbrev pub Origin : Parser → Parser → ℕ → Type 0
+Origin a b k = (p : Parser) × (f : Flags) × Run (summary false a p (Ok f)) × Form a p b f k
+
+abbrev pub CheckedOrigin : Parser → Parser → ℕ → Type 0
+CheckedOrigin a b k =
+    (p : Parser) × (f : Flags) × Run (summary false a p (Ok f)) × (ts.Declaration p.token.kind k × Form a p b f k)
+
+pub checked : {a b : Parser} {r : Step} → Run (declaration a b r) → r ≡ Ok tt → CheckedOrigin a b (last b).kind
+checked {r = Err _} _ ok = absurd (grind only (ok))
+checked {a} {b} {r = Ok _} (node (decl-export {p} {f = f} _ h) next) _ =
+    let d = next (export-statement (mark a) p b (Ok tt)) (inr refl) in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim (project d) [
+          | exported (assigned _ _) _ eq ↦
+              let k : (last b).kind ≡ 278 = grind only (eq, with_elements) in rw k (grind only (h), assignment d)
+          | exported (global-name _ _ _) _ eq ↦
+              let k : (last b).kind ≡ 271 = grind only (eq, with_elements) in rw k (grind only (h), global d)
+          | exported (local-list _ _ _) _ eq ↦
+              let k : (last b).kind ≡ 279 = grind only (eq, with_elements) in rw k (grind only (h), exports d)
+          | exported (remote-list _ _) _ eq ↦
+              let k : (last b).kind ≡ 279 = grind only (eq, with_elements) in rw k (grind only (h), exports d)
+        ])
+checked {a} {b} {r = Ok _} (node (decl-import {p} {f = f} _ h) next) _ =
+    let d = next (import-statement (mark a) p b (Ok tt)) (inr refl) in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim (project d) [
+          | alias _ _ _ (terminate _ _ eq) ↦
+              let k : (last b).kind ≡ 272 = grind only (eq, with_elements) in rw k (grind only (h), renamed d)
+          | imported _ _ _ eq ↦
+              let k : (last b).kind ≡ 273 = grind only (eq, with_elements) in rw k (grind only (h), imports d)
+        ])
+checked {a} {b} {r = Ok _} (node (decl-function {p} {f = f} _ h) next) _ =
+    let d = next (function (mark a) false f.asynchronous f.defaulted f.exported p b (Ok tt)) (inr refl) in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim (project d) [
+          | routine _ _ (complete _ _ _ eq) ↦
+              let k : (last b).kind ≡ 263 = grind only (eq, with_elements) in rw k (grind only (h), procedure d)
+        ])
+checked {a} {b} {r = Ok _} (node (decl-class {p} {f = f} _ h) next) _ =
+    let d = next (class (mark a) false f.exported p b (Ok tt)) (inr refl) in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim (project d) [ | end-class _ _ _ eq ↦
+              let k : (last b).kind ≡ 264 = grind only (eq, with_elements) in rw k (grind only (h), object d) ])
+checked {a} {b} {r = Ok _} (node (decl-type {p} {f = f} _ _ d) next) _ =
+    let calls = λ (g : Goal) (n : Need (TypeDeclarationCalls d) g). next g (inr n) in
+    let alias-form : p.token.kind ≡ 156 → Form a p b f 266 = λ h. type-alias h d calls in
+    let interface-form : p.token.kind ≡ 120 → Form a p b f 265 = λ h. interface h d calls in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim d [
+          | alias-declaration h _ _ _ _ eq ↦
+              let k : (last b).kind ≡ 266 = grind only (eq, with_elements) in rw k (grind only (h), alias-form h)
+          | interface-declaration h _ _ _ eq ↦
+              let k : (last b).kind ≡ 265 = grind only (eq, with_elements) in rw k (grind only (h), interface-form h)
+        ])
+checked {a} {b} {r = Ok _} (node (decl-enum {p} {f = f} _ h d) next) _ =
+    let value : Form a p b f 267 = enumeration d (λ g n. next g (inr n)) in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim d [ | enum-end _ _ _ eq ↦ (grind only (h, eq, with_elements), grind only (eq, with_elements, value)) ])
+checked {a} {b} {r = Ok _} (node (decl-module {p} {x} {f = f} _ h) next) _ =
+    let d = next (namespace-body (mark a) p.token.kind x b (Ok tt)) (inr refl) in
+    let value : Form a p b f 268 = namespace (grind only (h)) d in
+    (p, f, next (summary false a p (Ok f)) (inl refl),
+        elim (project d) [
+          | dotted _ _ eq ↦ (grind only (h, eq, with_elements), grind only (eq, with_elements, value))
+          | ambient-end _ _ _ eq ↦ (grind only (h, eq, with_elements), grind only (eq, with_elements, value))
+          | module-close _ _ _ _ eq ↦ (grind only (h, eq, with_elements), grind only (eq, with_elements, value))
+        ])
+checked {a} {b} {r = Ok _} (node (decl-list {p} {x} {y} {f = f} _ h _ op eq) next) _ =
+    let items = next (variables false p x (Ok tt)) (inr refl) in
+    let value : Form a p b f 244 = binding (boundary.complete {y = y} items op) op eq in
+    (p, f, next (summary false a p (Ok f)) (inl refl), (grind only (h, eq, with_elements), grind only (eq, with_elements, value)))
+
+pub classify : {a b : Parser} {r : Step} → Run (declaration a b r) → r ≡ Ok tt → Origin a b (last b).kind
+classify run ok =
+    let d = checked run ok in
+    (d.0, d.1, d.2, d.3.1)

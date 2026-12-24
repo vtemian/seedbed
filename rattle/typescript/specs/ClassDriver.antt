@@ -1,0 +1,148 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod ClassDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Expect, Ident, issue, close
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.ClassRules cap use
+    ClassName, ClassHead, Parameters, Parents, More, Prefix, ClassPrefixCalls, open-class, another,
+    class-error, parameters-error, bases-error, open-error, member-error, stalled, end-class
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind, expect, fail
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
+from Rattle.seedbed_typescript.specs.DeclarationDriver cap use Class, Classes
+from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs, narrow
+use Rattle.seedbed_typescript.specs.MemberDriver cap as member
+use Rattle.seedbed_typescript.specs.MethodDriver cap as method
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.GenericDriver cap as generic
+use Rattle.seedbed_typescript.specs.HeritageDriver cap as bases
+
+name : (p : Parser) → (b : Bool) × ClassName p b × (b ≡ true → Bindable p.token.kind)
+name p =
+    let cases : (p.token.kind ≡ 119) ⊎ ¬ (p.token.kind ≡ 119) = grind in
+    elim cases [
+      | inl kw ↦
+          let d = nth p 1 in
+          let v = flag (d.0 < 80) (grind only (kw)) in
+          (v.0, (λ _. (d.0, d.1, v.1), λ miss. absurd (miss kw)), grind only (kw))
+      | inr other ↦
+          let v = flag (Bindable p.token.kind) (grind only (other)) in
+          (v.0, (λ bad. absurd (other bad), λ _. v.1), v.1.0)
+    ]
+
+head : (a p : Parser) → Expect 86 a p (Ok tt) → State p →
+    (q : Parser) × ClassHead a q × Done cap p q (Ok tt)
+head a p kw cur =
+    let d = name p in
+    let choice : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (kw.0) in
+    elim choice [
+      | inr miss ↦ (p, (p, kw, inl (rw miss at d.1, refl)), frame.unchanged cap p cur)
+      | inl hit ↦
+          let k = p.token.kind in
+          let leaf = cond (eqb k 81) 81 80 in
+          let q = emit leaf p in
+          let id : Ident p q.0 (Ok tt) = (grind only (d.2 hit), q.1) in
+          (q.0, (p, kw, inr (rw hit at d.1, id)), (frame.emit cap leaf p q.0 cur q.1).0)
+    ]
+
+abbrev Open : Bool → Parser → Parser → Type 0
+Open exp a p = (pre : Prefix exp a p) × ((g : Goal) → Need (ClassPrefixCalls pre) g → Run g) ×
+    Done cap a p (Ok tt) × Ready cap 1 p
+
+finish : (m : Mark) (expr exp : Bool) (a p : Parser) → Open exp a p → ¬ (More p) → Class m expr exp a
+finish m expr exp a p pre stop =
+    bind p (Expect 20) (expect cap 20 p pre.3.0)
+        (λ b e bad tail. (b, Err e, node (end-class pre.0 stop bad refl) pre.1,
+            frame.compose a p b pre.2 tail, λ ok. absurd (grind only (ok))))
+        (λ q end tail.
+            let k = cond expr 232 264 in
+            let x = record q { in_async = a.in_async } in
+            let full = frame.compose a p x pre.2 tail in
+            let row = frame.append cap m k x in
+            (close m k x, Ok tt, node (end-class pre.0 stop end refl) pre.1, frame.wrap cap k a x m full,
+                λ _. (row.1, grind only (full.0.2, row.2))))
+
+items : (n : ℕ) (m : Mark) (expr exp : Bool) (a p : Parser) → Open exp a p →
+    Inputs (cost cap 12 a) → length a.source.now < p.token.start + n → Class m expr exp a
+items zero _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0, pre.3.0.0.1, pre.3.0.0.2))
+items (suc n) m expr exp a p pre inputs bound =
+    let stop = ts.StopClassMembers p.token.kind in
+    let cases : stop ⊎ ¬ stop = grind only (bound) in
+    elim cases [
+      | inl end ↦ finish m expr exp a p pre (λ h. (lists.class p).0 h end)
+      | inr inside ↦
+          let more = (lists.class p).1 inside in
+          let small = narrow (cost cap 12 a) (cost cap 6 p) (grind only ((pre.2.3 refl).0)) inputs in
+          bind p member.Rule (member.total p pre.3 small)
+              (λ b e bad tail. (b, Err e, node (member-error pre.0 more (project bad))
+                  (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r bad ]), frame.compose a p b pre.2 tail,
+                  λ ok. absurd (grind only (ok))))
+              (λ b d tail.
+                  let full = frame.compose a p b pre.2 tail in
+                  let ready : Ready cap 1 b = frame.after p b pre.3 tail (grind only (bound)) in
+                  let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (bound) in
+                  elim progress [
+                    | inr stuck ↦ (b, Err (issue b.token 1128),
+                        node (stalled pre.0 more (project d) stuck refl)
+                            (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r d ]),
+                        frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))),
+                        λ ok. absurd (grind only (ok)))
+                    | inl lt ↦ items n m expr exp a b (another pre.0 more (project d) lt,
+                        λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ rw r d ], full, ready) inputs
+                        (grind only (bound, lt))
+                  ])
+    ]
+
+parents : (m : Mark) (expr exp : Bool) (a q x : Parser) → ClassHead a q →
+    generic.ListRule true q x (Ok tt) → Done cap q x (Ok tt) → Done cap a x (Ok tt) →
+    Ready cap 1 x → Inputs (cost cap 12 a) → Class m expr exp a
+parents m expr exp a q x start args step pre cur inputs =
+    let scope = record x { in_async = a.in_async || exp } in
+    let params : Parameters a x = (q, start, generic.summary args step) in
+    let small = narrow (cost cap 12 a) (cost cap 11 scope) (grind only ((pre.3 refl).0)) inputs in
+    let d = bases.total scope (cur.0, grind only (cur.1)) (small.1.0.2, small.1.0.1) in
+    bind scope bases.Full d
+        (λ b e bad tail. (b, Err e, node (bases-error (params, bad.0))
+            (λ g h. elim h [ | inl l ↦ rw l args.0 | inr r ↦ bad.1 g r ]), frame.compose a x b pre tail,
+            λ ok. absurd (grind only (ok))))
+        (λ p heritage mid.
+            let prefix : Parents exp a x p (Ok tt) = (params, heritage.0) in
+            let ready : Ready cap 1 p = frame.after x p cur mid (grind only (cur.1)) in
+            let full = frame.compose a x p pre mid in
+            bind p (Expect 19) (expect cap 19 p ready.0)
+                (λ b e bad tail. (b, Err e, node (open-error prefix bad)
+                    (λ g h. elim h [ | inl l ↦ rw l args.0 | inr r ↦ heritage.1 g r ]),
+                    frame.compose a p b full tail, λ ok. absurd (grind only (ok))))
+                (λ b hit tail. items (suc (length a.source.now)) m expr exp a b
+                    (open-class prefix hit, λ g h. elim h [ | inl l ↦ rw l args.0 | inr r ↦ heritage.1 g r ],
+                        frame.compose a p b full tail, frame.after p b ready tail (grind only (cur.1)))
+                    inputs (grind only (cur.1))))
+
+pub total : (m : Mark) (expr exp : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 12 a) → Class m expr exp a
+total m expr exp a cur inputs =
+    bind a (Expect 86) (expect cap 86 a cur.0)
+        (λ b e bad tail. (b, Err e, node (class-error bad) (λ _ h. absurd h), tail, λ ok. absurd (grind only (ok))))
+        (λ p kw step.
+            let q = head a p kw (frame.state a p cur.0 step) in
+            let pre = frame.compose a p q.0 step q.2 in
+            let ready : Ready cap 1 q.0 = frame.after a q.0 cur pre (grind only (cur.1)) in
+            let small = narrow (cost cap 12 a) (cost cap 4 q.0) (grind only ((pre.3 refl).0)) inputs in
+            let d = generic.total true q.0 (ready.0, grind only (ready.1)) (small.1.0.1, small.1.1) in
+            bind q.0 (generic.ListRule true) d
+                (λ b e bad tail. (b, Err e, node (parameters-error q.1 (generic.summary bad tail)) (λ _ h. rw h bad.0),
+                    frame.compose a q.0 b pre tail, λ ok. absurd (grind only (ok))))
+                (λ x args tail. parents m expr exp a q.0 x q.1 args tail (frame.compose a q.0 x pre tail)
+                    (frame.after q.0 x ready tail (grind only (cur.1))) inputs))
+
+pub classes : (n : ℕ) → Statements n → method.Inputs n → Classes n
+classes n statements inputs m expr exp a cur lt =
+    total m expr exp a cur (narrow n (cost cap 12 a) (grind only (lt)) (statements, inputs))

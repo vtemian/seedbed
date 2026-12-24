@@ -1,0 +1,66 @@
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use TypeIndex, array-type, bad-index, indexed, Parenthesized
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use missing-inner, grouped, ThisPredicate, ThisType, receiver, narrowed
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use Grouping, Star, AfterQuestion, UnknownEnd, Nullable, empty-question
+pub from Rattle.seedbed_typescript.specs.TypeForms 256 use unknown-type, nullable-type, Rescanned
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use MappedParameter, bad-name, missing-in, constraint, OptionalRoot
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use OptionalItem, TupleValue, rest, element-error, element, TupleLabel
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading, TupleMember, bad-start, unnamed, bad-label
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
+pub from Rattle.seedbed_typescript.specs.TupleRules 256 use tuple-final
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use Start, DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use parameter-value, EndPath, PathScan, Spaced, DocPath, path-empty
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-more, DocList, doc-end, doc-final, DocFunction, doc-no-open
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-failed, doc-stalled, doc-no-close, doc-result
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AliasType, SameLine, AfterDot, Predicate, Return, ordinary, missing-is
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use rejected-type, predicate, Subject, SubjectError, Asserted
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use Assertion, bad-subject, bare, bad-type, asserted, Asserts
+pub from Rattle.seedbed_typescript.specs.AnnotationRules 256 use AnnotationMode, Annotation
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use Separator, Prefix, angle, item, Arguments, left-error, type-error
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use stalled, stop, final, Angle, Decision, Speculate, exhausted
+pub from Rattle.seedbed_typescript.specs.TypeArguments 256 use absent, attempt
+pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference, Base, Operand, Syntax, TupleItem, Member, Lead
+pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
+pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, Emit, close, Reject, Take, TemplateToken
+from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+
+abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
+MappedModifier k a b r =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    (sign → (p : Parser) × Emit a.token.kind a p × Expect k p b r) ×
+    (¬ sign → Take k a b × r ≡ Ok tt)
+
+abbrev pub Suffix : Parser → ℕ → Type 0
+Suffix p answer =
+    let k = p.token.kind in
+    (p.line ≡ true → answer ≡ 0) ×
+    (p.line ≡ false →
+        ((k ≡ 23) ⊎ (k ≡ 54) → answer ≡ k) ×
+        (k ≡ 58 → (q : Parser) × (starts : Bool) × Skip p q × Start q starts × answer ≡ cond starts 0 58) ×
+        (¬ (k ≡ 23) → ¬ (k ≡ 54) → ¬ (k ≡ 58) → answer ≡ 0))
+
+abbrev pub Numeric : ℕ → Type 0
+Numeric k = (k ≡ 9) ⊎ (k ≡ 10)
+
+abbrev pub LiteralStart : ℕ → Type 0
+LiteralStart k = Numeric k ⊎ (k ≡ 11) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112)
+
+pub data Negative (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    not-number : {p b : Parser} {e : Diagnostic} → Skip a p → ¬ (Numeric p.token.kind) →
+        Reject 1110 a b e → Negative m a b (Err e)
+    negative : {p x b : Parser} → Skip a p → Numeric p.token.kind → Emit p.token.kind p x →
+        b ≡ close m 202 (close m 225 x) → Negative m a b (Ok tt)
+
+abbrev pub Literals : Mark → Parser → Parser → Step → Type 0
+Literals m a b r =
+    let k = a.token.kind in
+    (k ≡ 41 → Negative m a b r) ×
+    (LiteralStart k → (p : Parser) × Emit k a p × b ≡ close m 202 p × r ≡ Ok tt) ×
+    (k ≡ 15 → (p : Parser) × TemplateToken true a p × b ≡ close m 202 p × r ≡ Ok tt)
+
+abbrev pub InvalidBase : Parser → Parser → Step → Type 0
+InvalidBase a b r = ¬ (BaseStart a.token.kind) → b ≡ a × r ≡ Err (issue a.token 1110)

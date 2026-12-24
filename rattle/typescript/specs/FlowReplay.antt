@@ -1,0 +1,119 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌, Ok
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, control, handler, iteration, selection, cases, clause
+from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same, except
+use Rattle.seedbed_typescript.specs.StatementForms as form
+from Rattle.seedbed_typescript.specs.StatementRules use Derive, header-error, body-error, plain, alternative,
+    while-error, condition-error, post-test, try-error, protected-body, missing-handler, catch-error, handler-error,
+    caught, uncaught, no-finally, finalized, for-error, for-close, for-body, discriminant-error, case-open-error,
+    case-open, case-invalid, clause-error, clause-start, invalid-in-clause, statement-error, clause-advance,
+    statement-stalled, case-advance, clause-stalled, case-close
+from Rattle.seedbed_typescript.specs.FlowSteps use ControlCalls, ProtectedCalls, HandledCalls, HandlerCalls,
+    CasesCalls, ClauseCalls, IterationCalls, SelectionCalls
+from Rattle.seedbed_typescript.specs.DerivationReplay use derive
+from Rattle.seedbed_typescript.specs.ConditionReplay use capture, discriminant, label
+from Rattle.seedbed_typescript.specs.LoopReplay use header, failure
+
+flow-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (form.flow m) a b r) → Carries (ControlCalls lo d) (ControlCalls hi (derive h clear d))
+unfolding derive
+flow-calls _ clear (header-error _ _ _) = same clear
+flow-calls _ clear (body-error _ _) = join (except (same tt)) (same clear)
+flow-calls _ _ (plain _ _ _ _ _) = join (same tt) (same tt)
+flow-calls _ clear (alternative _ _ _ _ _ _) = join (same tt) (join (same tt) (same clear))
+flow-calls _ _ (while-error _ _ _ _) = same tt
+flow-calls _ clear (condition-error _ _ _ _ _) = join (same tt) (same clear)
+flow-calls _ _ (post-test _ _ _ _ _ _ _) = join (same tt) (same tt)
+
+pub flow : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (control m a b r)
+        (λ (d : Derive lo (form.flow m) a b r). Need (ControlCalls lo d))
+        (λ (d : Derive hi (form.flow m) a b r). Need (ControlCalls hi d))
+flow h d clear = (derive h clear d, read (flow-calls h clear d))
+
+guarded-calls : {lo hi : ℕ} {a b : Parser} → (h : lo ≤ hi) →
+    (d : Derive lo form.protected a b (Ok tt)) → Carries (ProtectedCalls lo d) (ProtectedCalls hi (derive h tt d))
+unfolding derive
+guarded-calls _ (protected-body _ _) = same tt
+
+handled-calls : {lo hi : ℕ} {a b : Parser} → (h : lo ≤ hi) →
+    (d : Derive lo form.handled a b (Ok tt)) → Carries (HandledCalls lo d) (HandledCalls hi (derive h tt d))
+unfolding derive
+handled-calls h (caught d binding _ _) = join (guarded-calls h d) (join (capture h tt binding).1 (same tt))
+handled-calls h (uncaught d _) = guarded-calls h d
+
+handle-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (form.handler m) a b r) → Carries (HandlerCalls lo d) (HandlerCalls hi (derive h clear d))
+unfolding derive
+handle-calls _ clear (try-error _ _) = same clear
+handle-calls h _ (missing-handler d _ _ _) = guarded-calls h d
+handle-calls h clear (catch-error d binding) = join (guarded-calls h d) (capture h clear binding).1
+handle-calls h clear (handler-error d binding _) = join (guarded-calls h d) (join (capture h tt binding).1 (same clear))
+handle-calls h _ (no-finally d _ _) = handled-calls h d
+handle-calls h clear (finalized d _ _ _) = join (handled-calls h d) (same clear)
+
+pub handle : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (handler m a b r)
+        (λ (d : Derive lo (form.handler m) a b r). Need (HandlerCalls lo d))
+        (λ (d : Derive hi (form.handler m) a b r). Need (HandlerCalls hi d))
+handle h d clear = (derive h clear d, read (handle-calls h clear d))
+
+iterate-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (form.iteration m) a b r) → Carries (IterationCalls lo d) (IterationCalls hi (derive h clear d))
+unfolding derive
+iterate-calls h clear (for-error d) = (failure h clear d).1
+iterate-calls h _ (for-close d _) = (header h d).1
+iterate-calls h clear (for-body d _ _ _) = join (header h d).1 (same clear)
+
+pub iterate : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (iteration m a b r)
+        (λ (d : Derive lo (form.iteration m) a b r). Need (IterationCalls lo d))
+        (λ (d : Derive hi (form.iteration m) a b r). Need (IterationCalls hi d))
+iterate h d clear = (derive h clear d, read (iterate-calls h clear d))
+
+labels-calls : {lo hi : ℕ} {g : Mark} {a b : Parser} → (h : lo ≤ hi) →
+    (d : Derive lo (form.cases g) a b (Ok tt)) → Carries (CasesCalls lo d) (CasesCalls hi (derive h tt d))
+unfolding derive discriminant
+labels-calls _ (case-open _ _ _) = same tt
+labels-calls _ (case-advance _ _ _ _) = same tt
+
+pub labels : {lo hi : ℕ} {g : Mark} {a b : Parser} → lo ≤ hi →
+    Lift (cases g a b)
+        (λ (d : Derive lo (form.cases g) a b (Ok tt)). Need (CasesCalls lo d))
+        (λ (d : Derive hi (form.cases g) a b (Ok tt)). Need (CasesCalls hi d))
+labels h d _ = (derive h tt d, read (labels-calls h d))
+
+contents-calls : {lo hi : ℕ} {g c : Mark} {k : ℕ} {a b : Parser} → (h : lo ≤ hi) →
+    (d : Derive lo (form.clause g c k) a b (Ok tt)) → Carries (ClauseCalls lo d) (ClauseCalls hi (derive h tt d))
+unfolding derive
+contents-calls h (clause-start {p = p} {k = k} _ _ d) =
+    join (same tt) (label {a = p} {k = k} h tt d).1
+contents-calls _ (clause-advance _ _ _ _ _) = join (same tt) (same tt)
+
+pub contents : {lo hi : ℕ} {g c : Mark} {k : ℕ} {a b : Parser} → lo ≤ hi →
+    Lift (clause g c k a b)
+        (λ (d : Derive lo (form.clause g c k) a b (Ok tt)). Need (ClauseCalls lo d))
+        (λ (d : Derive hi (form.clause g c k) a b (Ok tt)). Need (ClauseCalls hi d))
+contents h d _ = (derive h tt d, read (contents-calls h d))
+
+select-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (form.selection m) a b r) → Carries (SelectionCalls lo d) (SelectionCalls hi (derive h clear d))
+unfolding derive discriminant
+select-calls _ clear (discriminant-error _ _) = same clear
+select-calls _ _ (case-open-error _ _) = same tt
+select-calls _ _ (case-invalid _ _ _) = same tt
+select-calls h clear (clause-error {p = p} {k = k} _ d) =
+    join (same tt) (label {a = p} {k = k} h clear d).1
+select-calls _ _ (invalid-in-clause _ _ _ _) = same tt
+select-calls _ clear (statement-error _ _ _ _) = join (same tt) (same clear)
+select-calls _ _ (statement-stalled _ _ _ _ _ _) = join (same tt) (same tt)
+select-calls _ _ (clause-stalled _ _ _ _ _) = same tt
+select-calls _ _ (case-close _ _ _ _) = same tt
+
+pub select : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (selection m a b r)
+        (λ (d : Derive lo (form.selection m) a b r). Need (SelectionCalls lo d))
+        (λ (d : Derive hi (form.selection m) a b r). Need (SelectionCalls hi d))
+select h d clear = (derive h clear d, read (select-calls h clear d))

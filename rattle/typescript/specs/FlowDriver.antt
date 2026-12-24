@@ -1,0 +1,128 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod FlowDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, Skip
+from Rattle.seedbed_typescript.specs.StatementEntry cap use control
+from Rattle.seedbed_typescript.specs.StatementRules cap use
+    header-error, body-error, plain, alternative, while-error, condition-error, post-test
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Header, Otherwise, OptionalSemi
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, condition, required
+from Rattle.seedbed_typescript.specs.DispatchAt cap use flow
+from Rattle.seedbed_typescript.specs.Routes cap use Body
+from Rattle.seedbed_typescript.specs.GroupDriver cap use Test, test
+from Rattle.seedbed_typescript.specs.EvaluationDriver cap use
+    Inputs, Bodies, Required, complete, rejected, finished
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed, State
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+
+semi : (p : Parser) → State p → (q : Parser) × OptionalSemi p q × Done cap p q (Ok tt)
+semi p cur =
+    let cases : (p.token.kind ≡ 27) ⊎ ¬ (p.token.kind ≡ 27) = grind in
+    elim cases [
+      | inl hit ↦
+          let d = skip p in
+          (d.0, (λ _. d.1, λ bad. absurd (bad hit)), frame.skip cap p d.0 cur d.1)
+      | inr absent ↦ (p, (λ h. absurd (absent h), λ _. refl), frame.unchanged cap p cur)
+    ]
+
+post : (a q x y : Parser) → a.token.kind ≡ 92 → Skip a q → Run (required q x (Ok tt)) →
+    Expect 117 x y (Ok tt) → Done cap a y (Ok tt) → Ready cap 6 a → Test y → Body flow a
+post a q x y kw moved child keyword pre _ (b, Err e, bad, d, _) =
+    rejected flow a b e (frame.compose a y b pre d)
+        (node (condition-error kw moved (project child) keyword (project bad))
+            (λ _ h. elim h [ | inl eq ↦ rw eq child | inr eq ↦ rw eq bad ]))
+post a q x y kw moved child keyword pre cur (z, Ok _, checked, d, _) =
+    let before = frame.compose a y z pre d in
+    let ready : Ready cap 6 z = frame.after a z cur before (grind only (kw)) in
+    let sep = semi z ready.0 in
+    complete flow a 247 sep.0 (Ok tt) (grind only (kw)) (frame.compose a z sep.0 before sep.2)
+        (node (post-test kw moved (project child) keyword (project checked) sep.1 refl)
+            (λ _ h. elim h [ | inl eq ↦ rw eq child | inr eq ↦ rw eq checked ]))
+
+trailing : (a q x : Parser) → a.token.kind ≡ 92 → Skip a q → Run (required q x (Ok tt)) →
+    Done cap a x (Ok tt) → Ready cap 6 a → Inputs (cost cap 4 a) → token.Answer cap (Expect 117) x → Body flow a
+trailing a q x kw moved child pre _ _ (b, Err e, bad, d) =
+    rejected flow a b e (frame.compose a x b pre d)
+        (node (while-error kw moved (project child) bad) (λ _ eq. rw eq child))
+trailing a q x kw moved child pre cur evaluate (y, Ok _, hit, d) =
+    let left = frame.compose a x y pre d in
+    let ready : Ready cap 6 y = frame.after a y cur left (grind only (kw)) in
+    let t = test y ready (λ p r lower. evaluate.0 p r (grind only (lower, (left.3 refl).0))) in
+    post a q x y kw moved child hit left cur t
+
+do-body : (a q : Parser) → a.token.kind ≡ 92 → Skip a q → Ready cap 6 a → Inputs (cost cap 4 a) →
+    Required q → Body flow a
+do-body a q kw moved cur _ (b, Err e, bad, d) =
+    let header : Header a q q = (moved, λ _. refl, λ other. absurd (other kw)) in
+    rejected flow a b e (frame.compose a q b (frame.skip cap a q cur.0 moved) d)
+        (node (body-error header (project bad))
+            (λ _ h. elim h [ | inl test-case ↦ absurd (test-case.0 kw) | inr eq ↦ rw eq bad ]))
+do-body a q kw moved cur evaluate (x, Ok _, child, d) =
+    let left = frame.compose a q x (frame.skip cap a q cur.0 moved) d in
+    let ready : Ready cap 6 x = frame.after a x cur left (grind only (kw)) in
+    trailing a q x kw moved child left cur evaluate (token.expect cap 117 x ready.0)
+
+ordinary : (a q u : Parser) → ¬ (a.token.kind ≡ 92) → Skip a q → Run (condition q u (Ok tt)) →
+    Done cap a u (Ok tt) → Ready cap 7 u → Bodies (cost cap 4 a) → Required u → Body flow a
+ordinary a q u other moved checked pre _ _ (b, Err e, bad, d) =
+    let header : Header a q u = (moved, λ kw. absurd (other kw), λ _. project checked) in
+    rejected flow a b e (frame.compose a u b pre d)
+        (node (body-error header (project bad))
+            (λ _ h. elim h [ | inl t ↦ rw t.1 checked | inr eq ↦ rw eq bad ]))
+ordinary a q u other moved checked pre cur evaluate (x, Ok _, child, d) =
+    let header : Header a q u = (moved, λ kw. absurd (other kw), λ _. project checked) in
+    let before = frame.compose a u x pre d in
+    let cases : Otherwise a x ⊎ ¬ (Otherwise a x) = grind only (other) in
+    elim cases [
+      | inr stop ↦
+          complete flow a (control a.token.kind) x (Ok tt) refl before
+              (node (plain header (project child) other stop refl)
+                  (λ _ h. elim h [ | inl eq ↦ rw eq checked | inr eq ↦ rw eq child ]))
+      | inl branch ↦
+          let ready : Ready cap 7 x = frame.after u x cur d (grind only (other)) in
+          let y = skip x in
+          let next = frame.skip cap x y.0 ready.0 y.1 in
+          let left = frame.compose a x y.0 before next in
+          let alt = evaluate y.0 (frame.after x y.0 ready next (grind only (other)))
+              (grind only ((left.3 refl).0)) in
+          complete flow a 246 alt.0 alt.1 (grind only (branch.0)) (frame.compose a y.0 alt.0 left alt.3)
+              (node (alternative header (project child) branch y.1 (project alt.2) (finished a 246 alt.0 alt.1))
+                  (λ _ h. elim h [
+                    | inl eq ↦ rw eq checked
+                    | inr (inl eq) ↦ rw eq child
+                    | inr (inr eq) ↦ rw eq alt.2
+                  ]))
+    ]
+
+tested : (a q : Parser) → ¬ (a.token.kind ≡ 92) → Skip a q → Ready cap 6 q →
+    Done cap a q (Ok tt) → Bodies (cost cap 4 a) → Test q → Body flow a
+tested a q other moved _ pre _ (b, Err e, bad, d, _) =
+    rejected flow a b e (frame.compose a q b pre d)
+        (node (header-error moved other (project bad)) (λ _ eq. rw eq bad))
+tested a q other moved cur pre evaluate (u, Ok _, checked, d, advance) =
+    let left = frame.compose a q u pre d in
+    let room : Ready cap 7 u = progressed q u cur (d.3 refl).1 (advance refl)
+        (grind only ((d.3 refl).0)) d.1 (grind only (other)) in
+    ordinary a q u other moved checked left room evaluate (evaluate u room (grind only ((left.3 refl).0)))
+
+pub total : (a : Parser) → Ready cap 6 a → Inputs (cost cap 4 a) → Body flow a
+total a cur evaluate =
+    let q = skip a in
+    let moved = frame.skip cap a q.0 cur.0 q.1 in
+    let cases : (a.token.kind ≡ 92) ⊎ ¬ (a.token.kind ≡ 92) = grind only (cur.1) in
+    elim cases [
+      | inl kw ↦
+          let strict = consumes a q.0 q.1 cur.0.0 (grind only (kw)) in
+          let ready : Ready cap 7 q.0 = progressed a q.0 cur (moved.3 refl).1 strict
+              (grind only ((moved.3 refl).0)) moved.1 (grind only (kw)) in
+          do-body a q.0 kw q.1 cur evaluate (evaluate.1 q.0 ready (grind only ((moved.3 refl).0)))
+      | inr other ↦
+          let ready : Ready cap 6 q.0 = frame.after a q.0 cur moved (grind only (other)) in
+          tested a q.0 other q.1 ready moved evaluate.1
+              (test q.0 ready (λ p r lower. evaluate.0 p r (grind only ((moved.3 refl).0, lower))))
+    ]

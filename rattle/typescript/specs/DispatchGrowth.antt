@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, inl, inr, refl
+mod DispatchGrowth (enabled : Bool) where
+from Rattle.seedbed_typescript.specs.Tracking use track
+from Rattle.seedbed_typescript.specs.Transitions enabled use emit
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark, Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, control, handler, iteration, jump, selection,
+    import-statement, declaration, variable-statement, expression
+from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Growth, Grows, identity
+from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
+from Rattle.seedbed_typescript.specs.OutcomeReplay use room
+
+branch : (cap : ℕ) (file : Bool) (a b : Parser) → (d : Branch cap file a b (Ok tt)) →
+    ((g : Goal) → Call cap {file = file} {a = a} {b = b} {r = Ok tt} d g → Growth g) → Grows a b
+branch _ _ _ _ (inl (inl (inl d))) _ = absurd (grind only (d.2))
+branch _ _ a b (inl (inl (inr d))) next =
+    elim d.1 [
+      | inl h ↦ next (block a b (Ok tt)) (inl (h, refl))
+      | inr (inl h) ↦ emit {a = a} {b = b} {k = 243} (d.2 h).1
+      | inr (inr (inl h)) ↦ next (control (mark a) a b (Ok tt)) (inr (inl (h, refl))) (track a) refl identity
+      | inr (inr (inr (inl h))) ↦ next (iteration (mark a) a b (Ok tt)) (inr (inr (inr (inl (h, refl))))) (track a) refl identity
+      | inr (inr (inr (inr (inl h)))) ↦ next (selection (mark a) a b (Ok tt)) (inr (inr (inr (inr (inr (h, refl)))))) (track a) refl identity
+      | inr (inr (inr (inr (inr (inl h))))) ↦ next (handler (mark a) a b (Ok tt)) (inr (inr (inl (h, refl)))) (track a) refl identity
+      | inr (inr (inr (inr (inr (inr h))))) ↦ next (jump (mark a) a b (Ok tt)) (inr (inr (inr (inr (inl (h, refl)))))) (track a) refl identity
+    ]
+branch _ _ a b (inl (inr (inl _))) next = next (import-statement (mark a) a b (Ok tt)) refl (track a) refl identity
+branch _ _ a b (inl (inr (inr (inl _)))) next = next (declaration a b (Ok tt)) refl
+branch _ _ a b (inl (inr (inr (inr _)))) next = next (variable-statement a b (Ok tt)) refl
+branch _ _ a b (inr _) next = next (expression a b (Ok tt)) refl
+
+pub dispatch : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} → GoalStep cap (statement file a b r)
+dispatch {r = Err _} _ _ = tt
+dispatch {cap} {file} {a} {b} {r = Ok _} d next =
+    let free = room {cap = cap} {file = file} {a = a} {b = b} {r = Ok tt} tt d.0 in
+    branch cap file (enter a) (enter b) (d.2 free) (λ g h. next g (free, h))

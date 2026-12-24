@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, ◌++◌, length, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, inl, inr, ◌↔◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.specs.Identifier use
+    Escape, LiteralRun, retained, WordPrefix, initial, commit, Word, blocked, long, cooked
+use Rattle.seedbed_typescript.specs.Escapes as escapes
+use Rattle.seedbed_typescript.specs.Keywords as keywords
+
+abbrev Slash : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Slash s stop run i c w =
+    LiteralRun s run i × i < stop × get_or s i 0 ≡ 92 × (issue : ℕ) × Escape s i c w issue
+
+abbrev Fits : List ℕ → ℕ → ℕ → ℕ → List ℕ → ℕ → ℕ → ℕ → Type 0
+Fits s start stop run bytes i c w =
+    0 < w × i + w ≤ stop × c ≤ 255 × length bytes + (i - retained s start run i) < 12
+
+abbrev extend : List ℕ → ℕ → ℕ → List ℕ → ℕ → ℕ → List ℕ
+extend s start run bytes i c = (bytes ++ between s (retained s start run i) i) ++ (c ∷ [])
+
+abbrev Final : List ℕ → ℕ → ℕ → List ℕ → ℕ → List ℕ → Type 0
+Final s stop run bytes k out =
+    (12 < length bytes + (stop - run) × k ≡ 80 × out ≡ []) ⊎
+    (length bytes + (stop - run) ≤ 12 × keywords.Classify (bytes ++ between s run stop) k × out ≡ bytes ++ between s run stop)
+
+data Path (s : List ℕ) (start stop k : ℕ) (out : List ℕ) : ℕ → List ℕ → Type 0 where
+    finish : {run : ℕ} {bytes : List ℕ} → LiteralRun s run stop → Final s stop run bytes k out →
+        Path s start stop k out run bytes
+    reject : {run i c w : ℕ} {bytes : List ℕ} → Slash s stop run i c w →
+        ¬ (Fits s start stop run bytes i c w) → k ≡ 80 × out ≡ [] → Path s start stop k out run bytes
+    step : {run i c w : ℕ} {bytes : List ℕ} → Slash s stop run i c w →
+        Fits s start stop run bytes i c w →
+        Path s start stop k out (i + w) (extend s start run bytes i c) → Path s start stop k out run bytes
+
+rewind : {s : List ℕ} {start stop run k : ℕ} {bytes out : List ℕ} →
+    WordPrefix s start stop run bytes → Path s start stop k out run bytes → Path s start stop k out start []
+rewind initial tail = tail
+rewind (commit {issue = issue} pre text slash d pos room byte size) tail =
+    rewind pre (step (text, grind only (pos, room), slash, issue, d) (pos, room, byte, size) tail)
+
+unfoldable pub text : {s : List ℕ} {start stop k : ℕ} → Word s start stop k → List ℕ
+text (blocked _ _ _ _ _) = []
+text (long _ _) = []
+text {s} {stop = stop} (cooked {run} {bytes = bytes} _ _ _) = bytes ++ between s run stop
+
+read : {s : List ℕ} {start stop k : ℕ} → (w : Word s start stop k) → Path s start stop k (text w) start []
+unfolding text
+read (blocked {issue = issue} p lt slash d bad) =
+    rewind p.0 (reject (p.1, lt, slash, issue, d) (λ good. grind only (good, bad)) (grind))
+read (long p big) = rewind p.0 (finish p.1 (inl (big, grind, grind)))
+read (cooked p size word) = rewind p.0 (finish p.1 (inr (size, word, grind)))
+
+no-slash : {s : List ℕ} {stop run i c w : ℕ} → LiteralRun s run stop → Slash s stop run i c w → ⊥
+no-slash {i = i} text esc = text.1 i esc.0.0 esc.1 esc.2
+
+same : {s : List ℕ} {stop run i j c w d n : ℕ} →
+    Slash s stop run i c w → Slash s stop run j d n → i ≡ j × c ≡ d × w ≡ n
+same {i = i} {j} left right =
+    let eq : i ≡ j = grind only (left.0.1 j right.0.0, right.0.1 i left.0.0, left.2, right.2) in
+    let value = escapes.unique left.4 (rw (← eq) at right.4) in (eq, value.0, value.1)
+
+path-unique : {s : List ℕ} {start stop k n : ℕ} {out other : List ℕ} {run : ℕ} {bytes : List ℕ} →
+    Path s start stop k out run bytes → Path s start stop n other run bytes → k ≡ n × out ≡ other
+path-unique (finish _ (inl x)) (finish _ (inl y)) = grind only (x, y)
+path-unique (finish _ (inl x)) (finish _ (inr y)) = absurd (grind only (x.0, y.0))
+path-unique (finish _ (inr x)) (finish _ (inl y)) = absurd (grind only (x.0, y.0))
+path-unique (finish _ (inr x)) (finish _ (inr y)) = (keywords.unique x.1 y.1, grind only (x.2, y.2))
+path-unique (finish text _) (reject esc _ _) = absurd (no-slash text esc)
+path-unique (finish text _) (step esc _ _) = absurd (no-slash text esc)
+path-unique (reject esc _ _) (finish text _) = absurd (no-slash text esc)
+path-unique (step esc _ _) (finish text _) = absurd (no-slash text esc)
+path-unique (reject _ _ x) (reject _ _ y) = grind only (x, y)
+path-unique (reject a bad _) (step b good _) = absurd (bad (grind only (same a b, good)))
+path-unique (step a good _) (reject b bad _) = absurd (bad (grind only (same a b, good)))
+path-unique {s} {start} {stop} {n = n} {other = other} {run} {bytes} (step {i = i} {c} {w} a _ d) (step b _ e) =
+    let next : Path s start stop n other (i + w) (extend s start run bytes i c) = grind only (same a b, e) in
+    path-unique d next
+
+pub unique : {s : List ℕ} {start stop k n : ℕ} → Word s start stop k → Word s start stop n → k ≡ n
+unique a b = (path-unique (read a) (read b)).0
+
+abbrev pub Exact : List ℕ → ℕ → ℕ → ℕ → Type 0
+Exact s start stop k = Word s start stop k × ((n : ℕ) → Word s start stop n → k ≡ n)
+
+pub exact : {s : List ℕ} {start stop k : ℕ} → Word s start stop k → Exact s start stop k
+exact d = (d, λ n other. unique d other)
+
+pub same-text : {s : List ℕ} {start stop k n : ℕ} →
+    (a : Word s start stop k) (b : Word s start stop n) → text a ≡ text b
+same-text a b = (path-unique (read a) (read b)).1
+
+abbrev pub IsMeta : List ℕ → Type 0
+IsMeta xs = length xs ≡ 4 × get_or xs 0 0 ≡ 109 × get_or xs 1 0 ≡ 101 ×
+    get_or xs 2 0 ≡ 116 × get_or xs 3 0 ≡ 97
+
+abbrev pub Meta : List ℕ → ℕ → ℕ → Type 0
+Meta s start stop = (k : ℕ) × (w : Word s start stop k) × IsMeta (text w)
+
+pub meta : {s : List ℕ} {start stop k : ℕ} → (w : Word s start stop k) →
+    IsMeta (text w) ↔ Meta s start stop
+meta {k = k} w = (λ h. (k, w, h), λ h. rw (← same-text w h.1) at h.2)

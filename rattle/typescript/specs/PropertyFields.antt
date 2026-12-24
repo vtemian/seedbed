@@ -1,0 +1,111 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod PropertyFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, Step, MemberEnd, advance as skip
+from Rattle.seedbed_typescript.specs.Goals use Need, Goal, annotation, initialize, parameters, field
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.Forest use View, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.InitialFields cap use Optional, Suffix, unique, annotation-field, value-field
+from Rattle.seedbed_typescript.specs.MemberHead cap use Marked, absent, marker
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+from Rattle.seedbed_typescript.specs.Roots use Expression
+from Rattle.seedbed_typescript.specs.Slots use same-kind
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
+from Rattle.seedbed_typescript.specs.SignatureLists cap use params, Series
+from Rattle.seedbed_typescript.specs.ParameterLists cap use index-start, index-return, Index, signature, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.ClassElements cap use FieldMark, FieldEnd, fieldContext, afterValue, field-result
+
+abbrev pub Pair : List ℕ → ℕ → ℕ → View → View → Type 0
+Pair s i stop ty init = (j : ℕ) × Optional Syntax 59 s i j ty × Optional Expression 64 s j stop init
+
+initializer : {s : List ℕ} {i j : ℕ} {v : View} → Optional Expression 64 s i j v → Suffix s i 59 v
+initializer (inl d) _ _ = d.2
+initializer (inr d) _ colon = absurd (grind only ((same-kind d.2 colon (grind) (grind)).0))
+
+pub separate : {s : List ℕ} {i a b : ℕ} {t v u w : View} →
+    Pair s i a t v → Pair s i b u w → join t v ≡ join u w → t ≡ u × v ≡ w × a ≡ b
+separate {v = v} {w = w} d e eq =
+    let same = unique d.1 e.1 eq (initializer d.2) (initializer e.2) in
+    let tail = unique {xs = nil} {ys = nil} d.2 (rw (← same.1) at e.2) (grind only (same.2))
+        (λ _ _. refl) (λ _ _. refl) in
+    (same.0, same.2, tail.1)
+
+abbrev pub Tail : List ℕ → Bool → View → Type 0
+Tail s opt xs = (i stop : ℕ) × (flag : Bool) × (bang ty init : View) ×
+    Marked s 54 flag bang × (flag ≡ true → opt ≡ false) × Pair s i stop ty init × xs ≡ join bang (join ty init)
+
+bang : (a p : Parser) (opt : Bool) → FieldMark opt a p → Ready a →
+    (flag : Bool) × (v : View) × Marked a.source.now 54 flag v × (flag ≡ true → opt ≡ false) ×
+    Output a p v × Ready p × p.source.now ≡ a.source.now
+bang a p opt d cur =
+    let allow = opt ≡ false × a.line ≡ false in
+    let cases : allow ⊎ ¬ allow = grind in
+    elim cases [
+      | inl h ↦
+          let hit = eqb a.token.kind 54 in
+          let v = marker a p 54 hit cur (grind) refl (d.0 h) in
+          let moved = take 54 a p (d.0 h) in
+          (hit, v.0, v.1, λ _. h.0, v.2, advance a p cur moved, grind only ((moved.1 cur.0).3))
+      | inr h ↦ (false, nil, absent, grind, grind only (vacant a.nodes, d.1 h), rw (d.1 h) cur, grind only (d.1 h))
+    ]
+
+end-field : (k start : ℕ) (ty init : Bool) (x b : Parser) → FieldEnd k start ty init x b (Ok tt) → b.nodes ≡ x.nodes
+end-field _ _ _ _ x b d =
+    let h = d.2 (λ v. absurd (grind only ((d.0 v).1))) (λ v. absurd (grind only ((d.1 v).1))) in
+    ends x b (h.2 (grind only (h.0, h.1)))
+
+abbrev pub Field : Mark → Bool → Parser → Parser → Type 0
+Field m opt a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (xs : View) × Tail a.source.now opt xs × Builds first b 173 (join pre xs)
+
+pub derive : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    Run (field m k start opt a b r) → r ≡ Ok tt → Field m opt a b
+derive {r = Err _} _ ok _ _ _ _ _ = absurd (grind only (ok))
+derive {m} {k} {start} {opt} {a} {b} {r = Ok _} (node (field-result {p} {x} {y} {z} d _ _ h end) next)
+    _ first pre same prior cur =
+    let mark = bang a p opt d cur in
+    let type-run = next (annotation true false p x (Ok tt)) (inl refl) in
+    let init-run = next (initialize (fieldContext x) y (Ok tt)) (inr refl) in
+    let ty = annotation-field type-run refl mark.5 in
+    let moved = run type-run in
+    let init = value-field init-run refl (advance p x mark.5 moved) in
+    let pair : Pair a.source.now p.end y.end ty.0 init.0 =
+        (x.end, grind only (mark.6, ty.1), grind only (mark.6, (moved.1 mark.5.0).3, init.1)) in
+    let xs = join mark.1 (join ty.0 init.0) in
+    let items = merge a p y mark.4 (merge p x y ty.2 init.2) in
+    let stop = end-field k start (eqb p.token.kind 59) (eqb x.token.kind 64) (afterValue x y) z h in
+    let out : Output a z xs = grind only (stop, items) in
+    (xs, (p.end, y.end, mark.0, mark.1, ty.0, init.0, mark.2, mark.3, pair, refl),
+        finish first z b 173 (merge first a z prior out) (grind only (same, end)))
+
+abbrev pub Indexed : List ℕ → View → Type 0
+Indexed s xs = (args ty : View) × (i j : ℕ) × Series 170 args × Optional Syntax 59 s i j ty × xs ≡ join args ty
+
+abbrev pub IndexField : Mark → Parser → Parser → Type 0
+IndexField m a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
+    (xs : View) × Indexed a.source.now xs × Builds first b 182 (join pre xs)
+
+pub final : (k : ℕ) (first x b : Parser) {v : View} → Output first x v → MemberEnd (mark first) k x b (Ok tt) →
+    Builds first b k v
+final k first x b out (inl d) =
+    let y = skip x b.token b.line in
+    finish first y b k (before first x y out (d.1, refl)) d.2
+final k first x b out (inr d) = finish first x b k out d.2
+
+pub index : {m : Mark} {a b : Parser} {r : Step} → (d : Index m a b r) →
+    ((g : Goal) → Need (IndexSignatureCalls d) g → Run g) → r ≡ Ok tt → IndexField m a b
+index {r = Err _} _ _ ok _ _ _ _ _ = absurd (grind only (ok))
+index {m} {a} {b} {r = Ok _} (signature {q} {x} _ _ end) next _ first pre same prior cur =
+    let call = next (parameters true true (index-start a) q (Ok tt)) (inl refl) in
+    let args = params call cur.1 in
+    let moved = run call in
+    let ty = annotation-field (next (annotation true false (index-return a q) x (Ok tt)) (inr refl)) refl (advance a q cur moved) in
+    let rows = merge first a x prior (merge a q x args.2 ty.2) in
+    (join args.0 ty.0, (args.0, ty.0, q.end, x.end, args.1, grind only ((moved.1 cur.0).3, ty.1), refl),
+        final 182 first x b rows (grind only (same, end)))

@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, join, same, guard
+from Rattle.seedbed_typescript.specs.AtomStart use Phase
+from Rattle.seedbed_typescript.specs.HeritageRules use Base, base-error, base-chain, Heritage, initial, keyword,
+    next-base, next-clause, bad-base, base-stalled, bad-follower, clause-stalled, end-clauses, BaseCalls, HeritageCalls
+from Rattle.seedbed_typescript.specs.ArgumentReplay use list
+from Rattle.seedbed_typescript.specs.ChainReplay use lift
+
+base : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Base lo a b r) →
+    (u : Base hi a b r) × Carries (BaseCalls lo d) (BaseCalls hi u)
+base h clear (base-error d) = (base-error (lift h d clear).0, same clear)
+base h clear (base-chain d end) =
+    (base-chain (lift h d tt).0 (end.0, end.1,
+        λ fresh angle. let x = end.2 fresh angle in (x.0, (list h x.1 clear).0, x.2)),
+        join (same tt) (guard (λ _. guard (λ _. same clear))))
+
+pub heritage : {lo hi : ℕ} {a : Parser} {phase : Phase} {b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Heritage lo a phase b r) →
+    (u : Heritage hi a phase b r) × Carries (HeritageCalls lo d) (HeritageCalls hi u)
+heritage _ _ initial = (initial, none)
+heritage h _ (keyword pre test mark skip) =
+    let moved = heritage h tt pre in
+    (keyword moved.0 test mark skip, moved.1)
+heritage h _ (next-base pre test d comma progress) =
+    let moved = heritage h tt pre in
+    let x = base h tt d in
+    (next-base moved.0 test x.0 comma progress, join moved.1 x.1)
+heritage h _ (next-clause pre end progress) =
+    let moved = heritage h tt pre in
+    (next-clause moved.0 end progress, moved.1)
+heritage h clear (bad-base pre test d) =
+    let moved = heritage h tt pre in
+    let x = base h clear d in
+    (bad-base moved.0 test x.0, join moved.1 x.1)
+heritage h _ (base-stalled {sep = sep} pre test d comma stuck e) =
+    let moved = heritage h tt pre in
+    let x = base h tt d in
+    (base-stalled {sep = sep} moved.0 test x.0 comma stuck e, join moved.1 x.1)
+heritage h _ (bad-follower pre test bad e) =
+    let moved = heritage h tt pre in
+    (bad-follower moved.0 test bad e, moved.1)
+heritage h _ (clause-stalled pre end stuck e) =
+    let moved = heritage h tt pre in
+    (clause-stalled moved.0 end stuck e, moved.1)
+heritage h _ (end-clauses pre test) =
+    let moved = heritage h tt pre in
+    (end-clauses moved.0 test, moved.1)

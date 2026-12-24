@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod InferProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.OperandRules cap use InferBound, Infer
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ConstraintCalls, InferCalls, constraint-body
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.OperandRules cap as forms
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Decide : Bool → Parser → Clause
+Decide flag a _ x b r =
+    r ≡ Ok tt × ((flag ≡ true × x.token.kind ≡ 58) → b ≡ a) ×
+    (¬ (flag ≡ true × x.token.kind ≡ 58) → b ≡ x)
+
+decide : (flag : Bool) (a : Parser) → Agrees (Decide flag a)
+decide _ _ _ _ _ _ _ l u = grind only (l, u)
+
+abbrev Bound : Bool → Clause
+Bound flag mode a b r =
+    (¬ (a.token.kind ≡ 96) × b ≡ a × r ≡ Ok tt) ⊎
+    (a.token.kind ≡ 96 × (p : Parser) × Skip a p × Then (Call constraint-body) (Decide flag a) mode p b r)
+
+pub bound : (flag : Bool) → Agrees (Bound flag)
+bound _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
+bound _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+bound _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+bound flag a b c r s (inr l) (inr u) =
+    bind {f = Call constraint-body} {g = Decide flag a} (λ _ _ j _ z h d. h j z d) (decide flag a)
+        l.1 b c r s l.3 (rw (move.skip {a = a} l.2 u.2) u.3)
+
+pub constraint : (mode flag : Bool) {a b : Parser} {r : Step} → (d : InferBound flag a b r) →
+    ((g : Goal) → Need (ConstraintCalls d) g → Evidence mode g) → Bound flag mode a b r
+constraint _ _ (forms.unbounded n eq) _ = inl (n, eq, refl)
+constraint _ _ (forms.failed-bound {p} k h _) sub = inr (k, p, h, stop (sub _ refl))
+constraint _ _ (forms.constraint {p} k h _ n) sub =
+    inr (k, p, h, next (sub _ refl) (refl, (λ j. absurd (n j)), (λ _. refl)))
+constraint _ _ (forms.ambiguous {p} k h _ t q eq) sub =
+    inr (k, p, h, next (sub _ refl) (refl, (λ _. eq), (λ n. absurd (n (t, q)))))
+
+abbrev Name : Clause
+Name _ = EntityHead true 1003
+
+abbrev Finish : Parser → Parser → Clause
+Finish a p _ x b r = r ≡ Ok tt × b ≡ close (mark a) 196 (close (mark p) 169 x)
+
+abbrev Body : Bool → Parser → Clause
+Body flag a mode p = Then Name (Then (Bound flag) (Finish a p)) mode p
+
+body : (flag : Bool) (a : Parser) → Agrees (Body flag a)
+body flag a p = bind {f = Name} {g = Then (Bound flag) (Finish a p)} (terminal.entity-head true 1003)
+    (bind {f = Bound flag} {g = Finish a p} (bound flag) (λ _ _ _ _ _ l u. grind only (l, u))) p
+
+abbrev pub Plan : Bool → Clause
+Plan flag mode a b r = a.token.kind ≡ 140 × (p : Parser) × Skip a p × Body flag a mode p b r
+
+pub agree : (flag : Bool) → Agrees (Plan flag)
+agree flag a b c r s l u = body flag a l.1 b c r s l.3 (rw (move.skip {a = a} l.2 u.2) u.3)
+
+pub plan : (mode flag : Bool) {a b : Parser} {r : Step} → (d : Infer flag a b r) →
+    ((g : Goal) → Need (InferCalls d) g → Evidence mode g) → Plan flag mode a b r
+plan _ _ (forms.infer-name {p} k h e) _ = (k, p, h, stop e)
+plan mode flag (forms.infer-constraint {p} k h n d) sub = (k, p, h, next n (stop (constraint mode flag d sub)))
+plan mode flag (forms.infer-finish {p} k h n d eq) sub = (k, p, h, next n (next (constraint mode flag d sub) (refl, eq)))

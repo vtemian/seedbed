@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, inl, inr, refl, ◌≡◌
+mod VariableAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout, Optional
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+from Rattle.seedbed_typescript.specs.Roots use Expression
+use Rattle.seedbed_typescript.specs.BindingAgreement cap as names
+use Rattle.seedbed_typescript.specs.InitialFields cap as initial
+use Rattle.seedbed_typescript.specs.VariableFields cap as variables
+use Rattle.seedbed_typescript.specs.VariableListFields cap as lists
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+
+pub annotation : {s : List ℕ} {i j : ℕ} {v : View} →
+    initial.Optional Syntax 59 s i j v → Optional ts.TypeNode v
+annotation (inl d) = inl d.2
+annotation {j = j} (inr d) =
+    inr (d.1, j, (d.4.0, d.4.1, (kinds.type-node cap d.4.0).1 (inl (inl d.4.2)), d.4.3))
+
+pub initializer : {s : List ℕ} {i j : ℕ} {v : View} →
+    initial.Optional Expression 64 s i j v → Optional ts.Expression v
+initializer (inl d) = inl d.2
+initializer {j = j} (inr d) =
+    inr (d.1, j, (d.4.0, d.4.1, (kinds.expression d.4.0).1 (inl d.4.2), d.4.3))
+
+bang : {s : List ℕ} {allow : Bool} {i j : ℕ} {v : View} →
+    variables.Mark s allow i j v → Optional schema.ExclamationToken v
+bang variables.absent = inl refl
+bang (variables.bang _ _) = inr (row refl)
+
+abbrev pub Declaration : View → Type 0
+Declaration v =
+    (name mark ty init : View) × names.Name name × Optional schema.ExclamationToken mark ×
+    Optional ts.TypeNode ty × Optional ts.Expression init ×
+    v ≡ join name (join mark (join ty init)) × Layout 261 v
+
+pub declaration : {s : List ℕ} {allow : Bool} {i start stop : ℕ} {v : View} →
+    variables.Shape s allow i start stop v → Declaration v
+declaration d =
+    let name = names.prove d.6 in
+    let mark = bang d.7 in
+    let ty = annotation d.8.1 in
+    let init = initializer d.8.2 in
+    let fields = schema.variable-declaration {slot-exclamationToken = d.3} {slot-initializer = d.5}
+        {slot-name = d.2} {slot-type = d.4} mark init (names.binding name) ty in
+    let eq = assoc d.2 d.3 (join d.4 d.5) in
+    (d.2, d.3, d.4, d.5, name, mark, ty, init, grind only (eq, d.9), rw (d.9, eq) fields)
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    append : {v kids : View} {i j : ℕ} → Checked v → Declaration kids → Checked (add v 261 i j kids)
+
+series : {s : List ℕ} {loop : Bool} {i start : ℕ} {more : Bool} {stop : ℕ} {v : View} →
+    lists.Series s loop i start more stop v → Checked v
+series (lists.first _) = empty
+series (lists.more pre d _) = append (series pre) (declaration d)
+series (lists.final pre d) = append (series pre) (declaration d)
+
+rows : {v : View} → Checked v → Many schema.VariableDeclaration v
+rows empty = schema.empty
+rows (append pre _) = schema.append (rows pre) refl
+
+pub list : {s : List ℕ} {loop : Bool} {i start stop : ℕ} {v : View} →
+    lists.Shape s loop i start stop v → Checked v × Layout 262 v
+list d = let checked = series d.1 in (checked, schema.variable-declaration-list (rows checked))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (kids : View) × Declaration kids × Builds a b 261 kids
+
+pub single : {allow : Bool} {a b : Parser} → variables.Meaning allow a b → Meaning a b
+single d cur = let v = d cur in (v.0, declaration v.1, v.2)
+
+abbrev pub Declarations : Parser → Parser → Type 0
+Declarations a b = Ready a → (v : View) × Checked v × Layout 262 v × Builds a b 262 v
+
+pub group : {loop : Bool} {a b : Parser} → lists.Meaning loop a b → Declarations a b
+group d cur = let v = d cur in let proof = list v.1 in (v.0, proof.0, proof.1, v.2)

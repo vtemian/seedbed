@@ -1,0 +1,1323 @@
+#![dialect(Rust)]
+
+mod awaits;
+mod context;
+mod declaration;
+mod expression;
+mod external;
+mod greater;
+mod operators;
+mod statement;
+mod types;
+
+use crate::kind::*;
+use crate::lexer::{Token, line, scan};
+use crate::literal::quoted;
+use context::*;
+use declaration::*;
+use expression::*;
+use operators::*;
+pub(crate) use operators::precedence;
+use statement::*;
+use types::*;
+
+ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
+ghost { use Rattle.seedbed_typescript.specs.LookProof as look };
+ghost { use Rattle.seedbed_typescript.specs.DocScan as doc_scan };
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+ghost { use Rattle.seedbed_typescript.specs.Names as names };
+ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
+ghost { use Rattle.seedbed_typescript.specs.CopyProof as copies };
+ghost { use Rattle.seedbed_typescript.specs.CopyView as copied };
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.KeywordEscape as keyword };
+ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
+ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
+ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
+ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.File as program };
+ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
+ghost { use Rattle.seedbed_typescript.specs.FileChoice as selection };
+ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
+ghost { use Rattle.seedbed_typescript.specs.PassProduction as complete_pass };
+ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
+ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
+ghost { use Rattle.seedbed_typescript.specs.Language as language };
+ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
+ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
+ghost { use Rattle.seedbed_typescript.specs.RouteProduction as routes };
+ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
+ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
+ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
+ghost { use Rattle.seedbed_typescript.specs.InvalidFile as invalid };
+
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub first: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct Diagnostic {
+    pub code: usize,
+    pub offset: usize,
+}
+
+type Step = Result<(), Diagnostic>;
+
+#[derive(Clone, Copy)]
+struct Mark {
+    start: usize,
+    first: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Checkpoint {
+    token: Token,
+    end: usize,
+    line: bool,
+    error: Option<Diagnostic>,
+    count: usize,
+    depth: usize,
+    no_in: bool,
+    generator: bool,
+    in_async: bool,
+    decorator_await: bool,
+    doc: bool,
+    doc_token: bool,
+}
+
+struct Parser<'a> {
+    source: &'a [u8],
+    token: Token,
+    end: usize,
+    line: bool,
+    error: Option<Diagnostic>,
+    nodes: Vec<Node>,
+    depth: usize,
+    tsx: bool,
+    no_in: bool,
+    generator: bool,
+    in_async: bool,
+    decorator_await: bool,
+    schedule: &'a [(usize, bool)],
+    left: usize,
+    reparsing: bool,
+    doc: bool,
+    doc_token: bool,
+}
+
+#[total]
+fn append_nodes(out: &mut Vec<Node>, src: &[Node]) -> bool
+    ensures view { copied.Exact out.old src.now out.new result }
+    ensures copy { tree.Appended out.old src.now out.new result }
+    ensures agreement { copies.Result out.old src.now out.new result }
+    ensures prefix { tree.Preserves out.old out.new }
+{
+    let base = out.len();
+    let mut i = 0;
+    while i < src.len() {
+        let mut node = src[i];
+        if node.first > i {
+            return false;
+        }
+        node.first += base;
+        out.push(node);
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn is_name(kind: usize) -> bool
+    ensures { (result ≡ true) ↔ ((kind ≡ 80) ⊎ (83 ≤ kind × kind ≤ 166)) }
+{
+    kind == IDENTIFIER || (kind >= BREAK_KW && kind <= DEFER_KW)
+}
+
+#[total]
+fn single_line(s: &[u8], start: usize, end: usize) -> bool
+    ensures { (result ≡ true) ↔ stream.SingleLine s.now start end }
+{
+    let mut i = start;
+    while i < end {
+        if line(s, i) > 0 {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn previous_character(s: &[u8], end: usize) -> usize
+    ensures position { stream.Previous s.now end result }
+{
+    if end == 0 {
+        return 0;
+    }
+    let mut i = end - 1;
+    while i > 0 && matches!(crate::ascii::byte_at(s, i), 128..=191) {
+        i -= 1;
+    }
+    i
+}
+
+#[total]
+fn significant(s: &[u8], start: usize) -> (Token, bool)
+    ensures trace { look.Exact s.now start result.0 result.1 }
+    ensures { stream.Significant (length s.now) start result.0 }
+{
+    let mut i = start;
+    let mut newline = false;
+    loop {
+        let t = scan(s, i);
+        if t.kind < SINGLE_LINE_COMMENT_TRIVIA
+            || t.kind > NON_TEXT_FILE_MARKER_TRIVIA
+            || t.code != 0
+        {
+            return (t, newline);
+        }
+        if t.kind == NEW_LINE_TRIVIA {
+            newline = true;
+        } else if t.kind == MULTI_LINE_COMMENT_TRIVIA && !newline {
+            newline = !single_line(s, i, t.end);
+        }
+        i = t.end;
+    }
+}
+
+#[total]
+fn significant_in(s: &[u8], start: usize, doc: bool) -> (Token, bool, usize)
+    ensures scan { doc_scan.Exact s.now start doc result.0 result.1 result.2 }
+    ensures ordinary { doc ≡ false → lexeme.Look s.now start result.0 result.1 }
+{
+    let first = significant(s, start);
+    if doc && first.1 && first.0.kind == ASTERISK {
+        let next = significant(s, first.0.end);
+        return (next.0, true, first.0.start);
+    }
+    (first.0, first.1, first.0.start)
+}
+
+#[total]
+fn insert_semicolon(kind: usize, line: bool) -> bool
+    ensures { (result ≡ true) ↔ ((kind ≡ 1) ⊎ (kind ≡ 20) ⊎ (line ≡ true)) }
+{
+    line || kind == CLOSE_BRACE || kind == END_OF_FILE
+}
+
+impl<'a> Parser<'a> {
+    #[total]
+    fn save(&self) -> Checkpoint
+        ensures {
+            result.token ≡ self.now.token × result.end ≡ self.now.end × result.line ≡ self.now.line ×
+            result.error ≡ self.now.error × result.depth ≡ self.now.depth ×
+            result.count ≡ length self.now.nodes × result.no_in ≡ self.now.no_in ×
+            result.generator ≡ self.now.generator × result.in_async ≡ self.now.in_async ×
+            result.decorator_await ≡ self.now.decorator_await ×
+            result.doc ≡ self.now.doc × result.doc_token ≡ self.now.doc_token
+        }
+    {
+        Checkpoint {
+            token: self.token,
+            end: self.end,
+            line: self.line,
+            error: self.error,
+            depth: self.depth,
+            count: self.nodes.len(),
+            no_in: self.no_in,
+            generator: self.generator,
+            in_async: self.in_async,
+            decorator_await: self.decorator_await,
+            doc: self.doc,
+            doc_token: self.doc_token,
+        }
+    }
+
+    #[total]
+    fn restore(&mut self, saved: Checkpoint)
+        ensures {
+            self.new.token ≡ saved.token × self.new.end ≡ saved.end × self.new.line ≡ saved.line ×
+            self.new.error ≡ saved.error × self.new.depth ≡ saved.depth ×
+            self.new.nodes ≡ take saved.count self.old.nodes × self.new.no_in ≡ saved.no_in ×
+            self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
+            self.new.decorator_await ≡ saved.decorator_await ×
+            self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx ×
+            self.new.schedule ≡ self.old.schedule × self.new.left ≡ self.old.left ×
+            self.new.reparsing ≡ self.old.reparsing ×
+            self.new.doc ≡ saved.doc × self.new.doc_token ≡ saved.doc_token
+        }
+    {
+        self.token = saved.token;
+        self.end = saved.end;
+        self.line = saved.line;
+        self.error = saved.error;
+        self.depth = saved.depth;
+        self.nodes.truncate(saved.count);
+        self.no_in = saved.no_in;
+        self.generator = saved.generator;
+        self.in_async = saved.in_async;
+        self.decorator_await = saved.decorator_await;
+        self.doc = saved.doc;
+        self.doc_token = saved.doc_token;
+    }
+
+    #[total]
+    fn mark(&self) -> Mark
+        ensures transition { result ≡ grammar.mark self.now }
+        ensures { result.start ≡ self.now.token.start × result.first ≡ length self.now.nodes }
+    {
+        Mark {
+            start: self.token.start,
+            first: self.nodes.len(),
+        }
+    }
+
+    #[total]
+    fn finish(&mut self, mark: Mark, kind: usize)
+        ensures frame { grammar.Frame self.old self.new }
+        ensures root { forms.Root mark kind self.new }
+        ensures transition { self.new ≡ grammar.close mark kind self.old }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            self.new.nodes ≡ self.old.nodes ++
+                [ record { kind = kind; start = mark.start; end = self.old.end; first = mark.first } ] ×
+            self.new.end ≡ self.old.end
+        }
+    {
+        self.nodes.push(Node {
+            kind,
+            start: mark.start,
+            end: self.end,
+            first: mark.first,
+        });
+    }
+
+    #[total]
+    fn kind(&self) -> usize
+        ensures { result ≡ self.now.token.kind }
+        ensures decision { token_site.Current self.now result }
+    {
+        self.token.kind
+    }
+
+    #[total]
+    fn at(&self, k: usize) -> bool
+        ensures { result ≡ eqb self.now.token.kind k }
+    {
+        self.token.kind == k
+    }
+
+    #[total]
+    fn scan_at(&self, i: usize) -> (Token, bool, usize)
+        ensures scan { doc_scan.Exact self.now.source.now i (doc_scan.mode self.now i) result.0 result.1 result.2 }
+        ensures trace { doc_scan.Ahead self.now i result.0 result.1 }
+        ensures { stream.Significant (length self.now.source.now) i result.0 }
+    {
+        let doc = if i == self.end { self.doc_token } else { self.doc };
+        significant_in(self.source, i, doc)
+    }
+
+    #[total]
+    fn nth(&self, n: usize) -> usize
+        ensures trace { predict.Nth self.now n result }
+        ensures prediction { movement.Prediction self.now n result }
+        ensures { n ≡ 0 → result ≡ self.now.token.kind }
+        ensures eof { self.now.token.kind ≡ 1 → length self.now.source.now ≤ self.now.token.end → result ≡ 1 }
+    {
+        let mut token = self.token;
+        let mut count = 0;
+        while count < n {
+            let next = self.scan_at(token.end);
+            token = next.0;
+            count += 1;
+        }
+        token.kind
+    }
+
+    #[total]
+    fn reset(&mut self, i: usize)
+        ensures trace { doc_scan.Ahead self.old i self.new.token self.new.line }
+        ensures restart { doc_scan.Restart self.old.source.now i (doc_scan.mode self.old i) self.new.token self.new.line }
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition {
+            self.new ≡ record self.old {
+                token = self.new.token; line = self.new.line; end = i; doc_token = doc_scan.mode self.old i
+            }
+        }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            self.new.end ≡ i × stream.Significant (length self.old.source.now) i self.new.token ×
+            self.new.source ≡ self.old.source × self.new.nodes ≡ self.old.nodes ×
+            self.new.error ≡ self.old.error
+        }
+    {
+        let seen = self.scan_at(i);
+        if i != self.end {
+            self.doc_token = self.doc;
+        }
+        self.end = i;
+        self.token = seen.0;
+        self.line = seen.1;
+    }
+
+    #[total]
+    fn bump(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Skip self.old self.new }
+        ensures selected { movement.Selected self.old self.new }
+        ensures unique { (q : types.parser-Parser) → grammar.Skip self.old q → self.new ≡ q }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes ×
+            stream.Significant (length self.old.source.now) self.old.token.end self.new.token ×
+            self.new.source ≡ self.old.source
+        }
+        ensures first { self.new.error ≡ grammar.pending self.old }
+    {
+        let clean = self.token.kind < BREAK_KW || self.token.kind > DEFER_KW
+            || context::plain_name(self.source, self.token.start, self.token.end);
+        prove! { clean ≡ keyword.check self.old.source.now self.old.token };
+        if self.error.is_none() {
+            if self.token.code != 0 {
+                self.error = Some(Diagnostic {
+                    code: self.token.code,
+                    offset: self.token.offset,
+                });
+            } else if !clean {
+                self.error = Some(Diagnostic { code: 1260, offset: self.token.start });
+            }
+        }
+        let minus = self.at(MINUS);
+        self.reset(self.token.end);
+        if minus && self.token.code == 1121 {
+            self.token.offset = previous_character(self.source, self.token.start);
+            return;
+        }
+    }
+
+    #[total]
+    fn eat(&mut self, kind: usize) -> bool
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { result ≡ true → grammar.Skip self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            result ≡ eqb self.old.token.kind kind ×
+            (result ≡ false → self.new ≡ self.old) ×
+            (result ≡ true → self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes)
+        }
+        ensures decision { terminal.Optional kind self.old self.new result }
+    {
+        if !self.at(kind) {
+            return false;
+        }
+        self.bump();
+        true
+    }
+
+    #[total]
+    fn fail(&self, code: usize) -> Diagnostic
+        ensures transition { result ≡ grammar.issue self.now.token code }
+        ensures {
+            result.code ≡ cond (eqb self.now.token.code 0) code self.now.token.code ×
+            result.offset ≡ cond (eqb self.now.token.code 0) self.now.token.start self.now.token.offset
+        }
+    {
+        if self.token.code != 0 {
+            return Diagnostic {
+                code: self.token.code,
+                offset: self.token.offset,
+            };
+        }
+        Diagnostic {
+            code,
+            offset: self.token.start,
+        }
+    }
+
+    #[total]
+    fn expect(&mut self, kind: usize) -> Step
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Expect kind self.old self.new result }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            let t = self.old.token in
+            elim result [
+              | Ok _ ↦ t.kind ≡ kind × self.new.end ≡ t.end × self.new.nodes ≡ self.old.nodes
+              | Err e ↦ ¬ (t.kind ≡ kind) × self.new ≡ self.old ×
+                  e.code ≡ cond (eqb t.code 0) 1005 t.code ×
+                  e.offset ≡ cond (eqb t.code 0) t.start t.offset
+            ]
+        }
+        ensures decision { terminal.Expected kind self.old self.new result }
+    {
+        if self.eat(kind) {
+            Ok(())
+        } else {
+            Err(self.fail(1005))
+        }
+    }
+
+    #[total]
+    fn semi(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Semicolon self.old self.new result }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            let t = self.old.token in
+            let implicit = (t.kind ≡ 1) ⊎ (t.kind ≡ 20) ⊎ (self.old.line ≡ true) in
+            elim result [
+              | Ok _ ↦ (t.kind ≡ 27 × self.new.end ≡ t.end × self.new.nodes ≡ self.old.nodes) ⊎
+                  (¬ (t.kind ≡ 27) × implicit × self.new ≡ self.old)
+              | Err e ↦ ¬ (t.kind ≡ 27) × ¬ implicit × self.new ≡ self.old ×
+                  e.code ≡ cond (eqb t.code 0) 1005 t.code ×
+                  e.offset ≡ cond (eqb t.code 0) t.start t.offset
+            ]
+        }
+        ensures decision { terminal.Finish self.old self.new result }
+    {
+        if self.eat(SEMICOLON) || insert_semicolon(self.kind(), self.line) {
+            return Ok(());
+        }
+        Err(self.fail(1005))
+    }
+
+    #[total]
+    fn emit(&mut self, kind: usize)
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Emit kind self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
+            self.new.end ≡ self.old.token.end
+        }
+    {
+        let mark = self.mark();
+        let prior = self.error;
+        let identifier = kind == IDENTIFIER && self.token.code == 0;
+        self.bump();
+        if identifier {
+            self.error = prior;
+        }
+        self.finish(mark, kind);
+    }
+
+    #[total]
+    fn leaf(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Emit self.old.token.kind self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            names.Leaf self.old.nodes self.new.nodes self.old.token self.old.token.kind ×
+            self.new.end ≡ self.old.token.end
+        }
+        ensures decision { token_site.Node self.old self.new }
+    {
+        let k = self.kind();
+        self.emit(k);
+    }
+
+    #[total]
+    fn take(&mut self, kind: usize) -> bool
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { result ≡ true → grammar.Emit kind self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            result ≡ eqb self.old.token.kind kind ×
+            (result ≡ false → self.new ≡ self.old) ×
+            (result ≡ true → names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
+              self.new.end ≡ self.old.token.end)
+        }
+        ensures decision { token_site.Optional kind self.old self.new result }
+    {
+        if !self.at(kind) {
+            return false;
+        }
+        self.leaf();
+        true
+    }
+
+    #[total]
+    fn ident(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition { grammar.Ident self.old self.new result }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            let t = self.old.token in
+            elim result [
+              | Ok _ ↦ names.Identifier t.kind × self.new.end ≡ t.end ×
+                  names.Leaf self.old.nodes self.new.nodes t (cond (eqb t.kind 81) 81 80)
+              | Err e ↦ ¬ (names.Identifier t.kind) × self.new ≡ self.old × names.Reject t e
+            ]
+        }
+    {
+        if is_name(self.kind()) {
+            self.emit(IDENTIFIER);
+        } else if !self.take(PRIVATE_IDENTIFIER) {
+            return Err(self.fail(1003));
+        }
+        Ok(())
+    }
+
+    #[total]
+    fn enter(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
+        ensures transition {
+            elim result [
+              | Ok _ ↦ self.new ≡ record self.old { depth = self.old.depth + 1 }
+              | Err _ ↦ self.new ≡ self.old
+            ]
+        }
+        ensures {
+            elim result [
+              | Ok _ ↦ self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1
+              | Err e ↦ 256 ≤ self.old.depth × self.new.depth ≡ self.old.depth ×
+                  e ≡ grammar.depth-limit self.old
+            ]
+        }
+    {
+        if self.depth >= 256 {
+            return Err(Diagnostic { code: 2321, offset: self.token.start });
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    #[total]
+    fn leave(&mut self)
+        requires { 0 < self.old.depth }
+        ensures transition { self.new ≡ record self.old { depth = self.old.depth - 1 } }
+        ensures { self.new.depth + 1 ≡ self.old.depth }
+    {
+        self.depth -= 1;
+    }
+
+    #[total]
+    fn missing_template_brace(&self) -> Diagnostic
+        ensures transition { grammar.TemplateIssue self.now.token result }
+    {
+        if !self.at(MULTI_LINE_COMMENT_TRIVIA) && self.token.offset > self.token.start {
+            return Diagnostic { code: 1005, offset: self.token.start };
+        }
+        self.fail(1005)
+    }
+
+    #[total]
+    fn rescan_template(&mut self)
+        ensures trace { grammar.Rescan self.old self.new }
+        ensures kind { continuation.Result self.old self.new }
+        ensures frame { grammar.Frame self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            let start = self.old.token.start in
+            let size = length self.old.source.now in
+            start < size → self.new.token.start ≡ start ×
+              start < self.new.token.end × self.new.token.end ≤ size × ¬ (self.new.token.kind ≡ 1)
+        }
+    {
+        self.token = quoted(self.source, self.token.start, false);
+    }
+
+    #[total]
+    fn progress(&self, before: usize) -> Step
+        ensures stalled { (e : types.parser-Diagnostic) → result ≡ Err e → e ≡ grammar.issue self.now.token 1128 }
+        ensures { (result ≡ Ok tt) ↔ (before < self.now.token.start) }
+    {
+        if self.token.start <= before {
+            return Err(self.fail(1128));
+        }
+        Ok(())
+    }
+
+    #[total]
+    fn split_less(&mut self)
+        ensures transition { grammar.Split self.old self.new }
+        ensures decision { angles.Rescan self.old self.new }
+        ensures state { self.new.nodes ≡ self.old.nodes × self.new.end ≡ self.old.end }
+        ensures frame { grammar.Frame self.old self.new }
+        ensures depth { self.new.depth ≡ self.old.depth }
+        ensures {
+            (¬ (self.old.token.kind ≡ 48) → self.new ≡ self.old) ×
+            (self.old.token.kind ≡ 48 → self.old.token.start < self.old.token.end → self.new.token.kind ≡ 30 ×
+              self.new.token.start ≡ self.old.token.start × self.new.token.end ≡ self.old.token.start + 1)
+        }
+    {
+        if self.at(LESS_THAN_LESS_THAN) && self.token.start < self.token.end {
+            self.token.kind = LESS_THAN;
+            self.token.end = self.token.start + 1;
+        }
+    }
+}
+
+#[total]
+fn identifier_name(p: &mut Parser) -> Step
+    ensures transition { grammar.IdentifierName p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if p.kind() >= IDENTIFIER {
+        p.emit(IDENTIFIER);
+        return Ok(());
+    }
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    Err(p.fail(1003))
+}
+
+#[total]
+fn context_identifier(p: &mut Parser) -> Step
+    ensures grammar { predict.ContextIdentifier p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    match p.kind() {
+        BREAK_KW..=WITH_KW => Err(p.fail(1359)),
+        PRIVATE_IDENTIFIER => Err(p.fail(18016)),
+        YIELD_KW if p.generator => Err(p.fail(1003)),
+        AWAIT_KW if p.in_async => Err(p.fail(1003)),
+        _ => p.ident(),
+    }
+}
+
+#[total]
+fn file(p: &mut Parser) -> Step
+    ensures frame { program.FileFrame p.old p.new }
+    ensures run { program.File p.old p.new result }
+    ensures pass { agreement.Pass p.old p.new result }
+    ensures choice { complete_pass.Result 256 p.old p.new result }
+    ensures roots { result ≡ Ok tt → program.Roots p.new.nodes (length p.old.nodes) }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+    ensures {
+        result ≡ Ok tt → tree.Framed p.new.nodes (length p.old.nodes) p.old.token.start
+    }
+{
+    let root = p.mark();
+    while !p.at(END_OF_FILE) {
+        let start = p.token.start;
+        awaits::activate(p);
+        parse_statement(p, true)?;
+        p.progress(start)?;
+    }
+    p.leaf();
+    p.finish(root, SOURCE_FILE);
+    Ok(())
+}
+
+#[total]
+fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
+    ensures run { program.Attempt source.now tsx entries.now probe result.0 result.1 }
+    ensures depth { result.0.depth ≤ 256 }
+    ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
+    ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
+    ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
+{
+    let (token, newline) = significant(source, 0);
+    let mut p = Parser {
+        source,
+        token,
+        end: 0,
+        line: newline,
+        nodes: Vec::new(),
+        depth: 0,
+        tsx,
+        error: None,
+        generator: false,
+        no_in: false,
+        in_async: false,
+        decorator_await: false,
+        schedule: entries,
+        left: entries.len(),
+        reparsing: probe,
+        doc: false,
+        doc_token: false,
+    };
+    let result = file(&mut p);
+    (p, result)
+}
+
+#[total]
+fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
+    ensures run { program.Attempt source.now tsx [] false result.0 result.1 }
+    ensures choice { selection.Choice source.now result.0.nodes result.1 result.2 }
+    ensures depth { result.0.depth ≤ 256 }
+    ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
+    ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
+    ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
+{
+    let (p, status) = pass(source, tsx, &[], false);
+    let entries = if status.is_ok() { awaits::plan(source, false, &p.nodes) } else { Vec::new() };
+    (p, status, entries)
+}
+
+#[total]
+fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.Attempt source.now tsx [] true result.0 result.1 }
+    ensures choice { selection.Response source.now result.0 result.1 result.2 result.3 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    let (p, status) = pass(source, tsx, &[], true);
+    let entries = if status.is_ok() && p.error.is_none() {
+        awaits::plan(source, true, &p.nodes)
+    } else {
+        Vec::new()
+    };
+    let exhausted = if let Err(d) = status { d.code == 2321 } else { false };
+    (p, status, entries, exhausted)
+}
+
+#[total]
+fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.Attempt source.now tsx [] result.3 result.0 result.1 }
+    ensures choice { program.Route source.now tsx result.2 result.3 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    let (first, status, entries) = preview(source, tsx);
+    let retry = if let Err(d) = status { d.code != 2321 && d.code != 1161 } else { false };
+    if !retry {
+        return (first, status, entries, false);
+    }
+    let (q, u, selection, exhausted) = probe(source, tsx);
+    if exhausted {
+        return (q, u, selection, true);
+    }
+    (first, status, selection, false)
+}
+
+#[total]
+fn reparse<'a>(
+    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
+) -> (Parser<'a>, Step)
+    requires {
+        program.Attempt source.now tsx [] exhausted first status ×
+        program.Route source.now tsx entries.now exhausted ×
+        program.Finished source.now first status
+    }
+    ensures run { program.Scheduled source.now tsx result.0 result.1 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, exhausted) }
+}
+
+#[total]
+fn report(p: Parser, status: Step) -> Result<Vec<Node>, Diagnostic>
+    ensures output { program.Report p status result }
+{
+    let pending = if let Err(d) = status {
+        if d.code == 2321 {
+            None
+        } else if let Some(first) = p.error {
+            if d.code == 1490 && first.offset != 0 { None } else { Some(first) }
+        } else {
+            None
+        }
+    } else {
+        p.error
+    };
+    if let Some(error) = pending {
+        return Err(error);
+    }
+    status?;
+    Ok(p.nodes)
+}
+
+#[total]
+pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.Parse source.now tsx result }
+    ensures exhaustion { budget.Limit source.now result }
+    ensures blocks { blocks.Agrees source.now result }
+    ensures statements { statements.Agrees source.now result }
+    ensures invalid { invalid.Exact source.now result }
+    ensures alternatives { agreement.Agreement program.Parse source.now tsx result }
+    ensures exact { agreement.Exact program.Parse source.now tsx result }
+    ensures stable { limits.Raw source.now tsx result }
+    ensures settled { computed.Raw source.now tsx result }
+    ensures language { language.Raw source.now tsx result }
+    ensures actions { actions.Raw source.now tsx result }
+    ensures stages { routes.Raw source.now tsx result }
+    ensures interpreted { view.RawAgreement source.now tsx result }
+    ensures verdict { program.Reading source.now tsx result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
+    }
+{
+    let (first, status, entries, exhausted) = prepare(source, tsx);
+    let (p, result) = reparse(source, tsx, first, status, &entries, exhausted);
+    report(p, result)
+}
+
+#[total]
+pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
+    ensures run { ambient.Parse 256 source.now false result }
+    ensures exact { agreement.Exact (ambient.Parse 256) source.now false result }
+    ensures stable { limits.Stable ambient.Parse source.now false result }
+    ensures settled { ambient.Raw source.now false result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes →
+            tree.Source nodes (length source.now)
+    }
+{
+    let (p, status) = pass(source, false, &[], false);
+    report(p, status)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
+        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
+    };
+
+    #[test]
+    fn doc_modes_survive_rollback() {
+        let (mut p, _) = pass(b"", false, &[], false);
+        assert!(!p.doc && !p.doc_token);
+        p.doc = true;
+        let entering = p.save();
+        p.doc = false;
+        p.doc_token = true;
+        let leaving = p.save();
+        p.restore(entering);
+        assert!(p.doc && !p.doc_token);
+        p.restore(leaving);
+        assert!(!p.doc && p.doc_token);
+    }
+
+    #[test]
+    fn doc_scan_has_one_skip_and_distinct_starts() {
+        fn check(s: &[u8], doc: bool, k: usize, display: usize, start: usize, end: usize, line: bool) {
+            let (t, newline, first) = super::significant_in(s, 0, doc);
+            assert_eq!(t.kind, k);
+            assert_eq!(first, display);
+            assert_eq!(t.start, start);
+            assert_eq!(t.end, end);
+            assert_eq!(newline, line);
+        }
+        check(b" * T", true, 42, 1, 1, 2, false);
+        check(b"\n * T", true, 80, 2, 4, 5, true);
+        check(b"/*\n*/ * T", true, 80, 6, 8, 9, true);
+        check(b"\n*\n* T", true, 42, 1, 3, 4, true);
+        check(b"\n*", true, END_OF_FILE, 1, 2, 2, true);
+        check(b"\n*=", true, 67, 1, 1, 3, true);
+        check(b"\n**", true, 43, 1, 1, 3, true);
+        check(b"\n**=", true, 68, 1, 1, 4, true);
+        check(b"\n* T", false, 42, 1, 1, 2, true);
+    }
+
+    #[test]
+    fn escaped_keywords_depend_on_their_role() {
+        let Err(error) = parse(b"const x=\\u0074rue;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1260);
+        assert_eq!(error.offset, 8);
+        let Err(error) = parse(b"\\u{63}onst y = \\u006eull;", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1260);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"const \\u0061sync = 1;", false).is_ok());
+        assert!(parse(b"const x={\\u0069f:1}; x.\\u0063lass;", true).is_ok());
+    }
+
+    #[test]
+    fn ambiguous_await_depends_on_a_later_module_indicator() {
+        let Ok(module) = parse(b"await /x/; await!x; export {};", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(module[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(module[5].kind, AWAIT_EXPRESSION);
+        assert!(parse(b"if (ok) await /a/.test(s); const x = await!p; export {};", true).is_ok());
+        assert!(parse(b"await /x/; import.meta;", false).is_ok());
+        assert!(parse(b"await!x; /* export {}; */", true).is_err());
+        assert!(parse(b"await /x/; namespace N { export const x = 1; }", false).is_err());
+        assert!(parse(b"await /=/; export {};", false).is_err());
+        assert!(parse(b"await /x/; export {}; await();", true).is_err());
+    }
+
+    #[test]
+    fn retry_requires_a_clean_module() {
+        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false);
+        assert!(script.is_err() && !p.reparsing && !exhausted);
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan[1], (0, true));
+        assert_eq!(plan[0], (10, false));
+        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true);
+        assert!(script.is_err() && plan.is_empty() && !exhausted);
+        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false);
+        assert!(script.is_err() && plan.is_empty() && !exhausted);
+        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true);
+        assert!(script.is_ok() && plan.len() == 2 && !exhausted);
+    }
+
+    #[test]
+    fn probe_can_reach_an_export_after_an_ambiguous_operand() {
+        let source = b"await /x/; await!x; await(p); export {};";
+        let (_, script) = pass(source, false, &[], false);
+        assert!(script.is_err());
+        let (p, status) = pass(source, false, &[], true);
+        assert!(status.is_ok());
+        assert!(p.error.is_none());
+        assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[5].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[9].kind, CALL_EXPRESSION);
+        assert!(p.reparsing && !p.in_async);
+        let source = b"if (ok) await /a/.test(s); const x = await!p; export {};";
+        let (p, status) = pass(source, true, &[], true);
+        assert!(status.is_ok() && p.error.is_none());
+    }
+
+    #[test]
+    fn module_context_depends_on_the_complete_script() {
+        let Ok(script) = parse(b"await(p); import a = b.c;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(script[2].kind, CALL_EXPRESSION);
+        let Ok(module) = parse(b"await(p); export {};", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(module[2].kind, AWAIT_EXPRESSION);
+        let Err(d) = parse(b"await(); export {};", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(d.code, 1109);
+        assert_eq!(d.offset, 6);
+    }
+
+    #[test]
+    fn reparse_can_join_statements_or_reject_a_call() {
+        let join = b"await\nx; export {};";
+        let (first, status, plan, exhausted) = prepare(join, false);
+        assert!(status.is_ok());
+        let (p, next) = reparse(join, false, first, status, &plan, exhausted);
+        assert!(next.is_ok());
+        assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[1].end, 7);
+        let invalid = b"await(); export {};";
+        let (first, status, plan, exhausted) = prepare(invalid, true);
+        assert!(status.is_ok());
+        let (_, second) = reparse(invalid, true, first, status, &plan, exhausted);
+        let Err(d) = second else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(d.code, 1109);
+        assert_eq!(d.offset, 6);
+    }
+
+    #[test]
+    fn file_leaves_await_context_at_the_next_unmarked_statement() {
+        let source = b"await(p); await(q);";
+        let entries = [(9, false), (0, true)];
+        let (p, status) = pass(source, false, &entries, false);
+        assert!(status.is_ok());
+        assert_eq!(p.nodes.len(), 10);
+        assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[6].kind, CALL_EXPRESSION);
+        assert_eq!(p.left, 0);
+        assert!(!p.reparsing && !p.in_async);
+    }
+
+    #[test]
+    fn append_rebases_subtree_indices() {
+        let mut out = Vec::new();
+        out.push(Node { kind: 80, start: 10, end: 11, first: 0 });
+        let mut src = Vec::new();
+        assert!(append_nodes(&mut out, &src));
+        src.push(Node { kind: 80, start: 5, end: 6, first: 0 });
+        src.push(Node { kind: 80, start: 7, end: 8, first: 1 });
+        src.push(Node { kind: 212, start: 5, end: 8, first: 0 });
+        assert!(append_nodes(&mut out, &src));
+        assert_eq!(out.len(), 4);
+        assert_eq!(out[0].start, 10);
+        assert_eq!(out[1].first, 1);
+        assert_eq!(out[2].first, 2);
+        assert_eq!(out[3].first, 1);
+        assert_eq!(out[3].start, 5);
+        assert_eq!(out[3].end, 8);
+        src[1].first = 2;
+        assert!(!append_nodes(&mut out, &src));
+        assert_eq!(out.len(), 5);
+        assert_eq!(out[4].first, 4);
+    }
+
+    #[test]
+    fn progress_in_specifiers_and_jsx_names() {
+        assert!(parse(b"import { x as y, type T, z } from 'm'", false).is_ok());
+        assert!(parse(b"const x = <A.B.C text='value' />", true).is_ok());
+        assert!(parse(b"const x = <A.B. />", true).is_err());
+        assert!(parse(b"import { a, , } from 'm'", false).is_err());
+    }
+
+    #[test]
+    fn nested_repetitions_and_contextual_cursors() {
+        assert!(parse(b"type U<T> = T & A | B & C | D; a, b, c;", false).is_ok());
+        assert!(parse(b"const node = <><b/>  {a.b.c} text</>", true).is_ok());
+        assert!(parse(b"let x: A.B.C; x: while (true) break x;", false).is_ok());
+        assert!(parse(b"const node = <>text ", true).is_err());
+        assert!(parse(b"type T = A | B & ;", false).is_err());
+    }
+
+    #[test]
+    fn containment_and_full_source() {
+        let s = b"const x: T = 1 + 2 * 3;  ";
+        let Ok(nodes) = parse(s, false) else {
+            assert!(false);
+            return;
+        };
+        let root = nodes[nodes.len() - 1];
+        assert_eq!(root.kind, SOURCE_FILE);
+        assert_eq!(root.first, 0);
+        assert_eq!(root.end, s.len());
+        assert_eq!(nodes[nodes.len() - 2].kind, END_OF_FILE);
+        let mut i = 0;
+        let mut binary = 0;
+        while i < nodes.len() {
+            let item = nodes[i];
+            assert!(item.first <= i);
+            assert!(item.start <= item.end && item.end <= s.len());
+            if item.kind == BINARY_EXPRESSION {
+                binary += 1;
+            }
+            i += 1;
+        }
+        assert_eq!(binary, 2);
+    }
+
+    fn only_await(source: &[u8], offset: usize) {
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        let mut i = 0;
+        let mut count = 0;
+        while i < nodes.len() {
+            if nodes[i].kind == AWAIT_EXPRESSION {
+                assert_eq!(nodes[i].start, offset);
+                count += 1;
+            }
+            i += 1;
+        }
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn parameter_decorators_use_enclosing_await() {
+        only_await(b"async function f(@d(await(x)) y=await(x)){}", 32);
+        only_await(b"export function f(@d(await(x)) y=await(x)){}", 21);
+        assert!(parse(b"async function f(@await() x:T) {}", false).is_ok());
+        let exported = b"export function f(@await() x:T) {}";
+        assert!(matches!(parse(exported, false), Err(e) if e.code == 1109 && e.offset == 19));
+    }
+
+    #[test]
+    fn declaration_name_diagnostic_order() {
+        assert!(matches!(parse(b"type 0x", false), Err(e) if e.code == 2457 && e.offset == 5));
+        assert!(matches!(parse(b"interface \"x", true), Err(e) if e.code == 2427 && e.offset == 10));
+        assert!(matches!(parse(b"module 123abc", false), Err(e) if e.code == 2819 && e.offset == 7));
+        assert!(matches!(parse(b"namespace 0b2", true), Err(e) if e.code == 2819 && e.offset == 10));
+        assert!(matches!(parse(b"module /*", false), Err(e) if e.code == 1010 && e.offset == 9));
+        assert!(matches!(parse(b"type 09", true), Err(e) if e.code == 1489 && e.offset == 5));
+        assert!(matches!(parse(b"module \\", false), Err(e) if e.code == 1127 && e.offset == 7));
+        assert!(parse(b"type = 1", false).is_ok());
+    }
+
+    #[test]
+    fn speculative_decorator_diagnostic() {
+        let arrow = b"async function f(){ const g=<T,>(@await() x:T)=>x; }";
+        assert!(matches!(parse(arrow, false), Err(e) if e.code == 1109 && e.offset == 34));
+        assert!(matches!(parse(arrow, true), Err(e) if e.code == 1109 && e.offset == 34));
+        let assertion = b"async function f(){ const g=<T,>(@await() x:T); }";
+        assert!(matches!(parse(assertion, false), Err(e) if e.code == 1005 && e.offset == 30));
+        assert!(parse(b"const g=<T,>(@await() x:T)=>x;", false).is_ok());
+    }
+
+    #[test]
+    fn recursive_decorators_consume_depth() {
+        let mut nested = Vec::new();
+        let mut adjacent = Vec::new();
+        let mut invalid = Vec::new();
+        let mut expression = Vec::new();
+        expression.extend_from_slice(b"x = ");
+        while nested.len() < 3000 {
+            nested.extend_from_slice(b"@function(");
+            invalid.extend_from_slice(b"@{");
+            expression.push(b'@');
+            adjacent.push(b'@');
+            adjacent.push(b'd');
+            adjacent.push(b' ');
+        }
+        nested.push(b'x');
+        adjacent.extend_from_slice(b"class C {}");
+        assert!(matches!(parse(&nested, false), Err(e) if e.code == 2321));
+        assert!(matches!(parse(&invalid, false), Err(e) if e.code == 1136 && e.offset == 2));
+        assert!(parse(&adjacent, false).is_ok());
+        assert!(matches!(parse(&expression, false), Err(e) if e.code == 2321));
+    }
+
+    fn probe_depth(head: &[u8], unit: &[u8], count: usize, tail: &[u8], kind: usize) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < count {
+            input.extend_from_slice(unit);
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(tail);
+        let Ok(nodes) = parse(&within, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes[nodes.len() - 4].kind, kind);
+        input.extend_from_slice(unit);
+        input.extend_from_slice(tail);
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
+    }
+
+    fn masked_depth(head: &[u8], count: usize, tail: &[u8]) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < count {
+            input.extend_from_slice(b"keyof ");
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(tail);
+        assert!(matches!(parse(&within, false), Err(e) if e.code == 1121 && e.offset == input.len()));
+        input.extend_from_slice(b"keyof ");
+        let offset = input.len();
+        input.extend_from_slice(tail);
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321 && e.offset == offset));
+    }
+
+    #[test]
+    fn lexical_error_at_speculative_limit() {
+        masked_depth(b"f<", 252, b"01>(x);");
+        masked_depth(b"(x, y: ", 253, b"01) => y;");
+    }
+
+    fn pending_depth(head: &[u8], tsx: bool) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < 252 {
+            input.extend_from_slice(b"keyof ");
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(b"A>+x;");
+        assert!(matches!(parse(&within, tsx), Err(e) if e.code == 1005 && e.offset == 11));
+        input.extend_from_slice(b"keyof ");
+        let offset = input.len();
+        input.extend_from_slice(b"A>+x;");
+        assert!(matches!(parse(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
+        assert!(matches!(crate::parse_checked(&input, tsx), Err(e) if e.code == 2321 && e.offset == offset));
+    }
+
+    #[test]
+    fn non_text_marker_order() {
+        assert!(matches!(parse(b"x\xef\xbf\xbd", false), Err(e) if e.code == 1490 && e.offset == 0));
+        assert!(matches!(parse(b"x;01;\xef\xbf\xbd", false), Err(e) if e.code == 1490 && e.offset == 0));
+        assert!(matches!(parse(b"01;\xef\xbf\xbd", false), Err(e) if e.code == 1121 && e.offset == 0));
+    }
+
+    #[test]
+    fn pending_error_before_speculative_limit() {
+        pending_depth(b"f<readonly readonly 01 | ", false);
+        pending_depth(b"f<readonly readonly 01 | ", true);
+        pending_depth(b"f<readonly readonly 01 & ", false);
+        pending_depth(b"f<readonly readonly 01 & ", true);
+    }
+
+    #[test]
+    fn speculative_type_argument_depth() {
+        probe_depth(b"f<", b"keyof\n", 252, b"A>(x);", CALL_EXPRESSION);
+    }
+
+    #[test]
+    fn speculative_arrow_depth() {
+        probe_depth(b"(x, y: ", b"keyof ", 253, b"T) => y;", ARROW_FUNCTION);
+    }
+
+    #[test]
+    fn conditional_arrow_depth() {
+        probe_depth(b"c ? (a) : b => ", b"!", 251, b"x;", CONDITIONAL_EXPRESSION);
+    }
+
+    #[test]
+    fn speculative_binding_depth() {
+        probe_depth(b"type F = ([x = ", b"!", 251, b"x]) => T;", FUNCTION_TYPE);
+    }
+
+    fn constituent_depth(head: &[u8], code: usize) {
+        let mut input = Vec::new();
+        input.extend_from_slice(head);
+        let mut i = 0;
+        while i < 251 {
+            input.push(b'!');
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(b"x]) => T;");
+        assert!(matches!(parse(&within, false), Err(e) if e.code == code && e.offset == 12));
+        input.extend_from_slice(b"!x]) => T;");
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321 && e.offset == 270));
+    }
+
+    #[test]
+    fn speculative_constituent_depth() {
+        constituent_depth(b"type F = T | ([x = ", 1385);
+        constituent_depth(b"type F = T & ([x = ", 1387);
+    }
+
+    #[test]
+    fn block_depth_boundary() {
+        let mut balanced = Vec::new();
+        let mut extra = Vec::new();
+        while balanced.len() < 256 {
+            balanced.push(b'{');
+            extra.push(b'{');
+        }
+        while balanced.len() < 512 {
+            balanced.push(b'}');
+        }
+        assert!(parse(&balanced, false).is_ok());
+        assert!(crate::parse_checked(&balanced, true).is_ok());
+        extra.push(b'{');
+        assert!(matches!(parse(&extra, true), Err(e) if e.code == 2321 && e.offset == 256));
+        assert!(matches!(crate::parse_checked(&extra, false), Err(e) if e.code == 2321 && e.offset == 256));
+        extra.push(255);
+        assert!(matches!(parse(&extra, false), Err(e) if e.code == 2321 && e.offset == 256));
+        assert!(matches!(crate::parse_checked(&extra, true), Err(e) if e.code == 2321 && e.offset == 256));
+    }
+
+    #[test]
+    fn depth_budget() {
+        let mut input = Vec::new();
+        while input.len() < 500 {
+            input.push(b'!');
+        }
+        input.push(b'x');
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
+    }
+}

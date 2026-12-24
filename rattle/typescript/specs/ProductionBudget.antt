@@ -1,0 +1,157 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Result, ◌≤◌, ◌≡◌
+mod ProductionBudget (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, Result as Answer, Stable, stable
+from Rattle.seedbed_typescript.specs.Replay use Ordinary
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
+from Rattle.seedbed_typescript.specs.ArrowRules cap use ResultOfProbe
+from Rattle.seedbed_typescript.specs.AtomStart use Tag
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.NamespaceDriver cap use Kind
+use Rattle.seedbed_typescript.specs.Goals as g
+use Rattle.seedbed_typescript.specs.DispatchAt cap as dispatch
+use Rattle.seedbed_typescript.specs.StatementBudget cap as stmt
+use Rattle.seedbed_typescript.specs.ExpressionBudget cap as expr
+use Rattle.seedbed_typescript.specs.BindingBudget cap as bind
+use Rattle.seedbed_typescript.specs.MemberBudget cap as member
+use Rattle.seedbed_typescript.specs.TypeBudget cap as types
+
+abbrev pub Start : Parser → Type 0
+Start a = State a × bound a ≤ cap
+
+ready : (a : Parser) (phase : ℕ) → phase ≤ 7 → Start a → Ready cap phase a
+ready a phase le h = (h.0, grind only (le, h.1, h.0.0.2))
+
+abbrev pub Prefix : Goal → Type 0
+Prefix goal = Run goal → Ordinary goal → Stable cap goal
+
+abbrev pub Sufficient : Goal → Type 0
+Sufficient (g.probe heritage a _ _) = Start a → (b : Parser) × (r : Bool) × Stable cap (g.probe heritage a b (Ok r))
+Sufficient (g.doc-value a _ _) = Start a → Answer cap g.doc-value a
+Sufficient (g.doc-parameter a _ _) = Start a → Answer cap g.doc-parameter a
+Sufficient (g.arrow-signature async a _ _) = Start a → Answer cap (g.arrow-signature async) a
+Sufficient (g.arrow-probe a _ _) = Start a → (b : Parser) × (r : ResultOfProbe) × Stable cap (g.arrow-probe a b r)
+Sufficient (g.type-parameters flag a _ _) = Start a → Answer cap (g.type-parameters flag) a
+Sufficient (g.type-arguments a _ _) = Start a → Answer cap g.type-arguments a
+Sufficient (g.parameter flag a _ _) = Start a → Answer cap (g.parameter flag) a
+Sufficient (g.parameters bracket flag a _ _) = Start a → Answer cap (g.parameters bracket flag) a
+Sufficient (g.annotation flag false a _ _) = Start a → Answer cap (g.annotation flag false) a
+Sufficient (g.annotation flag true a _ _) = Start a → Answer cap (g.annotation flag true) a
+Sufficient (g.typed flag a _ _) = Start a → Answer cap (g.typed flag) a
+Sufficient (g.constraint-body a _ _) = Start a → Answer cap g.constraint-body a
+Sufficient (g.jsx-element a _ _) = Start a → Answer cap g.jsx-element a
+Sufficient (g.template tagged a _ _) = Tag a → Start a → Answer cap (g.template tagged) a
+Sufficient (g.seq true a _ _) = Start a → Answer cap (g.seq true) a
+Sufficient (g.seq false a b r) = Prefix (g.seq false a b r)
+Sufficient (g.arrow m async allow a _ _) = Start a → Answer cap (g.arrow m async allow) a
+Sufficient (g.precedence min a _) = Start a → Answer cap (binary min) a
+Sufficient (g.rejected-infix min a _ _) = Start a → Answer cap (binary min) a
+Sufficient (g.unary-in outer a _ _) = Start a → Answer cap (g.unary-in outer) a
+Sufficient (g.chain ctor heritage deco a _ _) = Start a → Answer cap (g.chain ctor heritage deco) a
+Sufficient (g.decoration a _ _) = a.token.kind ≡ 60 → Start a → Answer cap g.decoration a
+Sufficient (g.modifiers field a _ _) =
+    Start a → (b : Parser) × (r : Result Bool Diagnostic) × Stable cap (g.modifiers field a b r)
+Sufficient (g.summary field a _ _) =
+    Start a → (b : Parser) × (r : Result Flags Diagnostic) × Stable cap (g.summary field a b r)
+Sufficient (g.declaration a _ _) = Start a → Answer cap g.declaration a
+Sufficient (g.import-statement m a _ _) = Start a → Answer cap (g.import-statement m) a
+Sufficient (g.export-statement m a _ _) = Start a → Answer cap (g.export-statement m) a
+Sufficient (g.namespace-body m k a _ _) = Kind k a → Start a → Answer cap (g.namespace-body m k) a
+Sufficient (g.class m exp exported a _ _) = Start a → Answer cap (g.class m exp exported) a
+Sufficient (g.decorated-class a _ _) = a.token.kind ≡ 60 → Start a → Answer cap g.decorated-class a
+Sufficient (g.destructure g.target a _ _) = Start a → Answer cap (g.destructure g.target) a
+Sufficient (g.destructure (g.element array) a _ _) = Start a → Answer cap (g.destructure (g.element array)) a
+Sufficient (g.destructure g.items a b r) = Prefix (g.destructure g.items a b r)
+Sufficient (g.destructure (g.selected array) a b r) = Prefix (g.destructure (g.selected array) a b r)
+Sufficient (g.binding-variable allow a _ _) = Start a → Answer cap (g.binding-variable allow) a
+Sufficient (g.variable-statement a _ _) = Head a → Start a → Answer cap g.variable-statement a
+Sufficient (g.variables loop a _ _) = Head a → Start a → Answer cap (g.variables loop) a
+Sufficient (g.initialize a _ _) = Start a → Answer cap g.initialize a
+Sufficient (g.property-name a _ _) = Start a → Answer cap g.property-name a
+Sufficient (g.field m k start opt a _ _) = Start a → Answer cap (g.field m k start opt) a
+Sufficient (g.class-member a _ _) = Start a → Answer cap g.class-member a
+Sufficient (g.method m k async gen obj exp a _ _) = Start a → Answer cap (g.method m k async gen obj exp) a
+Sufficient (g.function m exp async def exported a _ _) =
+    Start a → Answer cap (g.function m exp async def exported) a
+Sufficient (g.property a _ _) = Start a → Answer cap g.property a
+Sufficient (g.operand-in allow a _ _) = Start a → Answer cap (g.operand-in allow) a
+Sufficient (g.expression a _ _) = Start a → Answer cap g.expression a
+Sufficient (g.condition a _ _) = Start a → Answer cap g.condition a
+Sufficient (g.iteration m a _ _) = m ≡ mark a → Start a → Answer cap (g.iteration m) a
+Sufficient (g.jump m a _ _) = m ≡ mark a → Start a → Answer cap (g.jump m) a
+Sufficient (g.selection m a _ _) = m ≡ mark a → Start a → Answer cap (g.selection m) a
+Sufficient (g.cases m a b) = Prefix (g.cases m a b)
+Sufficient (g.clause m c k a b) = Prefix (g.clause m c k a b)
+Sufficient (g.handler m a _ _) = m ≡ mark a → Start a → Answer cap (g.handler m) a
+Sufficient (g.control m a _ _) = m ≡ mark a → Start a → Answer cap (g.control m) a
+Sufficient (g.required a _ _) = Start a → Answer cap g.required a
+Sufficient (g.statement file a _ _) = Start a → Answer cap (g.statement file) a
+Sufficient (g.prefix a b) = Prefix (g.prefix a b)
+Sufficient (g.block a _ _) = Start a → Answer cap g.block a
+
+pub complete : (goal : Goal) → Sufficient goal
+complete (g.probe heritage a _ _) = λ h. expr.type-probe heritage a (ready a 0 (grind) h)
+complete (g.doc-value a _ _) = λ h. types.value a (ready a 3 (grind) h)
+complete (g.doc-parameter a _ _) = λ h. types.doc a (ready a 3 (grind) h)
+complete (g.arrow-signature async a _ _) = λ h. expr.signature async a (ready a 1 (grind) h)
+complete (g.arrow-probe a _ _) = λ h. expr.look a (ready a 1 (grind) h)
+complete (g.type-parameters flag a _ _) = λ h. types.generics flag a (ready a 0 (grind) h)
+complete (g.type-arguments a _ _) = λ h. types.arguments a (ready a 0 (grind) h)
+complete (g.parameter flag a _ _) = λ h. types.argument flag a (ready a 1 (grind) h)
+complete (g.parameters bracket flag a _ _) = λ h. types.list bracket flag a (ready a 1 (grind) h)
+complete (g.annotation flag false a _ _) = λ h. types.annotate flag a (ready a 0 (grind) h)
+complete (g.annotation flag true a _ _) = λ h. types.result flag a (ready a 0 (grind) h)
+complete (g.typed flag a _ _) = λ h. types.entry flag a (ready a 3 (grind) h)
+complete (g.constraint-body a _ _) = λ h. types.constraint a (ready a 3 (grind) h)
+complete (g.jsx-element a _ _) = λ h. expr.jsx a (ready a 2 (grind) h)
+complete (g.template tagged a _ _) = λ head h. expr.literal tagged a head (ready a 0 (grind) h)
+complete (g.seq true a _ _) = λ h. expr.sequence a (ready a 6 (grind) h)
+complete (g.seq false a b r) = λ d clear. stable d clear
+complete (g.arrow m async allow a _ _) = λ h. expr.arrow-body m async allow a (ready a 6 (grind) h)
+complete (g.precedence min a _) = λ h. expr.precedence min a (ready a 5 (grind) h)
+complete (g.rejected-infix min a _ _) = λ h. expr.precedence min a (ready a 5 (grind) h)
+complete (g.unary-in outer a _ _) = λ h. expr.unary outer a (ready a 4 (grind) h)
+complete (g.chain ctor heritage deco a _ _) = λ h. expr.left ctor heritage deco a (ready a 3 (grind) h)
+complete (g.decoration a _ _) = λ head h. member.decorator a head (ready a 1 (grind) h)
+complete (g.modifiers field a _ _) = λ h. member.list field a (ready a 1 (grind) h)
+complete (g.summary field a _ _) = λ h. member.flags field a (ready a 1 (grind) h)
+complete (g.declaration a _ _) = λ h. member.declared a (ready a 6 (grind) h)
+complete (g.import-statement m a _ _) = λ h. bind.imported m a (ready a 6 (grind) h)
+complete (g.export-statement m a _ _) = λ h. bind.exported m a (ready a 6 (grind) h)
+complete (g.namespace-body m k a _ _) = λ head h. bind.module-body m k a head (ready a 1 (grind) h)
+complete (g.class m exp exported a _ _) = λ h. member.container m exp exported a (ready a 1 (grind) h)
+complete (g.decorated-class a _ _) = λ head h. member.decorated a head (ready a 2 (grind) h)
+complete (g.destructure g.target a _ _) = λ h. bind.name a (ready a 1 (grind) h)
+complete (g.destructure (g.element array) a _ _) = λ h. bind.item array a (ready a 1 (grind) h)
+complete (g.destructure g.items a b r) = λ d clear. stable d clear
+complete (g.destructure (g.selected array) a b r) = λ d clear. stable d clear
+complete (g.binding-variable allow a _ _) = λ h. bind.declarator allow a (ready a 1 (grind) h)
+complete (g.variable-statement a _ _) = λ head h. stmt.branch dispatch.introduced a head (ready a 6 (grind) h)
+complete (g.variables loop a _ _) = λ head h. bind.list loop a head (ready a 1 (grind) h)
+complete (g.initialize a _ _) = λ h. bind.initializer a (ready a 0 (grind) h)
+complete (g.property-name a _ _) = λ h. bind.key a (ready a 0 (grind) h)
+complete (g.field m k start opt a _ _) = λ h. member.data-field m k start opt a (ready a 0 (grind) h)
+complete (g.class-member a _ _) = λ h. member.member a (ready a 1 (grind) h)
+complete (g.method m k async gen obj exp a _ _) = λ h. member.routine m k async gen obj exp a (ready a 1 (grind) h)
+complete (g.function m exp async def exported a _ _) = λ h.
+    member.definition m exp async def exported a (ready a 1 (grind) h)
+complete (g.property a _ _) = λ h. bind.member a (ready a 6 (grind) h)
+complete (g.operand-in allow a _ _) = λ h. expr.assignment allow a (ready a 6 (grind) h)
+complete (g.expression a _ _) = λ h. stmt.branch dispatch.evaluated a tt (ready a 6 (grind) h)
+complete (g.condition a _ _) = λ h. expr.grouped a (ready a 6 (grind) h)
+complete (g.iteration m a _ _) = λ head h. rw head (stmt.branch dispatch.iteration a tt (ready a 6 (grind) h))
+complete (g.jump m a _ _) = λ head h. rw head (stmt.branch dispatch.jump a tt (ready a 6 (grind) h))
+complete (g.selection m a _ _) = λ head h. rw head (stmt.branch dispatch.selection a tt (ready a 6 (grind) h))
+complete (g.cases m a b) = λ d clear. stable d clear
+complete (g.clause m c k a b) = λ d clear. stable d clear
+complete (g.handler m a _ _) = λ head h. rw head (stmt.branch dispatch.handler a tt (ready a 6 (grind) h))
+complete (g.control m a _ _) = λ head h. rw head (stmt.branch dispatch.flow a tt (ready a 6 (grind) h))
+complete (g.required a _ _) = λ h. stmt.body a (ready a 7 (grind) h)
+complete (g.statement file a _ _) = λ h. stmt.item file a (ready a 7 (grind) h)
+complete (g.prefix a b) = λ d clear. stable d clear
+complete (g.block a _ _) = λ h. stmt.group a (ready a 0 (grind) h)

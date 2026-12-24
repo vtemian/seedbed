@@ -1,0 +1,95 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, eqb, inl, inr, refl,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use ◌-◌
+from native.List use set, length-set, get_or-set_same, get_or-set-ne
+mod TupleValueDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, last, close
+from Rattle.seedbed_typescript.specs.Roots use Builds
+from Rattle.seedbed_typescript.specs.TypeEntry cap use TupleItem, Syntax
+from Rattle.seedbed_typescript.specs.TupleRules cap use OptionalRoot, TupleValue, rest, element-error, element,
+    TupleLabel, TupleValueCalls
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+from Rattle.seedbed_typescript.specs.PredictionDriver use flag
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+pub label : (a : Parser) → (answer : Bool) × TupleLabel a answer
+label a =
+    let i = cond (eqb a.token.kind 26) 1 0 in
+    let k = nth a i in
+    let cases : (k.0 < 80) ⊎ (80 ≤ k.0) = grind in
+    elim cases [
+      | inl short ↦ (false, (k.0, k.1, λ _. refl, λ h. absurd (grind only (short, h))))
+      | inr name ↦
+          let n = nth a (i + 1) in
+          let optional : (n.0 ≡ 58) ⊎ ¬ (n.0 ≡ 58) = grind only (name) in
+          elim optional [
+            | inr plain ↦
+                let d = flag (n.0 ≡ 59) (grind only (plain)) in
+                (d.0, (k.0, k.1, λ h. absurd (grind only (name, h)), λ _.
+                    (n.0, n.1, λ _. d.1, λ bad. absurd (plain bad))))
+            | inl question ↦
+                let u = nth a (i + 2) in
+                let d = flag (u.0 ≡ 59) (grind only (question)) in
+                (d.0, (k.0, k.1, λ h. absurd (grind only (name, h)), λ _.
+                    (n.0, n.1, λ bad. absurd (bad question), λ _. (u.0, u.1, d.1))))
+          ]
+    ]
+
+abbrev pub Value : Parser → Parser → Step → Type 0
+Value a b r = (d : TupleValue a b r) × ((g : Goal) → Need (TupleValueCalls d) g → Run g) ×
+    (r ≡ Ok tt → Builds TupleItem a b)
+
+optional : (a x : Parser) → ¬ (a.token.kind ≡ 26) → Entry true a x (Ok tt) → Done cap a x (Ok tt) →
+    Answer cap Value a
+optional a x plain child d =
+    let shape : Builds Syntax a x = child.4 refl in
+    let cases : OptionalRoot a x ⊎ ¬ (OptionalRoot a x) = grind only (plain) in
+    elim cases [
+      | inr keep ↦ (x, Ok tt, (element plain child.1 (λ h. absurd (keep h), λ _. refl),
+          λ _ eq. rw eq child.0, λ _. (shape.0, shape.1, inl shape.2)), d)
+      | inl hit ↦
+          let j = length x.nodes - 1 in
+          let row = record (last x) { kind = 191 } in
+          let b = record x { nodes = set x.nodes j row } in
+          let size = length-set x.nodes j row in
+          let done : Done cap a b (Ok tt) =
+              ((d.0.0, d.0.1, grind only (shape.0, size), d.0.3,
+                  λ i n lt. grind only (get_or-set-ne x.nodes j i row n (grind only (shape.0, lt)), d.0.4 i n lt), d.0.5, d.0.6, d.0.7),
+               d.1, d.2, d.3) in
+          let changed : last b ≡ row = grind only (size,
+              get_or-set_same x.nodes j row record { kind = 0; start = 0; end = 0; first = 0 } (grind only (shape.0))) in
+          let built : Builds TupleItem a b =
+              (grind only (shape.0, size), grind only (shape.1, size, changed), inr (inl (grind only (changed)))) in
+          (b, Ok tt, (element plain child.1 (λ _. refl, λ bad. absurd (bad hit)), λ _ eq. rw eq child.0,
+              λ _. built), done)
+    ]
+
+pub total : (a : Parser) → Ready cap 3 a → Entries (cost cap 2 a) → Answer cap Value a
+total a cur evaluate =
+    let cases : (a.token.kind ≡ 26) ⊎ ¬ (a.token.kind ≡ 26) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          bind a (Entry true) (evaluate true a cur (grind only (plain)))
+              (λ b e bad tail. (b, Err e, (element-error plain bad.1, λ _ eq. rw eq bad.0,
+                  λ ok. absurd (grind only (ok))), tail))
+              (λ x child d. optional a x plain child d)
+      | inl spread ↦
+          let p = skip a in
+          let pre = frame.skip cap a p.0 cur.0 p.1 in
+          let ready : Ready cap 3 p.0 = frame.after a p.0 cur pre (grind only (spread)) in
+          bind p.0 (Entry true) (evaluate true p.0 ready (grind only ((pre.3 refl).0)))
+              (λ b e bad tail. (b, Err e, (rest spread p.1 bad.1 refl, λ _ eq. rw eq bad.0,
+                  λ ok. absurd (grind only (ok))), frame.compose a p.0 b pre tail))
+              (λ x child d.
+                  let full = frame.compose a p.0 x pre d in
+                  let row = frame.append cap (mark a) 192 x in
+                  (close (mark a) 192 x, Ok tt, (rest spread p.1 child.1 refl, λ _ eq. rw eq child.0,
+                      λ _. (grind only (full.0.2, row.2), row.1.0, inr (inr row.1.1))),
+                      frame.wrap cap 192 a x (mark a) full))
+    ]

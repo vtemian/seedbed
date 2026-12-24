@@ -1,0 +1,112 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, [], inl, inr, refl, ◌⊎◌, ◌≡◌
+mod SignatureFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Step
+from Rattle.seedbed_typescript.specs.Goals use annotation, type-parameters, parameters, arrow-signature
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.HeaderRules cap use local-params, local-result, scoped
+from Rattle.seedbed_typescript.specs.ArrowRules cap use returned
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, ordinary, predicate
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, enter
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, field, after, closed, join, merge
+from Rattle.seedbed_typescript.specs.SignatureLists cap use Series, empty, snoc, generics, params
+
+pub data ResultType : View → Type 0 where
+    absent : ResultType nil
+    typed : {k start stop : ℕ} {kids : View} → Syntax k → ResultType (add nil k start stop kids)
+
+abbrev pub Layout : View → View → View → View → Type 0
+Layout xs types args result =
+    Series 169 types × Series 170 args × ResultType result × xs ≡ join (join types args) result
+
+last-param : {t a pre kids : View} {k start stop : ℕ} →
+    Series 169 t → Series 170 a → join t a ≡ add pre k start stop kids → (k ≡ 169) ⊎ (k ≡ 170)
+unfolding join
+last-param empty empty eq = absurd (grind only (eq))
+last-param (snoc _) empty eq = inl (grind only (eq))
+last-param _ (snoc _) eq = inr (grind only (eq))
+
+split : {t a u b : View} → Series 169 t → Series 170 a → Series 169 u → Series 170 b →
+    join t a ≡ join u b → t ≡ u × a ≡ b
+unfolding join
+split _ empty _ empty eq = (eq, refl)
+split empty empty _ (snoc _) eq = absurd (grind only (eq))
+split (snoc _) empty _ (snoc _) eq = absurd (grind only (eq))
+split _ (snoc _) empty empty eq = absurd (grind only (eq))
+split _ (snoc _) (snoc _) empty eq = absurd (grind only (eq))
+split x (snoc xs) y (snoc ys) eq =
+    let same = split x xs y ys (grind only (eq)) in
+    (same.0, grind only (eq, same.1))
+
+unpack : {t a r u b s : View} →
+    Series 169 t → Series 170 a → ResultType r → Series 169 u → Series 170 b → ResultType s →
+    join (join t a) r ≡ join (join u b) s → t ≡ u × a ≡ b × r ≡ s
+unfolding join
+unpack x xs absent y ys absent eq =
+    let same = split x xs y ys eq in
+    (same.0, same.1, refl)
+unpack x xs absent _ _ (typed kind) eq = absurd (grind only (kind, last-param x xs eq))
+unpack {t} {a} {u = u} {b} _ _ (typed {k} {start} {stop} {kids} kind) y ys absent eq =
+    let reverse : join u b ≡ add (join t a) k start stop kids = grind only (eq) in
+    absurd (grind only (kind, last-param y ys reverse))
+unpack x xs (typed _) y ys (typed _) eq =
+    let same = split x xs y ys (grind only (eq)) in
+    (same.0, same.1, grind only (eq))
+
+pub unique : {xs t a r u b s : View} → Layout xs t a r → Layout xs u b s → t ≡ u × a ≡ b × r ≡ s
+unique x y = unpack x.0 x.1 x.2 y.0 y.1 y.2 (grind only (x.3, y.3))
+
+abbrev pub Shape : View → Type 0
+Shape xs = (types args result : View) × Layout xs types args result ×
+    ((t a r : View) → Layout xs t a r → types ≡ t × args ≡ a × result ≡ r)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Grows [] a.nodes → (xs : View) × Shape xs × Output a b xs
+
+pub root : {q b : Parser} → Return q b (Ok tt) → Span (mark q) b × Syntax (last b).kind
+root (ordinary _ (enter d end)) = rw end ((d.2 refl).0.3, (d.2 refl).0.4)
+root {q} {b} (predicate {y = y} _ _ _ _ end) =
+    let hit = closed q y b 183 end in
+    (hit.0, grind only (hit.1))
+
+pub result-type : (a b : Parser) → Run (annotation true true a b (Ok tt)) →
+    Grows [] a.nodes → (v : View) × ResultType v × Output a b v
+result-type a b (node d next) rows =
+    let cases : (a.token.kind ≡ 59) ⊎ ¬ (a.token.kind ≡ 59) = grind in
+    elim cases [
+      | inr h ↦ (nil, absent, grind only ((d.0 h).0, vacant a.nodes))
+      | inl h ↦
+          let entry = d.1 h in
+          let q = entry.0 in
+          let info = root (entry.2 refl) in
+          let moved = run {g = annotation true true a b (Ok tt)} (node d next) in
+          let same : q.nodes ≡ a.nodes = grind only (entry.1.1) in
+          let t = field Syntax q b (rw same rows) (rw same moved.0) info.0 info.1 in
+          (t.0, rw t.1.3 (typed t.1.2), after a q b entry.1 t.2)
+    ]
+
+pub header : (async gen awaited yielded before after-mode : Bool) (a t p b : Parser) →
+    Run (type-parameters true a t (Ok tt)) →
+    Run (parameters false true (scoped async gen before t) p (Ok tt)) →
+    Run (annotation true true (scoped awaited yielded after-mode p) b (Ok tt)) → Meaning a b
+header async gen awaited yielded before after-mode a t p b type-list args ret rows =
+    let left = generics type-list rows in
+    let middle = params args left.3 in
+    let right = result-type (scoped awaited yielded after-mode p) b ret middle.3 in
+    let xs = join (join left.0 middle.0) right.0 in
+    let shape : Layout xs left.0 middle.0 right.0 = (left.1, middle.1, right.1, refl) in
+    (xs, (left.0, middle.0, right.0, shape, λ _ _ _ d. unique shape d),
+        merge a p b (merge a t p left.2 middle.2) right.2)
+
+pub arrow : {async : Bool} {a b : Parser} {r : Step} →
+    Run (arrow-signature async a b r) → r ≡ Ok tt → Meaning a b
+arrow {r = Err _} _ ok = absurd (grind only (ok))
+arrow {async} {a} {b} {r = Ok _} (node (returned {p} {q} _ _ _) next) _ =
+    header async false a.in_async a.generator a.in_async a.decorator_await a p q b
+        (next (type-parameters true a p (Ok tt)) (inl refl))
+        (next (parameters false true (local-params async a p) q (Ok tt)) (inr (inl refl)))
+        (next (annotation true true (local-result a q) b (Ok tt)) (inr (inr refl)))

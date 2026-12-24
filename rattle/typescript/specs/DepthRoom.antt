@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, Option, Some, None, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use ◌*◌, ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Moves
+from Rattle.seedbed_typescript.specs.Grammar use enter, advance, issue, Following, scanned, octal, Skip, Emit
+use Rattle.seedbed_typescript.specs.Cursor as cursor
+use Rattle.seedbed_typescript.specs.DocScan as doc
+
+abbrev pub budget : List ℕ → ℕ
+budget s = 7 + 8 * length s
+
+abbrev pub Room : ℕ → ℕ → Parser → Type 0
+Room cap phase p = p.depth + phase + 8 * length p.source.now ≤ cap + 8 * p.end
+
+abbrev pub Pending : Option Diagnostic → Type 0
+Pending error = (e : Diagnostic) → error ≡ Some e → ¬ (e.code ≡ 2321)
+
+abbrev pub Fresh : Parser → Type 0
+Fresh p = ¬ (p.token.code ≡ 2321) × Pending p.error
+
+abbrev pub State : Parser → Type 0
+State p = Valid (point p) × Fresh p
+
+abbrev pub Ready : ℕ → ℕ → Parser → Type 0
+Ready cap phase p = State p × Room cap phase p
+
+abbrev pub cost : ℕ → ℕ → Parser → ℕ
+cost cap rank p = (cap - p.depth) * 14 + rank
+
+pub start : (p : Parser) → p.depth ≡ 0 → State p → Ready (budget p.source.now) 7 p
+start p depth cur = (cur, grind only (depth))
+
+pub inside : {cap phase : ℕ} {p : Parser} → Ready cap phase p → p.depth + phase ≤ cap
+inside r = grind only (r.0.0.0, r.0.0.1, r.0.0.2, r.1)
+
+pub descend : {cap phase : ℕ} {p : Parser} → Ready cap phase p → 0 < phase → p.depth < cap
+descend {p = p} r pos = grind only (inside {p = p} r, pos)
+
+pub nested : {cap phase : ℕ} (p : Parser) → Ready cap (phase + 1) p → Ready cap phase (enter p)
+nested p r = (r.0, grind only (r.1))
+
+pub later : {cap x y : ℕ} (p q : Parser) → Ready cap x p → Moves (point p) (point q) →
+    q.depth ≡ p.depth → Fresh q → y ≤ x → Ready cap y q
+later p q r step depth safe lower =
+    let after = step r.0.0 in
+    ((after.0, safe), grind only (after.1, after.2, r.1, lower, depth))
+
+pub progressed : {cap x y : ℕ} (p q : Parser) → Ready cap x p → Moves (point p) (point q) →
+    p.end < q.end → q.depth ≤ p.depth + 1 → Fresh q → y ≤ 7 → Ready cap y q
+progressed p q r step strict depth safe phase =
+    let after = step r.0.0 in
+    ((after.0, safe), grind only (after.1, strict, r.1, phase, depth))
+
+pub smaller : {cap parent child : ℕ} (p q : Parser) →
+    q.depth ≤ cap → p.depth ≤ q.depth → child < 14 → (p.depth ≡ q.depth → child < parent) →
+    cost cap child q < cost cap parent p
+smaller p q le inc bound equal = grind only (le, inc, bound, equal)
+
+pub diagnostic : {p : Parser} {n : ℕ} → Fresh p → ¬ (n ≡ 2321) → ¬ ((issue p.token n).code ≡ 2321)
+diagnostic h safe = grind only (h.0, safe)
+
+pub following : {s : List ℕ} {p t : Token} {mode line : Bool} → Following s p mode t line → ¬ (t.code ≡ 2321)
+following (scanned d _) = (doc.bounds d.1).4
+following (octal _ _ code _ eq) = grind only (code, eq)
+
+pub pending : (p : Parser) (t : Token) (line : Bool) → Fresh p → Pending (advance p t line).error
+pending p t line h =
+    let cases : (p.error ≡ None) ⊎ ((e : Diagnostic) × p.error ≡ Some e) =
+        elim p.error as (λ x. (x ≡ None) ⊎ ((e : Diagnostic) × x ≡ Some e)) [
+          | None ↦ inl refl
+          | Some e ↦ inr (e, refl)
+        ] in
+    elim cases [
+      | inl empty ↦ λ _ eq. grind only (h.0, empty, eq)
+      | inr old ↦ λ _ eq. grind only (old.1, h.1 old.0 old.1, eq)
+    ]
+
+pub skip : (p q : Parser) → State p → Skip p q → State q
+skip p q cur d =
+    ((cursor.skip p q d cur.0).0, (following d.0.1, rw d.1 (pending p q.token q.line cur.1)))
+
+pub emitted : {k : ℕ} (p q : Parser) → Fresh p → Emit k p q → Fresh q
+emitted p q cur d =
+    let old = pending p q.token q.line cur in
+    (following d.0.1, λ e eq. grind only (d.1, eq, old e, cur.1 e))
+
+pub emit : {k : ℕ} (p q : Parser) → State p → Emit k p q → State q
+emit p q cur d = ((cursor.emit {a = p} {b = q} d cur.0).0, emitted p q cur.1 d)

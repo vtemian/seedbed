@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, List, false, [], length, refl, ◌∷◌, ◌≤◌, ◌<◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.BlockGrammar use completed, node as row, finish
+from Rattle.seedbed_typescript.specs.ForestGrowth use identity, wrap, compose, Grows
+from Rattle.seedbed_typescript.specs.Tree use File, Binary
+from Rattle.seedbed_typescript.specs.SingleExample use Case
+from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf
+from Rattle.seedbed_typescript.specs.VariableExample use Term, clean, kind
+from Rattle.seedbed_typescript.specs.LiteralRun use emit, Operator, two, rank
+from Rattle.seedbed_typescript.specs.LiteralExample use rows, complete
+from Rattle.seedbed_typescript.specs.LookProof use significant
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+abbrev pub body : Token → Token → Token → List Node
+body t op v =
+    let l = row t.kind 0 t.end [] in
+    let m = row op.kind op.start op.end [ l ] in
+    [ l, m, row v.kind v.start v.end [ l, m ], row 227 0 v.end [] ]
+
+forest : (s : List ℕ) (t op v : Token) → Grows [] (rows s (body t op v))
+forest s t op v =
+    let l = row t.kind 0 t.end [] in
+    let m = row op.kind op.start op.end [ l ] in
+    let r = row v.kind v.start v.end [ l, m ] in
+    let x = row 227 0 v.end [] in
+    let first = wrap {xs = []} {ys = []} {n = l} identity refl in
+    let next = wrap {xs = [ l ]} {ys = [ l ]} {n = m} identity refl in
+    let end = wrap {xs = [ l, m ]} {ys = [ l, m ]} {n = r} identity refl in
+    let left = compose {xs = []} {ys = [ l ]} {zs = [ l, m ]} first next in
+    let all = compose {xs = []} {ys = [ l, m ]} {zs = [ l, m, r ]} left end in
+    let tree = wrap {xs = []} {ys = [ l, m, r ]} {n = x} all refl in
+    wrap {xs = []} {ys = body t op v} {n = row 245 0 (length s) []} tree refl
+
+valid : (s : List ℕ) (t op v : Token) → Leaf t.kind → Operator op.kind → Leaf v.kind →
+    t.end ≤ op.start → op.start < op.end → op.end ≤ v.start → v.start < v.end → v.end ≤ length s →
+    File (finish (length s) (rows s (body t op v))) (length s)
+valid s t op v k sign leaf l m h r size =
+    let layout = completed 0 (length s) (forest s t op v) in
+    let check : Binary (finish (length s) (rows s (body t op v))) 3 (row 227 0 v.end []) =
+        grind only (l, h, sign, rank sign, with_elements) in
+    (grind with_elements, λ i n lt found.
+        (grind only (lt, found, m, h, r, size, l, with_elements), λ binary.
+            let place : i ≡ 3 × n ≡ row 227 0 v.end [] =
+                grind only (lt, found, k, sign, leaf, binary, with_elements) in
+            rw (place.0, place.1) check, (layout i n lt found).1),
+        grind with_elements)
+
+pub binary : {s : List ℕ} {t u op v : Token} →
+    At s 0 t → Leaf t.kind → t.start ≡ 0 → At s t.end op → Operator op.kind →
+    At s op.end v → Leaf v.kind → Term s v.end u → Case s t (rows s (body t op v))
+binary {s} {t} {u} {op} {v} d k zero left sign right leaf tail =
+    let m = bounds left (grind only (sign)) in
+    let h = bounds right (grind only (leaf)) in
+    let tree = valid s t op v k sign leaf m.0 m.1 h.0 h.1 h.2 in
+    (d, grind only (k), zero, tree, λ a b r cur run.
+        let p = record (enter a) { no_in = false } in
+        let first : At p.source.now p.token.end op = rw (cur.0, cur.1) left in
+        let mid : At p.source.now op.end v = rw cur.0 right in
+        let last : At p.source.now v.end u = rw cur.0 tail.0 in
+        let q = emit p op first.0 in
+        let x = emit q v mid.0 in
+        let steps = two p op v u first mid last (grind only (cur.1, k)) sign leaf (kind tail) cur.6
+            (grind only (m, h, (significant tail.0.1).0)) (grind only (cur.2)) in
+        let before = clean {a = a} d cur.0 cur.1 cur.4 in
+        let after = clean {a = q} left cur.0 refl before in
+        complete {xs = body t op v} d k zero cur run steps tail cur.0 refl refl
+            (clean {a = x} right cur.0 refl after)
+            (grind only (cur.1, cur.5, zero)) (grind only (cur.5, with_elements)))

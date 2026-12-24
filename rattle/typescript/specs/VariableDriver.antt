@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod VariableDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.Goals use target
+from Rattle.seedbed_typescript.specs.VariableRules cap use
+    Definite, Name, private-name, name-error, annotation-error, initializer-error, declared
+from Rattle.seedbed_typescript.specs.BindingElementDriver cap use Target
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, binding-variable, destructure, annotation
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated, Entries, annotate
+from Rattle.seedbed_typescript.specs.HandlerDriver cap use Variables
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.TerminalDriver as token
+use Rattle.seedbed_typescript.specs.BindingDriver cap as bindings
+use Rattle.seedbed_typescript.specs.PropertyDriver cap as property
+
+abbrev pub Answer : Bool → Parser → Type 0
+Answer allow a = (b : Parser) × (r : Step) × Run (binding-variable allow a b r) × Done cap a b r ×
+    (r ≡ Ok tt → Root (mark a) 261 b)
+
+definite : (allow : Bool) (a p : Parser) → State p →
+    (q : Parser) × Definite allow a p q × Done cap p q (Ok tt)
+definite allow a p cur =
+    let allowed = allow ≡ true × ¬ (Pattern a) × p.line ≡ false in
+    let cases : allowed ⊎ ¬ allowed = grind only (cur.1.0) in
+    elim cases [
+      | inl yes-bang ↦
+          let d = token.take cap 54 p cur in
+          (d.0, (λ _. d.1, λ bad. absurd (bad yes-bang)), d.2)
+      | inr absent ↦ (p, (λ bad. absurd (absent bad), λ _. refl), frame.unchanged cap p cur)
+    ]
+
+finish : (allow : Bool) (a q x : Parser) → (name : Name allow a q) →
+    Run (destructure target a name.0 (Ok tt)) → Run (annotation true false q x (Ok tt)) →
+    Ready cap 1 a → Done cap a x (Ok tt) → Below (cost cap 3 a) → Answer allow a
+finish allow a q x name child ann cur pre evaluate =
+    let ready : Ready cap 0 x = frame.after a x cur pre (grind only (cur.1)) in
+    let below : Below (cost cap 1 x) = λ p ok lt. evaluate p ok (grind only (lt, (pre.3 refl).0)) in
+    bind x property.Initial (property.initializer x ready below)
+        (λ b e bad done.
+            let run : Run (binding-variable allow a b (Err e)) =
+                node (initializer-error name (project ann) (project bad)) (λ _ h. elim h [
+                  | inl eq ↦ rw eq child
+                  | inr (inl eq) ↦ rw eq ann
+                  | inr (inr eq) ↦ rw eq bad
+                ]) in
+            (b, Err e, run, frame.compose a x b pre done, λ ok. absurd (grind only (ok))))
+        (λ y d done.
+            let b = close (mark a) 261 y in
+            let run : Run (binding-variable allow a b (Ok tt)) =
+                node (declared name (project ann) (project d) refl) (λ _ h. elim h [
+                  | inl eq ↦ rw eq child
+                  | inr (inl eq) ↦ rw eq ann
+                  | inr (inr eq) ↦ rw eq d
+                ]) in
+            (b, Ok tt, run, frame.wrap cap 261 a y (mark a) (frame.compose a x y pre done),
+                λ _. (frame.append cap (mark a) 261 y).1))
+
+typed : (allow : Bool) (a p : Parser) → ¬ (a.token.kind ≡ 81) → Run (destructure target a p (Ok tt)) →
+    Ready cap 1 a → Done cap a p (Ok tt) → Below (cost cap 3 a) → Entries (cost cap 3 a) → Answer allow a
+typed allow a p public-name child cur pre evaluate types =
+    let q = definite allow a p (frame.state a p cur.0 pre) in
+    let name : Name allow a q.0 = (p, public-name, project child, q.1) in
+    let left = frame.compose a p q.0 pre q.2 in
+    let ready : Ready cap 0 q.0 = frame.after a q.0 cur left (grind only (cur.1)) in
+    let below : Entries (cost cap 2 q.0) = λ mode b ok lt. types mode b ok (grind only (lt, (left.3 refl).0)) in
+    bind q.0 (Annotated true false) (annotate true q.0 ready below)
+        (λ b e bad done.
+            (b, Err e, node (annotation-error name (project bad.0))
+                (λ _ h. elim h [ | inl eq ↦ rw eq child | inr eq ↦ rw eq bad.0 ]),
+                frame.compose a q.0 b left done, λ ok. absurd (grind only (ok))))
+        (λ x d done. finish allow a q.0 x name child d.0 cur (frame.compose a q.0 x left done) evaluate)
+
+pub total : (allow : Bool) (a : Parser) → Ready cap 1 a → Below (cost cap 3 a) →
+    Entries (cost cap 3 a) → Answer allow a
+total allow a cur evaluate types =
+    let cases : (a.token.kind ≡ 81) ⊎ ¬ (a.token.kind ≡ 81) = grind only (cur.1) in
+    elim cases [
+      | inl priv ↦
+          (a, Err (issue a.token 18029), node (private-name priv (refl, refl)) (λ _ h. absurd h),
+              token.fail cap 18029 a cur.0 (grind only (priv)), λ ok. absurd (grind only (ok)))
+      | inr other ↦
+          let below : Below (cost cap 0 a) = λ p ok lt. evaluate p ok (grind only (lt)) in
+          bind a Target (bindings.total a cur below)
+              (λ b e bad done. (b, Err e, node (name-error other (project bad.0)) (λ _ eq. rw eq bad.0),
+                  done, λ ok. absurd (grind only (ok))))
+              (λ p d done. typed allow a p other d.0 cur done evaluate types)
+    ]
+
+pub variables : (n : ℕ) → Below n → Entries n → Variables n
+variables n evaluate types allow a cur lt =
+    let d = total allow a cur
+        (λ p ready lower. evaluate p ready (grind only (lt, lower)))
+        (λ mode p ready lower. types mode p ready (grind only (lt, lower))) in
+    (d.0, d.1, d.2, d.3)

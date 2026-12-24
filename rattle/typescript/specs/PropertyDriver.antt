@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod PropertyDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, mark, close
+from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer, literal, computed-error, computed
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Assignment
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, initialize, property-name
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.Cursor use consumes
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, property
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.GroupDriver cap as groups
+
+pub advance : (a : Parser) → Ready cap 0 a → 1 < a.token.kind →
+    (p : Parser) × Skip a p × Done cap a p (Ok tt) × Ready cap 6 p
+advance a cur k =
+    let p = skip a in
+    let done = frame.skip cap a p.0 cur.0 p.1 in
+    let strict = consumes a p.0 p.1 cur.0.0 k in
+    (p.0, p.1, done, progressed a p.0 cur (done.3 refl).1 strict
+        (grind only ((done.3 refl).0)) done.1 (grind only (k)))
+
+abbrev pub Initial : Parser → Parser → Step → Type 0
+Initial a b r = Run (initialize a b r)
+
+pub initializer : (a : Parser) → Ready cap 0 a → Below (cost cap 1 a) → Answer cap Initial a
+initializer a cur evaluate =
+    let cases : (a.token.kind ≡ 64) ⊎ ¬ (a.token.kind ≡ 64) = grind only (cur.1) in
+    elim cases [
+      | inr absent ↦
+          (a, Ok tt, node (λ _. (refl, refl), λ h. absurd (absent h)) (λ _ h. absurd (absent h.0)),
+              frame.unchanged cap a cur.0)
+      | inl hit ↦
+          let p = advance a cur (grind only (hit)) in
+          let d = evaluate p.0 p.3 (grind only ((p.2.3 refl).0)) in
+          let expr : Assignment p.0 d.0 d.1 = (d.3.0, λ ok. (d.4 ok, (d.3.3 ok).0)) in
+          let rule : Initializer a d.0 d.1 = (λ bad. absurd (bad hit), λ _. (p.0, p.1, expr)) in
+          (d.0, d.1, node rule (λ _ h. rw h.1 d.2), frame.compose a p.0 d.0 p.2 d.3)
+    ]
+
+abbrev pub Name : Parser → Parser → Step → Type 0
+Name a b r = Run (property-name a b r)
+
+bracket : (a p : Parser) → Expect 23 a p (Ok tt) → Done cap a p (Ok tt) →
+    groups.Result 24 p → Answer cap Name a
+bracket a p start pre (b, Err e, bad, calls, done, _) =
+    (b, Err e, node (computed-error start bad) calls, frame.compose a p b pre done)
+bracket a p start pre (x, Ok _, d, calls, done, _) =
+    (close (mark a) 168 x, Ok tt, node (computed start d refl) calls,
+        frame.wrap cap 168 a x (mark a) (frame.compose a p x pre done))
+
+pub name : (a : Parser) → Ready cap 0 a → Below (cost cap 3 a) → Answer cap Name a
+name a cur evaluate =
+    let cases : (a.token.kind ≡ 23) ⊎ ¬ (a.token.kind ≡ 23) = grind only (cur.1) in
+    elim cases [
+      | inr plain ↦
+          let d = property cap a cur.0 in
+          (d.0, d.1, node (literal plain d.2) (λ _ h. absurd h), d.3)
+      | inl hit ↦
+          let p = advance a cur (grind only (hit)) in
+          bracket a p.0 (hit, p.1) p.2 (groups.group 24 p.0 p.3
+              (λ b ready lt. evaluate b ready (grind only (lt, (p.2.3 refl).0))))
+    ]

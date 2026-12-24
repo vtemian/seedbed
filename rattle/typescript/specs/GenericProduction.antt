@@ -1,0 +1,146 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod GenericProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Reject, issue
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, type-parameters, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericListPrefix, GenericPrefixCalls, TypeParameter
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use GenericTailCalls
+from Rattle.seedbed_typescript.specs.GenericParameter cap use Item, Execution, item, execution, built, started
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeParameters
+from Rattle.seedbed_typescript.specs.ListDecision cap use Parameter, generic-bound
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.GenericHead cap as head
+use Rattle.seedbed_typescript.specs.GenericParameter cap as param
+use Rattle.seedbed_typescript.specs.GenericRules cap as impl
+
+abbrev pub Stop : Parser → Type 0
+Stop p = StopTypeParameters p.token.kind
+
+abbrev pub End : Parser → Parser → Step → Type 0
+End x b r =
+    (Stop x → Expected ts.genericClose x b r) × (¬ (Stop x) → Expected ts.genericComma x b r)
+
+pub finish : {x b : Parser} {r : Step} → ¬ (x.token.kind ≡ ts.genericComma) → (Expect 32 x b r ↔ End x b r)
+finish {x} {b} {r} n =
+    let close = expect {k = 32} {a = x} {b = b} {r = r} in
+    let comma = expect {k = 28} {a = x} {b = b} {r = r} in
+    let same : ¬ (Stop x) → (Expect 32 x b r ↔ Expect 28 x b r) =
+        λ bad. elim r [ | Ok _ ↦ grind only (bad, n) | Err _ ↦ grind only (bad, n) ] in
+    let cases : Stop x ⊎ ¬ (Stop x) = grind in
+    (λ d. (λ _. close.0 d, λ bad. comma.0 ((same bad).0 d)), λ d. elim cases [
+      | inl end ↦ close.1 (d.0 end)
+      | inr bad ↦ (same bad).1 (comma.1 (d.1 bad))
+    ])
+
+pub data Walk (mode : Bool) (a : Parser) : Parser → Type 0 where
+    begin : {p : Parser} → Expected ts.genericOpen a p (Ok tt) → Walk mode a p
+    more : {p x q : Parser} → Walk mode a p → Item mode p x (Ok tt) →
+        Expected ts.genericComma x q (Ok tt) → p.token.start < q.token.start → Walk mode a q
+
+abbrev Prefix : Bool → Parser → Parser → Type 0
+Prefix mode a p = (d : GenericListPrefix mode a p) × Children (GenericPrefixCalls d)
+
+success : {mode : Bool} {a p x : Parser} → GenericListPrefix mode a p →
+    (d : TypeParameter mode p x) → Children (GenericTailCalls d.4) → Item mode p x (Ok tt)
+success pre d sub = item (generic-bound pre, d.2) (built d sub)
+
+recover : {mode : Bool} {a p x : Parser} → GenericListPrefix mode a p → Item mode p x (Ok tt) →
+    (d : TypeParameter mode p x) × Children (GenericTailCalls d.4)
+recover pre d =
+    elim (execution (generic-bound pre, grind only (started d)) d) [
+      | built v sub ↦ (v, sub)
+    ]
+
+walk : {mode : Bool} {a p : Parser} → Prefix mode a p → Walk mode a p
+walk {a = a} {p} (impl.open-list token, _) = begin ((expect {k = 30} {a = a} {b = p} {r = Ok tt}).0 token)
+walk {p = q} (impl.next-parameter {x = x} pre d sep lt, sub) =
+    more (walk (pre, λ g h. sub g (inl h))) (success pre d (λ g h. sub g (inr h)))
+        ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt
+
+prefix : {mode : Bool} {a p : Parser} → Walk mode a p → Prefix mode a p
+prefix {a = a} {p} (begin d) = (impl.open-list ((expect {k = 30} {a = a} {b = p} {r = Ok tt}).1 d), λ _ h. absurd h)
+prefix {p = q} (more {x = x} w d sep lt) =
+    let pre = prefix w in
+    let v = recover pre.0 d in
+    (impl.next-parameter pre.0 v.0 ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt,
+        λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ v.1 g r ])
+
+pub data Meaning (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} → ¬ (a.token.kind ≡ ts.genericOpen) → b ≡ a → Meaning mode a b (Ok tt)
+    stop : {p b : Parser} {r : Step} → Walk mode a p → ¬ (Parameter p) → Stop p →
+        Expected ts.genericClose p b r → Meaning mode a b r
+    invalid : {p b : Parser} {e : Diagnostic} → Walk mode a p → ¬ (Parameter p) → ¬ (Stop p) →
+        Reject ts.typeParameterError p b e → Meaning mode a b (Err e)
+    failed : {p b : Parser} {e : Diagnostic} → Walk mode a p → Parameter p → Item mode p b (Err e) →
+        Meaning mode a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Walk mode a p → Item mode p x (Ok tt) →
+        Expected ts.genericComma x b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Meaning mode a b (Err e)
+    final : {p x b : Parser} {r : Step} → Walk mode a p → Item mode p x (Ok tt) →
+        ¬ (x.token.kind ≡ ts.genericComma) → End x b r → Meaning mode a b r
+
+failure : {mode : Bool} {a p b : Parser} {e : Diagnostic} → Prefix mode a p → ¬ (p.token.kind ≡ 32) →
+    Execution mode p b (Err e) → Meaning mode a b (Err e)
+failure {p = p} {b} {e} pre n d =
+    let w = walk pre in
+    elim (param.failure (item (generic-bound pre.0, n) d)) [
+      | param.missing bad end error ↦ stop w bad end ((expect {k = 32} {a = p} {b = b} {r = Err e}).0 (n, error))
+      | param.unexpected bad other error ↦ invalid w bad other error
+      | param.rejected h child ↦ failed w h child
+    ]
+
+pub forward : {mode : Bool} {a b : Parser} {r : Step} → Run (type-parameters mode a b r) → Meaning mode a b r
+forward (node (impl.no-angles n eq) _) = absent n eq
+forward (node (impl.head-error pre n d) sub) = failure (pre, sub) n (param.bad-head d)
+forward (node (impl.tail-error pre n d t) sub) =
+    failure (pre, λ g h. sub g (inl h)) n (param.bad-tail d (t, λ g h. sub g (inr h)))
+forward {b = b} (node (impl.stalled-list {x = x} pre d sep le eq) sub) =
+    stalled (walk (pre, λ g h. sub g (inl h))) (success pre d (λ g h. sub g (inr h)))
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le eq
+forward {b = b} {r} (node (impl.closed-list {p} pre k token) sub) =
+    stop (walk (pre, sub)) (grind only (k)) (grind only (k)) ((expect {k = 32} {a = p} {b = b} {r = r}).0 token)
+forward {b = b} {r} (node (impl.last-parameter {x = x} pre d n token) sub) =
+    final (walk (pre, λ g h. sub g (inl h))) (success pre d (λ g h. sub g (inr h))) n
+        ((finish {x = x} {b = b} {r = r} n).0 token)
+
+pub reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Run (type-parameters mode a b r)
+reverse (absent n eq) = node (impl.no-angles n eq) (λ _ h. absurd h)
+reverse {b = b} {r = Ok _} (stop {p} w _ _ expected) =
+    let pre = prefix w in
+    let close = (expect {k = 32} {a = p} {b = b} {r = Ok tt}).1 expected in
+    node (impl.closed-list pre.0 close.0 close) pre.1
+reverse {b = b} {r = Err e} (stop {p} w n end expected) =
+    let pre = prefix w in
+    let miss = (expect {k = 32} {a = p} {b = b} {r = Err e}).1 expected in
+    let d = head.reverse (generic-bound pre.0, miss.0) (head.terminated n end miss.1) in
+    node (impl.head-error pre.0 miss.0 d) pre.1
+reverse (invalid {p} w n other reject) =
+    let pre = prefix w in
+    let missing : ¬ (p.token.kind ≡ 32) = grind only (other) in
+    let d = head.reverse (generic-bound pre.0, missing) (head.invalid n other reject) in
+    node (impl.head-error pre.0 missing d) pre.1
+reverse (failed {p} w h d) =
+    let pre = prefix w in
+    let missing : ¬ (p.token.kind ≡ 32) = grind only (h) in
+    elim (execution (generic-bound pre.0, missing) d) [
+      | param.bad-head failed-head ↦ node (impl.head-error pre.0 missing failed-head) pre.1
+      | param.bad-tail name t ↦ node (impl.tail-error pre.0 missing name t.0)
+          (λ g n. elim n [ | inl l ↦ pre.1 g l | inr r ↦ t.1 g r ])
+    ]
+reverse {b = b} (stalled {x = x} w d sep le eq) =
+    let pre = prefix w in
+    let v = recover pre.0 d in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep in
+    node (impl.stalled-list pre.0 v.0 comma le eq)
+        (λ g n. elim n [ | inl l ↦ pre.1 g l | inr r ↦ v.1 g r ])
+reverse {b = b} {r} (final {x = x} w d n end) =
+    let pre = prefix w in
+    let v = recover pre.0 d in
+    node (impl.last-parameter pre.0 v.0 n ((finish {x = x} {b = b} {r = r} n).1 end))
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr child ↦ v.1 g child ])
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} →
+    (Run (type-parameters mode a b r) ↔ Meaning mode a b r)
+agreement = (forward, reverse)

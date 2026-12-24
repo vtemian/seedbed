@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod OperandDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark, close
+from Rattle.seedbed_typescript.specs.OperandRules cap use Operator, OrdinaryType, operator-error, operator-type
+from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
+from Rattle.seedbed_typescript.specs.TypeDriver cap use Expressions, entries
+from Rattle.seedbed_typescript.specs.UnionDriver cap use Rule, Operands
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, smaller
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+use Rattle.seedbed_typescript.specs.InferDriver cap as infer
+use Rattle.seedbed_typescript.specs.PostfixDriver cap as postfix
+
+abbrev pub Bases : ℕ → Type 0
+Bases n = (a : Parser) → Ready cap 2 a → cost cap 9 a < n → Answer cap (Basic false) a
+
+prefix : (mode : Bool) (a : Parser) → Ready cap 0 a → Operator a.token.kind →
+    Operands (cost cap 10 a) → Answer cap (Rule mode) a
+prefix mode a cur op evaluate =
+    let p = advance a cur (grind only (op)) in
+    let room = descend {p = p.0} p.3 (grind only (op)) in
+    let lower : cost cap 10 (enter p.0) < cost cap 10 a =
+        smaller {cap = cap} {parent = 10} {child = 10} a (enter p.0)
+            (grind only (room)) (grind only ((p.2.3 refl).0)) (grind) (grind only ((p.2.3 refl).0)) in
+    bind (enter p.0) (Rule mode) (evaluate mode (enter p.0) (p.3.0, grind only (p.3.1)) lower)
+        (λ b e bad tail.
+            let failed = (frame.nested cap p.0 b (Err e) room tail).0 in
+            (b, Err e, (operator-error op p.1 room bad.0, bad.1, λ ok. absurd (grind only (ok))),
+                frame.compose a p.0 b p.2 failed))
+        (λ x d step.
+            let y = frame.leave p.0 x (Ok tt) in
+            let full = frame.compose a p.0 y p.2 (frame.nested cap p.0 x (Ok tt) room step).0 in
+            let row = frame.append cap (mark a) 199 y in
+            (close (mark a) 199 y, Ok tt, (operator-type op p.1 room d.0 (step.3 refl).0 refl, d.1,
+                λ _. (grind only (full.0.2, row.2), row.1.0, rw row.1.1 (grind))),
+                frame.wrap cap 199 a y (mark a) full))
+
+pub operands : (n : ℕ) → Bases n → Expressions n → Operands n
+operands zero _ _ = λ _ _ _ lt. absurd (grind only (lt))
+operands (suc n) bases evaluate =
+    let t : Expressions n = λ mode p r lt. evaluate mode p r (grind only (lt)) in
+    let sub = operands n (λ p r lt. bases p r (grind only (lt))) t in
+    let typed = entries n t in
+    λ mode a cur lt.
+        let ready : Ready cap 0 a = (cur.0, grind only (cur.1)) in
+        let cases : Operator a.token.kind ⊎ (a.token.kind ≡ 140) ⊎ OrdinaryType a = grind only (lt) in
+        elim cases [
+          | inl op ↦ prefix mode a ready op (λ flag p r lower. sub flag p r (grind only (lt, lower)))
+          | inr (inl hit) ↦ infer.total mode a hit ready
+              (λ flag p r lower. t flag p r (grind only (lt, lower)))
+          | inr (inr other) ↦ postfix.total mode a ready other (bases a cur (grind only (lt)))
+              (λ flag p r lower. typed flag p r (grind only (lt, lower)))
+        ]

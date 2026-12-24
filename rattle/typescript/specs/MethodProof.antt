@@ -1,0 +1,133 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌||◌, ◌≡◌, ◌⊎◌
+mod MethodProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, close
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, local-params, local-result, method-params, method-result
+from Rattle.seedbed_typescript.specs.MethodRules cap use Method, End, Missing, FunctionStart, FunctionName
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, Needs, node, type-parameters, parameters, annotation, block, MethodCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ArrowRules cap as arrows
+use Rattle.seedbed_typescript.specs.MethodRules cap as methods
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+abbrev Scope : Type 0
+Scope = Parser → Parser
+
+abbrev Params : Scope → Clause
+Params f mode p = Call (parameters false true) mode (f p)
+
+abbrev Return : Scope → Clause
+Return g mode p = Call (annotation true true) mode (g p)
+
+abbrev Signature : Scope → Scope → Clause
+Signature f g = Then (Call (type-parameters true)) (Then (Params f) (Return g))
+
+signature : (f g : Scope) → Agrees (Signature f g)
+signature f g = bind {f = Call (type-parameters true)} {g = Then (Params f) (Return g)}
+    (λ _ _ j _ z h d. h j z d) (bind {f = Params f} {g = Return g}
+        (λ _ _ j _ z h d. h j z d) (λ _ _ j _ z h d. h j z d))
+
+arrow : (mode async : Bool) {a b : Parser} {r : Step} → (d : arrows.Signature async a b r) →
+    ((g : Goal) → Needs (links.arrow-signature async a b r) d g → Evidence mode g) → Signature (local-params async a) (local-result a) mode a b r
+arrow _ _ (arrows.generic-error _) child = stop (child _ refl)
+arrow _ _ (arrows.parameter-error _ _) child = next (child _ (inl refl)) (stop (child _ (inr refl)))
+arrow _ _ (arrows.returned _ _ _) child =
+    next (child _ (inl refl)) (next (child _ (inr (inl refl))) (child _ (inr (inr refl))))
+
+pub arrow-signature : (async : Bool) (a b : Parser) (r : Step) → Advance (links.arrow-signature async a b r)
+arrow-signature async a b r d child _ c s (node y other) =
+    signature (local-params async a) (local-result a) a b c r s (arrow true async d child) (arrow false async y other)
+
+abbrev Ending : Bool → ℕ → Parser → Parser → Step → Type 0
+Ending obj k x y r =
+    (End k x × Semicolon x y r) ⊎ (¬ (End k x) × y ≡ x × (e : Diagnostic) × r ≡ Err e × Missing obj k x e)
+
+ending : (obj : Bool) (k : ℕ) (x y z : Parser) (r s : Step) →
+    Ending obj k x y r → Ending obj k x z s → y ≡ z × r ≡ s
+ending _ _ x y z r s (inl l) (inl u) = terminal.semi x y z r s l.1 u.1
+ending _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+ending _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+ending _ _ _ _ _ _ _ (inr l) (inr u) = grind only (l.1, l.3, l.4, u.1, u.3, u.4)
+
+abbrev Body : Mark → ℕ → Bool → Bool → Bool → Parser → Clause
+Body m k async gen obj a mode x b r = (y : Parser) ×
+    (x.token.kind ≡ 19 → Evidence mode (block (context async gen x) y r)) ×
+    (¬ (x.token.kind ≡ 19) → Ending obj k x y r) ×
+    b ≡ elim r [ | Ok _ ↦ close m k (restore a y) | Err _ ↦ y ]
+
+body : (m : Mark) (k : ℕ) (async gen obj : Bool) (a : Parser) → Agrees (Body m k async gen obj a)
+body _ k _ _ obj _ x _ _ r s l u =
+    let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in
+    let eq : l.0 ≡ u.0 × r ≡ s = elim cases [
+      | inl h ↦ l.1 h u.0 s (u.1 h)
+      | inr h ↦ ending obj k x l.0 u.0 r s (l.2 h) (u.2 h)
+    ] in
+    grind only (eq, l.3, u.3)
+
+abbrev Head : Bool → Bool → Bool → Parser → Clause
+Head async gen exported a = Signature (method-params async gen exported a) (method-result exported a)
+
+abbrev Plan : Mark → ℕ → Bool → Bool → Bool → Bool → Clause
+Plan m k async gen obj exported mode a =
+    Then (Head async gen exported a) (Body m k async gen obj a) mode a
+
+plan : (mode : Bool) {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    (d : Method m k async gen obj exported a b r) →
+    ((g : Goal) → Need (MethodCalls d) g → Evidence mode g) → Plan m k async gen obj exported mode a b r
+plan _ (methods.generic-error _) child = stop (stop (child _ refl))
+plan _ (methods.parameter-error _ _) child = stop (next (child _ (inl refl)) (stop (child _ (inr refl))))
+plan _ (methods.return-error _) child =
+    stop (next (child _ (inl refl)) (next (child _ (inr (inl refl))) (child _ (inr (inr refl)))))
+plan _ {b = b} (methods.block-error _ h _) child =
+    next (next (child _ (inl (inl refl))) (next (child _ (inl (inr (inl refl)))) (child _ (inl (inr (inr refl))))))
+        (b, λ _. child _ (inr refl), λ n. absurd (n h), refl)
+plan _ (methods.missing {x} {e = e} _ h absent d) child =
+    next (next (child _ (inl refl)) (next (child _ (inr (inl refl))) (child _ (inr (inr refl)))))
+        (x, λ k. absurd (h k), λ _. inr (absent, refl, e, refl, d.1), d.0)
+plan _ (methods.complete {y = y} _ _ end eq) child =
+    next (next (child _ (inl (inl refl))) (next (child _ (inl (inr (inl refl)))) (child _ (inl (inr (inr refl))))))
+        (y, λ h. child _ (inr (h, refl)), λ n. inl (end n), eq)
+
+pub method : (m : Mark) (k : ℕ) (async gen obj exported : Bool) (a b : Parser) (r : Step) →
+    Advance (links.method m k async gen obj exported a b r)
+method m k async gen obj exported a b r d child _ c s (node y other) =
+    bind {f = Head async gen exported a} {g = Body m k async gen obj a}
+        (signature (method-params async gen exported a) (method-result exported a))
+        (body m k async gen obj a) a b c r s (plan true d child) (plan false y other)
+
+start : {a p q : Parser} {f g : Bool} → FunctionStart a f p → FunctionStart a g q → p ≡ q × f ≡ g
+start {a} {q = q} l u =
+    let same = (terminal.expect 100 a l.0 u.0 (Ok tt) (Ok tt) l.1 u.1).0 in
+    (terminal.take {k = 42} {a = l.0} {c = q} l.2 (rw same u.2), grind only (same, l.3, u.3))
+
+name : {expr def : Bool} {p q x : Parser} → FunctionName expr def p q → FunctionName expr def p x → q ≡ x
+name {p = p} l u =
+    let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind in
+    elim cases [
+      | inl h ↦ move.emit {a = p} {k = 80} (l.0 h) (u.0 h)
+      | inr h ↦ grind only (l.1 h, u.1 h)
+    ]
+
+pub function : (m : Mark) (expr async def exported : Bool) (a b : Parser) (r : Step) →
+    Advance (links.function m expr async def exported a b r)
+function _ _ _ _ _ a b r (methods.missing-keyword x) _ _ c s (node (methods.missing-keyword y) _) =
+    terminal.expect 100 a b c r s x y
+function _ _ _ _ _ _ _ _ (methods.missing-keyword x) _ _ _ _ (node (methods.invalid-name y _ _ _) _) = absurd (x.0 y.1.0)
+function _ _ _ _ _ _ _ _ (methods.missing-keyword x) _ _ _ _ (node (methods.function y _ _) _) = absurd (x.0 y.1.0)
+function _ _ _ _ _ _ _ _ (methods.invalid-name x _ _ _) _ _ _ _ (node (methods.missing-keyword y) _) = absurd (y.0 x.1.0)
+function _ _ _ _ _ _ _ _ (methods.function x _ _) _ _ _ _ (node (methods.missing-keyword y) _) = absurd (y.0 x.1.0)
+function _ _ _ _ _ a _ _ (methods.invalid-name x _ _ l) _ _ _ _ (node (methods.invalid-name y _ _ u) _) =
+    grind only (start {a = a} x y, l, u)
+function _ _ _ _ _ a _ _ (methods.invalid-name x f g l) _ _ _ _ (node (methods.function y u _) _) =
+    absurd (grind only ((u.1 (rw (← (start {a = a} x y).0) l.0)).0, f, g))
+function _ _ _ _ _ a _ _ (methods.function x l _) _ _ _ _ (node (methods.invalid-name y f g u) _) =
+    absurd (grind only ((l.1 (rw (start {a = a} x y).0 u.0)).0, f, g))
+function _ expr _ def _ a _ _ (methods.function {p = p} x l _) child _ c s (node (methods.function {q = q} y u _) other) =
+    let eq = start {a = a} x y in
+    let id = name {expr = expr} {def = def} {p = p} {x = q} l (rw eq.0 u) in
+    child _ refl c s (rw (eq.1, id) (other _ refl))

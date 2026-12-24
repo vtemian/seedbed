@@ -1,0 +1,193 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod IterationProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue
+from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.LoopRules cap use Open, Initial, Prefix, Classic, Close, Header, Error
+from Rattle.seedbed_typescript.specs.Prediction use Variables
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, node, operand, seq, required, variables, InitialCalls, HeaderCalls, LoopErrorCalls, IterationCalls
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.StatementForms as forms
+use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
+use Rattle.seedbed_typescript.specs.LoopRules cap as loops
+use Rattle.seedbed_typescript.specs.PredictionProof as predict
+use Rattle.seedbed_typescript.specs.BodyAt cap as body
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+opening : {a p q : Parser} {f g : Bool} {r s : Step} →
+    Open a f p r → Open a g q s → f ≡ g × (p ≡ q × r ≡ s)
+opening {a} {p} {q} {g = g} {r} {s} l u =
+    let same = move.skip {a = a} l.2 u.2 in
+    let eq = terminal.take {k = 135} {a = l.0} {c = u.1} l.3 (rw same u.3) in
+    (bit {y = g} l.4 (rw same u.4), terminal.expect 21 l.1 p q r s l.5 (rw eq u.5))
+
+abbrev Optional : (Parser → Type 0) → Clause
+Optional absent mode a b r =
+    (absent a → b ≡ a × r ≡ Ok tt) × (¬ (absent a) → Evidence mode (seq true a b r))
+
+optional : {absent : Parser → Type 0} → ((p : Parser) → absent p ⊎ ¬ (absent p)) → Agrees (Optional absent)
+optional cases a _ c _ s l u =
+    elim (cases a) [
+      | inl h ↦ grind only (l.0 h, u.0 h)
+      | inr h ↦ l.1 h c s (u.1 h)
+    ]
+
+abbrev Blank : Parser → Type 0
+Blank p = p.token.kind ≡ 27
+
+abbrev TestEnd : Parser → Type 0
+TestEnd p = (p.token.kind ≡ 27) ⊎ (p.token.kind ≡ 22)
+
+abbrev Done : Parser → Type 0
+Done p = p.token.kind ≡ 22
+
+abbrev Init : Clause
+Init mode p b r =
+    let q = record p { no_in = true } in
+    (Variables true q true × Evidence mode (variables true q b r)) ⊎
+    (Variables true q false × Optional Blank mode q b r)
+
+init : Agrees Init
+init _ _ c _ s (inl l) (inl u) = l.1 c s u.1
+init _ _ _ _ _ (inl l) (inr u) = absurd (grind only (predict.variables l.0 u.0))
+init _ _ _ _ _ (inr l) (inl u) = absurd (grind only (predict.variables l.0 u.0))
+init p b c r s (inr l) (inr u) =
+    optional {absent = Blank} (λ _. grind) (record p { no_in = true }) b c r s l.1 u.1
+
+initial : (mode : Bool) (p b : Parser) (r : Step) → (d : Initial p b r) →
+    ((g : Goal) → Need (InitialCalls p b r d) g → Evidence mode g) → Init mode p b r
+initial _ _ _ _ (inl d) child = inl (d.0, child _ refl)
+initial _ _ _ _ (inr d) child = inr (d.0, (d.1, λ h. child _ (h, refl)))
+
+abbrev Closing : Parser → Clause
+Closing a _ = Close a
+
+abbrev Body : Mark → ℕ → Clause
+Body m k mode y b r = (z : Parser) × Evidence mode (required y z r) × Finish m k z b r
+
+abbrev End : Mark → Parser → ℕ → Clause
+End m a k = Then (Closing a) (Body m k)
+
+end : (m : Mark) (a : Parser) (k : ℕ) → Agrees (End m a k)
+end m a k = bind {f = Closing a} {g = Body m k}
+    (λ p. terminal.expect 22 (record p { no_in = a.no_in }))
+    (λ _ b c r s l u. body.finish m k {x = l.0} {y = u.0} {b = b} {c = c} {r = r} {s = s}
+        l.2 u.2 (l.1 u.0 s u.1))
+
+abbrev ClassicRest : Mark → Parser → Clause
+ClassicRest m a = Then (Token 27) (Then (Optional TestEnd) (Then (Token 27) (Then (Optional Done) (End m a 249))))
+
+classic : (m : Mark) (a : Parser) → Agrees (ClassicRest m a)
+classic m a =
+    bind {f = Token 27} {g = Then (Optional TestEnd) (Then (Token 27) (Then (Optional Done) (End m a 249)))} (token 27)
+    (bind {f = Optional TestEnd} {g = Then (Token 27) (Then (Optional Done) (End m a 249))}
+    (optional {absent = TestEnd} (λ _. grind))
+    (bind {f = Token 27} {g = Then (Optional Done) (End m a 249)} (token 27)
+    (bind {f = Optional Done} {g = End m a 249} (optional {absent = Done} (λ _. grind)) (end m a 249))))
+
+data Rest (m : Mark) (a : Parser) (awaited mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {e : Diagnostic} → awaited ≡ true → b ≡ p → ¬ (b.token.kind ≡ 165) →
+        e ≡ issue b.token 1005 → Rest m a awaited mode p b (Err e)
+    of-loop : {x b : Parser} {r : Step} → Expect 165 p x (Ok tt) →
+        Then (Call operand) (End m a 251) mode x b r → Rest m a awaited mode p b r
+    in-loop : {x b : Parser} {r : Step} → awaited ≡ false → Expect 103 p x (Ok tt) →
+        Then (Call (seq true)) (End m a 250) mode x b r → Rest m a awaited mode p b r
+    regular : {b : Parser} {r : Step} → Classic awaited p → ClassicRest m a mode p b r → Rest m a awaited mode p b r
+
+rest : (m : Mark) (a : Parser) (awaited : Bool) → Agrees (Rest m a awaited)
+rest _ _ _ _ _ _ _ _ (missing _ x _ l) (missing _ y _ u) = grind only (x, y, l, u)
+rest _ _ _ _ _ _ _ _ (missing _ x n _) (of-loop h _) = absurd (grind only (x, n, h.0))
+rest _ _ _ _ _ _ _ _ (of-loop h _) (missing _ x n _) = absurd (grind only (x, n, h.0))
+rest _ _ _ _ _ _ _ _ (missing f _ _ _) (in-loop g _ _) = absurd (grind only (f, g))
+rest _ _ _ _ _ _ _ _ (in-loop g _ _) (missing f _ _ _) = absurd (grind only (f, g))
+rest _ _ _ _ _ _ _ _ (missing f _ _ _) (regular h _) = absurd (grind only (f, h.0))
+rest _ _ _ _ _ _ _ _ (regular h _) (missing f _ _ _) = absurd (grind only (f, h.0))
+rest _ _ _ _ _ _ _ _ (of-loop h _) (in-loop _ k _) = absurd (grind only (h.0, k.0))
+rest _ _ _ _ _ _ _ _ (in-loop _ k _) (of-loop h _) = absurd (grind only (h.0, k.0))
+rest _ _ _ _ _ _ _ _ (of-loop h _) (regular k _) = absurd (k.1 h.0)
+rest _ _ _ _ _ _ _ _ (regular k _) (of-loop h _) = absurd (k.1 h.0)
+rest _ _ _ _ _ _ _ _ (in-loop _ h _) (regular k _) = absurd (k.2 h.0)
+rest _ _ _ _ _ _ _ _ (regular k _) (in-loop _ h _) = absurd (k.2 h.0)
+rest m a _ p b c r s (regular _ x) (regular _ y) = classic m a p b c r s x y
+rest m a _ p b c r s (of-loop {x} l d) (of-loop u h) =
+    bind {f = Call operand} {g = End m a 251} (λ _ _ j _ z t v. t j z v) (end m a 251)
+        x b c r s d (rw (move.skip {a = p} l.1 u.1) h)
+rest m a _ p b c r s (in-loop {x} _ l d) (in-loop _ u h) =
+    bind {f = Call (seq true)} {g = End m a 250} (λ _ _ j _ z t v. t j z v) (end m a 250)
+        x b c r s d (rw (move.skip {a = p} l.1 u.1) h)
+
+abbrev After : Mark → Parser → Bool → Clause
+After m a f mode x b r = (p : Parser) × p ≡ record x { no_in = false } × Rest m a f mode p b r
+
+after : (m : Mark) (a : Parser) (f : Bool) → Agrees (After m a f)
+after m a f _ b c r s l u =
+    let eq : l.0 ≡ u.0 = grind only (l.1, u.1) in rest m a f l.0 b c r s l.2 (rw eq u.2)
+
+data Plan (m : Mark) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    failed : {f : Bool} {b : Parser} {e : Diagnostic} → Open a f b (Err e) → Plan m mode a b (Err e)
+    opened : {f : Bool} {p b : Parser} {r : Step} → Open a f p (Ok tt) →
+        Then Init (After m a f) mode p b r → Plan m mode a b r
+
+agree : (m : Mark) → Agrees (Plan m)
+agree _ a b c r s (failed l) (failed u) = (opening {a = a} {p = b} {q = c} {r = r} {s = s} l u).1
+agree _ a b _ r _ (failed l) (opened {p = q} u _) =
+    absurd (grind only (opening {a = a} {p = b} {q = q} {r = r} {s = Ok tt} l u))
+agree _ a _ c _ s (opened {p = p} l _) (failed u) =
+    absurd (grind only (opening {a = a} {p = p} {q = c} {r = Ok tt} {s = s} l u))
+agree m a b c r s (opened {f} {p} l d) (opened {p = q} u h) =
+    let eq = opening {a = a} {p = p} {q = q} {r = Ok tt} {s = Ok tt} l u in
+    bind {f = Init} {g = After m a f} init (after m a f) p b c r s d (rw (eq.0, eq.1.0) h)
+
+prefix : (mode : Bool) {m : Mark} {a p b : Parser} {f : Bool} {r : Step} → (d : Prefix a f p) →
+    ((g : Goal) → Need (InitialCalls d.0 d.1 (Ok tt) d.3) g → Evidence mode g) →
+    Rest m a f mode p b r → Plan m mode a b r
+prefix mode {p = p} d child tail =
+    opened d.2 (next (initial mode d.0 d.1 (Ok tt) d.3 child) (p, d.4, tail))
+
+header : (mode : Bool) {m : Mark} {a x b : Parser} {k : ℕ} {r : Step} → (d : Header a x k) →
+    ((g : Goal) → Need (HeaderCalls d) g → Evidence mode g) → End m a k mode x b r → Plan m mode a b r
+header mode (loops.of-loop pre h _ eq) child tail =
+    prefix mode pre (λ g req. child g (inl req)) (of-loop h (next (child _ (inr refl)) (rw (← eq) tail)))
+header mode (loops.in-loop pre f h _ eq) child tail =
+    prefix mode pre (λ g req. child g (inl req)) (in-loop f h (next (child _ (inr refl)) (rw (← eq) tail)))
+header mode (loops.classic pre d semi inc eq) child tail =
+    prefix mode pre (λ g req. child g (inl req)) (regular d.1
+        (next d.2 (next (d.3.0, λ h. child _ (inr (inl (λ t. h (inl t), (λ t. h (inr t), refl)))))
+            (next semi (next (inc.0, λ h. child _ (inr (inr (h, refl)))) (rw (← eq) tail))))))
+
+error : (mode : Bool) {m : Mark} {a b : Parser} {e : Diagnostic} → (d : Error a b e) →
+    ((g : Goal) → Need (LoopErrorCalls d) g → Evidence mode g) → Plan m mode a b (Err e)
+error _ (loops.opening d) _ = failed d
+error mode {b = b} {e} (loops.initial {p = p} d h) child = opened d (stop (initial mode p b (Err e) h child))
+error mode (loops.missing-of pre f eq h e) child = prefix mode pre child (missing f eq h e)
+error mode (loops.of-error pre h _) child =
+    prefix mode pre (λ g req. child g (inl req)) (of-loop h (stop (child _ (inr refl))))
+error mode (loops.in-error pre f h _) child =
+    prefix mode pre (λ g req. child g (inl req)) (in-loop f h (stop (child _ (inr refl))))
+error mode (loops.first-semi pre d h) child = prefix mode pre child (regular d (stop h))
+error mode (loops.test-error pre d h t) child =
+    prefix mode pre (λ g req. child g (inl req)) (regular d (next h (stop (t.0, λ _. child _ (inr refl)))))
+error mode (loops.second-semi pre d h) child =
+    prefix mode pre (λ g req. child g (inl req)) (regular d.1
+        (next d.2 (next (d.3.0, λ n. child _ (inr (λ t. n (inl t), (λ t. n (inr t), refl)))) (stop h))))
+error mode (loops.increment-error pre d h inc) child =
+    prefix mode pre (λ g req. child g (inl req)) (regular d.1
+        (next d.2 (next (d.3.0, λ n. child _ (inr (inl (λ t. n (inl t), (λ t. n (inr t), refl)))))
+            (next h (stop (inc.0, λ _. child _ (inr (inr refl))))))))
+
+plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.iteration m) a b r) →
+    ((g : Goal) → Need (IterationCalls d) g → Evidence mode g) → Plan m mode a b r
+plan mode (statementRules.for-error d) child = error mode d child
+plan mode (statementRules.for-close d h) child = header mode d child (stop h)
+plan mode (statementRules.for-body {z = z} d h _ eq) child =
+    header mode d (λ g req. child g (inl req)) (next h (z, child _ (inr refl), eq))
+
+pub iteration : (m : Mark) (a b : Parser) (r : Step) → Advance (links.iteration m a b r)
+iteration m a b r d child _ c s (node y other) =
+    agree m a b c r s (plan true d child) (plan false y other)

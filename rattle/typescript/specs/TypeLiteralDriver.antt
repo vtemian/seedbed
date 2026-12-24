@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+mod TypeLiteralDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, advance
+from Rattle.seedbed_typescript.specs.Types use Literals, LiteralStart, Numeric, not-number, negative
+from Rattle.seedbed_typescript.specs.TypeForms cap use Star
+from Rattle.seedbed_typescript.specs.MovementDriver use emit, skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, fail
+from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape, built
+from Rattle.seedbed_typescript.specs.TemplateTokenDriver use token
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev pub All : Parser → Type 0
+All a = (a.token.kind ≡ 42) ⊎ (a.token.kind ≡ 67)
+
+abbrev pub Wildcard : Parser → Parser → Step → Type 0
+Wildcard a b r = Star a b r × (r ≡ Ok tt → Shape a b)
+
+pub star : (a : Parser) → State a → All a → Answer cap Wildcard a
+star a cur hit =
+    elim hit [
+      | inl plain ↦
+          let d = emit 313 a in
+          let row = frame.emit cap 313 a d.0 cur d.1 in
+          (d.0, Ok tt, (λ _. (refl, λ h. absurd (grind only (plain, h.0)), λ _. d.1),
+              λ _. built a d.0 313 row.1 row.2 (grind only (plain)) (grind only (plain))), row.0)
+      | inr split ↦
+          let width = cur.0.4 (grind only (split)) in
+          let t = record a.token { end = a.token.start + 1 } in
+          let x = record a { token = t } in
+          let d = emit 313 x in
+          let step = frame.revised cap 313 a d.0 t cur.1 d.1 (grind only (cur.0.0, width, cur.0.2)) in
+          let row = frame.append cap (mark a) 313 (advance x d.0.token d.0.line) in
+          let root : Root (mark a) 313 d.0 = rw d.1.1 row.1 in
+          (d.0, Ok tt, (λ _. (refl, λ _. d.1, λ bad. absurd (bad (split, width))),
+              λ _. built a d.0 313 root (grind only (d.1.1, row.2)) (grind only (split)) (grind only (split))), step)
+    ]
+
+abbrev pub Start : Parser → Type 0
+Start a = (a.token.kind ≡ 41) ⊎ LiteralStart a.token.kind ⊎ (a.token.kind ≡ 15)
+
+abbrev pub Rule : Parser → Parser → Step → Type 0
+Rule a b r = Literals (mark a) a b r × (r ≡ Ok tt → Shape a b)
+
+finish : (a x : Parser) → Start a → Done cap a x (Ok tt) → Literals (mark a) a (close (mark a) 202 x) (Ok tt) →
+    Answer cap Rule a
+finish a x hit pre d =
+    let row = frame.append cap (mark a) 202 x in
+    let b = close (mark a) 202 x in
+    (b, Ok tt, (d, λ _. built a b 202 row.1 (grind only (row.2, pre.0.2)) (grind only (hit)) (grind only (hit))),
+        frame.wrap cap 202 a x (mark a) pre)
+
+pub literal : (a : Parser) → State a → Start a → Answer cap Rule a
+literal a cur hit =
+    elim hit [
+      | inl minus ↦
+          let p = skip a in
+          let cases : Numeric p.0.token.kind ⊎ ¬ (Numeric p.0.token.kind) = grind only (minus) in
+          elim cases [
+            | inr other ↦ (a, Err (issue a.token 1110),
+                ((λ _. not-number p.1 other (refl, refl), λ h. absurd (grind only (minus, h)),
+                    λ h. absurd (grind only (minus, h))), λ ok. absurd (grind only (ok))),
+                fail cap 1110 a cur (grind only (minus)))
+            | inl number ↦
+                let pre = frame.skip cap a p.0 cur p.1 in
+                let x = emit p.0.token.kind p.0 in
+                let step = (frame.emit cap p.0.token.kind p.0 x.0 (frame.state a p.0 cur pre) x.1).0 in
+                finish a (close (mark a) 225 x.0) (inl minus)
+                    (frame.wrap cap 225 a x.0 (mark a) (frame.compose a p.0 x.0 pre step))
+                    (λ _. negative p.1 number x.1 refl, λ h. absurd (grind only (minus, h)),
+                        λ h. absurd (grind only (minus, h)))
+          ]
+      | inr (inl simple) ↦
+          let p = emit a.token.kind a in
+          finish a p.0 (inr (inl simple)) (frame.emit cap a.token.kind a p.0 cur p.1).0
+              (λ h. absurd (grind only (simple, h)), λ _. (p.0, p.1, refl, refl), λ h. absurd (grind only (simple, h)))
+      | inr (inr template) ↦
+          let p = token cap true a cur in
+          finish a p.0 (inr (inr template)) p.2
+              (λ h. absurd (grind only (template, h)), λ h. absurd (grind only (template, h)), λ _. (p.0, p.1, refl, refl))
+    ]

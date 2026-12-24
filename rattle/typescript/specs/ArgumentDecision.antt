@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌↔◌, ◌≡◌, ◌+◌, ◌<◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Split
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.TypeArguments use Prefix, angle, item
+from Rattle.seedbed_typescript.specs.ReferenceRules use HasArguments
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeArguments
+from Rattle.seedbed_typescript.specs.TypeLookahead use TypeStart, Test, following
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Rescan : Parser → Parser → Type 0
+Rescan a b =
+    let t = a.token in
+    let shift = t.kind ≡ ts.shiftLeft × t.start < t.end in
+    (shift → b ≡ record a { token = record t { kind = ts.genericOpen; end = t.start + 1 } }) ×
+    (¬ shift → b ≡ a)
+
+pub split : {a b : Parser} → (Split a b ↔ Rescan a b)
+split = (λ d. d, λ d. d)
+
+abbrev pub Angle : Parser → Type 0
+Angle p = ts.TryArguments p.token.kind ⊎ (p.token.kind ≡ ts.shiftLeft)
+
+pub scanned : {a b : Parser} → Valid (point a) → Rescan a b →
+    (ts.TryArguments b.token.kind ↔ Angle a) ×
+    (a.token.kind ≡ ts.shiftLeft → b.token.start ≡ a.token.start × b.token.end ≡ a.token.start + 1) ×
+    (¬ (a.token.kind ≡ ts.shiftLeft) → b ≡ a)
+scanned cur d = grind only (cur.4, d)
+
+abbrev pub Enabled : Bool → Bool → Parser → Type 0
+Enabled query imported a = ts.ReferenceTail query imported a.line a.token.kind
+
+pub reference : {cap : ℕ} (query imported : Bool) (a : Parser) →
+    (HasArguments cap query imported a ↔ Enabled query imported a)
+reference _ _ _ = grind
+
+abbrev pub Start : Parser → Type 0
+Start p = ts.TypeListItem p.token.kind (TypeStart p)
+
+pub test : {cap : ℕ} {a p : Parser} {answer : Bool} →
+    Prefix cap a p → (Argument p answer ↔ Test p answer)
+test (angle {q} _ left) = following {a = q} left.1
+test (item {x = x} _ _ _ sep _) = following {a = x} sep.1
+
+pub take : {cap : ℕ} {a p : Parser} → Prefix cap a p → (Argument p true ↔ Start p)
+take d =
+    let check = test {answer = true} d in
+    (λ h. (check.0 h).0 (grind), λ h. check.1 (λ _. h, λ _. grind))
+
+pub stop : {cap : ℕ} {a p : Parser} → Prefix cap a p →
+    (Argument p false ↔ (¬ (Start p) × StopTypeArguments p.token.kind))
+stop {p = p} d =
+    let check = test {answer = false} d in
+    (λ h.
+        let absent : ¬ (Start p) = λ bad. absurd (grind only ((check.0 h).1 bad)) in
+        (absent, grind only (absent)),
+     λ h. check.1 (λ bad. absurd (grind only (bad)), λ bad. absurd (h.0 bad)))

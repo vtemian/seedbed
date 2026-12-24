@@ -1,0 +1,22 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, ◌||◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, join, same
+from Rattle.seedbed_typescript.specs.HeaderRules use method-params, method-result, Header, SignatureHeader, MethodHeader
+from Rattle.seedbed_typescript.specs.GenericReplay use generics
+from Rattle.seedbed_typescript.specs.ParameterListReplay use list
+from Rattle.seedbed_typescript.specs.AnnotationReplay use lift
+
+pub calls : {lo hi : ℕ} {a generic q p restored x : Parser} {r : Step} → Clear r →
+    Carries (SignatureHeader lo a generic q p restored x r) (SignatureHeader hi a generic q p restored x r)
+calls clear = join (same tt) (join (same tt) (same clear))
+
+pub header : {lo hi : ℕ} {async gen exported : Bool} {a x : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Header lo async gen exported a x r) →
+    (u : Header hi async gen exported a x r) ×
+    Carries (MethodHeader lo async gen exported a x r d) (MethodHeader hi async gen exported a x r u)
+header {lo} {hi} {async} {gen} {exported} {a} h clear d =
+    ((d.0, d.1, generics h tt d.2, (list h tt d.3).0, (lift {mode = true} {returned = true} h d.4 clear).0),
+        calls {lo = lo} {hi = hi} {q = method-params lo async gen exported a d.0}
+            {restored = method-result lo exported a d.1} clear)

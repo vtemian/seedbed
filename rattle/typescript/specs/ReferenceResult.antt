@@ -1,0 +1,53 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.ReferenceSourceDriver use Parsed
+from Rattle.seedbed_typescript.specs.ReferenceProof use agree, plan
+from Rattle.seedbed_typescript.specs.ReferenceReplay use reference
+from Rattle.seedbed_typescript.specs.ReferenceProduction use Meaning, forward, reverse
+use Rattle.seedbed_typescript.specs.ReferenceDriver as driver
+use Rattle.seedbed_typescript.specs.ReferenceAgreement as fields
+
+abbrev pub Spec : Mark → Parser → Rule
+Spec m a cap = Meaning cap m a
+
+pub unique : (m : Mark) (a : Parser) → Determined (Spec m a)
+unique m a cap b r d c s other =
+    let l = reverse cap d in
+    let u = reverse cap other in
+    agree cap m a b c r s (plan cap true l.0 (λ g n. agreement cap (l.1 g n))) (plan cap false u.0 u.1)
+
+pub move : (m : Mark) (a : Parser) → Replay (Spec m a)
+move m a cap hi b r d clear le =
+    let pre = reverse cap d in
+    let moved = reference le clear pre.0 in
+    let back = (read moved.1).0 in
+    forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
+
+pub answer : (m : Mark) (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec m a) cap
+answer m a cap cur =
+    let d = driver.total cap m a cur (inputs cap (cost cap 3 a)) in
+    (d.0, d.1, forward cap d.2.0, d.3.2)
+
+abbrev pub Result : ℕ → Mark → Parser → Parser → Step → Type 0
+Result cap m a b r =
+    Verified (Spec m a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.Meaning cap m a b)
+
+pub result : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Parsed cap m a b r → Result cap m a b r
+result {cap} {m} {a} d =
+    (actual (Spec m a) (unique m a) (move m a) (forward cap d) (answer m a cap),
+     λ ok. let v = rw ok at d in fields.derive cap v.0 v.1)
+
+pub total : (m : Mark) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec m a) (bound a) b r
+total m a cur =
+    let d = answer m a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec m a) (unique m a) (move m a) d.2 d.3)

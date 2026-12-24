@@ -1,0 +1,308 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+
+abbrev pub Direct : ℕ → Type 0
+Direct k = (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 87) ⊎ (k ≡ 100) ⊎ (k ≡ 86) ⊎ (k ≡ 94)
+
+abbrev pub Using : ℕ → Type 0
+Using k = (k ≡ 160)
+
+abbrev pub AwaitUsing : ℕ → Type 0
+AwaitUsing k = (k ≡ 135)
+
+abbrev pub Typed : ℕ → Type 0
+Typed k = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166)
+
+abbrev pub Ambient : ℕ → Type 0
+Ambient k = (k ≡ 144) ⊎ (k ≡ 145)
+
+abbrev pub Modifier : ℕ → Type 0
+Modifier k = (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (k ≡ 123) ⊎ (k ≡ 124) ⊎ (k ≡ 125) ⊎ (k ≡ 148)
+
+abbrev pub Globals : ℕ → Type 0
+Globals k = (k ≡ 162)
+
+abbrev pub Imports : ℕ → Type 0
+Imports k = (k ≡ 102)
+
+abbrev pub Exports : ℕ → Type 0
+Exports k = (k ≡ 95)
+
+abbrev pub Advance : ℕ → Type 0
+Advance k = (k ≡ 126)
+
+abbrev pub Other : ℕ → Type 0
+Other k = ¬ (Direct k ⊎ Using k ⊎ AwaitUsing k ⊎ Typed k ⊎ Ambient k ⊎ Modifier k ⊎
+    Globals k ⊎ Imports k ⊎ Exports k ⊎ Advance k)
+
+abbrev pub Bindable : ℕ → Type 0
+Bindable k = (k ≡ 80) ⊎ (118 < k)
+
+abbrev pub Name : Bool → Bool → ℕ → Type 0
+Name gen async k = (k ≡ 80) ⊎
+    (¬ (k ≡ 127 × gen ≡ true) × ¬ (k ≡ 135 × async ≡ true) × 118 < k)
+
+abbrev pub LetBinding : ℕ → Type 0
+LetBinding k = Bindable k ⊎ (k ≡ 19) ⊎ (k ≡ 23)
+
+abbrev pub Resource : ℕ → Bool → Type 0
+Resource k line = (Bindable k ⊎ (k ≡ 19)) × line ≡ false
+
+abbrev pub AfterOf : ℕ → Type 0
+AfterOf k = (k ≡ 64) ⊎ (k ≡ 27) ⊎ (k ≡ 59)
+
+abbrev pub NextName : ℕ → Bool → Bool → ℕ → Bool → Type 0
+NextName first gen async k line = line ≡ false × (Name gen async k ⊎ (Ambient first × k ≡ 11))
+
+abbrev pub DeclareType : ℕ → ℕ → Type 0
+DeclareType first next = first ≡ 138 × next ≡ 156
+
+abbrev pub GlobalStart : ℕ → Type 0
+GlobalStart k = (k ≡ 19) ⊎ (k ≡ 80) ⊎ (k ≡ 95)
+
+abbrev pub ImportStart : ℕ → Type 0
+ImportStart k = (k ≡ 166) ⊎ (k ≡ 11) ⊎ (k ≡ 42) ⊎ (k ≡ 19) ⊎ (80 ≤ k)
+
+abbrev pub SkipType : ℕ → Type 0
+SkipType k = k ≡ 156
+
+abbrev pub ExportStart : ℕ → Type 0
+ExportStart k = (k ≡ 64) ⊎ (k ≡ 42) ⊎ (k ≡ 19) ⊎ (k ≡ 90) ⊎ (k ≡ 130) ⊎ (k ≡ 60)
+
+abbrev pub ParameterName : ℕ → Type 0
+ParameterName k = (k ≡ 80) ⊎ (118 < k) ⊎ (k ≡ 23) ⊎ (k ≡ 19)
+
+abbrev pub receiverToken : ℕ
+receiverToken = 110
+
+abbrev pub restToken : ℕ
+restToken = 26
+
+abbrev pub optionalToken : ℕ
+optionalToken = 58
+
+abbrev pub DeclarationHead : ℕ → Type 0
+DeclarationHead k = (k ≡ 120) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 156)
+
+abbrev pub InvalidName : ℕ → ℕ → ℕ → Type 0
+InvalidName k next code =
+    (k ≡ 120 × (((next ≡ 19) × code ≡ 1438) ⊎ (¬ (next ≡ 19) × code ≡ 2427))) ⊎
+    (k ≡ 144 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
+    (k ≡ 145 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
+    (k ≡ 156 × (((next ≡ 64) × code ≡ 1439) ⊎ (¬ (next ≡ 64) × code ≡ 2457)))
+
+abbrev pub InferStart : ℕ → Type 0
+InferStart k = k ≡ 96
+
+abbrev pub InferCommit : Bool → ℕ → Type 0
+InferCommit conditional next = (conditional ≡ false) ⊎ ¬ (next ≡ 58)
+
+abbrev pub ConditionalStart : Bool → Bool → ℕ → Type 0
+ConditionalStart enabled newline k = enabled ≡ true × newline ≡ false × k ≡ 96
+
+abbrev pub boundMode : Bool
+boundMode = false
+
+abbrev pub trueBranchMode : Bool
+trueBranchMode = true
+
+abbrev pub falseBranchMode : Bool
+falseBranchMode = true
+
+abbrev pub conditionalQuestion : ℕ
+conditionalQuestion = 58
+
+abbrev pub conditionalColon : ℕ
+conditionalColon = 59
+
+abbrev pub VariableItem : ℕ → Type 0
+VariableItem k = (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 81) ⊎ Bindable k
+
+abbrev pub OmitVariables : ℕ → Bool → Bool → ℕ → ℕ → Type 0
+OmitVariables k gen async name next = k ≡ 165 × Name gen async name × next ≡ 22
+
+abbrev pub VariableHead : ℕ → Type 0
+VariableHead k = (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 87) ⊎ (k ≡ 160) ⊎ (k ≡ 135)
+
+abbrev pub AwaitHead : ℕ → Type 0
+AwaitHead k = k ≡ 135
+
+abbrev pub UsingHead : ℕ → Type 0
+UsingHead k = k ≡ 160
+
+abbrev pub PrivateName : ℕ → Type 0
+PrivateName k = k ≡ 81
+
+abbrev pub privateNameError : ℕ
+privateNameError = 18029
+
+abbrev pub DefiniteAssignment : Bool → ℕ → ℕ → Bool → Type 0
+DefiniteAssignment allow name k line = allow ≡ true × ¬ ((name ≡ 23) ⊎ (name ≡ 19)) ×
+    k ≡ 54 × line ≡ false
+
+abbrev pub VariableError : ℕ → ℕ → Type 0
+VariableError k code = let keyword = 83 ≤ k × k ≤ 166 in
+    (keyword × code ≡ 1389) ⊎ (¬ keyword × code ≡ 1134)
+
+abbrev pub StartArrayBindingElements : ℕ → Type 0
+StartArrayBindingElements k = (k ≡ 28) ⊎ (k ≡ 26) ⊎ VariableItem k
+
+abbrev pub StartTypeParameters : Bool → Bool → ℕ → Type 0
+StartTypeParameters gen async k = (k ≡ 103) ⊎ (k ≡ 87) ⊎ Name gen async k
+
+abbrev pub StartHeritageClauses : ℕ → Type 0
+StartHeritageClauses k = (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub LiteralProperty : ℕ → Type 0
+LiteralProperty k = (80 ≤ k) ⊎ (k ≡ 11) ⊎ (k ≡ 9) ⊎ (k ≡ 10)
+
+abbrev pub StartEnumMembers : ℕ → Type 0
+StartEnumMembers k = (k ≡ 23) ⊎ LiteralProperty k
+
+abbrev pub StartObjectBindingElements : ℕ → Type 0
+StartObjectBindingElements k = (k ≡ 23) ⊎ (k ≡ 26) ⊎ LiteralProperty k
+
+abbrev pub StartObjectLiteralMembers : ℕ → Type 0
+StartObjectLiteralMembers k = (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25) ⊎ LiteralProperty k
+
+abbrev pub StartRestProperties : ℕ → Type 0
+StartRestProperties k = LiteralProperty k
+
+abbrev pub StartImportAttributes : ℕ → Type 0
+StartImportAttributes k = (80 ≤ k) ⊎ (k ≡ 11)
+
+abbrev pub StartJsxAttributes : ℕ → Type 0
+StartJsxAttributes k = (80 ≤ k) ⊎ (k ≡ 19)
+
+abbrev pub genericOpen : ℕ
+genericOpen = 30
+
+abbrev pub genericClose : ℕ
+genericClose = 32
+
+abbrev pub genericExtends : ℕ
+genericExtends = 96
+
+abbrev pub genericDefault : ℕ
+genericDefault = 64
+
+abbrev pub genericComma : ℕ
+genericComma = 28
+
+abbrev pub typeParameter : ℕ
+typeParameter = 169
+
+abbrev pub typeParameterError : ℕ
+typeParameterError = 1139
+
+abbrev pub PlainType : Bool → Bool → ℕ → Type 0
+PlainType gen async k = Name gen async k ⊎ (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎ (k ≡ 30) ⊎ (k ≡ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (k ≡ 102) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎ (k ≡ 131) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 140) ⊎ (k ≡ 146) ⊎ (k ≡ 148) ⊎ (150 ≤ k × k ≤ 151) ⊎ (154 ≤ k × k ≤ 155) ⊎ (157 ≤ k × k ≤ 159) ⊎ (k ≡ 163)
+
+abbrev pub ParenthesizedStart : ℕ → Type 0
+ParenthesizedStart k = VariableItem k ⊎ (k ≡ 22) ⊎ (k ≡ 26) ⊎ (k ≡ 60) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
+
+abbrev pub NegativeLiteral : ℕ → ℕ → Type 0
+NegativeLiteral k next = k ≡ 41 × ((next ≡ 9) ⊎ (next ≡ 10))
+
+abbrev pub typeParen : ℕ
+typeParen = 21
+
+abbrev pub TryArguments : ℕ → Type 0
+TryArguments k = k ≡ 30
+
+abbrev pub ReferenceArguments : Bool → ℕ → Type 0
+ReferenceArguments line k = line ≡ false × (TryArguments k ⊎ (k ≡ 48))
+
+abbrev pub ReferenceTail : Bool → Bool → Bool → ℕ → Type 0
+ReferenceTail query imported line k =
+    (query ≡ true × imported ≡ false × line ≡ false × TryArguments k) ⊎
+    (((query ≡ false) ⊎ (imported ≡ true)) × ReferenceArguments line k)
+
+abbrev pub ref_reference : ℕ
+ref_reference = 184
+
+abbrev pub ref_query : ℕ
+ref_query = 187
+
+abbrev pub ref_imported : ℕ
+ref_imported = 206
+
+abbrev pub ref_typeOf : ℕ
+ref_typeOf = 114
+
+abbrev pub ref_fromImport : ℕ
+ref_fromImport = 102
+
+abbrev pub ref_dot : ℕ
+ref_dot = 25
+
+abbrev pub shiftLeft : ℕ
+shiftLeft = 48
+
+abbrev pub argumentClose : ℕ
+argumentClose = 32
+
+abbrev pub argumentComma : ℕ
+argumentComma = 28
+
+abbrev pub TypeListItem : ℕ → Type 0 → Type 0
+TypeListItem k starts = (k ≡ argumentComma) ⊎ starts
+
+abbrev pub TypeOperator : ℕ → Type 0
+TypeOperator k = (k ≡ 143) ⊎ (k ≡ 158) ⊎ (k ≡ 148)
+
+abbrev pub type_infer : ℕ
+type_infer = 140
+
+abbrev pub type_bang : ℕ
+type_bang = 54
+
+abbrev pub type_question : ℕ
+type_question = 58
+
+abbrev pub type_open : ℕ
+type_open = 23
+
+abbrev pub type_close : ℕ
+type_close = 24
+
+abbrev pub type_operatorNode : ℕ
+type_operatorNode = 199
+
+abbrev pub type_inferNode : ℕ
+type_inferNode = 196
+
+abbrev pub type_inferParam : ℕ
+type_inferParam = 169
+
+abbrev pub type_arrayNode : ℕ
+type_arrayNode = 189
+
+abbrev pub type_indexNode : ℕ
+type_indexNode = 200
+
+abbrev pub type_bangNode : ℕ
+type_bangNode = 316
+
+abbrev pub type_questionNode : ℕ
+type_questionNode = 315
+
+abbrev pub ExplicitSemicolon : ℕ → Type 0
+ExplicitSemicolon k = k ≡ 27
+
+abbrev pub CanInsert : ℕ → Bool → Type 0
+CanInsert k line = (k ≡ 20) ⊎ (k ≡ 1) ⊎ (line ≡ true)
+
+abbrev pub expectedError : ℕ
+expectedError = 1005
+
+abbrev pub variableStatement : ℕ
+variableStatement = 244
+
+abbrev pub AnnotationStart : ℕ → Type 0
+AnnotationStart k = k ≡ 59
+
+abbrev pub InitializerStart : ℕ → Type 0
+InitializerStart k = k ≡ 64
+
+abbrev pub DocStar : Bool → Bool → ℕ → Type 0
+DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ 42

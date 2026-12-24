@@ -1,0 +1,172 @@
+from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, length, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod JsxElementProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.JsxTokens use ArgumentError, TagName, Finish, leave, unclosed
+from Rattle.seedbed_typescript.specs.JsxRules cap use Head, Named, Element
+from Rattle.seedbed_typescript.specs.Derivations cap use
+    Goal, Need, type-arguments, TagArguments, HeadCalls, JsxElementCalls, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.Movement as move
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.JsxTagProof as tags
+use Rattle.seedbed_typescript.specs.JsxAttributeProof cap as attrs
+use Rattle.seedbed_typescript.specs.JsxChildProof cap as kids
+use Rattle.seedbed_typescript.specs.JsxEndProof cap as end
+use Rattle.seedbed_typescript.specs.JsxOpeningError as repair
+
+abbrev Content : Parser → Bool → ℕ → ℕ → ℕ → Clause
+Content a f i j loc mode x b r =
+    let p = close (mark a) (cond f 290 287) x in
+    (y : Parser) × (u : Step) × kids.Plan (unclosed (cond f a.end loc) f) mode p y u × Finish a f i j y u b r
+
+content : (a : Parser) (f : Bool) (i j loc : ℕ) → Agrees (Content a f i j loc)
+content a f i j loc x b c r s l u =
+    let p = close (mark a) (cond f 290 287) x in
+    let eq = kids.agree (unclosed (cond f a.end loc) f) p l.0 u.0 l.1 u.1 l.2 u.2 in
+    end.finish a f i j l.0 l.1 b c r s l.3 (rw (eq.0, eq.1) u.3)
+
+abbrev Pair : Parser → Bool → ℕ → ℕ → ℕ → Clause
+Pair a f i j loc = Then (Token 32) (Content a f i j loc)
+
+pair : (a : Parser) (f : Bool) (i j loc : ℕ) → Agrees (Pair a f i j loc)
+pair a f i j loc = bind {f = Token 32} {g = Content a f i j loc} (token 32) (content a f i j loc)
+
+abbrev Closing : Parser → Parser → Parser → Clause
+Closing a p y mode q b r =
+    ((x z : Parser) × Expect 44 q x (Ok tt) × Expect 32 x z r ×
+        b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ]) ⊎
+    (¬ (q.token.kind ≡ 44) × Pair a false (length p.nodes) (length y.nodes) p.token.start mode q b r)
+
+closing : (a p y : Parser) → Agrees (Closing a p y)
+closing _ _ _ q _ _ r s (inl l) (inl u) =
+    let eq = move.skip {a = q} l.2.1 u.2.1 in
+    grind only (terminal.expect 32 l.0 l.1 u.1 r s l.3 (rw eq u.3), l.4, u.4)
+closing _ _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.2.0)
+closing _ _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.2.0)
+closing a p y q b c r s (inr l) (inr u) =
+    pair a false (length p.nodes) (length y.nodes) p.token.start q b c r s l.1 u.1
+
+abbrev Answer : ℕ → Parser → Step → Step → Type 0
+Answer _ _ (Ok _) r = r ≡ Ok tt
+Answer loc x (Err err) r = (e : Diagnostic) × ArgumentError loc x err e × r ≡ Err e
+
+abbrev Args : ℕ → Clause
+Args loc mode y x r = (¬ (y.token.kind ≡ 30) × x ≡ y × r ≡ Ok tt) ⊎
+    (y.token.kind ≡ 30 × (u : Step) × Evidence mode (type-arguments y x u) × Answer loc x u r)
+
+answer : (loc : ℕ) (x : Parser) (u r s : Step) → Answer loc x u r → Answer loc x u s → r ≡ s
+answer _ _ (Ok _) _ _ l u = grind only (l, u)
+answer loc x (Err err) _ _ l u = grind only (end.argument loc x err l.1 u.1, l.2, u.2)
+
+args : (loc : ℕ) → Agrees (Args loc)
+args _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+args _ _ _ _ _ _ (inl l) (inr u) = absurd (l.0 u.0)
+args _ _ _ _ _ _ (inr l) (inl u) = absurd (u.0 l.0)
+args loc _ b c r s (inr l) (inr u) =
+    let eq = l.2 c u.1 u.2 in
+    (eq.0, answer loc b l.1 r s l.3 (rw (eq.0, eq.1) u.3))
+
+abbrev Diagnosis : ℕ → Parser → Step → Step → Type 0
+Diagnosis _ _ (Ok _) r = r ≡ Ok tt
+Diagnosis loc b (Err err) r = (e : Diagnostic) × repair.Diagnosis loc b err e × r ≡ Err e
+
+diagnosis : (loc : ℕ) (b : Parser) (u r s : Step) → Diagnosis loc b u r → Diagnosis loc b u s → r ≡ s
+diagnosis _ _ (Ok _) _ _ l u = grind only (l, u)
+diagnosis _ b (Err _) _ _ l u = grind only (repair.unique {p = b} l.1 u.1, l.2, u.2)
+
+abbrev Attributes : ℕ → Clause
+Attributes loc mode a b r = (u : Step) × attrs.Plan mode a b u × Diagnosis loc b u r
+
+attributes : (loc : ℕ) → Agrees (Attributes loc)
+attributes loc a b c r s l u =
+    let eq = attrs.agree a b c l.0 u.0 l.1 u.1 in
+    (eq.0, diagnosis loc b l.0 r s l.2 (rw (eq.0, eq.1) u.2))
+
+abbrev Tail : Parser → Parser → Clause
+Tail a p mode y = Then (Args p.token.start) (Then (Attributes p.token.start) (Closing a p y)) mode y
+
+tail : (a p : Parser) → Agrees (Tail a p)
+tail a p y =
+    bind {f = Args p.token.start} {g = Then (Attributes p.token.start) (Closing a p y)} (args p.token.start)
+        (bind {f = Attributes p.token.start} {g = Closing a p y} (attributes p.token.start) (closing a p y)) y
+
+abbrev Name : Clause
+Name _ = TagName true
+
+abbrev Opening : Parser → Clause
+Opening a mode p b r =
+    (p.token.kind ≡ 32 × Pair a true (length p.nodes) (length p.nodes) p.token.start mode p b r) ⊎
+    (¬ (p.token.kind ≡ 32) × Then Name (Tail a p) mode p b r)
+
+opening : (a : Parser) → Agrees (Opening a)
+opening a p b c r s (inl l) (inl u) =
+    pair a true (length p.nodes) (length p.nodes) p.token.start p b c r s l.1 u.1
+opening _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+opening _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+opening a p b c r s (inr l) (inr u) =
+    bind {f = Name} {g = Tail a p} (tags.unique true) (tail a p) p b c r s l.1 u.1
+
+abbrev Plan : Clause
+Plan mode a b r =
+    (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
+    (a.depth < cap × Then (Token 30) (Opening a) mode (enter a) b r)
+
+agree : Agrees Plan
+agree _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+agree _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
+agree _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
+agree a b c r s (inr l) (inr u) =
+    bind {f = Token 30} {g = Opening a} (token 30) (opening a) (enter a) b c r s l.1 u.1
+
+generic : (mode : Bool) {a x : Parser} {i j loc : ℕ} → (d : Named a i j loc x) →
+    ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) → Args d.0.token.start mode d.1 x (Ok tt)
+generic _ d sub =
+    let cases : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl h ↦ inr (h, Ok tt, sub _ (h, refl), refl)
+      | inr n ↦ inl (n, d.9 n, refl)
+    ]
+
+named : (mode : Bool) {a x b : Parser} {i j loc : ℕ} {r : Step} → (d : Named a i j loc x) →
+    ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) →
+    Then (Attributes d.0.token.start) (Closing a d.0 d.1) mode x b r → Plan mode a b r
+named mode {a} d sub rest =
+    inr (d.2.0, next d.2.1 (inr (d.3, next d.6 (next (generic mode {a = a} d sub) rest))))
+
+shift : (a : Parser) (mode : Bool) {f t : Bool} {i j loc u v w : ℕ} {q b : Parser} {r : Step} →
+    f ≡ t → i ≡ u → j ≡ v → loc ≡ w → Pair a f i j loc mode q b r → Pair a t u v w mode q b r
+shift _ _ f i j loc d = rw (← f, ← i, ← j, ← loc) d
+
+head : (mode : Bool) {a q b : Parser} {f : Bool} {i j loc : ℕ} {r : Step} → (d : Head a f i j loc q) →
+    ((g : Goal) → Need (HeadCalls d) g → Evidence mode g) → Pair a f i j loc mode q b r → Plan mode a b r
+head mode {a} (jsx.fragment h k t x y z) _ rest =
+    inr (h.0, next h.1 (inl (k, shift a mode t x (grind only (x, y)) z rest)))
+head mode {a} (jsx.named d t list n) sub rest =
+    named mode d (λ g k. sub g (inl k)) (next (Ok tt, attrs.plan mode list (λ g k. sub g (inr k)), refl)
+        (inr (n, shift a mode t d.4 d.7 d.5 rest)))
+
+plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Element a b r) →
+    ((g : Goal) → Need (JsxElementCalls d) g → Evidence mode g) → Plan mode a b r
+plan _ (jsx.depth le h) _ = inl (le, h.0, grind only (h.1))
+plan _ (jsx.angle lt h) _ = inr (lt, stop h)
+plan _ (jsx.bad-tag h n e) _ = inr (h.0, next h.1 (inr (n, stop e)))
+plan _ (jsx.bad-types {err = err} {e} h n d k _ answer) sub =
+    inr (h.0, next h.1 (inr (n, next d (stop (inr (k, Err err, sub _ refl, (e, answer, refl)))))))
+plan mode (jsx.bad-attributes {err = err} {e} d list fixed) sub =
+    named mode d (λ g k. sub g (inl k)) (stop (Err err, attrs.plan mode list (λ g k. sub g (inr k)),
+        (e, rw (← d.5) fixed, refl)))
+plan mode (jsx.self-closing {q = q} {z} d list h u eq) sub =
+    named mode d (λ g k. sub g (inl k)) (next (Ok tt, attrs.plan mode list (λ g k. sub g (inr k)), refl)
+        (inl (q, z, h, u, eq)))
+plan mode (jsx.bad-head h d) sub = head mode h sub (stop d)
+plan mode (jsx.paired-element {y = y} {u} h k eq children d) sub =
+    head mode h (λ g n. sub g (inl n))
+        (next k (y, u, rw (← eq) (kids.plan mode children (λ g n. sub g (inr n))), d))
+
+pub jsx-element : (a b : Parser) (r : Step) → Advance (links.jsx-element a b r)
+jsx-element a b r d sub _ c s (node y other) =
+    agree a b c r s (plan true d sub) (plan false y other)

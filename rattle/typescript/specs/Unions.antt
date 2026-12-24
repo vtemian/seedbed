@@ -1,0 +1,7 @@
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use Constituent, probe-error, function, constructor, operand
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use Intersection, Union, IntersectionType, UnionType, Ordinary, Head
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use Extends, Bound, Derive, scoped, exhausted, binding-error, signature
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use invalid-union, plain, invalid-bound, question, then-type, colon
+pub from Rattle.seedbed_typescript.specs.UnionRules 256 use else-type, conditional
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard, Lead, Prefix, begin, more, Separated, rejected, stalled
+pub from Rattle.seedbed_typescript.specs.SeparatedTypes use done, Phase, entry, body

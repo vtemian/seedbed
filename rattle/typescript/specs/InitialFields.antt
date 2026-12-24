@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod InitialFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Step
+from Rattle.seedbed_typescript.specs.Goals use annotation, initialize
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, pass
+from Rattle.seedbed_typescript.specs.Forest use View, nil
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, Item, field, after, separate, join, left, nonempty
+from Rattle.seedbed_typescript.specs.Cursor use Delimiter, Absent, absent
+from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
+from Rattle.seedbed_typescript.specs.ItemActions use Root
+from Rattle.seedbed_typescript.specs.Tracking use Transition
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, EntryMode, enter
+from Rattle.seedbed_typescript.specs.Roots use Expression
+
+abbrev pub Optional : (ℕ → Type 0) → ℕ → List ℕ → ℕ → ℕ → View → Type 0
+Optional category k s i stop v =
+    (Absent s i k × stop ≡ i × v ≡ nil) ⊎
+    ((first start : ℕ) × Token s i k first × Starts s first start × Item category start stop v)
+
+abbrev pub Suffix : List ℕ → ℕ → ℕ → View → Type 0
+Suffix s i k xs = (end : ℕ) → Token s i k end → xs ≡ nil
+
+pub unique : {category : ℕ → Type 0} {s : List ℕ} {k i a b : ℕ} {u v xs ys : View} →
+    Optional category k s i a u → Optional category k s i b v → join u xs ≡ join v ys →
+    Suffix s a k xs → Suffix s b k ys → u ≡ v × a ≡ b × xs ≡ ys
+unique {xs = xs} {ys} (inl x) (inl y) h _ _ =
+    (grind only (x.2, y.2), grind only (x.1, y.1), grind only (left xs, left ys, h, x.2, y.2))
+unique {b = b} {xs = xs} {ys} (inl x) (inr y) h tail _ =
+    let blank = tail y.0 (rw x.1 y.2) in
+    absurd (nonempty y.4.0 y.1 b y.4.1 ys (grind only (left xs, x.2, blank, y.4.3, h)))
+unique {a = a} {xs = xs} {ys} (inr x) (inl y) h _ tail =
+    let blank = tail x.0 (rw y.1 x.2) in
+    absurd (nonempty x.4.0 x.1 a x.4.1 xs (grind only (left ys, y.2, blank, x.4.3, h)))
+unique (inr x) (inr y) h _ _ =
+    let same = separate x.4 y.4 h in
+    (same.0, same.2, same.3)
+
+abbrev pub Meaning : (ℕ → Type 0) → ℕ → Parser → Parser → Type 0
+Meaning category k a b = Ready a →
+    (v : View) × Optional category k a.source.now a.end b.end v × Output a b v
+
+read : (category : ℕ → Type 0) (k : ℕ) (a b : Parser) → Delimiter k → Transition true a b →
+    (¬ (a.token.kind ≡ k) → b ≡ a) → (a.token.kind ≡ k → (q : Parser) × Skip a q × Root category q b) →
+    Meaning category k a b
+read category k a b simple moved missing filled cur =
+    let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
+    elim cases [
+      | inr h ↦ (nil, inl (absent cur.0 simple h, grind only (missing h), refl),
+            grind only (missing h, vacant a.nodes))
+      | inl h ↦
+          let d = filled h in
+          let q = d.0 in
+          let now = pass a q cur d.1 in
+          let same : q.nodes ≡ a.nodes = grind only (d.1.1) in
+          let t = field category q b now.1 (rw same moved.0) d.2.0 d.2.1 in
+          (t.0, inr (a.token.end, q.token.start, token a k simple cur.0 h,
+              grind only (next q now.0, d.1.1), t.1), after a q b d.1 t.2)
+    ]
+
+root : {conditional : Bool} {a b : Parser} → EntryMode conditional a b (Ok tt) → Root Syntax a b
+root (enter d end) = rw end ((d.2 refl).0.3, (d.2 refl).0.4)
+
+abbrev pub TypeField : Parser → Parser → Type 0
+TypeField = Meaning Syntax 59
+
+abbrev pub ValueField : Parser → Parser → Type 0
+ValueField = Meaning Expression 64
+
+pub annotation-field : {conditional : Bool} {a b : Parser} {r : Step} →
+    Run (annotation conditional false a b r) → r ≡ Ok tt → TypeField a b
+annotation-field {r = Err _} _ ok = absurd (grind only (ok))
+annotation-field {conditional} {a} {b} {r = Ok _} (node d sub) _ =
+    let moved = run {g = annotation conditional false a b (Ok tt)} (node d sub) in
+    read Syntax 59 a b (grind) moved (λ h. (d.0 h).0)
+        (λ h. let t = d.1 h in (t.0, t.1, root (t.3 refl)))
+
+pub value-field : {a b : Parser} {r : Step} →
+    Run (initialize a b r) → r ≡ Ok tt → ValueField a b
+value-field {r = Err _} _ ok = absurd (grind only (ok))
+value-field {a} {b} {r = Ok _} (node d sub) _ =
+    let moved = run {g = initialize a b (Ok tt)} (node d sub) in
+    read Expression 64 a b (grind) moved (λ h. (d.0 h).0)
+        (λ h. let t = d.1 h in (t.0, t.1, ((t.2.1 refl).0.1, (t.2.1 refl).0.2)))

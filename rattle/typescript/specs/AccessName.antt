@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Ident, issue
+from Rattle.seedbed_typescript.specs.Types use AfterDot
+from Rattle.seedbed_typescript.specs.OptionalChain use Optional
+
+abbrev pub Private : Parser → Diagnostic → Type 0
+Private a e =
+    let early = ¬ (a.token.code ≡ 0) × a.token.offset ≤ a.end in
+    (early → e ≡ issue a.token 18030) ×
+    (¬ early → e ≡ record { code = 18030; offset = a.end })
+
+abbrev pub Blank : Parser → Type 0
+Blank a = (a.token.kind ≡ 1) ⊎ (a.token.kind ≡ 3)
+
+abbrev pub Blocked : ℕ → Bool → Parser → Type 0
+Blocked lo opt a = a.token.kind ≡ 81 × ((opt ≡ true) ⊎ Optional a.nodes lo)
+
+abbrev pub Read : ℕ → Bool → Parser → Parser → Step → Type 0
+Read lo opt a b r =
+    ((AfterDot a true ⊎ Blank a) × b ≡ a × r ≡ Err record { code = 1003; offset = a.end }) ⊎
+    (AfterDot a false × ¬ (Blank a) ×
+        ((Blocked lo opt a × b ≡ a × (e : Diagnostic) × Private a e × r ≡ Err e) ⊎
+         (¬ (Blocked lo opt a) × Ident a b r)))
+
+pub success : {lo : ℕ} {opt : Bool} {a b : Parser} → Read lo opt a b (Ok tt) → Ident a b (Ok tt)
+success (inl d) = absurd (grind only (d.2))
+success (inr (_, _, inl d)) = absurd (grind only (d.4))
+success (inr (_, _, inr d)) = d.1

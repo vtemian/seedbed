@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, ◌⊎◌, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.LookProof use Exact
+from Rattle.seedbed_typescript.specs.WindowDriver use look
+
+abbrev pub Equals : List ℕ → ℕ → Type 0
+Equals s end = (t : Token) × (line : Bool) × Look s end t line × t.kind ≡ 64
+
+pub equals : {s : List ℕ} {end : ℕ} {t : Token} {line : Bool} →
+    Exact s end t line → ((t.kind ≡ 64) ↔ Equals s end)
+equals {t = t} {line} d =
+    (λ h. (t, line, d.0, h), λ h. grind only ((d.1 h.0 h.1 h.2).0, h.3))
+
+separator : (s : List ℕ) (end : ℕ) → Equals s end ⊎ ¬ (Equals s end)
+separator s end =
+    let r = look s end in
+    let pick : r.0.kind ≡ 64 ⊎ ¬ (r.0.kind ≡ 64) = grind in
+    elim pick [
+      | inl ok ↦ inl (r.0, r.1, r.2, ok)
+      | inr bad ↦ inr (λ h. bad (grind only ((r.3 h.0 h.1 h.2).0, h.3)))
+    ]
+
+abbrev pub Callable : ℕ → Type 0
+Callable k = (k ≡ 175) ⊎ (k ≡ 178) ⊎ (k ≡ 179) ⊎ (k ≡ 263)
+
+abbrev Member : ℕ → Type 0
+Member k = (k ≡ 167) ⊎ (k ≡ 212)
+
+abbrev Initializer : ℕ → Type 0
+Initializer k = (k ≡ 170) ⊎ (k ≡ 173) ⊎ (k ≡ 209) ⊎ (k ≡ 261)
+
+abbrev pub Name : List ℕ → ℕ → Bool → ℕ → ℕ → Type 0
+Name s parent last prev end =
+    ¬ (Callable parent) × ¬ (parent ≡ 232) × ¬ (parent ≡ 264) ×
+    (Member parent → last ≡ false) ×
+    (Initializer parent → last ≡ true × ¬ (prev ≡ 0) × Equals s end) ×
+    (parent ≡ 304 → last ≡ true) ×
+    (parent ≡ 305 → last ≡ true × prev ≡ 64)
+
+abbrev pub Allowed : List ℕ → ℕ → ℕ → Bool → ℕ → ℕ → Type 0
+Allowed s parent kind last prev end =
+    (kind ≡ 80 → Name s parent last prev end) ×
+    (kind ≡ 242 → ¬ (Callable parent)) ×
+    (kind ≡ 171 → ¬ (parent ≡ 304) × ¬ (parent ≡ 305))
+
+pub decide : (s : List ℕ) (parent kind : ℕ) (last : Bool) (prev end : ℕ) →
+    Allowed s parent kind last prev end ⊎ ¬ (Allowed s parent kind last prev end)
+decide s parent kind last prev end =
+    let id : kind ≡ 80 ⊎ ¬ (kind ≡ 80) = grind in
+    elim id [
+      | inr other ↦ grind only (other)
+      | inl name ↦
+          let init : Initializer parent ⊎ ¬ (Initializer parent) = grind in
+          elim init [
+            | inl value ↦
+                let target = last ≡ true × ¬ (prev ≡ 0) × Equals s end in
+                let ok : target ⊎ ¬ target = grind only (separator s end) in
+                elim ok [
+                  | inr bad ↦ inr (λ h. bad ((h.0 name).4 value))
+                  | inl good ↦ inl (λ _. (grind only (value), grind only (value), grind only (value),
+                        grind only (value), λ _. good, grind only (value), grind only (value)),
+                        grind only (name), grind only (name))
+                ]
+            | inr rest ↦
+                let block : Callable parent ⊎ ¬ (Callable parent) = grind in
+                elim block [
+                  | inl method ↦ inr (λ h. (h.0 name).0 method)
+                  | inr ordinary ↦ grind only (rest, name, ordinary)
+                ]
+          ]
+    ]

@@ -1,0 +1,132 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+mod HeritageDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.HeritageRules cap use
+    Heritage, HeritageCalls, HeritageKeyword, BaseComma, ClauseEnd, initial, keyword, next-base, next-clause,
+    bad-base, base-stalled, bad-follower, clause-stalled, end-clauses
+from Rattle.seedbed_typescript.specs.Prediction use BaseStart, BaseEnd
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.FrameDriver use Done
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, fail
+from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.HeritageBaseDriver cap use Inputs, narrow, Rule, predict
+use Rattle.seedbed_typescript.specs.HeritageBaseDriver cap as base
+use Rattle.seedbed_typescript.specs.FrameDriver as frame
+
+abbrev Path : Phase → Parser → Parser → Step → Type 0
+Path ph a b r = (d : Heritage a ph b r) × ((g : Goal) → Need (HeritageCalls d) g → Run g)
+
+abbrev pub Full : Parser → Parser → Step → Type 0
+Full a b r = Path complete a b r
+
+abbrev Open : Phase → ℕ → Parser → Parser → Type 0
+Open ph k a p = Path ph a p (Ok tt) × Done cap a p (Ok tt) × Ready cap k p
+
+abbrev Return : Parser → Mark → Type 0
+Return a m = Answer cap Full a ⊎ ((b : Parser) × Open clauses 0 a b × m.start < b.token.start)
+
+comma : (x : Parser) → State x → (sep : Bool) × (p : Parser) × BaseComma x sep p × Done cap x p (Ok tt)
+comma x cur =
+    let cases : (x.token.kind ≡ 28) ⊎ ¬ (x.token.kind ≡ 28) = grind in
+    elim cases [
+      | inr miss ↦ (false, x, (grind only (miss), grind, λ _. refl), frame.unchanged cap x cur)
+      | inl hit ↦
+          let d = skip x in
+          (true, d.0, (grind only (hit), λ _. d.1, grind), frame.skip cap x d.0 cur d.1)
+    ]
+
+finish : (a p : Parser) (m : Mark) (sep : Bool) → Open (bases m sep) 3 a p →
+    (sep ≡ true → BaseStart p false) → Return a m
+finish a p m sep pre stop =
+    let cases : BaseEnd p.token.kind ⊎ ¬ (BaseEnd p.token.kind) = grind only (pre.2.1) in
+    elim cases [
+      | inr bad ↦
+          let code = cond sep 1109 1005 in
+          inl (p, Err (issue p.token code), (bad-follower pre.0.0 stop bad refl, pre.0.1),
+              frame.compose a p p pre.1 (fail cap code p pre.2.0 (grind only (bad))))
+      | inl end ↦
+          let b = close m 299 p in
+          let clause : ClauseEnd m sep p b = (stop, end, refl) in
+          let full = frame.wrap cap 299 a p m pre.1 in
+          let ready : Ready cap 0 b = ((pre.2.0.0, full.1), grind only (pre.2.1)) in
+          let progress : (m.start < b.token.start) ⊎ (b.token.start ≤ m.start) = grind only (end) in
+          elim progress [
+            | inl lt ↦ inr (b, ((next-clause pre.0.0 clause lt, pre.0.1), full, ready), lt)
+            | inr stuck ↦ inl (b, Err (issue b.token 1128),
+                (clause-stalled pre.0.0 clause stuck refl, pre.0.1),
+                frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck))))
+          ]
+    ]
+
+abbrev Tick : Parser → Parser → Mark → Type 0
+Tick a p m = Return a m ⊎ ((sep : Bool) × (b : Parser) × Open (bases m sep) 3 a b × p.token.start < b.token.start)
+
+item : (a p : Parser) (m : Mark) → Open (bases m true) 3 a p → BaseStart p true →
+    Inputs (cost cap 11 a) → Tick a p m
+item a p m pre begin inputs =
+    let lower = narrow (cost cap 11 a) (cost cap 10 p) (grind only ((pre.1.3 refl).0)) inputs in
+    bind p Rule (base.total p pre.2 lower)
+        (λ b e bad tail. inl (inl (b, Err e, (bad-base pre.0.0 begin bad.0,
+            λ g h. elim h [ | inl l ↦ pre.0.1 g l | inr r ↦ bad.1 g r ]), frame.compose a p b pre.1 tail)))
+        (λ x d tail.
+            let sep = comma x (frame.state p x pre.2.0 tail) in
+            let b = sep.1 in
+            let step = frame.compose p x b tail sep.3 in
+            let full = frame.compose a p b pre.1 step in
+            let ready : Ready cap 3 b = frame.after p b pre.2 step (grind only (pre.2.1)) in
+            let progress : (p.token.start < b.token.start) ⊎ (b.token.start ≤ p.token.start) = grind only (pre.2.1) in
+            elim progress [
+              | inl lt ↦ inr (sep.0, b, ((next-base pre.0.0 begin d.0 sep.2 lt,
+                  λ g h. elim h [ | inl l ↦ pre.0.1 g l | inr r ↦ d.1 g r ]), full, ready), lt)
+              | inr stuck ↦ inl (inl (b, Err (issue b.token 1128), (base-stalled pre.0.0 begin d.0 sep.2 stuck refl,
+                  λ g h. elim h [ | inl l ↦ pre.0.1 g l | inr r ↦ d.1 g r ]),
+                  frame.compose a b b full (fail cap 1128 b ready.0 (grind only (stuck)))))
+            ])
+
+tick : (a p : Parser) (m : Mark) (sep : Bool) → Open (bases m sep) 3 a p → Inputs (cost cap 11 a) → Tick a p m
+tick a p m false pre _ = inl (finish a p m false pre (λ h. absurd (grind only (h))))
+tick a p m true pre inputs =
+    let d = predict p in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (pre.2.1) in
+    elim cases [
+      | inr end ↦ inl (finish a p m true pre (λ _. rw end at d.1))
+      | inl hit ↦ item a p m pre (rw hit at d.1) inputs
+    ]
+
+items : (n : ℕ) (a p : Parser) (m : Mark) (sep : Bool) → Open (bases m sep) 3 a p →
+    Inputs (cost cap 11 a) → length a.source.now < p.token.start + n → Return a m
+items zero _ _ _ _ pre _ bound = absurd (grind only (bound, pre.1.0.0, pre.2.0.0.1, pre.2.0.0.2))
+items (suc n) a p m sep pre inputs bound =
+    elim (tick a p m sep pre inputs) [
+      | inl end ↦ end
+      | inr d ↦ items n a d.1 m d.0 d.2 inputs (grind only (bound, d.3))
+    ]
+
+list : (n : ℕ) (a p : Parser) → Open clauses 0 a p → Inputs (cost cap 11 a) →
+    length a.source.now < p.token.start + n → Answer cap Full a
+list zero _ _ pre _ bound = absurd (grind only (bound, pre.1.0.0, pre.2.0.0.1, pre.2.0.0.2))
+list (suc n) a p pre inputs bound =
+    let cases : HeritageKeyword p ⊎ ¬ (HeritageKeyword p) = grind only (bound) in
+    elim cases [
+      | inr stop ↦ (p, Ok tt, (end-clauses pre.0.0 stop, pre.0.1), pre.1)
+      | inl kw ↦
+          let d = advance p pre.2 (grind only (kw)) in
+          let mid = frame.compose a p d.0 pre.1 d.2 in
+          let ready : Ready cap 3 d.0 = (d.3.0, grind only (d.3.1)) in
+          let prefix : Open (bases (mark p) true) 3 a d.0 =
+              ((keyword pre.0.0 kw refl d.1, pre.0.1), mid, ready) in
+          elim (items (suc (length a.source.now)) a d.0 (mark p) true prefix inputs (grind only (bound))) [
+            | inl result ↦ result
+            | inr next ↦ list n a next.0 next.1 inputs (grind only (bound, next.2))
+          ]
+    ]
+
+pub total : (a : Parser) → Ready cap 0 a → Inputs (cost cap 11 a) → Answer cap Full a
+total a cur inputs =
+    list (suc (length a.source.now)) a a ((initial, λ _ h. absurd h), frame.unchanged cap a cur.0, cur)
+        inputs (grind only (cur.1))

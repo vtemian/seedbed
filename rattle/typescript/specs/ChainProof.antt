@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod ChainProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.ChainRules cap use Chain
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ChainCalls, node
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, bind, stop, next
+from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
+from Rattle.seedbed_typescript.specs.LoopProof use Loop
+use Rattle.seedbed_typescript.specs.LoopProof as loops
+use Rattle.seedbed_typescript.specs.Derivations cap as links
+use Rattle.seedbed_typescript.specs.ChainRules cap as atoms
+use Rattle.seedbed_typescript.specs.PrimaryProof cap as primary
+use Rattle.seedbed_typescript.specs.TailProof as tail
+use Rattle.seedbed_typescript.specs.SuffixAgreement cap as suffix
+
+abbrev Plan : Bool → Bool → Bool → Clause
+Plan ctor h deco mode a = Then (primary.Plan ctor deco) (Loop (suffix.Part (mark a) ctor h deco)) mode a
+
+agree : (ctor h deco : Bool) → Agrees (Plan ctor h deco)
+agree ctor h deco a =
+    bind {f = primary.Plan ctor deco} {g = Loop (suffix.Part (mark a) ctor h deco)}
+        (primary.unique ctor deco)
+        (loops.agree {action = suffix.Part (mark a) ctor h deco} (suffix.same (mark a) ctor h deco)) a
+
+prefix : (mode : Bool) {ctor h deco : Bool} {a p b : Parser} {r : Step} →
+    (d : Chain ctor h deco a false p (Ok tt)) →
+    ((g : Goal) → Need (ChainCalls d) g → Evidence mode g) →
+    Loop (suffix.Part (mark a) ctor h deco) mode p b r → Plan ctor h deco mode a b r
+prefix _ (atoms.begin atom _ _ _ _) sub rest = next (atom, sub) rest
+prefix mode (atoms.more pre d lt) sub rest =
+    prefix mode pre (λ g k. sub g (inl k)) (loops.next (suffix.plan mode d (λ g k. sub g (inr k))) lt rest)
+
+plan : (mode : Bool) {ctor h deco : Bool} {a b : Parser} {r : Step} →
+    (d : Chain ctor h deco a true b r) →
+    ((g : Goal) → Need (ChainCalls d) g → Evidence mode g) → Plan ctor h deco mode a b r
+plan _ (atoms.failed atom _) sub = stop (atom, sub)
+plan mode (atoms.rejected pre d) sub =
+    prefix mode pre (λ g k. sub g (inl k)) (loops.fail (suffix.plan mode d (λ g k. sub g (inr k))))
+plan mode (atoms.stalled pre d le e) sub =
+    prefix mode pre (λ g k. sub g (inl k)) (loops.stuck (suffix.plan mode d (λ g k. sub g (inr k))) le e)
+plan mode {deco = deco} (atoms.done pre start d eq) sub =
+    prefix mode pre (λ g k. sub g (inl k))
+        (loops.done (suffix.stop mode start (tail.plan cap deco mode d (λ g k. sub g (inr k))) eq))
+
+pub chain : (ctor heritage deco : Bool) (a b : Parser) (r : Step) →
+    Advance (links.chain ctor heritage deco a b r)
+chain ctor heritage deco a b r d sub _ c s (node y other) =
+    agree ctor heritage deco a b c r s (plan true d sub) (plan false y other)

@@ -1,0 +1,47 @@
+from Rattle.seedbed_typescript.specs.Replay use Clear, Transport, identical, Lift
+from Rattle.seedbed_typescript.specs.Goals use seq
+from RattleGenerated.Prelude use Bool, ℕ, inl, inr, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, frame-extend
+from Rattle.seedbed_typescript.specs.ExpressionRules use Assignment, Sequence, Group, Children,
+    first, pair, done, missing, rejected, stalled, bad-sequence, grouped
+
+pub assignment : {lo hi : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Assignment lo a b r → Assignment hi a b r
+assignment {a = a} {b = b} larger x = (frame-extend {a = a} {b = b} larger x.0, x.1)
+
+pub sequence : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Sequence lo full a b r → Sequence hi full a b r
+sequence h (first {a} {b} item) = first (assignment {a = a} {b = b} h item)
+sequence h (pair {rhs = rhs} {stop = stop} pre comma item end advance) =
+    pair {stop = stop} (sequence h pre) comma (assignment {a = rhs} {b = stop} h item) end advance
+sequence h (done pre stop) = done (sequence h pre) stop
+sequence h (missing {a} {b} item) = missing (assignment {a = a} {b = b} h item)
+sequence h (rejected {rhs = rhs} {c = c} pre comma item) =
+    rejected (sequence h pre) comma (assignment {a = rhs} {b = c} h item)
+sequence h (stalled {rhs = rhs} {stop = stop} pre comma item end stuck e) =
+    stalled {stop = stop} (sequence h pre) comma (assignment {a = rhs} {b = stop} h item) end stuck e
+
+pub group : {lo hi k : ℕ} {a b : Parser} {r : Step} →
+    lo ≤ hi → Group lo k a b r → Group hi k a b r
+group h (bad-sequence d) = bad-sequence (sequence h d)
+group h (grouped d stop) = grouped (sequence h d) stop
+
+carry : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} →
+    (h : lo ≤ hi) (d : Sequence lo full a b r) →
+    Clear r → Transport (Children lo d) (Children hi (sequence h d))
+unfolding sequence
+carry _ (first _) _ = identical λ _ eq. rw eq tt
+carry _ (pair _ _ _ _ _) _ =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
+carry _ (done _ _) _ = identical λ _ eq. rw eq tt
+carry _ (missing _) ok = identical λ _ eq. rw eq ok
+carry _ (rejected _ _ _) ok =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq ok ]
+carry _ (stalled _ _ _ _ _ _) _ =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
+
+pub lift : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (seq full a b r) (Children lo {done = full} {a = a} {b = b} {r = r})
+        (Children hi {done = full} {a = a} {b = b} {r = r})
+lift h d ok = (sequence h d, carry h d ok)

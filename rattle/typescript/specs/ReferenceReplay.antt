@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, inl, inr, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.CallReplay use Carries, none, same, join, guard
+from Rattle.seedbed_typescript.specs.EntryReplay use entry
+from Rattle.seedbed_typescript.specs.SourceReplay use options
+from Rattle.seedbed_typescript.specs.ArgumentReplay use list
+from Rattle.seedbed_typescript.specs.AnnotationReplay use assertion
+from Rattle.seedbed_typescript.specs.DocReplay use function
+from Rattle.seedbed_typescript.specs.ReferenceRules use NamedSyntax, ImportArgument, ImportSource, ReferenceSource,
+    Reference, import-open, import-type, import-options, import-close, reference-name, reference-args, reference-end,
+    NamedBase, ImportTypeCalls, ReferenceSourceCalls, ReferenceCalls, NamedCalls
+
+argument : {lo hi : ℕ} {a y : Parser} {query : Bool} →
+    lo ≤ hi → ImportArgument lo (NamedSyntax lo) a query y → ImportArgument hi (NamedSyntax hi) a query y
+argument h d = (d.0, d.1, d.2, d.3, entry h tt d.4)
+
+source : {lo hi : ℕ} {a z : Parser} {query : Bool} →
+    lo ≤ hi → (d : ImportSource lo (NamedSyntax lo) a query z) →
+    (u : ImportSource hi (NamedSyntax hi) a query z) × Carries (ImportTypeCalls lo d) (ImportTypeCalls hi u)
+unfolding argument
+source h (y, arg, inl stop) = ((y, argument h arg, inl stop), same tt)
+source h (y, arg, inr d) =
+    let moved = options h tt d.3 in
+    ((y, argument h arg, inr (d.0, d.1, d.2, moved.0)), join (same tt) moved.1)
+
+origin : {lo hi : ℕ} {a y : Parser} {query imported : Bool} →
+    lo ≤ hi → (d : ReferenceSource lo (NamedSyntax lo) a query imported y) →
+    (u : ReferenceSource hi (NamedSyntax hi) a query imported y) ×
+        Carries (ReferenceSourceCalls lo d) (ReferenceSourceCalls hi u)
+origin _ (inl d) = (inl d, none)
+origin h (inr d) = let moved = source h d.2 in (inr (d.0, d.1, moved.0, d.3), moved.1)
+
+pub reference : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : Reference lo (NamedSyntax lo) m a b r) →
+    (u : Reference hi (NamedSyntax hi) m a b r) × Carries (ReferenceCalls lo d) (ReferenceCalls hi u)
+unfolding argument
+reference _ _ (import-open start err) = (import-open start err, none)
+reference h clear (import-type start left err) = (import-type start left (entry h clear err), same clear)
+reference h clear (import-options arg comma skip d) =
+    let moved = options h clear d in
+    (import-options (argument h arg) comma skip moved.0, join (same tt) moved.1)
+reference h _ (import-close d err) = let moved = source h d in (import-close moved.0 err, moved.1)
+reference h _ (reference-name d err) = let moved = origin h d in (reference-name moved.0 err, moved.1)
+reference h clear (reference-args pre test err) =
+    let moved = origin h pre.1 in
+    (reference-args (pre.0, moved.0, pre.2) test (list h err clear).0, join moved.1 (same clear))
+reference h _ (reference-end pre (inl stop) end) =
+    let moved = origin h pre.1 in
+    (reference-end (pre.0, moved.0, pre.2) (inl stop) end, moved.1)
+reference h _ (reference-end pre (inr args) end) =
+    let moved = origin h pre.1 in
+    (reference-end (pre.0, moved.0, pre.2) (inr (args.0, (list h args.1 tt).0)) end, join moved.1 (same tt))
+
+pub named : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → (d : NamedBase lo (NamedSyntax lo) m a b r) →
+    (u : NamedBase hi (NamedSyntax hi) m a b r) × Carries (NamedCalls lo d) (NamedCalls hi u)
+named h clear d =
+    (((λ w. (reference h clear (d.0 w)).0), d.1,
+        (λ prim other. let n = d.2 prim other in (n.0, n.1, (λ dot. (reference h clear (n.2 dot)).0), n.3)),
+        (λ k. let n = d.3 k in
+            (n.0, n.1, (λ word. (assertion h clear (n.2 word)).0), λ small. (reference h clear (n.3 small)).0)),
+        (λ k. let n = d.4 k in (n.0, n.1, (λ paren. (function h clear (n.2 paren)).0), n.3)), d.5),
+        join (guard (λ k. guard (λ paren. (function h clear ((d.4 k).2 paren)).1)))
+            (join (guard (λ w. (reference h clear (d.0 w)).1))
+                (join (guard (λ p. guard (λ dot. (reference h clear ((d.2 p.0 p.1).2 dot)).1)))
+                    (guard (λ k. join (guard (λ word. (assertion h clear ((d.3 k).2 word)).1))
+                        (guard (λ small. (reference h clear ((d.3 k).3 small)).1)))))))

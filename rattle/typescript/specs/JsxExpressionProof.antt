@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, Ok, Err, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
+mod JsxExpressionProof (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, Take, mark, close
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority, MissingDots, End, Opened
+from Rattle.seedbed_typescript.specs.JsxRules cap use Container
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, seq, ContainerCalls
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.TerminalProof as terminal
+use Rattle.seedbed_typescript.specs.Movement as move
+
+pub priority : (a : Parser) (code : ℕ) {e d : Diagnostic} → Priority a code e → Priority a code d → e ≡ d
+priority a _ l u =
+    let early = ¬ (a.token.kind ≡ 3) × a.token.start < a.token.offset in
+    let cases : early ⊎ ¬ early = grind in
+    elim cases [
+      | inl h ↦ grind only (l.0 h, u.0 h)
+      | inr n ↦ grind only (l.1 n, u.1 n)
+    ]
+
+missing : (p : Parser) {e d : Diagnostic} → MissingDots p e → MissingDots p d → e ≡ d
+missing p l u =
+    let blank = (p.token.kind ≡ 3) ⊎ (p.token.kind ≡ 1 × p.end < p.token.start) in
+    let cases : blank ⊎ ¬ blank = grind in
+    elim cases [
+      | inl h ↦ grind only (l.1 h, u.1 h)
+      | inr n ↦ priority p 1005 (l.2 n) (u.2 n)
+    ]
+
+abbrev Closing : Bool → Mark → Clause
+Closing spread m _ p b r = (z : Parser) × Expect 20 p z r ×
+    b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close m (cond spread 294 295) z ]
+
+closing : (spread : Bool) (m : Mark) → Agrees (Closing spread m)
+closing _ _ p _ _ r s l u = grind only (terminal.expect 20 p l.0 u.0 r s l.1 u.1, l.2, u.2)
+
+abbrev Body : Bool → Mark → Clause
+Body spread m mode x b r =
+    (End x × b ≡ x × r ≡ Err record { code = 1109; offset = x.end }) ⊎
+    (¬ (End x) × Then (Call (seq true)) (Closing spread m) mode x b r)
+
+body : (spread : Bool) (m : Mark) → Agrees (Body spread m)
+body _ _ _ _ _ _ _ (inl l) (inl u) = grind only (l, u)
+body _ _ _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
+body _ _ _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
+body spread m x b c r s (inr l) (inr u) =
+    bind {f = Call (seq true)} {g = Closing spread m} (λ _ _ j _ z h d. h j z d)
+        (closing spread m) x b c r s l.1 u.1
+
+abbrev Dots : Bool → Bool → Parser → Parser → Type 0
+Dots attr spread p x = (spread ≡ true → Expect 26 p x (Ok tt)) ×
+    (spread ≡ false → ¬ (p.token.kind ≡ 20) × (attr ≡ true → x ≡ p) × (attr ≡ false → Take 26 p x))
+
+dots : (attr spread : Bool) (p : Parser) {x y : Parser} → Dots attr spread p x → Dots attr spread p y → x ≡ y
+dots _ true p l u = move.skip {a = p} (l.0 refl).1 (u.0 refl).1
+dots true false _ l u = grind only ((l.1 refl).1 refl, (u.1 refl).1 refl)
+dots false false p l u = terminal.take {k = 26} {a = p} ((l.1 refl).2 refl) ((u.1 refl).2 refl)
+
+abbrev Tail : Bool → Bool → Mark → Clause
+Tail attr spread m mode p b r =
+    (spread ≡ false × (x : Parser) × Expect 20 p x (Ok tt) × b ≡ close m 295 x × r ≡ Ok tt) ⊎
+    (spread ≡ true × (e : Diagnostic) × MissingDots p e × b ≡ p × r ≡ Err e) ⊎
+    ((x : Parser) × Dots attr spread p x × Body spread m mode x b r)
+
+tail : (attr spread : Bool) (m : Mark) → Agrees (Tail attr spread m)
+tail _ _ _ p _ _ _ _ (inl l) (inl u) =
+    grind only (move.skip {a = p} l.2.1 u.2.1, l.3, u.3, l.4, u.4)
+tail _ _ _ _ _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (l.0, u.0))
+tail _ _ _ _ _ _ _ _ (inr (inl l)) (inl u) = absurd (grind only (l.0, u.0))
+tail _ _ _ _ _ _ _ _ (inl l) (inr (inr u)) = absurd ((u.1.1 l.0).0 l.2.0)
+tail _ _ _ _ _ _ _ _ (inr (inr l)) (inl u) = absurd ((l.1.1 u.0).0 u.2.0)
+tail _ _ _ p _ _ _ _ (inr (inl l)) (inr (inl u)) = grind only (missing p l.2 u.2, l.3, u.3, l.4, u.4)
+tail _ _ _ _ _ _ _ _ (inr (inl l)) (inr (inr u)) = absurd (l.2.0 (u.1.0 l.0).0)
+tail _ _ _ _ _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (u.2.0 (l.1.0 u.0).0)
+tail attr spread m p b c r s (inr (inr l)) (inr (inr u)) =
+    body spread m l.0 b c r s l.2 (rw (dots attr spread p l.1 u.1) u.2)
+
+abbrev pub Plan : Bool → Bool → Clause
+Plan attr spread mode a = Then (Token 19) (Tail attr spread (mark a)) mode a
+
+pub agree : (attr spread : Bool) → Agrees (Plan attr spread)
+agree attr spread a = bind {f = Token 19} {g = Tail attr spread (mark a)}
+    (token 19) (tail attr spread (mark a)) a
+
+opened : (attr spread mode : Bool) {a x b : Parser} {r : Step} →
+    Opened attr spread a x → Body spread (mark a) mode x b r → Plan attr spread mode a b r
+opened _ _ _ {x = x} h d = next h.1 (inr (inr (x, (h.2, h.3), d)))
+
+pub plan : (attr spread mode : Bool) {a b : Parser} {r : Step} → (d : Container attr spread a b r) →
+    ((g : Goal) → Need (ContainerCalls d) g → Evidence mode g) → Plan attr spread mode a b r
+plan _ _ _ (jsx.opening h) _ = stop h
+plan _ _ _ (jsx.vacant {x = x} k h e eq) _ = next h (inl (k, x, e, eq, refl))
+plan _ _ _ (jsx.ellipsis {e = e} k h d) _ = next h (inr (inl (k, e, d, refl, refl)))
+plan attr spread mode (jsx.absent h k e) _ =
+    opened attr spread mode h (inl (k, refl, grind only (e)))
+plan attr spread mode (jsx.invalid h n _) sub =
+    opened attr spread mode h (inr (n, stop (sub _ refl)))
+plan attr spread mode (jsx.populated {z = z} h n _ k eq) sub =
+    opened attr spread mode h (inr (n, next (sub _ refl) (z, k, eq)))

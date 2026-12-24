@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc, ◌*◌, ◌-◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid, Decimal, zero as empty, append
+from Rattle.seedbed_typescript.specs.Escapes use fixed
+
+pub digit : (b : ℕ) → Valid b → (d : ℕ) × Hex b d × d < 16
+digit b (inl dec) = (b - 48, grind only (dec), grind only (dec))
+digit b (inr (inl upper)) = (b - 55, grind only (upper), grind only (upper))
+digit b (inr (inr lower)) = (b - 87, grind only (lower), grind only (lower))
+
+abbrev Result : List ℕ → ℕ → ℕ → Type 0
+Result s start cap =
+    (j v : ℕ) × HexRun s start j v × start ≤ j × j ≤ length s × j ≤ cap ×
+        (j < cap → ¬ (Valid (get_or s j 0)))
+
+scan : (n : ℕ) (s : List ℕ) (start cap i v : ℕ) → HexRun s start i v →
+    i ≤ length s → i + n ≡ cap → Result s start cap
+scan zero s start cap i v pre room end =
+    (i, v, pre, (fixed pre).0, room, grind only (end), λ bad. absurd (grind only (end, bad)))
+scan (suc n) s start cap i v pre room end =
+    let cases : Valid (get_or s i 0) ⊎ ¬ (Valid (get_or s i 0)) = grind in
+    elim cases [
+      | inr halt ↦ (i, v, pre, (fixed pre).0, room, grind only (end), λ _. halt)
+      | inl ok ↦
+          let d = digit (get_or s i 0) ok in
+          let lt : i < length s = grind only (ok, with_elements) in
+          let more : (v ≤ 1114111) ⊎ (1114111 < v) = grind in
+          elim more [
+            | inl low ↦ scan n s start cap (i + 1) (v * 16 + d.0)
+                (append pre lt d.1 d.2 (λ _. refl) (λ bad. absurd (grind only (bad, low))))
+                (grind only (lt)) (grind only (end))
+            | inr high ↦ scan n s start cap (i + 1) v
+                (append pre lt d.1 d.2 (λ bad. absurd (grind only (bad, high))) (λ _. refl))
+                (grind only (lt)) (grind only (end))
+          ]
+    ]
+
+pub run : (s : List ℕ) (start cap : ℕ) → start ≤ length s → start ≤ cap → Result s start cap
+run s start cap room lo = scan (cap - start) s start cap start 0 empty room (grind only (lo))
+
+pub spill : {s : List ℕ} {start j v : ℕ} → HexRun s start j v → 1114111 < v →
+    (i w d : ℕ) × HexRun s start i w × w ≤ 1114111 × i < j × i < length s ×
+        Hex (get_or s i 0) d × d < 16 × 1114111 < w * 16 + d
+spill empty high = absurd (grind only (high))
+spill (append {i} {v} {d = d} pre lt hex ok add _) high =
+    let cases : (v ≤ 1114111) ⊎ (1114111 < v) = grind in
+    elim cases [
+      | inl low ↦ (i, v, d, pre, low, grind, lt, hex, ok, grind only (high, add low))
+      | inr earlier ↦
+          let r = spill pre earlier in
+          (r.0, r.1, r.2, r.3, r.4, grind only (r.5), r.6, r.7, r.8, r.9)
+    ]

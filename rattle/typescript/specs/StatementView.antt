@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use List, ℕ, length, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Tree use Preserves
+from Rattle.seedbed_typescript.specs.FileRules use Prefix, Completed, empty, snoc
+from Rattle.seedbed_typescript.specs.Derivations use node
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.Statements use Statement, Lead
+from Rattle.seedbed_typescript.specs.Forest use Layout, View, Means, nil, add, empty as none, snoc as extend
+from Rattle.seedbed_typescript.specs.TreeMeaning use Body, none as vacant, statement
+from Prim.Native.Nat use suc, ◌-◌
+from native.List use get_elem?, get_elem?-eq-get_or
+from std.Option use some
+
+pub data Sequence (cap : ℕ) (xs : List Node) (initial : Parser) : Parser → View → Type 0 where
+    start : Sequence cap xs initial initial nil
+    step : {a b : Parser} {v children : View} {k : ℕ} →
+        Sequence cap xs initial a v → Completed cap a b → a.token.start < b.token.start →
+        Statement k → Lead a.token.kind k → length a.nodes < length b.nodes →
+        get_elem? xs (length b.nodes - 1) ≡ some record { kind = k; first = length a.nodes; start = a.token.start; end = b.end } →
+        Means xs (length a.nodes) (length b.nodes - 1) children →
+        Sequence cap xs initial b (add v k a.token.start b.end children)
+
+unfoldable pub width : View → ℕ
+width nil = 0
+width (add pre _ _ _ _) = width pre + 1
+
+pub bound : {cap : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →
+    Sequence cap xs initial stop v → initial.token.start + width v ≤ stop.token.start
+unfolding width
+bound start = grind
+bound (step pre _ lt _ _ _ _ _) = grind only (bound pre, lt)
+
+pub body : {cap : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →
+    Sequence cap xs initial stop v → Body v
+body start = vacant
+body (step pre _ _ kind _ _ _ _) = statement (body pre) kind
+
+pub replay : {lo hi : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →
+    lo ≤ hi → Sequence lo xs initial stop v → Sequence hi xs initial stop v
+replay _ start = start
+replay h (step pre item lt kind lead pos row kids) =
+    step (replay h pre) (item.0, run h item.1 tt) lt kind lead pos row kids
+
+abbrev blank : Node
+blank = record { kind = 0; start = 0; end = 0; first = 0 }
+
+pub prefix : {cap : ℕ} {xs : List Node} {initial stop : Parser} →
+    Layout xs (length xs) → Prefix cap initial stop → Preserves stop.nodes xs →
+    (v : View) × Sequence cap xs initial stop v × Means xs (length initial.nodes) (length stop.nodes) v ×
+        length initial.nodes ≤ length stop.nodes
+prefix _ empty keep = (nil, start, none, grind)
+prefix {cap} {xs} {initial = initial} file (snoc {a} {b} pre (k, node d needs) lt) keep =
+    let frame = d.0.1 in
+    let ok = d.0.4 refl in
+    let earlier : Preserves a.nodes xs =
+        (grind only (frame.2, keep.0), λ i x h.
+            grind only (frame.2, frame.4 i x h, keep.1 i x (grind only (h, frame.2)))) in
+    let old = prefix file pre earlier in
+    let n = last b in
+    let i = length b.nodes - 1 in
+    let pos : i < length b.nodes = grind only (ok.1) in
+    let room : i < length xs = grind only (pos, keep.0) in
+    let found = rw (keep.1 i blank pos) at (get_elem?-eq-get_or xs blank room) in
+    let child = file i n room found in
+    let v = add old.0 n.kind a.token.start b.end child.1.0 in
+    let tree : Means xs (length initial.nodes) (suc i) (add old.0 n.kind n.start n.end child.1.0) =
+        extend {n = n} found room (grind only (old.3, ok.0.0.2)) child.0
+            (rw ok.0.0.2 old.2) child.1.1 in
+    (v, step old.1 (k, node d needs) lt ok.0.1 ok.0.2 ok.1
+        (grind only (found, ok.0.0)) (rw (← ok.0.0.2) child.1.1),
+        grind only (tree, ok.0.0, pos), grind only (old.3, ok.1))
+
+pub forget : {cap : ℕ} {xs : List Node} {initial stop : Parser} {v : View} →
+    Sequence cap xs initial stop v → Prefix cap initial stop
+forget start = empty
+forget (step pre item lt _ _ _ _ _) = snoc (forget pre) item lt

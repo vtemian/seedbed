@@ -1,0 +1,56 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, Ok, length, [], ◌∷◌, ◌++◌, refl, inl, inr,
+    ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or, get_elem?, get_or-append, get_elem?-eq-get_or
+from std.Option use some
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tree use Appended, Copied
+from Rattle.seedbed_typescript.specs.CopyProof use Backward
+from Rattle.seedbed_typescript.specs.CopyView use backward
+from Rattle.seedbed_typescript.specs.ConstraintRules use Scratch, ConstraintValueCalls
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.GenericGrowth false use value
+from Rattle.seedbed_typescript.specs.RunGrowth false use run
+
+pub valid : {cap : ℕ} {a x : Parser} → (d : Scratch cap a x (Ok tt)) →
+    ((g : Goal) → Need (ConstraintValueCalls cap d) g → Run cap g) → Backward x.nodes
+valid d calls = backward (value d (λ g h. run (calls g h))).1
+
+abbrev blank : Node
+blank = record { kind = 0; start = 0; end = 0; first = 0 }
+
+copy : (before src : List Node) (i : ℕ) → i ≤ length src → Backward src →
+    (out : List Node) × Copied before src out i
+copy before src zero le back =
+    (before, (le, grind, (grind, λ _ _ _. refl), λ _ _ lt. absurd (grind only (lt))))
+copy before src (suc i) le back =
+    let room : i < length src = grind only (le) in
+    let pre = copy before src i (grind only (le)) back in
+    let n = get_or src i blank in
+    let row = record n { first = n.first + length before } in
+    let out = pre.0 ++ [ row ] in
+    let hit : get_elem? out (length pre.0) ≡ some row = grind with_elements in
+    let size : length out ≡ suc (length pre.0) = grind with_elements in
+    (out, (le, grind only (pre.1.1, size),
+        (grind only (pre.1.1, size), λ j d lt.
+            grind only (pre.1.2.1 j d lt, get_or-append pre.0 [ row ] d j (grind only (lt, pre.1.1)))),
+        λ j d lt.
+            let cases : (j < i) ⊎ (j ≡ i) = grind only (lt) in
+            elim cases [
+              | inl old ↦
+                  let keep = get_or-append pre.0 [ row ] d (length before + j) (grind only (pre.1.1, old)) in
+                  ((pre.1.3 j d old).0, grind only (keep, (pre.1.3 j d old).1))
+              | inr last ↦
+                  let read : get_or src i d ≡ n =
+                      grind only (get_elem?-eq-get_or src d room, get_elem?-eq-get_or src blank room) in
+                  let end : length pre.0 < length out = grind only (size) in
+                  (back j d (grind only (last, room)),
+                      grind only (last, read, pre.1.1, hit, get_elem?-eq-get_or out d end))
+            ]))
+
+pub total : (before src : List Node) → Backward src → (out : List Node) × Appended before src out true
+total before src back =
+    let done = copy before src (length src) (grind) back in
+    (done.0, (λ _. done.1, λ bad. absurd (grind only (bad))))

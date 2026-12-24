@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+mod ClassElements (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
+from RattleGenerated.Prelude use ◌||◌
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Root, enter, Step, issue, Semicolon, close, mark, Take
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Modifiers, Modified, ModifiedCalls
+from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
+from Rattle.seedbed_typescript.specs.Prediction use Name
+from Rattle.seedbed_typescript.specs.ItemRules cap use Body
+from Rattle.seedbed_typescript.specs.JumpRules cap use child
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, modifiers, class, annotation, initialize
+
+abbrev pub MissingClass : Parser → Diagnostic → Type 0
+MissingClass p e = e ≡ record { code = 1109; offset = p.end }
+
+abbrev pub Earlier : Parser → Diagnostic → Type 0
+Earlier p e = p.end < e.offset × ((e.code ≡ 1003) ⊎ (e.code ≡ 1005) ⊎ (e.code ≡ 1109)) ×
+    ¬ (p.token.kind ≡ 86)
+
+abbrev pub ClassStart : Parser → Parser → Type 0
+ClassStart a p = a.token.kind ≡ 60 × Modified a p × p.token.kind ≡ 86
+
+pub data Decorated (a : Parser) : Parser → Step → Type 0 where
+    modifiers-failed : {b : Parser} {e d : Diagnostic} →
+        a.token.kind ≡ 60 → Modifiers false a b (Err d) →
+        (Earlier b d → MissingClass b e) → (¬ (Earlier b d) → e ≡ d) → Decorated a b (Err e)
+    absent-class : {b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 60 → Modified a b → ¬ (b.token.kind ≡ 86) → MissingClass b e → Decorated a b (Err e)
+    class-depth : {p b : Parser} {e : Diagnostic} →
+        ClassStart a p → cap ≤ p.depth → Exhausted p b e → Decorated a b (Err e)
+    expression-class : {p b : Parser} {r : Step} →
+        ClassStart a p → p.depth < cap →
+        Body (enter p) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Decorated a b r
+
+abbrev pub FieldEnd : ℕ → ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+FieldEnd name start typed initialized a b r =
+    let k = a.token.kind in
+    let decorator = k ≡ 60 × a.line ≡ false in
+    let call = k ≡ 21 in
+    let terminator = (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (a.line ≡ true) in
+    let absent = initialized ≡ false × ¬ terminator in
+    let variable = eqb name 87 || eqb name 121 || eqb name 115 in
+    let code = cond variable 1440 (cond (eqb name 142) 1228 1434) in
+    (decorator → b ≡ a × r ≡ Err (issue a.token 1436)) ×
+    (call → b ≡ a × r ≡ Err (issue a.token 1441)) ×
+    (¬ decorator → ¬ call →
+        (absent → typed ≡ true → b ≡ a × r ≡ Err (issue a.token 1442)) ×
+        (absent → typed ≡ false → Name name → b ≡ a × r ≡ Err record { code = code; offset = start }) ×
+        (¬ (absent × ((typed ≡ true) ⊎ Name name)) → Semicolon a b r))
+
+abbrev pub FieldMark : Bool → Parser → Parser → Type 0
+FieldMark optional a p =
+    let allow = optional ≡ false × a.line ≡ false in
+    (allow → Take 54 a p) × (¬ allow → p ≡ a)
+
+abbrev pub fieldContext : Parser → Parser
+fieldContext x = record x { in_async = false; generator = false; no_in = false }
+
+abbrev pub afterValue : Parser → Parser → Parser
+afterValue x y = record y { in_async = x.in_async; generator = x.generator; no_in = x.no_in }
+
+pub data ClassField (m : Mark) (name start : ℕ) (optional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    field-type-error : {p b : Parser} {e : Diagnostic} → FieldMark optional a p →
+        Annotation false p b (Err e) → ClassField m name start optional a b (Err e)
+    field-value-error : {p x b : Parser} {e : Diagnostic} → FieldMark optional a p →
+        Annotation false p x (Ok tt) → Initializer (fieldContext x) b (Err e) →
+        ClassField m name start optional a b (Err e)
+    field-result : {p x y z b : Parser} {r : Step} → FieldMark optional a p →
+        Annotation false p x (Ok tt) → Initializer (fieldContext x) y (Ok tt) →
+        FieldEnd name start (eqb p.token.kind 59) (eqb x.token.kind 64) (afterValue x y) z r →
+        b ≡ elim r [ | Ok _ ↦ close m 173 z | Err _ ↦ z ] → ClassField m name start optional a b r
+
+abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    ClassField m k start opt a b r → Calls
+FieldCalls (field-type-error {p} {b} {e} _ _) = one (annotation true false p b (Err e))
+FieldCalls (field-value-error {p} {x} {b} {e} _ _ _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (fieldContext x) b (Err e)))
+FieldCalls (field-result {p} {x} {y} _ _ _ _ _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (fieldContext x) y (Ok tt)))
+
+abbrev pub DecoratedCalls : {a b : Parser} {r : Step} → Decorated a b r → Calls
+DecoratedCalls {a} (modifiers-failed {b} {d} _ _ _ _) = one (modifiers false a b (Err d))
+DecoratedCalls (absent-class _ d _ _) = ModifiedCalls d
+DecoratedCalls (class-depth start _ _) = ModifiedCalls start.1
+DecoratedCalls {a} (expression-class {p} {b} {r} start _ _ _) =
+    both (ModifiedCalls start.1) (one (class (mark a) true false (enter p) (child b r) r))

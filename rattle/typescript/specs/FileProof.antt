@@ -1,0 +1,4 @@
+pub from Rattle.seedbed_typescript.specs.FileAgreement 256 use Conflict, rewind, same-state, conflict, same-file, Pass, pass, initial, depth
+pub from Rattle.seedbed_typescript.specs.FileAgreement 256 use Divergence, raw, checked, same-output, Agreement, unique
+pub from Rattle.seedbed_typescript.specs.FileAgreement 256 use parse-agrees, check-agrees, Ready, determined, checked-determined
+pub from Rattle.seedbed_typescript.specs.FileAgreement 256 use ready, Exact, exact, checked-exact

@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, eqb, cond, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.specs.Quoted use Braced, Short, Escape, Decimal
+from Rattle.seedbed_typescript.specs.QuoteProof use Issue, issue
+from Rattle.seedbed_typescript.specs.HexDriver use run
+from Rattle.seedbed_typescript.specs.Escapes use fixed
+
+abbrev flag : ℕ → ℕ → ℕ → ℕ → ℕ × ℕ
+flag c p d q = (cond (eqb c 0) d c, cond (eqb c 0) q p)
+
+braced : (s : List ℕ) (start c p : ℕ) → start ≤ length s →
+    (d q : ℕ) × Braced s start c p d q
+braced s start c p room =
+    let r = run s start (length s) room room in
+    let j = r.0 in
+    let range : (j ≡ start) ⊎ (start < j × 1114111 < r.1) ⊎
+        (start < j × r.1 ≤ 1114111 × get_or s j 0 ≡ 125) ⊎
+        (start < j × r.1 ≤ 1114111 × ¬ (get_or s j 0 ≡ 125)) = grind only (r.3) in
+    elim range [
+      | inl empty ↦
+          let e = flag c p 1125 start in
+          (e.0, e.1, (j, r.1, r.2, r.3, r.4, r.6, λ _. (refl, refl), grind only (empty), grind only (empty)))
+      | inr (inl large) ↦
+          let e = flag c p 1198 start in
+          (e.0, e.1, (j, r.1, r.2, r.3, r.4, r.6, grind only (large), λ _ _. (refl, refl), grind only (large)))
+      | inr (inr (inl close)) ↦
+          (c, p, (j, r.1, r.2, r.3, r.4, r.6, grind only (close), grind only (close), grind only (close)))
+      | inr (inr (inr miss)) ↦
+          let e = flag c p (cond (eqb j (length s)) 1126 1199) j in
+          (e.0, e.1, (j, r.1, r.2, r.3, r.4, r.6, grind only (miss), grind only (miss), grind only (miss)))
+    ]
+
+short : (s : List ℕ) (start end c p : ℕ) → start ≤ length s → start ≤ end →
+    (d q : ℕ) × Short s start end c p d q
+short s start end c p room lo =
+    let r = run s start end room lo in
+    let range : (r.0 ≡ end) ⊎ (r.0 < end) = grind only (r.5) in
+    elim range [
+      | inl full ↦ (c, p, (r.0, fixed r.2, r.5, λ _. (refl, refl), λ bad. absurd (grind only (full, bad))))
+      | inr early ↦
+          let e = flag c p 1125 r.0 in
+          (e.0, e.1, (r.0, fixed r.2, r.5, grind only (early), λ lt. (r.6 lt, (refl, refl))))
+    ]
+
+read : (s : List ℕ) (i c p : ℕ) → i + 1 < length s → (d q : ℕ) × Escape s i c p d q
+read s i c p lt =
+    let b = get_or s (i + 1) 0 in
+    let x = get_or s (i + 2) 0 in
+    let high = (b ≡ 56) ⊎ (b ≡ 57) in
+    let octal = Decimal b × (¬ (b ≡ 48) ⊎ Decimal x) in
+    let brace = b ≡ 117 × x ≡ 123 in
+    let hex = (b ≡ 120) ⊎ (b ≡ 117) in
+    let first : (b ≡ 48) ⊎ ¬ (b ≡ 48) = grind in
+    let test : octal ⊎ ¬ octal = elim first [
+        | inl z ↦
+            let second : Decimal x ⊎ ¬ (Decimal x) = grind in
+            elim second [
+              | inl dec ↦ inl (grind only (z), inr dec)
+              | inr nan ↦ inr (λ h. elim h.1 [ | inl neq ↦ neq z | inr dec ↦ nan dec ])
+            ]
+        | inr nz ↦
+            let initial : Decimal b ⊎ ¬ (Decimal b) = grind in
+            elim initial [
+              | inl dec ↦ inl (dec, inl nz)
+              | inr nan ↦ inr (λ h. nan h.0)
+            ]
+    ] in
+    let cases : high ⊎ (¬ high × octal) ⊎ brace ⊎ (¬ brace × hex) ⊎ (¬ octal × ¬ hex) = elim test [
+        | inl yes-oct ↦ grind only (yes-oct)
+        | inr no-oct ↦ grind only (no-oct)
+    ] in
+    elim cases [
+      | inl decimal ↦
+          let e = flag c p 1488 i in
+          (e.0, e.1, grind only (decimal))
+      | inr (inl legacy) ↦
+          let e = flag c p 1487 i in
+          (e.0, e.1, grind only (legacy))
+      | inr (inr (inl curly)) ↦
+          let e = braced s (i + 3) c p (grind only (curly, with_elements)) in
+          (e.0, e.1, (grind only (curly), grind only (curly), λ _. e.2, grind only (curly), grind only (curly)))
+      | inr (inr (inr (inl digit))) ↦
+          let e = short s (i + 2) (i + 2 + cond (eqb b 120) 2 4) c p (grind only (lt)) (grind) in
+          (e.0, e.1, (grind only (digit), grind only (digit), grind only (digit), λ _ _. e.2, grind only (digit)))
+      | inr (inr (inr (inr plain))) ↦ (c, p, grind only (plain))
+    ]
+
+pub safe : {s : List ℕ} {i c p d q : ℕ} → Escape s i c p d q → ¬ (c ≡ 2321) → ¬ (d ≡ 2321)
+safe {s} {i} {c} {p} {d} a clean =
+    let u = get_or s (i + 1) 0 in
+    let brace = u ≡ 117 × get_or s (i + 2) 0 ≡ 123 in
+    let hex = (u ≡ 120) ⊎ (u ≡ 117) in
+    let long : brace → ¬ (d ≡ 2321) = λ h.
+        let x = a.2 h in grind only (clean, x.3, x.6, x.7, x.8) in
+    let small : ¬ brace → hex → ¬ (d ≡ 2321) = λ h f.
+        let x = a.3 h f in grind only (clean, x.2, x.3, x.4) in
+    grind only (a.0, a.1, a.4, clean, long, small)
+
+pub total : (s : List ℕ) (i c p : ℕ) → i + 1 < length s → (d q : ℕ) × Issue s i c p d q
+total s i c p lt =
+    let e = read s i c p lt in
+    (e.0, e.1, issue e.2)

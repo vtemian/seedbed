@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use List, ℕ, cond, eqb, length, refl, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, anchor, precise, growth
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, prefix, interval, interpret
+from native.List use take-length, get_or, get_elem?-eq-get_or
+
+abbrev pub start : ℕ → ℕ → ℕ → ℕ → ℕ
+start physical display k i = cond (eqb k 80) i (cond (eqb i physical) display i)
+
+pub shift : ℕ → ℕ → View → View
+shift _ _ nil = nil
+shift a b (add pre k i j kids) = add (shift a b pre) k (start a b k i) j (shift a b kids)
+
+pub tree : (a b k i j : ℕ) (kids : View) →
+    shift a b (add nil k i j kids) ≡ add nil k (start a b k i) j (shift a b kids)
+unfolding shift
+tree _ _ _ _ _ _ = refl
+
+identity : (a : ℕ) (v : View) → shift a a v ≡ v
+unfolding shift
+identity _ nil = refl
+identity a (add pre _ _ _ kids) = grind only (identity a pre, identity a kids)
+
+transport : (a b : ℕ) {xs ys : List Node} {lo hi : ℕ} {v : View} →
+    Means xs lo hi v → length ys ≡ length xs →
+    ((i : ℕ) (d : Node) → i < length xs → lo ≤ i → get_or ys i d ≡ anchor a b (get_or xs i d)) →
+    Means ys lo hi (shift a b v)
+unfolding shift
+transport _ _ empty _ _ = empty
+transport a b {xs} {ys} (snoc {i = i} {n} {siblings} {children} read lt l u pre kids) size same =
+    let room : i < length ys = grind only (size, lt) in
+    let m = record n { start = start a b n.kind n.start } in
+    let hit : get_or ys i n ≡ m =
+        grind only (read, get_elem?-eq-get_or xs n lt, same i n lt (grind only (l, u))) in
+    let lhs = transport a b {ys = ys} pre size same in
+    let rhs = transport a b {ys = ys} kids size (λ j d h bound. same j d h (grind only (l, bound))) in
+    snoc {n = m} (grind only (hit, get_elem?-eq-get_or ys n room)) room l u lhs rhs
+
+pub exact : (xs : List Node) (a b : ℕ) (v : View) →
+    adjusted (encode v xs) (length xs) a b ≡ encode (shift a b v) xs
+exact xs a b v =
+    let initial = interpret v xs in
+    let ys = adjusted (encode v xs) (length xs) a b in
+    let change = precise (encode v xs) (length xs) a b in
+    let keep = growth xs (encode v xs) a b (initial.0, (v, initial.1)) in
+    let moved = transport a b {ys = ys} initial.1 change.0 (λ i d h. (change.1 i d h).0) in
+    let current : Means ys (length xs) (length ys) (shift a b v) = grind only (moved, change.0) in
+    let rows = interval current (grind) in
+    grind only (rows, prefix keep.0, take-length ys)
+
+pub anchored : (xs : List Node) (a b : ℕ) (v : View) →
+    cond (eqb a b) (encode v xs) (adjusted (encode v xs) (length xs) a b) ≡ encode (shift a b v) xs
+anchored xs a b v = grind only (identity a v, exact xs a b v)

@@ -1,0 +1,196 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
+from Rattle.seedbed_typescript.specs.SourceRules 256 use Item
+pub from Rattle.seedbed_typescript.specs.Types use AfterDot
+from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+
+abbrev pub EntityHead : Bool → ℕ → Parser → Parser → Step → Type 0
+EntityHead strict missing a b r =
+    let k = a.token.kind in
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = missing; offset = a.end }) ×
+    (¬ (k ≡ 1) → strict ≡ true → ContextIdentifier a b r) ×
+    (¬ (k ≡ 1) → strict ≡ false →
+        elim r [ | Ok _ ↦ 80 ≤ k × Emit 80 a b | Err e ↦ k < 80 × Reject missing a b e ])
+
+abbrev pub EntityRight : Bool → Parser → Parser → Step → Type 0
+EntityRight strict a b r =
+    (AfterDot a true × b ≡ a × r ≡ Err record { code = 1003; offset = a.end }) ⊎
+    (AfterDot a false ×
+        (a.token.kind ≡ 81 → b ≡ a × r ≡ Err record { code = 1003; offset = a.token.end }) ×
+        (¬ (a.token.kind ≡ 81) → EntityHead strict 1003 a b r))
+
+abbrev pub Dot : Parser → Parser → Type 0
+Dot p q = p.token.kind ≡ 25 × Skip p q
+
+abbrev pub Qualified : Bool → Parser → Parser → Parser → Type 0
+Qualified strict p q x = Dot p q × ¬ (q.token.kind ≡ 30) × EntityRight strict q x (Ok tt)
+
+pub data EntityPrefix (strict : Bool) (missing : ℕ) (a : Parser) : Parser → Type 0 where
+    simple : {b : Parser} → EntityHead strict missing a b (Ok tt) → EntityPrefix strict missing a b
+    qualified : {p q x b : Parser} → EntityPrefix strict missing a p → Qualified strict p q x →
+        b ≡ close (mark a) 167 x → p.token.start < b.token.start → EntityPrefix strict missing a b
+
+pub data Entity (strict : Bool) (missing : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    head-error : {b : Parser} {e : Diagnostic} → EntityHead strict missing a b (Err e) →
+        Entity strict missing a b (Err e)
+    dot-angle : {p b : Parser} → EntityPrefix strict missing a p → Dot p b → b.token.kind ≡ 30 →
+        Entity strict missing a b (Ok tt)
+    right-error : {p q b : Parser} {e : Diagnostic} → EntityPrefix strict missing a p →
+        Dot p q → ¬ (q.token.kind ≡ 30) → EntityRight strict q b (Err e) → Entity strict missing a b (Err e)
+    entity-stalled : {p q x b : Parser} {e : Diagnostic} → EntityPrefix strict missing a p →
+        Qualified strict p q x → b ≡ close (mark a) 167 x → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Entity strict missing a b (Err e)
+    entity-end : {b : Parser} → EntityPrefix strict missing a b → ¬ (b.token.kind ≡ 25) →
+        Entity strict missing a b (Ok tt)
+
+abbrev pub SpecifierStart : Parser → Parser → Type 0
+SpecifierStart a x =
+    (a.token.kind ≡ 161 → (n : ℕ) × Nth a 1 n × ¬ (n ≡ 11)) ×
+    (typed : Bool) × TypeSpecifier a typed × (typed ≡ true → Expect 156 a x (Ok tt)) ×
+    (typed ≡ false → x ≡ a)
+
+abbrev pub SpecifierTarget : Parser → Parser → Type 0
+SpecifierTarget a p =
+    (x : Parser) × SpecifierStart a x × (n : ℕ) × Nth x 1 n ×
+    (n ≡ 130 → (y : Parser) × Module x y (Ok tt) × Expect 130 y p (Ok tt)) ×
+    (¬ (n ≡ 130) → p ≡ x)
+
+abbrev pub BadBinding : Bool → Parser → Type 0
+BadBinding importing p =
+    importing ≡ true × ¬ (p.token.kind ≡ 81) × ¬ (ContextName p p.token.kind)
+
+pub data Specifier (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    stray-from : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 161 → Nth a 1 11 →
+        Reject 1005 a b e → Specifier importing a b (Err e)
+    bad-source : {x b : Parser} {e : Diagnostic} → SpecifierStart a x → Nth x 1 130 →
+        Module x b (Err e) → Specifier importing a b (Err e)
+    missing-as : {x y b : Parser} {e : Diagnostic} → SpecifierStart a x → Nth x 1 130 →
+        Module x y (Ok tt) → Expect 130 y b (Err e) → Specifier importing a b (Err e)
+    missing-name : {b : Parser} {e : Diagnostic} → SpecifierTarget a b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → Specifier importing a b (Err e)
+    bad-binding : {p b : Parser} {e : Diagnostic} → SpecifierTarget a p → ¬ (p.token.kind ≡ 1) →
+        BadBinding importing p → Reject 1003 p b e → Specifier importing a b (Err e)
+    specifier : {p q b : Parser} {r : Step} → SpecifierTarget a p → ¬ (p.token.kind ≡ 1) →
+        ¬ (BadBinding importing p) → Module p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 277 282) q ] →
+        Specifier importing a b r
+
+pub data SpecifierPrefix (importing : Bool) (a : Parser) : Parser → Type 0 where
+    left-brace : {p : Parser} → Expect 19 a p (Ok tt) → SpecifierPrefix importing a p
+    another : {p x b : Parser} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p x (Ok tt) → Expect 28 x b (Ok tt) → p.token.start < b.token.start →
+        SpecifierPrefix importing a b
+
+abbrev pub EndSpecifiers : Bool → Parser → Parser → Type 0
+EndSpecifiers importing a p =
+    (SpecifierPrefix importing a p × ¬ (Item p)) ⊎
+    ((x : Parser) × SpecifierPrefix importing a x × Item x × Specifier importing x p (Ok tt) × ¬ (p.token.kind ≡ 28))
+
+pub data Specifiers (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    no-brace : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Specifiers importing a b (Err e)
+    bad-specifier : {p b : Parser} {e : Diagnostic} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p b (Err e) → Specifiers importing a b (Err e)
+    no-progress : {p x b : Parser} {e : Diagnostic} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p x (Ok tt) → Expect 28 x b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Specifiers importing a b (Err e)
+    right-brace : {p q b : Parser} {r : Step} → EndSpecifiers importing a p → Expect 20 p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 276 280) q ] →
+        Specifiers importing a b r
+
+abbrev pub AliasStart : Parser → Parser → Type 0
+AliasStart a p = (n : Parser) × Ident a n (Ok tt) × Expect 64 n p (Ok tt)
+
+abbrev pub Internal : Parser → Type 0
+Internal p = p.token.kind ≡ 149 → (n : ℕ) × Nth p 1 n × ¬ (n ≡ 21)
+
+abbrev pub Require : Parser → Parser → Type 0
+Require p x = Nth p 1 21 × Expect 149 p x (Ok tt)
+
+abbrev pub External : Parser → Parser → Type 0
+External p x = (y : Parser) × Require p y × Expect 21 y x (Ok tt)
+
+pub data Bindings (a : Parser) : Parser → Step → Type 0 where
+    listed : {b : Parser} {r : Step} → ¬ (a.token.kind ≡ 42) → Specifiers true a b r → Bindings a b r
+    missing-keyword : {p b : Parser} {e : Diagnostic} → Expect 42 a p (Ok tt) →
+        Expect 130 p b (Err e) → Bindings a b (Err e)
+    namespace : {p q x b : Parser} {r : Step} → Expect 42 a p (Ok tt) → Expect 130 p q (Ok tt) →
+        EntityHead true 1003 q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 275 x ] → Bindings a b r
+
+abbrev pub BindingStart : Bool → Parser → Parser → Type 0
+BindingStart def a x =
+    (def ≡ false → x ≡ a) ×
+    (def ≡ true → (p : Parser) × Ident a p (Ok tt) × Expect 28 p x (Ok tt))
+
+abbrev pub Bound : Bool → Parser → Parser → Type 0
+Bound def a b =
+    (def ≡ true × Ident a b (Ok tt) × ¬ (b.token.kind ≡ 28)) ⊎
+    ((x : Parser) × BindingStart def a x × Bindings x b (Ok tt))
+
+pub data Clause (m : Mark) (def : Bool) (a : Parser) : Parser → Step → Type 0 where
+    default-error : {b : Parser} {e : Diagnostic} → def ≡ true → Ident a b (Err e) → Clause m def a b (Err e)
+    bindings-error : {x b : Parser} {e : Diagnostic} → BindingStart def a x →
+        Bindings x b (Err e) → Clause m def a b (Err e)
+    from-keyword : {x b : Parser} {r : Step} → Bound def a x → Expect 161 (close m 274 x) b r → Clause m def a b r
+
+abbrev pub ImportStart : Parser → Mark → Bool → Bool → Parser → Type 0
+ImportStart a m def deferred x =
+    (p : Parser) × Expect 102 a p (Ok tt) × m ≡ mark p ×
+    (phase : Bool) × ImportPhase p phase ×
+    (phase ≡ true → Skip p x) × (phase ≡ false → x ≡ p) ×
+    deferred ≡ cond phase (eqb p.token.kind 166) false × ((def ≡ true) ↔ ContextName x x.token.kind)
+
+abbrev pub ClauseFollower : ℕ → Type 0
+ClauseFollower k = (k ≡ 28) ⊎ (k ≡ 161)
+
+abbrev pub OrdinaryImport : Bool → Bool → Parser → Type 0
+OrdinaryImport def deferred x =
+    def ≡ true → deferred ≡ false → (n : ℕ) × Nth x 1 n × ClauseFollower n
+
+abbrev pub HasClause : Bool → Parser → Type 0
+HasClause def x = (def ≡ true) ⊎ (x.token.kind ≡ 42) ⊎ (x.token.kind ≡ 19)
+
+abbrev pub ImportHead : Parser → Parser → Type 0
+ImportHead a p =
+    (x : Parser) × (m : Mark) × (def deferred : Bool) × ImportStart a m def deferred x ×
+    OrdinaryImport def deferred x × (HasClause def x → Clause m def x p (Ok tt)) ×
+    (¬ (HasClause def x) → p ≡ x)
+
+abbrev pub TypeOnly : Parser → Parser → Type 0
+TypeOnly a x = (a.token.kind ≡ 156 → Skip a x) × (¬ (a.token.kind ≡ 156) → x ≡ a)
+
+abbrev pub StarAs : Parser → Parser → Parser → Type 0
+StarAs a p q = TypeOnly a p × (x : Parser) × Expect 42 p x (Ok tt) × Expect 130 x q (Ok tt)
+
+abbrev pub StarExport : Parser → Parser → Type 0
+StarExport a b =
+    ((p : Parser) × TypeOnly a p × Expect 42 p b (Ok tt) × ¬ (b.token.kind ≡ 130)) ⊎
+    ((p q x : Parser) × StarAs a p q × ¬ (q.token.kind ≡ 1) × Module q x (Ok tt) × b ≡ close (mark p) 281 x)
+
+pub data ExportBindings (a : Parser) : Parser → Step → Type 0 where
+    named-exports : {p b : Parser} {r : Step} → TypeOnly a p → ¬ (p.token.kind ≡ 42) →
+        Specifiers false p b r → ExportBindings a b r
+    star-eof : {p b : Parser} {e : Diagnostic} → StarAs a p b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → ExportBindings a b (Err e)
+    star-error : {p q b : Parser} {e : Diagnostic} → StarAs a p q → ¬ (q.token.kind ≡ 1) →
+        Module q b (Err e) → ExportBindings a b (Err e)
+    missing-from : {b : Parser} {e : Diagnostic} → StarExport a b → ¬ (b.token.kind ≡ 161) →
+        e ≡ issue b.token 1005 → ExportBindings a b (Err e)
+    reexport : {b : Parser} → StarExport a b → b.token.kind ≡ 161 → ExportBindings a b (Ok tt)
+
+abbrev pub awaiting : Parser → Parser
+awaiting p = record p { in_async = true }
+
+abbrev pub ExportValue : Parser → Parser → Type 0
+ExportValue a x =
+    (p : Parser) × Expect 95 a p (Ok tt) × ((p.token.kind ≡ 90) ⊎ (p.token.kind ≡ 64)) × Skip p x
+
+abbrev pub ExportAs : Parser → Parser → Type 0
+ExportAs a x = (p : Parser) × Expect 95 a p (Ok tt) × Expect 130 p x (Ok tt)
+
+abbrev pub ExportList : Parser → Parser → Type 0
+ExportList a p =
+    Expect 95 a p (Ok tt) × ¬ (p.token.kind ≡ 90) × ¬ (p.token.kind ≡ 64) × ¬ (p.token.kind ≡ 130)
+
+abbrev pub Reexport : Parser → Parser → Type 0
+Reexport a x = (p q : Parser) × ExportList a p × ExportBindings (awaiting p) q (Ok tt) × Expect 161 q x (Ok tt)

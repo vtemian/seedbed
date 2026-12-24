@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, length, refl, ◌↔◌, ◌≡◌, ◌+◌, ◌<◌
+from Prim.Native.Nat use ◌-◌
+from native.List use set
+mod TupleElement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, last, Step
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TupleRules cap use TupleValue, TupleValueCalls, child, OptionalItem
+from Rattle.seedbed_typescript.specs.TuplePosition use Adjusted, adjusted
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+use Rattle.seedbed_typescript.specs.TupleRules cap as impl
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Execution : Parser → Parser → Step → Type 0
+Execution a b r = (d : TupleValue a b r) × Children (TupleValueCalls d)
+
+abbrev pub Parsed : Parser → Parser → Step → Type 0
+Parsed p x r = Entry p x r × ty.Meaning true p x r
+
+abbrev pub Finish : Parser → Parser → Parser → Type 0
+Finish a x b =
+    let k = last x in
+    let change = length a.nodes + 1 < length x.nodes × ts.TupleOptional k.kind k.start (child x).start in
+    let optional = record k { kind = ts.tuple_optional } in
+    (change → b ≡ record x { nodes = set x.nodes (length x.nodes - 1) optional }) ×
+    (¬ change → b ≡ x) × Adjusted a x b
+
+finish : {a x b : Parser} → Parsed a x (Ok tt) → (OptionalItem a x b ↔ Finish a x b)
+finish {a} {x} {b} d =
+    (λ item. (grind only (item.0), grind only (item.1), adjusted {a = a} {x = x} {b = b} d.0 (ty.agreement.1 d.1) item),
+     λ out. (grind only (out.0), grind only (out.1)))
+
+pub data Meaning (a : Parser) : Parser → Step → Type 0 where
+    rest : {x b : Parser} {r : Step} → a.token.kind ≡ ts.tuple_dots → Parsed (next a) x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) ts.tuple_rest x | Err _ ↦ x ] → Meaning a b r
+    rejected : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ ts.tuple_dots) →
+        Parsed a b (Err e) → Meaning a b (Err e)
+    element : {x b : Parser} → ¬ (a.token.kind ≡ ts.tuple_dots) →
+        Parsed a x (Ok tt) → Finish a x b → Meaning a b (Ok tt)
+
+pub forward : {a b : Parser} {r : Step} → Execution a b r → Meaning a b r
+forward {a} (impl.rest {p} {x} k op entry end, sub) =
+    let eq = (advance {a = a} {b = p}).0 op in
+    rest {x = x} k (rw eq at entry, rw eq at (ty.agreement.0 (sub _ refl))) end
+forward (impl.element-error n entry, sub) = rejected n (entry, ty.agreement.0 (sub _ refl))
+forward {a} {b} (impl.element {x} n entry item, sub) =
+    let d : Parsed a x (Ok tt) = (entry, ty.agreement.0 (sub _ refl)) in
+    element n d ((finish {b = b} d).0 item)
+
+pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Execution a b r
+reverse {a} (rest {x} k d end) =
+    (impl.rest {p = next a} {x = x} k ((advance {a = a} {b = next a}).1 refl) d.0 end,
+        λ _ eq. rw eq (ty.agreement.1 d.1))
+reverse (rejected n d) = (impl.element-error n d.0, λ _ eq. rw eq (ty.agreement.1 d.1))
+reverse {b = b} (element {x} n d out) =
+    (impl.element {x = x} n d.0 ((finish {b = b} d).1 out), λ _ eq. rw eq (ty.agreement.1 d.1))
+
+pub agreement : {a b : Parser} {r : Step} → (Execution a b r ↔ Meaning a b r)
+agreement = (forward, reverse)
