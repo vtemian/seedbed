@@ -15,19 +15,19 @@ theorem parse_negative_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     parse_negative src s q d ⦃ r out =>
       StagePost (UnitRel q.pos.val) s r out (Initial.negativeReply q.pos.val
         (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val)) ∧
-      out.log.tokens = s.log.tokens ∧ out.log.live = s.log.live ⦄ := by
+      out.log.entries = s.log.entries ∧ out.log.live = s.log.live ⦄ := by
   unfold parse_negative
   step as ⟨saved, hs⟩
   subst saved
   step with parse_rule_spec src s q d ctx hm hc h h32 as ⟨r, t, hp⟩
   obtain ⟨⟨mode, hv, nodes, logs⟩, post⟩ := hp
-  step with trace.Trace.trace_rewind_spec t.log s.log.live hv as ⟨log, valid, slots, count, taken⟩
+  step with trace.Trace.rewind_entries t.log s.log.live hv as ⟨log, valid, slots, count, taken⟩
   have le := logs.length_le
-  rw [trace.Trace.tokens_length h, trace.Trace.tokens_length hv] at le
+  rw [trace.Trace.entries_length h, trace.Trace.entries_length hv] at le
   have live := UScalar.eq_of_val_eq (count.trans (Nat.min_eq_left le))
-  have tokens : log.tokens = s.log.tokens := by
+  have tokens : log.entries = s.log.entries := by
     obtain ⟨rest, he⟩ := logs
-    rw [taken, ← he, ← trace.Trace.tokens_length h, List.take_left]
+    rw [taken, ← he, ← trace.Trace.entries_length h, List.take_left]
   have ext : full.Extends s { t with log } := ⟨mode, valid, nodes, by simp [tokens]⟩
   have success : StagePost (UnitRel q.pos.val) s (.Ok ()) { t with log } (.hit () q.pos.val {}) :=
     ⟨ext, (), q.pos.val, {}, rfl, rfl, by simp [tokens]⟩

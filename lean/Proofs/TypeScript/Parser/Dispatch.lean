@@ -49,7 +49,7 @@ def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s :
     (r : core.result.Result A StageError) (out : full.Parser) (answer : Initial.Reply B) : Prop :=
   full.Extends s out ∧
   match r with
-  | .Err (.Pending d) => out.log.tokens = s.log.tokens ∧ answer = .fail (.pending (rule.decode d))
+  | .Err (.Pending d) => out.log.entries = s.log.entries ∧ answer = .fail (.pending (rule.decode d))
   | .Err (.Parse e) => full.FailurePost s out e answer
   | .Ok p => full.HitPost s out (rel out p) answer
 

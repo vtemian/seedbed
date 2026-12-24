@@ -94,7 +94,7 @@ private theorem choice_err {B C : Type} {src : Source} {s out : full.Parser} {e 
 
 theorem StagePost.retry {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
     {s t out : full.Parser} {r} {answer : Initial.Reply B} (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens) (h : StagePost rel t r out answer) :
+    (ht : t.log.entries = s.log.entries) (h : StagePost rel t r out answer) :
     StagePost rel s r out answer := by
   obtain ⟨ext', hr⟩ := h
   refine ⟨ext.trans ext', ?_⟩
