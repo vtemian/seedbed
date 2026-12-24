@@ -10,8 +10,8 @@ def operandPos (head : Head) : Option token.Token → Usize
   | some d => d.span.stop
 
 def Leading (s t : full.Parser) (head : Head) : Option token.Token → Prop
-  | none => t.log.tokens = s.log.tokens
-  | some d => t.log.tokens = s.log.tokens ++ [d] ∧ head.q.pos.val ≤ d.span.stop.val ∧
+  | none => t.log.entries = s.log.entries
+  | some d => t.log.entries = s.log.entries ++ [trace.blank d] ∧ head.q.pos.val ≤ d.span.stop.val ∧
       d.span.start.val ≤ d.span.stop.val
 
 def wrapped (ctx : Initial.Context) (value : Full.Node) : Option token.Token → Full.Node
@@ -41,10 +41,10 @@ theorem marked_hit :
   cases dots <;> rfl
 
 theorem Leading.tokens (pre : Leading s t head dots)
-    (trace : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) (stop : Nat) :
-    u.log.tokens.map specToken = s.log.tokens.map specToken ++ (leadingTrace head stop tr dots).tokens := by
+    (trace : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view t.log.entries ++ tr.observed) (stop : Nat) :
+    seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view s.log.entries ++ (leadingTrace head stop tr dots).observed := by
   cases dots with
-  | none => rw [trace, show t.log.tokens = s.log.tokens from pre]; rfl
+  | none => simp [trace, show t.log.entries = s.log.entries from pre, leadingTrace]
   | some d =>
     obtain ⟨ht, _, _⟩ := pre
     simp [trace, ht, leadingTrace]
