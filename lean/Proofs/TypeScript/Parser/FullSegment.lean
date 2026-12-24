@@ -9,8 +9,9 @@ open Spec.TypeScript
 theorem segment_post {src : Source} {s out : full.Parser} {log : trace.Trace}
     {dot : token.Token} {r : core.result.Result full.Parsed error.ParseError}
     {answer : Initial.Reply Full.Node} (owner : Rule) (pos : Nat)
-    (hv : log.Valid) (ht : log.tokens = s.log.tokens ++ [dot])
-    (noMiss : answer ≠ .fail .miss) (h : full.NodePost src { s with log } r out answer) :
+    (hv : log.Valid) (ht : log.entries = s.log.entries ++ [trace.blank dot])
+    (noMiss : answer ≠ .fail .miss) (h : full.NodePost src { s with log } r out answer)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     full.NodePost src s r out (Full.dotFinish owner pos (specToken dot) answer) := by
   obtain ⟨ext, post⟩ := h
   refine ⟨(full.Extends.append_log (s := s) hv ht).trans ext, ?_⟩
@@ -24,6 +25,7 @@ theorem segment_post {src : Source} {s out : full.Parser} {log : trace.Trace}
     obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
     refine ⟨v, stop, ⟨specToken dot :: tr.tokens,
       ⟨owner, "dot", pos, stop⟩ :: tr.marks⟩, rfl, rel, ?_⟩
+    rw [Initial.Derivation.observed_clear _ _ _ _ _ _ quiet.1 quiet.2]
     simpa [ht] using tokens
 
 theorem read_namespace_segment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
@@ -55,7 +57,7 @@ theorem read_namespace_segment_spec (src : reader.Input) (s : full.Parser) (q : 
         step as ⟨i, hi⟩
         have eq : d = i.val := by scalar_tac
         rw [eq]
-        step with trace.Trace.trace_push_spec s.log dot h as ⟨r, l, hl⟩
+        step with trace.Trace.push_entries s.log dot h as ⟨r, l, hl⟩
         rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
         · simp [core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
