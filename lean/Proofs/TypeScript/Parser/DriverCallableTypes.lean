@@ -181,7 +181,7 @@ theorem constructor_types_spec (src : reader.Input) (s t : full.Parser) (q : ful
     simp [head, after_types]
     exact prefixed_spec src s u next ctx origin (some v) span.stop
       ⟨modifier.toList ++ specToken kw :: tr.tokens, tr.marks⟩ mode h h32 ih rfl (ext.trans more)
-      valid rfl (by simp [seen, ht])
+      valid rfl (by simp [seen, ht, Initial.Derivation.observed_prepend])
   exact types_spec ready hm hc h ih rfl ext
 
 end seedbed_typescript.parser.driver.callable

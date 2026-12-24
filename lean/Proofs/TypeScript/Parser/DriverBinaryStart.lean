@@ -55,6 +55,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (l 
     simp only [resume, resume_binary, binary.first, unpacked, Std.bind_ok]
     exact tail_spec src s t head (l.scope ctx) left a marked q.pos.val q.depth.val
       (src.spec.bytes.length - left.stop.val + 1)
-      h h32 ih mode rfl rfl rfl ext valid.normalized tokens (Nat.lt_succ_self _)
+      h h32 ih mode rfl rfl rfl ext valid.normalized
+        (by rw [tokens]; unfold marked; cases l <;> rfl) (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.binary

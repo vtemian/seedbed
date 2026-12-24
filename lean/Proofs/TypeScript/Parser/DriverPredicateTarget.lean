@@ -35,7 +35,7 @@ private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.Predi
           (Full.HintReport.atom (specToken kw) ++ tr.observed) := by
   simp only [finishType, Full.predicateFinish, Initial.cutReply]
   cases hm : a.modifier <;>
-    exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm]⟩
+    exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm, Initial.Derivation.append]⟩
 
 theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser)
     (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation) (more : full.Extends u w)

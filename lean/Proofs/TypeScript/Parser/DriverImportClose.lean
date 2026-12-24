@@ -80,7 +80,7 @@ theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children,
         h.saved, grow, ⟨h.bounds.1.trans lo, hi⟩, means.grow more.2.2.1,
         arrow.optional_grow (t := u) opt more.2.2.1,
-        by simp [seen, h.tokens, marked, tr]⟩
+        by simp [seen, h.tokens, marked, tr, Initial.Derivation.append]⟩
     exact ready.start_spec
 
 end seedbed_typescript.parser.driver.import_body

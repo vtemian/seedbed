@@ -91,7 +91,9 @@ theorem advance_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx
       let marks := head.level.spec.marked "more" item.stop.val p.stop.val (some (specToken op)) tr
       have history : trace.view out.log.entries =
           trace.view s.log.entries ++ (first.append marks).observed := by
-        simp [tokens, pushed, ht, marks, Full.TypeSeries.marked, Initial.Derivation.append]
+        have quiet : head.level.spec.owner ≠ .left_hand_side ∧
+            head.level.spec.owner ≠ .import_type := by cases head.level <;> decide
+        simp [tokens, pushed, ht, marks, Full.TypeSeries.marked, quiet.1, quiet.2]
       have ready : xs.Valid src.spec out
           ⟨⟨start, xs.items.span.stop.val⟩, prior ++ [v], false⟩ := by
         rw [← cursor]
