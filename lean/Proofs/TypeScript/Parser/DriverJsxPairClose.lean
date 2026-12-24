@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jsx_pair
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 def closing (src : Slice U8) (head : Open) (ctx : Initial.Context) (v : Full.Node) : rule.NodeRule × Initial.Context :=
   match head.name with
@@ -89,7 +89,9 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Open) (ctx : Ini
         simp only [resume, resume_jsx, after_close, eq, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
-        rw [finish, reply.2, pos]
+        rw [finish, reply.2]
+        change _ = Initial.Reply.fail (.syntaxError offset.val)
+        rw [pos]
         cases head.name <;> rfl
       all_goals simp only [resume, resume_jsx, after_close, WP.spec_ok]; apply Delivers.done
       all_goals refine ⟨grow, ?_⟩
@@ -122,6 +124,6 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Open) (ctx : Ini
         simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         exact ⟨grow, by simp [Initial.optReply, Initial.bindReply, Full.jsxJoined, ← mismatchEq,
-          Initial.prependReply]⟩
+          Initial.prependReply, full.FailurePost]⟩
 
 end seedbed_typescript.parser.driver.jsx_pair

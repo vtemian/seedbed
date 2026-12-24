@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsx_pair
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 structure Open.Valid (src : Source) (s : full.Parser) (head : Open) (ctx : Initial.Context)
     (v : Full.Node) : Prop where

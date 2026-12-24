@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jsx_pair
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 private def nested (src : Slice U8) (head : Open) (ctx : Initial.Context)
     (v : Full.Node) : Initial.Context :=
@@ -29,7 +29,7 @@ private theorem child_link {src : Slice U8} {t : full.Parser} {head : Open}
     rw [e] at kind
     obtain ⟨parent, means, shape, _⟩ := kind
     refine Linked.parent ?_ ?_ means shape
-    · cases parent <;> simp only [childRequest, e, *] <;> rfl
+    · cases parent <;> simp only [childRequest, *] <;> rfl
     · simp only [nested, e]; rfl
 
 private theorem close_eq {src : Slice U8} {t : full.Parser} {head : Open} {ctx : Initial.Context}
@@ -47,7 +47,7 @@ private theorem close_eq {src : Slice U8} {t : full.Parser} {head : Open} {ctx :
   | some i =>
     rw [e] at kind
     obtain ⟨link, _⟩ := kind
-    cases link <;> simp only [closing, after_children, e, *] <;> rfl
+    cases link <;> simp only [closing, after_children, *] <;> rfl
 
 private theorem children_spec (src : Slice U8) (s t : full.Parser) (head : Open)
     (ctx : Initial.Context) (v : Full.Node) (tr : Initial.Derivation)
@@ -110,6 +110,7 @@ theorem fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx
   simp only [start, trace.Trace.checkpoint, strip_plain hc, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .JsxOpeningFragment) ctx rfl hm hc h)
   intro r t answer
+  change nodePost src s (call .jsx_opening_fragment ctx q.pos.val) r t at answer
   obtain ⟨ext, result⟩ := answer
   cases r with
   | Err e =>
@@ -127,7 +128,7 @@ theorem fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx
     obtain ⟨v, _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := result
     let openTag : Open := ⟨⟨q, s.log.live⟩, item, none⟩
     rw [hit, rel.1, Full.import_bind_hit]
-    simp only [resume, resume_jsx, after_open, ↓reduceIte]
+    simp only [resume, resume_jsx, after_open, Std.bind_ok, ↓reduceIte]
     apply WP.spec_bind (children_spec src s t openTag ctx v tr
       (hm.trans (congrArg specMode ext.1.symm)) h wide ih rfl ext seen
       ⟨⟨rfl, rel.2⟩, hc⟩)
@@ -160,7 +161,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx 
   intro r t answer
   change nodePost src s (Run src q.depth.val .jsx_opening_element ctx q.pos.val) r t at answer
   obtain ⟨ext, result⟩ := answer
-  unfold opened
+  dsimp only [opened]
   cases r with
   | Err e =>
     simp only [resume, resume_jsx, after_open, WP.spec_ok]
