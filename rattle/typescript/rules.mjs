@@ -315,16 +315,17 @@ export function evidenceInventory(graph, evidence, load = read) {
     return [name, { status, targets: targets.split(',') }]
   }))
   const local = new Set()
-  for (const [name, { production, source, flag, goal, contract, predicates, requires }] of evidence) {
+  for (const [name, { production, source, flag, goal, contract, predicates, requires, fixed = [] }] of evidence) {
     const row = rows.get(name)
     if (row?.status !== 'mapped' || !row.targets.includes(production)) throw Error('Unmapped evidence ' + name)
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing typed evidence ' + name)
     if (!predicates.length || predicates.some(p => !lookahead.includes('\nabbrev pub ' + p + ' :'))) {
       throw Error('Missing compiler predicate for ' + name)
     }
-    const args = flag + ' p.old p.new result'
+    const args = [...(flag ? [flag] : []), 'p.old p.new result'].join(' ')
+    const call = [goal, ...(flag ? [flag] : []), ...fixed, 'p.old p.new result'].join(' ')
     requireContract(production, load('src/parser/' + source + '.rt').split('#[cfg(test)]')[0], {
-      run: 'Links.Run (Links.' + goal + ' ' + args + ')',
+      run: 'Links.Run (Links.' + call + ')',
       choice: contract + ' 256 ' + args
     }, requires, 'pub(super)')
     local.add(name)

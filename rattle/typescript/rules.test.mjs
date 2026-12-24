@@ -1130,7 +1130,9 @@ test('typed production evidence requires the exact linked implementation clauses
   const graph = compilerGraph()
   const evidence = productionEvidence(parserFunctions())
   const { local, missing, closed } = evidenceInventory(graph, evidence)
-  assert.deepEqual([...local], ['parseType', 'parseVariableDeclaration', 'parseVariableDeclarationList'])
+  assert.deepEqual([...local], [
+    'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList'
+  ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
   const change = (pattern, replacement) => () => evidenceInventory(graph, evidence, path =>
@@ -1144,6 +1146,9 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('Declarations 256 in_for p.old', 'Declarations 256 in_for p.new'), /parse_variables choice/)
   assert.throws(change('links.binding-variable allow p.old', 'links.binding-variable false p.old'), /parse_variable run/)
   assert.throws(change('requires { decl.Head p.old }', 'requires { decl.Head p.new }'), /Conditional entry point/)
+  assert.throws(change('links.annotation conditional false p.old', 'links.annotation conditional true p.old'),
+    /parse_annotation run/)
+  assert.throws(change('links.initialize p.old p.new result', 'links.initialize p.new p.old result'), /initializer run/)
 })
 
 test('dependency coverage propagates through cycles and reports a shortest gap', () => {

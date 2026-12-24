@@ -252,18 +252,21 @@ function evidencePredicates(productions) {
   const modules = new Set()
   const goals = new Set()
   const proofs = []
-  for (const [name, { grammar, contract, goal, projection }] of productions) {
+  for (const [name, { grammar, contract, goal, projection, flag, fixed = [] }] of productions) {
     modules.add(grammar)
     modules.add(contract.split('.')[0])
     goals.add(goal)
+    const parameter = flag ? '{flag : Bool} ' : ''
+    const args = flag ? 'flag a b r' : 'a b r'
+    const call = [goal, ...(flag ? ['flag'] : []), ...fixed, 'a b r'].join(' ')
     proofs.push('',
-      `pub ${name} : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →`,
-      `    (Run cap (${goal} flag a b r) ↔ ${grammar}.Meaning cap flag a b r) ×`,
-      `    (${contract} cap flag a b r → ${grammar}.Meaning cap flag a b r)`,
+      `pub ${name} : {cap : ℕ} ${parameter}{a b : Parser} {r : Step} →`,
+      `    (Run cap (${call}) ↔ ${grammar}.Meaning cap ${args}) ×`,
+      `    (${contract} cap ${args} → ${grammar}.Meaning cap ${args})`,
       `${name} {cap} = (${grammar}.agreement cap, λ d. d.${projection})`)
   }
   return [
-    'from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌',
+    'from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌',
     'from Rattle.seedbed_typescript.types use parser-Parser as Parser',
     'from Rattle.seedbed_typescript.specs.Grammar use Step',
     'from Rattle.seedbed_typescript.specs.Derivations use Run',

@@ -1,10 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Derivations use Run
-from Rattle.seedbed_typescript.specs.Goals use typed, binding-variable, variables
+from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables
 use Rattle.seedbed_typescript.specs.ConditionalAgreement as ConditionalAgreement
 use Rattle.seedbed_typescript.specs.TypeProduction as TypeProduction
+use Rattle.seedbed_typescript.specs.AnnotationProduction as AnnotationProduction
+use Rattle.seedbed_typescript.specs.InitializerProduction as InitializerProduction
 use Rattle.seedbed_typescript.specs.VariableProduction as VariableProduction
 use Rattle.seedbed_typescript.specs.VariableResult as VariableResult
 use Rattle.seedbed_typescript.specs.VariableListProduction as VariableListProduction
@@ -13,6 +15,16 @@ pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
     (TypeProduction.Verified cap flag a b r → ConditionalAgreement.Meaning cap flag a b r)
 parseType {cap} = (ConditionalAgreement.agreement cap, λ d. d.0.0)
+
+pub parseTypeAnnotation : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
+    (Run cap (annotation flag false a b r) ↔ AnnotationProduction.Meaning cap flag a b r) ×
+    (AnnotationProduction.Result cap flag a b r → AnnotationProduction.Meaning cap flag a b r)
+parseTypeAnnotation {cap} = (AnnotationProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseInitializer : {cap : ℕ} {a b : Parser} {r : Step} →
+    (Run cap (initialize a b r) ↔ InitializerProduction.Meaning cap a b r) ×
+    (InitializerProduction.Result cap a b r → InitializerProduction.Meaning cap a b r)
+parseInitializer {cap} = (InitializerProduction.agreement cap, λ d. d.0.0.0)
 
 pub parseVariableDeclaration : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (binding-variable flag a b r) ↔ VariableProduction.Meaning cap flag a b r) ×

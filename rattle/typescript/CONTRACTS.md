@@ -62,13 +62,15 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 3 |
+| Local theorem and contract | 5 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 402 |
+| No local theorem in this inventory | 400 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
 | `parseType` | `parse_type` | [ConditionalAgreement](specs/ConditionalAgreement.antt) | `parseType` → `allowConditionalTypesAnd` |
+| `parseTypeAnnotation` | `parse_annotation` | [AnnotationProduction](specs/AnnotationProduction.antt) | `parseTypeAnnotation` → `parseOptional` |
+| `parseInitializer` | `initializer` | [InitializerProduction](specs/InitializerProduction.antt) | `parseInitializer` → `parseAssignmentExpressionOrHigher` |
 | `parseVariableDeclaration` | `parse_variable` | [VariableProduction](specs/VariableProduction.antt) | `parseVariableDeclaration` → `finishNode` |
 | `parseVariableDeclarationList` | `parse_variables` | [VariableListProduction](specs/VariableListProduction.antt) | `parseVariableDeclarationList` → `canFollowContextualOfKeyword` |
 

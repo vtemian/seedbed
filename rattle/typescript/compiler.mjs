@@ -1445,6 +1445,16 @@ export function productionEvidence(parser) {
       grammar: 'ConditionalAgreement', contract: 'TypeProduction.Verified', projection: '0.0',
       predicates: ['ConditionalStart']
     }],
+    ['parseTypeAnnotation', {
+      source: 'types', production: 'parse_annotation', flag: 'conditional', goal: 'annotation', fixed: ['false'],
+      grammar: 'AnnotationProduction', contract: 'AnnotationProduction.Result', projection: '0.0.0',
+      predicates: ['AnnotationStart']
+    }],
+    ['parseInitializer', {
+      source: 'declaration', production: 'initializer', goal: 'initialize',
+      grammar: 'InitializerProduction', contract: 'InitializerProduction.Result', projection: '0.0.0',
+      predicates: ['InitializerStart']
+    }],
     ['parseVariableDeclaration', {
       source: 'statement', production: 'parse_variable', flag: 'allow', goal: 'binding-variable',
       grammar: 'VariableProduction', contract: 'VariableResult.Declarator', projection: '0.0.0',
