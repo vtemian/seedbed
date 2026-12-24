@@ -7,23 +7,23 @@ namespace seedbed_typescript.parser.driver.statements
 open Spec.TypeScript
 open list (Head)
 
-abbrev readStatement (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .statement_list_item ctx
+abbrev readStatement (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .statement_list_item ctx
 
 def ask (head : Head) : Step :=
   .Call (.Node .StatementListItem) ⟨head.items.span.stop, head.depth, head.context⟩ (.Statements (.List head))
 
 theorem request_eq (head : Head) : request head = ok (ask head) := rfl
 
-theorem rest_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (start pos : Nat) (values : List Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (ih : Children src depth) (hm : ctx.mode = specMode s.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t ⟨⟨start, pos⟩, values, false⟩)
+    (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - pos < fuel) :
-    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue (specSource src)) s
+    (bound : src.spec.bytes.length - pos < fuel) :
+    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue src.spec) s
       (Initial.prependReply first (Full.decoratorRest (readStatement src ctx depth)
         start pos values fuel))) (ask head) t := by
   induction fuel generalizing t head pos values first with
@@ -37,7 +37,7 @@ theorem rest_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Init
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
       (ih t q (.Node .StatementListItem) ctx hd mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (NodeValue (specSource src)) t r u
+    change dispatch.StagePost (NodeValue src.spec) t r u
       (readStatement src ctx head.depth.val head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post

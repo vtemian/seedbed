@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.«scoped»
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {head : Full.Node} {headId : full.NodeId}
 
 theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
@@ -14,7 +14,7 @@ theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat 
     (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
     (eq : ∀ why, z = .fail why →
-      answer = Full.recoverExpression (specSource src) ctx lead.q.pos.val (.fail why)) :
+      answer = Full.recoverExpression src.spec ctx lead.q.pos.val (.fail why)) :
     reject src u lead err ⦃ next out => Goal src s lead answer next out ⦄ := by
   obtain ⟨ext, result⟩ := post
   have grow := h.ext.trans ext
@@ -43,9 +43,9 @@ private theorem scopedMode (ctx : Initial.Context) (inWith : Bool) :
     (Full.scopedContext ctx inWith).mode = ctx.mode := by cases inWith <;> rfl
 
 theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
-    (resolved : full.Means (specSource src) t headId head) :
+    (resolved : full.Means src.spec t headId head) :
     body lead headId inWith ⦃ next => Goal src s lead
-      (Initial.prependReply first (Full.scopedBody (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.scopedBody src.spec ctx lead.start.val
         lead.q.pos.val (read src lead) inWith head)) next t ⦄ := by
   let inner := Full.scopedContext ctx inWith
   let child := {lead.q with context := if inWith then {lead.q.context with in_with_statement := true}
@@ -59,7 +59,7 @@ theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t child (.Node .Statement) inner rfl hm hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.NodeValue src.spec) t r u
     (read src lead .statement inner lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.scopedBody, Full.branchBody]
   cases r with
@@ -73,14 +73,14 @@ theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
     split <;> rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, ⟨item, rfl, rfl, span, valid⟩, seen⟩ := post
-    have low := h.lo.trans (Initial.run_hit_le hit)
+    have low := h.lo.trans (Full.Read.run_hit_le hit)
     have limits := valid.bounds
     rw [span] at limits
     have grow := h.ext.trans more
     let kind := if inWith then full.Kind.WithStatement headId item.id
       else full.Kind.LabeledStatement headId item.id
     let node : full.Node := ⟨⟨lead.start, item.span.stop⟩, lead.q.context, kind⟩
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+    have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val) node =
         some (Full.scopedNode ctx lead.start.val inWith head v) := by
       have prior := resolved.grow more.2.2.1
       unfold full.Means at prior valid

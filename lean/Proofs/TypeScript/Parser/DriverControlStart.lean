@@ -16,7 +16,7 @@ def Entry.word : Entry → token.TokenKind
 theorem keyword_eq (entry : Entry) : keyword entry = ok entry.word := by
   cases entry <;> rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (entry : Entry)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -28,9 +28,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         (rest (read src lead) lead.start.val lead.q.pos.val) next u ⦄) :
     start src s q entry ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.markReply owner label q.pos.val (Initial.bindReply
-        (Full.importWord (specSource src) ctx q.pos.val (specTokenKind entry.word))
-        fun kw p => rest (Initial.run (Full.incremental Full.driverRules)
-          (specSource src) q.depth.val) kw.span.start p))) next t ⦄ := by
+        (Full.importWord src.spec ctx q.pos.val (specTokenKind entry.word))
+        fun kw p => rest (Full.Read.run (Full.incremental Full.driverRules)
+          src.spec q.depth.val) kw.span.start p))) next t ⦄ := by
   simp only [start, trace.Trace.checkpoint, keyword_eq, Std.bind_ok]
   apply WP.spec_bind (import_token.take_spec src s q.pos entry.word (.Word q.context) ctx hm h hc)
   rintro ⟨r, t⟩ ⟨ext, post⟩

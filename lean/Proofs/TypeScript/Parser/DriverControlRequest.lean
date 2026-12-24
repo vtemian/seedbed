@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.control
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 def Phase.expr : Phase → Bool
@@ -32,8 +32,8 @@ private def Rel (src : Source) (pos : Nat) (k : rule.NodeRule) (u : full.Parser)
 private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k : rule.NodeRule)
     (good : nodeLike k = true) :
     enter src t (child lead phase) (.Node k) ⦃ next u => Delivers src lead.q.depth.val
-      (relatedPost (Rel (specSource src) lead.q.pos.val k) t
-        (nodeRun (specSource src) lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)) next u ⦄ := by
+      (relatedPost (Rel src.spec lead.q.pos.val k) t
+        (nodeRun src.spec lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)) next u ⦄ := by
   have hm : (phase.contextFor ctx).mode = specMode t.mode := by
     unfold Phase.contextFor
     split <;> exact h.mode
@@ -71,12 +71,12 @@ theorem Ready.ask_spec (h : Ready src s t lead ctx first) (k : rule.NodeRule)
       absent src u lead phase ⦃ r out => Goal src s lead first miss r out ⦄)
     (passed : ∀ (u : full.Parser) (item : cursor.Read) (v : Full.Node) (tr : Initial.Derivation),
       full.Extends t u → Ready src s u (lead.moved item.stop) ctx (first.append tr) →
-      full.NodeRel (specSource src) u item.node v item.node.span.stop.val →
+      full.NodeRel src.spec u item.node v item.node.span.stop.val →
       lead.q.pos.val ≤ item.stop.val → (plainNode k = true → v.span.stop = item.stop.val) →
       accept src u (lead.moved item.stop) phase item.node ⦃ r out =>
         Goal src s lead (first.append tr) (next v item.stop.val) r out ⦄) :
     Goal src s lead first (Full.controlStep
-      (nodeRun (specSource src) lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)
+      (nodeRun src.spec lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)
       miss next) (askStep lead k phase) t := by
   apply Delivers.call (Nat.lt_succ_self _) (child_spec h phase k good)
   intro r u post

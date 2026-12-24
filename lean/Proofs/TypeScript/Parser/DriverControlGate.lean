@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.DriverControlRequest
 open Aeneas Aeneas.Std Result
 
@@ -5,7 +6,7 @@ namespace seedbed_typescript.parser.driver.control
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
 def Gate.allow (gate : Gate) (k : TokenKind) : Bool :=
@@ -34,12 +35,12 @@ def Checked (pos : Nat) (ans : Initial.Reply Unit) :
   | .Err (.SyntaxError p) => ans = .fail (.syntaxError p.val)
   | .Err _ => False
 
-theorem check_spec (src : Slice U8) (t : full.Parser) (p : Usize) (gate : Gate)
+theorem check_spec (src : reader.Input) (t : full.Parser) (p : Usize) (gate : Gate)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) :
     check src t p gate ⦃ r => Checked p.val
-      (Full.controlCheck (specSource src) ctx p.val gate.allow) r ⦄ := by
+      (Full.controlCheck src.spec ctx p.val gate.allow) r ⦄ := by
   rw [check, Full.controlCheck, hm]
-  step as ⟨item, eq⟩
+  step with reader.scan_doc_spec src p .Normal t.mode as ⟨item, eq⟩
   simp only [specGoal] at eq
   rw [← eq]
   cases item with
@@ -59,7 +60,7 @@ theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
       | .Ok _ => go
       | .Err e => failed e) ⦃ k =>
         Goal src s lead first (Initial.bindReply
-          (Full.controlCheck (specSource src) ctx lead.q.pos.val gate.allow)
+          (Full.controlCheck src.spec ctx lead.q.pos.val gate.allow)
           (fun _ q => next q)) k t ⦄ := by
   apply WP.spec_bind (check_spec src t lead.q.pos gate ctx h.mode)
   intro r he
@@ -87,7 +88,7 @@ theorem Ready.required (h : Ready src s t lead ctx first) (kind : token.TokenKin
       | .Ok span => go u span.stop
       | .Err e => do let k ← failed e; ok (k, u)) ⦃ k out =>
       Goal src s lead first (Initial.bindReply
-        (Full.typeCloseRequired (specSource src) ctx lead.q.pos.val (specTokenKind kind))
+        (Full.typeCloseRequired src.spec ctx lead.q.pos.val (specTokenKind kind))
         (fun _ q => next q)) k out ⦄ := by
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos kind .Required ctx
     h.mode h.ext.2.1 trivial)
