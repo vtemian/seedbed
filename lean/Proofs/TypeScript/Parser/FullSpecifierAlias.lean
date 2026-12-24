@@ -58,7 +58,7 @@ theorem alias_names_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
           exact ⟨ext, rfl⟩
         simp only [ite_eq_right he]
       all_goals
-        step with trace.Trace.trace_push_spec t.log marker ext.2.1 as ⟨u, log, hl⟩
+        step with trace.Trace.push_entries t.log marker ext.2.1 as ⟨u, log, hl⟩
         rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
         · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩

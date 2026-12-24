@@ -39,7 +39,7 @@ theorem publish_spec {src : Source} {s t : full.Parser} {p : Part} {v : Full.Spe
     {stop : Nat} {tr : Initial.Derivation} (ctx : Initial.Context) (importing : Bool)
     (ext : full.Extends s t) (h32 : U32.max < Usize.max) (rel : PartRel src t p v stop)
     (bounds : v.start ≤ stop ∧ stop ≤ src.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     publish t (full.project ctx) importing p ⦃ r out => full.NodePost src s r out
       (Full.specifierFinish ctx importing (.hit v stop tr)) ⦄ := by
   obtain ⟨start, typed, key, word, rfl, hs, child⟩ := rel

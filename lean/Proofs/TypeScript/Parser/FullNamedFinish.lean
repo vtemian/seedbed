@@ -34,7 +34,7 @@ theorem finish_list_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.C
       simp only [ite_eq_right hr, ↓reduceIte, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec s.log right h as ⟨r, log, hl⟩
+    step with trace.Trace.push_entries s.log right h as ⟨r, log, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

@@ -101,7 +101,7 @@ theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         simp only [ite_eq_right hk, ↓reduceIte, WP.spec_ok]
         exact ⟨.refl h, rfl⟩
       simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
-      step with trace.Trace.trace_push_spec s.log first h as ⟨r, l, hl⟩
+      step with trace.Trace.push_entries s.log first h as ⟨r, l, hl⟩
       rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

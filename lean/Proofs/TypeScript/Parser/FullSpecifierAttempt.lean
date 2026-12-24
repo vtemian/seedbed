@@ -23,7 +23,7 @@ theorem attempt_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     cases e with
     | Miss =>
       simp
-      step with trace.Trace.rollback h ext.2.1 ext.2.2.2 as ⟨log, hv, _, ht⟩
+      step with trace.Trace.rollback_entries h ext.2.1 ext.2.2.2 as ⟨log, hv, _, ht⟩
       exact ⟨⟨ext.1, hv, ext.2.2.1, by simp [ht]⟩, ht, post⟩
     | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
       simp

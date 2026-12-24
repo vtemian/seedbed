@@ -74,6 +74,6 @@ theorem named_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Re
           (lo.trans progress.le) step2.2 nt size remaining)
         rintro ⟨_, _⟩ rest
         exact full.Post.prepend (first := first.append last) grow
-          (by simp [trace, tokens, Initial.Derivation.append]) Full.Read.namedRest_committed rest
+          (by simp [trace, tokens]) Full.Read.namedRest_committed rest
 
 end seedbed_typescript.parser.named_list
