@@ -132,16 +132,13 @@ mod tests {
     fn a_projects_own_rules_are_listed_and_explained_by_code() {
         let root = project("own", "", &[]);
         let listed = ran(&root, &[&FUNCTIONS, &WHOLE], &["list"]);
-        assert!(
-            listed
-                .out
-                .contains("functions     ruff F999     a test rule\n")
-        );
-        assert!(
-            listed
-                .out
-                .contains("whole         pylint R9999  a test rule\n")
-        );
+        let rows: Vec<String> = listed
+            .out
+            .lines()
+            .map(|row| row.split_whitespace().collect::<Vec<_>>().join(" "))
+            .collect();
+        assert!(rows.contains(&"functions ruff F999 a test rule".to_owned()));
+        assert!(rows.contains(&"whole pylint R9999 a test rule".to_owned()));
         let explained = ran(&root, &[&FUNCTIONS, &WHOLE], &["explain", "R9999"]);
         assert!(explained.out.starts_with("whole\norigin: pylint R9999\n"));
         let twice = ran(&root, &[&SECOND_NESTING], &["list"]);

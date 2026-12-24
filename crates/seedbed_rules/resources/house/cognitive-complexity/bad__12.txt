@@ -1,0 +1,2 @@
+1:1: match_case_is_deeper has a cognitive complexity of 16 (at most 15)
+34:1: nested_match has a cognitive complexity of 16 (at most 15)
