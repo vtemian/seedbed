@@ -2227,8 +2227,11 @@ private def firstEdges : IO (Array Json) := do
       | .ok entries => firstJson src kind entries
       | .error e => do
         pure (Json.mkObj [("tree", ← firstDiagnostic e), ("trace", .arr #[])])
+    let selected ← match readSourceFile src kind with
+      | .error e => firstDiagnostic e
+      | .ok _ => pure Json.null
     cases := cases.push (Json.mkObj [("label", .str label), ("ext", .str ext),
-      ("bytes", toJson src), ("pass", result)])
+      ("bytes", toJson src), ("pass", result), ("selectionError", selected)])
   return cases
 
 private def sourceCase (name text : String) (withPass := false) : IO Json := do

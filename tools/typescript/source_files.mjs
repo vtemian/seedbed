@@ -138,9 +138,16 @@ function firstFailures(edges) {
   assert.deepEqual(results.get('pragma').entries, [])
 }
 
+function selectedRow(label, ext, bytes, tree, trace) {
+  const mode = ext === 'tsx' ? 'tsx' : 'ts'
+  const input = [mode, `full/selected/${ext}`, 0, ...bytes].join(' ')
+  return { label: 'selected ' + label, input, tree, trace }
+}
+
 export function compareSourceFiles(cases, layouts, edges) {
   const missing = new Set(['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts', '.d.cts'])
   const rows = []
+  const selected = []
   let recovered = false
   let changed = false
   for (const sample of cases) {
@@ -150,6 +157,9 @@ export function compareSourceFiles(cases, layouts, edges) {
     const entries = sample.pass.tree.entries
     assert.equal(entries.some(e => e.diagnostic !== null), result.recovered, sample.name)
     rows.push(firstRow(sample.name, suffix.slice(1), Buffer.from(sample.text), sample.pass))
+    const { statements, endOfFileToken } = Object.fromEntries(sample.tree.fields)
+    const tree = { statements, eof: endOfFileToken.span, indicator: sample.indicator, reparsed: sample.reparsed }
+    selected.push(selectedRow(sample.name, suffix.slice(1), Buffer.from(sample.text), tree, sample.trace))
     recovered ||= result.recovered
     changed ||= result.changed
   }
@@ -161,4 +171,10 @@ export function compareSourceFiles(cases, layouts, edges) {
   for (const { label, ext, bytes, pass } of edges) rows.push(firstRow(label, ext, bytes, pass))
   compareRows(rows)
   console.log(`Matched ${rows.length} first passes across Rust and Lean`)
+  for (const { label, ext, bytes, selectionError } of edges) {
+    if (selectionError) selected.push(selectedRow(label, ext, bytes, selectionError, []))
+  }
+  assert.ok(edges.find(e => e.label === 'saved')?.selectionError, 'Missing deferred selection error')
+  compareRows(selected)
+  console.log(`Matched ${selected.length} selected statement lists or errors across Rust and Lean`)
 }

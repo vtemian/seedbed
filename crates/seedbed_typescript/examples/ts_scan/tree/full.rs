@@ -3204,8 +3204,8 @@ fn first_diagnostic(reason: ParseError) -> io::Result<String> {
     Ok(format!(r#"{{"error":"{kind}","offset":{offset}}}"#))
 }
 
-fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
-    let kind = match ext {
+fn file_kind(ext: &str) -> io::Result<FileKind> {
+    Ok(match ext {
         "ts" => FileKind::Ts,
         "tsx" => FileKind::Tsx,
         "mts" => FileKind::Mts,
@@ -3214,7 +3214,37 @@ fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
         "d.mts" => FileKind::Dmts,
         "d.cts" => FileKind::Dcts,
         _ => return Err(io::ErrorKind::InvalidInput.into()),
+    })
+}
+
+fn selected_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
+    let kind = file_kind(ext)?;
+    let selected = match full::file_reparse::read_selected(src, kind, 256) {
+        Ok(result) => result,
+        Err(full::StageError::Parse(reason)) => return first_diagnostic(reason),
+        Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending selection")),
     };
+    let state = &selected.state;
+    if discriminant(&selected.kind) != discriminant(&kind)
+        || discriminant(&state.mode) != discriminant(&mode)
+    {
+        return Err(io::Error::other("selection changed file kind or mode"));
+    }
+    let reparsed = selected.reparsed();
+    let items = &selected.statements;
+    let indicator = file_indicator(state, full::file_module::indicator(src, state, items))?;
+    let statements = items_json(src, state, items)?;
+    let Span { start, stop } = selected.eof;
+    let mut row = format!(
+        "{{\"statements\":{statements},\"eof\":[{start},{stop}],\
+         \"indicator\":{indicator},\"reparsed\":{reparsed}}}"
+    );
+    super::append_trace(&mut row, &state.log)?;
+    Ok(row)
+}
+
+fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
+    let kind = file_kind(ext)?;
     let pass = match first_pass(src, kind, 256) {
         Ok(pass) => pass,
         Err(full::StageError::Parse(reason)) => return first_diagnostic(reason),
@@ -3268,6 +3298,9 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
     if name == "first_pass" && pos == 0 {
         return first_pass_row(src, mode, scope);
+    }
+    if name == "selected" && pos == 0 {
+        return selected_row(src, mode, scope);
     }
     let (rule, depth) = probe_rule(name)?;
     let request = full::Request {
