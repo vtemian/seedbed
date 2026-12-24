@@ -47,6 +47,7 @@ import Proofs.TypeScript.Parser.DriverTypePostfix
 import Proofs.TypeScript.Parser.DriverJSDocFunction
 import Proofs.TypeScript.Parser.DriverJSDocList
 import Proofs.TypeScript.Parser.DriverJSDocParameter
+import Proofs.TypeScript.Parser.DriverJSDocType
 import Proofs.TypeScript.Parser.DriverGenericArrowHead
 import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
@@ -212,9 +213,10 @@ private def beginRule (src : reader.Input) (s : full.Parser) (q : full.Request)
   | .type_alias_declaration => type_alias.start src s q
   | .type_alias_body => type_alias_body.start src s q
   | .jsdoc_function_type => jsdoc.start src s q
-  | .jsdoc_parameters => jsdoc.parameters src s q
-  | .jsdoc_parameter => do
-    let next ← jsdoc.parameter src s.mode q
+  | .jsdoc_parameters => jsdoc_parameters.parameters src s q
+  | .jsdoc_parameter => jsdoc_parameters.parameter src s q
+  | .jsdoc_parameter_type => do
+    let next ← jsdoc_type.start s q
     ok (next, s)
   | .tuple_type => compound.start src s q .Tuple
   | .type_member => do
@@ -265,6 +267,7 @@ private def beginRule (src : reader.Input) (s : full.Parser) (q : full.Request)
   | .finally_clause => control.start src s q .Finally
   | .try_statement => control.start src s q .Try
   | .block => block.start src s q
+  | .file => ok (.Call (.Items .StatementList) q .Forward, s)
   | .statement_list => do
     let next ← statements.start s q
     ok (next, s)
@@ -559,10 +562,11 @@ private theorem beginRule_spec (src : reader.Input) (s : full.Parser) (q : full.
   | type_alias_declaration => exact type_alias.start_spec src s q ctx hm hc h h32 ih
   | type_alias_body => exact type_alias_body.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_function_type => exact jsdoc.start_spec src s q ctx hm hc h h32 ih
-  | jsdoc_parameters => exact jsdoc.parameters_spec src s q ctx hm hc h ih
-  | jsdoc_parameter =>
-    apply keep_parser (s := s) (entry := jsdoc.parameter src s.mode q)
-    exact jsdoc.parameter_spec src s q ctx hm hc h ih
+  | jsdoc_parameters => exact jsdoc_parameters.parameters_spec src s q ctx hm hc h ih
+  | jsdoc_parameter => exact jsdoc_parameters.parameter_spec src s q ctx hm hc h h32 ih
+  | jsdoc_parameter_type =>
+    apply keep_parser (s := s) (entry := jsdoc_type.start s q)
+    exact jsdoc_type.start_spec src s q ctx hm hc h h32 (children (src.entered q.pos))
   | enum_member =>
     apply keep_parser (s := s) (entry := enumeration.named s q)
     exact enumeration.named_spec src s q ctx hm hc h h32 ih
@@ -594,6 +598,9 @@ private theorem beginRule_spec (src : reader.Input) (s : full.Parser) (q : full.
   | finally_clause => exact control.finally_clause_spec src s q ctx hm hc h h32 ih
   | try_statement => exact control.try_statement_spec src s q ctx hm hc h h32 ih
   | block => exact block.start_spec src s q ctx hm hc h h32 ih
+  | file =>
+    apply ready
+    exact raw_file_spec src s q ctx hm hc h ih
   | statement_list => exact statements.start_spec src s q ctx hm hc h ih
   | statement_list_item =>
     apply keep_parser (s := s) (entry := declaration_ahead.item src s.mode q)

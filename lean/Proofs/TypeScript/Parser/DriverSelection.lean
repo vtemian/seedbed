@@ -94,6 +94,15 @@ theorem statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih s q (.Node .ExpressionStatement) ctx rfl hm hc h)
 
+theorem raw_file_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    Delivers src (q.depth.val + 1) (relatedPost (dispatch.ItemsValue src.spec) s
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
+        .file ctx q.pos.val)) (.Call (.Items .StatementList) q .Forward) s := by
+  rw [Full.run_incremental_file (extra := Full.driverRules) q.depth.val rfl]
+  exact Delivers.forward (ih s q (.Items .StatementList) ctx rfl hm hc h)
+
 theorem function_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
