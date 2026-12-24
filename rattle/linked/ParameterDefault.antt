@@ -17,9 +17,9 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ArgumentValues use Pair
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.EdgeRules use parse_default-plan
-from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.Guarded use Node, Plan, Domain, Claim, leaf, depth, alt, prove
 from Rattle.seedbed_python.specs.OptionalChild use optional
-from Rattle.seedbed_python.specs.ParameterFollow use Tag, advance, check
+from Rattle.seedbed_python.specs.ParameterFollow use Tag, Boundary, delimiter, advance, check
 from Rattle.seedbed_python.specs.ParameterName use Input as Name
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use matches, view, followed
@@ -36,7 +36,7 @@ Item = Plan pair entry
 abbrev value : Maybe Word → Option rt.tree-NodeId
 value = project.optional project.tree-NodeId
 
-abbrev build : Follow → Word → Maybe Word → Item
+abbrev build : Boundary → Word → Maybe Word → Item
 build w x y =
     (λ src s p d. bind ⦃cα = pair⦄ ⦃cβ = state_code (code (matches pair))⦄ (name-default-pair x y)
         (λ z. (advance pair entry w z).0 src s p d),
@@ -50,16 +50,23 @@ build w x y =
 abbrev defaults : Plan word_code project.tree-NodeId
 defaults = leaf word_code project.tree-NodeId parse-default parse_default-plan.1
 
-abbrev parameter : (Word → Item) → Item
-parameter = followed pair entry word_code project.tree-NodeId (leaf word_code project.tree-NodeId parse-param Name)
+abbrev pub required_item : Node → Boundary → Item
+required_item g w = followed pair entry word_code project.tree-NodeId g (λ x.
+    followed pair entry word_code project.tree-NodeId defaults (λ y. check pair entry w (build w x (some y))))
+
+abbrev pub optional_item : Node → Boundary → Item
+optional_item g w = followed pair entry word_code project.tree-NodeId g (λ x.
+    optional word_code project.tree-NodeId (Option-coded ⦃cα = word_code⦄) value none None
+        refl some Some (λ _. refl) pair entry defaults (λ y. check pair entry w (build w x y)))
+
+abbrev parameter : Node
+parameter = leaf word_code project.tree-NodeId parse-param Name
 
 abbrev must : Follow → Item
-must w = parameter (λ x. followed pair entry word_code project.tree-NodeId defaults
-    (λ y. check pair entry w (build w x (some y))))
+must w = required_item parameter (delimiter w)
 
 abbrev may : Follow → Item
-may w = parameter (λ x. optional word_code project.tree-NodeId (Option-coded ⦃cα = word_code⦄) value none None
-    refl some Some (λ _. refl) pair entry defaults (λ y. check pair entry w (build w x y)))
+may w = optional_item parameter (delimiter w)
 
 abbrev choice : (Follow → Item) → Item
 choice g = depth pair entry (alt pair entry (g comma).0 (g comma).1 (leaf pair entry (g rpar).0 (g rpar).1))

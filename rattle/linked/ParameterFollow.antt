@@ -1,7 +1,8 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
-from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result as Computation
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.KvBase use PairFnT
@@ -49,7 +50,28 @@ pub size_eq : (w : Follow) → Returns index_code count (size w) (width (tag w))
 size_eq comma = ((one, refl, refl), grind)
 size_eq rpar = ((zero, refl, refl), grind)
 
-mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Follow) where
+abbrev Read : Type 0
+Read = model.Parser → Count → Computation Bool ⦃cα = Bool-coded⦄
+
+abbrev Test : Type 1
+Test = Parser → ℕ → Bool → Type 0
+
+abbrev pub Exact : Read → Test → Type 0
+Exact op test = (old : Parser) (i : ℕ) (b : Bool) → test old i b → (s : model.Parser) (p : Count) →
+    old ≡ project.parser-Parser s → i ≡ count p → Returns Bool-coded (λ a. a) (op s p) b
+
+abbrev pub Boundary : Type 1
+Boundary = (n : ℕ) × (amount : Computation Count ⦃cα = index_code⦄) ×
+    (Returns index_code count amount n × (n ≤ 1)) × (op : Read) × (test : Test) × Exact op test
+
+pub correct : (w : Follow) → Exact (λ s p. follows s p w) (λ old i. Follows old i (tag w))
+unfolding Follows
+correct w old i b h s p same pos = h s p w same pos refl
+
+abbrev pub delimiter : Follow → Boundary
+delimiter w = (width (tag w), size w, size_eq w, (λ s p. follows s p w), (λ old i. Follows old i (tag w)), correct w)
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Boundary) where
   abbrev Step : Type 0
   Step = Result (Option (rt.parser-Hit X)) rt.error-ParseError
 
@@ -57,13 +79,13 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Follow) where
   advance x =
       (λ src s p d.
           let c = state_code (code (matches a)) in
-          bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (size w) (λ n. bind ⦃cα = index_code⦄ ⦃cβ = c⦄
+          bind ⦃cα = index_code⦄ ⦃cβ = c⦄ w.1 (λ n. bind ⦃cα = index_code⦄ ⦃cβ = c⦄
               (UScalar-add {ty = UScalarTy-Usize-con} p n) (λ e. give a f (some record { value = x; end = e }) s)),
        (λ _ _ _ _. Unit {0}),
        (λ xs old new i d r. (i < length old.tokens) × (new ≡ old) ×
-           (r ≡ Ok (Some record { value = f x; end = i + width (tag w) }))),
+           (r ≡ Ok (Some record { value = f x; end = i + w.0 }))),
        λ xs old new i d r h _ src s p b bytes same pos budget.
-          let k = size_eq w in
+          let k = w.2 in
           with_value index_code count (matches a) (view f) _ _ _ r new k.0 (λ n amount.
             let q = offset s p n (grind only (pos, amount, same, k.1, h.0)) in
             with_value index_code count (matches a) (view f) _ _ _ r new q (λ e end.
@@ -73,18 +95,17 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Follow) where
 
   mod _ (g : Plan a f) where
     abbrev test : PairFnT A ⦃cT = a⦄
-    test src s p d = decide (state_code (code (matches a))) (follows s p w) (g.0 src s p d) (give a f none s)
+    test src s p d = decide (state_code (code (matches a))) (w.3 s p) (g.0 src s p d) (give a f none s)
 
     abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
-    Calls xs old new i d r = (b : Bool) × Follows old i (tag w) b ×
+    Calls xs old new i d r = (b : Bool) × w.4 old i b ×
         (b ≡ true → g.2 xs old new i d r) × (¬ (b ≡ true) → (r ≡ Ok None) × (new ≡ old))
 
     pub test_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step) →
         Calls xs old new i d r → Claim a f test g.1 xs old new i d r
-    unfolding Follows
     test_model xs old new i d r h ready src s p b bytes same pos budget =
-        let t = h.1 s p w same pos refl in
-        tested (state_code (code (matches a))) (follows s p w) (g.0 src s p b) (give a f none s)
+        let t = w.5 old i h.0 h.1 s p same pos in
+        tested (state_code (code (matches a))) (w.3 s p) (g.0 src s p b) (give a f none s)
             (update (result (view f) project.error-ParseError)) (r, new) (h.0 ≡ true)
             (t.0, t.1, (λ e. t.2 ∙ e, λ e. sym t.2 ∙ e))
             (λ yes. g.3 xs old new i d r (h.2 yes) ready src s p b bytes same pos budget)
@@ -96,7 +117,7 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) (w : Follow) where
 abbrev item : Node → Follow → Node
 item g w =
     let f = project.tree-NodeId in
-    followed word_code f word_code f g (λ x. check word_code f w (advance word_code f w x))
+    followed word_code f word_code f g (λ x. check word_code f (delimiter w) (advance word_code f (delimiter w) x))
 
 abbrev plain : Follow → Node
 plain = item (leaf word_code project.tree-NodeId parse-param Name)

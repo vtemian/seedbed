@@ -32,7 +32,7 @@ from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
 from Rattle.seedbed_python.specs.ImportNames use Out
-from Rattle.seedbed_python.specs.ParameterFollow use Tag, advance, check
+from Rattle.seedbed_python.specs.ParameterFollow use Tag, delimiter, advance, check
 from Rattle.seedbed_python.specs.ParameterRun use Input as PlainInput
 from Rattle.seedbed_python.specs.Series use matches, view, give, emit, prefix
 from Rattle.seedbed_python.specs.Setup use nil
@@ -142,22 +142,22 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
 
 abbrev plain_slash : Follow → Plan vector values
 plain_slash w = plain vector values (λ p q. advanced vector values p
-    (prefix vector values mark (check vector values w (advance vector values w q.items))))
+    (prefix vector values mark (check vector values (delimiter w) (advance vector values (delimiter w) q.items))))
 
 abbrev build : Follow → model.Sequence → model.seedbed_python-parser-parameter-PairSequence → Plan slash value
 build w x y =
     (λ src s p d. bind ⦃cα = slash⦄ ⦃cβ = state_code (code (matches slash))⦄ (slash_with_default x.items y.items)
-        (λ z. (advance slash value w z).0 src s p d),
+        (λ z. (advance slash value (delimiter w) z).0 src s p d),
      (λ _ _ _ _. Unit {0}),
      (λ xs old new i d r. (v : rt.parser-SlashWithDefault) × Slash (values x.items) (pairs y.items) v ×
-         ((z : model.SlashWithDefault) → v ≡ value z → (advance slash value w z).2 xs old new i d r)),
+         ((z : model.SlashWithDefault) → v ≡ value z → (advance slash value (delimiter w) z).2 xs old new i d r)),
      λ xs old new i d r h _ src s p b bytes same pos budget.
         with_value slash value (matches slash) (view value) _ _ h.0 r new (h.1 x.items y.items refl refl)
-            (λ z eq. (advance slash value w z).3 xs old new i d r (h.2 z eq) tt src s p b bytes same pos budget))
+            (λ z eq. (advance slash value (delimiter w) z).3 xs old new i d r (h.2 z eq) tt src s p b bytes same pos budget))
 
 abbrev default_slash : Follow → Plan slash value
 default_slash w = plain slash value (λ _ x. defaults slash value (λ p y. advanced slash value p
-    (prefix slash value mark (check slash value w (build w x y)))))
+    (prefix slash value mark (check slash value (delimiter w) (build w x y)))))
 
 abbrev pub Input : Domain
 Input = (choice vector values plain_slash).1
