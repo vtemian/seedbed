@@ -13,15 +13,15 @@ private theorem follows_eq (assertion : Bool) (x : token.Token) :
   by_cases hk : specTokenKind x.kind = .kwIs <;> cases assertion <;>
     cases (specToken x).precedingLineBreak <;> simp [hk]
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
 
 theorem Ready.tail_spec (h : Ready src s t head ctx a) :
     tail src t head ⦃ next u => Delivers src (head.seed.q.depth.val + 1)
-      (cursorPost src head.seed.q.pos.val s (Full.predicateTail (specSource src) ctx head.seed.q.pos.val
+      (cursorPost src head.seed.q.pos.val s (Full.predicateTail src.spec ctx head.seed.q.pos.val
         head.subject.span.stop.val a (readType src head ctx))) next u ⦄ := by
   unfold tail Full.predicateTail
-  step as ⟨item, hs⟩
+  step with reader.scan_doc_spec src head.subject.span.stop .Normal t.mode as ⟨item, hs⟩
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
   cases item with
@@ -29,7 +29,7 @@ theorem Ready.tail_spec (h : Ready src s t head ctx a) :
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok kw =>
-    have scan : Initial.scan (specSource src) head.subject.span.stop.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.subject.span.stop.val .normal =
         .ok (specToken kw) := hs.symm
     simp only [specScan, h.shape, follows_eq, Std.bind_ok, decide_eq_true_eq]
     by_cases follows : (specToken kw).kind = .kwIs ∧
@@ -37,7 +37,7 @@ theorem Ready.tail_spec (h : Ready src s t head ctx a) :
     case neg =>
       simp only [ite_eq_right follows]
       exact h.bare_spec
-    have progress := Initial.scan_progress scan (by rw [follows.1]; decide)
+    have progress := reader.scan_progress scan (by rw [follows.1]; decide)
     have invalid := type_word.invalid_escape_eq ctx kw
     rw [← h.context] at invalid
     simp only [ite_eq_left follows, invalid, Std.bind_ok]

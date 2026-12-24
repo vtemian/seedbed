@@ -7,10 +7,10 @@ namespace seedbed_typescript.parser.driver.predicate
 
 open Spec.TypeScript
 
-theorem ahead_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem ahead_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
-    ahead src mode q = ok (Full.namedPredicateStart (specSource src) ctx q.pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal mode)
+    ahead src mode q = ok (Full.namedPredicateStart src.spec ctx q.pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [ahead, eq, Std.bind_ok, Full.namedPredicateStart, ← hs]
   cases item with
@@ -24,7 +24,7 @@ theorem ahead_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
     cases ctx.permitsReference (specTokenKind first.kind)
     case false => rfl
     obtain ⟨item, next, hn⟩ := file.result_of_spec
-      (scanner.scan_correct src first.span.stop .Normal mode)
+      (reader.scan_doc_spec src first.span.stop .Normal mode)
     simp only [specGoal, ← hm] at hn
     simp only [next, Std.bind_ok, ← hn]
     cases item with
@@ -36,15 +36,15 @@ theorem ahead_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
       by_cases kw : specTokenKind keyword.kind = .kwIs <;>
         cases (specToken keyword).precedingLineBreak <;> simp [kw]
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     start src s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_or_predicate ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_type_or_predicate _ rfl, start, ahead_eq src s.mode q ctx hm hc,
     Std.bind_ok]
-  cases Full.namedPredicateStart (specSource src) ctx q.pos.val <;>
+  cases Full.namedPredicateStart src.spec ctx q.pos.val <;>
     simp only [trace.Trace.checkpoint, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
   · exact Delivers.forward (ih s q (.Node .«Type») ctx rfl hm hc h)
   · apply Delivers.tagged

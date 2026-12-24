@@ -7,24 +7,24 @@ namespace seedbed_typescript.parser.driver.type_predicate
 
 open Spec.TypeScript
 
-structure Target (src : Slice U8) (s t u : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Target (src : reader.Input) (s t u : full.Parser) (head : Head) (ctx : Initial.Context)
     (a : Full.PredicateHead) (kw : token.Token) : Prop where
   ready : Ready src s t head ctx a
   appended : full.Extends t u
   tokens : u.log.tokens = t.log.tokens ++ [kw]
   order : head.subject.span.stop.val ≤ kw.span.stop.val
-  bound : kw.span.stop.val ≤ (specSource src).length
+  bound : kw.span.stop.val ≤ src.spec.bytes.length
 
 abbrev child (head : Head) (kw : token.Token) := { head.seed.q with pos := kw.span.stop }
 
-abbrev readType (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.seed.q.depth.val .type ctx
+abbrev readType (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.seed.q.depth.val .type ctx
 
 abbrev finishType (head : Head) (ctx : Initial.Context) (a : Full.PredicateHead)
     (kw : token.Token) :=
   Full.predicateFinish ctx head.seed.q.pos.val head.subject.span.stop.val a (specToken kw)
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead} {kw : token.Token}
 
 private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.PredicateHead)
@@ -38,7 +38,7 @@ private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.Predi
 
 theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser)
     (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation) (more : full.Extends u w)
-    (rel : full.NodeRel (specSource src) w p v p.span.stop.val)
+    (rel : full.NodeRel src.spec w p v p.span.stop.val)
     (advance : kw.span.stop.val ≤ p.span.stop.val)
     (ht : w.log.tokens.map specToken = u.log.tokens.map specToken ++ tr.tokens) :
     finish w head (some p) ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
@@ -47,7 +47,7 @@ theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser
   rw [heq]
   have hi := rel.2.2.bounds.2
   rw [rel.2.1] at hi
-  have ty : full.resolveOptional (full.decode (specSource src) w.nodes.val) (some p.id) =
+  have ty : full.resolveOptional (full.decode src.spec w.nodes.val) (some p.id) =
       some (some v) := Option.map_eq_some_iff.mpr ⟨v, rel.2.2, rfl⟩
   have ext := h.appended.trans more
   apply WP.spec_mono (h.ready.finish_spec ext (some p) (some v)
@@ -66,7 +66,7 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
   apply Delivers.call (Nat.lt_succ_self _)
     (h.ready.children u (child head kw) (.Node .«Type») ctx rfl mode h.ready.context h.appended.2.1)
   intro r w post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) u r w
+  change dispatch.StagePost (dispatch.CursorValue src.spec kw.span.stop.val) u r w
     (readType src head ctx kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := (h.ready.ext.trans h.appended).trans more
@@ -87,12 +87,12 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type) rfl h.bound hit
+    have progress := Full.Read.incremental_progress (r := .type) rfl h.bound hit
     obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel progress.1.le
     obtain ⟨all, heq, seen⟩ := finish_hit head ctx a kw v item.stop.val tr
     rw [hit, valid.end_eq, heq]
     simp only [after_type, unpack, Std.bind_ok]
-    have ty : full.resolveOptional (full.decode (specSource src) w.nodes.val)
+    have ty : full.resolveOptional (full.decode src.spec w.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩
     have order := h.order.trans valid.lo
@@ -111,7 +111,7 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
 
 theorem Target.target_spec (h : Target src s t u head ctx a kw) :
     target src u head kw.span.stop ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
-      (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (Full.typeOperandReply (specSource src) ctx
+      (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (Full.typeOperandReply src.spec ctx
         kw.span.stop.val (readType src head ctx kw.span.stop.val)))) next out ⦄ := by
   have probe : head.seed.q.context.type_probe = ctx.flags.typeProbe := by rw [h.ready.context]; rfl
   have mode := h.ready.mode.trans (congrArg specMode h.appended.1.symm)
@@ -123,7 +123,7 @@ theorem Target.target_spec (h : Target src s t u head ctx a kw) :
     exact h.call_spec
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src kw.span.stop .TypeDelimiter u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .TypeDelimiter u.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
     rw [← hs]
@@ -140,7 +140,7 @@ theorem Target.target_spec (h : Target src s t u head ctx a kw) :
         exact h.call_spec
       | true =>
         simp only [↓reduceIte]
-        apply WP.spec_bind (annotation.missing_spec (specSource src) u (child head kw)
+        apply WP.spec_bind (annotation.missing_spec src.spec u (child head kw)
           ctx h.ready.context ext.2.1 h.ready.wide h.bound)
         rintro ⟨result, w⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
         · erw [WP.spec_ok]

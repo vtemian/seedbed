@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.type_predicate
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (a : Full.PredicateHead) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.seed.q.context = full.project ctx
@@ -16,8 +16,8 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.seed.q.depth.val
   saved : head.seed.saved = s.log.live
   ext : full.Extends s t
-  rel : full.NodeRel (specSource src) t head.subject a.subject head.subject.span.stop.val
-  modifier : full.resolveOptional (full.decode (specSource src) t.nodes.val)
+  rel : full.NodeRel src.spec t head.subject a.subject head.subject.span.stop.val
+  modifier : full.resolveOptional (full.decode src.spec t.nodes.val)
     (head.seed.modifier.map (·.id)) = some (a.mod ctx)
   shape : head.seed.modifier.isSome = a.modifier.isSome
   left : ((a.mod ctx).getD a.subject).span.start =
@@ -27,7 +27,7 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   tokens : t.log.tokens.map specToken =
     s.log.tokens.map specToken ++ (a.modifier.toList ++ a.first.tokens)
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
 
 theorem miss_spec {d pos : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
@@ -52,16 +52,16 @@ private theorem finish_eq (t : full.Parser) (head : Head) (ty : Option full.Pars
 theorem Ready.finish_spec (h : Ready src s t head ctx a) (more : full.Extends t u)
     (ty : Option full.Parsed) (v : Option Full.Node)
     (right : (v.getD a.subject).span.stop = (ty.getD head.subject).span.stop.val)
-    (resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    (resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
       (ty.map (·.id)) = some v)
     (order : head.subject.span.stop.val ≤ (ty.getD head.subject).span.stop.val)
-    (hi : (ty.getD head.subject).span.stop.val ≤ (specSource src).length) :
-    finish u head ty ⦃ next out => Published (specSource src) u
+    (hi : (ty.getD head.subject).span.stop.val ≤ src.spec.bytes.length) :
+    finish u head ty ⦃ next out => Published src.spec u
       (Full.Node.predicate ctx (a.mod ctx) a.subject v)
       (ty.getD head.subject).span.stop.val next out ⦄ := by
   let node := resultNode head ty
   have limits : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length := ⟨h.lo.trans order, hi⟩
+      node.span.stop.val ≤ src.spec.bytes.length := ⟨h.lo.trans order, hi⟩
   have hm := arrow.optional_grow h.modifier more.2.2.1
   have subjectRel := h.rel.2.2.grow more.2.2.1
   unfold full.Means at subjectRel

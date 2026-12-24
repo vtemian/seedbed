@@ -18,13 +18,13 @@ private theorem allowed_eq (ctx : Initial.Context) (k : token.TokenKind) :
     cases ctx.permitsReference (specTokenKind k) <;> cases hp : ctx.flags.typeProbe <;>
     simp [full.project, hp, hk]
 
-private theorem assertion_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem assertion_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    assertion_name src s q ⦃ r t => full.NodePost (specSource src) s r t
-      (Full.assertionNameReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    assertion_name src s q ⦃ r t => full.NodePost src.spec s r t
+      (Full.assertionNameReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   rw [assertion_name, Full.assertionNameReply]
-  step as ⟨item, hs⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hs⟩
   simp only [specGoal, ← hm] at hs
   rw [← hs]
   cases item with
@@ -40,7 +40,7 @@ private theorem assertion_name_spec (src : Slice U8) (s : full.Parser) (q : full
       exact ⟨.refl h, rfl⟩
     | true =>
       simp only [↓reduceIte]
-      step with primary.parse_identifier_reference_spec src s q ctx hm hc h h32 as ⟨r, t, e⟩
+      step with primary.read_identifier_reference_spec src s q ctx hm hc h h32 as ⟨r, t, e⟩
       obtain ⟨ext, post⟩ := e
       cases r with
       | Ok p =>
@@ -51,7 +51,7 @@ private theorem assertion_name_spec (src : Slice U8) (s : full.Parser) (q : full
         cases e
         case Miss =>
           rw [post.2, Initial.choiceReply]
-          apply WP.spec_mono (primary.parse_private_name_spec src t q ctx
+          apply WP.spec_mono (primary.read_private_name_spec src t q ctx
             (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32)
           rintro ⟨r, u⟩ result
           exact full.Post.retry ext post.1 result
@@ -61,10 +61,10 @@ private theorem assertion_name_spec (src : Slice U8) (s : full.Parser) (q : full
         case TooLarge => exact post
         all_goals rw [post]; rfl
 
-def subjects (src : Source) (ctx : Initial.Context) (pos d : Nat) (assertion : Bool) :=
-  Full.predicateSubject (Initial.run Full.grammar src d .this_type ctx pos)
+def subjects (src : Full.Read.Input) (ctx : Initial.Context) (pos d : Nat) (assertion : Bool) :=
+  Full.predicateSubject (Full.Read.run Full.grammar src d .this_type ctx pos)
     (if assertion then Full.assertionNameReply src ctx pos d
-     else Initial.run Full.grammar src d .identifier_reference ctx pos)
+     else Full.Read.run Full.grammar src d .identifier_reference ctx pos)
 
 abbrev SubjectRel (src : Source) (t : full.Parser) (p : full.Parsed) (a : String × Full.Node) :=
   full.NodeRel src t p a.2
@@ -86,13 +86,13 @@ private theorem named_post {src : Source} {s t : full.Parser}
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem subject_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem subject_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (assertion : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    subject src s q assertion ⦃ r t => full.Post (SubjectRel (specSource src)) s r t
-      (subjects (specSource src) ctx q.pos.val q.depth.val assertion) ⦄ := by
+    subject src s q assertion ⦃ r t => full.Post (SubjectRel src.spec) s r t
+      (subjects src.spec ctx q.pos.val q.depth.val assertion) ⦄ := by
   rw [subject, subjects, Full.predicateSubject]
-  step with type_word.parse_this_type_spec src s q ctx hm hc h h32 as ⟨r, t, e⟩
+  step with type_word.read_this_type_spec src s q ctx hm hc h h32 as ⟨r, t, e⟩
   obtain ⟨ext, post⟩ := e
   cases r with
   | Ok p =>
@@ -107,7 +107,7 @@ theorem subject_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       cases assertion with
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
-        apply WP.spec_mono (primary.parse_identifier_reference_spec src t q ctx mode hc ext.2.1 h32)
+        apply WP.spec_mono (primary.read_identifier_reference_spec src t q ctx mode hc ext.2.1 h32)
         rintro ⟨r, u⟩ result
         exact named_post (full.Post.retry ext post.1 result)
       | true =>
@@ -121,15 +121,15 @@ theorem subject_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem subject_progress {src : Source} {ctx : Initial.Context} {pos d stop : Nat}
+theorem subject_progress {src : Full.Read.Input} {ctx : Initial.Context} {pos d stop : Nat}
     {v : String × Full.Node} {tr : Initial.Derivation} (le : pos ≤ src.length)
     (hit : subjects src ctx pos d true = .hit v stop tr) : pos ≤ stop := by
   simp only [subjects, Full.predicateSubject, ↓reduceIte] at hit
-  cases ht : Initial.run Full.grammar src d .this_type ctx pos with
+  cases ht : Full.Read.run Full.grammar src d .this_type ctx pos with
   | hit =>
     rw [ht] at hit
     cases hit
-    exact (Initial.Ranks.run_progress Full.grammar_checked (r := .this_type) rfl le ht).1.le
+    exact (Full.Read.run_progress Full.grammar_checked (r := .this_type) rfl le ht).1.le
   | fail why =>
     rw [ht] at hit
     cases why <;> try cases hit
@@ -144,52 +144,52 @@ theorem subject_progress {src : Source} {ctx : Initial.Context} {pos d stop : Na
       · contradiction
       split at hname
       case isFalse => contradiction
-      cases ref : Initial.run Full.grammar src d .identifier_reference ctx pos with
+      cases ref : Full.Read.run Full.grammar src d .identifier_reference ctx pos with
       | hit =>
         rw [ref] at hname
         cases hname
-        exact (Initial.Ranks.run_progress Full.grammar_checked (r := .identifier_reference)
+        exact (Full.Read.run_progress Full.grammar_checked (r := .identifier_reference)
           rfl le ref).1.le
       | fail reason =>
         rw [ref] at hname
         cases reason <;> try contradiction
-        exact (Initial.Ranks.run_progress Full.grammar_checked (r := .private_name)
+        exact (Full.Read.run_progress Full.grammar_checked (r := .private_name)
           rfl le hname).1.le
 
-theorem subject_advance {src : Source} {ctx : Initial.Context} {pos d stop : Nat}
+theorem subject_advance {src : Full.Read.Input} {ctx : Initial.Context} {pos d stop : Nat}
     {v : String × Full.Node} {tr : Initial.Derivation} {assertion : Bool}
     (hit : subjects src ctx pos d assertion = .hit v stop tr) : pos ≤ stop := by
   have le : pos ≤ src.length := by
     cases d with
     | zero => cases hit
     | succ d =>
-      cases hs : Initial.scan src pos .normal ctx.mode with
+      cases hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | error =>
-        rw [subjects, Full.run_this_type, Full.thisTypeReply, hs] at hit
+        rw [subjects, Full.Read.run_this_type, Full.Read.thisTypeReply, hs] at hit
         cases hit
       | ok =>
-        have bounds := (Initial.scan_valid hs).1.1.bounds
+        have bounds := (reader.scan_valid hs).1.1.bounds
         exact bounds.1.trans bounds.2
   cases assertion with
   | true => exact subject_progress le hit
   | false =>
     simp only [subjects, Full.predicateSubject, Bool.false_eq_true, ↓reduceIte] at hit
-    cases ht : Initial.run Full.grammar src d .this_type ctx pos with
+    cases ht : Full.Read.run Full.grammar src d .this_type ctx pos with
     | hit =>
       rw [ht] at hit
       cases hit
-      exact (Initial.Ranks.run_progress Full.grammar_checked (r := .this_type) rfl le ht).1.le
+      exact (Full.Read.run_progress Full.grammar_checked (r := .this_type) rfl le ht).1.le
     | fail why =>
       rw [ht] at hit
       cases why <;> try cases hit
       change Full.predicateLabel "name"
-        (Initial.run Full.grammar src d .identifier_reference ctx pos) = _ at hit
-      cases ref : Initial.run Full.grammar src d .identifier_reference ctx pos with
+        (Full.Read.run Full.grammar src d .identifier_reference ctx pos) = _ at hit
+      cases ref : Full.Read.run Full.grammar src d .identifier_reference ctx pos with
       | fail => rw [ref] at hit; cases hit
       | hit =>
         rw [ref] at hit
         cases hit
-        exact (Initial.Ranks.run_progress Full.grammar_checked (r := .identifier_reference)
+        exact (Full.Read.run_progress Full.grammar_checked (r := .identifier_reference)
           rfl le ref).1.le
 
 end seedbed_typescript.parser.driver.type_predicate

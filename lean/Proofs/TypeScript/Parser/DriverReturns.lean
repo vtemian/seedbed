@@ -13,15 +13,15 @@ private theorem delimiter_eq (k : token.TokenKind) :
     show specTokenKind .Arrow = .arrow by rfl, show specTokenKind .Colon = .colon by rfl]
   by_cases arrow : specTokenKind k = .arrow <;> simp [arrow]
 
-theorem signature_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem signature_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     signature src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .signature_return ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_signature_return _ rfl, Full.signatureReturnReply]
   unfold signature
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -53,19 +53,19 @@ theorem signature_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.Context.enter_mode _ _).trans hm
     have ext : full.Extends s t := full.Extends.append_log hv ht
     apply Delivers.tagged
-    exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
+    exact Delivers.cursor_cut (q := child) (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
       { tokens := [specToken x] } h ext (by simp [ht])
       (ih t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode project hv)
 
-theorem annotation_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem annotation_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     annotation src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .return_annotation ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_return_annotation _ rfl, Full.returnAfterReply]
   unfold annotation
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
