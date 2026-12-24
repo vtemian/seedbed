@@ -65,6 +65,22 @@ def ReadPost (src : Source) (kind : file.FileKind) (depth : Nat) : Output → Pr
 private theorem mode_eq {a b : token.Mode} (h : specMode a = specMode b) : a = b := by
   cases a <;> cases b <;> first | rfl | cases h
 
+private theorem after_first {src : Source} {first : file.FirstPass}
+    {xs : Full.FirstRows src first.kind.spec} (h : first.Valid src xs) :
+    Full.readSourceFile src first.kind.spec =
+      match chosen : Full.selectPass (Full.needsReparse xs) 0 (Nat.zero_le _) (Full.firstCursor xs) with
+      | .error why => .error why
+      | .ok picked => .ok ⟨xs, h.read, picked, chosen⟩ := by
+  simp only [Full.readSourceFile, h.utf8]
+  split
+  · rename_i read
+    rw [h.read] at read
+    contradiction
+  rename_i read
+  rw [h.read] at read
+  cases read
+  split <;> rename_i l <;> split <;> rename_i r <;> rw [l] at r <;> cases r <;> rfl
+
 private theorem from_answer {src : Source} {first : file.FirstPass} {d : Nat} {r : Output}
     {xs : Full.FirstRows src first.kind.spec} (h : first.Valid src xs)
     (a : Answer src first.kind first.state first.entries.val d (decision xs) []
@@ -76,14 +92,11 @@ private theorem from_answer {src : Source} {first : file.FirstPass} {d : Nat} {r
     · exact .inl limit
     refine .inr ⟨e, why, eq, syn, ?_⟩
     rw [Full.selectionRows] at failed
-    unfold Full.readSourceFile
-    cases hs : Full.selectPass (Full.needsReparse xs) 0 (Nat.zero_le _)
-        (Full.firstCursor xs) with
-    | error =>
-      rw [hs] at failed
-      simp only [h.utf8, h.read, hs]
-      exact failed
-    | ok => rw [hs] at failed; contradiction
+    rw [after_first h]
+    split <;> rename_i hs <;> rw [hs] at failed
+    · cases failed
+      rfl
+    · contradiction
   | Ok out =>
     obtain ⟨rows, stop, eof, hit, valid⟩ := a
     unfold Full.selectionRows at hit
@@ -99,8 +112,15 @@ private theorem from_answer {src : Source} {first : file.FirstPass} {d : Nat} {r
           by rw [valid.original]; exact h.log, valid.oldNodes, by simp [valid.original]⟩
       refine ⟨f, ?_, valid.fileKind, valid.mode, valid.log, ?_, valid.choice, ?_, ?_,
         valid.statements, valid.eofSpan, valid.trace⟩
-      · unfold Full.readSourceFile
-        simp only [h.utf8, h.read, chosen, f]
+      · rw [after_first h]
+        split
+        · rename_i hs
+          rw [chosen] at hs
+          contradiction
+        rename_i hs
+        rw [chosen] at hs
+        cases hs
+        rfl
       · rw [valid.original]
         exact h.log
       · rw [valid.entriesEq]
@@ -128,7 +148,15 @@ theorem read_selected_spec (src : Slice U8) (kind : file.FileKind) (depth : Usiz
       rw [failed]
     | none =>
       simp only [h] at failed
-      simp only [failed]
+      dsimp only
+      split
+      · rename_i read
+        rw [failed] at read
+        cases read
+        rfl
+      rename_i read
+      rw [failed] at read
+      contradiction
   | Ok first =>
     obtain ⟨rfl, xs, valid⟩ := post
     apply WP.spec_mono (select_spec src first depth h32 valid)

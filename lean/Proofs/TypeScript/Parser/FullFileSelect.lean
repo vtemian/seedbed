@@ -9,7 +9,8 @@ open Spec.TypeScript
 
 private theorem needs_reparse_eq (k : file.FileKind) (i : Option full.NodeId) (possible : Bool) :
     needs_reparse k i possible = ok (k.spec.reparseAwait i.isSome possible) := by
-  cases k <;> cases i <;> cases possible <;> rfl
+  simp only [needs_reparse, file.ambient_eq, Std.bind_ok, FileKind.reparseAwait]
+  cases k.spec.ambient <;> cases i <;> cases possible <;> rfl
 
 def decision {src : Source} {kind : Spec.TypeScript.FileKind}
     (xs : Full.FirstRows src kind) : Option (Option Bool) :=
@@ -35,6 +36,7 @@ theorem select_spec (src : Slice U8) (first : file.FirstPass) (depth : Usize)
     have flag : plan.candidates.val.head? = xs.head?.map (fun e => e.mark.candidate) := by
       simp [plan, valid.candidates]
     rw [flag] at built
+    simp only [↓reduceIte, trace.Trace.empty, Std.bind_ok]
     exact built
 
 end seedbed_typescript.parser.full.file_reparse
