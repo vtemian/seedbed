@@ -31,9 +31,9 @@ private def rows (path : Route) : List ChoiceRow :=
     | .FunctionHead => (.NewExpression, "new") :: (.FunctionExpression, "function") :: suffix
     | .Atom => (.NewExpression, "new") :: suffix
 
-private theorem table_eq (src : Source) (d : Nat) (ctx : Initial.Context) (pos : Nat)
+private theorem table_eq (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context) (pos : Nat)
     (path : Full.PrimaryRoute) :
-    Full.primaryTail (Initial.run (Full.incremental Full.driverRules) src d) ctx pos path =
+    Full.primaryTail (Full.Read.run (Full.incremental Full.driverRules) src d) ctx pos path =
       chainReply src d ctx .primary_expression pos (rows (encode path)) := by
   cases path <;> rfl
 
@@ -56,15 +56,15 @@ private theorem rows_chain (q : full.Request) (path : Route) :
     exact .more rfl rfl (.more rfl rfl (.more rfl rfl (.more rfl rfl (.more rfl rfl
       (suffix_chain q)))))
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .primary_expression ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_primary_expression _ rfl, Full.primaryReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

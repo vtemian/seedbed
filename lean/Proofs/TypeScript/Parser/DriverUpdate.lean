@@ -22,10 +22,10 @@ private theorem greater_eq (k : token.TokenKind) :
   apply Bool.eq_iff_iff.mpr
   simp [show specTokenKind .Greater = .greater by rfl]
 
-private theorem jsx_ahead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem jsx_ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
-    jsx_ahead src mode pos = ok (Full.updateJsxAhead (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+    jsx_ahead src mode pos = ok (Full.updateJsxAhead src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   simp only [jsx_ahead, eq, Std.bind_ok, Full.updateJsxAhead, ← hs]
   cases item with
@@ -36,22 +36,22 @@ private theorem jsx_ahead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial
     cases Initial.NameRole.property.accepts (specTokenKind x.kind) with
     | true => rfl
     | false =>
-      obtain ⟨right, er, hr⟩ := file.result_of_spec (scanner.scan_correct src pos .JsxTag mode)
+      obtain ⟨right, er, hr⟩ := file.result_of_spec (reader.scan_doc_spec src pos .JsxTag mode)
       simp only [specGoal, ← hm] at hr
       simp only [Bool.false_eq_true, ↓reduceIte, er, Std.bind_ok, ← hr]
       cases right with
       | Err => rfl
       | Ok t => exact greater_eq t.kind
 
-private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem update_eq (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (hm : ctx.mode = specMode s.mode)
-    (eq : scanner.scan src q.pos .Normal s.mode = ok (.Ok t)) :
+    (eq : reader.scan src q.pos .Normal s.mode = ok (.Ok t)) :
     unary.update src s q =
       match Full.updateOp (specTokenKind t.kind) with
       | some _ => begin_prefix s q t .LeftHandSide q.context
       | none =>
         if ctx.mode = .tsx ∧ specTokenKind t.kind = .less ∧
-            Full.updateJsxAhead (specSource src) ctx t.span.stop.val = true then
+            Full.updateJsxAhead src.spec ctx t.span.stop.val = true then
           do
             let next ← jsx_choice.root { q with context := { q.context with jsx_entry := .Expression } } true
             ok (next, s)
@@ -68,13 +68,13 @@ private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
         simp [Std.bind_ok, kind_eq, look, hm, specMode, less, show specTokenKind .Less = .less by rfl]
 
 
-theorem update_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem update_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     unary.update src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
         .update_expression ctx q.pos.val)) next u ⦄ := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal s.mode)
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
   rw [Full.run_incremental_update_expression _ rfl, Full.updateReply, ← hs]
   cases item with

@@ -17,15 +17,15 @@ private theorem if_accept {α : Type} (a b : Bool) (x y : α) :
     (if a then x else if b then x else y) = (if a || b then x else y) := by
   cases a <;> cases b <;> rfl
 
-theorem await_start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem await_start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     await_start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .await_expression ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_await_expression _ rfl, Full.awaitReply]
   unfold await_start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -34,7 +34,7 @@ theorem await_start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok kw =>
-    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal =
         .ok (specToken kw) := hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken kw).kind = specTokenKind kw.kind by rfl,
@@ -45,7 +45,7 @@ theorem await_start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right key, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .Normal s.mode)
     intro more hn
     simp only [specGoal, ← hm] at hn
     rw [← hn]

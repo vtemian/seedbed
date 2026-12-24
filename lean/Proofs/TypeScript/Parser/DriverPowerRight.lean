@@ -9,19 +9,19 @@ namespace seedbed_typescript.parser.driver.power
 
 open Spec.TypeScript
 
-theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left operator : full.Parsed) (a : Full.Node)
     (first : Initial.Derivation) (x : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
-    (opRel : full.NodeRel (specSource src) t operator
+    (ext : full.Extends s t) (rel : full.NodeRel src.spec t left a left.span.stop.val)
+    (opRel : full.NodeRel src.spec t operator
       (Full.BinaryOp.node ctx .power (specSpan x.span)) x.span.stop.val)
-    (advance : left.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
+    (advance : left.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++ [specToken x]) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.prependReply first (Full.powerRight ctx a left.span.stop.val (specToken x)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .exponentiation_expression ctx x.span.stop.val))))
       (.Call (.Node .ExponentiationExpression) { q with pos := operator.span.stop }
         (.PowerRight ⟨s.log.live, q.context, left, operator⟩)) t := by
@@ -29,8 +29,8 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t child (.Node .ExponentiationExpression) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .exponentiation_expression ctx operator.span.stop.val) at post
   rw [← opRel.1] at post
   obtain ⟨more, reply⟩ := post
@@ -55,10 +55,10 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨b, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-    have step := Full.incremental_progress (r := .exponentiation_expression) rfl advance.2 hit
+    have step := Full.Read.incremental_progress (r := .exponentiation_expression) rfl advance.2 hit
     have lo := rel.2.2.bounds.1
     rw [rel.2.1] at lo
-    have rhs : full.NodeRel (specSource src) u p b p.span.stop.val := ⟨rfl, span, means⟩
+    have rhs : full.NodeRel src.spec u p b p.span.stop.val := ⟨rfl, span, means⟩
     rw [hit]
     simp only [resume, right, cursor.unpack, Std.bind_ok, hc, cursor.publish, publish, Std.bind_assoc,
       Full.powerRight, Initial.cutReply, Initial.prependReply]

@@ -7,12 +7,12 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (jsx : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
     retry q (.UnaryFallback jsx) ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.unaryFallback ctx q.pos.val jsx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val))) next s ⦄ := by
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val))) next s ⦄ := by
   let inner := ctx.enter (.jsx .expression)
   let child := { q with context := full.project inner }
   have mode : inner.mode = specMode s.mode := hm
@@ -24,11 +24,11 @@ private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       (Children.node (q := child) ih .UpdateExpression rfl mode rfl h)
   · exact jsx_choice.root_spec src s child ctx false hm rfl h ih
 
-theorem rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (item : Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s (Full.unaryRest ctx q.pos.val item
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)))
       (.Call (.Node .AwaitExpression) q (.Retry q (.UnaryAssertion (Full.unaryIsJsx ctx item)))) s := by
   rw [Full.unaryRest]
   apply Delivers.choice (ih.node .AwaitExpression rfl hm hc h)

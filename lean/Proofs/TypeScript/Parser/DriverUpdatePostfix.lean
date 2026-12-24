@@ -12,11 +12,11 @@ theorem update_op_eq (k : token.TokenKind) :
   simp only [update_op, kind_eq, Std.bind_ok, decide_eq_true_eq]
   cases k <;> rfl
 
-private theorem publish_postfix (src : Slice U8) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_postfix (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
     (depth : Nat) (item : full.Parsed) (v : Full.Node) (x : token.Token) (op : Full.UpdateOp)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
-    (rel : full.NodeRel (specSource src) u item v item.span.stop.val)
-    (progress : item.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length)
+    (rel : full.NodeRel src.spec u item v item.span.stop.val)
+    (progress : item.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (key : specTokenKind x.kind = op.kind)
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     publish u ⟨⟨item.span.start, x.span.stop⟩, full.project ctx,
@@ -28,9 +28,9 @@ private theorem publish_postfix (src : Slice U8) (s u : full.Parser) (ctx : Init
   have limits := rel.2.2.bounds
   rw [rel.2.1] at limits
   have bounds : node.span.start.val ≤ node.span.stop.val ∧
-      node.span.stop.val ≤ (specSource src).length :=
+      node.span.stop.val ≤ src.spec.bytes.length :=
     ⟨limits.1.trans progress.1.le, progress.2⟩
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+  have decode : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
       node = some (op.postNode ctx (specToken x) v) := by
     have means := rel.2.2
     unfold full.Means at means
@@ -49,17 +49,17 @@ private theorem publish_postfix (src : Slice U8) (s u : full.Parser) (ctx : Init
   · apply Delivers.done
     exact ⟨ext.trans grow, _, _, tr, rfl, ⟨p, rfl, result⟩, by rw [same]; exact tokens⟩
 
-private theorem postfix_spec (src : Slice U8) (s u : full.Parser) (ctx : Initial.Context)
+private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
-    (rel : full.NodeRel (specSource src) u item v item.span.stop.val)
+    (rel : full.NodeRel src.spec u item v item.span.stop.val)
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     unary.postfix src u (full.project ctx) (.Ok (.Node item)) ⦃ next out =>
-      Delivers src depth (nodePost src s (Full.updateFinish (specSource src) ctx pos
+      Delivers src depth (nodePost src s (Full.updateFinish src.spec ctx pos
         (.hit v item.span.stop.val tr))) next out ⦄ := by
   have mode := hm.trans (congrArg specMode ext.1.symm)
   simp only [unary.postfix, Full.updateFinish, Initial.markReply]
-  apply WP.spec_bind (scanner.scan_correct src item.span.stop .Normal u.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src item.span.stop .Normal u.mode)
   intro result hs
   simp only [specGoal, ← mode] at hs
   rw [← hs]
@@ -69,7 +69,7 @@ private theorem postfix_spec (src : Slice U8) (s u : full.Parser) (ctx : Initial
     apply Delivers.done
     exact ⟨ext, rfl⟩
   | Ok x =>
-    have scan : Initial.scan (specSource src) item.span.stop.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes item.span.stop.val .normal =
         .ok (specToken x) := hs.symm
     simp only [specScan, yield_expression.preceding_line_break_eq, update_op_eq, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl]
@@ -87,7 +87,7 @@ private theorem postfix_spec (src : Slice U8) (s u : full.Parser) (ctx : Initial
     | some op =>
       have key := Full.updateOp_kind hop
       have ne : (specToken x).kind ≠ .eof := fun eq => op.not_eof (key.symm.trans eq)
-      have progress := Initial.scan_progress scan ne
+      have progress := reader.scan_progress scan ne
       simp only [Option.isSome_some, ↓reduceIte]
       step with trace.Trace.trace_push_spec u.log x ext.2.1 as ⟨r, log, push⟩
       rcases push with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
@@ -99,18 +99,18 @@ private theorem postfix_spec (src : Slice U8) (s u : full.Parser) (ctx : Initial
         (rel.grow grow) progress key ?_
       simp [ht, tokens, Initial.Derivation.append]
 
-theorem update_operand_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem update_operand_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.updateFinish (specSource src) ctx q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.updateFinish src.spec ctx q.pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           q.depth.val .left_hand_side ctx q.pos.val)))
       (.Call (.Node .LeftHandSide) q (.UpdateOperand q.context)) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .LeftHandSide) ctx rfl hm hc h)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) s r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) s r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .left_hand_side ctx q.pos.val) at post
   obtain ⟨ext, reply⟩ := post
   cases r with

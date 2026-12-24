@@ -13,19 +13,19 @@ theorem allows_eq (mode : token.Mode) (k : token.TokenKind) :
   cases k <;> simp only [unary.unary_op, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
     first | rfl | (cases mode <;> rfl)
 
-private theorem after_base_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem after_base_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (first : token.Token) (left : full.Parsed) (a : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (ext : full.Extends s t) (rel : full.NodeRel src.spec t left a left.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     after_base src t ⟨s.log.live, q, first.span.start, first.kind⟩ (.Ok (.Node left)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
-        (Initial.prependReply tr (Full.powerRest (specSource src) ctx (specToken first) a
-          left.span.stop.val (Initial.run (Full.incremental Full.driverRules)
-            (specSource src) q.depth.val .exponentiation_expression ctx)))) next u ⦄ := by
+        (Initial.prependReply tr (Full.powerRest src.spec ctx (specToken first) a
+          left.span.stop.val (Full.Read.run (Full.incremental Full.driverRules)
+            src.spec q.depth.val .exponentiation_expression ctx)))) next u ⦄ := by
   simp only [after_base, Full.powerRest]
-  apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src left.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -35,7 +35,7 @@ private theorem after_base_spec (src : Slice U8) (s t : full.Parser) (q : full.R
     apply Delivers.done
     exact ⟨ext, rfl⟩
   | Ok x =>
-    have scan : Initial.scan (specSource src) left.span.stop.val .normal ctx.mode =
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes left.span.stop.val .normal =
         .ok (specToken x) := hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show specTokenKind x.kind = (specToken x).kind by rfl,
@@ -46,7 +46,7 @@ private theorem after_base_spec (src : Slice U8) (s t : full.Parser) (q : full.R
       apply Delivers.done
       refine ⟨ext, a, left.span.stop.val, tr.append {}, rfl, ⟨left, rfl, rel⟩, ?_⟩
       simp [Initial.Derivation.append, ht]
-    have advance := Initial.scan_progress scan (by rw [op]; decide)
+    have advance := reader.scan_progress scan (by rw [op]; decide)
     simp only [ite_eq_left op, Bool.false_eq_true, ↓reduceIte, allows_eq, ← hm, Std.bind_ok,
       show (specToken first).kind = specTokenKind first.kind by rfl]
     by_cases allowed : Full.allowsPower ctx.mode (specTokenKind first.kind) = true
@@ -83,13 +83,13 @@ private theorem bind_first {a : Full.Node} {q : Nat} {tr : Initial.Derivation}
   rw [Initial.bindReply]
   cases k a q <;> rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start src s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .exponentiation_expression ctx q.pos.val)) next t ⦄ := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal s.mode)
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal s.mode)
   simp only [specGoal, ← hm] at hs
   rw [Full.run_incremental_exponentiation_expression _ rfl, Full.powerReply, ← hs]
   cases item with
@@ -102,8 +102,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s q (.Node .UnaryExpression) ctx rfl hm hc h)
     intro r t answer
-    change dispatch.StagePost (NodeValue (specSource src)) s r t
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+    change dispatch.StagePost (NodeValue src.spec) s r t
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .unary_expression ctx q.pos.val) at answer
     obtain ⟨ext, reply⟩ := answer
     cases r with
