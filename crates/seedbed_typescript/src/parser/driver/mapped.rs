@@ -133,7 +133,7 @@ pub(super) fn after_parameter(state: &mut Parser, lead: Opening, pos: usize, rep
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -267,7 +267,7 @@ mod tests {
 
 #[cfg(test)]
 mod tail_tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 

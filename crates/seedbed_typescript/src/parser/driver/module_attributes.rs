@@ -80,26 +80,27 @@ mod tests {
     #[test]
     fn attached_attributes_start_at_keyword_and_preserve_inner_comma_and_line_break() {
         for mode in [Mode::Ts, Mode::Tsx] {
-            for (kw, legacy) in [("with", false), ("assert", true)] {
-                let src = alloc::format!("  {kw} {{\n type:'json', 'key':x, }}");
-                let rule = Rule::Node(NodeRule::ModuleAttributes);
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(n)) =
-                    probe_incremental(src.as_bytes(), &mut s, request(64), rule)
-                else {
-                    panic!("attributes")
-                };
-                assert_eq!((n.span.start, n.span.stop), (2, src.len()));
-                let Kind::ImportAttributes(assertion, ref xs, true) = s.node(n.id).unwrap().kind
-                else {
-                    panic!("fields")
-                };
-                assert_eq!(assertion, legacy);
-                assert!(xs.trailing_comma);
-                assert_eq!(xs.values.len(), 2);
-                assert_eq!(xs.span.start, kw.len() + 4);
-            }
+            check_attributes(mode, "with", false);
+            check_attributes(mode, "assert", true);
         }
+    }
+
+    fn check_attributes(mode: Mode, kw: &str, legacy: bool) {
+        let src = alloc::format!("  {kw} {{\n type:'json', 'key':x, }}");
+        let rule = Rule::Node(NodeRule::ModuleAttributes);
+        let mut s = Parser::empty(mode);
+        let Ok(Value::Node(n)) = probe_incremental(src.as_bytes(), &mut s, request(64), rule)
+        else {
+            panic!("attributes")
+        };
+        assert_eq!((n.span.start, n.span.stop), (2, src.len()));
+        let Kind::ImportAttributes(assertion, ref xs, true) = s.node(n.id).unwrap().kind else {
+            panic!("fields")
+        };
+        assert_eq!(assertion, legacy);
+        assert!(xs.trailing_comma);
+        assert_eq!(xs.values.len(), 2);
+        assert_eq!(xs.span.start, kw.len() + 4);
     }
 
     #[test]

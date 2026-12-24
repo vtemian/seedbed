@@ -304,7 +304,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 
 #[cfg(test)]
 mod tests {
-    use super::super::{probe_incremental, suspend_declaration};
+    use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -496,7 +496,7 @@ mod tests {
 
 #[cfg(test)]
 mod generic_tests {
-    use super::super::probe_incremental;
+    use super::super::{probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
