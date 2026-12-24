@@ -16,7 +16,8 @@ def Route.view : Route → Full.SuperCheck.Route
 
 private theorem route_spec (t : Tag) :
     route t ⦃ r => r.view = Full.SuperCheck.route t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [route, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 variable {src : Source} {file : SourceFile} {s : Stack} {fs : List Full.CheckCursor.Frame}
 

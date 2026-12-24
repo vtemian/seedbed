@@ -10,15 +10,19 @@ pub enum Direct {
 
 #[must_use]
 pub fn direct(src: &[u8], info: &Header) -> Direct {
-    match info.tag {
-        Tag::Identifier => Direct::Public(read(src, info.span, Spelling::Identifier)),
-        Tag::StringLiteral => Direct::Public(read(src, info.span, Spelling::Quoted)),
-        Tag::NoSubstitutionTemplateLiteral => {
-            Direct::Public(read(src, info.span, Spelling::Template))
-        }
-        Tag::PrivateIdentifier => Direct::Private(read(src, info.span, Spelling::Private)),
-        Tag::NumericLiteral => Direct::Numeric,
-        Tag::ComputedPropertyName => Direct::Computed,
-        _ => Direct::Public(None),
+    if matches!(info.tag, Tag::Identifier) {
+        Direct::Public(read(src, info.span, Spelling::Identifier))
+    } else if matches!(info.tag, Tag::StringLiteral) {
+        Direct::Public(read(src, info.span, Spelling::Quoted))
+    } else if matches!(info.tag, Tag::NoSubstitutionTemplateLiteral) {
+        Direct::Public(read(src, info.span, Spelling::Template))
+    } else if matches!(info.tag, Tag::PrivateIdentifier) {
+        Direct::Private(read(src, info.span, Spelling::Private))
+    } else if matches!(info.tag, Tag::NumericLiteral) {
+        Direct::Numeric
+    } else if matches!(info.tag, Tag::ComputedPropertyName) {
+        Direct::Computed
+    } else {
+        Direct::Public(None)
     }
 }

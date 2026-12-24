@@ -34,7 +34,8 @@ private def by_route (src : Slice U8) (s : text.Span) : Route → Result Direct
 private theorem dispatch_eq (src : Slice U8) (info : Header) :
     direct src info = by_route src info.span (route info.tag.view) := by
   obtain ⟨tag, span, flags⟩ := info
-  cases tag <;> rfl
+  rw [direct.eq_def]
+  cases tag <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 inductive Direct.Valid (src : Slice U8) (n : Full.Node) : Direct → Prop
   | named {out} (publicKey : n.kind ≠ .privateIdentifier)
