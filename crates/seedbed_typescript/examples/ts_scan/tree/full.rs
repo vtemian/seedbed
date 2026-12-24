@@ -842,6 +842,116 @@ fn named_type_fields(
     ))
 }
 
+fn jsx_value(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let node = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    let Span { start, stop } = node.span;
+    let full::Kind::StringLiteral {
+        extended_unicode_escape,
+    } = node.kind
+    else {
+        return node_json(src, state, node);
+    };
+    if start == 0 || src.get(start - 1) != Some(&b'=') {
+        return node_json(src, state, node);
+    }
+    let Ok(Some(found)) = crate::scan_jsx_attribute_string(src, start) else {
+        return Err(io::ErrorKind::InvalidData.into());
+    };
+    if found.start != start || found.stop != stop || extended_unicode_escape {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let raw = spelling(src, node.span)?;
+    let units = std::str::from_utf8(&src[start + 1..stop - 1])
+        .map_err(io::Error::other)?
+        .encode_utf16()
+        .map(|unit| unit.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+    let flags = flags(node.context, false, None);
+    Ok(format!(
+        r#"{{"kind":"StringLiteral","span":[{start},{stop}],"flags":{flags},"fields":[["text",[{raw},[{units}]]],["singleQuote",null],["hasExtendedUnicodeEscape",false]]}}"#
+    ))
+}
+
+fn jsx_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::JsxText(white) = node.kind {
+        let text = spelling(src, node.span)?;
+        return Ok((
+            "JsxText",
+            format!(r#"["text",{text}],["containsOnlyTriviaWhiteSpaces",{white}]"#),
+        ));
+    }
+    if let full::Kind::JsxAttributes(ref xs) = node.kind {
+        let items = items_json(src, state, xs)?;
+        return Ok(("JsxAttributes", format!(r#"["properties",{items}]"#)));
+    }
+    if let full::Kind::JsxAttribute(key, value) = node.kind {
+        let name = node_by_id(src, state, key)?;
+        let init = match value {
+            Some(id) => jsx_value(src, state, id)?,
+            None => String::from("null"),
+        };
+        return Ok((
+            "JsxAttribute",
+            format!(r#"["name",{name}],["initializer",{init}]"#),
+        ));
+    }
+    if let full::Kind::JsxExpression(marker, child) = node.kind {
+        let dots = optional_node(src, state, marker)?;
+        let value = optional_node(src, state, child)?;
+        return Ok((
+            "JsxExpression",
+            format!(r#"["dotDotDotToken",{dots}],["expression",{value}]"#),
+        ));
+    }
+    if let full::Kind::JsxOpeningElement(tag, ref types, attrs)
+    | full::Kind::JsxSelfClosingElement(tag, ref types, attrs) = node.kind
+    {
+        let name = node_by_id(src, state, tag)?;
+        let types = match types {
+            Some(xs) => items_json(src, state, xs)?,
+            None => String::from("null"),
+        };
+        let attrs = node_by_id(src, state, attrs)?;
+        let kind = if matches!(node.kind, full::Kind::JsxOpeningElement(..)) {
+            "JsxOpeningElement"
+        } else {
+            "JsxSelfClosingElement"
+        };
+        return Ok((
+            kind,
+            format!(r#"["tagName",{name}],["typeArguments",{types}],["attributes",{attrs}]"#),
+        ));
+    }
+    let (full::Kind::JsxElement(first, ref xs, last)
+    | full::Kind::JsxFragment(first, ref xs, last)) = node.kind
+    else {
+        return Err(io::ErrorKind::InvalidData.into());
+    };
+    let first = node_by_id(src, state, first)?;
+    let children = items_json(src, state, xs)?;
+    let last = node_by_id(src, state, last)?;
+    if matches!(node.kind, full::Kind::JsxElement(..)) {
+        Ok((
+            "JsxElement",
+            format!(
+                r#"["openingElement",{first}],["children",{children}],["closingElement",{last}]"#
+            ),
+        ))
+    } else {
+        Ok((
+            "JsxFragment",
+            format!(
+                r#"["openingFragment",{first}],["children",{children}],["closingFragment",{last}]"#
+            ),
+        ))
+    }
+}
+
 fn jsx_name_fields(
     src: &[u8],
     state: &full::Parser,
@@ -2011,7 +2121,7 @@ macro_rules! project_node {
             JsxOpeningFragment, JsxClosingFragment,
         ], [
             Decorator, ComputedPropertyName, ParenthesizedExpression,
-            SpreadElement, SpreadAssignment, AwaitExpression, DeleteExpression,
+            SpreadElement, SpreadAssignment, JsxSpreadAttribute, AwaitExpression, DeleteExpression,
             TypeOfExpression, VoidExpression,
         ], [ArrayBindingPattern, TupleType, ObjectBindingPattern, NamedImports, NamedExports],
         $($arms)*)
@@ -2022,6 +2132,10 @@ macro_rules! project_node {
             $(full::Kind::$leaf => Ok((stringify!($leaf), String::new())),)*
             $(full::Kind::$expr(id) => expression_fields($src, $state, stringify!($expr), id),)*
             $(full::Kind::$list(ref xs) => elements_fields($src, $state, stringify!($list), xs),)*
+            full::Kind::JsxText(_) | full::Kind::JsxAttributes(_) | full::Kind::JsxAttribute(..)
+            | full::Kind::JsxExpression(..) | full::Kind::JsxOpeningElement(..)
+            | full::Kind::JsxSelfClosingElement(..) | full::Kind::JsxElement(..)
+            | full::Kind::JsxFragment(..) => jsx_fields($src, $state, $node),
             full::Kind::ModuleDeclaration { .. } => module_fields($src, $state, $node),
             full::Kind::ModuleBlock(ref items) => {
                 let statements = items_json($src, $state, items)?;

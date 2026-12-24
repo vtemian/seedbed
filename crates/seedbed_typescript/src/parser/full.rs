@@ -65,6 +65,7 @@ pub enum JsxEntry {
     Unary,
     Attribute,
     Child,
+    Parent(NodeId),
 }
 
 #[derive(Clone, Copy)]
@@ -133,6 +134,12 @@ impl Request {
 
 #[derive(Clone, Copy)]
 pub struct NodeId(usize);
+
+impl NodeId {
+    pub(super) fn before(self, other: Self) -> bool {
+        self.0 < other.0
+    }
+}
 
 pub struct Items {
     pub span: Span,
@@ -420,6 +427,15 @@ pub enum Kind {
         left: NodeId,
         right: NodeId,
     },
+    JsxOpeningElement(NodeId, Option<Items>, NodeId),
+    JsxSelfClosingElement(NodeId, Option<Items>, NodeId),
+    JsxElement(NodeId, Items, NodeId),
+    JsxFragment(NodeId, Items, NodeId),
+    JsxExpression(Option<NodeId>, Option<NodeId>),
+    JsxAttributes(Items),
+    JsxAttribute(NodeId, Option<NodeId>),
+    JsxSpreadAttribute(NodeId),
+    JsxText(bool),
     JsxOpeningFragment,
     JsxClosingFragment,
     JsxNamespacedName {

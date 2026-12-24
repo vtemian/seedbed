@@ -101,6 +101,27 @@ fn action(t: &Table, question: Option<NodeId>, part: &Access) -> Status {
     join(t.optional(question), tail)
 }
 
+fn jsx_status(t: &Table, kind: &K) -> Status {
+    if let K::JsxOpeningElement(name, types, attrs) | K::JsxSelfClosingElement(name, types, attrs) =
+        kind
+    {
+        return join(
+            t.child(*name),
+            join(t.optional_items(types), t.child(*attrs)),
+        );
+    }
+    if let K::JsxElement(open, children, close) | K::JsxFragment(open, children, close) = kind {
+        return join(t.child(*open), join(t.items(children), t.child(*close)));
+    }
+    if let K::JsxAttribute(name, value) = kind {
+        return join(t.child(*name), t.optional(*value));
+    }
+    if let K::JsxExpression(marker, value) = kind {
+        return join(t.optional(*marker), t.optional(*value));
+    }
+    Status::Missing
+}
+
 fn named(t: &Table, kind: &K) -> Status {
     if let K::ImportClause {
         name,
@@ -134,7 +155,7 @@ fn named(t: &Table, kind: &K) -> Status {
     {
         return join(t.child(*parent), t.child(*name));
     }
-    Status::Missing
+    jsx_status(t, kind)
 }
 
 fn compound(t: &Table, kind: &K) -> Status {
@@ -530,7 +551,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ExclamationToken | K::QuestionToken | K::QuestionDotToken | K::ColonToken
         | K::ReadonlyKeyword | K::PlusToken | K::MinusToken | K::JsDocAllType
         | K::JsDocUnknownType | K::JsDocNamepathType | K::Operator(_) | K::ImportKeyword
-        | K::AssertsKeyword | K::JsxOpeningFragment | K::JsxClosingFragment => Status::Present,
+        | K::AssertsKeyword | K::JsxText(_) | K::JsxOpeningFragment | K::JsxClosingFragment => Status::Present,
         K::Optional(left, q, part) => join(t.child(*left), action(t, *q, part)),
         #[rustfmt::skip]
         K::LiteralType(i) | K::InferType(i) | K::AwaitExpression(i)
@@ -540,7 +561,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ClassStaticBlockDeclaration(i) | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
-        | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
+        | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i) | K::JsxSpreadAttribute(i)
         | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
         | K::VariableStatement(i) | K::ExportAssignment(_, i) | K::ExternalModuleReference(i)
         | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
@@ -560,7 +581,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::VariableDeclarationList(_, xs, _)
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
         | K::CaseBlock(xs) | K::DefaultClause(xs) | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
-        | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
+        | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs) | K::JsxAttributes(xs)
         | K::ModuleBlock(xs) | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
@@ -586,6 +607,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         #[rustfmt::skip]
         K::JsxNamespacedName { .. } | K::PropertyAccessExpression { .. } | K::ImportClause { .. }
+        | K::JsxOpeningElement(..) | K::JsxSelfClosingElement(..) | K::JsxAttribute(..)
+        | K::JsxElement(..) | K::JsxFragment(..) | K::JsxExpression(..)
         | K::ImportSpecifier { .. } | K::ExportSpecifier { .. } => named(t, &n.kind),
         #[rustfmt::skip]
         K::ImportType { .. } | K::MappedType { .. } | K::NamedTupleMember { .. }

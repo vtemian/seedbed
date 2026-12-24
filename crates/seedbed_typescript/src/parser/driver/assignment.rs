@@ -44,6 +44,9 @@ pub(super) fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::Optional(..)
             | Kind::NoSubstitutionTemplateLiteral
             | Kind::TemplateExpression(..)
+            | Kind::JsxElement(..)
+            | Kind::JsxSelfClosingElement(..)
+            | Kind::JsxFragment(..)
             | Kind::TaggedTemplateExpression(..)
     )
 }

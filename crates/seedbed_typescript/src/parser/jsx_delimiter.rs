@@ -8,7 +8,7 @@ pub(super) fn entry_goal(entry: JsxEntry) -> Goal {
     match entry {
         JsxEntry::Expression | JsxEntry::Unary => Goal::Normal,
         JsxEntry::Attribute => Goal::JsxAttribute,
-        JsxEntry::Child => Goal::JsxChild,
+        JsxEntry::Child | JsxEntry::Parent(_) => Goal::JsxChild,
     }
 }
 
@@ -136,7 +136,9 @@ mod tests {
                     assert!(matches!(left.goal, Goal::Normal));
                 }
                 JsxEntry::Attribute => assert!(matches!(left.goal, Goal::JsxAttribute)),
-                JsxEntry::Child => assert!(matches!(left.goal, Goal::JsxChild)),
+                JsxEntry::Child | JsxEntry::Parent(_) => {
+                    assert!(matches!(left.goal, Goal::JsxChild))
+                }
             }
             let right = state.log.token(1).unwrap();
             assert!(matches!(right.kind, TokenKind::Greater));
