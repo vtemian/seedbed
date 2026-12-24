@@ -35,8 +35,14 @@ realize {a} {b} {r = Err e} depth k run target pos stop =
     let eq = agreement target b (Err e) (forced k ((pick.run run).1 (grind only (depth)))) in
     absurd (grind only (eq.1))
 
-pub skip : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) → Skip a (advance a t d.0)
-skip a t d = ((significant d.1, scanned (doc.raw-read.1 d.1) (grind only (d.2))), refl)
+pub read : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) →
+    (t.kind ≡ 42 → doc.Script a) → doc.Ahead a a.token.end t d.0
+read a t d allow =
+    (t.start, doc.plain d.1 (λ h. absurd (grind only (h.0, doc.script {p = a} {i = a.token.end} (allow h.2)))))
+
+pub skip : (a : Parser) (t : Token) (d : At a.source.now a.token.end t) →
+    (t.kind ≡ 42 → doc.Script a) → Skip a (advance a t d.0)
+skip a t d allow = ((significant d.1, scanned (read a t d allow) (grind only (d.2))), refl)
 
 pub clean : {s : List ℕ} {i : ℕ} {t : Token} {a : Parser} →
     At s i t → a.source.now ≡ s → a.token ≡ t → a.error ≡ None → pending a ≡ None
@@ -61,7 +67,7 @@ finish a (d, inl h) src tok at clear =
 finish a (d, inr (k, e, eof, last, start, end, size)) src tok at clear =
     let next : At a.source.now a.token.end e = rw (src, tok) eof in
     let y = advance a e next.0 in
-    (y, inl (grind only (tok, k), skip a e next), grind only (tok, size),
+    (y, inl (grind only (tok, k), skip a e next (grind only (last))), grind only (tok, size),
         (last, start, end, clean {a = y} eof src refl (clean {a = a} d src tok clear), refl))
 
 abbrev pub rows : List ℕ → ℕ → List Node → List Node
@@ -98,7 +104,7 @@ bare {s} {t} {u} d k zero tail =
         let q = advance p u next.0 in
         let x = record q { no_in = false } in
         let pre : rules.Prefix false p x = rules.begin {x = q}
-            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p u next)
+            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p u next (grind only (kind tail)))
             (grind only (kind tail)) refl in
         let y = rules.finish p x in
         let list : Run (variables false p y (Ok tt)) = links.checked-variables
@@ -137,7 +143,7 @@ single {s} {v = v} {end = end} {root} d k zero head first lo hi other tail build
         let q = advance p v next.0 in
         let x = record q { no_in = false } in
         let pre : rules.Prefix false p x = rules.begin {x = q}
-            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p v next)
+            (p, grind only (cur.1, k), grind only (cur.1, k), λ _. refl, skip p v next (λ _. cur.6))
             (grind only (first)) refl in
         let hit = build x cur.0 refl (clean {a = a} d cur.0 cur.1 cur.4) (grind only (cur.2)) cur.5 in
         let y = hit.0 in
@@ -171,13 +177,13 @@ pattern {s} {t} {u} {v} {w} d k zero left right pair tail =
         let a = advance p w after.0 in
         let b = record (enter a) { no_in = false } in
         let pre : links.Binding items p b (Ok tt) = links.checked-binding
-            (binding.opened (grind only (tok, pair)) (grind only (depth)) (skip (enter p) w after) refl) tt in
+            (binding.opened (grind only (tok, pair)) (grind only (depth)) (skip (enter p) w after (grind only (pair))) refl) tt in
         let next : At a.source.now a.token.end u = rw src tail.0 in
         let c = advance a u next.0 in
         let q = close (mark p) (cond (binding.arrayMode p) 208 207) c in
         let ends : w.kind ≡ binding.closer p = grind only (tok, pair) in
         let bind : links.Binding name-target p q (Ok tt) = links.checked-binding
             (binding.stopped pre.0 (λ more. more.0 ends)
-                (enter c, (ends, skip (enter a) u next), refl)) pre.1 in
+                (enter c, (ends, skip (enter a) u next (grind only (kind tail))), refl)) pre.1 in
         (q, bind, src, refl, clean {a = a} right src refl (clean {a = p} left src tok clear), refl,
             grind only (tok, nodes)))

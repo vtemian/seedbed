@@ -1619,6 +1619,28 @@ mod tests {
     }
 
     #[test]
+    fn prediction_and_consumption_share_the_doc_cursor() {
+        let mut p = parser(b"A |\n* B\n*\n* C");
+        assert_eq!(p.nth(2), 42);
+        p.doc = true;
+        assert_eq!(p.nth(2), 80);
+        assert_eq!(p.nth(3), 42);
+        p.bump();
+        p.bump();
+        assert_eq!(p.token.kind, 80);
+        assert_eq!(p.token.start, 6);
+        assert_eq!(p.end, 3);
+        assert!(p.line && p.doc_token);
+        p.doc = false;
+        p.reset(3);
+        assert_eq!(p.token.start, 6);
+        assert!(p.doc_token);
+        p.bump();
+        assert_eq!(p.token.start, 8);
+        assert!(!p.doc_token);
+    }
+
+    #[test]
     fn variadic_skips_one_standalone_leading_star() {
         fn check(source: &[u8], spread: bool, display: usize, start: usize, line: bool) {
             let mut p = parser(source);

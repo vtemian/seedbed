@@ -330,7 +330,7 @@ impl<'a> Parser<'a> {
         let mut token = self.token;
         let mut count = 0;
         while count < n {
-            let next = significant_in(self.source, token.end, false);
+            let next = self.scan_at(token.end);
             token = next.0;
             count += 1;
         }
@@ -339,10 +339,14 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn reset(&mut self, i: usize)
-        ensures trace { doc_scan.Read self.old.source.now i false self.new.token self.new.line }
-        ensures restart { doc_scan.Restart self.old.source.now i false self.new.token self.new.line }
+        ensures trace { doc_scan.Ahead self.old i self.new.token self.new.line }
+        ensures restart { doc_scan.Restart self.old.source.now i (doc_scan.mode self.old i) self.new.token self.new.line }
         ensures frame { grammar.Frame self.old self.new }
-        ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
+        ensures transition {
+            self.new ≡ record self.old {
+                token = self.new.token; line = self.new.line; end = i; doc_token = doc_scan.mode self.old i
+            }
+        }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             self.new.end ≡ i × stream.Significant (length self.old.source.now) i self.new.token ×
@@ -350,8 +354,11 @@ impl<'a> Parser<'a> {
             self.new.error ≡ self.old.error
         }
     {
+        let seen = self.scan_at(i);
+        if i != self.end {
+            self.doc_token = self.doc;
+        }
         self.end = i;
-        let seen = significant_in(self.source, i, false);
         self.token = seen.0;
         self.line = seen.1;
     }

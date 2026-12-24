@@ -36,6 +36,7 @@ use Rattle.seedbed_typescript.specs.OptionalChain as chain
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix, FileFrame
 from Rattle.seedbed_typescript.specs.Grammar use Frame
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan, TypeScan
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
@@ -278,7 +279,7 @@ parser-impl-Parser-a-nth = record {
   loop-count = λ now. now.count ≤ now.n × (now.count ≡ 0 → now.token ≡ now.args.self.now.token) ×
       (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
        now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end) ×
-      Steps now.args.self.now.source.now now.args.self.now.token (λ _. false) now.count now.token;
+      Steps now.args.self.now.source.now now.args.self.now.token (doc.mode now.args.self.now) now.count now.token;
   loop-count-measure = λ now. now.n - now.count;
 }
 

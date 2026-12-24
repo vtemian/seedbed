@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.JumpRules cap use
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.ItemActions use sequence
 from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
-from Rattle.seedbed_typescript.specs.DocScan use Read
+from Rattle.seedbed_typescript.specs.DocScan use Read, mode
 from Rattle.seedbed_typescript.specs.BlockProof use plain
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
@@ -82,5 +82,5 @@ derive a b kw (node (jumped {q} {u} {v} token d semi end) next) cur =
     let seen = ordinary cur.0 (grind only (kw)) in
     let look = plain (grind only (kw)) token.0.1 in
     let position : q.end ≡ a.token.end = grind only (token.1) in
-    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (false, look), grind only (position, token.1, body.1)),
+    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (mode p p.token.end, look), grind only (position, token.1, body.1)),
         finish a (resume a v) b k rows end)

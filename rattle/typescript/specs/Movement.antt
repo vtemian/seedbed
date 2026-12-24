@@ -68,7 +68,7 @@ Adjust s p t u =
     (p.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset × u ≡ record t { offset = u.offset })
 
 pub Selected : Parser → Parser → Type 0
-Selected a b = (t : Token) × doc.Restart a.source.now a.token.end false t b.line ×
+Selected a b = (t : Token) × doc.Restart a.source.now a.token.end (doc.mode a a.token.end) t b.line ×
     Adjust a.source.now a.token t b.token
 
 picked : {a b : Parser} → Next a b → Selected a b
@@ -95,8 +95,8 @@ unfolding Selected
 recover {a} (_, scan, change) = adjusted {p = a.token} (doc.inspected.1 scan.0) change
 
 pub restart : {a b : Parser} {i : ℕ} → Reset a i b ↔
-    (doc.Inspected a.source.now i false b.token b.line ×
-        b ≡ record a { token = b.token; line = b.line; end = i })
+    (doc.Inspected a.source.now i (doc.mode a i) b.token b.line ×
+        b ≡ record a { token = b.token; line = b.line; end = i; doc_token = doc.mode a i })
 restart = (λ d. (doc.inspected.0 d.0, d.1), λ d. (doc.inspected.1 d.0, d.1))
 
 pub skip-exact : {a b : Parser} → Skip a b ↔ (Selected a b × b ≡ advance a b.token b.line)
@@ -120,5 +120,5 @@ follow zero = here
 follow (one pre d) = next (follow pre) (doc.inspected.1 d)
 
 pub nth-exact : {p : Parser} {n k : ℕ} →
-    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token (λ _. false) n t × t.kind ≡ k)
+    Nth p n k ↔ ((t : Token) × Distance p.source.now p.token (doc.mode p) n t × t.kind ≡ k)
 nth-exact = (λ d. (d.0, distance d.1, d.2), λ d. (d.0, follow d.1, d.2))

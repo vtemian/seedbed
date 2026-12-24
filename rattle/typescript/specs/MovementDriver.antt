@@ -36,22 +36,22 @@ following s p mode =
 
 pub skip : (p : Parser) → (q : Parser) × Skip p q × ((b : Parser) → Skip p b → q ≡ b)
 skip p =
-    let next-token = following p.source.now p.token false in
+    let next-token = following p.source.now p.token (doc.mode p p.token.end) in
     let q = advance p next-token.0 next-token.1 in
     let d : Skip p q = ((next-token.2, next-token.3), refl) in
     (q, d, λ _ other. movement.skip {a = p} d other)
 
 pub emit : (k : ℕ) (p : Parser) → (q : Parser) × Emit k p q × ((b : Parser) → Emit k p b → q ≡ b)
 emit k p =
-    let next-token = following p.source.now p.token false in
+    let next-token = following p.source.now p.token (doc.mode p p.token.end) in
     let q = close (mark p) k (emitted k p next-token.0 next-token.1) in
     let d : Emit k p q = ((next-token.2, next-token.3), refl) in
     (q, d, λ _ other. movement.emit {a = p} d other)
 
 pub reset : (p : Parser) (i : ℕ) → (q : Parser) × Reset p i q × ((b : Parser) → Reset p i b → q ≡ b)
 reset p i =
-    let d = doc.total p.source.now i false in
-    let q = record p { token = d.0; line = d.1; end = i } in
+    let d = doc.total p.source.now i (doc.mode p i) in
+    let q = record p { token = d.0; line = d.1; end = i; doc_token = doc.mode p i } in
     let r : Reset p i q = ((d.2, d.3.0), refl) in
     (q, r, λ _ other. movement.reset {a = p} r other)
 
@@ -65,6 +65,6 @@ steps s p mode (suc n) =
 
 pub nth : (p : Parser) (n : ℕ) → (k : ℕ) × Nth p n k × movement.Prediction p n k
 nth p n =
-    let r = steps p.source.now p.token (λ _. false) n in
+    let r = steps p.source.now p.token (doc.mode p) n in
     let d : Nth p n r.0.kind = (r.0, r.1, refl) in
     (r.0.kind, d, movement.prediction {p = p} d)

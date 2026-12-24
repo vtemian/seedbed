@@ -3,7 +3,7 @@ mod TypeForms (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use ◌+◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, close, Reject
-from Rattle.seedbed_typescript.specs.DocScan use Read
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.DocRules cap use Start
 from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, typed
@@ -46,8 +46,8 @@ Star a b r =
 abbrev pub AfterQuestion : Parser → Parser → Type 0
 AfterQuestion a p =
     let next = a.token.start + 1 in
-    a.token.start < a.token.end × Read a.source.now next false p.token p.line ×
-    p ≡ record a { token = p.token; line = p.line; end = next }
+    a.token.start < a.token.end × doc.Ahead a next p.token p.line ×
+    p ≡ record a { token = p.token; line = p.line; end = next; doc_token = doc.mode a next }
 
 abbrev pub UnknownEnd : ℕ → Type 0
 UnknownEnd k = (k ≡ 28) ⊎ (k ≡ 20) ⊎ (k ≡ 22) ⊎ (k ≡ 32) ⊎ (k ≡ 52) ⊎ (k ≡ 64)

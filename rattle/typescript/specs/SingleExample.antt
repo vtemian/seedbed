@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, [], None, Ok, Err, length, inl, inr, refl, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, lexer-Token as Token
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.Grammar use Step, pending
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement
@@ -15,7 +16,7 @@ from Rattle.seedbed_typescript.specs.File use File, Output, Parse, Prefix, empty
 
 abbrev pub Initial : List ℕ → Token → Parser → Type 0
 Initial s t a =
-    a.source.now ≡ s × a.token ≡ t × a.depth ≡ 0 × a.end ≡ 0 × a.error ≡ None × a.nodes ≡ []
+    a.source.now ≡ s × a.token ≡ t × a.depth ≡ 0 × a.end ≡ 0 × a.error ≡ None × a.nodes ≡ [] × doc.Script a
 
 abbrev pub End : List ℕ → List Node → Parser → Type 0
 End s ys b =
@@ -71,7 +72,7 @@ execute {a = a} {b} {r = Err e} d start (p, pre, (more, bad)) =
 pub raw : {s : List ℕ} {t : Token} {ys : List Node} {tsx : Bool} {out : Output} →
     Case s t ys → Parse s tsx out → out ≡ Ok (finish (length s) ys)
 raw {s} {t} d (a, b, status, init, steps, report) =
-    let start : Initial s t a = (init.0, (unique init.3 d.0.1).0, init.5, init.4, init.7, init.6) in
+    let start : Initial s t a = (init.0, (unique init.3 d.0.1).0, init.5, init.4, init.7, init.6, (init.11.1, init.11.2)) in
     let hit = execute {a = a} {b = b} {r = status} d start steps in
     grind only (hit, report)
 

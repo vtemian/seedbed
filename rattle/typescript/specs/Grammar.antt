@@ -69,7 +69,7 @@ pending p =
 
 abbrev pub advance : Parser → Token → Bool → Parser
 advance p next newline =
-    record p { token = next; line = newline; end = p.token.end; error = pending p }
+    record p { token = next; line = newline; end = p.token.end; doc_token = doc.mode p p.token.end; error = pending p }
 
 abbrev pub emitted : ℕ → Parser → Token → Bool → Parser
 emitted k p next newline =
@@ -85,10 +85,11 @@ pub data Following (s : List ℕ) (previous : Token) (mode : Bool) : Token → B
 
 abbrev pub Next : Parser → Parser → Type 0
 Next a b =
-    Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token false b.token b.line
+    Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token (doc.mode a a.token.end) b.token b.line
 
 abbrev pub Reset : Parser → ℕ → Parser → Type 0
-Reset a i b = doc.Read a.source.now i false b.token b.line × b ≡ record a { token = b.token; line = b.line; end = i }
+Reset a i b = doc.Ahead a i b.token b.line ×
+    b ≡ record a { token = b.token; line = b.line; end = i; doc_token = doc.mode a i }
 
 abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line

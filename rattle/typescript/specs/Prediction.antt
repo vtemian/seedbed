@@ -16,7 +16,7 @@ pub data Steps (s : List ℕ) (first : Token) (mode : ℕ → Bool) : ℕ → To
         Steps s first mode n a → doc.Read s a.end (mode a.end) b line → Steps s first mode (n + 1) b
 
 abbrev pub Nth : Parser → ℕ → ℕ → Type 0
-Nth p n k = (t : Token) × Steps p.source.now p.token (λ _. false) n t × t.kind ≡ k
+Nth p n k = (t : Token) × Steps p.source.now p.token (doc.mode p) n t × t.kind ≡ k
 
 abbrev pub Name : ℕ → Type 0
 Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
@@ -374,14 +374,14 @@ DeclAction p n =
     let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166) ⊎ ambient in
     (DirectDecl k → n ≡ 1) ×
     (k ≡ 126 → n ≡ 2) ×
-    (DeclModifier k → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
+    (DeclModifier k → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line ×
         (line ≡ true → n ≡ 0) × (line ≡ false → n ≡ cond (eqb k 138) (cond (eqb t.kind 156) 1 2) 2)) ×
     (k ≡ 95 → (u v : ℕ) × Nth p 1 u × (u ≡ 156 → Nth p 2 v) × (¬ (u ≡ 156) → v ≡ u) ×
         (ExportForm v → n ≡ 1) × (¬ (ExportForm v) → n ≡ 2)) ×
     (using → n ≤ 1 × Variables false p (eqb n 1)) ×
     (k ≡ 102 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 11) ⊎ (u ≡ 19) ⊎ (u ≡ 42) ⊎ (80 ≤ u)))) ×
     (k ≡ 162 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 19) ⊎ (u ≡ 80) ⊎ (u ≡ 95)))) ×
-    (typed → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line × n ≤ 1 ×
+    (typed → (t : Token) × (line : Bool) × doc.Ahead p p.token.end t line × n ≤ 1 ×
         ((n ≡ 1) ↔ (line ≡ false × (ContextName p t.kind ⊎ (ambient × t.kind ≡ 11))))) ×
     (¬ (DirectDecl k) → ¬ (k ≡ 126) → ¬ (DeclModifier k) → ¬ (k ≡ 95) → ¬ using →
         ¬ (k ≡ 102) → ¬ (k ≡ 162) → ¬ typed → n ≡ 0)

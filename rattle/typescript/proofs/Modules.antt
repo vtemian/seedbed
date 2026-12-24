@@ -199,7 +199,16 @@ parser-types-parse_reference-prove-2 known =
 pub parser-types-parse_reference-prove-3 :
     needs.parser-types-parse_reference-prove-3-goal
 parser-types-parse_reference-prove-3 known =
-    (known.if-imported.p, known.prove-2, grind with_elements)
+    (known.if-imported.p, known.prove-2,
+        elim known.after-if-not-imported.branch [
+          | inl named ↦ inr (grind with_elements)
+          | inr absent ↦ inl (grind)
+        ])
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-frame known =
+    grind with_elements steps 8000000
 
 pub parser-types-parse_reference-returns-clause-frame :
     needs.parser-types-parse_reference-returns-clause-frame-goal
@@ -308,6 +317,16 @@ pub parser-types-parse_operand-returns-clause-compiler :
 parser-types-parse_operand-returns-clause-compiler known = λ ok.
     let d = links.operand-run (parser-types-parse_operand-returns-clause-derivation known) ok in
     operands.derive d.0 d.1
+
+pub parser-types-parse_operand-prove :
+    needs.parser-types-parse_operand-prove-goal
+parser-types-parse_operand-prove known =
+    (known.loop-p.p, known.loop-p.invariant.3, grind,
+        elim known.match-type_suffix.branch [
+          | inl nonnullable ↦ inl (nonnullable.borrow-bump-in_54.new, grind, inl (grind))
+          | inr (inl nullable) ↦ inl (nullable.borrow-bump-in_58.new, grind, inr (grind))
+          | inr (inr indexed) ↦ inr (grind, grind with_elements)
+        ])
 
 pub parser-types-parse_operand-loop-p-init :
     needs.parser-types-parse_operand-loop-p-init-goal

@@ -80,8 +80,7 @@ use Rattle.seedbed_typescript.specs.PredictionProof as predictions
 use Rattle.seedbed_typescript.specs.VariableLookahead as binding-test
 use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration-test
 use Rattle.seedbed_typescript.specs.Movement as movement
-from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-reset-returns-clause-trace-goal,
-    parser-impl-Parser-a-reset-returns-clause-restart-goal,
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-reset-returns-clause-restart-goal,
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected-goal,
     parser-impl-Parser-a-bump-returns-clause-selected-goal, parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-unique-goal,
     parser-impl-Parser-a-bump-returns-clause-unique-goal, parser-impl-Parser-a-nth-returns-clause-prediction-goal
@@ -305,15 +304,10 @@ pub parser-file-returns-clause-choice {𝓁} :
 parser-file-returns-clause-choice known =
     complete-pass.actual (parser-file-returns-clause-pass known)
 
-pub parser-impl-Parser-a-reset-returns-clause-trace {𝓁} :
-    parser-impl-Parser-a-reset-returns-clause-trace-goal {𝓁}
-parser-impl-Parser-a-reset-returns-clause-trace known =
-    (known.significant_in-seen.result.2, grind)
-
 pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
     parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}
 parser-impl-Parser-a-reset-returns-clause-restart known =
-    doc-scan.restart (parser-impl-Parser-a-reset-returns-clause-trace known)
+    doc-scan.restart (grind)
 
 pub parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition {𝓁} :
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-transition-goal {𝓁}
@@ -431,8 +425,7 @@ parser-impl-Parser-a-nth-loop-count-init known = (grind, grind, grind, predict.h
 pub parser-impl-Parser-a-nth-loop-count-preserved {𝓁} : parser-impl-Parser-a-nth-loop-count-preserved-goal {𝓁}
 parser-impl-Parser-a-nth-loop-count-preserved known =
     (grind, grind, grind with_elements,
-       rw known.count.is (predict.next known.loop-count.invariant.3
-           (known.significant_in-next.result.2, known.significant_in-next.ensures.scan.0)))
+       rw known.count.is (predict.next known.loop-count.invariant.3 known.scan_at-next.ensures.trace))
 
 pub parser-expression-contextual_operand-returns-clause-prediction {𝓁} :
     parser-expression-contextual_operand-returns-clause-prediction-goal {𝓁}

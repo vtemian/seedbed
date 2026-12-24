@@ -61,7 +61,7 @@ binary {s} {t} {u} {op} {v} d k zero left sign right leaf tail =
         let last : At p.source.now v.end u = rw cur.0 tail.0 in
         let q = emit p op first.0 in
         let x = emit q v mid.0 in
-        let steps = two p op v u first mid last (grind only (cur.1, k)) sign leaf (kind tail)
+        let steps = two p op v u first mid last (grind only (cur.1, k)) sign leaf (kind tail) cur.6
             (grind only (m, h, (significant tail.0.1).0)) (grind only (cur.2)) in
         let before = clean {a = a} d cur.0 cur.1 cur.4 in
         let after = clean {a = q} left cur.0 refl before in

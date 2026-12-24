@@ -40,7 +40,7 @@ pub finish : (cap : ℕ) (a p : Parser) → Valid (point p) → p.token.kind ≡
 finish _ a p cur kind =
     let look = at-end p.source.now p.token.end (grind only (ending {p = p} cur kind)) in
     (close (mark a) 308 (close (mark p) 1 (advance p (eof p.token.end) false)),
-        (kind, (significant look, scanned (doc.raw-read.1 look) (grind only (kind))), refl))
+        (kind, (significant look, scanned (p.token.end, doc.plain look (grind)) (grind only (kind))), refl))
 
 abbrev pub Statements : ℕ → Parser → Type 0
 Statements cap a = (p : Parser) → Prefix cap a p → Valid (point p) → p.depth ≡ 0 → ¬ (p.token.kind ≡ 1) →

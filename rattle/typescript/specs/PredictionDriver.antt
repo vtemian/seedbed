@@ -7,6 +7,7 @@ from Rattle.seedbed_typescript.specs.Prediction use
     ContextName, DeclModifier, DirectDecl, ExportForm, DeclPrefix, decl-start, decl-next,
     DeclAction, Declaration, decl-end
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.RawDriver use look
 from Rattle.seedbed_typescript.specs.VariableRules use Head
 from Rattle.seedbed_typescript.specs.StatementEntry use Misplaced, ImportFollower, Restricted, Invalid
@@ -72,7 +73,7 @@ action p =
     let x = nth p 1 in
     let y = nth p 2 in
     let v = cond (eqb x.0 156) y.0 x.0 in
-    let t = look p.source.now p.token.end in
+    let t = doc.ahead p p.token.end in
     let z = variables false p in
     let using = (k ≡ 135) ⊎ (k ≡ 160) in
     let ambient = (k ≡ 144) ⊎ (k ≡ 145) in

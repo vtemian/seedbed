@@ -206,7 +206,7 @@ fn declaration_step(p: &mut Parser) -> usize
         STATIC_KW => return SKIP_MODIFIER,
         ABSTRACT_KW | ACCESSOR_KW | ASYNC_KW | DECLARE_KW | PRIVATE_KW | PROTECTED_KW
         | PUBLIC_KW | READONLY_KW => {
-            let (next, line) = significant(p.source, p.token.end);
+            let (next, line, _) = p.scan_at(p.token.end);
             if line {
                 return REJECT_DECLARATION;
             }
@@ -217,7 +217,7 @@ fn declaration_step(p: &mut Parser) -> usize
         }
         GLOBAL_KW => matches!(p.nth(1), OPEN_BRACE | IDENTIFIER | EXPORT_KW),
         TYPE_KW | INTERFACE_KW | DEFER_KW | MODULE_KW | NAMESPACE_KW => {
-            let (next, line) = significant(p.source, p.token.end);
+            let (next, line, _) = p.scan_at(p.token.end);
             let string = matches!(kind, MODULE_KW | NAMESPACE_KW) && next.kind == STRING_LITERAL;
             if !line && (string || context_name(p, next.kind)) {
                 return START_DECLARATION;
