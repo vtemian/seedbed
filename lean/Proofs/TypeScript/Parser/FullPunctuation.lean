@@ -122,7 +122,7 @@ theorem read_jsdoc_all_type_spec (src : reader.Input) (s : full.Parser) (q : ful
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := reader.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm
       have hx : specTokenKind x.kind = (specToken x).kind := rfl
       have ht : specTokenKind .Star = Full.jsdocAllTypeLeaf.token := rfl
       simp only [kind_eq, Std.bind_ok, ht, hx, decide_eq_true_eq, specScan, Full.Leaf.read]
@@ -163,7 +163,7 @@ theorem read_definite_assignment_spec (src : reader.Input) (s : full.Parser) (q 
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := reader.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm
       have hx : specTokenKind x.kind = (specToken x).kind := rfl
       have ht : specTokenKind .Bang = Full.definiteAssignmentLeaf.token := rfl
       simp only [kind_eq, Std.bind_ok, ht, hx, decide_eq_true_eq, specScan,

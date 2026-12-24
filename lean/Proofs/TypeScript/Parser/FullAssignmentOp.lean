@@ -43,7 +43,7 @@ theorem read_assignment_operator_spec (src : reader.Input) (s : full.Parser) (q 
       | some entry =>
         simp only [Option.isSome_some, ↓reduceIte]
         refine primary.record_spec (v := entry.op.node ctx (specSpan x.span)) h h32 ?_ rfl
-        rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := x) hi.symm)]
+        rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm)]
         simp only [Full.assignmentSelect_operator hs]
         rfl
 

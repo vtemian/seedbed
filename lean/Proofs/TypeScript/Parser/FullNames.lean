@@ -53,7 +53,7 @@ private theorem name_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
       change allow = (specNameRole role).accepts (specToken x).kind at hk
       subst allow
       by_cases ha : (specNameRole role).accepts (specToken x).kind = true
-      · have hb := reader.scanned_bounds (x := x) hi.symm
+      · have hb := reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm
         have hk' : specTokenKind x.kind = (specToken x).kind := rfl
         cases reference <;> cases hg : ctx.permitsReference (specToken x).kind <;>
           simp only [specScan, Full.nameReply, accepts, ha, hc, permits_reference_eq, hk', hg,
@@ -73,7 +73,8 @@ theorem read_binding_identifier_spec (src : reader.Input) (s : full.Parser) (q :
       (Full.Read.run Full.grammar src.spec q.depth.val .binding_identifier ctx q.pos.val) ⦄ := by
   apply name_spec src s q ctx hm hc h h32 .binding_identifier .Ordinary false
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]
+    rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_binding_identifier d
@@ -94,7 +95,8 @@ theorem read_property_identifier_spec (src : reader.Input) (s : full.Parser) (q 
       (Full.Read.run Full.grammar src.spec q.depth.val .property_identifier ctx q.pos.val) ⦄ := by
   apply name_spec src s q ctx hm hc h h32 .property_identifier .Property false
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]
+    rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_property_identifier d
@@ -115,7 +117,8 @@ theorem read_identifier_reference_spec (src : reader.Input) (s : full.Parser) (q
       (Full.Read.run Full.grammar src.spec q.depth.val .identifier_reference ctx q.pos.val) ⦄ := by
   apply name_spec src s q ctx hm hc h h32 .identifier_reference .Ordinary true
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]
+    rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_identifier_reference d
@@ -136,7 +139,8 @@ theorem read_label_identifier_spec (src : reader.Input) (s : full.Parser) (q : f
       (Full.Read.run Full.grammar src.spec q.depth.val .label_identifier ctx q.pos.val) ⦄ := by
   apply name_spec src s q ctx hm hc h h32 .label_identifier .Ordinary true
   · intro hd
-    rw [hd] <;> rfl
+    rw [hd]
+    rfl
   · intro d hd
     rw [hd]
     exact Full.Read.run_label_identifier d

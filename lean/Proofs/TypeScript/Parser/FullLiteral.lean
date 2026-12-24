@@ -69,7 +69,7 @@ theorem read_literal_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := reader.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (src := specSource src.src) (x := x) hi.symm
       have lookup := ordinary_literal_spec x ctx _ (full.decode (specSource src.src) s.nodes.val) hb
       cases hl : Full.ordinaryLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
       | some leaf =>
@@ -104,7 +104,7 @@ theorem read_literal_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
             · simp only [ite_eq_left hit, Full.Leaf.hit]
               refine record_spec (v := .inContext ctx (specSpan y.span)
                 .regularExpressionLiteral (.derived .nil)) h h32 ?_ rfl
-              rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := y) hi.symm)]
+              rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (src := specSource src.src) (x := y) hi.symm)]
               rfl
             · simp only [ite_eq_right hit, WP.spec_ok]
               exact ⟨.refl h, rfl, rfl⟩
