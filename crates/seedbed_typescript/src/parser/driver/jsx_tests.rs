@@ -67,6 +67,35 @@ fn opener_keeps_type_arguments_and_attribute_goals() {
 }
 
 #[test]
+fn nested_entries_return_to_the_enclosing_goal() {
+    for src in [
+        "<A><A></A></A>",
+        "<A x=<B/> y=<>hi</> />",
+        "<><A/> λ \n {...xs}{ /*...*/ }</>",
+        "<A><>x{a,b}</><ns:B/></A>",
+        "<A p='\\n' q= '\\n'/>",
+    ] {
+        let mut s = Parser::empty(Mode::Tsx);
+        let n = node(src.as_bytes(), &mut s, NodeRule::UpdateExpression);
+        assert_eq!(n.span.stop, src.len(), "{src}");
+    }
+    let mut s = Parser::empty(Mode::Tsx);
+    let n = node(b"<A/>===x", &mut s, NodeRule::UpdateExpression);
+    assert_eq!(n.span.stop, 4);
+    assert!(matches!(s.log.token(3).unwrap().goal, Goal::JsxTag));
+    let mut s = Parser::empty(Mode::Tsx);
+    assert!(matches!(
+        probe_incremental(
+            b"<A/> <B/>",
+            &mut s,
+            request(128),
+            Rule::Node(NodeRule::UpdateExpression)
+        ),
+        Err(StageError::Parse(ParseError::SyntaxError { offset: 0 }))
+    ));
+}
+
+#[test]
 fn speculative_single_and_child_forms_restore_the_live_prefix() {
     let mut s = Parser::empty(Mode::Tsx);
     let src = b"<A/><B>";

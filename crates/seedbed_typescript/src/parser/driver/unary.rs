@@ -217,20 +217,20 @@ pub(super) fn asserted_operand(
 }
 
 pub(super) fn fallback(inner: Request, jsx: bool) -> Step {
-    let target = if jsx {
-        NodeRule::JsxFragment
-    } else {
-        NodeRule::UpdateExpression
-    };
     let context = Context {
         jsx_entry: JsxEntry::Expression,
         ..inner.context
     };
-    Step::Call(
-        Rule::Node(target),
-        Request { context, ..inner },
-        Frame::Forward,
-    )
+    let child = Request { context, ..inner };
+    if jsx {
+        super::jsx_choice::root(child, false)
+    } else {
+        Step::Call(
+            Rule::Node(NodeRule::UpdateExpression),
+            child,
+            Frame::Forward,
+        )
+    }
 }
 
 pub(super) fn unary_op(kind: TokenKind) -> bool {
@@ -293,7 +293,11 @@ pub(super) fn update(src: &[u8], state: &mut Parser, inner: Request) -> Step {
         && item.kind == TokenKind::Less
         && jsx_ahead(src, state.mode, item.span.stop)
     {
-        return fallback(inner, true);
+        let context = Context {
+            jsx_entry: JsxEntry::Expression,
+            ..inner.context
+        };
+        return super::jsx_choice::root(Request { context, ..inner }, true);
     }
     Step::Call(
         Rule::Node(NodeRule::LeftHandSide),
@@ -525,7 +529,23 @@ mod tests {
         for src in ["<A/>", "<>=</>", "<class/>"] {
             assert!(matches!(
                 probe_incremental(src.as_bytes(), &mut state, request(2), UPDATE),
-                Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment)))
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut parsed_state = Parser::empty(Mode::Tsx);
+            let item = parsed(src.as_bytes(), &mut parsed_state, request(16), UPDATE);
+            assert_eq!(item.span.stop, src.len());
+            let root = parsed_state.node(item.id).unwrap();
+            if src.starts_with("<>") {
+                assert!(matches!(root.kind, Kind::JsxFragment(..)));
+            } else {
+                assert!(matches!(root.kind, Kind::JsxSelfClosingElement(..)));
+            }
+            assert!(matches!(root.context.jsx_entry, JsxEntry::Expression));
+            let log = &parsed_state.log;
+            assert!(matches!(log.token(0).unwrap().goal, Goal::Normal));
+            assert!(matches!(
+                log.token(log.checkpoint() - 1).unwrap().goal,
+                Goal::JsxTag
             ));
         }
         for src in ["<+", "< /*", "<2"] {
@@ -538,9 +558,14 @@ mod tests {
         q.context.jsx_entry = JsxEntry::Unary;
         assert!(matches!(
             probe_incremental(b"<+", &mut state, q, UNARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment)))
+            Err(StageError::Parse(ParseError::Exhausted))
         ));
         assert_eq!(state.log.checkpoint(), 0);
+        q.depth = 16;
+        assert!(matches!(
+            probe_incremental(b"<+", &mut state, q, UNARY),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 0 }))
+        ));
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
             probe_incremental(b"<T>", &mut state, request(1), ASSERTION),
@@ -679,6 +704,54 @@ mod tests {
                 Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if offset == at
             ));
         }
+    }
+
+    #[test]
+    fn pending_jsx_after_a_prefix_restores_the_prior_token() {
+        let src = b"p!<A/>";
+        let mut state = Parser::empty(Mode::Tsx);
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        let first = parsed(src, &mut state, request(1), name);
+        let mut q = request(16);
+        q.pos = first.span.stop;
+        let Step::Call(Rule::Node(NodeRule::UnaryExpression), child, frame) =
+            enter(src, &mut state, q, UNARY)
+        else {
+            panic!("expected a unary operand")
+        };
+        assert_eq!(child.pos, 2);
+        assert!(matches!(child.context.jsx_entry, JsxEntry::Unary));
+        assert_eq!(state.log.checkpoint(), 2);
+        let Step::Call(Rule::Node(NodeRule::AwaitExpression), next, retry) =
+            enter(src, &mut state, child, UNARY)
+        else {
+            panic!("expected an await probe")
+        };
+        let reply = probe_incremental(src, &mut state, next, AWAIT);
+        let Step::Call(Rule::Node(NodeRule::TypeAssertion), next, retry) =
+            resume(src, &mut state, retry, reply)
+        else {
+            panic!("expected a type assertion probe")
+        };
+        let reply = probe_incremental(src, &mut state, next, ASSERTION);
+        let Step::Call(Rule::Node(NodeRule::JsxFragment), next, choice) =
+            resume(src, &mut state, retry, reply)
+        else {
+            panic!("expected a JSX fragment probe")
+        };
+        assert_eq!(next.pos, 2);
+        assert!(matches!(next.context.jsx_entry, JsxEntry::Expression));
+        let pending = Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment)));
+        let Step::Done(reply) = resume(src, &mut state, choice, pending) else {
+            panic!("pending must not retry a JSX element")
+        };
+        assert!(matches!(
+            resume(src, &mut state, frame, reply),
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment))))
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+        assert_eq!(state.log.token(0).unwrap().span.stop, first.span.stop);
+        assert!(state.log.token(1).is_none());
     }
 
     #[test]
