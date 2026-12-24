@@ -47,7 +47,7 @@ pub(super) fn publish(state: &mut Parser, node: Node, stop: usize) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{enter, probe_incremental, resume};
+    use super::super::{enter_plain as enter, probe_incremental, resume_plain as resume};
     use super::{Node, Parser, Step, Value, carry, done, publish, unpack};
     use crate::full::{Context, Kind, Request, StageError};
     use crate::{Mode, NodeRule, ParseError, Rule, Span};

@@ -5,8 +5,8 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -49,7 +49,7 @@ fn emit(state: &mut Parser, form: Form, context: Context, span: Span, items: Ite
 }
 
 fn close(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     shape: (Form, Context),
     start: usize,
@@ -69,7 +69,7 @@ fn close(
     emit(state, form, context, Span { start, stop }, items)
 }
 
-fn tuple(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
+fn tuple(src: Input<'_>, state: &mut Parser, mut head: Head) -> Step {
     loop {
         let pos = head.items.span.stop;
         let token = match scan(src, pos, Goal::Normal, state.mode) {
@@ -122,7 +122,7 @@ fn tuple(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
     }
 }
 
-pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_item(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let value = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => item,
@@ -158,7 +158,7 @@ pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Repl
 }
 
 pub(super) fn members(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     open: (usize, Span),
     context: Context,
@@ -175,7 +175,7 @@ pub(super) fn members(
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -203,7 +203,9 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, form: Form) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
