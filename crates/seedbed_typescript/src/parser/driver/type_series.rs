@@ -356,8 +356,8 @@ mod tests {
     fn pending_rewinds_both_levels_to_the_existing_prefix() {
         for text in [
             "p number | string & {[K in T]: U; get x(){class C{}}}",
-            "p number | () => {[K in T]: U; get x(){class C{}}}",
-            "p & new () => {[K in T]: U; get x(){class C{}}}",
+            "p number | (() => {[K in T]: U; get x(){class C{}}})",
+            "p & (new () => {[K in T]: U; get x(){class C{}}})",
         ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
@@ -373,6 +373,22 @@ mod tests {
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert!(s.log.token(1).is_none());
+        }
+    }
+
+    #[test]
+    fn ungrouped_callable_members_fail_at_the_separator_end() {
+        for (src, end) in [
+            ("p number | () => {[K in T]: U; get x(){class C{}}}", 10),
+            ("p & new () => {[K in T]: U; get x(){class C{}}}", 3),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request(64, false);
+            q.pos = 1;
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut s, q, UNION),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == end
+            ));
         }
     }
 

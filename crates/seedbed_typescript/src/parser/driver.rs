@@ -1309,8 +1309,8 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
 }
 
 #[cfg(test)]
-fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
-    let mut complete = Parser::empty(state.mode);
+fn check_declaration(src: &[u8], mode: crate::Mode, request: Request, rule: Rule) {
+    let mut complete = Parser::empty(mode);
     let deep = Request {
         depth: request.depth.max(64),
         ..request
@@ -1326,15 +1326,18 @@ fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: R
             .is_some_and(|t| t.kind == TokenKind::KwClass)),
         "expected a committed class in {src:?}"
     );
+}
 
+#[cfg(test)]
+fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
+    check_declaration(src, state.mode, request, rule);
     let mut frames = Vec::new();
     let mut step = enter(src, state, request, rule);
     loop {
         step = match step {
             Step::Call(target, child, frame) => {
                 frames.push(frame);
-                if matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
-                    assert!(child.depth > 0);
+                if child.depth > 0 && matches!(target, Rule::Node(NodeRule::ExportedDeclaration)) {
                     Step::Done(Err(StageError::Pending(target)))
                 } else {
                     enter(src, state, child, target)

@@ -594,8 +594,10 @@ mod generic_tests {
                 let src = text.as_bytes();
                 let name = Rule::Node(NodeRule::IdentifierReference);
                 assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
+                let mut q = request(1);
+                q.context.allow_arrow_return = true;
                 assert!(matches!(
-                    suspend_declaration(src, &mut s, request(1), rule),
+                    suspend_declaration(src, &mut s, q, rule),
                     Err(StageError::Pending(Rule::Node(
                         NodeRule::ExportedDeclaration
                     )))
@@ -605,6 +607,19 @@ mod generic_tests {
                 assert!(s.log.token(1).is_none());
             }
         }
+    }
+
+    #[test]
+    fn possible_generic_return_rewinds_without_the_conditional_colon() {
+        let src = b"p <T,>(x): {[K in U]: V; get x(){class C{}}} => x";
+        let mut s = Parser::empty(Mode::Ts);
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
+        assert!(matches!(
+            probe_incremental(src, &mut s, request(1), ARROW),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(s.log.checkpoint(), 1);
     }
 
     #[test]
