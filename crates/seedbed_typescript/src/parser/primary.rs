@@ -111,16 +111,6 @@ pub(super) fn read_label_identifier(
     name(src, state, request, NameRole::Ordinary, true)
 }
 
-pub(super) fn fixed_leaf(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-    expected: TokenKind,
-    kind: Kind,
-) -> Result<Parsed, ParseError> {
-    read_fixed_leaf(Input { src, entry: None }, state, request, expected, kind)
-}
-
 pub(super) fn read_fixed_leaf(
     src: Input<'_>,
     state: &mut Parser,
