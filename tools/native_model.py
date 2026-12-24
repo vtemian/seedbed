@@ -5386,6 +5386,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def join_calls(collect):
+    cases = {}
+    prefix = ""
+    for index, (fn, name) in enumerate(((collect, "items"), ("fold_items", "values"), ("add_list", "list"))):
+        child = f"known.{fn}-{name}"
+        sep = ", " if index else " "
+        deref = ("", "known.deref.ensures.value, ", "known.deref-2.ensures.value, ")[index]
+        for status, tag in (("err", "Err"), ("ok", "Ok")):
+            field = f"known.in_{status}-{name}"
+            args = (f"known.borrow-{fn}.new", f"({tag} {field}.field-0)",
+                    f"(grind only ({deref}{field}.is, {child}.ensures.model))")
+            call = prefix + sep.join(args) + sep
+            if status == "err":
+                cases[f"-in_err-{name}"] = call + "(refl, known.end-state)" + ")" * index
+            else:
+                prefix = call + ("(" if index < 2 else "")
+    cases[""] = prefix + "known.finish.ensures.model))"
+    return cases
+
+
+def template_join(target):
+    header = """fn concatenate_tstrings(
+    state: &mut Parser,
+    parts: &[NodeId],
+    pos: usize,
+    end: usize,
+) -> Step<NodeId>"""
+    cases = join_calls("template_items")
+    paths(target, "parser/string", "concatenate_tstrings", header, "ItemJoin", "Join", "template_join_model",
+          tuple(branch for branch in cases if branch), ("state.old", "state.new", "parts.now", "pos", "end"),
+          evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7885,7 +7918,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
-               "TemplatePart", "CollectParts",
+               "TemplatePart", "CollectParts", "ItemJoin",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8080,6 +8113,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     room_for(target)
     template_part(target)
     template_items(target)
+    template_join(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -2931,6 +2931,11 @@ arbitrary slice of template parts, starting with an empty vector.
 It records the index and accumulated items after each successful
 part. An error stops the loop before the index advances.
 
+`linked/ItemJoin.antt` compares `concatenate_tstrings` from the
+slice of parts to the finished `TemplateStr` node. It connects the
+collected items to the fold and stores the resulting IDs in the
+arena. Each failing call returns its own error and parser state.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

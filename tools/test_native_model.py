@@ -3902,6 +3902,20 @@ class ImplementationLinks(unittest.TestCase):
         for step in ("begin_parts", "keep_part", "fail_part", "end_parts"):
             self.assertIn(f"collectparts.{step} collectparts.template", proof)
 
+    def test_template_join_links_each_fallible_call_and_finishes_only_after_storage(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.template_join(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.template_items-items.ensures.model"), 4)
+        self.assertEqual(proof.count("known.fold_items-values.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-list.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertEqual(proof.count("known.end-state"), 3)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
