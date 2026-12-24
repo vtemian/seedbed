@@ -112,12 +112,7 @@ private theorem group
 theorem groups {extra : Rule → Bool}
     (hit : modifierGroupsReply src d extra ctx pos = .hit items stop tr) :
     modifierKinds items.values = true := by
-  rw [← eval_modifierGroups (src := src) (r := .parameter)] at hit
-  have fill := Read.eval_pendingStable src (Read.run_stable (incremental_unrestrict extra) src d)
-    ctx pos (modifierGroups (r := .parameter))
-  rw [fill.fixed (by simp [hit])] at hit
-  have stable := eval_stable src (run_stable grammar src d 3) ctx pos (modifierGroups (r := .parameter))
-  rw [stable.resolve_left (by simp [hit])] at hit
+  have hit := modifierGroupsReply_full .parameter hit
   obtain ⟨⟨_, values, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hit
   obtain ⟨_, _, _, _, h, _⟩ := Doc.eval_seq_hit.mp hp
   obtain ⟨_, _, _, hg, _, _⟩ := Doc.eval_seq_hit.mp h

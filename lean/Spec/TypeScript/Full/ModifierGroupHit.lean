@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadDepth
 import Spec.TypeScript.Full.ReadGrowth
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadStructural
@@ -11,15 +12,23 @@ open Initial
 
 variable {src : Read.Input} {d pos stop : Nat} {ctx : Context} {extra : Rule → Bool}
 
+theorem modifierGroupsReply_full (r : Rule) {v : Items Node} {tr : Derivation}
+    (hit : modifierGroupsReply src d extra ctx pos = .hit v stop tr) :
+    Doc.eval src.entry src.bytes (Read.run grammar src (d + 3)) ctx pos
+      (modifierGroups (r := r)) = .hit v stop tr := by
+  rw [← eval_modifierGroups (src := src) (r := r)] at hit
+  have fill := Read.eval_pendingStable src (Read.run_stable (incremental_unrestrict extra) src d)
+    ctx pos (modifierGroups (r := r))
+  rw [fill.fixed (by simp [hit])] at hit
+  have stable := Read.eval_stable src (Read.depth_stable grammar src d 3) ctx pos
+    (modifierGroups (r := r))
+  rw [stable.resolve_left (by simp [hit])] at hit
+  exact hit
+
 theorem modifierGroupsReply_head {v : Items Node} {tr : Derivation}
     (hit : modifierGroupsReply src d extra ctx pos = .hit v stop tr) :
     ∃ p, v.values.head?.map (·.span.start) = some p ∧ p ≤ stop := by
-  rw [← eval_modifierGroups (src := src) (r := .parameter)] at hit
-  have fill := Read.eval_pendingStable src (Read.run_stable (incremental_unrestrict extra) src d)
-    ctx pos (modifierGroups (r := .parameter))
-  rw [fill.fixed (by simp [hit])] at hit
-  have stable := eval_stable src (run_stable grammar src d 3) ctx pos (modifierGroups (r := .parameter))
-  rw [stable.resolve_left (by simp [hit])] at hit
+  have hit := modifierGroupsReply_full .parameter hit
   obtain ⟨_, _, ne, order⟩ := modifierGroups_hit hit
   obtain ⟨p, head, _, lt⟩ := order.spans.first_bounds ne
   exact ⟨p, head, Nat.le_of_lt lt⟩

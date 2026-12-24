@@ -104,12 +104,7 @@ private theorem firstModifier (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ sr
 theorem objectModifiers_bound (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (hit : modifierGroupsReply src d extra ctx pos = .hit items stop tr) : t.span.start ≤ stop := by
   obtain ⟨p, head, bound⟩ := modifierGroupsReply_head hit
-  rw [← eval_modifierGroups (src := src) (r := .property)] at hit
-  have fill := Read.eval_pendingStable src (Read.run_stable (incremental_unrestrict extra) src d)
-    ctx pos (modifierGroups (r := .property))
-  rw [fill.fixed (by simp [hit])] at hit
-  have stable := eval_stable src (run_stable grammar src d 3) ctx pos (modifierGroups (r := .property))
-  rw [stable.resolve_left (by simp [hit])] at hit
+  have hit := modifierGroupsReply_full .property hit
   rw [firstModifier hs hit] at head
   cases head
   exact bound
