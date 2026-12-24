@@ -8,30 +8,30 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
-abbrev Resolved (src : Slice U8) (t : full.Parser) (id : Option full.NodeId)
-    (value : Option Full.Node) := full.resolveOptional (full.decode (specSource src) t.nodes.val) id =
+abbrev Resolved (src : reader.Input) (t : full.Parser) (id : Option full.NodeId)
+    (value : Option Full.Node) := full.resolveOptional (full.decode src.spec t.nodes.val) id =
       some value
 
 variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
   {init test increment : Option full.NodeId} {check update : Option Full.Node}
   {modifier : Option text.Span} {binding : full.NodeId} {initial : Full.Node}
 
-inductive Tail.Valid (src : Slice U8) (t : full.Parser) (ctx : Initial.Context)
+inductive Tail.Valid (src : reader.Input) (t : full.Parser) (ctx : Initial.Context)
     (head : Full.ForHead) : Tail → Full.ForTail → Prop
   | classic {i j k v w} (semi : head.boundary.kind = .semicolon) (plain : head.awaited = none)
       (a : Resolved src t i head.initial) (b : Resolved src t j v) (c : Resolved src t k w) :
       Tail.Valid src t ctx head (.Classic i j k) (.classic v w)
   | keys {i j v w} (kw : head.boundary.kind = .kwIn) (plain : head.awaited = none)
-      (present : head.initial = some v) (a : full.Means (specSource src) t i v)
-      (b : full.Means (specSource src) t j w) : Tail.Valid src t ctx head (.Keys i j) (.keys w)
+      (present : head.initial = some v) (a : full.Means src.spec t i v)
+      (b : full.Means src.spec t j w) : Tail.Valid src t ctx head (.Keys i j) (.keys w)
   | values {m i j v w} (kw : head.boundary.kind = .kwOf)
       (awaited : full.loopAwait (.ofContext ctx) m = head.awaited)
-      (present : head.initial = some v) (a : full.Means (specSource src) t i v)
-      (b : full.Means (specSource src) t j w) :
+      (present : head.initial = some v) (a : full.Means src.spec t i v)
+      (b : full.Means src.spec t j w) :
       Tail.Valid src t ctx head (.Values m i j) (.values w)
 
 theorem Tail.Valid.grow (valid : tail.Valid src t ctx head partValue) (more : full.Extends t u) :
@@ -53,7 +53,7 @@ theorem Tail.Valid.selected (valid : tail.Valid src t ctx head partValue) :
 
 theorem emit_spec (h : Ready src s t lead ctx first) (start : head.keyword.span.start = lead.start.val)
     (valid : tail.Valid src t ctx head partValue)
-    (body : full.Means (specSource src) t stmtId stmt) (stop : stmt.span.stop = lead.q.pos.val) :
+    (body : full.Means src.spec t stmtId stmt) (stop : stmt.span.stop = lead.q.pos.val) :
     emit t lead tail stmtId ⦃ next out => Goal src s lead
       (.hit (head.build ctx partValue stmt) lead.q.pos.val first) next out ⦄ := by
   unfold full.Means at body

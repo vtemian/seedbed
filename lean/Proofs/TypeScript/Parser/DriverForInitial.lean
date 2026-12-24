@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -18,9 +18,9 @@ variable {kw : Token} {aw initValue : Option Full.Node}
 private theorem scanned_part (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw)
     (rel : Resolved src t init initValue) (x : token.Token)
-    (seen : Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok (specToken x)) :
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok (specToken x)) :
     dispatchPart src t lead modifier init x ⦃ next out => ForGoal src s lead ctx pos first
-      (Full.forBoundary (specSource src) ctx kw aw initValue lead.q.pos.val) next out ⦄ := by
+      (Full.forBoundary src.spec ctx kw aw initValue lead.q.pos.val) next out ⦄ := by
   let head : Full.ForHead := ⟨kw, aw, initValue, specToken x⟩
   rw [Full.forBoundary, seen]
   change dispatchPart src t lead modifier init x ⦃ next out => ForGoal src s lead ctx pos first
@@ -38,7 +38,7 @@ private theorem scanned_part (pos : Nat) (h : Ready src s t lead ctx first)
         by simp [tr, Initial.Derivation.append, h.tokens], h.lo, h.hi⟩
     change dispatchPart src t lead modifier init x ⦃ next out => Goal src s lead
       (Initial.bindReply (.hit head lead.q.pos.val tr)
-        (Full.forNext (specSource src) ctx (read src lead))) next out ⦄
+        (Full.forNext src.spec ctx (read src lead))) next out ⦄
     rw [Full.import_bind_hit]
     exact dispatch_valid ready start awaited rel x rfl valid seen
 
@@ -46,9 +46,9 @@ theorem part_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw)
     (rel : Resolved src t init initValue) :
     part src t lead modifier init ⦃ next out => ForGoal src s lead ctx pos first
-      (Full.forBoundary (specSource src) ctx kw aw initValue lead.q.pos.val) next out ⦄ := by
+      (Full.forBoundary src.spec ctx kw aw initValue lead.q.pos.val) next out ⦄ := by
   rw [part]
-  apply WP.spec_bind (scanner.scan_correct src lead.q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src lead.q.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   cases item with
@@ -67,12 +67,12 @@ theorem part_spec (pos : Nat) (h : Ready src s t lead ctx first)
 theorem initial_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw) :
     child lead (.Initial modifier) ⦃ next => ForGoal src s lead ctx pos first
-      (Full.forInitial (specSource src) ctx (read src lead) kw aw lead.q.pos.val) next t ⦄ := by
+      (Full.forInitial src.spec ctx (read src lead) kw aw lead.q.pos.val) next t ⦄ := by
   simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .ForInit) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .for_init ctx lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.forInitial]
   cases r with
@@ -86,7 +86,7 @@ theorem initial_spec (pos : Nat) (h : Ready src s t lead ctx first)
     cases why <;> first | rfl | exact False.elim (ne rfl)
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     have target : Resolved src u (some item.node.id) (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩

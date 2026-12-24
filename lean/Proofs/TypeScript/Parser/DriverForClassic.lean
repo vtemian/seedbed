@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -18,7 +18,7 @@ theorem test_spec (h : Ready src s t lead ctx first)
     (plain : head.awaited = none) (a : Resolved src t init head.initial) :
     child lead (.Test init) ⦃ next => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.forOptional ctx lead.q.pos.val (read src lead))
-        (forAfterTest (specSource src) ctx (read src lead) head)))
+        (forAfterTest src.spec ctx (read src lead) head)))
       next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : request.context = full.project (ctx.enter .allowIn) := by
@@ -28,7 +28,7 @@ theorem test_spec (h : Ready src s t lead ctx first)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .expression (ctx.enter .allowIn) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.forOptional]
   cases r with
@@ -43,7 +43,7 @@ theorem test_spec (h : Ready src s t lead ctx first)
     cases why <;> first | rfl | exact False.elim (ne rfl)
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     have target : Resolved src u (some item.node.id) (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩
@@ -54,12 +54,12 @@ theorem test_spec (h : Ready src s t lead ctx first)
 theorem classic_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (semi : head.boundary.kind = .semicolon)
     (plain : head.awaited = none) (a : Resolved src t init head.initial)
-    (seen : Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok head.boundary) :
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok head.boundary) :
     advance_part src t lead (.Semicolon, .Required) (.Test init)
       ⦃ next out => Goal src s lead (Initial.prependReply first
-        (Full.forNext (specSource src) ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
-  have eq : Full.forSemi (specSource src) ctx lead.q.pos.val false =
-      Full.forSemi (specSource src) ctx lead.q.pos.val true := by
+        (Full.forNext src.spec ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
+  have eq : Full.forSemi src.spec ctx lead.q.pos.val false =
+      Full.forSemi src.spec ctx lead.q.pos.val true := by
     simp [Full.forSemi, Full.importToken, Full.typeCloseRequired, seen, semi]
   simp only [Full.forNext, semi, ↓reduceIte, Full.forBranch, Full.forClassic, eq,
     Initial.bindReply_assoc, Initial.bindReply_pure]

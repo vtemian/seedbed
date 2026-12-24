@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -15,16 +15,16 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
 
 variable {kw : Token} {aw initValue : Option Full.Node}
 
-abbrev HeadResult (src : Slice U8) (lead : branch.Lead) (ctx : Initial.Context)
+abbrev HeadResult (src : reader.Input) (lead : branch.Lead) (ctx : Initial.Context)
     (pos : Nat) (first : Initial.Derivation) (a : Initial.Reply Full.ForHead) :=
   Initial.bindReply (Initial.markReply .for_statement "head" pos (Initial.prependReply first a))
-    (Full.forNext (specSource src) ctx (read src lead))
+    (Full.forNext src.spec ctx (read src lead))
 
-abbrev ForGoal (src : Slice U8) (s : full.Parser) (lead : branch.Lead) (ctx : Initial.Context)
+abbrev ForGoal (src : reader.Input) (s : full.Parser) (lead : branch.Lead) (ctx : Initial.Context)
     (pos : Nat) (first : Initial.Derivation) (a : Initial.Reply Full.ForHead) :=
   Goal src s lead (HeadResult src lead ctx pos first a)
 
-def dispatchPart (src : Slice U8) (t : full.Parser) (lead : branch.Lead)
+def dispatchPart (src : reader.Input) (t : full.Parser) (lead : branch.Lead)
     (m : Option text.Span) (i : Option full.NodeId) (x : token.Token) : Result (Step × full.Parser) :=
   let mode := import_token.Mode.RequiredWord lead.q.context
   if m.isNone && (specToken x).kind == .semicolon then
@@ -44,12 +44,12 @@ theorem dispatch_valid (h : Ready src s t lead ctx first)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited)
     (rel : Resolved src t init head.initial) (x : token.Token)
     (same : head.boundary = specToken x) (valid : head.valid = true)
-    (seen : Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok head.boundary) :
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok head.boundary) :
     dispatchPart src t lead modifier init x ⦃ next out => Goal src s lead (Initial.prependReply first
-      (Full.forNext (specSource src) ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
+      (Full.forNext src.spec ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
   obtain ⟨selected, hk⟩ := Option.isSome_iff_exists.mp (Bool.and_eq_true_iff.mp valid).2
   have leading : head.boundary.kind ≠ .semicolon →
-      ∃ id v, init = some id ∧ head.initial = some v ∧ full.Means (specSource src) t id v := by
+      ∃ id v, init = some id ∧ head.initial = some v ∧ full.Means src.spec t id v := by
     intro ne
     have present : head.initial.isSome = true := by
       simpa [ne] using (Bool.and_eq_true_iff.mp valid).1

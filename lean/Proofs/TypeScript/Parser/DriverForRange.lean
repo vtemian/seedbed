@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.for_loop
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
@@ -44,10 +44,10 @@ theorem tagged_spec {pos : Nat} {label : String} {a : Initial.Reply Full.Node}
 private theorem keys_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwIn)
     (plain : head.awaited = none) (present : head.initial = some initial)
-    (base : full.Means (specSource src) t binding initial) :
+    (base : full.Means src.spec t binding initial) :
     child lead (.Keys binding) ⦃ next => Goal src s lead (Initial.prependReply first
-      (Initial.bindReply (Full.statementRead (specSource src) ctx lead.q.pos.val (read src lead))
-        fun expr q => Full.forClose (specSource src) ctx (read src lead) head (.keys expr) q))
+      (Initial.bindReply (Full.statementRead src.spec ctx lead.q.pos.val (read src lead))
+        fun expr q => Full.forClose src.spec ctx (read src lead) head (.keys expr) q))
       next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : request.context = full.project (ctx.enter .allowIn) := by
@@ -57,14 +57,14 @@ private theorem keys_spec (h : Ready src s t lead ctx first)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .expression (ctx.enter .allowIn) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.statementRead]
   cases r with
   | Err err => exact required_spec (phase := .Keys binding) h post _ rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     simp only [resume, unpacked, advance_eq, Std.bind_ok, hit, valid.end_eq, Full.recoverExpression,
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
@@ -73,14 +73,14 @@ private theorem keys_spec (h : Ready src s t lead ctx first)
 theorem keysPart_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwIn)
     (plain : head.awaited = none) (present : head.initial = some initial)
-    (base : full.Means (specSource src) t binding initial)
-    (seen : Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok head.boundary) :
+    (base : full.Means src.spec t binding initial)
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok head.boundary) :
     advance_part src t lead (.KwIn, (.RequiredWord lead.q.context)) (.Keys binding)
       ⦃ next out => Goal src s lead (Initial.prependReply first
-        (Full.forNext (specSource src) ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
-  have eq : Full.importWord (specSource src) ctx lead.q.pos.val .kwIn =
-      Full.exportKeywordReply (specSource src) ctx lead.q.pos.val .kwIn true := by
-    simp [Full.importWord, Full.exportKeywordReply, seen, kw]
+        (Full.forNext src.spec ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
+  have eq : Full.importWord src.spec ctx lead.q.pos.val .kwIn =
+      Full.Read.exportKeywordReply src.spec ctx lead.q.pos.val .kwIn true := by
+    simp [Full.importWord, Full.Read.exportKeywordReply, seen, kw]
   simp only [Full.forNext, kw,
     show TokenKind.kwIn ≠ .semicolon by decide, ↓reduceIte, Full.forBranch, Full.forKeys,
     Initial.bindReply_assoc, Initial.bindReply_pure, eq]
@@ -94,10 +94,10 @@ theorem keysPart_spec (h : Ready src s t lead ctx first)
 private theorem values_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwOf)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited) (present : head.initial = some initial)
-    (base : full.Means (specSource src) t binding initial) :
+    (base : full.Means src.spec t binding initial) :
     child lead (.Values modifier binding) ⦃ next => Goal src s lead (Initial.prependReply first
-      (Initial.bindReply (Full.forValue (specSource src) ctx lead.q.pos.val (read src lead))
-        fun expr q => Full.forClose (specSource src) ctx (read src lead) head (.values expr) q))
+      (Initial.bindReply (Full.forValue src.spec ctx lead.q.pos.val (read src lead))
+        fun expr q => Full.forClose src.spec ctx (read src lead) head (.values expr) q))
       next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true, allow_arrow_return := true}}
   have hc : request.context = full.project ((ctx.enter .allowIn).enter .freshAssignment) := by
@@ -107,14 +107,14 @@ private theorem values_spec (h : Ready src s t lead ctx first)
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .AssignmentExpression) ((ctx.enter .allowIn).enter .freshAssignment) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .assignment_expression ((ctx.enter .allowIn).enter .freshAssignment) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, Full.forValue]
   cases r with
   | Err err => exact required_spec (phase := .Values modifier binding) h post _ rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     simp only [resume, unpacked, advance_eq, Std.bind_ok, hit, valid.end_eq, Full.recoverExpression,
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
@@ -123,14 +123,14 @@ private theorem values_spec (h : Ready src s t lead ctx first)
 theorem valuesPart_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwOf)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited) (present : head.initial = some initial)
-    (base : full.Means (specSource src) t binding initial)
-    (seen : Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok head.boundary) :
+    (base : full.Means src.spec t binding initial)
+    (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok head.boundary) :
     advance_part src t lead (.KwOf, (.RequiredWord lead.q.context)) (.Values modifier binding)
       ⦃ next out => Goal src s lead (Initial.prependReply first
-        (Full.forNext (specSource src) ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
-  have eq : Full.importWord (specSource src) ctx lead.q.pos.val .kwOf =
-      Full.exportKeywordReply (specSource src) ctx lead.q.pos.val .kwOf true := by
-    simp [Full.importWord, Full.exportKeywordReply, seen, kw]
+        (Full.forNext src.spec ctx (read src lead) head lead.q.pos.val)) next out ⦄ := by
+  have eq : Full.importWord src.spec ctx lead.q.pos.val .kwOf =
+      Full.Read.exportKeywordReply src.spec ctx lead.q.pos.val .kwOf true := by
+    simp [Full.importWord, Full.Read.exportKeywordReply, seen, kw]
   simp only [Full.forNext, kw, show TokenKind.kwOf ≠ .kwIn by decide,
     show TokenKind.kwOf ≠ .semicolon by decide, ↓reduceIte, Full.forBranch, Full.forValues,
     Initial.bindReply_assoc, Initial.bindReply_pure, eq]
