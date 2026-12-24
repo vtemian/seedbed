@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ArrayBindingRun
 import Spec.TypeScript.Full.CommaItemsRun
 
@@ -5,11 +6,11 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def commaCollect {B : Type} (src : Source) (ctx : Context) (items : Items Node)
+def commaCollect {B : Type} (src : Read.Input) (ctx : Context) (items : Items Node)
     (element : Nat → Reply Node) (finish : Items Node → Reply B) : Reply B :=
   bindReply (commaItemsTail src ctx items element) (fun done _ => finish done)
 
-variable {src : Source} {ctx : Context}
+variable {src : Read.Input} {ctx : Context}
   {element : Nat → Reply Node} {items : Items Node} {B : Type}
 
 theorem commaCollect_step (progress : CommaProgress src element) (finish : Items Node → Reply B) :
