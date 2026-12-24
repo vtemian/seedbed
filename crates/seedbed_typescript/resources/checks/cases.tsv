@@ -18,3 +18,7 @@ angle/angle_check__1.mts	ts	type_assertion.angle	angle_check.assertion	10:19
 angle/angle_check__2.ts	ts	type_assertion.angle	angle_check.assertion	pass
 angle/angle_check__3.cts	ts	arrow_function.generic	angle_check.arrow	11:12
 angle/angle_check__4.cts	ts	arrow_function.generic	angle_check.arrow	pass
+operator/operator_check__1.ts	ts	expression_statement.value	operator_check.coalescing	0:6
+operator/operator_check__2.ts	ts	expression_statement.value	operator_check.coalescing	pass
+operator/operator_check__9.tsx	tsx	expression_statement.value	operator_check.coalescing	5:11
+operator/operator_check__10.tsx	tsx	expression_statement.value	operator_check.coalescing	pass
