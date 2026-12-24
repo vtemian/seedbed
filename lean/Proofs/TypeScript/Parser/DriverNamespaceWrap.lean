@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
 
 private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed)
     (child : full.Parsed) (body : Full.Node)
     (held : full.NodeRel src.spec u child body child.span.stop.val)
     (lo : head.pos.val ≤ child.span.stop.val) (i : Usize)
@@ -33,7 +33,7 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
     rintro ⟨step, out⟩ ⟨ext, same, (⟨rfl, size⟩ | ⟨p, rfl, result⟩)⟩
     · exact Delivers.done ⟨h.ext.trans (more.trans ext), Or.inl size⟩
     exact Delivers.done ⟨h.ext.trans (more.trans ext), _, _, _, rfl, ⟨p, rfl, result⟩,
-      by simp [same, seen, h.tokens, Initial.Derivation.append]⟩
+      by simp [same, seen, h.tokens]⟩
   | @add ids vs part value _ span ident order ih =>
     have count := congrArg List.length xs
     rw [List.length_take, Nat.min_eq_left size, List.length_append, List.length_singleton] at count
@@ -70,7 +70,7 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
 
 theorem Ready.finish_spec (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed)
     (child : full.Parsed) (body : Full.Node)
     (held : full.NodeRel src.spec u child body child.span.stop.val)
     (lo : head.pos.val ≤ child.span.stop.val) :

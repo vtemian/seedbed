@@ -15,7 +15,7 @@ structure Started (src : reader.Input) (s t : full.Parser) (lead : type_declarat
   children : Children src lead.q.depth.val
   ext : full.Extends s t
   valid : lead.Valid src.spec s lead.q t v lead.pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {lead : type_declaration.Lead}
   {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
@@ -75,7 +75,7 @@ theorem after_parameters_spec (h : Started src s t lead ctx v first) (u : full.P
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
     have current : Started src s u lead ctx v (first.append tr) :=
       ⟨mode, h.context, h.log, h.width, h.children, grow, h.valid.grow more,
-        by simp [seen, h.tokens, Initial.Derivation.append]⟩
+        by simp [seen, h.tokens]⟩
     have low := h.valid.lo.trans ((Full.Read.run_hit_le hit).trans rel.cursor.le)
     have params : Related src u (some items) ((some ps).map Full.Delimited.items) :=
       Option.map_eq_some_iff.mpr ⟨ps.items, rel.inner.2, rfl⟩

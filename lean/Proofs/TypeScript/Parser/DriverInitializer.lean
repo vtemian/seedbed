@@ -9,7 +9,7 @@ open Spec.TypeScript
 
 private theorem resume_initializer {src : reader.Input} {s t u : full.Parser} {depth pos : Nat}
     {ctx : Initial.Context} {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
-    (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
+    (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ [trace.blank equal])
     (hm : ctx.mode = specMode t.mode)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos) t r u a) :
     resume src u (.InitializerValue s.log.live equal.span.stop) r ⦃ next v =>
@@ -75,7 +75,7 @@ theorem initializer_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
     step as ⟨saved, eq⟩
     subst saved
-    step with trace.Trace.trace_push_spec s.log equal h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log equal h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

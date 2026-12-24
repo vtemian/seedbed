@@ -11,7 +11,7 @@ private theorem begin_spec {src : reader.Input} {s t : full.Parser} {q : full.Re
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (valid : item.Valid src.spec s q t v item.pos.val)
-    (seen : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (seen : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     begin item ns ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr
         (Full.namespaceRest src.spec ctx item.pos.val
@@ -49,7 +49,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     case Miss =>
       have saved : t.log.live = s.log.live := by
         apply UScalar.eq_of_val_eq
-        rw [← trace.Trace.tokens_length ext.2.1, ← trace.Trace.tokens_length h, post.1]
+        rw [← trace.Trace.entries_length ext.2.1, ← trace.Trace.entries_length h, post.1]
       rw [Full.namespaceReply_fallback post.2, Full.namespaceTry]
       apply WP.spec_bind (type_declaration.head_any_spec src t q .KwNamespace ctx
         (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32)

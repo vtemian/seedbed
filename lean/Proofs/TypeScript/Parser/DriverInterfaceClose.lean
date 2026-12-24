@@ -62,6 +62,6 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
     · exact Delivers.done ⟨grow.trans ext, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-    simp [same, seen, h.tokens, Initial.Derivation.append]
+    simp [same, seen, h.tokens]
 
 end seedbed_typescript.parser.driver.interface
