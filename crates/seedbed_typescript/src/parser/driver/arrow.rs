@@ -5,6 +5,7 @@ use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Mode, Token};
@@ -87,7 +88,7 @@ struct Candidate {
 }
 
 fn pick(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     q: Request,
     is_async: bool,
@@ -102,14 +103,19 @@ fn pick(
     Ok(Candidate { generic, definite })
 }
 
-fn candidate(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<Candidate, ParseError> {
+fn candidate(
+    src: Input<'_>,
+    mode: Mode,
+    q: Request,
+    is_async: bool,
+) -> Result<Candidate, ParseError> {
     match pick(src, mode, q, is_async, false) {
         Err(ParseError::Miss) => pick(src, mode, q, is_async, true),
         other => other,
     }
 }
 
-fn delimited(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn delimited(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match candidate(src, state.mode, q, false) {
         Ok(c) => return paren_arrow::start(src, state, q, false, (c.generic, c.definite)),
         Err(ParseError::Miss) => {}
@@ -121,7 +127,7 @@ fn delimited(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match read(src, state.mode, q, false) {
         Ok(lead) => return body(state, q, lead, false),
         Err(ParseError::Miss) => {}
@@ -134,7 +140,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => {
             let Some(item) = cursor::unpack(&x) else {

@@ -1,8 +1,8 @@
 use super::arrow_probe::name;
 use crate::error::ParseError;
 use crate::parser::full::Request;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 pub(super) struct Lead {
@@ -11,7 +11,7 @@ pub(super) struct Lead {
     pub(super) marker: Token,
 }
 
-fn peek(src: &[u8], mode: Mode, pos: usize) -> Result<Token, ParseError> {
+fn peek(src: Input<'_>, mode: Mode, pos: usize) -> Result<Token, ParseError> {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => Ok(t),
         Err(_) => Err(ParseError::Miss),
@@ -19,7 +19,7 @@ fn peek(src: &[u8], mode: Mode, pos: usize) -> Result<Token, ParseError> {
 }
 
 fn names(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     q: Request,
     is_async: bool,
@@ -41,7 +41,12 @@ fn names(
     Ok((Some(first), parameter))
 }
 
-pub(super) fn read(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<Lead, ParseError> {
+pub(super) fn read(
+    src: Input<'_>,
+    mode: Mode,
+    q: Request,
+    is_async: bool,
+) -> Result<Lead, ParseError> {
     let (modifier, parameter) = names(src, mode, q, is_async)?;
     if q.depth < 2 {
         return Err(ParseError::Exhausted);

@@ -1,11 +1,11 @@
 use super::{Frame, Step, failed};
 use crate::error::ParseError;
 use crate::parser::full::{Context, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
-pub(super) fn start(src: &[u8], mode: Mode, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, mode: Mode, inner: Request) -> Step {
     let first = match scan(src, inner.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -34,7 +34,7 @@ pub(super) fn start(src: &[u8], mode: Mode, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Frame, Step, enter, probe_incremental};
+    use super::super::{Frame, Step, enter_plain as enter, probe_incremental};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 

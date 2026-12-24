@@ -1,12 +1,11 @@
 use super::{Frame, Reply, Step, cursor, failed, missing_expression, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{
-    Context, Items, Kind, Node, NodeId, Parser, Request, parse_async_arrow_head,
-};
+use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
+use crate::parser::type_word::read_async_arrow_head;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -96,7 +95,7 @@ fn before_types(head: Head, pos: usize, generic: bool) -> Step {
     }
 }
 
-fn after_types(src: &[u8], state: &mut Parser, head: &Head, items: Items, pos: usize) -> Step {
+fn after_types(src: Input<'_>, state: &mut Parser, head: &Head, items: Items, pos: usize) -> Step {
     let next = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return reject(state, head.lead, &StageError::Parse(ParseError::Lexical(e))),
@@ -120,7 +119,7 @@ fn after_types(src: &[u8], state: &mut Parser, head: &Head, items: Items, pos: u
 }
 
 pub(super) fn start(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     is_async: bool,
@@ -133,7 +132,7 @@ pub(super) fn start(
         definite,
     };
     if is_async {
-        match parse_async_arrow_head(src, state, q) {
+        match read_async_arrow_head(src, state, q) {
             Ok(kw) => before_types(
                 Head {
                     lead,
@@ -191,7 +190,7 @@ fn body(input: Body) -> Step {
 }
 
 fn marker(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     parameters: Items,
@@ -228,7 +227,7 @@ fn marker(
     })
 }
 
-pub(super) fn colon(src: &[u8], mode: Mode, pos: usize) -> bool {
+pub(super) fn colon(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::Colon,
         Err(_) => false,
@@ -240,7 +239,7 @@ fn needs_colon(input: &Body) -> bool {
     !lead.definite && (!lead.q.context.allow_arrow_return && input.result.is_some())
 }
 
-fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, input: Body, reply: Reply) -> Step {
     let lead = input.head.lead;
     match reply {
         Ok(x) => {
@@ -278,7 +277,7 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Types(h) => match reply {
             Ok(Value::Delimited(span, ts)) => after_types(src, state, &h, ts, span.stop),

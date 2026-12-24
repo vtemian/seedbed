@@ -3,7 +3,7 @@ use crate::name_role::NameRole;
 use crate::parser::full::{Context, Request};
 use crate::parser::modifier::modifier_kind;
 use crate::parser::primary::permits_reference;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -22,7 +22,7 @@ fn is_modifier(kind: TokenKind) -> bool {
 }
 
 fn following(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     pos: usize,
     marker: TokenKind,
@@ -104,7 +104,12 @@ fn other(first: TokenKind) -> Decision {
     }
 }
 
-fn paren_at(src: &[u8], mode: Mode, context: Context, pos: usize) -> Result<Decision, LexError> {
+fn paren_at(
+    src: Input<'_>,
+    mode: Mode,
+    context: Context,
+    pos: usize,
+) -> Result<Decision, LexError> {
     let first = scan(src, pos, Goal::Normal, mode)?;
     if first.kind == TokenKind::RightParen {
         let next = scan(src, first.span.stop, Goal::Normal, mode)?;
@@ -137,12 +142,17 @@ fn type_tail(next: TokenKind, bound: Option<TokenKind>) -> Decision {
     }
 }
 
-fn tsx_after(src: &[u8], mode: Mode, pos: usize) -> Result<Decision, LexError> {
+fn tsx_after(src: Input<'_>, mode: Mode, pos: usize) -> Result<Decision, LexError> {
     let (next, bound) = following(src, mode, pos, TokenKind::KwExtends)?;
     Ok(type_tail(next, bound))
 }
 
-fn generic_at(src: &[u8], mode: Mode, context: Context, pos: usize) -> Result<Decision, LexError> {
+fn generic_at(
+    src: Input<'_>,
+    mode: Mode,
+    context: Context,
+    pos: usize,
+) -> Result<Decision, LexError> {
     let first = scan(src, pos, Goal::Normal, mode)?;
     if matches!(mode, Mode::Ts) {
         return if first.kind == TokenKind::KwConst || name(context, first.kind) {
@@ -165,7 +175,7 @@ fn generic_at(src: &[u8], mode: Mode, context: Context, pos: usize) -> Result<De
 }
 
 fn probe(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     context: Context,
     left: &Token,
@@ -191,7 +201,7 @@ fn probe(
 }
 
 pub(super) fn decide(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     request: Request,
     is_async: bool,
@@ -218,8 +228,19 @@ pub(super) fn decide(
 }
 
 #[cfg(test)]
+pub(super) fn decide_plain(
+    src: &[u8],
+    mode: Mode,
+    request: Request,
+    is_async: bool,
+    generic: bool,
+) -> Result<Decision, ParseError> {
+    decide(Input { src, entry: None }, mode, request, is_async, generic)
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{Context, Decision, Mode, ParseError, Request, decide};
+    use super::{Context, Decision, Mode, ParseError, Request, decide_plain as decide};
 
     fn request() -> Request {
         Request {
