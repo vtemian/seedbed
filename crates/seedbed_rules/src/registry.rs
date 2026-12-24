@@ -17,6 +17,9 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::guarded_awaits::GUARDED_AWAITS;
+use crate::structure::owned_literals::OWNED_LITERALS;
+use crate::structure::vocabulary::VOCABULARY;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -27,6 +30,7 @@ pub fn all() -> &'static [&'static Rule] {
         &COGNITIVE_COMPLEXITY,
         &FILE_SIZE,
         &FUNCTION_SIZE,
+        &GUARDED_AWAITS,
         &INTERPOLATED_DOCSTRING,
         &NAMES,
         &NESTING,
@@ -36,8 +40,10 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DEPS_BAGS,
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
+        &OWNED_LITERALS,
         &PRIVATE_NAMES,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
+        &VOCABULARY,
     ]
 }

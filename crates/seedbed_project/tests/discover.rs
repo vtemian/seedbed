@@ -535,6 +535,36 @@ mod tests {
     }
 
     #[test]
+    fn an_owner_or_within_entry_that_covers_no_python_file_is_an_error() {
+        let folder = project("owner_entries", &[("apps/a.py", "")]);
+        let row = |owners: &str, within: &str| {
+            format!(
+                "[tool.seedbed]\nsource = [\"apps\"]\n[[tool.seedbed.owned]]\nkind = \"identifier\"\nvalue = \"v\"\nowners = [\"{owners}\"]\n{within}"
+            )
+        };
+        let checked = |body: &str| {
+            let config = Config::parse(body).expect("valid");
+            let files = discover(&folder, &config).expect("readable");
+            unmatched_pattern(&config, &files)
+        };
+        assert_eq!(checked(&row("apps/a.py", "within = [\"apps\"]\n")), Ok(()));
+        assert_eq!(
+            checked(&row("apps/b.py", "")),
+            Err(ProjectError::UncoveredEntry {
+                key: "owners",
+                path: "apps/b.py".into()
+            })
+        );
+        assert_eq!(
+            checked(&row("apps/a.py", "within = [\"**/features\"]\n")),
+            Err(ProjectError::UncoveredEntry {
+                key: "within",
+                path: "**/features".into()
+            })
+        );
+    }
+
+    #[test]
     fn exclude_reads_the_patterns_as_gitignore_does() {
         let folder = project(
             "exclude_patterns",

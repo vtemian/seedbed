@@ -65,6 +65,22 @@ pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), Pr
         Some(root) => Err(ProjectError::UnmatchedPattern {
             pattern: root.as_str().to_owned(),
         }),
+        None => uncovered_entry(config, files),
+    }
+}
+
+fn uncovered_entry(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
+    let entries = config.owned.iter().flat_map(|owned| {
+        let owners = owned.owners.iter().map(|entry| ("owners", entry));
+        owners.chain(owned.within.iter().map(|entry| ("within", entry)))
+    });
+    let mut uncovered =
+        entries.filter(|(_, entry)| !files.iter().any(|file| entry.covers(&file.path)));
+    match uncovered.next() {
+        Some((key, entry)) => Err(ProjectError::UncoveredEntry {
+            key,
+            path: entry.as_str().to_owned(),
+        }),
         None => Ok(()),
     }
 }

@@ -3,7 +3,7 @@ mod tests {
     use std::fmt::Write;
     use std::path::Path;
 
-    use seedbed_project::{Config, ContractKind, ProjectError, PythonVersion};
+    use seedbed_project::{Config, ContractKind, OwnedKind, ProjectError, PythonVersion};
 
     fn resources() -> &'static Path {
         Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/resources"))
@@ -384,6 +384,89 @@ mod tests {
             };
             assert!(reason.contains(why), "{reason}");
         }
+    }
+
+    #[test]
+    fn reads_owned_literals_and_guarded_awaits() {
+        let config = Config::parse(&seedbed(
+            "[[tool.seedbed.owned]]\nkind = \"dict-key\"\nvalue = \"status\"\nowners = [\"apps/a.py\"]\nwithin = [\"apps\"]\n\
+             [[tool.seedbed.owned]]\nkind = \"string-prefix\"\nvalue = \"/tmp/\"\nowners = [\"**/b.py\"]\n\
+             [[tool.seedbed.owned]]\nkind = \"identifier\"\nvalue = \"Telemetry\"\nowners = [\"apps\"]\n\
+             [[tool.seedbed.guarded]]\nfirst = [\"a.save\"]\nsecond = [\"a.publish\", \"b.publish\"]\ndecorator = \"a.whole\"\n",
+        ))
+        .expect("the config is valid");
+        let [key, prefix, identifier] = config.owned.as_slice() else {
+            panic!("three rows, found {:?}", config.owned);
+        };
+        assert_eq!(key.kind, OwnedKind::DictKey);
+        assert_eq!(key.value, "status");
+        assert_eq!(key.owners, ["apps/a.py"]);
+        assert_eq!(key.within, ["apps"]);
+        assert_eq!(prefix.kind, OwnedKind::StringPrefix);
+        assert_eq!(prefix.owners, ["**/b.py"]);
+        assert!(prefix.within.is_empty());
+        assert_eq!(identifier.kind, OwnedKind::Identifier);
+        let [guarded] = config.guarded.as_slice() else {
+            panic!("one row, found {:?}", config.guarded);
+        };
+        assert_eq!(guarded.first, ["a.save"]);
+        assert_eq!(guarded.second, ["a.publish", "b.publish"]);
+        assert_eq!(guarded.decorator, "a.whole");
+    }
+
+    #[test]
+    fn an_owned_row_needs_a_known_kind_a_value_and_owners() {
+        let row = |body: &str| refusal(&seedbed(&format!("[[tool.seedbed.owned]]\n{body}")));
+        let full = "value = \"v\"\nowners = [\"apps\"]\n";
+        assert_eq!(
+            row(&format!("kind = \"key\"\n{full}")),
+            "pyproject.toml:4: `key` for `kind` in [tool.seedbed.owned] is not one of dict-key, string-prefix, identifier"
+        );
+        assert_eq!(
+            row(full),
+            "pyproject.toml:3: missing key `kind` in [tool.seedbed.owned]"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"\"\nowners = [\"apps\"]\n"),
+            "pyproject.toml:5: `` for `value` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"v\"\nowners = []\n"),
+            "pyproject.toml:6: `[]` for `owners` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row(&format!("kind = \"dict-key\"\n{full}within = []\n")),
+            "pyproject.toml:7: `[]` for `within` in [tool.seedbed.owned] is empty"
+        );
+        assert_eq!(
+            row("kind = \"dict-key\"\nvalue = \"v\"\nowners = [\"/apps\"]\n"),
+            "pyproject.toml:6: `/apps` for `owners` in [tool.seedbed.owned] is not a path inside the project"
+        );
+        assert_eq!(
+            row(&format!("kind = \"dict-key\"\n{full}owner = []\n")),
+            "pyproject.toml:7: unknown key `owner` in [tool.seedbed.owned]"
+        );
+    }
+
+    #[test]
+    fn a_guarded_row_needs_two_groups_and_a_decorator() {
+        let row = |body: &str| refusal(&seedbed(&format!("[[tool.seedbed.guarded]]\n{body}")));
+        assert_eq!(
+            row("first = []\nsecond = [\"a.b\"]\ndecorator = \"a.c\"\n"),
+            "pyproject.toml:4: `[]` for `first` in [tool.seedbed.guarded] is empty"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"\"]\ndecorator = \"a.c\"\n"),
+            "pyproject.toml:5: `` for `second` in [tool.seedbed.guarded] is empty"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"a.c\"]\n"),
+            "pyproject.toml:3: missing key `decorator` in [tool.seedbed.guarded]"
+        );
+        assert_eq!(
+            row("first = [\"a.b\"]\nsecond = [\"a.c\"]\ndecorator = \"a.d\"\nthird = []\n"),
+            "pyproject.toml:7: unknown key `third` in [tool.seedbed.guarded]"
+        );
     }
 
     fn loaded(folder: &std::path::Path) -> Result<Config, ProjectError> {

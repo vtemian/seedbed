@@ -29,6 +29,9 @@ short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
 untyped-collections	helmut	.	tools.check_untyped_records
 banned-imports	none	.	it replaces ruff TID251, which is not a house script
+guarded-awaits	none	.	it unifies kos's check_uninterrupted.py into rows of the config, so no script reads the same definition
 import-contracts	none	.	it replaces import-linter, which is not a house script
+owned-literals	none	.	it unifies three scripts of kos and helmut into rows of the config, so no script reads the same definition
 syntax-error	none	.	it replaces no script, and the run lists every file seedbed refuses
 unused	none	.	it replaces vulture, which is not a house script
+vocabulary	none	.	it takes its words from every StrEnum and TextChoices class, which check_vocabulary.py of sisif does not

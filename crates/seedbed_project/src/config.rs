@@ -9,12 +9,18 @@ use crate::error::ProjectError;
 use crate::files::read_text;
 use crate::pattern::PathPattern;
 
+mod guarded;
+mod owned;
 mod table;
 mod version;
 
+use guarded::guarded;
+use owned::owned;
 use table::{Table, line_of};
 use version::{Specifier, specifier};
 
+pub use guarded::Guarded;
+pub use owned::{Owned, OwnedKind};
 pub use version::PythonVersion;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -55,6 +61,8 @@ pub struct Config {
     pub exclude: Vec<String>,
     pub owners: Owners,
     pub contracts: Vec<Contract>,
+    pub guarded: Vec<Guarded>,
+    pub owned: Vec<Owned>,
     pub allow: BTreeMap<String, BTreeMap<String, String>>,
     pub target: Option<PythonVersion>,
 }
@@ -92,7 +100,8 @@ impl Config {
             return Err(ProjectError::MissingTable);
         };
         seedbed.allow_only(&[
-            "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
+            "source", "tests", "scripts", "exclude", "owners", "imports", "allow", "guarded",
+            "owned",
         ])?;
         let config = Self {
             source: paths(&seedbed, "source")?,
@@ -101,6 +110,8 @@ impl Config {
             exclude: exclude(&seedbed)?,
             owners: owners(&seedbed)?,
             contracts: contracts(&seedbed)?,
+            guarded: guarded(&seedbed)?,
+            owned: owned(&seedbed)?,
             allow: allow(&seedbed)?,
             target: target(&document)?,
         };

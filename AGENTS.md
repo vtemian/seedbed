@@ -967,6 +967,31 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+- `[[tool.seedbed.owned]]` rows drive `owned-literals`: `kind` (`dict-key`, `string-prefix` or
+  `identifier`), `value`, `owners` and an optional `within`, both lists of entries as above. The rule
+  reports a match in a file that `within` covers, any file without it, and no owner covers.
+- `[[tool.seedbed.guarded]]` rows drive `guarded-awaits`: `first` and `second`, lists of qualified
+  callees, and `decorator`, one qualified name. A name a project module holds and does not bind is
+  a finding on `pyproject.toml`.
+- An unknown `kind`, an empty list or string, and an `owners` or `within` entry that covers no file
+  in a full run are errors (exit 2).
+
+### Structure rules
+
+The rules under `crates/seedbed_rules/src/structure/` have their fixtures under
+`resources/structure/`, and no script reads the same definition.
+
+- `vocabulary` takes the string values of every class with a `StrEnum` or `TextChoices` base
+  anywhere in the project, `auto()` included. A file that declares a word may spell it. Elsewhere it
+  reports a list, set, tuple or dict keys holding two or more words, and one word in a comparison, a
+  `match` value or a keyword `field` or `field__lookup` of a field declared with `choices=X.choices`.
+  Quoted annotations are not read. Words that several classes share name the first of them.
+- `owned-literals` reads one file at a time, so a partial run has it too. A `string-prefix` is a
+  string that starts with `value`, or the first piece of an f-string that does. An `identifier` is
+  any name token or name in a quoted annotation, one finding per line. Its findings carry no
+  subject: an allow entry names the file.
+- `guarded-awaits` looks at what each function awaits itself, not at its nested functions, and
+  exempts tests and migrations.
 
 ### Fixtures
 

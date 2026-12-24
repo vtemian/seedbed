@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["app"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "Telemetry"
+owners = ["app/kernel/events.py"]

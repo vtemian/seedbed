@@ -2,3 +2,37 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["scripts", "tools", "vendor"]
+
+[[tool.seedbed.owned]]
+kind = "dict-key"
+value = "status"
+owners = [
+    "src/backend/job/record.py",
+    "src/backend/kernel/data/migrations",
+    "src/backend/broker/app.py",
+    "src/backend/runtime/codex.py",
+    "src/backend/pipeline/steps/publish/step.py",
+    "src/backend/runtime/posthog.py",
+    "src/backend/kernel/web.py",
+]
+within = ["src/backend"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "to_completion"
+owners = ["src/backend/kernel/data/db.py", "src/backend/kernel/data/migrations"]
+within = ["src/backend", "scripts"]
+
+[[tool.seedbed.guarded]]
+first = [
+    "backend.job.store.update",
+    "backend.job.store.create",
+    "backend.job.store.claim",
+    "backend.job.store.delete",
+    "backend.job.store.delete_if_allowed",
+]
+second = ["backend.job.events.publish"]
+decorator = "backend.kernel.data.db.uninterrupted"
+
+[tool.seedbed.allow.guarded-awaits]
+"src/backend/pipeline/editorial.py::editorial" = "the log line and the kept beats are separate facts with Codex turns between them"

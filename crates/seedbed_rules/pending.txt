@@ -2,7 +2,6 @@ banned-imports
 classes
 decision-records
 doc-paths
-guarded-awaits
 import-contracts
 import-time-config
 indirection
@@ -11,7 +10,6 @@ named-intermediates
 nested-sequences
 no-coercion
 one-liners
-owned-literals
 process-starts
 record-shapes
 route-modules
@@ -23,4 +21,3 @@ sql-text
 sync-in-async
 template-markup
 unused
-vocabulary

@@ -2,3 +2,63 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["challenge", "scripts", "tools"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "/tmp/"
+owners = ["src/backend/runtime/sandboxes.py"]
+within = ["src/backend"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "Telemetry"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "TelemetryKind"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "FILE_OPENED"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "DIFF_VIEWED"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "file_opened"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "identifier"
+value = "diff_viewed"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "telemetry"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "file_opened"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]
+
+[[tool.seedbed.owned]]
+kind = "string-prefix"
+value = "diff_viewed"
+owners = ["src/backend/kernel/events.py", "src/backend/kernel/states.py"]
+within = ["src/backend/features/scoring"]

@@ -3,6 +3,7 @@ mod house;
 mod registry;
 mod rule;
 mod run;
+mod structure;
 mod timings;
 
 pub use diagnostic::{Diagnostic, Diagnostics, PathId, ProjectDiagnostics};
