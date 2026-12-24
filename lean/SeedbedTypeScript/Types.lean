@@ -1528,7 +1528,7 @@ structure parser.specifier.Part where
   «name» : parser.full.Parsed
 
 /-- [seedbed_typescript::parser::clause::Bindings]
-    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 111:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/clause.rs', lines 107:0-111:1 -/
 structure parser.clause.Bindings where
   «name» : Option parser.full.NodeId
   named : Option parser.full.NodeId
@@ -1940,7 +1940,7 @@ inductive parser.driver.accessor_signature.Phase where
   parser.driver.accessor_signature.Phase
 
 /-- [seedbed_typescript::parser::driver::list::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/list.rs', lines 8:0-14:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/list.rs', lines 9:0-15:1 -/
 structure parser.driver.list.Head where
   saved : Std.Usize
   start : Std.Usize
@@ -2000,20 +2000,20 @@ inductive parser.driver.BindingFrame where
   parser.driver.BindingFrame
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 17:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 18:0-21:1 -/
 structure parser.driver.jsx_pair.Lead where
   q : parser.full.Request
   saved : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::Open]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 23:0-27:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 24:0-28:1 -/
 structure parser.driver.jsx_pair.Open where
   lead : parser.driver.jsx_pair.Lead
   tag : parser.full.Parsed
   «name» : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::Target]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 10:0-14:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 11:0-15:1 -/
 @[discriminant isize]
 inductive parser.driver.jsx_pair.Target where
 | Fragment : parser.driver.jsx_pair.Target
@@ -2067,7 +2067,7 @@ structure parser.driver.jsx_box.Head where
   marker : parser.driver.jsx_box.Tag
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 12:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 13:0-18:1 -/
 structure parser.driver.jsx_attribute.Head where
   saved : Std.Usize
   «name» : parser.full.Parsed
@@ -2277,7 +2277,7 @@ inductive parser.driver.variable.Phase where
 | Initializer : parser.driver.variable.Phase
 
 /-- [seedbed_typescript::parser::driver::loops::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/loops.rs', lines 15:0-18:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/loops.rs', lines 16:0-19:1 -/
 @[discriminant isize]
 inductive parser.driver.loops.Phase where
 | Body : Option parser.full.NodeId → parser.driver.loops.Phase
@@ -2388,7 +2388,7 @@ structure parser.driver.control.Lead where
   q : parser.full.Request
 
 /-- [seedbed_typescript::parser::driver::branch::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/branch.rs', lines 20:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/branch.rs', lines 21:0-25:1 -/
 @[discriminant isize]
 inductive parser.driver.branch.Phase where
 | Test : parser.driver.branch.Phase
@@ -2399,7 +2399,7 @@ inductive parser.driver.branch.Phase where
   parser.driver.branch.Phase
 
 /-- [seedbed_typescript::parser::driver::branch::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/branch.rs', lines 13:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/branch.rs', lines 14:0-18:1 -/
 structure parser.driver.branch.Lead where
   q : parser.full.Request
   start : Std.Usize
@@ -2528,7 +2528,7 @@ inductive parser.driver.ParameterFrame where
   parser.driver.ParameterFrame
 
 /-- [seedbed_typescript::parser::driver::type_member::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 11:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 12:0-16:1 -/
 @[discriminant isize]
 inductive parser.driver.type_member.Phase where
 | Accessor : parser.driver.type_member.Phase
@@ -2809,7 +2809,7 @@ structure parser.driver.type_series.Head where
   start : Option Std.Usize
 
 /-- [seedbed_typescript::parser::driver::type_reference::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 11:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 12:0-18:1 -/
 structure parser.driver.type_reference.Head where
   saved : Std.Usize
   inner : parser.full.Request
@@ -2853,7 +2853,7 @@ inductive parser.driver.type_parameter.Phase where
   parser.driver.type_parameter.Phase
 
 /-- [seedbed_typescript::parser::driver::type_parameter_name::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter_name.rs', lines 5:0-10:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter_name.rs', lines 7:0-12:1 -/
 structure parser.driver.type_parameter_name.Lead where
   modifiers : Option parser.full.Items
   identifier : parser.full.NodeId
@@ -2907,7 +2907,7 @@ structure parser.driver.type_doc.Head where
   question : Bool
 
 /-- [seedbed_typescript::parser::driver::type_declaration::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_declaration.rs', lines 9:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_declaration.rs', lines 10:0-16:1 -/
 structure parser.driver.type_declaration.Lead where
   q : parser.full.Request
   saved : Std.Usize
@@ -2916,14 +2916,14 @@ structure parser.driver.type_declaration.Lead where
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::type_alias::Tail]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 11:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 12:0-16:1 -/
 structure parser.driver.type_alias.Tail where
   lead : parser.driver.type_declaration.Lead
   params : Option parser.full.Items
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::type_alias::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 17:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 18:0-21:1 -/
 @[discriminant isize]
 inductive parser.driver.type_alias.Phase where
 | Parameters :
@@ -2966,20 +2966,20 @@ structure parser.driver.mapped.Opening where
   readonly : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::mapped_body::Key]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 13:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 14:0-17:1 -/
 structure parser.driver.mapped_body.Key where
   lead : parser.driver.mapped.Opening
   parameter : parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::mapped_body::Body]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 18:0-22:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 19:0-23:1 -/
 structure parser.driver.mapped_body.Body where
   key : parser.driver.mapped_body.Key
   «name» : Option parser.full.NodeId
   question : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::mapped_body::Tail]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 24:0-27:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 25:0-28:1 -/
 structure parser.driver.mapped_body.Tail where
   body : parser.driver.mapped_body.Body
   ty : Option parser.full.NodeId
@@ -2992,7 +2992,7 @@ structure parser.driver.jsdoc.Lead where
   keyword : text.Span
 
 /-- [seedbed_typescript::parser::driver::interface::Header]
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 10:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 11:0-18:1 -/
 structure parser.driver.interface.Header where
   saved : Std.Usize
   start : Std.Usize
@@ -3002,14 +3002,14 @@ structure parser.driver.interface.Header where
   params : Option parser.full.Items
 
 /-- [seedbed_typescript::parser::driver::interface::Tail]
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 19:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 20:0-24:1 -/
 structure parser.driver.interface.Tail where
   header : parser.driver.interface.Header
   clauses : Option parser.full.Items
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::interface::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 25:0-29:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 26:0-30:1 -/
 @[discriminant isize]
 inductive parser.driver.interface.Phase where
 | Parameters :
@@ -3048,7 +3048,7 @@ structure parser.driver.import_tail.Head where
   attrs : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::driver::import_body::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 10:0-14:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 11:0-15:1 -/
 structure parser.driver.import_body.Lead where
   saved : Std.Usize
   q : parser.full.Request
@@ -3066,14 +3066,14 @@ inductive parser.driver.heritage.Phase where
   parser.driver.heritage.Phase
 
 /-- [seedbed_typescript::parser::driver::enumeration::Key]
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 13:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 14:0-18:1 -/
 structure parser.driver.enumeration.Key where
   saved : Std.Usize
   context : parser.full.Context
   parsed : parser.full.Parsed
 
 /-- [seedbed_typescript::parser::driver::enumeration::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 19:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 20:0-24:1 -/
 @[discriminant isize]
 inductive parser.driver.enumeration.Phase where
 | Key : parser.full.Request → Std.Usize → parser.driver.enumeration.Phase
@@ -3108,7 +3108,7 @@ structure parser.driver.conditional_type.Head where
   check : parser.driver.cursor.Read
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 13:0-18:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 14:0-19:1 -/
 structure parser.driver.attribute_entry.Head where
   saved : Std.Usize
   context : parser.full.Context
@@ -3236,7 +3236,7 @@ structure parser.driver.named_space.Head where
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::module_statement::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/module_statement.rs', lines 8:0-12:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/module_statement.rs', lines 9:0-13:1 -/
 structure parser.driver.module_statement.Lead where
   q : parser.full.Request
   saved : Std.Usize
@@ -3266,7 +3266,7 @@ structure parser.driver.module_source.Source where
   pos : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::module_block::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/module_block.rs', lines 11:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/module_block.rs', lines 12:0-16:1 -/
 structure parser.driver.module_block.Head where
   saved : Std.Usize
   q : parser.full.Request
@@ -3280,7 +3280,7 @@ structure parser.driver.import_equals.Target where
   typed : Bool
 
 /-- [seedbed_typescript::parser::driver::ambient::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/ambient.rs', lines 14:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/ambient.rs', lines 15:0-21:1 -/
 structure parser.driver.ambient.Lead where
   q : parser.full.Request
   saved : Std.Usize
@@ -3451,7 +3451,7 @@ structure parser.driver.power.Base where
   kind : token.TokenKind
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::Lead]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 14:0-19:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 13:0-18:1 -/
 structure parser.driver.paren_arrow.Lead where
   q : parser.full.Request
   saved : Std.Usize
@@ -3459,7 +3459,7 @@ structure parser.driver.paren_arrow.Lead where
   definite : Bool
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 21:0-26:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 20:0-25:1 -/
 structure parser.driver.paren_arrow.Head where
   lead : parser.driver.paren_arrow.Lead
   start : Std.Usize
@@ -3467,7 +3467,7 @@ structure parser.driver.paren_arrow.Head where
   type_parameters : Option parser.full.Items
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::Body]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 28:0-34:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 27:0-33:1 -/
 structure parser.driver.paren_arrow.Body where
   head : parser.driver.paren_arrow.Head
   parameters : parser.full.Items
@@ -3476,7 +3476,7 @@ structure parser.driver.paren_arrow.Body where
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::Phase]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 36:0-41:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 35:0-40:1 -/
 @[discriminant isize]
 inductive parser.driver.paren_arrow.Phase where
 | Types : parser.driver.paren_arrow.Head → parser.driver.paren_arrow.Phase
@@ -3540,7 +3540,7 @@ structure parser.driver.object_entry.Start where
   origin : parser.driver.object_entry.Origin
 
 /-- [seedbed_typescript::parser::driver::groups::Target]
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 9:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 10:0-17:1 -/
 @[discriminant isize]
 inductive parser.driver.groups.Target where
 | Parameter : parser.driver.groups.Target
@@ -3551,14 +3551,14 @@ inductive parser.driver.groups.Target where
 | Declaration : Bool → parser.driver.groups.Target
 
 /-- [seedbed_typescript::parser::driver::groups::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 18:0-22:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 19:0-23:1 -/
 structure parser.driver.groups.Head where
   saved : Std.Usize
   inner : parser.full.Request
   target : parser.driver.groups.Target
 
 /-- [seedbed_typescript::parser::driver::groups::Middle]
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 41:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 42:0-46:1 -/
 structure parser.driver.groups.Middle where
   head : parser.driver.groups.Head
   items : parser.full.Items
@@ -3742,7 +3742,7 @@ structure parser.driver.assignment.Head where
   left : parser.driver.cursor.Read
 
 /-- [seedbed_typescript::parser::driver::arrow::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 12:0-22:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 13:0-23:1 -/
 structure parser.driver.arrow.Head where
   saved : Std.Usize
   context : parser.full.Context
@@ -3901,7 +3901,7 @@ structure parser.driver.arrow_read.Lead where
   marker : token.Token
 
 /-- [seedbed_typescript::parser::driver::arrow::Candidate]
-    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 84:0-87:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/arrow.rs', lines 85:0-88:1 -/
 structure parser.driver.arrow.Candidate where
   generic : Bool
   definite : Bool
