@@ -52,17 +52,17 @@ fn resolution(src: &[u8], mode: Option<Span>) -> Resolution {
     }
 }
 
-fn reference(src: &[u8], text: &[Glyph], range: Span) -> Reference {
-    if equals(src, argument(text, range, b"no-default-lib"), b"true") {
+fn reference(src: &[u8], glyphs: &[Glyph], range: Span) -> Reference {
+    if equals(src, argument(glyphs, range, b"no-default-lib"), b"true") {
         return Reference::NoDefaultLib;
     }
-    let keep = equals(src, argument(text, range, b"preserve"), b"true");
-    if let Some(span) = argument(text, range, b"types") {
-        let mode = resolution(src, argument(text, range, b"resolution-mode"));
+    let keep = equals(src, argument(glyphs, range, b"preserve"), b"true");
+    if let Some(span) = argument(glyphs, range, b"types") {
+        let mode = resolution(src, argument(glyphs, range, b"resolution-mode"));
         Reference::Types(span, mode, keep)
-    } else if let Some(span) = argument(text, range, b"lib") {
+    } else if let Some(span) = argument(glyphs, range, b"lib") {
         Reference::Lib(span, keep)
-    } else if let Some(span) = argument(text, range, b"path") {
+    } else if let Some(span) = argument(glyphs, range, b"path") {
         Reference::Path(span, keep)
     } else {
         Reference::Invalid
@@ -70,19 +70,19 @@ fn reference(src: &[u8], text: &[Glyph], range: Span) -> Reference {
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-fn amd_module(text: &[Glyph], range: Span) -> Option<Pragma> {
-    let Some(value) = argument(text, range, b"name") else {
+fn amd_module(glyphs: &[Glyph], range: Span) -> Option<Pragma> {
+    let Some(value) = argument(glyphs, range, b"name") else {
         return None;
     };
     Some(Pragma::Amd(range, Amd::Module(value)))
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-fn amd_dependency(text: &[Glyph], range: Span) -> Option<Pragma> {
-    let Some(path) = argument(text, range, b"path") else {
+fn amd_dependency(glyphs: &[Glyph], range: Span) -> Option<Pragma> {
+    let Some(path) = argument(glyphs, range, b"path") else {
         return None;
     };
-    let name = argument(text, range, b"name");
+    let name = argument(glyphs, range, b"name");
     Some(Pragma::Amd(range, Amd::Dependency(path, name)))
 }
 
@@ -90,15 +90,15 @@ pub(super) fn one(src: &[u8], item: Trivia) -> Option<Pragma> {
     if !matches!(item.kind, TriviaKind::LineComment) {
         return None;
     }
-    let text = units(src, item.span, false);
-    match directive(&text) {
+    let glyphs = units(src, item.span, false);
+    match directive(&glyphs) {
         None => None,
         Some(Name::Reference) => {
-            let value = reference(src, &text, item.span);
+            let value = reference(src, &glyphs, item.span);
             Some(Pragma::Reference(item.span, value))
         }
-        Some(Name::Module) => amd_module(&text, item.span),
-        Some(Name::Dependency) => amd_dependency(&text, item.span),
+        Some(Name::Module) => amd_module(&glyphs, item.span),
+        Some(Name::Dependency) => amd_dependency(&glyphs, item.span),
     }
 }
 

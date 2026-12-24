@@ -15,39 +15,39 @@ fn space(code: u32) -> bool {
         && (is_white_space(code) || matches!(code, 10 | 13 | 0x2028 | 0x2029))
 }
 
-fn skip(mut text: &[Glyph], spaces: bool) -> &[Glyph] {
-    while let Some((head, tail)) = split(text) {
+fn skip(mut glyphs: &[Glyph], spaces: bool) -> &[Glyph] {
+    while let Some((head, tail)) = split(glyphs) {
         if space(head.code) != spaces {
             break;
         }
-        text = tail;
+        glyphs = tail;
     }
-    text
+    glyphs
 }
 
-fn label(text: &[Glyph]) -> &[Glyph] {
-    let tail = skip(text, false);
-    &text[0..text.len() - tail.len()]
+fn label(glyphs: &[Glyph]) -> &[Glyph] {
+    let tail = skip(glyphs, false);
+    &glyphs[0..glyphs.len() - tail.len()]
 }
 
-fn closed(mut text: &[Glyph]) -> bool {
-    while let Some((_, tail)) = split(text) {
-        if prefix(text, b"/>", false) {
+fn closed(mut glyphs: &[Glyph]) -> bool {
+    while let Some((_, tail)) = split(glyphs) {
+        if prefix(glyphs, b"/>", false) {
             return true;
         }
-        text = tail;
+        glyphs = tail;
     }
     false
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-pub(super) fn directive(text: &[Glyph]) -> Option<Name> {
+pub(super) fn directive(glyphs: &[Glyph]) -> Option<Name> {
     let slash = b'/';
     let marker = [slash, slash, slash];
-    if !prefix(text, &marker, false) {
+    if !prefix(glyphs, &marker, false) {
         return None;
     }
-    let Some((left, body)) = split(skip(drop_units(text, 3), true)) else {
+    let Some((left, body)) = split(skip(drop_units(glyphs, 3), true)) else {
         return None;
     };
     if left.code != 60 {
@@ -82,11 +82,11 @@ fn quoted(mut value: &[Glyph], quote: Glyph) -> Option<Span> {
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-fn argument_at(text: &[Glyph], key: &[u8]) -> Option<Span> {
-    if !prefix(text, key, true) {
+fn argument_at(glyphs: &[Glyph], key: &[u8]) -> Option<Span> {
+    if !prefix(glyphs, key, true) {
         return None;
     }
-    let Some((equal, after)) = split(skip(drop_units(text, key.len()), true)) else {
+    let Some((equal, after)) = split(skip(drop_units(glyphs, key.len()), true)) else {
         return None;
     };
     if equal.code != 61 {
@@ -102,22 +102,22 @@ fn argument_at(text: &[Glyph], key: &[u8]) -> Option<Span> {
     }
 }
 
-fn find(mut text: &[Glyph], key: &[u8]) -> Option<Span> {
-    while let Some((head, tail)) = split(text) {
+fn find(mut glyphs: &[Glyph], key: &[u8]) -> Option<Span> {
+    while let Some((head, tail)) = split(glyphs) {
         if space(head.code) {
             let item = argument_at(tail, key);
             if item.is_some() {
                 return item;
             }
         }
-        text = tail;
+        glyphs = tail;
     }
     None
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-pub(super) fn argument(text: &[Glyph], range: Span, key: &[u8]) -> Option<Span> {
-    let Some(span) = find(text, key) else {
+pub(super) fn argument(glyphs: &[Glyph], range: Span, key: &[u8]) -> Option<Span> {
+    let Some(span) = find(glyphs, key) else {
         return None;
     };
     if range.start < span.start && span.start <= span.stop && span.stop < range.stop {
