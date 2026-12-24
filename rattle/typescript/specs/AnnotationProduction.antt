@@ -1,0 +1,77 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use annotation, typed
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.AnnotationRules use AnnotationMode
+from Rattle.seedbed_typescript.specs.TypeEntry use EntryMode
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
+from Rattle.seedbed_typescript.specs.CompilerLookahead use AnnotationStart
+from Rattle.seedbed_typescript.specs.RuleBudget use bound, stable
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+use Rattle.seedbed_typescript.specs.Induction as induction
+use Rattle.seedbed_typescript.specs.TypeBudget as budget
+use Rattle.seedbed_typescript.specs.ConditionalAgreement as ty
+use Rattle.seedbed_typescript.specs.InitialFields as fields
+
+pub data Meaning (cap : ℕ) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
+    absent : {b : Parser} {r : Step} → ¬ (AnnotationStart a.token.kind) → b ≡ a → r ≡ Ok tt → Meaning cap mode a b r
+    present : {q b : Parser} {r : Step} → AnnotationStart a.token.kind → Skip a q →
+        EntryMode cap mode q b r → ty.Meaning cap mode q b r → Meaning cap mode a b r
+
+pub forward : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (annotation mode false a b r) → Meaning cap mode a b r
+forward {cap} {a = a} (node d sub) =
+    let cases : AnnotationStart a.token.kind ⊎ ¬ (AnnotationStart a.token.kind) = grind in
+    elim cases [
+      | inr n ↦ absent n (d.0 n).0 (d.0 n).1
+      | inl k ↦
+          let entry = d.1 k in
+          present k entry.1 (entry.3 refl) ((ty.agreement cap).0 (sub _ (k, inr (refl, refl))))
+    ]
+
+pub reverse : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Meaning cap mode a b r → Run cap (annotation mode false a b r)
+reverse (absent n eq ok) = node (λ _. (eq, ok), λ k. absurd (n k)) (λ _ h. absurd (n h.0))
+reverse {cap} {mode} {a} {b} {r} (present {q} k step entry child) =
+    let d : AnnotationMode cap mode false a b r =
+        (λ n. absurd (n k), λ _. (q, step, λ bad. absurd (grind only (bad)), λ _. entry)) in
+    let call : Run cap (typed mode q b r) = (ty.agreement cap).1 child in
+    node d (λ _ h. elim h.1 [
+      | inl bad ↦ absurd (grind only (bad.0))
+      | inr ok ↦ rw ok.1 call
+    ])
+
+pub agreement : (cap : ℕ) {mode : Bool} {a b : Parser} {r : Step} →
+    (Run cap (annotation mode false a b r) ↔ Meaning cap mode a b r)
+agreement _ = (forward, reverse)
+
+abbrev Spec : Bool → Parser → Rule
+Spec mode a cap = Meaning cap mode a
+
+unique : (mode : Bool) (a : Parser) → Determined (Spec mode a)
+unique mode a cap b r d c s other = induction.agreement cap (reverse d) c s (reverse other)
+
+move : (mode : Bool) (a : Parser) → Replay (Spec mode a)
+move mode a cap hi b r d clear le = forward ((stable (reverse d) clear).1 hi le).0
+
+answer : (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec mode a) cap
+answer mode a cap cur =
+    let d = budget.annotate cap mode a cur in
+    (d.0, d.1, forward (d.2.1 cap (grind)).0, d.2.0)
+
+abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
+Result cap mode a b r =
+    Verified (Spec mode a) cap b r (Ready cap 0 a) × (r ≡ Ok tt → fields.TypeField cap a b)
+
+pub result : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (annotation mode false a b r) → Result cap mode a b r
+result {cap} {mode} {a} d =
+    (actual (Spec mode a) (unique mode a) (move mode a) (forward d) (answer mode a cap), fields.annotation-field cap d)
+
+pub total : (mode : Bool) (a : Parser) → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec mode a) (bound a) b r
+total mode a cur =
+    let d = answer mode a (bound a) (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec mode a) (unique mode a) (move mode a) d.2 d.3)

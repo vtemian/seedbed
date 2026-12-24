@@ -138,6 +138,7 @@ pub mod VariableListProduction
 pub mod VariableBoundary
 pub mod VariableLoop
 pub mod ProductionLaw
+pub mod AnnotationProduction
 pub mod VariableResult
 pub mod CompilerEvidence
 pub mod EnumRules
