@@ -720,6 +720,8 @@ pub mod MappedAgreement
 pub mod ReferenceAgreement
 pub mod TupleAgreement
 pub mod TuplePosition
+pub mod TupleElement
+pub mod TupleElementResult
 pub mod ParameterAgreement
 pub mod SignatureRows
 pub mod BindingRows

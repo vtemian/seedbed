@@ -45,7 +45,7 @@ Value mode a b r =
         b ≡ elim r [ | Ok _ ↦ close (mark a) 192 x | Err _ ↦ x ]) ⊎
     (¬ (a.token.kind ≡ 26) × Then (Call (typed true)) (Optional a) mode a b r)
 
-value : Agrees Value
+pub value : Agrees Value
 value a _ _ _ s (inl l) (inl u) =
     grind only (l.4 u.2 s (rw (move.skip {a = a} l.3 u.3) u.4), l.5, u.5)
 value _ _ _ _ _ (inl l) (inr u) = absurd (u.0 l.0)
@@ -53,7 +53,7 @@ value _ _ _ _ _ (inr l) (inl u) = absurd (l.0 u.0)
 value a b c r s (inr l) (inr u) =
     bind {f = Call (typed true)} {g = Optional a} (λ _ _ j _ z h d. h j z d) (optional a) a b c r s l.1 u.1
 
-element : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleValue a b r) →
+pub element : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleValue a b r) →
     ((g : Goal) → Need (TupleValueCalls d) g → Evidence mode g) → Value mode a b r
 element _ (ty.rest {p} {x} k h _ eq) sub = inl (k, p, x, h, sub _ refl, eq)
 element _ (ty.element-error n _) sub = inr (n, stop (sub _ refl))

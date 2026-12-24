@@ -18,7 +18,7 @@ mapped _ _ (missing-in name err) = (missing-in name err, none)
 mapped h clear (constraint {x = x} name keyword d end) =
     (constraint {x = x} name keyword (entry h clear d) end, same clear)
 
-value : {lo hi : ℕ} {a b : Parser} {r : Step} →
+pub value : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : TupleValue lo a b r) →
     (u : TupleValue hi a b r) × Carries (TupleValueCalls lo d) (TupleValueCalls hi u)
 value h clear (rest {x = x} k skip d end) = (rest {x = x} k skip (entry h clear d) end, same clear)
