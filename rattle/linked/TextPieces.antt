@@ -1,0 +1,134 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool
+from ml.SeedbedPython.FunsPart001 use text_pieces, text_pieces_loop as loop, shape_of, piece_count, pieces_added,
+    node-values-match_1, closed-07836c1086ad as one, closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart024 use text_pieces_loop-eq_def as unroll
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, increment, slice, slice_size
+from Rattle.seedbed_python.specs.NodeShape use Classify
+from Rattle.seedbed_python.specs.PieceCount use Added, Counted
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringTrim use taken, skipped
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, Option, Some, None, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev done : Count → Op
+done = returned ⦃cα = index_code⦄
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev span : rt.parser-action-Shape → Option Span
+span (rt.parser-action-Shape.Constant lit _) = Some lit.range
+span _ = None
+
+abbrev ids : Slice Word → Nodes
+ids = slice word_code project.tree-NodeId
+
+mod _ (src : Bytes) (s : model.Parser) (v : Slice Word) (raw : Bool) (t p : Count) where
+  abbrev bump : Count → Op
+  bump u = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (loop src s v raw u)
+
+  abbrev add : Count → Op
+  add n = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (pieces_added t n) bump
+
+  abbrev literal : model.TextRange → Op
+  literal q = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (piece_count src q raw) add
+
+  abbrev choose : model.Shape → Op
+  choose k = node-values-match_1 (λ _. Op) k (λ l _. literal l.range) (λ _. done zero) (λ _. done zero)
+
+  abbrev inspect : Word → Op
+  inspect x = bind ⦃cα = model.Shape-coded⦄ ⦃cβ = index_code⦄ (shape_of s x) choose
+
+  abbrev read : Op
+  read = bind ⦃cα = word_code⦄ ⦃cβ = index_code⦄ (Slice-index_usize ⦃cα = word_code⦄ v p) inspect
+
+  abbrev Found : Op → Option Span → Type 0
+  Found op None = op ≡ done zero
+  Found op (Some range) = (q : model.TextRange) × (range ≡ project.text-TextRange q) × (op ≡ literal q)
+
+  branch : (op : Op) (k : model.Shape) → op ≡ choose k → Found op (span (project.parser-action-Shape k))
+  branch op (model.Shape-Constant-con l u) h = (l.range, refl, h)
+  branch op (model.Shape-joined-con l) h = h
+  branch op model.Shape-other-con h = h
+
+mod _ (xs : List ℕ) (old : Parser) (nodes : Nodes) (raw : Bool) where
+  abbrev ForInputs : (Bytes → model.Parser → Slice Word → Type 0) → Type 0
+  ForInputs P = (src : Bytes) (s : model.Parser) (v : Slice Word) → xs ≡ source src → old ≡ project.parser-Parser s →
+      nodes ≡ ids v → P src s v
+
+  abbrev pub Track : ℕ → ℕ → Type 0
+  Track i total = ForInputs (λ src s v. (t : Count) × (p : Count) × (total ≡ count t) × (i ≡ count p) ×
+      (text_pieces src s v raw ≡ loop src s v raw t p))
+
+  pub begin_pieces : Track 0 0
+  begin_pieces src s v same state keys = (zero, zero, refl, refl, refl)
+
+  abbrev Read : ℕ → Option Span → Type 0
+  Read i kind = (i < length nodes) × (id : rt.tree-NodeId) × (get_elem? nodes i ≡ Some id) ×
+      (k : rt.parser-action-Shape) × Classify old id k × (span k ≡ kind)
+
+  lookup : (i : ℕ) (kind : Option Span) → Read i kind → (src : Bytes) (s : model.Parser) (v : Slice Word)
+      (t p : Count) → old ≡ project.parser-Parser s → nodes ≡ ids v → i ≡ count p →
+      Found src s v raw t p (loop src s v raw t p) kind
+  lookup i kind h src s v t p state keys pos =
+      let f = project.tree-NodeId in
+      let n = count (Slice-len ⦃cα = word_code⦄ v) in
+      let size = ap length keys ∙ slice_size word_code f v in
+      let x = item word_code f v p (grind only (h.0, keys, pos)) in
+      let k = h.4.0 s x.0 state (grind only (h.2, keys, pos, x.2)) in
+      let op = loop src s v raw t p in
+      let eq = unroll src s v raw t p ∙
+          taken index_code (count p) n (read src s v raw t p) (done t) (grind only (h.0, size, pos)) ∙
+          advance word_code index_code _ x.0 (inspect src s v raw t p) x.1 ∙
+          advance model.Shape-coded index_code _ k.0 (choose src s v raw t p) k.1 in
+      subst (Found src s v raw t p op) (ap span (sym k.2) ∙ h.5) (branch src s v raw t p op k.0 eq)
+
+  pub keep_pieces : (i total : ℕ) → Track i total → (j after : ℕ) (range : Span) →
+      Read i (Some range) → (n : ℕ) → Counted xs range raw n → Added total n after → j ≡ i + 1 → Track j after
+  keep_pieces i total h j after range part n counted added move src s v same state keys =
+      let a = h src s v same state keys in
+      let q = lookup i (Some range) part src s v a.0 a.1 state keys a.3 in
+      let z = counted src q.0 same q.1 in
+      let t = added a.0 z.0 a.2 z.2 in
+      let inc = increment word_code project.tree-NodeId v a.1 (grind only (keys, a.3, part.0)) in
+      (t.0, inc.0, t.2, move ∙ (λ u. a.3 u + 1) ∙ inc.2, a.4 ∙ q.2 ∙
+          advance index_code index_code _ z.0 (add src s v raw a.0 a.1) z.1 ∙
+          advance index_code index_code _ t.0 (bump src s v raw a.0 a.1) t.1 ∙
+          advance index_code index_code _ inc.0 (loop src s v raw t.0) inc.1)
+
+  abbrev pub Total : ℕ → Type 0
+  Total n = ForInputs (λ src s v. Returns index_code count (text_pieces src s v raw) n)
+
+  pub text_pieces_model : (n i total : ℕ) → Track i total →
+      ((¬ (i < length nodes)) × (n ≡ total)) ⊎ (Read i None × (n ≡ 0)) → Total n
+  text_pieces_model n i total h out src s v same state keys =
+      let a = h src s v same state keys in
+      elim out [
+        | inl end ↦
+            let size = ap length keys ∙ slice_size word_code project.tree-NodeId v in
+            (a.0, a.4 ∙ unroll src s v raw a.0 a.1 ∙
+              skipped index_code (count a.1) (count (Slice-len ⦃cα = word_code⦄ v))
+                  (read src s v raw a.0 a.1) (done a.0) (grind only (end.0, size, a.3)), end.1 ∙ a.2)
+        | inr stop ↦ (zero, a.4 ∙ lookup i None stop.0 src s v a.0 a.1 state keys a.3, stop.1)
+      ]

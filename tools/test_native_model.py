@@ -4063,6 +4063,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.after-if-start-end.branch", proof)
         self.assertIn("known.if-last-start.branch", proof)
 
+    def test_text_pieces_counts_constants_but_discards_the_total_on_other_shapes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.text_pieces(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("PiecesTrack now.args.source.now now.args.state.now now.args.nodes.now now.args.raw", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.shape_of.ensures.model"), 2)
+        self.assertEqual(proof.count("known.piece_count.ensures.model"), 1)
+        self.assertEqual(proof.count("known.pieces_added-total.ensures.model"), 1)
+        self.assertIn("known.in-Joined.is", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

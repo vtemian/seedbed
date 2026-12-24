@@ -5780,6 +5780,48 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def text_pieces(target):
+    module = "Rattle.seedbed_python.specs.TextPieces"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-text_pieces = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-string-text_pieces = record {
+  loop-index = λ now. PiecesTrack now.args.source.now now.args.state.now now.args.nodes.now now.args.raw
+      now.index now.total;"""
+    file.write_text(f"from {module} use Track as PiecesTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "state.now", "nodes.now", "raw")
+    track = ("loop-index.index", "loop-index.total", "loop-index.invariant")
+    read = """(grind default_tactic, known.element-nodes.value, known.element-nodes.is,
+        known.shape_of.result, known.shape_of.ensures.model, """
+    stop = read + """elim known.in-Joined.is [
+          | inl joined ↦ grind default_tactic
+          | inr other ↦ grind default_tactic
+        ])"""
+    header = "fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> usize"
+    paths(target, "parser/string", "text_pieces", header, "TextPieces", "Total", "text_pieces_model",
+          ("-in-Joined",), args, witnesses=track,
+          evidence={"-in-Joined": f"(inr ({stop}, refl))", "": "(inl (grind default_tactic, refl))"})
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_pieces, keep_pieces\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    current = " ".join(f"known.{arg}" for arg in track)
+    for ending, proof in (
+        ("init", f"begin_pieces {inputs}"),
+        ("preserved", f"""keep_pieces {inputs} {current}
+    known.index.result known.pieces_added-total.result known.in-Constant.field-0.range {read}grind default_tactic)
+    known.piece_count.result known.piece_count.ensures.model known.pieces_added-total.ensures.model
+    (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-text_pieces-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8281,7 +8323,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount",
+               "PieceCount", "TextPieces",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8487,6 +8529,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pair_step(target)
     string_trim(target)
     piece_count(target)
+    text_pieces(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

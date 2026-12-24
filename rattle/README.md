@@ -2984,6 +2984,10 @@ new boundary and then the remaining suffix in the same raw mode. `pieces_added`
 returns the smaller of two and the mathematical sum, including when adding the
 inputs directly would overflow.
 
+`linked/TextPieces.antt` follows the count across a slice of node IDs. For each constant
+it reads the literal range and adds the piece count with the same cap. A joined or
+other node returns zero immediately, including after a nonzero running total.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
