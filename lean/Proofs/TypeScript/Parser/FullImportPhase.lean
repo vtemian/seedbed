@@ -1,27 +1,27 @@
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.Parse
-import Spec.TypeScript.Full.ImportClauseRun
+import Spec.TypeScript.Full.ReadImportClauseRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-private theorem normal_scan (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    ∃ r, scanner.scan src pos .Normal mode = ok r ∧
-      specScan r = Initial.scan (specSource src) pos.val .normal (specMode mode) :=
-  file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+private theorem normal_scan (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+    ∃ r, reader.scan src pos .Normal mode = ok r ∧
+      specScan r = Initial.Doc.Reader.scan ⟨(specMode mode), src.spec.entry⟩ src.spec.bytes pos.val .normal :=
+  file.result_of_spec (reader.scan_spec src pos .Normal mode)
 
 private theorem kind_bool (a b : TokenKind) : decide (a = b) = (a == b) := by
   apply Bool.eq_iff_iff.mpr
   simp
 
-private theorem type_ahead_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
+private theorem type_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     type_ahead src pos mode (full.project ctx) =
-      ok (Full.typePhaseAhead (specSource src) ctx pos.val) := by
+      ok (Full.Read.typePhaseAhead src.spec ctx pos.val) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
-  rw [type_ahead, hi, Full.typePhaseAhead, hm, ← hs]
+  rw [type_ahead, hi, Full.Read.typePhaseAhead, hm, ← hs]
   cases item with
   | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
@@ -53,11 +53,11 @@ private theorem type_ahead_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
       cases ctx.permitsReference (specTokenKind x.kind) <;>
       cases (specTokenKind x.kind == .star) <;> rfl
 
-private theorem defer_ahead_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+private theorem defer_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
     defer_ahead src pos mode =
-      ok (Full.deferPhaseAhead (specSource src) (specMode mode) pos.val) := by
+      ok (Full.Read.deferPhaseAhead src.spec (specMode mode) pos.val) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
-  rw [defer_ahead, hi, Full.deferPhaseAhead, ← hs]
+  rw [defer_ahead, hi, Full.Read.deferPhaseAhead, ← hs]
   cases item with
   | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
@@ -84,21 +84,30 @@ private theorem defer_ahead_eq (src : Slice U8) (pos : Usize) (mode : token.Mode
     · simp [he]
     · simp [hc, he]
 
-theorem import_phase_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+theorem read_import_phase_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode) :
-    import_phase src mode (full.project ctx) first =
-      ok (full.projectPhase (Full.selectImportPhase (specSource src) ctx (specToken first))) := by
-  simp only [import_phase, Full.selectImportPhase, kind_eq, Std.bind_ok, decide_eq_true_eq,
+    read_import_phase src mode (full.project ctx) first =
+      ok (full.projectPhase (Full.Read.selectImportPhase src.spec ctx (specToken first))) := by
+  simp only [read_import_phase, Full.Read.selectImportPhase, kind_eq, Std.bind_ok, decide_eq_true_eq,
     type_ahead_eq src first.span.stop mode ctx hm, defer_ahead_eq, hm,
     show (specToken first).kind = specTokenKind first.kind by rfl,
     show (specToken first).span.stop = first.span.stop.val by rfl,
     show specTokenKind .KwType = .kwType by rfl, show specTokenKind .KwDefer = .kwDefer by rfl]
   by_cases ht : specTokenKind first.kind = .kwType
-  · cases Full.typePhaseAhead (specSource src) ctx first.span.stop.val <;> simp [ht, full.projectPhase]
+  · cases Full.Read.typePhaseAhead src.spec ctx first.span.stop.val <;> simp [ht, full.projectPhase]
   simp only [ite_eq_right ht]
   by_cases hd : specTokenKind first.kind = .kwDefer
-  · cases Full.deferPhaseAhead (specSource src) (specMode mode) first.span.stop.val <;>
+  · cases Full.Read.deferPhaseAhead src.spec (specMode mode) first.span.stop.val <;>
       simp [hd, full.projectPhase]
   · simp [hd, full.projectPhase]
+
+theorem import_phase_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+    (first : token.Token) (hm : ctx.mode = specMode mode) :
+    import_phase src mode (full.project ctx) first =
+      ok (full.projectPhase (Full.selectImportPhase (specSource src) ctx (specToken first))) := by
+  rw [import_phase, read_import_phase_eq ⟨src, none⟩ mode ctx first hm]
+  simp only [Full.Read.selectImportPhase, Full.Read.typePhaseAhead, Full.Read.deferPhaseAhead,
+    reader.Input.spec, Option.map_none, Initial.Doc.scan_plain, Full.selectImportPhase,
+    Full.typePhaseAhead, Full.deferPhaseAhead]
 
 end seedbed_typescript.parser.clause
