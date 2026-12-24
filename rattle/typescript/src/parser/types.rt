@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.AssertionResult as assertion_result };
 ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
@@ -129,6 +130,7 @@ fn parse_return_type(p: &mut Parser) -> Step
 fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 131 }
     ensures derivation { links.Assertion mark p.old p.new result }
+    ensures choice { assertion_result.Result 256 mark p.old p.new result }
     ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → type_fields.AssertionType 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 183 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

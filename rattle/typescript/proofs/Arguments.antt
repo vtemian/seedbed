@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
 use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
@@ -879,3 +880,21 @@ pub parser-types-parse_index_type-returns-clause-choice :
 parser-types-parse_index_type-returns-clause-choice known =
     let d = parser-types-parse_index_type-returns-clause-derivation known in
     index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_assertion-returns-then-not-matches-clause-choice :
+    needs.parser-types-parse_assertion-returns-then-not-matches-clause-choice-goal
+parser-types-parse_assertion-returns-then-not-matches-clause-choice known =
+    let d = parser-types-parse_assertion-returns-then-not-matches-clause-derivation known in
+    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+
+pub parser-types-parse_assertion-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_assertion-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known in
+    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
+
+pub parser-types-parse_assertion-returns-clause-choice :
+    needs.parser-types-parse_assertion-returns-clause-choice-goal
+parser-types-parse_assertion-returns-clause-choice known =
+    let d = parser-types-parse_assertion-returns-clause-derivation known in
+    assertion-result.result (grind) (d.0, links.supply (links.AssertionCalls d.0) d.1)
