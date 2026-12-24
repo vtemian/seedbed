@@ -55,31 +55,27 @@ def read_case(row):
     bound = {c.field.name for c in row.columns if c.field}
     head = row.pattern(bound)
     arms = "\n".join(f"            {i} => {cell(c)}," for i, c in enumerate(row.columns))
-    return f"""    if let {head} = &n.kind {{
-        return match slot {{
+    return f"""        {head} => match slot {{
 {arms}
             _ => None,
-        }};
-    }}"""
+        }},"""
 
 
 def header_case(row):
     used = {"0"} if row.dynamic else set(FLAGS.get(row.raw, {}))
     head = row.pattern(used)
     if row.dynamic:
-        return f"""    if let {head} = &n.kind {{
-        let Some(tag) = select_{snake(row.raw)}(*p0) else {{ return None }};
-        return Some(Header {{ tag, span: n.span, flags: context(n.context) }});
-    }}"""
+        return f"""        {head} => {{
+            let Some(tag) = select_{snake(row.raw)}(*p0) else {{ return None }};
+            Some(Header {{ tag, span: n.span, flags: context(n.context) }})
+        }},"""
     tag = f"Tag::{row.target}"
     flags = "context(n.context)"
     if row.raw == "VariableDeclarationList":
         flags = "Flags { declaration: Some(*p0), missing: *p2, ..context(n.context) }"
     elif row.raw == "ModuleDeclaration":
         flags = "Flags { namespace_keyword: *p2, nested: *p3, global: *p4, ..context(n.context) }"
-    return f"""    if let {head} = &n.kind {{
-        return Some(Header {{ tag: {tag}, span: n.span, flags: {flags} }});
-    }}"""
+    return f"        {head} => Some(Header {{ tag: {tag}, span: n.span, flags: {flags} }}),"
 
 
 def scalar_table(row):
@@ -131,9 +127,12 @@ def dispatch(rows, by_slot):
             question = ('#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]\n'
                         if not by_slot and any(row.dynamic for row in live) else '')
             funcs.append(f"""#[rustfmt::skip]
+#[expect(clippy::wildcard_enum_match_arm, reason = "The dispatcher selects this group of node layouts")]
 {question}fn {helper}({params}) -> {ty} {{
+    match &n.kind {{
 {cases}
-    None
+        _ => None,
+    }}
 }}""")
             arms.append(arm([r.rust_shape for r in live], f"{helper}({args})"))
     if absent:
