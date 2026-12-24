@@ -14,7 +14,7 @@ private theorem stalled_eq (k : token.TokenKind) :
     stalled k = ok (Full.probeParameterStalled (specTokenKind k)) := by
   cases k <;> rfl
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {first : Token}
 
 theorem recorded_recovery {log : trace.Trace} {x : token.Token} (ht : t.log.tokens = s.log.tokens)
@@ -24,12 +24,12 @@ theorem recorded_recovery {log : trace.Trace} {x : token.Token} (ht : t.log.toke
 
 private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
-    (scan : Initial.scan (specSource src) head.items.span.stop.val .normal ctx.mode = .ok first)
-    (eq : read src head ctx = Full.probeParameterAfterGroups (specSource src) (runAt src head)
+    (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
+    (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)
       ctx first (.fail .miss)) :
     after_groups src t head none ⦃ k u => Goal src head post k u ⦄ := by
   simp only [after_groups]
-  apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← l.mode ext, scan] at hs
   cases item with
@@ -65,8 +65,8 @@ abbrev groupRequest (head : Head) : full.Request :=
 
 theorem Loop.groups_spec (l : Loop src s head ctx items post) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens)
-    (scan : Initial.scan (specSource src) head.items.span.stop.val .normal ctx.mode = .ok first)
-    (eq : read src head ctx = Full.probeParameterAfterGroups (specSource src) (runAt src head)
+    (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
+    (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)
       ctx first (groups.read src (groupRequest head) (ctx.enter .parameterModifiers))) :
     (do let k ← groups.begin ⟨head.saved, groupRequest head, .Probe head⟩; ok (k, t))
       ⦃ k u => Goal src head post k u ⦄ := by

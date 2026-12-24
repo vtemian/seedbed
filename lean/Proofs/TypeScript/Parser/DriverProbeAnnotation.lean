@@ -7,13 +7,13 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {tr : Initial.Derivation}
 
 theorem Loop.initializer_spec (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
-      (Full.probeParameterAfterInit (specSource src) ctx pos.val
+      (Full.probeParameterAfterInit src.spec ctx pos.val
         (runAt src head .initializer ctx pos.val))) :
     (do let k ← initializer head pos; ok (k, t)) ⦃ k u => Goal src head post k u ⦄ := by
   simp only [initializer, child, Std.bind_ok, WP.spec_ok]
@@ -21,7 +21,7 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
     (l.children.cursorNode (q := ⟨pos, head.depth, head.context⟩) .Initializer rfl
       (l.mode ext) l.hc ext.2.1)
   intro r u result
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
     (runAt src head .initializer ctx pos.val) at result
   obtain ⟨more, reply⟩ := result
   have grow := ext.trans more
@@ -44,7 +44,7 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
       all_goals rw [eq, reply]; rfl
   | Ok value =>
     obtain ⟨v, _, last, hit, hv, tokens⟩ := reply
-    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Initial.run_hit_le hit)
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Full.Read.run_hit_le hit)
     rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq
@@ -54,14 +54,14 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
 theorem Loop.annotation_spec (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
-      (Full.probeParameterAnnotation (specSource src) (runAt src head) ctx pos.val)) :
+      (Full.probeParameterAnnotation src.spec (runAt src head) ctx pos.val)) :
     (do let k ← annotation head pos; ok (k, t)) ⦃ k u => Goal src head post k u ⦄ := by
   simp only [annotation, child, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (l.children.cursorNode (q := ⟨pos, head.depth, head.context⟩) .Annotation rfl
       (l.mode ext) l.hc ext.2.1)
   intro r u result
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
     (runAt src head .annotation ctx pos.val) at result
   obtain ⟨more, reply⟩ := result
   have grow := ext.trans more
@@ -84,7 +84,7 @@ theorem Loop.annotation_spec (l : Loop src s head ctx items post)
       all_goals rw [eq, reply]; rfl
   | Ok value =>
     obtain ⟨v, _, last, hit, hv, tokens⟩ := reply
-    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Initial.run_hit_le hit)
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec hv (Full.Read.run_hit_le hit)
     rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq

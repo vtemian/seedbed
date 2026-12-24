@@ -6,17 +6,17 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {tr : Initial.Derivation}
 
 theorem Loop.question_spec (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
-      (Full.probeParameterQuestion (specSource src) (runAt src head) ctx pos.val)) :
+      (Full.probeParameterQuestion src.spec (runAt src head) ctx pos.val)) :
     question src t head pos ⦃ k u => Goal src head post k u ⦄ := by
   unfold question
   unfold Full.probeParameterQuestion Full.probeOptionalToken at eq
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← l.mode ext] at hs
   rw [← hs] at eq

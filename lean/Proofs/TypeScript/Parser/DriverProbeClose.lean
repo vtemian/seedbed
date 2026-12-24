@@ -7,16 +7,16 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-theorem close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
-    (rel : full.ItemsRel (specSource src) t head.items v head.items.span.stop.val) :
+    (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :
     close src t head ⦃ next out => ∃ r, next = .Done r ∧
-      dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r out
-        (Full.probeParameterFinish (specSource src) ctx head.start.val v) ⦄ := by
+      dispatch.StagePost (dispatch.DelimitedValue src.spec) t r out
+        (Full.probeParameterFinish src.spec ctx head.start.val v) ⦄ := by
   have stop : v.span.stop = head.items.span.stop.val := congrArg Span.stop rel.span
   unfold close Full.probeParameterFinish
-  apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .TypeDelimiter t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop .TypeDelimiter t.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [stop, ← hi]

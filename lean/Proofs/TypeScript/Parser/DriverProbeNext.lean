@@ -8,18 +8,18 @@ open list (Head)
 
 variable {ctx : Initial.Context} {items : Initial.Items Full.Node} {v : Full.Node}
 
-private theorem comma_map {source : Source} {pos : Nat} :
+private theorem comma_map {source : Full.Read.Input} {pos : Nat} :
     Full.commaAfterReply source ctx items v pos =
       match Full.probeParameterComma source ctx (some v) pos with
       | .fail why => .fail why
       | .hit entry q tr => .hit (Full.pushProbeParameter items entry q) q tr := by
-  unfold Full.commaAfterReply Full.namedCommaReply Full.namedCommaToken
+  unfold Full.commaAfterReply Full.Read.namedCommaReply Full.Read.namedCommaToken
     Full.probeParameterComma Full.probeOptionalToken
-  cases Initial.scan source pos .normal ctx.mode with
+  cases Initial.Doc.Reader.scan ⟨ctx.mode, source.entry⟩ source.bytes pos .normal with
   | error => rfl
   | ok t => by_cases h : t.kind = .comma <;> simp only [h, ↓reduceIte] <;> rfl
 
-private theorem comma_hit {source : Source} {pos stop : Nat} {done : Initial.Items Full.Node}
+private theorem comma_hit {source : Full.Read.Input} {pos stop : Nat} {done : Initial.Items Full.Node}
     {tr : Initial.Derivation} (hit : Full.commaAfterReply source ctx items v pos = .hit done stop tr) :
     ∃ comma, Full.probeParameterComma source ctx (some v) pos =
       .hit (some v, comma) stop tr ∧ done = Full.pushProbeParameter items (some v, comma) stop := by
@@ -32,7 +32,7 @@ private theorem comma_hit {source : Source} {pos stop : Nat} {done : Initial.Ite
     cases hit
     exact ⟨comma, rfl, rfl⟩
 
-private theorem comma_fail {source : Source} {pos : Nat} {why : Initial.Failure}
+private theorem comma_fail {source : Full.Read.Input} {pos : Nat} {why : Initial.Failure}
     (failed : Full.commaAfterReply source ctx items v pos = .fail why) :
     Full.probeParameterComma source ctx (some v) pos = .fail why := by
   rw [comma_map] at failed
@@ -40,18 +40,18 @@ private theorem comma_fail {source : Source} {pos : Nat} {why : Initial.Failure}
   next _ h => cases failed; exact h
   · contradiction
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {post : Post}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {post : Post}
 
 private theorem Loop.afterParameter (l : Loop src s head ctx items post)
     {item : full.Parsed} {first : Initial.Derivation} (ext : full.Extends s t)
     (ht : groups.recorded s t first)
-    (rel : full.NodeRel (specSource src) t item v item.span.stop.val)
+    (rel : full.NodeRel src.spec t item v item.span.stop.val)
     (hit : runAt src head .parameter ctx head.items.span.stop.val = .hit v item.span.stop.val first) :
     parameter_probe.resume src t .Parameter head (.Ok (.Node item))
       ⦃ k u => Goal src head post k u ⦄ := by
-  have lt := (Full.incremental_progress (r := .parameter) rfl l.data.rel.bounds.2 hit).1
+  have lt := (Full.Read.incremental_progress (r := .parameter) rfl l.data.rel.bounds.2 hit).1
   have eq : read src head ctx = Initial.prependReply first
-      (Full.probeParameterComma (specSource src) ctx (some v) item.span.stop.val) := by
+      (Full.probeParameterComma src.spec ctx (some v) item.span.stop.val) := by
     unfold runAt at hit
     rw [read, Full.probeParameterRead, hit]
     rfl
@@ -83,7 +83,7 @@ theorem Loop.next_spec (l : Loop src s head ctx items post) :
     (l.children s ⟨head.items.span.stop, head.depth, head.context⟩
       (.Node .Parameter) ctx rfl l.hm l.hc l.valid)
   intro r t result
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
+  change dispatch.StagePost (NodeValue src.spec) s r t
     (runAt src head .parameter ctx head.items.span.stop.val) at result
   unfold runAt at result
   obtain ⟨ext, reply⟩ := result

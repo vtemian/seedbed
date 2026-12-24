@@ -10,23 +10,23 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-abbrev runAt (src : Slice U8) (head : Head) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.depth.val
+abbrev runAt (src : reader.Input) (head : Head) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.depth.val
 
-abbrev read (src : Slice U8) (head : Head) (ctx : Initial.Context) :=
-  Full.probeParameterRead (specSource src) head.depth.val Full.driverRules ctx head.items.span.stop.val
+abbrev read (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
+  Full.probeParameterRead src.spec head.depth.val Full.driverRules ctx head.items.span.stop.val
 
-abbrev Goal (src : Slice U8) (head : Head) (post : Post) :=
+abbrev Goal (src : reader.Input) (head : Head) (post : Post) :=
   Delivers src (head.depth.val + 1) post
 
-structure Loop (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Loop (src : reader.Input) (s : full.Parser) (head : Head) (ctx : Initial.Context)
     (items : Initial.Items Full.Node) (post : Post) : Prop where
   hm : ctx.mode = specMode s.mode
   hc : head.context = full.project ctx
   valid : s.log.Valid
   wide : U32.max < Usize.max
   children : Children src head.depth.val
-  data : head.Valid (specSource src) s items
+  data : head.Valid src.spec s items
   onMiss : ∀ {t : full.Parser}, full.Extends s t → t.log.tokens = s.log.tokens →
     read src head ctx = .fail .miss →
     close src t head ⦃ k u => Goal src head post k u ⦄
@@ -39,10 +39,10 @@ structure Loop (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial.C
   onHit : ∀ {t : full.Parser} {after : Head} {entry : Full.ProbeEntry} {stop : Nat}
       {tr : Initial.Derivation}, full.Extends s t → groups.recorded s t tr →
     read src head ctx = .hit entry stop tr →
-    list.CommaRel (specSource src) head t after (Full.pushProbeParameter items entry stop) stop →
+    list.CommaRel src.spec head t after (Full.pushProbeParameter items entry stop) stop →
     (do let k ← next after; ok (k, t)) ⦃ k u => Goal src head post k u ⦄
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {tr : Initial.Derivation}
 
 theorem Loop.mode (l : Loop src s head ctx items post) (ext : full.Extends s t) :
@@ -65,7 +65,7 @@ theorem Loop.skip (l : Loop src s head ctx items post) {comma : Option Token}
   have more := Full.probeParameterRead_progress valid.rel.bounds.2 hit
   have lo : head.items.span.start.val ≤ pos.val := valid.rel.bounds.1.trans more.1.le
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-  have ids : full.Resolved (specSource src) t after.items.values.val items.values := valid.ids
+  have ids : full.Resolved src.spec t after.items.values.val items.values := valid.ids
   refine ⟨?_, ?_, valid.size.trans more.1.le, valid.lo⟩
   · simp only [Full.pushProbeParameter, Option.toList, List.append_nil, valid.rel.span]
     exact ids.toItems (items := after.items) lo more.2
