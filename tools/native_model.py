@@ -1743,9 +1743,9 @@ def left_lookup(target, module, label, proof):
     ])""")
 
 
-def whole_call(target, module, name, model, label):
+def whole_call(target, module, name, model, label, spec="WholeCalls"):
     clause = f"parser-{module}-{name}-returns"
-    paths(target, f"parser/{module}", name, pattern_signature(name), "WholeCalls", model, f"{model.lower()}_whole",
+    paths(target, f"parser/{module}", name, pattern_signature(name), spec, model, f"{model.lower()}_whole",
           ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="whole",
           evidence={branch: f"({clause}{branch}-clause-{label} known)" for branch in ("-in_err-budget", "")})
 
@@ -1756,6 +1756,21 @@ def whole_calls(target):
                  ("expression", "parse_bitwise_or", "Bitwise", "operand"),
                  ("expression", "parse_expression", "Expression", "expr")):
         whole_call(target, *call)
+
+
+def whole_files(target):
+    for module, name, model, branches in (
+        ("parser", "parse", "Parse", ("-in_err-state", "-in_err-found", "-in_err-refusal")),
+        ("check", "parse_checked", "Checked", ("-in_err-arena", "-in_err-check")),
+    ):
+        signature = f"pub fn {name}(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
+        paths(target, module, name, signature, "WholeFile", model, f"{model.lower()}_whole", branches,
+              ("source.now", "tokens.now"), label="whole",
+              evidence={branch: f"({module}-{name}-returns{branch}-clause-action known)" for branch in (*branches, "")})
+
+
+def whole_statements(target):
+    whole_call(target, "statement", "parse_simple_stmt", "Simple", "action", "WholeStatements")
 
 
 def target_entry(target):
@@ -8867,7 +8882,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
@@ -8980,6 +8995,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     simple_stmt(target)
     simple_single(target)
     statement_entry(target)
+    whole_statements(target)
     simple_gathered(target)
     simple_batch(target)
     statement_batch(target)
@@ -9222,6 +9238,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_file.batch_parse(target, paths)
     native_check.checked_pass(target, paths)
     native_check.checked_batches(target, paths)
+    whole_files(target)
     byte_tests(target)
     number_groups(target)
     number_words(target)

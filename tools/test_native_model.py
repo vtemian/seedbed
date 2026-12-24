@@ -594,6 +594,23 @@ class ImplementationLinks(unittest.TestCase):
                 body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"({head}-{label} known)", body)
 
+    def test_public_whole_contracts_reuse_the_stream_clause_of_the_same_return(self):
+        for path in ("src/parser.rt", "src/check.rt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.whole_files(self.root)
+        proof = self.lib.read_text()
+        cases = {
+            "parser-parse": ("-in_err-state", "-in_err-found", "-in_err-refusal", ""),
+            "check-parse_checked": ("-in_err-arena", "-in_err-check", ""),
+        }
+        for name, branches in cases.items():
+            for branch in branches:
+                head = f"{name}-returns{branch}-clause"
+                body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"({head}-action known)", body)
+        for path in ("src/parser.rt", "src/check.rt"):
+            self.assertIn("ensures whole { wholefile.", (self.root / path).read_text())
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

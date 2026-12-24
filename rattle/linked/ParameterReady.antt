@@ -1,0 +1,99 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
+use Rattle.seedbed_python.specs.DefaultRun as runs
+use Rattle.seedbed_python.specs.EdgeRules as edge
+use Rattle.seedbed_python.specs.ParameterDefault as default
+use Rattle.seedbed_python.specs.ParameterEntry as entry
+use Rattle.seedbed_python.specs.ParameterFollow as follow
+use Rattle.seedbed_python.specs.ParameterName as name
+use Rattle.seedbed_python.specs.ParameterParts as parts
+use Rattle.seedbed_python.specs.ParameterRun as plain
+use Rattle.seedbed_python.specs.ParameterSlash as slash
+use Rattle.seedbed_python.specs.ParameterTail as tail
+from Rattle.seedbed_python.specs.SimpleReady use Always, expr_ready, item_ready
+from RattleGenerated.Prelude use List
+
+mod _ (xs : List ℕ) where
+  annotation : Always edge.parse_annotation-plan.1 xs
+  annotation s i d m eq _ = expr_ready xs s (i + 1) m
+
+  starred : Always edge.parse_star_annotation-plan.1 xs
+  starred s i d m eq _ = (suc m, item_ready xs (suc m) s (i + 1) m (grind only))
+
+  value : Always edge.parse_default-plan.1 xs
+  value s i d m eq _ = expr_ready xs s (i + 1) m
+
+  named : Always name.Input xs
+  named s i d m eq p _ _ = (annotation s (i + 1) m, λ _ _ _ _ _. tt)
+
+  unpacked : Always name.StarInput xs
+  unpacked s i d m eq p _ _ = (starred s (i + 1) m, λ _ _ _ _ _. tt)
+
+  ordinary : Always follow.PlainInput xs
+  ordinary s i d m eq =
+      ((named s i m, λ _ _ _ _ _. tt), λ mid _. (named mid i m, λ _ _ _ _ _. tt))
+
+  variadic : Always follow.StarInput xs
+  variadic s i d m eq =
+      ((unpacked s i m, λ _ _ _ _ _. tt), λ mid _. (unpacked mid i m, λ _ _ _ _ _. tt))
+
+  keywords : Always follow.KwInput xs
+  keywords s i d m eq _ = ordinary s (i + 1) m
+
+  required : Always default.Input xs
+  required s i d m eq =
+      ((named s i m, λ mid h _ _ _. (value mid h.end m, λ _ _ _ _ _. tt)),
+       λ last _. (named last i m, λ mid h _ _ _. (value mid h.end m, λ _ _ _ _ _. tt)))
+
+  possible : Always default.MaybeInput xs
+  possible s i d m eq =
+      ((named s i m, λ mid h _ _ _. (value mid h.end m, λ _ _ _ _ _. tt)),
+       λ last _. (named last i m, λ mid h _ _ _. (value mid h.end m, λ _ _ _ _ _. tt)))
+
+  plain_run : Always plain.Input xs
+  plain_run s i d zero = tt
+  plain_run s i d (suc n) = (ordinary s i d, λ mid h _ _. plain_run mid h.end d n)
+
+  required_run : Always runs.RequiredInput xs
+  required_run s i d zero = tt
+  required_run s i d (suc n) = (required s i d, λ mid h _ _. required_run mid h.end d n)
+
+  possible_run : Always runs.OptionalInput xs
+  possible_run s i d zero = tt
+  possible_run s i d (suc n) = (possible s i d, λ mid h _ _. possible_run mid h.end d n)
+
+  plain_slash : Always slash.Input xs
+  plain_slash s i d m eq =
+      ((plain_run s i m, λ _ _ _ _ _ _ _ _. tt), λ mid _. (plain_run mid i m, λ _ _ _ _ _ _ _ _. tt))
+
+  default_slash : Always slash.DefaultInput xs
+  default_slash s i d m eq =
+      ((plain_run s i m, λ mid _ _ _ _ _ _. (required_run mid _ m, λ _ _ _ _ _ _ _ _. tt)),
+       λ last _. (plain_run last i m, λ mid _ _ _ _ _ _. (required_run mid _ m, λ _ _ _ _ _ _ _ _. tt)))
+
+  star : Always tail.StarInput xs
+  star s i d m eq =
+      ((λ _. (ordinary s (i + 1) m, λ mid h _ _ _. (possible_run mid h.end m, λ last _ _ _ _ _ _. keywords last _ m))),
+       λ s1 _. ((λ _. (variadic s1 (i + 1) m, λ mid h _ _ _. (possible_run mid h.end m, λ last _ _ _ _ _ _. keywords last _ m))),
+       λ s2 _. ((λ _. (possible_run s2 (i + 2) m, λ last _ _ _ _ _ _. keywords last _ m)),
+       λ s3 _. (keywords s3 i m, λ _ _ _ _ _. tt))))
+
+  ending : Always tail.Input xs
+  ending s i d = (required_run s i d, λ mid q _. star mid q.end d)
+
+  full : Always parts.Input xs
+  full s i d =
+      ((λ _ _. (plain_slash s i d, λ mid h _ _ _. (plain_run mid h.end d, λ last _ _ _ _ _ _. ending last _ d))),
+       λ s1 _. ((λ _ _. (default_slash s1 i d, λ mid h _ _ _. ending mid h.end d)),
+       λ s2 _. ((plain_run s2 i d, λ mid _ _ _ _ _ _. ending mid _ d),
+       λ s3 _. ((required_run s3 i d, λ mid _ _ _ _ _ _. star mid _ d),
+       λ s4 _ _ _. (star s4 i d, λ _ _ _ _ _. tt)))))
+
+  body : Always entry.Input xs
+  body s i d =
+      ((λ _. full s i d), λ _ p b _ _.
+        (plain_run s i _, λ mid _ _ _ _ _ _. ((λ _. full mid _ _), λ _.
+          (required_run mid _ _, λ last _ _ _ _ _ _.
+            ((λ _. full last _ _), λ _. ((λ _. full last _ _), λ _. star last _ _))))))
+
+  pub parameters_ready : Always entry.Enabled xs
+  parameters_ready s i d m eq c down = body s i c

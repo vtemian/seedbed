@@ -16,6 +16,7 @@ use Rattle.seedbed_python.specs.Early as parser
 from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, file, Syntax, syntax,
     Parsed as ParseResult, Checked as CheckedResult, parse_result, checked_result
 from Rattle.seedbed_python.specs.BatchLoop use Lines, Start
+from Rattle.seedbed_python.specs.CompoundReady use total_input
 from Rattle.seedbed_python.specs.BatchParse use Parse
 use Rattle.seedbed_python.specs.BatchChecked as batch
 use Rattle.seedbed_python.specs.StreamFile as stream
@@ -437,6 +438,10 @@ stream_file xs r h ts room spec covered =
             let b = a.6 covered out checked allowed in
             (b.0 ∙ ap observe_tree b.1, q.1 ∙ ap (returned ⦃cα = parser.code parser.tree⦄) b.1,
              subst (Agrees h.1 a.0) b.1 q.2)))
+
+pub whole_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → StreamFile xs r h.1 ts
+whole_file xs r h ts room spec = stream_file xs r h ts room spec (total_input xs ts)
 
 pub empty_stream : (r : Native) (h : Public [] r) → StreamFile [] r h.1 (eof 0 ∷ [])
 unfolding filter_map

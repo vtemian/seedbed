@@ -87,7 +87,7 @@ boundary new r mid s z same a =
 abbrev filtered : Rule
 filtered src s p d = attempt match_code match_code retained (parse-star-target src s p d)
 
-abbrev Targets : Domain
+abbrev pub Targets : Domain
 Targets xs old i d = (n : ℕ) × roll n xs old i d
 
 abbrev Suffix : Evidence

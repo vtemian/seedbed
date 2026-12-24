@@ -933,6 +933,15 @@ call spends budget, so the successor of the budget is always enough.
 `parse_t_primary`, `parse_bitwise_or` and `parse_expression`. Their
 `whole` contracts have no condition on the memo table or the tokens.
 
+`linked/SimpleReady.antt`, `linked/ParameterReady.antt` and
+`linked/PatternReady.antt` do the same for simple statements,
+parameter lists and match patterns. The pattern levels follow the
+same induction on the budget. `linked/CompoundReady.antt` proves the
+conditions of each compound statement from those of the statements in
+its body, then of a whole file for any source and any token stream.
+`linked/WholeFile.antt` uses it to state `parse` and `parse_checked`
+without grammar conditions.
+
 `linked/Edges.antt` and the generated `EdgeRules` check ten rules
 that consume one token before trying their child. These include
 annotations, defaults, function returns, raise causes and assert
@@ -3587,6 +3596,8 @@ Each sibling gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
 different indices. Each still needs the header and simple statement
 conditions on the paths that call those parsers.
+`CompoundReady.lines_ready` proves them all with one more than the
+budget as the index.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition
@@ -3594,7 +3605,8 @@ at depth 798 for each initial parser built from the tokens. Only a
 file miss requires a second loop at depth 799, from token zero in the
 parser left by the file attempt. This retry determines the diagnostic
 offset or propagates a parser error. The comparison covers the entire
-returned tree or error. The statement conditions remain premises.
+returned tree or error. `CompoundReady.total_input` proves both loop
+conditions for every source and token stream.
 
 `linked/BatchParse.antt` lifts the keyword result to public `parse` with
 the conditions applied to the filtered token stream at position
@@ -3622,6 +3634,8 @@ parser on the same bytes and token vector. It needs the source length
 bound, a successful specified tokenization and `StreamFile.Input`.
 The parser's frame proof preserves the token stream across any retry.
 `Whole.empty_stream` discharges both loop conditions at EOF.
+`Whole.whole_file` needs only the source length bound and a successful
+specified tokenization.
 The raw result satisfies `FileAgrees`. A parser error transfers
 directly to `CheckedAgrees`. A successful parse still requires
 `Quiet` tokens and a `Flat` tree for this checker proof.
@@ -3834,9 +3848,10 @@ tokens with the extraction inputs and checks that all quoted MIR modules
 and the optimized benchmark are byte-identical between the linked and
 ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
 `Whole.tokenize_correct` covers the tokenizer for general input. The
-whole-file parser result still assumes the conditions of the statement
-rules in `StreamFile.Input`. They need the same induction as the
-expression rules. The checks on nonempty trees also remain open.
+`whole` contract of `parse` covers every source and token stream.
+`parse_checked` returns the parser's error on every refused file. On
+success its contract still assumes that the tokens are `Quiet` and the
+tree is `Flat`. The six checks on other tokens and trees remain open.
 
 ## Comparing the two Rattle builds
 

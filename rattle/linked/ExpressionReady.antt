@@ -60,14 +60,14 @@ mod _ (xs : List ℕ) (n : ℕ) where
   abbrev Good : Domain → Type 0
   Good P = Everywhere P xs n
 
-  low : (P : Domain) → Good P → Good (nested.descend P)
+  pub low : (P : Domain) → Good P → Good (nested.descend P)
   low P h s i b less m eq = h s i m (grind only (eq, less))
 
-  rest : (k : Separated) (P : Domain) → Good P → Good (cursor.Rest k P)
+  pub rest : (k : Separated) (P : Domain) → Good P → Good (cursor.Rest k P)
   rest k P h s i b less zero = tt
   rest k P h s i b less (suc e) = ((λ t _ _. h s (i + 1) b less), λ mid z _ _. rest k P h mid z.end b less e)
 
-  repeated : {A X : Type 0} (a : Coded A) (f : A → X) (rule : PairFnT A ⦃cT = a⦄) (P : Domain) → Good P →
+  pub repeated : {A X : Type 0} (a : Coded A) (f : A → X) (rule : PairFnT A ⦃cT = a⦄) (P : Domain) → Good P →
       Good (Remaining a f rule P)
   repeated a f rule P h s i b less zero = tt
   repeated a f rule P h s i b less (suc e) = (h s i b less, λ mid z _ _. repeated a f rule P h mid z.end b less e)
@@ -153,7 +153,7 @@ mod _ (xs : List ℕ) (n : ℕ) where
   test : Good logic.Enabled
   test s i b less m eq _ = disjunct s i m (grind only (eq, less))
 
-  comma_rest : (g : commas.Spec) → Good g.1 → Good (commas.Rest g)
+  pub comma_rest : (g : commas.Spec) → Good g.1 → Good (commas.Rest g)
   comma_rest g h s i b less zero = tt
   comma_rest g h s i b less (suc e) = ((λ _. h s (i + 1) b less), λ mid z _ _. comma_rest g h mid z.end b less e)
 
@@ -225,7 +225,7 @@ mod _ (xs : List ℕ) (n : ℕ) where
             (rest argument_item (arg.Arg F) argument mid h.end m small, λ q last z _ _ _. keywords last (z.end + 1) m small)),
          λ mid _. keywords mid i m small)
 
-    call_ready : Good (call.Input F)
+    pub call_ready : Good (call.Input F)
     call_ready s i b less _ m eq = (arguments s i m (grind only (eq, less)), λ _ _ _ _ _. tt)
 
     star : Good (nested.Star F)
@@ -368,7 +368,7 @@ mod _ (xs : List ℕ) (n : ℕ) where
            λ s3 _. ((tt, λ mid h _ _. slices mid (h.end + 1) b less),
            λ s4 _. allowed s4 i b less))))
 
-      index : Good (target.index F)
+      pub index : Good (target.index F)
       index s i b less _ = slices s (i + 1) b less
 
       target_later : Good (target.Later P n)
@@ -470,3 +470,9 @@ mod _ (xs : List ℕ) where
 
   pub target_ready : (n : ℕ) → Everywhere (target.Input (expr.inputs n) n) xs n
   target_ready n = start_target xs n (expr.roll n) (expression_ready n) (expr.inputs n).1 (targets_ready n)
+
+  pub removed_ready : (n : ℕ) → Everywhere (expr.layers n).1.1 xs n
+  removed_ready n = (layers xs n).2
+
+  pub starred_ready : (n : ℕ) → Everywhere (expr.layers n).1.2 xs n
+  starred_ready n = (layers xs n).3
