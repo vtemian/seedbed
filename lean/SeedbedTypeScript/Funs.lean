@@ -69018,7 +69018,7 @@ def parser.full.file_hints.hints
        ok (core.result.Result.Ok h)
 
 /-- [seedbed_typescript::parser::full::file_hints::fold]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 208:4-217:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 208:4-214:1 -/
 @[rust_loop]
 def parser.full.file_hints.fold_loop
   (src : Slice Std.U8) (fk : parser.full.file.FileKind) (t : trace.Trace)
@@ -69035,17 +69035,21 @@ def parser.full.file_hints.fold_loop
     let r ←
       parser.full.file_hints.hints src { kind := fk, log := t, entries := s }
         fe table depth
-    match r with
-    | core.result.Result.Ok value =>
-      let acc1 ← parser.full.file_hints.merge acc value
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let acc1 ← parser.full.file_hints.merge acc val
       let i2 ← i + 1#usize
       parser.full.file_hints.fold_loop src fk t s table depth acc1 i2
-    | core.result.Result.Err _ => ok r
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.full.file_hints.Hints (core.convert.FromSame
+        parser.dispatch.StageError) residual
   else ok (core.result.Result.Ok acc)
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_hints::fold]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 200:0-217:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 200:0-214:1 -/
 def parser.full.file_hints.fold
   (src : Slice Std.U8) (pass : parser.full.file_hints.Batch)
   (table : parser.full.file_module.Table) (depth : Std.Usize) :
@@ -74058,7 +74062,7 @@ def parser.full.file_module.scan
   ok { entries := v }
 
 /-- [seedbed_typescript::parser::full::file_hints::source_hints]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 219:0-227:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 216:0-224:1
     Visibility: public -/
 def parser.full.file_hints.source_hints
   (src : Slice Std.U8) (pass : parser.full.file.FirstPass) (depth : Std.Usize)
