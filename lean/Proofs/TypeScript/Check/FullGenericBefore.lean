@@ -120,7 +120,7 @@ theorem finish_spec {span nameSpan : text.Span} {v : Full.Node}
   rw [Full.Generics.finish]
   cases n.hasRole "default" <;> cases defaulted <;> cases duplicate <;>
     first | exact (WP.spec_ok _).mpr .none
-          | exact (WP.spec_ok _).mpr (.hit (by decide) hp)
-          | exact (WP.spec_ok _).mpr (.hit (by decide) hk)
+          | exact method_check.report_spec (marks.emit_required_spec span _ hp)
+          | exact method_check.report_spec (marks.emit_duplicate_spec nameSpan _ hk)
 
 end seedbed_typescript.check.generic_parameter

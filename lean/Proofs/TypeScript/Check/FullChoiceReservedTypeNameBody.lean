@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Check.FullSignatureReads
+import Proofs.TypeScript.Check.FullMethodObject
 import Proofs.TypeScript.Check.FullChoiceReservedTypeNameMarks
 import Proofs.TypeScript.Parser.FullKeyEqual
 import Spec.TypeScript.Full.CheckGenericSteps
@@ -76,7 +76,7 @@ theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
   cases opt with
   | none => exact (WP.spec_ok _).mpr .none
   | some owner =>
-    simp only [Option.bind_some, result, bytes]
+    simp only [Option.bind_eq_bind, Option.bind_some, result, bytes]
     apply WP.spec_bind (roles.read_spec (key := 4#usize) (role := "name") all incoming rfl)
     intro got found
     generalize n.atRole "name" = key at found ⊢
@@ -85,10 +85,15 @@ theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
     | @some info v hdr =>
       apply WP.spec_bind (decoded_spec hdr src)
       intro value valid
-      simp only [reserved_eq valid, Option.bind_some, Full.Generics.reserved_eq, Std.bind_ok]
+      simp only [reserved_eq valid, Option.bind_eq_bind, Option.bind_some, Full.Generics.reserved_eq, Std.bind_ok]
       cases (v.decodedName (specSource src)).any Full.Generics.reserved with
       | false => exact (WP.spec_ok _).mpr .none
-      | true => cases owner <;> exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+      | true =>
+        cases owner with
+        | Class => exact method_check.report_spec (marks.emit_class_spec info.span _ hdr.span)
+        | Enum => exact method_check.report_spec (marks.emit_enum_spec info.span _ hdr.span)
+        | Interface => exact method_check.report_spec (marks.emit_interface_spec info.span _ hdr.span)
+        | Alias => exact method_check.report_spec (marks.emit_alias_spec info.span _ hdr.span)
 
 theorem check_reserved_type_name_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)

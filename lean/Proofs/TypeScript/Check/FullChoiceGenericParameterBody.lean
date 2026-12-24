@@ -47,7 +47,7 @@ private theorem parameter_name_spec {span : text.Span} {frame : Frame} {a : Full
     simp only [reserved_type_name.reserved_eq valid, Std.bind_ok, Option.bind_some,
       Full.Generics.tail, Full.Generics.reserved_eq, bytes]
     cases (v.decodedName (specSource src)).any Full.Generics.reserved with
-    | true => exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+    | true => exact method_check.report_spec (marks.emit_reserved_spec info.span _ hdr.span)
     | false =>
       apply WP.spec_bind (roles.read_spec (key := 10#usize) (role := "expression")
         all incoming rfl)
@@ -57,10 +57,11 @@ private theorem parameter_name_spec {span : text.Span} {frame : Frame} {a : Full
       | @some e t he =>
         apply WP.spec_bind (operand.token_at_spec src x e.span.start env bytes kind)
         intro mark ok
-        rw [← he.span, ← ok]
+        have start : e.span.start.val = t.span.start := congrArg Span.start he.span
+        rw [← start, ← ok]
         cases mark with
         | none => exact (WP.spec_ok _).mpr .none
-        | some => exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+        | some span => exact method_check.report_spec (marks.emit_constraint_spec span _ rfl)
       | none =>
         by_cases on : frame.role = 19#usize
         · have roleName := (role_eq hr).mp on
@@ -105,7 +106,7 @@ theorem check_generic_parameter_ready (all : Complete (specSource src) x)
       apply WP.spec_bind (modifiers_spec all incoming on owner.tag)
       intro hit hhit
       rw [ownerHdr.tag] at hhit
-      simp only [Option.bind_some, Full.Generics.inspect]
+      simp only [Option.bind_eq_bind, Option.bind_some, Full.Generics.inspect]
       generalize Full.genericModifiers parent.kind [] (n.childrenAt "modifiers") = verdict at hhit ⊢
       cases hhit with
       | none => exact parameter_name_spec all incoming hdr.span atParent hr env bytes kind

@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Check.FullAngleAccess
+import Proofs.TypeScript.Check.FullMethodObject
 import Proofs.TypeScript.Check.FullChoiceAngleListMarks
 import Proofs.TypeScript.Lexical.Scan
 open Aeneas Aeneas.Std Result
@@ -87,7 +88,10 @@ private theorem diagnose_spec (bytes : env.src = specSource src)
     rw [← eq]
     cases answer with
     | none => exact (WP.spec_ok _).mpr .none
-    | some => cases params <;> exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+    | some span =>
+      cases params
+      · exact method_check.report_spec (marks.emit_empty_arguments_spec span _ rfl)
+      · exact method_check.report_spec (marks.emit_empty_parameters_spec span _ rfl)
   cases params with
   | true => exact next
   | false =>
@@ -96,10 +100,10 @@ private theorem diagnose_spec (bytes : env.src = specSource src)
     | true =>
       apply WP.spec_bind (previous_spec m.span.stop)
       intro start eq
-      apply (WP.spec_ok _).mpr
-      refine .hit (by decide) ?_
-      rw [← shape, specSpan]
-      exact congrArg (fun p => Span.mk p m.span.stop.val) eq
+      have stop : m.span.stop.val = xs.span.stop := congrArg Span.stop shape
+      have span : specSpan ⟨start, m.span.stop⟩ = ⟨xs.span.stop - 1, xs.span.stop⟩ := by
+        simp only [specSpan, eq, stop]
+      exact method_check.report_spec (marks.emit_trailing_arguments_spec _ _ span)
 
 private theorem report_list {key : Usize} {role : String} (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)

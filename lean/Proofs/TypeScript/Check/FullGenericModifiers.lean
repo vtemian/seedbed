@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Check.FullChoiceAccessorCheckBody
+import Proofs.TypeScript.Check.FullMethodObject
 import Proofs.TypeScript.Check.FullChoiceGenericParameterMarks
 import Spec.TypeScript.Full.CheckGenericSteps
 open Aeneas Aeneas.Std Result
@@ -46,19 +46,25 @@ private theorem modifier_spec {info : Header} {m : Full.Node}
   by_cases hc : m.kind = .constKeyword
   · rw [hc]
     cases owner.view.signature <;> cases owner.view.classLike <;>
-      first | exact (WP.spec_ok _).mpr .none | exact (WP.spec_ok _).mpr (.hit (by decide) header.span)
+      first | exact (WP.spec_ok _).mpr .none
+            | exact method_check.report_spec (marks.emit_constant_spec info.span _ header.span)
   simp only [beq_eq_false_iff_ne.mpr hc, Bool.false_eq_true, ↓reduceIte]
   by_cases hi : m.kind = .inKeyword
   · rw [hi]
     cases Full.Generics.variance owner.view <;> cases prior.contains .inKeyword <;>
       cases prior.contains .outKeyword <;>
-      first | exact (WP.spec_ok _).mpr .none | exact (WP.spec_ok _).mpr (.hit (by decide) header.span)
+      first | exact (WP.spec_ok _).mpr .none
+            | exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
+            | exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
+            | exact method_check.report_spec (marks.emit_order_spec info.span _ header.span)
   by_cases ho : m.kind = .outKeyword
   · rw [ho]
     cases Full.Generics.variance owner.view <;> cases prior.contains .outKeyword <;>
-      first | exact (WP.spec_ok _).mpr .none | exact (WP.spec_ok _).mpr (.hit (by decide) header.span)
+      first | exact (WP.spec_ok _).mpr .none
+            | exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
+            | exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
   simp only [beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr ho, Std.bind_ok]
-  exact (WP.spec_ok _).mpr (.hit (by decide) header.span)
+  exact method_check.report_spec (marks.emit_modifier_spec info.span _ header.span)
 
 private def walk (x : SourceFile) (h : Handle) (owner : Tag) :
     ListLoop Seen (Option Issue) where
