@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.arrow_probe
 
 open Spec.TypeScript
 
-theorem generic_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem generic_at_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     generic_at src mode (full.project ctx) pos ⦃ r =>
-      readDecision r = Full.genericArrowAt (specSource src) ctx pos.val ⦄ := by
+      readDecision r = Full.genericArrowAt src.spec ctx pos.val ⦄ := by
   unfold generic_at Full.genericArrowAt
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -43,7 +43,7 @@ theorem generic_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
           rfl
         · exact tsx_after_spec src .Tsx first.span.stop ctx hm
       simp only [ite_eq_left constant]
-      apply WP.spec_bind (scanner.scan_correct src first.span.stop .Normal .Tsx)
+      apply WP.spec_bind (reader.scan_doc_spec src first.span.stop .Normal .Tsx)
       intro word hw
       simp only [specGoal, ← hm] at hw
       rw [← hw]

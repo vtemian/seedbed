@@ -15,12 +15,12 @@ def readDecision : core.result.Result Decision error.LexError → Except Diagnos
   | .Err e => .error (specLexError e)
   | .Ok d => .ok d.decode
 
-theorem following_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem following_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (marker : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     following src mode pos marker ⦃ r => readFollowing r =
-      Full.arrowFollowingTokens (specSource src) ctx pos.val (specTokenKind marker) ⦄ := by
+      Full.arrowFollowingTokens src.spec ctx pos.val (specTokenKind marker) ⦄ := by
   unfold following Full.arrowFollowingTokens
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -38,7 +38,7 @@ theorem following_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       rw [ite_eq_right same, ite_eq_right same, WP.spec_ok]
       rfl
     simp only [ite_eq_left same]
-    apply WP.spec_bind (scanner.scan_correct src next.span.stop .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src next.span.stop .Normal mode)
     intro after ha
     simp only [specGoal, ← hm] at ha
     rw [← ha]
@@ -50,9 +50,9 @@ theorem following_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       simp only [Std.bind_ok, WP.spec_ok]
       rfl
 
-theorem tsx_after_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem tsx_after_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
-    tsx_after src mode pos ⦃ r => readDecision r = Full.tsxArrowAfter (specSource src) ctx pos.val ⦄ := by
+    tsx_after src mode pos ⦃ r => readDecision r = Full.tsxArrowAfter src.spec ctx pos.val ⦄ := by
   unfold tsx_after Full.tsxArrowAfter
   apply WP.spec_bind (following_spec src mode pos .KwExtends ctx hm)
   intro pair h
@@ -69,12 +69,12 @@ theorem tsx_after_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
     apply (WP.spec_ok _).mpr
     simp only [readDecision, decode_encode]
 
-theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem paren_at_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     paren_at src mode (full.project ctx) pos ⦃ r =>
-      readDecision r = Full.parenArrowAt (specSource src) ctx pos.val ⦄ := by
+      readDecision r = Full.parenArrowAt src.spec ctx pos.val ⦄ := by
   unfold paren_at Full.parenArrowAt
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -90,7 +90,7 @@ theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       show specTokenKind .RightParen = .rightParen by rfl]
     by_cases close : specTokenKind first.kind = .rightParen
     · simp only [ite_eq_left close]
-      apply WP.spec_bind (scanner.scan_correct src first.span.stop .Normal mode)
+      apply WP.spec_bind (reader.scan_doc_spec src first.span.stop .Normal mode)
       intro next result
       simp only [specGoal, ← hm] at result
       rw [← result]

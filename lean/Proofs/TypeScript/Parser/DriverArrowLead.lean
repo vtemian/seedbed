@@ -35,12 +35,12 @@ def Lead.head (l : Lead) (ctx : Initial.Context) (pos : Usize) : Full.ArrowHead 
 def Lead.tokens (l : Lead) : List Token :=
   l.modifier.toList.map specToken ++ [specToken l.parameter, specToken l.marker]
 
-def Lead.Scanned (l : Lead) (src : Source) (ctx : Initial.Context) (pos : Usize) : Prop :=
-  (∀ kw, l.modifier = some kw → Initial.scan src pos.val .normal ctx.mode = .ok (specToken kw)) ∧
-  Initial.scan src (l.parameterStart pos).val .normal ctx.mode = .ok (specToken l.parameter) ∧
-  Initial.scan src l.parameter.span.stop.val .normal ctx.mode = .ok (specToken l.marker)
+def Lead.Scanned (l : Lead) (src : Full.Read.Input) (ctx : Initial.Context) (pos : Usize) : Prop :=
+  (∀ kw, l.modifier = some kw → Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos.val .normal = .ok (specToken kw)) ∧
+  Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes (l.parameterStart pos).val .normal = .ok (specToken l.parameter) ∧
+  Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes l.parameter.span.stop.val .normal = .ok (specToken l.marker)
 
-def ReadPost (src : Source) (ctx : Initial.Context) (pos : Usize)
+def ReadPost (src : Full.Read.Input) (ctx : Initial.Context) (pos : Usize)
     (r : core.result.Result Lead error.ParseError) (answer : Initial.Reply Full.ArrowHead) : Prop :=
   match r with
   | .Ok lead =>

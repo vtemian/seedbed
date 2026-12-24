@@ -13,10 +13,10 @@ def DecisionPost (pos : Nat) (r : core.result.Result Decision error.ParseError)
   | .Err (.Lexical e) => answer = .fail (.lexical (specLexError e))
   | .Err _ => False
 
-private theorem probe_spec (src : Slice U8) (mode : token.Mode) (pos : Nat)
+private theorem probe_spec (src : reader.Input) (mode : token.Mode) (pos : Nat)
     (ctx : Initial.Context) (left : token.Token) (generic : Bool) (hm : ctx.mode = specMode mode) :
     probe src mode (full.project ctx) left generic ⦃ r => DecisionPost pos r
-      (Full.arrowProbeReply (specSource src) ctx pos generic (.ok (specToken left))) ⦄ := by
+      (Full.arrowProbeReply src.spec ctx pos generic (.ok (specToken left))) ⦄ := by
   cases generic with
   | false =>
     simp only [probe, kind_ne, Full.arrowProbeReply, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
@@ -47,14 +47,14 @@ private theorem probe_spec (src : Slice U8) (mode : token.Mode) (pos : Nat)
     rw [← h]
     cases answer <;> rw [WP.spec_ok] <;> rfl
 
-theorem decide_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
+theorem decide_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync generic : Bool)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     decide src mode q isAsync generic ⦃ r => DecisionPost q.pos.val r
-      (Full.arrowDecisionReply (specSource src) ctx q.pos.val isAsync generic) ⦄ := by
+      (Full.arrowDecisionReply src.spec ctx q.pos.val isAsync generic) ⦄ := by
   unfold decide Full.arrowDecisionReply
   rw [hc]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -72,7 +72,7 @@ theorem decide_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
       simp only [ite_eq_right kw, ↓reduceIte, WP.spec_ok]
       rfl
     simp only [ite_eq_left kw, Bool.false_eq_true, ↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src first.span.stop .Normal mode)
+    apply WP.spec_bind (reader.scan_doc_spec src first.span.stop .Normal mode)
     intro second hn
     simp only [specGoal, ← hm] at hn
     rw [← hn]

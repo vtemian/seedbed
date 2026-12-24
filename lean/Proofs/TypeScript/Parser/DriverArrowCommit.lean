@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.arrow
 
 open Spec.TypeScript
 
-theorem commit_spec (src : Source) (s : full.Parser) (q : full.Request)
+theorem commit_spec (src : Full.Read.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (lead : arrow_read.Lead) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (valid : lead.Scanned src ctx q.pos) :
     commit s q lead ⦃ r t => full.Extends s t ∧
@@ -21,7 +21,7 @@ theorem commit_spec (src : Source) (s : full.Parser) (q : full.Request)
   simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hc]
   have ident : full.decodeNode src (full.decode src t.nodes.val)
       ⟨lead.parameter.span, full.project ctx, .Identifier⟩ = some (lead.identifier ctx) := by
-    rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := lead.parameter) valid.2.1)]
+    rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := lead.parameter) valid.2.1)]
     rfl
   step with record_at (x := lead.parameter) ext.2.1 h32 ident rfl as ⟨r, u, read, result⟩
   rcases result with ⟨rfl, size⟩ | ⟨identifier, rfl, identRel, nt⟩
@@ -37,7 +37,7 @@ theorem commit_spec (src : Source) (s : full.Parser) (q : full.Request)
   simp only [Std.bind_ok]
   have marker : full.decodeNode src (full.decode src v.nodes.val)
       ⟨lead.marker.span, full.project ctx, .EqualsGreaterThanToken⟩ = some (markerNode ctx lead) := by
-    rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := lead.marker) valid.2.2)]
+    rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := lead.marker) valid.2.2)]
     rfl
   step with record_at (x := lead.marker) added.2.1 h32 marker rfl as ⟨r, out, last, result⟩
   rcases result with ⟨rfl, size⟩ | ⟨arrow, rfl, rel, tokens⟩

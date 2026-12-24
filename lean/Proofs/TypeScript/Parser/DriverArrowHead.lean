@@ -34,25 +34,25 @@ def markerNode (ctx : Initial.Context) (lead : arrow_read.Lead) : Full.Node :=
 variable {src : Source} {s t : full.Parser} {ctx : Initial.Context} {lead : arrow_read.Lead}
   {pos : Usize} {modifier : Option full.NodeId}
 
-private theorem scanned_bounds (valid : lead.Scanned src ctx pos) :
-    lead.start.val ≤ lead.marker.span.stop.val ∧ lead.marker.span.stop.val ≤ src.length := by
-  have marker := (Initial.scan_valid valid.2.2).1.1.bounds
+private theorem scanned_bounds {src : Full.Read.Input} (valid : lead.Scanned src ctx pos) :
+    lead.start.val ≤ lead.marker.span.stop.val ∧ lead.marker.span.stop.val ≤ src.bytes.length := by
+  have marker := (reader.scan_valid valid.2.2).1.1.bounds
   refine ⟨Nat.le_trans ?_ marker.1, marker.2⟩
   cases hm : lead.modifier with
   | none =>
     simp only [arrow_read.Lead.start, hm]
-    exact (primary.scanned_bounds (x := lead.parameter) valid.2.1).1
+    exact (reader.scanned_bounds (x := lead.parameter) valid.2.1).1
   | some kw =>
-    have next := (Initial.scan_valid valid.2.1).1.1.bounds.1
+    have next := (reader.scan_valid valid.2.1).1.1.bounds.1
     simp only [arrow_read.Lead.parameterStart, arrow_read.parameterPos, hm] at next
     simp only [arrow_read.Lead.start, hm]
-    exact Nat.le_trans (primary.scanned_bounds (x := kw) (valid.1 kw hm)).1 next
+    exact Nat.le_trans (reader.scanned_bounds (x := kw) (valid.1 kw hm)).1 next
 
 theorem ModifierRel.grow (h : ModifierRel src s ctx lead modifier) (ext : full.Extends s t) :
     ModifierRel src t ctx lead modifier :=
   fun more => h (ext.2.2.1.trans more)
 
-theorem head_rel {parameter : full.NodeId} {marker : full.Parsed}
+theorem head_rel {src : Full.Read.Input} {parameter : full.NodeId} {marker : full.Parsed}
     (valid : lead.Scanned src ctx pos) (mods : ModifierRel src t ctx lead modifier)
     (param : full.Means src t parameter (lead.parameterNode ctx))
     (arrow : full.NodeRel src t marker (markerNode ctx lead) lead.marker.span.stop.val)
@@ -66,7 +66,7 @@ theorem head_rel {parameter : full.NodeId} {marker : full.Parsed}
   obtain ⟨_, span, means⟩ := rel
   have hi := means.bounds.2
   rw [span] at hi
-  have bounds : lead.start.val ≤ body.span.stop.val ∧ body.span.stop.val ≤ src.length := ⟨lo, hi⟩
+  have bounds : lead.start.val ≤ body.span.stop.val ∧ body.span.stop.val ≤ src.bytes.length := ⟨lo, hi⟩
   have hm := mods more
   have hp := param.grow more
   have ha := arrow.2.2.grow more

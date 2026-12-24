@@ -29,7 +29,7 @@ theorem record_at {x : token.Token} {v : Full.Node} {k : full.Kind}
     cases hit
     exact Or.inr ⟨p, rfl, rel, tokens⟩
 
-theorem commit_modifier_spec (q : full.Request) (hc : q.context = full.project ctx)
+theorem commit_modifier_spec {src : Full.Read.Input} (q : full.Request) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (valid : lead.Scanned src ctx q.pos) :
     commit_modifier s q lead.modifier lead.parameter.span.start ⦃ r t => full.Extends s t ∧
       ((r = .Err .TooLarge ∧ (U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length)) ∨
@@ -48,7 +48,7 @@ theorem commit_modifier_spec (q : full.Request) (hc : q.context = full.project c
   | some kw =>
     have decode : full.decodeNode src (full.decode src s.nodes.val)
         ⟨kw.span, full.project ctx, .AsyncKeyword⟩ = some (arrow_read.modifierNode ctx kw) := by
-      rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := kw) (valid.1 kw hm))]
+      rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := kw) (valid.1 kw hm))]
       rfl
     simp only [commit_modifier, hc]
     step with record_at (x := kw) h h32 decode rfl as ⟨r, t, ext, result⟩
