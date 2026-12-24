@@ -7,6 +7,10 @@ parameter/parameter_check__5.ts	ts	function_declaration.ordinary	parameter_check
 parameter/parameter_check__6.ts	ts	function_declaration.ordinary	parameter_check.rest_comma	pass
 parameter/parameter_check__7.tsx	tsx	function_declaration.ordinary	parameter_check.rest_comma	28:29
 parameter/parameter_check__8.tsx	tsx	function_declaration.ordinary	parameter_check.rest_comma	pass
+parameter/parameter_check__9.ts	ts	function_declaration.ordinary	parameter_check.rest_optional	18:19
+parameter/parameter_check__10.ts	ts	function_declaration.ordinary	parameter_check.rest_optional	pass
+parameter/parameter_check__11.tsx	tsx	function_declaration.ordinary	parameter_check.rest_optional	18:19
+parameter/parameter_check__12.tsx	tsx	function_declaration.ordinary	parameter_check.rest_optional	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
