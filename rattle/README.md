@@ -2979,6 +2979,11 @@ shortens a range only if the boundary lies strictly inside it and the suffix is 
 under the enclosing raw mode. An unchanged end produces no replacement literal.
 A replacement keeps the original literal kind.
 
+`linked/PieceCount.antt` compares the count of nonempty text pieces. It tests each
+new boundary and then the remaining suffix in the same raw mode. `pieces_added`
+returns the smaller of two and the mathematical sum, including when adding the
+inputs directly would overflow.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

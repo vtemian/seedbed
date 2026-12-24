@@ -5729,6 +5729,57 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           evidence="(grind default_tactic) (grind default_tactic)")
 
 
+def piece_count(target):
+    header = "fn pieces_added(total: usize, extra: usize) -> usize"
+    paths(target, "parser/string", "pieces_added", header, "PieceCount", "Added", "pieces_added_model",
+          ("-then-extra-ge2",), ("total", "extra"))
+    module = "Rattle.seedbed_python.specs.PieceCount"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-piece_count = record {
+  loop-scan = λ _. Unit {0};"""
+    new = """parser-string-piece_count = record {
+  loop-scan = λ now. CountTrack now.args.source.now now.args.range now.args.raw now.scan now.start now.count;"""
+    file.write_text(f"from {module} use Track as CountTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "range", "raw")
+    track = ("loop-scan.scan", "loop-scan.start", "loop-scan.count", "loop-scan.invariant")
+    header = "fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize"
+    last = """(grind default_tactic) (elim known.after-if-start-end.branch [
+      | inl full ↦ inr (grind default_tactic, inr (grind default_tactic, grind default_tactic))
+      | inr rest ↦ elim rest.not-then-start-end.branch [
+          | inl idle ↦ inl (grind default_tactic)
+          | inr empty ↦ inr (grind default_tactic, inl (grind default_tactic, grind default_tactic))
+        ]
+    ])"""
+    paths(target, "parser/string", "piece_count", header, "PieceCount", "Counted", "piece_count_model",
+          (), args, witnesses=track, evidence=last)
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_count, count_step\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    current = " ".join(f"known.{arg}" for arg in track)
+    step = """(elim known.if-last-start.branch [
+      | inl piece ↦ inr (grind default_tactic, elim piece.if-not-text_is_empty.branch [
+          | inl full ↦ inr (grind default_tactic, grind default_tactic)
+          | inr empty ↦ inl (grind default_tactic, grind default_tactic)
+        ])
+      | inr idle ↦ inl (grind default_tactic)
+    ])"""
+    for ending, proof in (
+        ("init", f"begin_count {inputs}"),
+        ("preserved", f"""count_step {inputs} {current}
+    known.pair_step-scan.result known.if-last-start.start known.if-last-start.count
+    (grind default_tactic) known.pair_step-scan.ensures.model {step}
+    (grind default_tactic) (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-piece_count-loop-scan-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8230,6 +8281,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
+               "PieceCount",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8434,6 +8486,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     escape_end(target)
     pair_step(target)
     string_trim(target)
+    piece_count(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

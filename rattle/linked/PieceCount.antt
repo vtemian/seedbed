@@ -1,0 +1,193 @@
+from Prim.Native.Nat use ℕ, min, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, uncurry
+from ml.Base.Data use Bool, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use pieces_added, piece_count, piece_count-loop, pair_step, text_is_empty,
+    closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-4008483fc0ee as zero
+from ml.SeedbedPython.FunsPart024 use piece_count-loop-eq_def as unroll
+from ml.SeedbedPython.Types use PairScan as Scan, PairScan-coded as code, TextRange as Range
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.EmptyText use Empty
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.PairScan use Step
+from Rattle.seedbed_python.specs.QuoteStart use add
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.SkipDots use pair
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.StringTrim use before, taken, skipped, proceed, halt
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from native.Nat use min-eq_left, min-eq_right
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run index_code
+
+abbrev done : Count → Op
+done = returned ⦃cα = index_code⦄
+
+abbrev cap : Count → Op → Op
+cap p k = ite (Nat-Leᵖ 2 (count p)) ⦃h = Nat-dec_le 2 (count p)⦄ (done two) k
+
+high : (p : Count) (k : Op) → 2 ≤ count p → cap p k ≡ done two
+high p k h = ite-eq_left (Nat-Leᵖ 2 (count p)) (Nat-dec_le 2 (count p)) ((le 2 (count p)).2.1 h)
+    Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) (done two) k
+
+low : (p : Count) (k : Op) → ¬ 2 ≤ count p → cap p k ≡ k
+low p k h = ite-eq_right (Nat-Leᵖ 2 (count p)) (Nat-dec_le 2 (count p)) (λ q. h ((le 2 (count p)).2.0 q))
+    Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) (done two) k
+
+abbrev pub Added : ℕ → ℕ → ℕ → Type 0
+Added i j n = (p q : Count) → i ≡ count p → j ≡ count q → Returns index_code count (pieces_added p q) n
+
+pub pieces_added_model : (i j n : ℕ) → n ≡ min 2 (i + j) → Added i j n
+pieces_added_model i j n h p q a b =
+    let finish = λ (x : Count). cap x (done x) in
+    let sum = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (add p q) finish in
+    elim (dec_le 2 (count p)) [
+      | yes full ↦ (two, high p (cap q sum) full, h ∙ min-eq_left (grind only (full, a)))
+      | no small ↦
+          let first = low p (cap q sum) small in
+          elim (dec_le 2 (count q)) [
+            | yes full ↦ (two, first ∙ high q sum full, h ∙ min-eq_left (grind only (full, b)))
+            | no room ↦
+                let t = plus p q (grind only (small, room)) in
+                let eq = first ∙ low q sum room ∙ advance index_code index_code _ t.0 finish t.1 in
+                elim (dec_le 2 (count t.0)) [
+                  | yes full ↦ (two, eq ∙ high t.0 (done t.0) full, h ∙ min-eq_left (grind only (a, b, t.2, full)))
+                  | no less ↦ (t.0, eq ∙ low t.0 (done t.0) less,
+                      h ∙ min-eq_right (grind only (a, b, t.2, less)) ∙ (λ u. a u + b u) ∙ t.2)
+                ]
+          ]
+    ]
+
+abbrev State : Type 0
+State = rt.parser-string-PairScan
+
+abbrev Pair : Type 0
+Pair = Run pair
+
+abbrev back : Count → Count → Pair
+back p c = returned ⦃cα = pair⦄ (p, c)
+
+mod _ (src : Bytes) (e : Count) (raw : Bool) where
+  abbrev loop : Scan → Count → Count → Pair
+  loop v = piece_count-loop src e raw v.index v.named v.last
+
+  abbrev update : Count → Count → Scan → Pair
+  update p c v =
+      let k = loop v v.last in
+      before pair (count p) (count v.last)
+          (decide pair (text_is_empty src (record { start = p; end = v.last }) raw)
+              (k c) (bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (pieces_added c one) k)) (loop v p c)
+
+  abbrev body : Scan → Count → Count → Pair
+  body v p c = bind ⦃cα = code⦄ ⦃cβ = pair⦄ (pair_step src e raw v) (update p c)
+
+  abbrev tail : Count → Count → Op
+  tail p c = before index_code (count p) (count e)
+      (decide index_code (text_is_empty src (record { start = p; end = e }) raw) (done c) (pieces_added c one)) (done c)
+
+mod _ (xs : List ℕ) (range : rt.text-TextRange) (raw : Bool) where
+  abbrev pub Track : State → ℕ → ℕ → Type 0
+  Track s i n = (src : Bytes) (q : Range) → xs ≡ source src → range ≡ project.text-TextRange q →
+      (v : Scan) × (p : Count) × (c : Count) × (s ≡ project.parser-string-PairScan v) × (i ≡ count p) × (n ≡ count c) ×
+      (piece_count-loop src q.end raw q.start false q.start q.start zero ≡ loop src q.end raw v p c)
+
+  pub begin_count : Track (record { index = range.start; named = false; last = range.start }) range.start 0
+  begin_count src q same key = (record { index = q.start; named = false; last = q.start }, q.start, zero,
+      (λ u. record { index = (key u).start; named = false; last = (key u).start }), (λ u. (key u).start), refl, refl)
+
+  abbrev Inside : State → Type 0
+  Inside s = (s.index < range.end) × (range.end ≤ length xs)
+
+  abbrev Change : ℕ → ℕ → ℕ → ℕ → Type 0
+  Change i j n m = ((¬ (i < j)) × (m ≡ n)) ⊎ ((i < j) ×
+      ((Empty xs (record { start = i; end = j }) raw true × (m ≡ n)) ⊎
+       (Empty xs (record { start = i; end = j }) raw false × Added n 1 m)))
+
+  pub count_step : (s : State) (i n : ℕ) → Track s i n → (r : State) (j m : ℕ) → Inside s →
+      Step xs range.end raw s r → Change i r.last n m → (i < r.last → j ≡ r.last) → (¬ (i < r.last) → j ≡ i) →
+      Track r j m
+  count_step s i n track r j m inside step change moved kept src q same key =
+      let a = track src q same key in
+      let v = a.0 in
+      let p = a.1 in
+      let c = a.2 in
+      let e = q.end in
+      let z = step src e v same (λ u. (key u).end) a.3 in
+      let w = z.0 in
+      let eq = a.6 ∙ unroll src e raw v.index v.named v.last p c ∙
+          proceed pair src v.index e (body src e raw v p c) (back p c) (grind only (key, a.3, same, inside)) ∙
+          advance code pair _ w (update src e raw p c) z.1 in
+      let k = loop src e raw w w.last in
+      let op = text_is_empty src (record { start = p; end = w.last }) raw in
+      let add_one = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (pieces_added c one) k in
+      let test = decide pair op (k c) add_one in
+      elim change [
+        | inl idle ↦ (w, p, c, z.2, kept idle.0 ∙ a.4, idle.1 ∙ a.5,
+            eq ∙ skipped pair (count p) (count w.last) test (loop src e raw w p c) (grind only (a.4, z.2, idle.0)))
+        | inr hit ↦
+            let pos = moved hit.0 ∙ (λ u. (z.2 u).last) in
+            let next = eq ∙ taken pair (count p) (count w.last) test (loop src e raw w p c)
+                (grind only (a.4, z.2, hit.0)) in
+            elim hit.1 [
+              | inl empty ↦
+                  let b = empty.0 src (record { start = p; end = w.last }) same
+                      (λ u. record { start = a.4 u; end = (z.2 u).last }) in
+                  (w, w.last, c, z.2, pos, empty.1 ∙ a.5,
+                    next ∙ resolve pair op (k c) add_one {P = true ≡ true} (true, b, grind) true (grind))
+              | inr full ↦
+                  let b = full.0 src (record { start = p; end = w.last }) same
+                      (λ u. record { start = a.4 u; end = (z.2 u).last }) in
+                  let t = full.1 c one a.5 refl in
+                  (w, w.last, t.0, z.2, pos, t.2,
+                    next ∙ resolve pair op (k c) add_one {P = false ≡ true} (false, b, grind) false (grind) ∙
+                      advance index_code pair _ t.0 k t.1)
+            ]
+      ]
+
+  abbrev pub Counted : ℕ → Type 0
+  Counted r = (src : Bytes) (q : Range) → xs ≡ source src → range ≡ project.text-TextRange q →
+      Returns index_code count (piece_count src q raw) r
+
+  pub piece_count_model : (m : ℕ) (s : State) (i n : ℕ) → Track s i n → ¬ Inside s →
+      Change i range.end n m → Counted m
+  piece_count_model m s i n track out change src q same key =
+      let a = track src q same key in
+      let v = a.0 in
+      let p = a.1 in
+      let c = a.2 in
+      let e = q.end in
+      let last = a.6 ∙ unroll src e raw v.index v.named v.last p c ∙
+          halt pair src v.index e (body src e raw v p c) (back p c) (grind only (same, key, a.3, out)) in
+      let eq = advance pair index_code _ (p, c) (uncurry (tail src e raw)) last in
+      let op = text_is_empty src (record { start = p; end = e }) raw in
+      let test = decide index_code op (done c) (pieces_added c one) in
+      elim change [
+        | inl idle ↦ (c, eq ∙ skipped index_code (count p) (count e) test (done c)
+            (grind only (idle.0, a.4, key)), idle.1 ∙ a.5)
+        | inr hit ↦
+            let next = eq ∙ taken index_code (count p) (count e) test (done c) (grind only (a.4, key, hit.0)) in
+            elim hit.1 [
+              | inl empty ↦
+                  let b = empty.0 src (record { start = p; end = e }) same
+                      (λ u. record { start = a.4 u; end = (key u).end }) in
+                  (c, next ∙ resolve index_code op (done c) (pieces_added c one) {P = true ≡ true}
+                      (true, b, grind) true (grind), empty.1 ∙ a.5)
+              | inr full ↦
+                  let b = full.0 src (record { start = p; end = e }) same
+                      (λ u. record { start = a.4 u; end = (key u).end }) in
+                  let t = full.1 c one a.5 refl in
+                  (t.0, next ∙ resolve index_code op (done c) (pieces_added c one) {P = false ≡ true}
+                      (false, b, grind) false (grind) ∙ t.1, t.2)
+            ]
+      ]
