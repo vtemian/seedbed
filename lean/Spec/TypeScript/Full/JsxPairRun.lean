@@ -47,12 +47,12 @@ theorem jsxValidate (f : Context → α → Option Nat) (a : Body r α) (next : 
     bindReply (eval src call ctx pos (.validate f a)) next =
       bindReply (eval src call ctx pos a) fun x q =>
         match f ctx x with
-        | some p => .fail (.syntaxError p)
-        | none => next x q := by
+        | none => next x q
+        | some p => .fail (.syntaxError p) := by
   rw [eval]
   cases eval src call ctx pos a with
   | fail => rfl
-  | hit v q tr => cases f ctx v <;> rfl
+  | hit v q tr => cases h : f ctx v <;> simp [h, bindReply]
 
 private theorem jsxScoped {scope : α → Scope} {a : Body r α} {b : Body r β} :
     eval src call ctx pos (.scopedSeq scope a b) =
@@ -106,7 +106,7 @@ theorem run_incremental_jsx_fragment (d : Nat) (on : extra .jsx_fragment = true)
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
   simp only [eval_importMap, jsxValidate, eval_seq, eval_here, eval_ref, eval_opt, eval_within,
-    bindReply_assoc, bindReply_pure, jsxFragmentAfter, jsxFragmentFinish]
+    bindReply_assoc, bindReply_pure]
   congr 2
   funext head p
   congr 1

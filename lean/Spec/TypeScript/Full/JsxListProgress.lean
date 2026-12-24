@@ -24,7 +24,8 @@ theorem jsxReadItem_bound (attributes : Bool) (tsx : ctx.mode = .tsx)
     (passes : match jsxReadItem attributes (run (incremental extra) src d) ctx pos with
       | .fail .miss | .hit .. => True
       | _ => False) : pos ≤ src.length := by
-  by_contra bad
+  apply Classical.byContradiction
+  intro bad
   have past := Nat.lt_of_not_ge bad
   cases d with
   | zero => cases attributes <;> exact passes
@@ -33,8 +34,9 @@ theorem jsxReadItem_bound (attributes : Bool) (tsx : ctx.mode = .tsx)
     · obtain ⟨e, hs⟩ := past_error ctx .jsxChild past
       rw [jsxReadItem, ite_eq_right (by decide), run_incremental_jsx_child d child, ite_eq_left tsx,
         jsxChildRead] at passes
-      split at passes
-      · rw [hs] at passes; exact passes
+      by_cases good : (ctx.flags.jsxEntry.goal == .jsxChild) = true
+      · simp only [ite_eq_left good, hs] at passes
+      rw [ite_eq_right good] at passes
       cases d with
       | zero => exact passes
       | succ d =>

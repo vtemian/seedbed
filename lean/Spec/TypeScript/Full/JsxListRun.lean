@@ -57,7 +57,8 @@ theorem run_incremental_jsx_attributes (d : Nat) (on : extra .jsx_attributes = t
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
   simp only [eval_mapWithContext, eval_seq, eval_ref, eval_here, eval_many, eval_choice,
-    bindReply_assoc, bindReply_pure, jsxItems, decoratorRest, jsxAttributeItem]
+    bindReply_assoc, bindReply_pure, jsxItems, decoratorRest]
+  unfold jsxAttributeItem
   let read := run (incremental extra) src d
   cases gather (fun p => choiceReply (read .jsx_spread_attribute ctx p) (read .jsx_attribute ctx p))
     pos (src.length - pos + 1) <;> simp [bindReply, Derivation.append, jsxMapAttributes, jsxProperties]

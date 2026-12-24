@@ -86,9 +86,7 @@ private theorem open_end (hm : ctx.mode = .tsx) :
   cases scan src pos .jsxTag ctx.mode with
   | error => rfl
   | ok t =>
-    by_cases h : t.kind = .greater
-    · rw [ite_eq_left h, ite_eq_left h]; rfl
-    · rw [ite_eq_right h, ite_eq_right h]; rfl
+    by_cases h : t.kind = .greater <;> simp only [h, ↓reduceIte] <;> rfl
 
 theorem jsxOpenEnd_committed : jsxOpenEnd src ctx pos ≠ .fail .miss := by
   unfold jsxOpenEnd
@@ -99,10 +97,11 @@ theorem jsxOpenEnd_committed : jsxOpenEnd src ctx pos ≠ .fail .miss := by
   cases h : typeCloseRequired src ctx pos .slash with
   | fail why => cases why <;> first | exact False.elim (import_required_noMiss h) | simp [markReply, bindReply]
   | hit slash p tr =>
+    rw [import_bind_hit]
     unfold jsxTagRight
     split
-    · simp [markReply, bindReply]
-    split <;> simp [markReply, bindReply]
+    · simp [markReply, bindReply, prependReply]
+    split <;> simp [markReply, bindReply, prependReply]
 
 theorem run_incremental_jsx_opening_element (d : Nat) (on : extra .jsx_opening_element = true) :
     run (incremental extra) src (d + 1) .jsx_opening_element ctx pos =
@@ -116,9 +115,14 @@ theorem run_incremental_jsx_opening_element (d : Nat) (on : extra .jsx_opening_e
   case neg => simp [enabled, Rule.alts, group, hm, bindReply]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
   simp only [eval_seq, eval_jsxStart, eval_jsxToken (by decide : TokenKind.less ≠ .eof), eval_ref,
-    eval_jsxTypeArgs, eval_cut, open_end hm, import_cut_stable _ _ jsxOpenEnd_committed,
+    eval_cut, open_end hm, import_cut_stable _ _ jsxOpenEnd_committed,
     bindReply_assoc, bindReply_pure]
-  rfl
+  unfold jsxFront jsxFinishHead
+  congr 3
+  funext left p
+  congr 1
+  funext tag q
+  rw [← eval_jsxTypeArgs (r := .jsx_opening_element)]
 
 def jsxOnlySelf : Reply Node → Reply Node
   | .fail why => .fail why
