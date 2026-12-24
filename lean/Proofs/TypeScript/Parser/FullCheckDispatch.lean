@@ -75,7 +75,7 @@ private theorem owner_unroll (d : Decoded src x i raw v) (slot : Usize) :
     rw [part.owner, part.owner_loop, d.node_eq]
   simp only [Std.bind_ok]
   generalize raw.kind = tag
-  cases tag <;> first | rfl | (simp only [ownerBase]; split_ifs <;> rfl)
+  cases tag <;> first | rfl | (simp only [ownerBase]; split <;> rfl)
 
 theorem arena_unroll (d : Decoded src x i raw v) (slot : Usize) :
     part.arena x.parser i slot =
@@ -91,7 +91,10 @@ theorem arena_unroll (d : Decoded src x i raw v) (slot : Usize) :
     generalize raw.kind = tag
     cases tag <;> rfl
   | some base =>
-    by_cases bad : base ≥ i <;> simp only [bad, ↓reduceIte, Std.bind_ok] <;> rfl
+    by_cases bad : base ≥ i
+    · simp only [bad, ↓reduceIte, Std.bind_ok]
+    · simp only [bad, ↓reduceIte]
+      rfl
 
 theorem Head.info (head : Head x i v) (d : Decoded src x i raw v) (amb : Bool) :
     part.arena_header x.parser i amb ⦃ r => ∃ h, r = some h ∧ HeaderRel h
