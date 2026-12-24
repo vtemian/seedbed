@@ -42,7 +42,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
           (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
             .assignment_expression (ctx.enter .freshAssignment)))) next t ⦄ := by
   unfold start Full.yieldReply
-  step as ⟨item, hi⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal, ← hm] at hi
   rw [← hi]
   cases item with
@@ -63,7 +63,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       apply Delivers.done
       exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left kw, Bool.false_eq_true, ↓reduceIte]
-    step as ⟨item, hn⟩
+    step with reader.scan_doc_spec src keyword.span.stop .Normal s.mode as ⟨item, hn⟩
     simp only [specGoal, ← hm] at hn
     rw [← hn]
     cases item with

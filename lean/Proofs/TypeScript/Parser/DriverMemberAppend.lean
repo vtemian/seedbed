@@ -29,7 +29,7 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
   have span : (p.build stop action).span = specSpan (p.parent stop kind).span := by
     rw [build, Full.Suffix.apply, Full.Suffix.build_span, h.rel.2.1]
     rfl
-  have remaining := Full.access_remaining p.enough progress.1 progress.2
+  have remaining := Full.access_remaining (src := p.source.bytes) p.enough progress.1 progress.2
   unfold append
   apply WP.spec_bind (push_spec (n := p.parent stop kind) grow.2.1 p.wide decode span)
   rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
@@ -52,7 +52,7 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
 theorem Ready.parent_bounds (h : p.Ready t) {stop : Usize} {kind : full.Kind}
     (progress : p.cursor < stop.val ∧ stop.val ≤ p.source.length) :
     (p.parent stop kind).span.start.val ≤ (p.parent stop kind).span.stop.val ∧
-    (p.parent stop kind).span.stop.val ≤ p.source.length :=
+    (p.parent stop kind).span.stop.val ≤ p.source.bytes.length :=
   ⟨h.bounds.1.trans progress.1.le, progress.2⟩
 
 theorem Ready.bang_projects (h : p.Ready t) (grow : full.Extends t u) {stop : Usize}
