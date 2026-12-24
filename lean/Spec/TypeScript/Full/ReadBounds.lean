@@ -13,24 +13,24 @@ private theorem leading_length_le {n p q : Nat} {xs : List Trivia} {span : Span}
     rw [cov.1] at step
     have tail := ih cov.2.2 (fun t ht => grow t (List.mem_cons_of_mem _ ht))
     rw [List.length_cons, ← Nat.add_assoc, Nat.add_right_comm]
-    exact (Nat.add_le_add_right step _).trans tail
+    exact Nat.le_trans (Nat.add_le_add_right step _) tail
 
 theorem Reader.leading_bound {src : Source} {d : Reader} {p : Nat} {g : Goal} {x : Packet}
     (h : d.read src p g = .ok x) :
     x.logical.leading.length ≤ src.length := by
   obtain ⟨pre, hs⟩ := Reader.read_hit h
   have raw := (scan_valid hs).1
-  have bound := (leading_length_le raw.1 raw.2.1).trans raw.1.bounds.2
+  have bound := Nat.le_trans (leading_length_le raw.1 raw.2.1) raw.1.bounds.2
   rcases x with ⟨_ | t, tail⟩
-  · exact (Nat.le_add_left _ _).trans bound
+  · exact Nat.le_trans (Nat.le_add_left _ _) bound
   change some t = _ at pre
   split at pre
   · contradiction
   have star := (scan_valid (Reader.star_hit pre.symm).1).1
   change (t.leading ++ tail.leading).length ≤ src.length
   rw [List.length_append]
-  exact (Nat.add_le_add_right ((Nat.le_add_left _ _).trans
-    (leading_length_le star.1 star.2.1)) _).trans bound
+  have length := Nat.le_trans (Nat.le_add_left _ _) (leading_length_le star.1 star.2.1)
+  exact Nat.le_trans (Nat.add_le_add_right length _) bound
 
 theorem Reader.scanned_bounds {src : Source} {d : Reader} {p : Nat} {g : Goal} {t : Token}
     (h : d.scan src p g = .ok t) :
@@ -46,6 +46,6 @@ theorem Reader.scanned_bounds {src : Source} {d : Reader} {p : Nat} {g : Goal} {
     have size := hv.2.2
     split at size
     · simp [size]
-    · exact size.le
+    · exact Nat.le_of_lt size
 
 end Spec.TypeScript.Initial.Doc
