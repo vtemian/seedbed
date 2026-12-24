@@ -534,6 +534,8 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.probe_incremental⟩,
    ⟨none, `seedbed_typescript.parser.driver.probe_complete_spec, `Proofs.TypeScript.Parser.DriverReady,
     `seedbed_typescript.coverage.probe_complete⟩,
+   ⟨none, `seedbed_typescript.parser.full.file.first_pass_spec,
+    `Proofs.TypeScript.Parser.FullFileFirst, `seedbed_typescript.coverage.first_pass⟩,
    ⟨none, `seedbed_typescript.parser.dispatch.parse_negative_spec, `Proofs.TypeScript.Parser.StageNegative,
     `seedbed_typescript.coverage.parse_negative⟩,
    ⟨none, `seedbed_typescript.parser.dispatch.parse_optional_spec, `Proofs.TypeScript.Parser.StageChoice,

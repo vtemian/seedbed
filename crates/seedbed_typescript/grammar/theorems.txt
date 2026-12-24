@@ -93,6 +93,7 @@ jsx_text	seedbed_typescript.scanner.jsx.scan_jsx_text_spec	Proofs.TypeScript.Lex
 -	seedbed_typescript.parser.dispatch.parse_rule_spec	Proofs.TypeScript.Parser.Dispatch	seedbed_typescript.coverage.parse_rule
 -	seedbed_typescript.parser.driver.probe_incremental_spec	Proofs.TypeScript.Parser.Driver	seedbed_typescript.coverage.probe_incremental
 -	seedbed_typescript.parser.driver.probe_complete_spec	Proofs.TypeScript.Parser.DriverReady	seedbed_typescript.coverage.probe_complete
+-	seedbed_typescript.parser.full.file.first_pass_spec	Proofs.TypeScript.Parser.FullFileFirst	seedbed_typescript.coverage.first_pass
 -	seedbed_typescript.parser.dispatch.parse_negative_spec	Proofs.TypeScript.Parser.StageNegative	seedbed_typescript.coverage.parse_negative
 -	seedbed_typescript.parser.dispatch.parse_optional_spec	Proofs.TypeScript.Parser.StageChoice	seedbed_typescript.coverage.parse_optional
 -	seedbed_typescript.parser.dispatch.parse_choice_spec	Proofs.TypeScript.Parser.StageChoice	seedbed_typescript.coverage.parse_choice

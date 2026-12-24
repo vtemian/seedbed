@@ -54,6 +54,7 @@ import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Dispatch
 import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
+import Proofs.TypeScript.Parser.FullFileFirst
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -661,6 +662,12 @@ theorem coverage.probe_complete : ∀ (src : Slice U8) (s : parser.full.Parser)
         (parser.driver.EntryRel (specSource src) q.pos.val (parser.rule.decode k)) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val (parser.rule.decode k) ctx q.pos.val) ⦄ :=
   @parser.driver.probe_complete_spec
+
+theorem coverage.first_pass : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (depth : Usize) (_ : U32.max < Usize.max),
+    parser.full.file.first_pass src kind depth ⦃ r =>
+      parser.full.file.FirstResult (specSource src) kind depth.val r ⦄ :=
+  @parser.full.file.first_pass_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
