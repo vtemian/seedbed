@@ -9,20 +9,20 @@ namespace seedbed_typescript.parser.driver.type_member
 
 open Spec.TypeScript
 
-private theorem modifiers_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem modifiers_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
     modifiers src t q ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.memberWithModifiers ctx
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) q.pos.val))
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) q.pos.val))
       next u ⦄ := by
   have saved : t.log.live = s.log.live := by
     apply UScalar.eq_of_val_eq
     rw [← trace.Trace.tokens_length ext.2.1, ← trace.Trace.tokens_length h, same]
   have mode := hm.trans (congrArg specMode ext.1.symm)
   simp only [modifiers, trace.Trace.checkpoint, Std.bind_ok, Full.memberWithModifiers]
-  apply WP.spec_bind (modifier_list.parse_modifier_list_spec src t q ctx mode hc ext.2.1 h32)
+  apply WP.spec_bind (modifier_list.read_modifier_list_spec src t q ctx mode hc ext.2.1 h32)
   rintro ⟨r, u⟩ result
   rw [← Full.incremental_modifier_list (extra := Full.driverRules) q.depth.val] at result
   obtain ⟨more, reply⟩ := result
@@ -50,7 +50,7 @@ private theorem modifiers_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
   | Ok items =>
     obtain ⟨ms, _, tr, hit, ⟨rfl, decode⟩, tokens⟩ := reply
     obtain ⟨_, _, _, _, hi, first, heads, _, lo⟩ := Full.incremental_modifier_list_bounds hit
-    have rel : full.ItemsRel (specSource src) u items ms items.span.stop.val := ⟨rfl, decode⟩
+    have rel : full.ItemsRel src.spec u items ms items.span.stop.val := ⟨rfl, decode⟩
     rw [hit, Initial.markReply, Initial.optReply, Full.import_bind_hit]
     apply WP.spec_bind (parameter.start_byte_spec rel heads)
     intro start start_eq
@@ -73,7 +73,7 @@ private theorem modifiers_spec (src : Slice U8) (s t : full.Parser) (q : full.Re
     rw [WP.spec_ok]
     exact ok
 
-private theorem keep (src : Slice U8) (t : full.Parser) (q : full.Request) (r : Reply)
+private theorem keep (src : reader.Input) (t : full.Parser) (q : full.Request) (r : Reply)
     (hne : r ≠ .Err (.Parse .Miss)) : after_signature src t q r = ok (.Done r, t) := by
   cases r with
   | Ok => rfl
@@ -82,11 +82,11 @@ private theorem keep (src : Slice U8) (t : full.Parser) (q : full.Request) (r : 
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← start q; ok (k, s)) ⦃ k t => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_member ctx q.pos.val)) k t ⦄ := by
   rw [Full.run_incremental_type_member (extra := Full.driverRules) q.depth.val rfl,
     Full.readTypeMember]
@@ -94,8 +94,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .CallSignature) ctx rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .call_signature ctx q.pos.val) at post
   rw [resume, resume_signature]
   by_cases miss : r = .Err (.Parse .Miss)
