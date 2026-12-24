@@ -5,18 +5,18 @@ namespace seedbed_typescript.parser.driver.type_alias
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {lead : type_declaration.Lead}
+variable {src : reader.Input} {s t : full.Parser} {lead : type_declaration.Lead}
     {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
     {tail : Tail} {ps : Option Full.Delimited}
 
 theorem after_body_spec (h : Ready src s t tail.lead ctx v first)
     (params : Resolved src t tail.params ps) (lo : tail.lead.start.val ≤ tail.pos.val)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.CursorValue (specSource src) tail.pos.val) t r u
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) tail.lead.q.depth.val
+    (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec tail.lead.q.depth.val
         .type_alias_body ctx tail.pos.val)) :
     after_body src u tail r ⦃ next out => Delivers src (tail.lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.aliasRight (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.aliasRight src.spec
         ctx tail.pos.val tail.lead.q.depth.val Full.driverRules v ps))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
@@ -35,7 +35,7 @@ theorem after_body_spec (h : Ready src s t tail.lead ctx v first)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨ty, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     rw [hit, valid.end_eq, Full.import_cut_hit, Full.import_bind_hit, Full.prependReply_append]
     simp only [after_body, unpacked, Std.bind_ok]
     exact finish_spec (tail := tail) (h.grow (next := tr) more tokens) (params.grow more) lo
@@ -44,7 +44,7 @@ theorem after_body_spec (h : Ready src s t tail.lead ctx v first)
 theorem equal_spec (h : Ready src s t lead ctx v first) (items : Option full.Items) (pos : Usize)
     (params : Resolved src t items ps) (lo : lead.start.val ≤ pos.val) :
     equal src t lead items pos ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.aliasEqual (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.aliasEqual src.spec
         ctx pos.val lead.q.depth.val Full.driverRules v ps))) next out ⦄ := by
   rw [equal, Full.aliasEqual]
   apply WP.spec_bind (type_close.required_spec src t pos .Equal ctx h.mode h.ext.2.1)

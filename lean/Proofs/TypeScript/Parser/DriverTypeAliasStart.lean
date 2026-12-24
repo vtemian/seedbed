@@ -5,14 +5,14 @@ namespace seedbed_typescript.parser.driver.type_alias
 
 open Spec.TypeScript
 
-theorem after_parameters_spec {src : Slice U8} {s t : full.Parser} {lead : type_declaration.Lead}
+theorem after_parameters_spec {src : reader.Input} {s t : full.Parser} {lead : type_declaration.Lead}
     {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
     (h : Ready src s t lead ctx v first) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
         .type_parameters ctx lead.pos.val)) :
     after_parameters src u lead r ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.aliasParameters (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.aliasParameters src.spec
         ctx lead.pos.val lead.q.depth.val Full.driverRules v))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
@@ -39,17 +39,17 @@ theorem after_parameters_spec {src : Slice U8} {s t : full.Parser} {lead : type_
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
-    have low := h.valid.lo.trans ((Initial.run_hit_le hit).trans rel.cursor.le)
+    have low := h.valid.lo.trans ((Full.Read.run_hit_le hit).trans rel.cursor.le)
     have params : Resolved src u (some items) (some ps) :=
       Option.map_eq_some_iff.mpr ⟨ps.items, rel.inner.2, rfl⟩
     rw [hit, rel.cursor, Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact equal_spec (h.grow (next := tr) more seen) (some items) span.stop params low
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .type_alias_declaration ctx q.pos.val)) next t ⦄ := by
   rw [start, Full.run_incremental_type_alias_declaration _ rfl, Full.typeAliasDeclarationReply]
   apply WP.spec_bind (type_declaration.head_spec src s q .KwType ctx hm hc h h32 (by decide))
