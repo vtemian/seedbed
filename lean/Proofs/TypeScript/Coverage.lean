@@ -1684,6 +1684,41 @@ theorem coverage.parse_file_correct : ∀ (src : Slice U8) (mode : token.Mode)
   @parser.file.parse_file_correct
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_operator_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.operator.check_operator_check src x h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.operator.check_operator_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_tuple_check : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n) (path : List Full.Ancestor),
+    check.tuple.check_tuple_check x h ⦃ r =>
+      r.required.map specSpan = Full.TupleCheck.required.run f.env ⟨n, path⟩ ∧
+      r.repeated.map specSpan = Full.TupleCheck.repeated.run f.env ⟨n, path⟩ ∧
+      r.after_rest.map specSpan = Full.TupleCheck.afterRest.run f.env ⟨n, path⟩ ∧
+      r.optional_rest.map specSpan = Full.TupleCheck.optional.run f.env ⟨n, path⟩ ∧
+      r.trailing.map specSpan = Full.TupleCheck.trailing.run f.env ⟨n, path⟩ ∧
+      r.misplaced.map specSpan = Full.TupleCheck.misplaced.run f.env ⟨n, path⟩ ⦄ :=
+  @check.tuple.check_tuple_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_index_check : ∀ {src : Source} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : file.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src file h n) {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection src file).Path s fs),
+    check.index.check_index_check file h s ⦃ d => d.Rel (Full.IndexCheck.result
+      ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
+  @check.index.check_index_check_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_enum_member_check : ∀ {src : Source} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
@@ -1692,12 +1727,54 @@ theorem coverage.check_enum_member_check : ∀ {src : Source} {x : source_file.S
   @check.check_enum_member_check_spec
 
 open Spec.TypeScript parser.full in
+theorem coverage.attribute_problem : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n),
+    check.attribute.attribute_problem src x h ⦃ r =>
+      check.attribute.report r = Full.AttributeCheck.result (specSource src) n ⦄ :=
+  @check.attribute.attribute_problem_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_jsx_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.dialect.check_jsx_check src x h ⦃ r =>
+      r.duplicate.map specSpan = Full.DialectCheck.duplicate.run f.env ⟨n, path⟩ ∧
+      r.empty.map specSpan = Full.DialectCheck.empty.run f.env ⟨n, path⟩ ∧
+      r.comma.map specSpan = Full.DialectCheck.comma.run f.env ⟨n, path⟩ ⦄ :=
+  @check.dialect.check_jsx_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_angle_check : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n) (path : List Full.Ancestor) (a : check.dialect.Angle),
+    check.dialect.check_angle_check x h a ⦃ r => r.map specSpan = a.entry.run f.env ⟨n, path⟩ ⦄ :=
+  @check.dialect.check_angle_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.full_check_candidates : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    checked.Suite.candidates ⟨src, x⟩ h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      ∃ tail, check_stack.Winner r.dialect tail ∧ tail.toList =
+        (Full.rankedChecks Full.DialectCheck.active).filterMap
+          (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
+  @parser.full.checked.full_check_candidates_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFile) (limit : Usize)
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : Full.parseFile (specSource src) kind.spec = .ok f)
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.EnumCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseCheckedActive Full.JoinedCheck.active (specSource src) kind.spec) r ⦄ :=
   @parser.full.checked.full_check_run_spec
 
 open Spec.TypeScript parser.full in
@@ -1705,7 +1782,7 @@ theorem coverage.full_check_limit : ∀ (src : Slice U8) (x : source_file.Source
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.EnumCheck.active
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.JoinedCheck.active
         f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
   @parser.full.checked.full_check_limit
 

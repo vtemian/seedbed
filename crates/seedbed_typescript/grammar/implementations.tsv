@@ -9,6 +9,8 @@ additive.plus	seedbed_typescript.parser.recursive.parse_additive
 ambient_module.quoted	seedbed_typescript.parser.recursive.parse_ambient_module
 amd_directive.dependency	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive
 amd_directive.module	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive
+angle_check.arrow	seedbed_typescript.check.dialect.check_angle_check
+angle_check.assertion	seedbed_typescript.check.dialect.check_angle_check
 annotation.colon	seedbed_typescript.parser.types.parse_annotation
 argument.assignment	seedbed_typescript.parser.recursive.parse_argument
 argument.spread	seedbed_typescript.parser.recursive.parse_argument
@@ -308,6 +310,15 @@ import_type_attributes.options	seedbed_typescript.parser.recursive.parse_import_
 import_type_body.arguments	seedbed_typescript.parser.recursive.parse_import_type_body
 import_type_body.parentheses	seedbed_typescript.parser.recursive.parse_import_type_body
 import_type_body.qualifier	seedbed_typescript.parser.recursive.parse_import_type_body
+index_check.arity	seedbed_typescript.check.index.check_index_check
+index_check.initializer	seedbed_typescript.check.index.check_index_check
+index_check.modifier	seedbed_typescript.check.index.check_index_check
+index_check.optional	seedbed_typescript.check.index.check_index_check
+index_check.parameter_modifier	seedbed_typescript.check.index.check_index_check
+index_check.rest	seedbed_typescript.check.index.check_index_check
+index_check.result	seedbed_typescript.check.index.check_index_check
+index_check.trailing_comma	seedbed_typescript.check.index.check_index_check
+index_check.untyped	seedbed_typescript.check.index.check_index_check
 index_parameters.brackets	seedbed_typescript.parser.recursive.parse_index_parameters
 index_signature.brackets	seedbed_typescript.parser.recursive.parse_index_signature
 infer_type.constraint	seedbed_typescript.parser.recursive.parse_infer_type
@@ -347,6 +358,8 @@ jsx_attribute_value.expression	seedbed_typescript.parser.recursive.parse_jsx_att
 jsx_attribute_value.fragment	seedbed_typescript.parser.recursive.parse_jsx_attribute_value
 jsx_attribute_value.string	seedbed_typescript.parser.recursive.parse_jsx_attribute_value
 jsx_attributes.list	seedbed_typescript.parser.recursive.parse_jsx_attributes
+jsx_check.comma_expression	seedbed_typescript.check.dialect.check_jsx_check
+jsx_check.empty_attribute	seedbed_typescript.check.dialect.check_jsx_check
 jsx_child.element	seedbed_typescript.parser.recursive.parse_jsx_child
 jsx_child.expression	seedbed_typescript.parser.recursive.parse_jsx_child
 jsx_child.fragment	seedbed_typescript.parser.recursive.parse_jsx_child
@@ -566,6 +579,10 @@ numeric_literal.octal	seedbed_typescript.scanner.number.scan_numeric_literal
 object_binding_pattern.braces	seedbed_typescript.parser.recursive.parse_object_binding_pattern
 object_literal.braces	seedbed_typescript.parser.recursive.parse_object_literal
 octal_integer.prefix	seedbed_typescript.scanner.number.scan_octal_integer
+operator_check.coalescing	seedbed_typescript.check.operator.check_operator_check
+operator_check.delete_operand	seedbed_typescript.check.operator.check_operator_check
+operator_check.delete_private	seedbed_typescript.check.operator.check_operator_check
+operator_check.optional_tag	seedbed_typescript.check.operator.check_operator_check
 optional_chain.call	seedbed_typescript.parser.recursive.parse_optional_chain
 optional_chain.element	seedbed_typescript.parser.recursive.parse_optional_chain
 optional_chain.non_null	seedbed_typescript.parser.recursive.parse_optional_chain
@@ -841,6 +858,12 @@ trivia.multi_line_comment	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.single_line_comment	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.white_space	seedbed_typescript.scanner.trivia.scan_trivia
 try_statement.try	seedbed_typescript.parser.recursive.parse_try_statement
+tuple_check.misplaced_rest	seedbed_typescript.check.tuple.check_tuple_check
+tuple_check.optional_after_rest	seedbed_typescript.check.tuple.check_tuple_check
+tuple_check.optional_rest	seedbed_typescript.check.tuple.check_tuple_check
+tuple_check.repeated_rest	seedbed_typescript.check.tuple.check_tuple_check
+tuple_check.required	seedbed_typescript.check.tuple.check_tuple_check
+tuple_check.trailing_optional	seedbed_typescript.check.tuple.check_tuple_check
 tuple_element.named	seedbed_typescript.parser.recursive.parse_tuple_element
 tuple_element.unnamed	seedbed_typescript.parser.recursive.parse_tuple_element
 tuple_element_type.element	seedbed_typescript.parser.recursive.parse_tuple_element_type
