@@ -1,9 +1,10 @@
-use super::{K, Node, NodeId, Parser, Selection, Word, select, spells};
+use super::{Items, K, Node, NodeId, Parser, Selection, Word, indicator, select, spells};
 use crate::error::ParseError;
 use crate::parser::full::file::{FileKind, FirstElement, first_pass};
 use crate::parser::full::{Context, Parsed};
 use crate::text::Span;
 use crate::token::{Mode, TokenKind};
+use alloc::vec;
 
 fn selected(src: &[u8]) -> (Parser, Selection) {
     let Ok(pass) = first_pass(src, FileKind::Ts, 256) else {
@@ -153,6 +154,35 @@ fn computed_names_and_jsx_expression_children_propagate_await() {
         panic!("missing JSX meta-property");
     };
     assert!(matches!(node.kind, K::MetaProperty { .. }));
+}
+
+#[test]
+fn final_indicator_uses_only_the_chosen_roots() {
+    let source = b"import.meta; import.meta; export {};";
+    let Ok(pass) = first_pass(source, FileKind::Ts, 256) else {
+        panic!("first pass failed");
+    };
+    let [a, b, explicit] = pass.entries.as_slice() else {
+        panic!("expected three statements");
+    };
+    let mut statements = Items {
+        span: Span {
+            start: 0,
+            stop: pass.stop,
+        },
+        values: vec![],
+        trailing_comma: false,
+    };
+    assert!(indicator(source, &pass.state, &statements).is_none());
+    statements.values.push(b.item.id);
+    let Some(node) = indicator(source, &pass.state, &statements).and_then(|id| pass.state.node(id))
+    else {
+        panic!("missing second meta-property");
+    };
+    assert_eq!(node.span.start, 13);
+    statements.values = vec![a.item.id, b.item.id, explicit.item.id];
+    let direct = indicator(source, &pass.state, &statements);
+    assert_eq!(direct.map(|id| id.0), Some(explicit.item.id.0));
 }
 
 #[test]

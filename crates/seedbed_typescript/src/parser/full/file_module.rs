@@ -942,6 +942,27 @@ pub fn select(src: &[u8], state: &Parser, items: &[FirstElement]) -> Selection {
     }
 }
 
+fn roots(t: &Table, statements: &Items) -> Option<NodeId> {
+    let mut i = 0;
+    let mut prior = None;
+    while i < statements.values.len() {
+        let id = statements.values[i];
+        let row = t.get(id);
+        if row.explicit {
+            return Some(id);
+        }
+        prior = first(prior, row.tree.meta);
+        i += 1;
+    }
+    prior
+}
+
+#[must_use]
+pub fn indicator(src: &[u8], state: &Parser, statements: &Items) -> Option<NodeId> {
+    let t = scan(src, state);
+    roots(&t, statements)
+}
+
 #[cfg(test)]
 #[path = "file_module_tests.rs"]
 mod tests;
