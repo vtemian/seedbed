@@ -41,7 +41,7 @@ theorem element_spec {value : Value} {v : Payload} (good : DataRel src x value v
     element value i ⦃ r => Picked src x i v.children r ⦄ := by
   cases good with
   | singleton rep last =>
-    unfold element
+    dsimp only [element]
     split
     · rw [WP.spec_ok, Picked, show i.val = 0 by scalar_tac]
       exact ⟨.some rep, fun _ _ => by scalar_tac⟩
@@ -74,15 +74,18 @@ theorem element_spec {value : Value} {v : Payload} (good : DataRel src x value v
       cases relIndex
       exact ⟨.none, fun _ h => nomatch h⟩
   | one child =>
-    unfold element
+    dsimp only [element]
     split
     · have eq : i.val = 0 := by scalar_tac
       rw [WP.spec_ok, Picked, eq]
-      cases child <;> exact ⟨by constructor <;> assumption, fun _ _ => by scalar_tac⟩
+      cases child with
+      | none => exact ⟨.none, fun _ _ => by scalar_tac⟩
+      | some rep => exact ⟨.some rep, fun _ _ => by scalar_tac⟩
     · have pos : 0 < i.val := by scalar_tac
       rw [WP.spec_ok, Picked, List.getElem?_eq_none]
       · exact ⟨.none, fun _ h => nomatch h⟩
-      cases child <;> simp [Payload.children] <;> scalar_tac
+      cases child <;> simp [Payload.children]
+      scalar_tac
   | many good => simpa [element, Payload.children] using member_spec good i
   | absent | token | flag | derived => exact (WP.spec_ok _).mpr (skipped i)
 

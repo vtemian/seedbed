@@ -62,11 +62,13 @@ theorem root (valid : x.Valid src kind f) : (projection src x).node .Source f.tr
   ⟨.source valid.tree, .root valid.tree⟩
 
 theorem root_flags_spec (x : SourceFile) (source : Bool) :
-    root_flags x source ⦃ r => r.view = { ambient := x.source_kind.spec.ambient,
-      possiblyContainsDynamicImport := source && x.hints.dynamic,
-      possiblyContainsImportMeta := source && x.hints.import_meta } ⦄ := by
+    root_flags x source ⦃ r => r.view =
+      { ambient := x.source_kind.spec.ambient
+        possiblyContainsDynamicImport := source && x.hints.dynamic
+        possiblyContainsImportMeta := source && x.hints.import_meta } ⦄ := by
   cases source <;> simp only [root_flags, SourceFile.kind, file.ambient_eq, Std.bind_ok,
-    Bool.false_eq_true, ↓reduceIte] <;> exact (WP.spec_ok _).mpr rfl
+    Bool.false_eq_true, ↓reduceIte, Context.root, context, SourceFile.possibly_contains_import_meta,
+    SourceFile.possibly_contains_dynamic_import, WP.spec_ok] <;> rfl
 
 theorem source_header {n : Full.Node} (tree : x.tree src = some n) :
     header x .Source ⦃ r => ∃ info, r = some info ∧ HeaderRel info n ⦄ := by

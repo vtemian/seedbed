@@ -18,10 +18,14 @@ theorem source_fields {n : Full.Node} (tree : x.tree src = some n) :
   rw [field]
   generalize k.val = i
   cases i with
-  | zero => exact (WP.spec_ok _).mpr (.cell rfl (.many (refs.many read)))
+  | zero =>
+    simp only [SourceFile.statements, many, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl (.many (refs.many read))
   | succ i =>
     cases i with
-    | zero => exact (WP.spec_ok _).mpr (.cell rfl (.one (.some .eof)))
+    | zero =>
+      simp only [one, Std.bind_ok, WP.spec_ok]
+      exact .cell rfl (.one (.some .eof))
     | succ i => exact (WP.spec_ok _).mpr .endOfSlots
 
 theorem eof_fields (src : Source) (x : SourceFile) :
@@ -52,23 +56,28 @@ theorem parameter_spec {key : Handle} {ident : Full.Node} {ty : Option NodeId}
   rw [parameter]
   generalize k.val = i
   cases i
-  · exact (WP.spec_ok _).mpr (.cell rfl .absent)
+  · simp only [many, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl .absent
   rename_i i
   cases i
-  · exact (WP.spec_ok _).mpr (.cell rfl (.one .none))
+  · simp only [one, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl (.one .none)
   rename_i i
   cases i
-  · exact (WP.spec_ok _).mpr (.cell rfl (.one (.some hk)))
+  · simp only [one, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl (.one (.some hk))
   rename_i i
   cases i
-  · exact (WP.spec_ok _).mpr (.cell rfl (.one .none))
+  · simp only [one, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl (.one .none)
   rename_i i
   cases i
-  · simp only [handle_eq, Std.bind_ok, WP.spec_ok]
+  · simp only [handle_eq, one, Std.bind_ok, WP.spec_ok]
     exact .cell rfl (.one ht)
   rename_i i
   cases i
-  · exact (WP.spec_ok _).mpr (.cell rfl (.one .none))
+  · simp only [one, Std.bind_ok, WP.spec_ok]
+    exact .cell rfl (.one .none)
   · exact (WP.spec_ok _).mpr .endOfSlots
 
 end seedbed_typescript.parser.full.check_view
