@@ -410,13 +410,41 @@ committed marks in every applicable dialect. It checks the reachable tree and th
 token trace including goals and leading trivia. Delimited lists have an outer range
 including the delimiters and an inner range ending before trivia on the closing token.
 Each rule spends one unit of depth. A miss restores the live token prefix.
-See `pending_functions.txt` and `pending_proofs.txt` for the remaining file
-and check alternatives.
+See `pending_functions.txt` and `pending_proofs.txt` for the remaining syntax checks.
 The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
 lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
 The token trace exposes only its live prefix. Rewinding never revives discarded slots.
 
-`parse(src, mode)` returns a tree through EOF or a parser error. `parse_checked(src, mode)`
+For the full grammar, select a `full::FileKind` with `full::file_name::of_name(path)`
+and call `full::parse_source_file(src, kind, depth)`. The returned `full::SourceFile`
+owns the arena, statement list and EOF. Start at `statements()` and follow node
+IDs with `node(id)`.
+The arena can also contain discarded alternatives and statements replaced during
+an await reparse. The list ends before EOF trivia. The live tokens of `trace()`
+include that trivia and reconstruct the original bytes. `full::FileError::Parse`
+preserves syntax, lexical and resource failures. Pragma diagnostics come after
+successful selection. Later syntax checks are a separate step.
+
+`indicator()` and `module()` describe the selected tree. The import flags
+come from the original pass. In a `.ts` file with
+`await /import.meta/ + x; await(y);` the first pass sees a module.
+Reparsing treats the apparent import as part of a regular
+expression, so the final tree has no module indicator and still carries the
+import-meta flag. A shared table summarizes each reachable subtree in both
+dialects. The original trace records committed left-hand-side stops, import
+types and statement ends. In `x < import.meta` a type-argument probe sets the
+dynamic-import flag. In `x++ < import.meta` the update ends after the last
+eligible stop, so that flag stays clear.
+
+`parse_source_file_spec` relates the translated entry to `Full.parseFile`
+under `U32.max < Usize.max`. `SourcePost.no_pending` rules out an unfinished
+grammar call. `SourcePost.enough` excludes depth exhaustion at the Lean fuel
+bound. Arena and token limits still apply. The differential probes in
+`make ts-tree-probes` compare the root, statements, EOF, import flags,
+indicator, reparse decision and token trace for all seven suffixes.
+
+For the initial grammar, `parse(src, mode)` returns a tree through EOF or a parser
+error. `parse_checked(src, mode)`
 adds the source-local checks on reachable nodes and preserves the exact tree on success.
 Both validate the entire source as UTF-8 once before parsing. The first malformed sequence
 is a lexical error at its leading byte, even after invalid syntax or inside a comment.
