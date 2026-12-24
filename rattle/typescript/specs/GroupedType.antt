@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌
+mod GroupedType (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, mark, close
+from Rattle.seedbed_typescript.specs.TypeForms cap use Parenthesized, ThisType, Nullable, ParenCalls,
+    ThisCalls, NullableCalls, missing-inner, grouped, receiver, narrowed, empty-question, unknown-type,
+    nullable-type, AfterQuestion
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use Parameter
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect, next, advance
+from Rattle.seedbed_typescript.specs.DocScan use ahead, mode
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+
+abbrev pub Group : Parser → Parser → Step → Type 0
+Group a b r = (d : Parenthesized (mark a) a b r) × Children (ParenCalls d)
+
+pub data Parentheses (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → Parameter (next a) b (Err e) → Parentheses a b (Err e)
+    wrap : {x y b : Parser} {r : Step} → Parameter (next a) x (Ok tt) → Expected 22 x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 197 y | Err _ ↦ y ] → Parentheses a b r
+
+open-group : {a b : Parser} {r : Step} → Group a b r → Parentheses a b r
+open-group {a} (missing-inner s d, children) =
+    invalid (rw (← (advance {a = a}).0 s) (d, ty.agreement.0 (children _ refl)))
+open-group {a} {r = r} (grouped {x = x} {y} s d right eq, children) =
+    wrap {x = x} {y = y} (rw (← (advance {a = a}).0 s) (d, ty.agreement.0 (children _ refl)))
+        ((expect {k = 22} {a = x} {b = y} {r = r}).0 right) eq
+
+close-group : {a b : Parser} {r : Step} → Parentheses a b r → Group a b r
+close-group {a} (invalid d) =
+    (missing-inner ((advance {a = a}).1 refl) d.0, λ _ eq. rw eq (ty.agreement.1 d.1))
+close-group {a} {r = r} (wrap {x} {y} d right eq) =
+    (grouped {y = y} ((advance {a = a}).1 refl) d.0 ((expect {k = 22} {a = x} {b = y} {r = r}).1 right) eq,
+        λ _ h. rw h (ty.agreement.1 d.1))
+
+pub group : {a b : Parser} {r : Step} → (Group a b r ↔ Parentheses a b r)
+group = (open-group, close-group)
+
+abbrev pub This : Parser → Parser → Step → Type 0
+This a b r = (d : ThisType (mark a) a b r) × Children (ThisCalls d)
+
+pub data Receiver (a : Parser) : Parser → Step → Type 0 where
+    simple : {b : Parser} → Emit 198 a b → ¬ (ts.Receiver b.token.kind b.line) → Receiver a b (Ok tt)
+    predicate : {p x b : Parser} {r : Step} → Emit 198 a p → ts.Receiver p.token.kind p.line →
+        Parameter (next p) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 183 x | Err _ ↦ x ] → Receiver a b r
+
+subject : {a b : Parser} {r : Step} → This a b r → Receiver a b r
+subject (receiver d n, _) = simple d (grind only (n))
+subject (narrowed {p} d k s child eq, sub) =
+    predicate d (grind only (k)) (rw (← (advance {a = p}).0 s) (child, ty.agreement.0 (sub _ refl))) eq
+
+narrow : {a b : Parser} {r : Step} → Receiver a b r → This a b r
+narrow (simple d n) = (receiver d (grind only (n)), λ _ h. absurd h)
+narrow (predicate {p} d k child eq) =
+    (narrowed d (grind only (k)) ((advance {a = p}).1 refl) child.0 eq, λ _ h. rw h (ty.agreement.1 child.1))
+
+pub this : {a b : Parser} {r : Step} → (This a b r ↔ Receiver a b r)
+this = (subject, narrow)
+
+abbrev pub resume : Parser → Parser
+resume a =
+    let i = a.token.start + 1 in
+    let d = ahead a i in
+    record a { token = d.0; line = d.1; end = i; doc_token = mode a i }
+
+pub split : {a p : Parser} → (AfterQuestion a p ↔ (a.token.start < a.token.end × p ≡ resume a))
+split {a} {p} =
+    let d = ahead a (a.token.start + 1) in
+    (λ h. (h.0, grind only (h.2, d.3 p.token p.line h.1)), λ h. rw h.1 (h.0, d.2, refl))
+
+abbrev pub Question : Parser → Parser → Step → Type 0
+Question a b r = (d : Nullable (mark a) a b r) × Children (NullableCalls d)
+
+pub data Prefix (a : Parser) : Parser → Step → Type 0 where
+    empty : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start → Reject 1110 a b e → Prefix a b (Err e)
+    unknown : {b : Parser} → a.token.start < a.token.end → ts.Stop (resume a).token.kind →
+        b ≡ close (mark a) 314 (resume a) → Prefix a b (Ok tt)
+    nullable : {x b : Parser} {r : Step} → a.token.start < a.token.end → ¬ (ts.Stop (resume a).token.kind) →
+        Parameter (resume a) x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 315 x | Err _ ↦ x ] → Prefix a b r
+
+read : {a b : Parser} {r : Step} → Question a b r → Prefix a b r
+read (empty-question short e, _) = empty short e
+read {a} (unknown-type {p} s k eq, _) =
+    let d = (split {a = a} {p = p}).0 s in
+    unknown d.0 (grind only (k, d.1)) (rw d.1 at eq)
+read {a} {r = r} (nullable-type {p} {x} s n child eq, sub) =
+    let d = (split {a = a} {p = p}).0 s in
+    let v : Parameter p x r = (child, ty.agreement.0 (sub _ refl)) in
+    nullable d.0 (grind only (n, d.1)) (rw d.1 at v) eq
+
+restore : {a b : Parser} {r : Step} → Prefix a b r → Question a b r
+restore (empty short e) = (empty-question short e, λ _ h. absurd h)
+restore {a} (unknown wide k eq) =
+    (unknown-type {p = resume a} ((split {a = a}).1 (wide, refl)) (grind only (k)) eq, λ _ h. absurd h)
+restore {a} (nullable wide n child eq) =
+    (nullable-type {p = resume a} ((split {a = a}).1 (wide, refl)) (grind only (n)) child.0 eq,
+        λ _ h. rw h (ty.agreement.1 child.1))
+
+pub question : {a b : Parser} {r : Step} → (Question a b r ↔ Prefix a b r)
+question = (read, restore)
