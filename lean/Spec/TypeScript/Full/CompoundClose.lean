@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.TypeCloseRun
 import Spec.TypeScript.Full.TypeArgumentsEval
 
@@ -30,12 +32,12 @@ def CompoundForm.build (f : CompoundForm) (ctx : Context) (span : Span) (items :
   | .tuple => Node.inContext ctx span .tupleType (.many items .nil)
   | .literal => Node.inContext ctx span .typeLiteral (.many items .nil)
 
-def compoundClose (f : CompoundForm) (src : Source) (ctx : Context) (start : Nat)
+def compoundClose (f : CompoundForm) (src : Read.Input) (ctx : Context) (start : Nat)
     (items : Items Node) (pos : Nat) : Reply Node :=
   bindReply (cutReply pos (typeCloseReply src ctx pos f.closing))
     (fun t q => .hit (f.build ctx ⟨start, t.span.stop⟩ items) q {})
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat}
   {items : Items Node} {f : CompoundForm}
 
 theorem compoundClose_committed : compoundClose f src ctx start items pos ≠ .fail .miss := by
@@ -54,12 +56,12 @@ theorem compoundClose_settled (owner : Rule) :
     exact fun eq => typeCloseReply_settled owner (eq ▸ h)
 
 theorem eval_compoundClose :
-    bindReply (cutReply pos (eval (owner := f.rule) src call ctx pos
+    bindReply (cutReply pos (Doc.eval (owner := f.rule) src.entry src.bytes call ctx pos
       (typeClose f.closing (requiredRight f.closing))))
       (fun t q => .hit (f.build ctx ⟨start, t.span.stop⟩ items) q {}) =
       compoundClose f src ctx start items pos := by
   have ne : f.closing ≠ .eof := by cases f <;> decide
-  rw [eval_typeCloseReply ne]
+  rw [eval_typeCloseReply (src := src) ne]
   rfl
 
 end Spec.TypeScript.Full
