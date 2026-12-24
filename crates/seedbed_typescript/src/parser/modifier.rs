@@ -2,8 +2,8 @@ use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Parsed, Parser, Request};
 use crate::parser::named::property_word;
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
 pub(super) fn modifier_kind(kind: TokenKind) -> bool {
@@ -53,7 +53,7 @@ fn can_follow_static(kind: TokenKind, stop_at_block: bool) -> bool {
     can_follow_modifier(kind) && !(stop_at_block && kind == TokenKind::LeftBrace)
 }
 
-fn same_line(src: &[u8], pos: usize, mode: Mode, kind: TokenKind) -> bool {
+fn same_line(src: Input<'_>, pos: usize, mode: Mode, kind: TokenKind) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -68,6 +68,10 @@ fn is_default_target(kind: TokenKind) -> bool {
 }
 
 pub(super) fn default_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
+    read_default_follows(Input { src, entry: None }, pos, mode)
+}
+
+pub(super) fn read_default_follows(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -80,12 +84,12 @@ pub(super) fn default_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
     }
 }
 
-fn export_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
+fn export_follows(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
     if next.kind == TokenKind::KwDefault {
-        default_follows(src, next.span.stop, mode)
+        read_default_follows(src, next.span.stop, mode)
     } else if next.kind == TokenKind::KwType {
         match scan(src, next.span.stop, Goal::Normal, mode) {
             Ok(after) => can_follow_export(after.kind),
@@ -96,9 +100,15 @@ fn export_follows(src: &[u8], pos: usize, mode: Mode) -> bool {
     }
 }
 
-fn modifier_follows(src: &[u8], pos: usize, mode: Mode, context: Context, kind: TokenKind) -> bool {
+fn modifier_follows(
+    src: Input<'_>,
+    pos: usize,
+    mode: Mode,
+    context: Context,
+    kind: TokenKind,
+) -> bool {
     if kind == TokenKind::KwDefault {
-        return default_follows(src, pos, mode);
+        return read_default_follows(src, pos, mode);
     }
     if kind == TokenKind::KwExport {
         return export_follows(src, pos, mode);
@@ -119,8 +129,8 @@ fn modifier_follows(src: &[u8], pos: usize, mode: Mode, context: Context, kind: 
     }
 }
 
-pub fn parse_modifier(
-    src: &[u8],
+pub(super) fn read_modifier(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -144,6 +154,14 @@ pub fn parse_modifier(
         });
     }
     record(state, request.context, item, Kind::Modifier(kind))
+}
+
+pub fn parse_modifier(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_modifier(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -280,5 +298,38 @@ mod tests {
         q.context.type_probe = true;
         assert!(parse_modifier(src, &mut state, q).is_ok());
         assert_eq!(state.log.checkpoint(), 1);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_export_uses_the_line_break_before_the_target() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request();
+            q.pos = 1;
+            assert!(matches!(
+                super::read_modifier(
+                    active(b"X\n* export default async\n* function"),
+                    &mut state,
+                    q
+                ),
+                Err(ParseError::Miss)
+            ));
+            let src = b"X\n* export\n* default async function";
+            let Ok(key) = super::read_modifier(active(src), &mut state, q) else {
+                panic!("expected export before default async function")
+            };
+            assert_eq!((key.span.start, key.span.stop), (4, 10));
+            assert_eq!(state.log.checkpoint(), 1);
+            let word = state.log.token(0).unwrap();
+            assert!(word.kind == TokenKind::KwExport);
+            assert!(word.preceding_line_break());
+        }
     }
 }
