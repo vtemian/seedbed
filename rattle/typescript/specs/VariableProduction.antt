@@ -3,12 +3,14 @@ mod VariableProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, mark, close
 from Rattle.seedbed_typescript.specs.Goals use target
-from Rattle.seedbed_typescript.specs.Derivations cap use Run, binding-variable, node, destructure, annotation, initialize
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, binding-variable, node, destructure
 from Rattle.seedbed_typescript.specs.BlockDriver use project
-from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Then, Call, next, stop
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Then, next, stop
 from Rattle.seedbed_typescript.specs.VariableDecision cap use Marker, marker
 use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
 use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.AnnotationProduction as ty
+use Rattle.seedbed_typescript.specs.InitializerProduction as init
 
 pub data Binding (allow : Bool) (a : Parser) : Parser → Step → Type 0 where
     private : {b : Parser} {e : Diagnostic} → ts.PrivateName a.token.kind → Reject ts.privateNameError a b e →
@@ -22,8 +24,8 @@ abbrev Finish : Parser → Clause
 Finish a _ p b r = b ≡ close (mark a) 261 p × r ≡ Ok tt
 
 abbrev pub Meaning : Bool → Parser → Parser → Step → Type 0
-Meaning allow a = Then (λ _. Binding allow) (Then (Call (annotation true false))
-    (Then (Call initialize) (Finish a))) false a
+Meaning allow a = Then (λ _. Binding allow) (Then (λ _. ty.Meaning cap true)
+    (Then (λ _. init.Meaning cap) (Finish a))) false a
 
 pub forward : {allow : Bool} {a b : Parser} {r : Step} →
     Run (binding-variable allow a b r) → Meaning allow a b r
@@ -31,13 +33,15 @@ forward (node (decl.private-name k d) _) = stop (private k d)
 forward (node (decl.name-error k _) sub) = stop (rejected k (sub _ refl))
 forward {allow} {a} (node (decl.annotation-error {q} h _) sub) =
     next (bound h.1 (sub _ (inl refl)) ((marker {allow = allow} {a = a} {p = h.0} {q = q}).0 h.3))
-        (stop (sub _ (inr refl)))
+        (stop (ty.forward (sub _ (inr refl))))
 forward {allow} {a} (node (decl.initializer-error {q} h _ _) sub) =
     next (bound h.1 (sub _ (inl refl)) ((marker {allow = allow} {a = a} {p = h.0} {q = q}).0 h.3))
-        (next (sub _ (inr (inl refl))) (stop (sub _ (inr (inr refl)))))
+        (next (ty.forward (sub _ (inr (inl refl))))
+            (stop (init.forward (sub _ (inr (inr refl))))))
 forward {allow} {a} (node (decl.declared {q} h _ _ eq) sub) =
     next (bound h.1 (sub _ (inl refl)) ((marker {allow = allow} {a = a} {p = h.0} {q = q}).0 h.3))
-        (next (sub _ (inr (inl refl))) (next (sub _ (inr (inr refl))) (eq, refl)))
+        (next (ty.forward (sub _ (inr (inl refl))))
+            (next (init.forward (sub _ (inr (inr refl)))) (eq, refl)))
 
 name : {allow : Bool} {a q : Parser} → Binding allow a q (Ok tt) →
     (h : decl.Name allow a q) × Run (destructure target a h.0 (Ok tt))
@@ -48,15 +52,20 @@ pub reverse : {allow : Bool} {a b : Parser} {r : Step} →
     Meaning allow a b r → Run (binding-variable allow a b r)
 reverse (stop (private k d)) = node (decl.private-name k d) (λ _ j. absurd j)
 reverse (stop (rejected k d)) = node (decl.name-error k (project d)) (λ _ j. rw j d)
-reverse (next x (stop t)) =
+reverse (next x (stop bad)) =
+    let t = ty.reverse bad in
     let h = name x in
     node (decl.annotation-error h.0 (project t))
         (λ _ j. elim j [ | inl k ↦ rw k h.1 | inr k ↦ rw k t ])
-reverse (next x (next t (stop u))) =
+reverse (next x (next annotated (stop bad))) =
+    let t = ty.reverse annotated in
+    let u = init.reverse bad in
     let h = name x in
     node (decl.initializer-error h.0 (project t) (project u))
         (λ _ j. elim j [ | inl k ↦ rw k h.1 | inr (inl k) ↦ rw k t | inr (inr k) ↦ rw k u ])
-reverse (next x (next t (next u done))) =
+reverse (next x (next annotated (next value done))) =
+    let t = ty.reverse annotated in
+    let u = init.reverse value in
     let h = name x in
     rw done.1 (node (decl.declared h.0 (project t) (project u) done.0)
         (λ _ j. elim j [ | inl k ↦ rw k h.1 | inr (inl k) ↦ rw k t | inr (inr k) ↦ rw k u ]))
