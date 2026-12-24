@@ -70,7 +70,7 @@ theorem Delivers.mono {Q R : Post} (h : Delivers src depth Q step s)
 
 theorem Children.value (ih : Children src depth) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hd : q.depth.val = depth)
-    (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx) (h : s.log.Valid) :
+    (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid) :
     enter src s q k ⦃ next t => Delivers src q.depth.val (valuePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         (rule.decode k) ctx q.pos.val)) next t ⦄ := by

@@ -43,7 +43,9 @@ theorem Children.cursorNode {src : Slice U8} {q : full.Request} {s : full.Parser
   · apply WP.spec_mono (ih.node k plain hm hc h)
     rintro ⟨next, t⟩ go
     exact go.cursor _
-  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm hc h)
+  have eligible : EntryContext (specSource src) s (rule.decode (.Node k)) q.context ctx := by
+    cases k <;> first | exact hc | contradiction
+  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm eligible h)
   rintro ⟨next, t⟩ go
   apply go.mono
   intro r out post

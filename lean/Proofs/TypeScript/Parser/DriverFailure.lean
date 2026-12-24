@@ -32,7 +32,7 @@ theorem Delivers.forward_failure {B : Type} {src : Slice U8} {s : full.Parser}
     {q : full.Request} {ctx : Initial.Context} {k : rule.Rule}
     {rel : full.Parser → dispatch.Value → B → Nat → Prop} {why : Initial.Failure}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid)
+    (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid)
     (eq : Initial.run (Full.incremental Full.driverRules) (specSource src)
       q.depth.val (rule.decode k) ctx q.pos.val = .fail why) :
     Delivers src (q.depth.val + 1) (relatedPost rel s (.fail why)) (.Call k q .Forward) s := by

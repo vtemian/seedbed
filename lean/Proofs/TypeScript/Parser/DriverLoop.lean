@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverStack
+import Proofs.TypeScript.Parser.DriverJsxContext
 import Proofs.TypeScript.Parser.Dispatch
 import Spec.TypeScript.Full.DriverRun
 open Aeneas Aeneas.Std Result
@@ -69,7 +70,8 @@ abbrev EntryRel := dispatch.EntryRel
 
 def Children (src : Slice U8) (d : Nat) : Prop :=
   ∀ (s : full.Parser) (q : full.Request) (k : rule.Rule) (ctx : Initial.Context),
-    q.depth.val = d → ctx.mode = specMode s.mode → q.context = full.project ctx → s.log.Valid →
+    q.depth.val = d → ctx.mode = specMode s.mode →
+    EntryContext (specSource src) s (rule.decode k) q.context ctx → s.log.Valid →
     enter src s q k ⦃ next t => Delivers src q.depth.val (fun r out =>
       dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode k)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val

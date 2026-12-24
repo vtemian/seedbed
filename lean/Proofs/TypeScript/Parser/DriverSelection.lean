@@ -14,7 +14,7 @@ private theorem select_ref {src : Slice U8} {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {owner : Rule} {label : String} {k : rule.Rule} {next : Next}
     {tail : Initial.Reply (Full.Value (rule.decode k))}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid)
+    (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid)
     (rest : ∀ t : full.Parser, ctx.mode = specMode t.mode → t.log.Valid →
       retry q next ⦃ step => Delivers src (q.depth.val + 1) (childPost src q.pos.val k t tail) step t ⦄) :
     Delivers src (q.depth.val + 1) (childPost src q.pos.val k s

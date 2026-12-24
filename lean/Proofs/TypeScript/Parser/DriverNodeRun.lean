@@ -21,6 +21,7 @@ variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 def nodeLike : rule.NodeRule → Bool
+  | .JsxElement | .JsxChild | .JsxAttributeValue => false
   | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement
   | .ElementAccess | .ImportTypeAttributes => false
   | _ => true

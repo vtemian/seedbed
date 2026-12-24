@@ -28,7 +28,9 @@ theorem Children.node (ih : Children src q.depth.val) (k : rule.NodeRule)
     (hc : q.context = full.project ctx) (h : s.log.Valid) :
     enter src s q (.Node k) ⦃ next t => Delivers src q.depth.val (nodePost src s
       (nodeRun (specSource src) q.depth.val k ctx q.pos.val)) next t ⦄ := by
-  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm hc h)
+  have eligible : EntryContext (specSource src) s (rule.decode (.Node k)) q.context ctx := by
+    cases k <;> first | exact hc | contradiction
+  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm eligible h)
   rintro ⟨next, t⟩ go
   exact go.mono fun _ _ post => (post_node k plain).mp post
 
