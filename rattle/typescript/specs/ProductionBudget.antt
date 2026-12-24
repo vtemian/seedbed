@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
     parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.TailRules use Continue
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready
 from Rattle.seedbed_typescript.specs.RuleBudget use bound, Result as Answer, Stable, stable
 from Rattle.seedbed_typescript.specs.Replay use Ordinary
@@ -31,7 +32,7 @@ abbrev pub Prefix : Goal → Type 0
 Prefix goal = Run goal → Ordinary goal → Stable cap goal
 
 abbrev pub Sufficient : Goal → Type 0
-Sufficient (g.probe heritage a _ _) = Start a → (b : Parser) × (r : Bool) × Stable cap (g.probe heritage a b (Ok r))
+Sufficient (g.probe heritage a _ _) = Start a → (b : Parser) × (r : Continue cap) × Stable cap (g.probe heritage a b r)
 Sufficient (g.doc-value a _ _) = Start a → Answer cap g.doc-value a
 Sufficient (g.doc-parameter a _ _) = Start a → Answer cap g.doc-parameter a
 Sufficient (g.arrow-signature async a _ _) = Start a → Answer cap (g.arrow-signature async) a

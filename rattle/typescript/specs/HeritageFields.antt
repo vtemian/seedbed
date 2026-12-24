@@ -44,7 +44,7 @@ stationary (call _ _ _ d) = absurd (grind only (d.0))
 stationary (tagged _ _ d) = absurd (grind only (d.0))
 stationary (stop {args = true} _ _ _ _ h) = absurd (h (refl, refl))
 stationary (stop {args = false} l _ _ plain _) =
-    (plain, elim (l.1 (grind)) [ | absent _ eq ↦ eq | attempt _ _ _ _ _ eq ↦ eq refl ])
+    (plain, elim (l.1 (grind)) [ | absent _ eq ↦ eq | attempt _ _ _ _ _ _ eq ↦ eq refl ])
 
 span : {a b : Parser} → Chain false false false a true b (Ok tt) → Span (mark a) b
 span (done pre lead tail end) =

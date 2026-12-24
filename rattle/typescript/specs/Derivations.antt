@@ -100,7 +100,7 @@ pub from Rattle.seedbed_typescript.specs.TupleRules cap use TuplePrefixCalls, Tu
 pub from Rattle.seedbed_typescript.specs.DocRules cap use DocPrefixCalls, DocListCalls, DocFunctionCalls, DocValueCalls
 pub from Rattle.seedbed_typescript.specs.DocRules cap use DocParameterCalls
 pub from Rattle.seedbed_typescript.specs.AnnotationRules cap use AliasTypeCalls, AssertionCalls, ReturnCalls, AnnotationCalls
-pub from Rattle.seedbed_typescript.specs.TypeArguments cap use ProbeCalls, TypeItemCalls, TypeArgumentCalls
+pub from Rattle.seedbed_typescript.specs.TypeArguments cap use TrailCalls, ProbeCalls, TypeItemCalls, TypeArgumentCalls
 pub from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
 pub from Rattle.seedbed_typescript.specs.TemplateRules cap use Substituted, SubstitutionCalls, SpanCalls, TemplateCalls
 pub from Rattle.seedbed_typescript.specs.ExpressionRules cap use Children

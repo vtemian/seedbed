@@ -1,0 +1,180 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Probe {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as fields
+from Rattle.seedbed_typescript.specs.TypeArgumentRestart use restored, retried
+from Rattle.seedbed_typescript.specs.Restart use rewind, keep
+from Rattle.seedbed_typescript.specs.Grammar use frame-compose
+from Rattle.seedbed_typescript.specs.FrameDriver use same
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr, refl, true, false, Ok, Err, Some, None, ◌<◌, ◌≡◌
+
+pub parser-impl-Parser-a-reopen-returns-then-kind-ne28-clause-choice :
+    needs.parser-impl-Parser-a-reopen-returns-then-kind-ne28-clause-choice-goal
+parser-impl-Parser-a-reopen-returns-then-kind-ne28-clause-choice known =
+    let back : known.args.self.new ≡ rewind known.args.saved known.args.self.old = grind in
+    (λ eq. absurd (grind only (eq)), λ _. (elim known.after-if-not-missing-2.branch [
+        | inl off ↦ inl (grind)
+        | inr shut ↦ inr (record known.borrow-restore.new {
+            token = shut.scan_at.result.0; line = shut.scan_at.result.1; end = known.args.error.offset;
+            doc_token = doc.mode known.borrow-restore.new known.args.error.offset
+          }, (rw (← known.end-self, back) at shut.scan_at.ensures.trace, grind), grind)
+      ], back))
+
+pub parser-expression-type_args-returns-then-not-matches-clause-run :
+    needs.parser-expression-type_args-returns-then-not-matches-clause-run-goal
+parser-expression-type_args-returns-then-not-matches-clause-run known =
+    links.checked-probe (rule.absent (grind) known.end-p) tt
+
+pub parser-expression-type_args-returns-then-not-matches-clause-derivation :
+    needs.parser-expression-type_args-returns-then-not-matches-clause-derivation-goal
+parser-expression-type_args-returns-then-not-matches-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-not-matches-clause-run known)
+
+pub parser-expression-type_args-loop-p-init : needs.parser-expression-type_args-loop-p-init-goal
+parser-expression-type_args-loop-p-init known =
+    (grind, known.split_less.ensures.frame, (rule.opening known.split_less.ensures.transition, tt))
+
+pub parser-expression-type_args-returns-then-code-eq2321-clause-run :
+    needs.parser-expression-type_args-returns-then-code-eq2321-clause-run-goal
+parser-expression-type_args-returns-then-code-eq2321-clause-run known =
+    let pre = known.loop-p.invariant.2 in
+    links.checked-probe (rule.exhausted (grind) pre.0 (grind) (grind)) (pre.1, grind)
+
+pub parser-expression-type_args-returns-then-code-eq2321-clause-derivation :
+    needs.parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal
+parser-expression-type_args-returns-then-code-eq2321-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-code-eq2321-clause-run known)
+
+pub parser-expression-type_args-returns-then-not-reopen-clause-rollback :
+    needs.parser-expression-type_args-returns-then-not-reopen-clause-rollback-goal
+parser-expression-type_args-returns-then-not-reopen-clause-rollback known _ =
+    let moved = frame-compose {cap = 256} {a = known.args.p.old} {b = known.loop-p.p}
+        {c = known.borrow-parse_type_arguments.new}
+        known.loop-p.invariant.1 known.parse_type_arguments-error.ensures.frame in
+    let home = restored 256 known.save-point.result known.args.p.old known.borrow-parse_type_arguments.new
+        moved known.save-point.ensures.value in
+    grind only (known.end-p, (known.reopen.ensures.choice.1 known.if-not-reopen.is).1, home)
+
+pub parser-expression-type_args-returns-then-not-reopen-clause-form : needs.parser-expression-type_args-returns-then-not-reopen-clause-form-goal
+parser-expression-type_args-returns-then-not-reopen-clause-form known _ =
+    grind only (parser-expression-type_args-returns-then-not-reopen-clause-rollback known refl)
+
+pub parser-expression-type_args-returns-then-not-reopen-clause-frame : needs.parser-expression-type_args-returns-then-not-reopen-clause-frame-goal
+parser-expression-type_args-returns-then-not-reopen-clause-frame known =
+    rw (parser-expression-type_args-returns-then-not-reopen-clause-rollback known refl) (same 256 known.args.p.old)
+
+pub parser-expression-type_args-returns-then-not-reopen-clause-run :
+    needs.parser-expression-type_args-returns-then-not-reopen-clause-run-goal
+parser-expression-type_args-returns-then-not-reopen-clause-run known =
+    let pre = known.loop-p.invariant.2 in
+    let moved = frame-compose {cap = 256} {a = known.args.p.old} {b = known.loop-p.p}
+        {c = known.borrow-parse_type_arguments.new}
+        known.loop-p.invariant.1 known.parse_type_arguments-error.ensures.frame in
+    let home = restored 256 known.save-point.result known.args.p.old known.borrow-parse_type_arguments.new
+        moved known.save-point.ensures.value in
+    let deep : known.save-point.result.depth ≡ known.loop-p.p.depth = grind in
+    let shut = (retried {cap = 256} known.save-point.result known.args.p.old known.loop-p.p known.borrow-parse_type_arguments.new
+        known.borrow-reopen.new home deep known.reopen.ensures.choice).1 known.if-not-reopen.is in
+    links.checked-probe
+        (rule.attempt {q = known.loop-p.p} {x = known.borrow-parse_type_arguments.new} {r = Err known.in-Err.field-0}
+            (grind) pre.0 (grind) shut (known.if-code-eq2321.is, refl)
+            (λ eq. absurd (grind only (eq)))
+            (λ _. parser-expression-type_args-returns-then-not-reopen-clause-rollback known refl))
+        (pre.1, grind)
+
+pub parser-expression-type_args-returns-then-not-reopen-clause-derivation :
+    needs.parser-expression-type_args-returns-then-not-reopen-clause-derivation-goal
+parser-expression-type_args-returns-then-not-reopen-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-not-reopen-clause-run known)
+
+pub parser-expression-type_args-loop-p-smaller : needs.parser-expression-type_args-loop-p-smaller-goal
+parser-expression-type_args-loop-p-smaller known =
+    let moved = frame-compose {cap = 256} {a = known.args.p.old} {b = known.loop-p.p}
+        {c = known.borrow-parse_type_arguments.new}
+        known.loop-p.invariant.1 known.parse_type_arguments-error.ensures.frame in
+    let home = restored 256 known.save-point.result known.args.p.old known.borrow-parse_type_arguments.new
+        moved known.save-point.ensures.value in
+    let deep : known.save-point.result.depth ≡ known.loop-p.p.depth = grind in
+    let hit = (retried {cap = 256} known.save-point.result known.args.p.old known.loop-p.p known.borrow-parse_type_arguments.new
+        known.borrow-reopen.new home deep known.reopen.ensures.choice).0 known.if-not-reopen.is in
+    let start : known.loop-p.p.token.start < known.borrow-reopen.new.token.start =
+        grind only (hit.0.2, hit.1.1.0.1, hit.1.3) in
+    grind
+
+pub parser-expression-type_args-loop-p-preserved : needs.parser-expression-type_args-loop-p-preserved-goal
+parser-expression-type_args-loop-p-preserved known =
+    let pre = known.loop-p.invariant.2 in
+    let moved = frame-compose {cap = 256} {a = known.args.p.old} {b = known.loop-p.p}
+        {c = known.borrow-parse_type_arguments.new}
+        known.loop-p.invariant.1 known.parse_type_arguments-error.ensures.frame in
+    let home = restored 256 known.save-point.result known.args.p.old known.borrow-parse_type_arguments.new
+        moved known.save-point.ensures.value in
+    let deep : known.save-point.result.depth ≡ known.loop-p.p.depth = grind in
+    let hit = (retried {cap = 256} known.save-point.result known.args.p.old known.loop-p.p known.borrow-parse_type_arguments.new
+        known.borrow-reopen.new home deep known.reopen.ensures.choice).0 known.if-not-reopen.is in
+    let child : rule.Arguments known.loop-p.p known.borrow-parse_type_arguments.new (Err known.in-Err.field-0) = grind in
+    let next = rule.missing pre.0 child hit.0 hit.1 in
+    let first : known.if-is_none.first ≡ Some (keep known.loop-p.first known.in-Err.field-0) = grind in
+    (grind only (hit.1), grind only (hit.1), rw first (next, (pre.1, grind)))
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-run :
+    needs.parser-expression-type_args-returns-then-follows_instantiation-clause-run-goal
+parser-expression-type_args-returns-then-follows_instantiation-clause-run known =
+    let pre = known.loop-p.invariant.2 in
+    elim known.match-first.branch [
+      | inl late ↦
+          let kept : links.Restarts known.args.p.old (Some late.in-Some.field-0) known.loop-p.p =
+              rw late.in-Some.is at pre in
+          rw (known.end-p, late.value-is) (links.checked-probe
+              (rule.recovered {q = known.loop-p.p} (grind) kept.0 (grind) (grind)) (kept.1, grind))
+      | inr clean ↦ rw (known.end-p, clean.value-is) (links.checked-probe
+          (rule.attempt {q = known.loop-p.p} {x = known.borrow-parse_type_arguments.new} {r = Ok tt}
+              (grind) pre.0 (grind) tt (grind) (λ _. (refl, clean.in-None.is)) (λ eq. absurd (grind only (eq))))
+          (pre.1, grind))
+    ]
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-derivation :
+    needs.parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal
+parser-expression-type_args-returns-then-follows_instantiation-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-fields :
+    needs.parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal
+parser-expression-type_args-returns-then-follows_instantiation-clause-fields known ok =
+    fields.applied (rw ok at (parser-expression-type_args-returns-then-follows_instantiation-clause-run known))
+
+pub parser-expression-type_args-returns-clause-rollback :
+    needs.parser-expression-type_args-returns-clause-rollback-goal
+parser-expression-type_args-returns-clause-rollback known _ =
+    let moved = frame-compose {cap = 256} {a = known.args.p.old} {b = known.loop-p.p}
+        {c = known.borrow-parse_type_arguments.new}
+        known.loop-p.invariant.1 known.parse_type_arguments-error.ensures.frame in
+    let home = restored 256 known.save-point.result known.args.p.old known.borrow-parse_type_arguments.new
+        moved known.save-point.ensures.value in
+    grind only (known.restore.ensures.value, home)
+
+pub parser-expression-type_args-returns-clause-form : needs.parser-expression-type_args-returns-clause-form-goal
+parser-expression-type_args-returns-clause-form known _ =
+    grind only (parser-expression-type_args-returns-clause-rollback known refl)
+
+pub parser-expression-type_args-returns-clause-frame : needs.parser-expression-type_args-returns-clause-frame-goal
+parser-expression-type_args-returns-clause-frame known =
+    rw (parser-expression-type_args-returns-clause-rollback known refl) (same 256 known.args.p.old)
+
+pub parser-expression-type_args-returns-clause-run : needs.parser-expression-type_args-returns-clause-run-goal
+parser-expression-type_args-returns-clause-run known =
+    let pre = known.loop-p.invariant.2 in
+    links.checked-probe
+        (rule.attempt {q = known.loop-p.p} {x = known.borrow-parse_type_arguments.new} {r = Ok tt}
+            (grind) pre.0 (grind) tt (grind) (λ eq. absurd (grind only (eq)))
+            (λ _. parser-expression-type_args-returns-clause-rollback known refl))
+        (pre.1, grind)
+
+pub parser-expression-type_args-returns-clause-derivation :
+    needs.parser-expression-type_args-returns-clause-derivation-goal
+parser-expression-type_args-returns-clause-derivation known =
+    links.project (parser-expression-type_args-returns-clause-run known)

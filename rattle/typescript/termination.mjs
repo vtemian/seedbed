@@ -99,6 +99,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_template_type') invariant += ' × links.TypeSpanPrefix now.args.p.old now.p.old'
       if (fn === 'parse_tuple') invariant += ' × links.TuplePrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × links.TypeItems now.args.p.old now.p.old'
+      if (fn === 'type_args') invariant += ' × links.Restarts now.args.p.old now.first now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old'
       if (fn === 'parse_union' || fn === 'parse_intersection') {
         const [active, part] = fn === 'parse_union'

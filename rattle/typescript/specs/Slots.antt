@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, [], refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Delimiter, ordinary, Absent, absent, visible
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, Observed, Contextual, Delimiter, ordinary, Absent, absent, visible
 from Rattle.seedbed_typescript.specs.Fields use join, Item, Output, field, separate, left
 from Rattle.seedbed_typescript.specs.Forest use View, nil
 from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
@@ -82,7 +82,7 @@ unique (inr x) (inr y) h _ _ _ n =
     let same = separate x.4 y.4 h in
     (same.0, end-agrees x.5 (rw same.2 y.5) n, same.3)
 
-pub token : (a : Parser) (k : ℕ) → Delimiter k → Valid (point a) → a.token.kind ≡ k →
+pub token : (a : Parser) (k : ℕ) → ¬ (Contextual k) → Valid (point a) → a.token.kind ≡ k →
     Token a.source.now a.end k a.token.end
 token a k simple cur hit =
     (a.token.start, rw (← hit) (ordinary cur (grind only (simple, hit))))
@@ -97,7 +97,7 @@ pub read : (category : ℕ → Type 0) (a b : Parser) (k : ℕ) →
     (v : View) × Optional category a.source.now a.end k b.token.end v × Output a b v
 read category a b k simple cur pre move hit blank filled =
     let done = move.1 cur in
-    let sep : Token a.source.now b.end k b.token.end = rw done.3 (token b k simple done.0 hit) in
+    let sep : Token a.source.now b.end k b.token.end = rw done.3 (token b k simple.0 done.0 hit) in
     let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in
     elim cases [
       | inl h ↦ (nil, inl (rw (blank h).0 sep, refl), grind only ((blank h).1, vacant a.nodes))

@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, inl, inr
 mod TailProof (cap : ℕ) (deco : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use close, issue
-from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Member, Later, Tail
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue, Member, Later, Tail, Reported
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, TailCalls
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
@@ -84,15 +84,28 @@ after _ _ _ _ _ _ _ _ _ _ _ (end _ n _) (call _ h _) = absurd (n.1 h)
 after m _ heritage opt a args p b c r s (end _ _ l) (end _ _ u) = final m a args heritage opt p b c r s l u
 
 pub data Plan (m : Mark) (ctor heritage opt mode : Bool) (a : Parser) : Parser → Continue → Type 0 where
-    fail : {b : Parser} {e : Diagnostic} → types.Plan heritage mode a b (Err e) →
-        Plan m ctor heritage opt mode a b (Err e)
+    fail : {b : Parser} {e : Diagnostic} → heritage ≡ true × a.token.kind ≡ 30 →
+        types.Plan heritage mode a b (Err e) → Plan m ctor heritage opt mode a b (Err e)
+    explained : {b : Parser} {e d : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
+        types.Plan heritage mode a b (Err e) → Reported ctor opt a.token.start b e d →
+        Plan m ctor heritage opt mode a b (Err d)
     next : {p b : Parser} {args : Bool} {r : Continue} → types.Plan heritage mode a p (Ok args) →
         After m ctor heritage opt a args mode p b r → Plan m ctor heritage opt mode a b r
 
 pub same : (m : Mark) (ctor heritage opt : Bool) → Same (Plan m ctor heritage opt)
-same _ _ h _ a b c r s (fail l) (fail u) = types.agree h a b c r s l u
-same _ _ h _ a b _ r _ (fail l) (next {p} {args} u _) = absurd (grind only (types.agree h a b p r (Ok args) l u))
-same _ _ h _ a _ c _ s (next {p} {args} l _) (fail u) = absurd (grind only (types.agree h a p c (Ok args) s l u))
+same _ _ h _ a b c r s (fail _ l) (fail _ u) = types.agree h a b c r s l u
+same _ _ _ _ _ _ _ _ _ (fail k _) (explained n _ _) = absurd (n k)
+same _ _ _ _ _ _ _ _ _ (explained n _ _) (fail k _) = absurd (n k)
+same _ _ h _ a b c _ _ (explained {e = e} _ l x) (explained {e = f} _ u y) =
+    let eq = types.agree h a b c (Err e) (Err f) l u in
+    let dot = types.member b {y = y.0} x.1 (rw eq.0 y.1) in
+    (eq.0, grind only (eq.0, eq.1, dot, x.2, y.2))
+same _ _ h _ a b _ _ _ (explained {e = e} _ l _) (next {p} {args} u _) =
+    absurd (grind only (types.agree h a b p (Err e) (Ok args) l u))
+same _ _ h _ a _ c _ _ (next {p} {args} l _) (explained {e = e} _ u _) =
+    absurd (grind only (types.agree h a p c (Ok args) (Err e) l u))
+same _ _ h _ a b _ r _ (fail _ l) (next {p} {args} u _) = absurd (grind only (types.agree h a b p r (Ok args) l u))
+same _ _ h _ a _ c _ s (next {p} {args} l _) (fail _ u) = absurd (grind only (types.agree h a p c (Ok args) s l u))
 same m ctor h opt a b c r s (next {p} {args} l d) (next {p = q} {args = x} u e) =
     let eq = types.agree h a p q (Ok args) (Ok x) l u in
     let flag : args ≡ x = grind only (eq.1) in
@@ -101,8 +114,8 @@ same m ctor h opt a b c r s (next {p} {args} l d) (next {p = q} {args = x} u e) 
 pub plan : (mode : Bool) {m : Mark} {ctor heritage opt : Bool} {a b : Parser} {r : Continue} →
     (d : Tail m ctor heritage opt deco a b r) →
     ((g : Goal) → Need (TailCalls d) g → Evidence mode g) → Plan m ctor heritage opt mode a b r
-plan _ (atoms.probe-error n _) sub = fail (inr (n, sub _ refl))
-plan _ (atoms.arguments-error {e = e} h k _) sub = fail (inl ((h, k), Err e, sub _ refl, refl))
+plan _ (atoms.probe-error n _ out) sub = explained n (inr (n, sub _ refl)) out
+plan _ (atoms.arguments-error {e = e} h k _) sub = fail (h, k) (inl ((h, k), Err e, sub _ refl, refl))
 plan mode {m} {heritage = h} {a} {b} {r} (atoms.tagged {p} {args} l k d) sub =
     next (types.list mode h args a p l (sub _ (inl refl)))
         (tagged k (invoke.tag m mode p b r d (λ g n. sub g (inr n))))

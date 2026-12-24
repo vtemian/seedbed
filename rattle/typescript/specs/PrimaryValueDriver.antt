@@ -68,8 +68,8 @@ base ctor deco a ready inputs hit =
     elim cases [
       | inl trial ↦
           let t = angle a x.0 ready inputs d.0 in
-          bad t.0 (super-error-at x.0 (Ok t.1))
-              (super-error {p = x.0} hit x.1 (Some (Ok t.1)) (trial, refl), λ _ j. rw j t.2)
+          bad t.0 (super-error-at x.0 t.1)
+              (super-error {p = x.0} hit x.1 (Some t.1) (trial, refl), λ _ j. rw j t.2)
               (frame.compose a x.0 t.0 d.0 t.3)
       | inr (inl ok) ↦
           (x.0, Ok tt, (super hit x.1 ok, λ _ j. absurd j), d.0, λ _.

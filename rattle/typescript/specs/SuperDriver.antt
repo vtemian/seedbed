@@ -5,14 +5,23 @@ from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 from Rattle.seedbed_typescript.specs.AtomStart use super-error-at
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, probe
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.MemberDriver cap use Inputs
-from Rattle.seedbed_typescript.specs.ProbeDriver cap use total as probe-arguments
+from Rattle.seedbed_typescript.specs.ProbeDriver cap use total as probe-arguments, Result as Answered
 from Rattle.seedbed_typescript.specs.TerminalDriver use fail
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
 abbrev pub Rejected : Parser → Type 0
-Rejected p = (b : Parser) × (hit : Bool) × Run (probe false p b (Ok hit)) ×
-    Done cap p b (Err (super-error-at p (Ok hit)))
+Rejected p = (b : Parser) × (r : Continue) × Run (probe false p b r) ×
+    Done cap p b (Err (super-error-at p r))
+
+rejected : (p : Parser) → Ready cap 0 p → Answered false p → Rejected p
+rejected p _ (b, Ok true, run, done, _) =
+    (b, Ok true, run, (done.0, done.1, grind, λ bad. absurd (grind only (bad))))
+rejected p ready (_, Ok false, run, _, undo) =
+    (p, Ok false, rw (undo refl) at run, fail cap 1034 p ready.0 (grind))
+rejected p _ (b, Err e, run, done, _) =
+    (b, Err e, run, (done.0, done.1, grind only (done.2), λ bad. absurd (grind only (bad))))
 
 pub angle : (a p : Parser) → Ready cap 0 a → Inputs (cost cap 8 a) →
     Done cap a p (Ok tt) → Rejected p
@@ -20,10 +29,4 @@ angle a p cur inputs prefix =
     let ready : Ready cap 0 p = frame.after a p cur prefix (grind) in
     let d = probe-arguments false p ready (λ mode q r lt. inputs.1.0.1 mode q r
         (grind only (lt, (prefix.3 refl).0))) in
-    let cases : (d.1 ≡ true) ⊎ (d.1 ≡ false) = grind in
-    elim cases [
-      | inl hit ↦
-          (d.0, true, rw hit at d.2, (d.3.0, d.3.1, grind, λ bad. absurd (grind only (bad))))
-      | inr rollback ↦
-          (p, false, rw (d.4 rollback, rollback) at d.2, fail cap 1034 p ready.0 (grind))
-    ]
+    rejected p ready d

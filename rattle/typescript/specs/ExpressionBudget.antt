@@ -16,6 +16,7 @@ from Rattle.seedbed_typescript.specs.TypeDriver cap use entries
 from Rattle.seedbed_typescript.specs.GroupDriver cap use test
 from Rattle.seedbed_typescript.specs.JsxElementDriver cap use elements
 from Rattle.seedbed_typescript.specs.UnaryDriver cap use unaries
+from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.ArrowRules cap use ResultOfProbe
 from Rattle.seedbed_typescript.specs.ModifierDriver cap use erase
 from Rattle.seedbed_typescript.specs.AtomStart use Tag
@@ -89,11 +90,15 @@ literal tagged a head cur =
     let d = templates.total tagged a cur head (inputs (cost cap 3 a)).1.0.0 in
     (d.0, d.1, stable d.2 d.3.2)
 
+settled : (r : Continue) → Clear (erase r) → Clear r
+settled (Ok _) _ = tt
+settled (Err _) h = h
+
 pub type-probe : (heritage : Bool) (a : Parser) → Ready cap 0 a →
-    (b : Parser) × (answer : Bool) × Stable cap (probe heritage a b (Ok answer))
+    (b : Parser) × (r : Continue) × Stable cap (probe heritage a b r)
 type-probe heritage a cur =
     let d = arguments.total heritage a cur (inputs (cost cap 3 a)).1.0.1 in
-    (d.0, d.1, stable d.2 tt)
+    (d.0, d.1, stable d.2 (settled d.1 d.3.2))
 
 pub signature : (async : Bool) (a : Parser) → Ready cap 1 a → Result cap (arrow-signature async) a
 signature async a cur =

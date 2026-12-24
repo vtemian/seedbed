@@ -61,7 +61,7 @@ statements cap s evaluate p src cur more =
 
 abbrev pub Fragment : List ℕ → Type 0
 Fragment s = (i : ℕ) (t : Token) (line : Bool) → Look s i t line →
-    (t.kind ≡ 1) ⊎ Basic 0 t.kind
+    (t.kind ≡ 1) ⊎ (Basic 0 t.kind × ¬ (t.kind ≡ 28))
 
 pub simple : (cap : ℕ) (s : List ℕ) → Fragment s → raw.Statements cap s
 simple cap s fragment =

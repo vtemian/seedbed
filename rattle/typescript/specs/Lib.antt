@@ -121,7 +121,9 @@ pub mod Unary
 pub mod PowerAgreement
 pub mod TypeEntry
 pub mod EntryReplay
+pub mod Restart
 pub mod TypeArguments
+pub mod TypeArgumentRestart
 pub mod AnnotationRules
 pub mod DocRules
 pub mod TupleRules
