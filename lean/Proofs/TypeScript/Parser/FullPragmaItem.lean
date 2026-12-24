@@ -31,7 +31,8 @@ private theorem dependency_spec (src : Source) (item : token.Trivia) (xs : Slice
   | some value =>
     step with argument_spec line "name"
       (Array.to_slice (Array.make 4#usize [110#u8, 97#u8, 109#u8, 101#u8])) rfl as ⟨key, hk⟩
-    simp [Pragma.view, Amd.view, specTrivia, ← hk]
+    rw [← hk]
+    simp [Pragma.view, Amd.view, specTrivia]
 
 theorem one_spec (src : Slice U8) (item : token.Trivia)
     (lo : item.span.start.val ≤ item.span.stop.val)
@@ -49,7 +50,7 @@ theorem one_spec (src : Slice U8) (item : token.Trivia)
         cases h : item.kind <;> simp_all [specTrivia, specTriviaKind]
     rw [absent]
     cases h : item.kind <;> simp_all [one]
-  simp only [one, line, Std.bind_ok, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  simp only [one, line, Std.bind_ok, ↓reduceIte]
   step with units_spec src item.span false lo hi as ⟨chars, safe, textEq⟩
   let xs := alloc.vec.Vec.deref chars
   have deref : xs.val = chars.val := by simp [xs, alloc.vec.Vec.deref]
@@ -58,7 +59,6 @@ theorem one_spec (src : Slice U8) (item : token.Trivia)
     simp [letters, deref, textEq, idConvert, Full.pragmaText, specTrivia, specSpan]
   have kind : (specTrivia item).kind = .lineComment := by simp [specTrivia, specTriviaKind, line]
   have valid : Line (specSource src) item xs := ⟨kind, hi, deref.symm ▸ safe, same⟩
-  simp only [lift, Std.bind_ok]
   step with directive_spec (specSource src) (specTrivia item) xs kind same as ⟨d, hd⟩
   rw [hd]
   cases Full.pragmaName (specSource src) (specTrivia item) with
@@ -66,8 +66,10 @@ theorem one_spec (src : Slice U8) (item : token.Trivia)
   | some k =>
     cases k with
     | reference =>
+      simp only [lexeme.select]
       step with reference_spec src item xs valid as ⟨r, hr⟩
-      simp [Pragma.view, hr, specTrivia]
+      rw [← hr]
+      rfl
     | amdModule => exact module_spec (specSource src) item xs valid
     | amdDependency => exact dependency_spec (specSource src) item xs valid
 

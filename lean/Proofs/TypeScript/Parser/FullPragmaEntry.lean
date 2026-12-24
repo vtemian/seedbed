@@ -32,11 +32,9 @@ private theorem loop_spec (src : Slice U8) (pos : Usize) (found : Option Pragma)
       | none => exact loop_spec src t.span.stop found
       | some p =>
         cases found with
-        | some => simp [core.option.Option.is_some]
+        | some => simp
         | none =>
-          simpa only [core.option.Option.is_some, Std.bind_ok, Option.map_none, Option.map_some,
-            Option.isSome_none, Bool.false_eq_true, ↓reduceIte] using
-            loop_spec src t.span.stop (some p)
+          exact loop_spec src t.span.stop (some p)
 termination_by (specSource src).length - pos.val
 decreasing_by all_goals exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le lo hi) lo
 
@@ -56,7 +54,7 @@ theorem parse_reference_directive_spec (src : Slice U8) (kind : FileKind) (item 
       r.map Reference.view = (Full.singlePragma (specSource src)).bind Full.Pragma.referenceValue ∧
       Full.referenceBody.run kind (specSource src) =
         (r.map Reference.view).map Full.ReferenceDirective.choice ⦄ := by
-  rw [Full.referenceBody_run, ← h, parse_reference_directive]
+  rw [Full.referenceBody_run, ← h, parse_reference_directive.eq_def]
   cases item with
   | none => rw [WP.spec_ok]; exact ⟨rfl, rfl⟩
   | some value => cases value <;> rw [WP.spec_ok] <;> exact ⟨rfl, rfl⟩
@@ -67,7 +65,7 @@ theorem parse_amd_directive_spec (src : Slice U8) (kind : FileKind) (item : Opti
       r.map Amd.view = (Full.singlePragma (specSource src)).bind Full.Pragma.amdValue ∧
       Full.amdBody.run kind (specSource src) =
         (r.map Amd.view).map Full.AmdDirective.choice ⦄ := by
-  rw [Full.amdBody_run, ← h, parse_amd_directive]
+  rw [Full.amdBody_run, ← h, parse_amd_directive.eq_def]
   cases item with
   | none => rw [WP.spec_ok]; exact ⟨rfl, rfl⟩
   | some value => cases value <;> rw [WP.spec_ok] <;> exact ⟨rfl, rfl⟩
