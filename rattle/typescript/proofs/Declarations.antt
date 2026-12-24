@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.VariableProduction 256 as declarator
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
@@ -746,3 +747,28 @@ pub parser-declaration-class_member-returns-clause-compiler :
 parser-declaration-class_member-returns-clause-compiler known = λ ok.
     checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
         (parser-declaration-class_member-returns-clause-fields known ok)
+
+pub parser-statement-parse_variable-returns-then-at-clause-choice :
+    needs.parser-statement-parse_variable-returns-then-at-clause-choice-goal
+parser-statement-parse_variable-returns-then-at-clause-choice known =
+    declarator.forward (parser-statement-parse_variable-returns-then-at-clause-run known)
+
+pub parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice :
+    needs.parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice-goal
+parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice known =
+    declarator.forward (parser-statement-parse_variable-returns-in_err-parse_binding-clause-run known)
+
+pub parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice :
+    needs.parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice-goal
+parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice known =
+    declarator.forward (parser-statement-parse_variable-returns-in_err-parse_annotation-clause-run known)
+
+pub parser-statement-parse_variable-returns-in_err-initializer-clause-choice :
+    needs.parser-statement-parse_variable-returns-in_err-initializer-clause-choice-goal
+parser-statement-parse_variable-returns-in_err-initializer-clause-choice known =
+    declarator.forward (parser-statement-parse_variable-returns-in_err-initializer-clause-run known)
+
+pub parser-statement-parse_variable-returns-clause-choice :
+    needs.parser-statement-parse_variable-returns-clause-choice-goal
+parser-statement-parse_variable-returns-clause-choice known =
+    declarator.forward (parser-statement-parse_variable-returns-clause-run known)
