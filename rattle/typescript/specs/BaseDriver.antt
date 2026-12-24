@@ -7,6 +7,8 @@ from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart
 from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
 from Rattle.seedbed_typescript.specs.TypeForms cap use Star
 from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Question
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.AtomicProof cap use Raw
 from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, atom
 from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
 from Rattle.seedbed_typescript.specs.OperandDriver cap use Bases
@@ -24,6 +26,28 @@ use Rattle.seedbed_typescript.specs.NamedDriver cap as named
 abbrev Result : Parser → Type 0
 Result a = Answer cap (Basic false) a
 
+pub collect : (a b : Parser) (r : Step) → Frame a b →
+    (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) →
+    Names a b r → Literals (mark a) a b r → Star a b r → InvalidBase a b r →
+    (a.token.kind ≡ 19 → containers.Object a b r) → (a.token.kind ≡ 23 → containers.ListType a b r) →
+    (a.token.kind ≡ 21 → groups.Paren a b r) → (a.token.kind ≡ 110 → groups.This a b r) →
+    (Question a → groups.QuestionType a b r) → (a.token.kind ≡ 16 → containers.Substitution a b r) →
+    Raw false a b r
+collect a b r frame shape names lit star invalid obj tuple paren this question template =
+    let core : Atomic a b r =
+        (frame, λ ok. ((shape ok).0.0, (shape ok).0.1, (shape ok).1), names.0, names.1.0,
+         λ h. (obj h).0, λ h. (tuple h).0, (λ h. (paren h).0, λ h. (this h).0),
+         lit, (star, λ h. (question h).0), invalid, λ h. (template h).0) in
+    (core, λ g j. elim j [
+      | inl (inl h) ↦ names.1.1 g h
+      | inl (inr (inl h)) ↦ (template h.0).1 g h.1
+      | inl (inr (inr h)) ↦ (question h.0).1 g h.1
+      | inr (inl h) ↦ (obj h.0).1 g h.1
+      | inr (inr (inl h)) ↦ (tuple h.0).1 g h.1
+      | inr (inr (inr (inl h))) ↦ (paren h.0).1 g h.1
+      | inr (inr (inr (inr h))) ↦ (this h.0).1 g h.1
+    ])
+
 assemble : (a b : Parser) (r : Step) → Done cap a b r → (r ≡ Ok tt → Shape a b) →
     Names a b r → Literals (mark a) a b r → Star a b r → InvalidBase a b r →
     (a.token.kind ≡ 19 → containers.Object a b r) → (a.token.kind ≡ 23 → containers.ListType a b r) →
@@ -31,21 +55,10 @@ assemble : (a b : Parser) (r : Step) → Done cap a b r → (r ≡ Ok tt → Sha
     (Question a → groups.QuestionType a b r) → (a.token.kind ≡ 16 → containers.Substitution a b r) →
     (a.token.kind ≡ 54 → containers.NonNull a b r) → Result a
 assemble a b r done shape names lit star invalid obj tuple paren this question template bang =
-    let core : Atomic a b r =
-        (done.0, λ ok. ((shape ok).0, (shape ok).1, grind only ((done.3 ok).0)), names.0, names.1.0,
-         λ h. (obj h).0, λ h. (tuple h).0, (λ h. (paren h).0, λ h. (this h).0),
-         lit, (star, λ h. (question h).0), invalid, λ h. (template h).0) in
-    let d : BaseSyntax atom a b r = (core, λ h. (bang h).0) in
-    (b, r, (d, λ g j. elim j [
-      | inl (inl (inl h)) ↦ names.1.1 g h
-      | inl (inl (inr (inl h))) ↦ (template h.0).1 g h.1
-      | inl (inl (inr (inr h))) ↦ (question h.0).1 g h.1
-      | inl (inr (inl h)) ↦ (obj h.0).1 g h.1
-      | inl (inr (inr (inl h))) ↦ (tuple h.0).1 g h.1
-      | inl (inr (inr (inr (inl h)))) ↦ (paren h.0).1 g h.1
-      | inl (inr (inr (inr (inr h)))) ↦ (this h.0).1 g h.1
-      | inr h ↦ (bang h.0).1 g h.1
-    ]), done)
+    let t = collect a b r done.0 (λ ok. (shape ok, grind only ((done.3 ok).0)))
+        names lit star invalid obj tuple paren this question template in
+    let d : BaseSyntax atom a b r = (t.0, λ h. (bang h).0) in
+    (b, r, (d, λ g j. elim j [ | inl h ↦ t.1 g h | inr h ↦ (bang h.0).1 g h.1 ]), done)
 
 nonliteral : (a b : Parser) (r : Step) → ¬ (literals.Start a) → Literals (mark a) a b r
 nonliteral _ _ _ other =
