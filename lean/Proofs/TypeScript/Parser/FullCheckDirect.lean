@@ -25,11 +25,11 @@ theorem direct_intro {fs : List Field}
 theorem optional_one_eq (role : Usize) (child : Option NodeId) :
     (do let value ← handle child; let f ← one role value; ok (some f)) =
       ok (some ⟨role, .One (maybe child)⟩) := by
-  cases child <;> rfl
+  simp only [handle_eq, one, Std.bind_ok]
 
 theorem optional_many_eq (role : Usize) (xs : Option Items) :
     (do let f ← layouts.optional_many role xs; ok (some f)) = ok (some ⟨role, .Many xs⟩) := by
-  cases xs <;> rfl
+  cases xs <;> simp only [layouts.optional_many, many, Std.bind_ok]
 
 theorem lowered {k : token.TokenKind} {t : TokenKind} (h : specTokenKind k = t) :
     k = token.TokenKind.ofNat t.ctorIdx := by
