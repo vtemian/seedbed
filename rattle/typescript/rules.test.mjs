@@ -400,7 +400,13 @@ test('compiler list stops include EOF, fallthrough, inverted tests and lookahead
   assert.deepEqual(cases.get('TupleElementTypes').tokens, cases.get('ArrayBindingElements').tokens)
   assert.deepEqual(cases.get('VariableDeclarations'), {
     id: 8, tokens: [1, 20, 27, 39, 103, 165], line: true,
-    binding: { patterns: [19, 23, 81], of: 165, close: 22 }
+    binding: {
+      patterns: [19, 23, 81], of: 165, close: 22,
+      declaration: {
+        heads: [115, 121, 87, 160, 135], await: 135, using: 160, patterns: [23, 19], bang: 54,
+        private: 81, keyword: [83, 166], codes: [18029, 1389, 1134]
+      }
+    }
   })
   assert.deepEqual(cases.get('JsxChildren'), { id: 14, tokens: [1], pair: [30, 44] })
   assert.deepEqual(cases.get('TypeArguments'), { id: 20, tokens: [1], except: k.CommaToken })
@@ -440,6 +446,13 @@ test('variable lists distinguish binding starts from contextual of lookahead', (
   assert.throws(() => change(list, 'lookAhead', 'tryParse'), /variable omission/)
   assert.throws(() => change(list, 'createMissingList', 'createNodeArray'), /variable list entry/)
   assert.throws(() => change(list, 'savedDisallowIn);', 'false);'), /variable list entry/)
+  assert.throws(() => change(list, 'Debug.assert(isAwaitUsingDeclaration());', ''), /variable heads/)
+  assert.throws(() => change('parseVariableDeclarationAllowExclamation', 'true', 'false'), /variable callback/)
+  assert.equal(change('parseVariableDeclaration', '54', '55').declaration.bang, 55)
+  assert.throws(() => change('parseVariableDeclaration', '!scanner2', 'scanner2'), /variable declaration/)
+  assert.throws(() => change('parseIdentifierOrPattern', 'parseObjectBindingPattern', 'other'), /variable patterns/)
+  assert.throws(() => change('parseInitializer', 'true', 'false'), /variable initializer/)
+  assert.throws(() => change('parsingContextErrors', 'Variable_declaration_expected', 'other'), /variable list error/)
 })
 
 test('parser list calls preserve context, item, brackets and test order', () => {

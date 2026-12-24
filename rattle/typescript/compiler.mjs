@@ -379,6 +379,73 @@ function stopTest(parser, name, test) {
   return { tokens: tokenAlternatives(test) }
 }
 
+function variableProduction(parser, id, list) {
+  const k = ts.SyntaxKind
+  const flags = ts.NodeFlags
+  const body = name => parser.get(name).body.statements
+  declarationBindings(parser)
+  checkCompilerCode('variable heads', list.slice(0, 3), `
+    const pos = getNodePos();
+    let flags = 0;
+    switch (token()) {
+      case ${k.VarKeyword}: break;
+      case ${k.LetKeyword}: flags |= ${flags.Let}; break;
+      case ${k.ConstKeyword}: flags |= ${flags.Const}; break;
+      case ${k.UsingKeyword}: flags |= ${flags.Using}; break;
+      case ${k.AwaitKeyword}:
+        Debug.assert(isAwaitUsingDeclaration());
+        flags |= ${flags.AwaitUsing};
+        nextToken();
+        break;
+      default: Debug.fail();
+    }`)
+  const heads = [...tokenSwitch(list[2]).keys()].filter(v => v !== null)
+  checkCompilerCode('variable callback', body('parseVariableDeclarationAllowExclamation'),
+    'return parseVariableDeclaration(true);')
+  checkCompilerCode('variable patterns', body('parseIdentifierOrPattern'), `
+    if (token() === ${k.OpenBracketToken}) { return parseArrayBindingPattern(); }
+    if (token() === ${k.OpenBraceToken}) { return parseObjectBindingPattern(); }
+    return parseBindingIdentifier(privateIdentifierDiagnosticMessage);`)
+  checkCompilerCode('binding identifier', body('parseBindingIdentifier'),
+    'return createIdentifier(isBindingIdentifier(), void 0, privateIdentifierDiagnosticMessage);')
+  checkCompilerCode('private binding', body('createIdentifier').slice(1, 2), `
+    if (token() === ${k.PrivateIdentifier}) {
+      parseErrorAtCurrentToken(privateIdentifierDiagnosticMessage ||
+        Diagnostics.Private_identifiers_are_not_allowed_outside_class_bodies);
+      return createIdentifier(true);
+    }`)
+  const declaration = body('parseVariableDeclaration')
+  const bang = testToken(declaration[4].expression.left.right)
+  checkCompilerCode('variable declaration', declaration, `
+    const pos = getNodePos();
+    const hasJSDoc = hasPrecedingJSDocComment();
+    const name = parseIdentifierOrPattern(Diagnostics.Private_identifiers_are_not_allowed_in_variable_declarations);
+    let exclamationToken;
+    if (allowExclamation && name.kind === ${k.Identifier} && token() === ${bang} &&
+        !scanner2.hasPrecedingLineBreak()) { exclamationToken = parseTokenNode(); }
+    const type = parseTypeAnnotation();
+    const initializer = isInOrOfKeyword(token()) ? void 0 : parseInitializer();
+    const node = factoryCreateVariableDeclaration(name, exclamationToken, type, initializer);
+    return withJSDoc(finishNode(node, pos), hasJSDoc);`)
+  checkCompilerCode('variable annotation', body('parseTypeAnnotation'),
+    `return parseOptional(${k.ColonToken}) ? parseType() : void 0;`)
+  checkCompilerCode('variable initializer', body('parseInitializer'),
+    `return parseOptional(${k.EqualsToken}) ? parseAssignmentExpressionOrHigher(true) : void 0;`)
+  const errors = tokenSwitch(body('parsingContextErrors')[0], 'context')
+  checkCompilerCode('variable list error', errors.get(id), `
+    return isKeyword(token()) ?
+      parseErrorAtCurrentToken(Diagnostics._0_is_not_allowed_as_a_variable_declaration_name, tokenToString(token())) :
+      parseErrorAtCurrentToken(Diagnostics.Variable_declaration_expected);`)
+  const codes = [ts.Diagnostics.Private_identifiers_are_not_allowed_in_variable_declarations,
+    ts.Diagnostics._0_is_not_allowed_as_a_variable_declaration_name, ts.Diagnostics.Variable_declaration_expected]
+  if (!codes.every(d => Number.isInteger(d?.code))) throw Error('Expected variable diagnostic codes')
+  for (let i = 0; i <= k.LastToken; i++) {
+    if (ts.isKeyword(i) !== (k.FirstKeyword <= i && i <= k.LastKeyword)) throw Error('Unexpected keyword range')
+  }
+  return { heads, await: k.AwaitKeyword, using: k.UsingKeyword, patterns: [k.OpenBracketToken, k.OpenBraceToken],
+    bang, private: k.PrivateIdentifier, keyword: [k.FirstKeyword, k.LastKeyword], codes: codes.map(d => d.code) }
+}
+
 function variableItems(parser, id, arm) {
   checkCompilerCode('variable list item', arm, 'return isBindingIdentifierOrPrivateIdentifierOrPattern();')
   const item = singleReturn(parser.get('isBindingIdentifierOrPrivateIdentifierOrPattern').body.statements)
@@ -412,7 +479,7 @@ function variableItems(parser, id, arm) {
       setDisallowInContext(savedDisallowIn);
     }
     return finishNode(factoryCreateVariableDeclarationList(declarations, flags), pos);`)
-  return { patterns, of, close }
+  return { patterns, of, close, declaration: variableProduction(parser, id, list) }
 }
 
 export function listCases(parser) {
