@@ -50,3 +50,7 @@ tuple/tuple_check__13.ts	ts	tuple_type.brackets	tuple_check.optional_rest	8:23
 tuple/tuple_check__14.ts	ts	tuple_type.brackets	tuple_check.optional_rest	pass
 tuple/tuple_check__15.tsx	tsx	tuple_type.brackets	tuple_check.optional_rest	8:22
 tuple/tuple_check__16.tsx	tsx	tuple_type.brackets	tuple_check.optional_rest	pass
+tuple/tuple_check__17.ts	ts	tuple_type.brackets	tuple_check.trailing_optional	10:17
+tuple/tuple_check__18.ts	ts	tuple_type.brackets	tuple_check.trailing_optional	pass
+tuple/tuple_check__19.tsx	tsx	tuple_type.brackets	tuple_check.trailing_optional	10:26
+tuple/tuple_check__20.tsx	tsx	tuple_type.brackets	tuple_check.trailing_optional	pass
