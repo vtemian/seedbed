@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadModifierFollow
+import Proofs.TypeScript.Parser.ParserLogical
 import Proofs.TypeScript.Parser.FullAccessName
 import Proofs.TypeScript.Parser.Parse
 import Spec.TypeScript.Full.ModifierFollow
@@ -7,10 +9,10 @@ namespace seedbed_typescript.parser.modifier
 
 open Spec.TypeScript
 
-private theorem normal_scan (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    ∃ r, scanner.scan src pos .Normal mode = ok r ∧
-      specScan r = Initial.scan (specSource src) pos.val .normal (specMode mode) := by
-  exact file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+private theorem normal_scan (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+    ∃ r, reader.scan src pos .Normal mode = ok r ∧
+      specScan r = Initial.Doc.Reader.scan ⟨specMode mode, src.spec.entry⟩ src.spec.bytes pos.val .normal := by
+  exact file.result_of_spec (reader.scan_spec src pos .Normal mode)
 
 private theorem line_break_eq (x : token.Token) :
     x.preceding_line_break = ok (specToken x).precedingLineBreak := by
@@ -36,12 +38,12 @@ private theorem can_follow_export_eq (x : token.Token) :
     kind_ne, Std.bind_ok, show (specToken x).kind = specTokenKind x.kind by rfl]
   cases x.kind <;> rfl
 
-private theorem same_line_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
+private theorem same_line_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
     (k : token.TokenKind) :
     same_line src pos mode k =
-      ok (Full.sameLineAhead (specSource src) pos.val (specMode mode) (specTokenKind k)) := by
+      ok (Full.Read.sameLineAhead src.spec pos.val (specMode mode) (specTokenKind k)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
-  rw [same_line, hi, Full.sameLineAhead, ← hs]
+  rw [same_line, hi, Full.Read.sameLineAhead, ← hs]
   cases item with
   | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
@@ -53,10 +55,10 @@ private theorem is_default_target_eq (k : token.TokenKind) :
     is_default_target k = ok (Full.isDefaultTarget (specTokenKind k)) := by
   cases k <;> rfl
 
-theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    default_follows src pos mode = ok (Full.defaultAhead (specSource src) pos.val (specMode mode)) := by
+theorem read_default_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+    read_default_follows src pos mode = ok (Full.Read.defaultAhead src.spec pos.val (specMode mode)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
-  rw [default_follows, hi, Full.defaultAhead, ← hs]
+  rw [read_default_follows, hi, Full.Read.defaultAhead, ← hs]
   cases item with
   | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
@@ -71,14 +73,14 @@ theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
     · simp only [ite_eq_left hf]; rfl
     · simp only [ite_eq_right hf]
 
-private theorem export_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    export_follows src pos mode = ok (Full.exportAhead (specSource src) pos.val (specMode mode)) := by
+private theorem export_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+    export_follows src pos mode = ok (Full.Read.exportAhead src.spec pos.val (specMode mode)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
-  rw [export_follows, hi, Full.exportAhead, ← hs]
+  rw [export_follows, hi, Full.Read.exportAhead, ← hs]
   cases item with
   | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
-    simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, default_follows_eq,
+    simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, read_default_follows_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show (specToken x).span.stop = x.span.stop.val by rfl,
       show specTokenKind .KwDefault = .kwDefault by rfl,
@@ -96,12 +98,12 @@ private theorem export_follows_eq (src : Slice U8) (pos : Usize) (mode : token.M
     · simp only [ite_eq_right ht]
       exact can_follow_export_eq x
 
-theorem modifier_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
+theorem modifier_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
     (ctx : Initial.Context) (k : token.TokenKind) (hm : ctx.mode = specMode mode) :
     modifier_follows src pos mode (full.project ctx) k =
-      ok (Full.modifierAhead (specSource src) ctx pos.val (specTokenKind k)) := by
-  simp only [modifier_follows, Full.modifierAhead, kind_eq k, Std.bind_ok, decide_eq_true_eq,
-    default_follows_eq, export_follows_eq, hm, show specTokenKind .KwDefault = .kwDefault by rfl,
+      ok (Full.Read.modifierAhead src.spec ctx pos.val (specTokenKind k)) := by
+  simp only [modifier_follows, Full.Read.modifierAhead, kind_eq k, Std.bind_ok, decide_eq_true_eq,
+    read_default_follows_eq, export_follows_eq, hm, show specTokenKind .KwDefault = .kwDefault by rfl,
     show specTokenKind .KwExport = .kwExport by rfl,
     show specTokenKind .KwConst = .kwConst by rfl, show specTokenKind .KwStatic = .kwStatic by rfl]
   by_cases hd : specTokenKind k = .kwDefault
@@ -130,5 +132,11 @@ theorem modifier_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
       cases Full.canFollowModifier (specToken x) <;> cases ctx.flags.stopAtStaticBlock <;> simp
     · simp only [ite_eq_right ht]
       cases (specToken x).precedingLineBreak <;> rfl
+
+theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
+    default_follows src pos mode = ok (Full.defaultAhead (specSource src) pos.val (specMode mode)) := by
+  rw [default_follows, read_default_follows_eq]
+  change ok (Full.Read.defaultAhead ⟨specSource src, none⟩ pos.val (specMode mode)) = _
+  rw [Full.Read.defaultAhead_none]
 
 end seedbed_typescript.parser.modifier
