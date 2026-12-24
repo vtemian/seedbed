@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -514,6 +514,41 @@ test('invalid declaration names use the compiler diagnostic and blank-token tabl
   assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
   assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
   assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
+})
+
+test('callable constituents use the innermost active separator and the full signature start', () => {
+  const parser = parserFunctions()
+  const rule = callableGuard(parser)
+  assert.deepEqual(rule, { angle: 30, paren: 21, abstract: 128, construct: 105,
+    union: { fn: 1385, ctor: 1386 }, intersection: { fn: 1387, ctor: 1388 } })
+  for (const prefix of ['|', '&', 'A |', 'A &', 'A | &']) {
+    const row = prefix.endsWith('&') ? rule.intersection : rule.union
+    for (const head of ['()', '<T>(t: T)', 'new ()', 'abstract new ()']) {
+      const start = 'type T = ' + prefix
+      const code = head.includes('new') ? row.ctor : row.fn
+      for (const tail of [' => T', ' =>']) {
+        const source = start + ' /*trivia*/ ' + head + tail
+        const file = ts.createSourceFile('case.ts', source, ts.ScriptTarget.Latest)
+        const errors = [...file.parseDiagnostics].sort((a, b) => a.start - b.start)
+        assert.deepEqual([errors[0].code, errors[0].start], [code, start.length], source)
+      }
+    }
+  }
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return callableGuard(new Map(parser).set(name, file.statements[0]))
+  }
+  const reject = 'parseFunctionOrConstructorTypeToError'
+  assert.throws(() => change(reject, 'isInUnionType ?', '!isInUnionType ?'), /callable diagnostic/)
+  assert.throws(() => change(reject, 'isFunctionTypeNode', 'isConstructorTypeNode'), /callable diagnostic/)
+  assert.throws(() => change(reject, 'Function_type_notation', 'Unknown'), /Unknown callable diagnostic/)
+  assert.throws(() => change('isStartOfFunctionTypeOrConstructorType', '&&', '||'), /callable start/)
+  assert.throws(() => change('nextTokenIsNewKeyword', 'nextToken();', ''), /abstract constructor/)
+  assert.throws(() => change('parseFunctionOrConstructorType', 'parseOptional', 'parseExpected'), /signature factory/)
+  assert.throws(() => change('getNodePos', 'getTokenFullStart', 'getTokenStart'), /signature full start/)
+  assert.throws(() => change('parseErrorAtRange', 'range.pos', 'range.end'), /signature range/)
 })
 
 test('type operators use the compiler precedence, leading separator and ordered factory operands', () => {

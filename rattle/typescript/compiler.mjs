@@ -590,6 +590,84 @@ export function invalidNames(parser) {
   return rows
 }
 
+export function callableGuard(parser) {
+  const body = name => parser.get(name).body.statements
+  const k = ts.SyntaxKind
+  const angle = k.LessThanToken
+  const paren = k.OpenParenToken
+  const abstract = k.AbstractKeyword
+  const construct = k.NewKeyword
+  checkCompilerCode('callable start', body('isStartOfFunctionTypeOrConstructorType'), `
+    if (token() === ${angle}) { return true; }
+    if (token() === ${paren} && lookAhead(isUnambiguouslyStartOfFunctionType)) { return true; }
+    return token() === ${construct} || token() === ${abstract} && lookAhead(nextTokenIsNewKeyword);`)
+  checkCompilerCode('abstract constructor', body('nextTokenIsNewKeyword'), `
+    nextToken();
+    return token() === ${construct};`)
+  checkCompilerCode('constructor modifier', body('parseModifiersForConstructorType'), `
+    let modifiers;
+    if (token() === ${abstract}) {
+      const pos = getNodePos();
+      nextToken();
+      const modifier = finishNode(factoryCreateToken(${abstract}), pos);
+      modifiers = createNodeArray([modifier], pos);
+    }
+    return modifiers;`)
+  checkCompilerCode('signature factory', body('parseFunctionOrConstructorType'), `
+    const pos = getNodePos();
+    const hasJSDoc = hasPrecedingJSDocComment();
+    const modifiers = parseModifiersForConstructorType();
+    const isConstructorType = parseOptional(${construct});
+    Debug.assert(!modifiers || isConstructorType, "Per isStartOfFunctionOrConstructorType, a function type cannot have modifiers.");
+    const typeParameters = parseTypeParameters();
+    const parameters = parseParameters(4);
+    const type = parseReturnType(${k.EqualsGreaterThanToken}, false);
+    const node = isConstructorType ? factory2.createConstructorTypeNode(modifiers, typeParameters, parameters, type)
+      : factory2.createFunctionTypeNode(typeParameters, parameters, type);
+    return withJSDoc(finishNode(node, pos), hasJSDoc);`)
+  const result = ts.factory.createKeywordTypeNode(k.UnknownKeyword)
+  if (!ts.isFunctionTypeNode(ts.factory.createFunctionTypeNode(undefined, [], result)) ||
+      ts.isFunctionTypeNode(ts.factory.createConstructorTypeNode(undefined, undefined, [], result))) {
+    throw Error('Expected distinct function and constructor nodes')
+  }
+  checkCompilerCode('signature full start', body('getNodePos'), 'return scanner2.getTokenFullStart();')
+  checkCompilerCode('signature position', body('finishNode').slice(0, 1),
+    'setTextRangePosEnd(node, pos, end ?? scanner2.getTokenFullStart());')
+  checkCompilerCode('signature range', body('parseErrorAtRange'), 'parseErrorAt(range.pos, range.end, message, ...args);')
+  checkCompilerCode('diagnostic start', body('parseErrorAt'), 'return parseErrorAtPosition(start, end - start, message, ...args);')
+  const reject = parser.get('parseFunctionOrConstructorTypeToError')
+  checkCompilerCode('callable context', reject.parameters, 'isInUnionType')
+  const statements = reject.body.statements
+  const branch = statements[0].thenStatement.statements[2]
+  function diagnostic(node) {
+    if (!node || !ts.isPropertyAccessExpression(node) || node.expression.getText() !== 'Diagnostics' ||
+        !Number.isInteger(ts.Diagnostics[node.name.text]?.code)) throw Error('Unknown callable diagnostic')
+    return node.name.text
+  }
+  function select(block) {
+    const pair = block.statements[0].expression.right
+    if (!ts.isConditionalExpression(pair)) throw Error('Expected two callable diagnostics')
+    return [diagnostic(pair.whenTrue), diagnostic(pair.whenFalse)]
+  }
+  const [fn, intersectionFn] = select(branch.thenStatement)
+  const [ctor, intersectionCtor] = select(branch.elseStatement)
+  checkCompilerCode('callable diagnostic', statements, `
+    if (isStartOfFunctionTypeOrConstructorType()) {
+      const type = parseFunctionOrConstructorType();
+      let diagnostic;
+      if (isFunctionTypeNode(type)) {
+        diagnostic = isInUnionType ? Diagnostics.${fn} : Diagnostics.${intersectionFn};
+      } else {
+        diagnostic = isInUnionType ? Diagnostics.${ctor} : Diagnostics.${intersectionCtor};
+      }
+      parseErrorAtRange(type, diagnostic);
+      return type;
+    }
+    return void 0;`)
+  const row = (f, c) => ({ fn: ts.Diagnostics[f].code, ctor: ts.Diagnostics[c].code })
+  return { angle, paren, abstract, construct, union: row(fn, ctor), intersection: row(intersectionFn, intersectionCtor) }
+}
+
 export function typeSeries(parser) {
   function production(name, expected) {
     const statements = parser.get(name).body.statements
