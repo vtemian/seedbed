@@ -3,10 +3,14 @@ use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::check_enum_member_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
 use crate::check::index::check_index_check;
+pub use crate::check::operator::Slots as OperatorSlots;
+use crate::check::operator::check_operator_check;
 pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
 
+pub const OPERATOR_DELETE_OPERAND: usize = 34;
+pub const OPERATOR_DELETE_PRIVATE: usize = 35;
 pub const TUPLE_REQUIRED: usize = 187;
 pub const TUPLE_REPEATED_REST: usize = 188;
 pub const TUPLE_OPTIONAL_AFTER_REST: usize = 189;
@@ -26,6 +30,7 @@ pub struct Pair {
 }
 
 pub struct Candidates {
+    pub operators: OperatorSlots,
     pub tuples: TupleHits,
     pub indices: Pair,
     pub dialect: Option<Issue>,
@@ -44,10 +49,12 @@ impl<'a> Suite<'a> {
 
     #[must_use]
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
+        let operators = check_operator_check(self.src, self.file, node, path);
         let tuples = check_tuple_check(self.file, node);
         let indices = index_candidates(self.file, node, path);
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
+            operators,
             tuples,
             indices,
             dialect,
@@ -102,6 +109,11 @@ fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
     pair(202, result.problem, result.comma)
 }
 
+fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, OPERATOR_DELETE_OPERAND, slots.delete_operand);
+    record(best, OPERATOR_DELETE_PRIVATE, slots.delete_private)
+}
+
 fn tuples(hits: &TupleHits, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, TUPLE_REQUIRED, hits.required);
     let best = record(best, TUPLE_REPEATED_REST, hits.repeated);
@@ -118,6 +130,7 @@ fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
 
 #[must_use]
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = operators(&hits.operators, best);
     let best = tuples(&hits.tuples, best);
     let best = indices(&hits.indices, best);
     earlier(best, hits.dialect)

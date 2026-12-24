@@ -1,6 +1,8 @@
 pub(crate) mod attribute;
 pub(crate) mod dialect;
 pub(crate) mod index;
+pub(crate) mod operand;
+pub(crate) mod operator;
 pub(crate) mod tuple;
 
 use crate::parser::full::SourceFile;
