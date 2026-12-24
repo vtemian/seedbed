@@ -3459,6 +3459,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
                       self.lib.read_text())
 
+    def test_string_fallback_restarts_templates_only_when_the_first_loop_stalls(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_fallback(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        proof = self.lib.read_text()
+        for rule, child in (("strings_full", "repeat_string_part"), ("template_strings", "repeat_tstring")):
+            for path in ("-in_err-sequence", "-then-end-pos", ""):
+                body = proof.split(f"{rule}-returns{path}-clause-model known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-sequence.ensures.model", body)
+                self.assertEqual("known.template_strings.ensures.model" in body, not path and rule == "strings_full")
+                self.assertEqual("known.in_err-sequence.is" in body, path == "-in_err-sequence")
+                self.assertEqual("absurd" in body, path == ("-then-end-pos" if rule == "strings_full" else ""))
+
     def test_string_runs_keep_the_child_comparison_on_push_and_both_exits(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()

@@ -4587,6 +4587,27 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
+def string_fallback(target):
+    failed = "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl, known.end-state)"
+    matched = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, λ eq. {})"
+    contradiction = matched.format("absurd (grind only (known.if-end-pos.is, eq))")
+    for name, child, result, proof, present, missing in (
+        ("template_strings", "repeat_tstring", "Template", "template_fallback",
+         matched.format("grind default_tactic"), contradiction),
+        ("strings_full", "repeat_string_part", "Full", "strings_fallback",
+         contradiction, matched.format("known.template_strings.ensures.model")),
+    ):
+        loop = f"known.{child}-sequence"
+        call = f"""known.new.result known.new.ensures.value known.borrow-{child}.new
+    {loop}.result {loop}.ensures.model"""
+        if child == "repeat_string_part":
+            call += f" {loop}.ensures.frame.0"
+        cases = {"-in_err-sequence": failed, "-then-end-pos": present, "": missing}
+        paths(target, "parser/string", name, native_atoms.signature(name), "StringFallback", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+              evidence={k: f"{call} ({term})" for k, term in cases.items()})
+
+
 def string_runs(target):
     for name, child, variant in (
         ("repeat_string_part", "string_part", "Parts"),
@@ -6424,7 +6445,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -6602,6 +6623,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_node(target)
     string_start(target)
     string_runs(target)
+    string_fallback(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

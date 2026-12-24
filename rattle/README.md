@@ -2800,6 +2800,12 @@ cursor. The former can append any number of ordinary literals.
 When no first part is possible, either loop must return the original
 sequence on success. A child error preserves the state at failure.
 
+`linked/StringFallback.antt` follows `strings_full` when the initial
+token cannot begin a string. The plain loop can fail on depth or
+leave the cursor unchanged. In the latter case the template loop
+starts at that cursor with the state returned by the first loop.
+A missing template opener also prevents concatenation.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
