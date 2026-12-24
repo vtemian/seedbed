@@ -2888,6 +2888,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
         "type_member_list" => (Rule::Items(ItemsRule::TypeMemberList), 64),
         "type_member_list_shallow" => (Rule::Items(ItemsRule::TypeMemberList), 1),
+        "file" => (Rule::Items(ItemsRule::File), 64),
+        "file_shallow" => (Rule::Items(ItemsRule::File), 1),
         "statement_list" => (Rule::Items(ItemsRule::StatementList), 64),
         "statement_list_deep" => (Rule::Items(ItemsRule::StatementList), 128),
         "statement_list_shallow" => (Rule::Items(ItemsRule::StatementList), 1),
@@ -3140,6 +3142,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::DecoratorExpression
         ) | Rule::Items(
             ItemsRule::ArrayElements
+                | ItemsRule::File
                 | ItemsRule::StatementList
                 | ItemsRule::PropertyList
                 | ItemsRule::JsxChildren

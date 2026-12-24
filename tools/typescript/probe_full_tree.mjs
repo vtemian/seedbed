@@ -2305,6 +2305,10 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
   else if (returnType === 'classDefinition') classDefinition(node)
   else if (returnType === 'declaration') declaration(node)
   else if (returnType === 'statement') statement(node)
+  else if (returnType === 'file') {
+    range('file.elements', node.statements.pos, node.statements.end)
+    statements(node.statements)
+  }
   else if (returnType === 'variable') {
     if (ts.isVariableStatement(node)) variable(node)
     else if (ts.isVariableDeclarationList(node)) variableList(node)
@@ -7000,13 +7004,14 @@ for (const row of driverBlocks) {
     assert.deepEqual(full, emptyAccess, text)
     continue
   }
-  const [outer] = file.statements
+  const raw = rule === 'file'
+  const outer = raw && pos === 0 ? file : file.statements[0]
   const view = sourceView(file)
-  const list = rule === 'statement_list'
+  const list = raw || rule === 'statement_list'
   const item = rule === 'statement_list_item'
-  const node = list ? outer.getChildren(file)[1] : item ? outer.statements[0] : outer
-  const expected = typeMarks(file, view, outer, undefined, 'statement')
-  const marks = expected.slice(rule === 'statement' ? 0 : item ? 3 : list ? 2 : 1)
+  const node = list ? outer.getChildren(file)[outer === file ? 0 : 1] : item ? outer.statements[0] : outer
+  const expected = typeMarks(file, view, outer, undefined, raw ? 'file' : 'statement')
+  const marks = expected.slice(raw || rule === 'statement' ? 0 : item ? 3 : list ? 2 : 1)
   if (list) {
     const tree = Object.fromEntries(projectFull(file, layouts, outer).fields).statements
     assert.deepEqual(full.tree, tree, text)
@@ -7016,7 +7021,7 @@ for (const row of driverBlocks) {
   } else templateValue(file, row, node, marks, typeGoals(file, node))
   for (const [label] of marks) blockCoverage.add(label)
 }
-for (const id of ['block.braces', 'statement_list.items', 'statement_list_item.statement',
+for (const id of ['file.elements', 'block.braces', 'statement_list.items', 'statement_list_item.statement',
   'statement.block', 'statement.expression', 'statement.variable', 'statement.declaration',
   'declaration.statement', 'class_declaration.class', 'interface_declaration.interface',
   'type_alias_declaration.alias', 'enum_declaration.enum']) {

@@ -4467,6 +4467,7 @@ private def driverBlockCases : IO (Array Json) := do
   let groups : List (Rule × List String) :=
     [(.block, ["{}", "{\n}", "{ /*π*/ ; /*🍐*/ }", "{; x++;}", "{\n if(x) y(); else z(); }",
       "{L: while(x) break L;}", "{debugger\nthrow x;}", "{; class C{}}", "x;", "{/*", "{} /*"]),
+     (.file, ["", ";;", "let x=1; x++; /*π*/", "/*"]),
      (.statement_list, ["", "\n", ";;", " x++; if (y);", "let x=1; x++;", "class C{}"]),
      (.statement_list_item, [";", "debugger;", "L: ;", "if(x) return; else throw x;", "class C{}"]),
      (.statement, ["{}", "if(x){;}else ;", "with(x) debugger;", "return x;", "class C{}"]),
@@ -4475,15 +4476,17 @@ private def driverBlockCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     let ctx := Initial.Context.forFile kind false
     for (rule, inputs) in groups do
-      let inside := rule == .statement_list || rule == .statement_list_item
       let outer := " /*🍐*/ "
-      let before := if inside then outer ++ "{" else ""
-      let pos := before.toUTF8.size
       for input in inputs do
+        let inside := rule == .statement_list || rule == .statement_list_item ||
+          (rule == .file && input == ";;")
+        let before := if inside then outer ++ "{" else ""
+        let pos := before.toUTF8.size
         let text := before ++ outer ++ input ++ (if inside then " /*π*/ }" else "")
         let src := Spec.Lexical.utf8_text text
         let read := fun (g : Initial.Grammar Value) (d : Nat) =>
           match rule with
+          | .file => driverItemsReply src pos (Initial.run g src d .file ctx pos)
           | .statement_list => driverItemsReply src pos (Initial.run g src d .statement_list ctx pos)
           | .statement_list_item => driverNodeReply src (Initial.run g src d .statement_list_item ctx pos)
           | .statement => driverNodeReply src (Initial.run g src d .statement ctx pos)
