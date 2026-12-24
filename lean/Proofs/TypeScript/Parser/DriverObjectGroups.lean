@@ -102,8 +102,7 @@ theorem grouped (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
   apply groups.begin_spec (q := q) (ctx := ctx)
   refine ⟨h.mode, ?_, h.valid, h.wide, h.children, rfl, ?_, ?_, ?_, ?_⟩
   · intro p
-    simp only [groups.Head.at, h.context, groups.child, Std.bind_ok]
-    rfl
+    simp [groups.Head.at, h.context, groups.child]
   · intro t ext ht miss
     unfold groups.read at miss
     rw [Full.objectMods, miss]

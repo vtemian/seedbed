@@ -73,7 +73,7 @@ theorem Loop.groups_spec (l : Loop src s head ctx items post) (ext : full.Extend
   apply groups.begin_spec (q := groupRequest head) (ctx := ctx.enter .parameterModifiers)
   refine ⟨l.mode ext, ?_, ext.2.1, l.wide, l.children, rfl, ?_, ?_, ?_, ?_⟩
   · intro p
-    simp only [groups.Head.at, l.hc, groups.child, Std.bind_ok]
+    simp [groups.Head.at, l.hc, groups.child]
     rfl
   · intro u more same miss
     rw [miss] at eq
