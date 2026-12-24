@@ -11,7 +11,7 @@ structure Target (src : reader.Input) (s t u : full.Parser) (head : Head) (ctx :
     (a : Full.PredicateHead) (kw : token.Token) : Prop where
   ready : Ready src s t head ctx a
   appended : full.Extends t u
-  tokens : u.log.tokens = t.log.tokens ++ [kw]
+  tokens : u.log.entries = t.log.entries ++ [trace.blank kw]
   order : head.subject.span.stop.val ≤ kw.span.stop.val
   bound : kw.span.stop.val ≤ src.spec.bytes.length
 
@@ -31,16 +31,17 @@ private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.Predi
     (kw : token.Token) (v : Full.Node) (stop : Nat) (tr : Initial.Derivation) :
     ∃ all, finishType head ctx a kw (.hit v stop tr) =
       .hit (Full.Node.predicate ctx (a.mod ctx) a.subject (some v)) stop all ∧
-        all.tokens = (a.modifier.toList ++ a.first.tokens) ++ specToken kw :: tr.tokens := by
+        all.observed = (Full.HintReport.bare a.modifier.toList ++ a.first.observed) ++
+          (Full.HintReport.atom (specToken kw) ++ tr.observed) := by
   simp only [finishType, Full.predicateFinish, Initial.cutReply]
   cases hm : a.modifier <;>
-    exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm, Initial.Derivation.append]⟩
+    exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm]⟩
 
 theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser)
     (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation) (more : full.Extends u w)
     (rel : full.NodeRel src.spec w p v p.span.stop.val)
     (advance : kw.span.stop.val ≤ p.span.stop.val)
-    (ht : w.log.tokens.map specToken = u.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view w.log.entries = trace.view u.log.entries ++ tr.observed) :
     finish w head (some p) ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
       (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (.hit v p.span.stop.val tr))) next out ⦄ := by
   obtain ⟨all, heq, tokens⟩ := finish_hit head ctx a kw v p.span.stop.val tr

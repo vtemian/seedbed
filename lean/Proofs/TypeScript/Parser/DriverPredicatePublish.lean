@@ -24,8 +24,8 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
     (head.seed.modifier.getD head.subject).span.start.val
   lo : (head.seed.modifier.getD head.subject).span.start.val ≤ head.subject.span.stop.val
   before : head.seed.q.pos.val ≤ head.subject.span.stop.val
-  tokens : t.log.tokens.map specToken =
-    s.log.tokens.map specToken ++ (a.modifier.toList ++ a.first.tokens)
+  tokens : trace.view t.log.entries =
+    trace.view s.log.entries ++ (Full.HintReport.bare (a.modifier.toList) ++ a.first.observed)
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
@@ -34,7 +34,7 @@ theorem miss_spec {d pos : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
     miss t s.log.live ⦃ next out =>
       Delivers src d (cursorPost src pos s (.fail .miss)) next out ⦄ := by
   unfold miss
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
@@ -91,6 +91,6 @@ theorem Ready.bare_spec (h : Ready src s t head ctx a) :
     · exact Delivers.done ⟨h.ext.trans grow, Or.inl size⟩
     apply Delivers.done
     refine ⟨h.ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
-    rw [same, h.tokens, Full.PredicateHead.prefix_tokens]
+    simp [same, h.tokens, Full.PredicateHead.prefix, hm]
 
 end seedbed_typescript.parser.driver.type_predicate
