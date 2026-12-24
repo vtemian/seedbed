@@ -229,6 +229,7 @@ export function growth(names, load = read) {
 const required = {
   tokenize: ['lexer', {
     trace: 'TokenProof.Exact source.now result',
+    kinds: 'TokenDomain.All result',
     first: 'SelectDriver.First source.now result',
     computed: 'result ≡ (RawDriver.tokenize source.now).0',
     rebuild: 'Rebuild.source source.now result ≡ source.now'

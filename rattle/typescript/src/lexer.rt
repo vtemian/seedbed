@@ -12,6 +12,7 @@ ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
 ghost { use Rattle.seedbed_typescript.specs.Rebuild as spans };
 ghost { use Rattle.seedbed_typescript.specs.TokenProof as tokens };
+ghost { use Rattle.seedbed_typescript.specs.TokenDomain as domain };
 ghost { use Rattle.seedbed_typescript.specs.RawDriver as reference };
 ghost { use Rattle.seedbed_typescript.specs.SelectDriver as selection };
 ghost { use Rattle.seedbed_typescript.specs.Whitespace as ws };
@@ -226,6 +227,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
 #[total]
 pub fn tokenize(source: &[u8]) -> Vec<Token>
     ensures trace { tokens.Exact source.now result }
+    ensures kinds { domain.All result }
     ensures first { selection.First source.now result }
     ensures computed { result ≡ (reference.tokenize source.now).0 }
     ensures rebuild { spans.source source.now result ≡ source.now }

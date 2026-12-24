@@ -311,6 +311,7 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('actions.Raw source.now', 'actions.Checked source.now'), /parse actions/)
   assert.throws(change('recursive.Checked', 'recursive.Layout'), /check recursive/)
   assert.throws(change(/^ +ensures computed.*\n/m, ''), /tokenize computed/)
+  assert.throws(change('domain.All result', 'domain.All []'), /tokenize kinds/)
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)

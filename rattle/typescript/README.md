@@ -2647,6 +2647,16 @@ through the shorter one’s end byte. At equal end bytes their token lists
 are equal. The public tokenizer requires the unique full trace followed by
 one EOF token. Letting the loop take a step at EOF broke the conversion.
 
+The `kinds` postcondition of `tokenize` uses [TokenDomain](specs/TokenDomain.antt).
+Every token, including trivia and EOF, has kind at most 166 and cannot
+be TypeScript's `JSDocCommentTextToken` (82). The proof covers malformed
+names, escaped keywords and private identifiers. It also applies to the
+significant token after a step and to every valid parser cursor, including
+split operators. This matters when comparing property names with the
+compiler's `tokenIsIdentifierOrKeyword` test, which accepts every kind
+from 80 up. Trying to exclude private identifiers (81) instead broke the
+name proof.
+
 [LookProof](specs/LookProof.antt) shows that the parser’s significant
 token and newline flag are unique from any starting byte. Only clean
 trivia may be skipped. An erroneous comment or conflict marker stays

@@ -41,6 +41,8 @@ use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.Whitespace as ws
 use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
+use Rattle.seedbed_typescript.specs.TokenDomain as domain
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-kinds-goal
 use Rattle.seedbed_typescript.specs.Rebuild as spans
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-rebuild-goal
 use Rattle.seedbed_typescript.specs.RawDriver as reference
@@ -200,6 +202,9 @@ lexer-tokenize-loop-i-preserved known =
 
 pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
 lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)
+
+pub lexer-tokenize-returns-clause-kinds {𝓁} : lexer-tokenize-returns-clause-kinds-goal {𝓁}
+lexer-tokenize-returns-clause-kinds known = domain.tokens (lexer-tokenize-returns-clause-trace known).0
 
 pub lexer-tokenize-returns-clause-rebuild {𝓁} : lexer-tokenize-returns-clause-rebuild-goal {𝓁}
 lexer-tokenize-returns-clause-rebuild known = spans.rebuild (lexer-tokenize-returns-clause-trace known).0
