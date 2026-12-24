@@ -15,10 +15,10 @@ private theorem is_arrow (k : token.TokenKind) :
   apply Bool.eq_iff_iff.mpr
   simp [show specTokenKind .Arrow = .arrow by rfl]
 
-theorem suffix_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+theorem suffix_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
-    suffix src mode pos = ok (Full.functionSuffixAhead (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+    suffix src mode pos = ok (Full.functionSuffixAhead src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   simp only [suffix, eq, Std.bind_ok, Full.functionSuffixAhead, ← hs]
   cases item with
@@ -46,7 +46,7 @@ theorem suffix_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     by_cases right : specTokenKind x.kind = .rightParen
     case neg => simp [right]
     obtain ⟨item, next, hs⟩ := file.result_of_spec
-      (scanner.scan_correct src x.span.stop .Normal mode)
+      (reader.scan_doc_spec src x.span.stop .Normal mode)
     simp only [specGoal, ← hm] at hs
     simp only [ite_eq_left right, Bool.false_eq_true, ↓reduceIte, next, Std.bind_ok, ← hs]
     cases item with

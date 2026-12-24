@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-structure Looking (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context) :
+structure Looking (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context) :
     Prop where
   mode : ctx.mode = specMode t.mode
   context : lead.q.context = full.project ctx
@@ -15,15 +15,15 @@ structure Looking (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Init
   children : Children src lead.q.depth.val
   saved : lead.saved = s.log.live
   ext : full.Extends s t
-  seen : ∃ left, Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok left ∧
+  seen : ∃ left, Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok left ∧
     left.kind = .leftParen
 
-def afterLook (src : Slice U8) (lead : Lead) (ctx : Initial.Context)
+def afterLook (src : reader.Input) (lead : Lead) (ctx : Initial.Context)
     (issue : Option Initial.Failure) : Initial.Reply Full.Node :=
-  Full.functionAfterLook (specSource src) ctx lead.q.pos.val
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val) issue
+  Full.functionAfterLook src.spec ctx lead.q.pos.val
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val) issue
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
 
 theorem Looking.grow (h : Looking src s t lead ctx) (more : full.Extends t u) :
     Looking src s u lead ctx :=

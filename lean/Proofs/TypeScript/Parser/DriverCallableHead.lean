@@ -98,7 +98,7 @@ theorem Head.Valid.parameters {span : text.Span} {items : full.Items}
     | true => exact ⟨h.start ps pref, (h.lo pref).trans (progress.trans rel.cursor.le)⟩
   exact ⟨⟨h.context, h.site, start.1, h.typeParameters, rel.inner⟩, start.2⟩
 
-theorem after_parameters_ok (src : Slice U8) (s : full.Parser) (head : Head)
+theorem after_parameters_ok (src : reader.Input) (s : full.Parser) (head : Head)
     (span : text.Span) (items : full.Items) :
     after_parameters src s head (.Ok (.Delimited span items)) =
       result src s ⟨head.aligned span, items⟩ span.stop := by

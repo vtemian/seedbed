@@ -5,23 +5,23 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-private theorem missing_parameters (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem missing_parameters (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t ctx origin types pos.val)
-    (pref : origin.afterPrefix types = true) (hi : pos.val ≤ (specSource src).length)
+    (valid : head.Valid src.spec t ctx origin types pos.val)
+    (pref : origin.afterPrefix types = true) (hi : pos.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     let items : full.Items := ⟨⟨pos, pos⟩, alloc.vec.Vec.new full.NodeId, false⟩
     let ps : Full.Delimited := ⟨⟨pos.val, pos.val⟩, ⟨⟨pos.val, pos.val⟩, [], false⟩⟩
     result src t ⟨head, items⟩ pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
-      (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val)
+      (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters src.spec ctx head.lead.q.pos.val pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val)
         origin types first (.hit ps pos.val {}))) next u ⦄ := by
   intro items ps
-  have ids : full.Resolved (specSource src) t items.values.val [] := rfl
-  have fields : Tail.Valid (specSource src) t ctx ⟨head, items⟩ origin types ps :=
+  have ids : full.Resolved src.spec t items.values.val [] := rfl
+  have fields : Tail.Valid src.spec t ctx ⟨head, items⟩ origin types ps :=
     ⟨valid.context, valid.site, valid.start ps pref, valid.typeParameters,
       ids.toItems (items := items) (Nat.le_refl _) hi⟩
   have ready : Returning src s t ⟨head, items⟩ ctx origin types ps pos.val (first.append {}) pos :=
@@ -29,21 +29,21 @@ private theorem missing_parameters (src : Slice U8) (s t : full.Parser) (head : 
       by simp [Initial.Derivation.append, ht]⟩
   exact result_spec ready
 
-theorem prefixed_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem prefixed_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t ctx origin types pos.val)
+    (valid : head.Valid src.spec t ctx origin types pos.val)
     (pref : origin.afterPrefix types = true)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     prefixed src t head pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
-      (cursorPost src head.lead.q.pos.val s (Full.callableRun (specSource src) ctx head.lead.q.pos.val pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val)
+      (cursorPost src head.lead.q.pos.val s (Full.callableRun src.spec ctx head.lead.q.pos.val pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val)
         origin types first)) next u ⦄ := by
   have probe : head.lead.q.context.type_probe = ctx.flags.typeProbe := by rw [valid.context]; rfl
   rw [prefixed, Full.callableRun, Full.callableParametersReply, pref]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -52,7 +52,7 @@ theorem prefixed_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
   | Ok x =>
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     have hi := bounds.1.trans bounds.2
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
   {cursor : Nat} {first : Initial.Derivation} {pos : Usize}
 
@@ -15,7 +15,7 @@ private theorem Returning.predicate (h : Returning src s t tail ctx origin types
     Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
       (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
         (Initial.cutReply anchor.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec
             tail.head.lead.q.depth.val .type_or_predicate (ctx.enter .signatureReturn) pos.val))))
       (.Call (.Node .TypeOrPredicate)
         ⟨pos, tail.head.lead.q.depth, full.project (ctx.enter .signatureReturn)⟩
@@ -25,23 +25,23 @@ private theorem Returning.predicate (h : Returning src s t tail ctx origin types
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       tail.head.lead.q.depth.val .type_or_predicate (ctx.enter .signatureReturn) pos.val) at post
   apply h.resume_spec anchor _ post
   intro v stop tr hit
-  exact (Full.incremental_progress (r := .type_or_predicate) rfl h.hi hit).1
+  exact (Full.Read.incremental_progress (r := .type_or_predicate) rfl h.hi hit).1
 
 theorem Returning.probe_operand_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (probe : ctx.flags.typeProbe = true) :
     probe_operand src t tail pos anchor ⦃ next u =>
       Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
         (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
-          (Initial.cutReply anchor.val (Full.callableProbeOperand (specSource src) ctx pos.val
-            (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (Initial.cutReply anchor.val (Full.callableProbeOperand src.spec ctx pos.val
+            (Full.Read.run (Full.incremental Full.driverRules) src.spec
               tail.head.lead.q.depth.val))))) next u ⦄ := by
   rw [probe_operand, Full.callableProbeOperand_eq probe]
-  apply WP.spec_bind (scanner.scan_correct src pos .TypeDelimiter t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .TypeDelimiter t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -60,7 +60,7 @@ theorem Returning.probe_operand_spec (h : Returning src s t tail ctx origin type
       simp only [↓reduceIte]
       let child : full.Request :=
         ⟨pos, tail.head.lead.q.depth, full.project (ctx.enter .signatureReturn)⟩
-      apply WP.spec_bind (annotation.missing_spec (specSource src) t child
+      apply WP.spec_bind (annotation.missing_spec src.spec t child
         (ctx.enter .signatureReturn) rfl h.ext.2.1 h.width h.hi)
       rintro ⟨next, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
       · erw [WP.spec_ok]

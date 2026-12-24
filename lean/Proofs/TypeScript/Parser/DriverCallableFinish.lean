@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (origin : Full.CallableOrigin) (types : Option Full.Delimited) (ps : Full.Delimited)
     (cursor : Nat) (first : Initial.Derivation) (pos : Usize) : Prop where
   mode : ctx.mode = specMode t.mode
@@ -16,20 +16,20 @@ structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
   children : Children src tail.head.lead.q.depth.val
   saved : tail.head.lead.saved = s.log.live
   ext : full.Extends s t
-  valid : tail.Valid (specSource src) t ctx origin types ps
+  valid : tail.Valid src.spec t ctx origin types ps
   anchor : tail.head.anchor.val = origin.anchor cursor
   lo : tail.head.start.val ≤ pos.val
-  hi : pos.val ≤ (specSource src).length
+  hi : pos.val ≤ src.spec.bytes.length
   lower : tail.head.lead.q.pos.val ≤ pos.val
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {tail : Tail} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {tail : Tail} {ctx : Initial.Context}
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
   {cursor : Nat} {first : Initial.Derivation} {pos : Usize}
 
 theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (p : full.Parsed) (v : Full.Node) (last : Initial.Derivation)
-    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u p v p.span.stop.val)
+    (more : full.Extends t u) (rel : full.NodeRel src.spec u p v p.span.stop.val)
     (le : pos.val ≤ p.span.stop.val)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     publish_result u tail p ⦃ next out => Delivers src (tail.head.lead.q.depth.val + 1)
@@ -48,7 +48,7 @@ theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor
 
 theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (a : Initial.Reply Full.Node) {r : Reply}
-    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u a)
+    (post : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u a)
     (progress : ∀ {v stop tr}, a = .hit v stop tr → pos.val < stop) :
     driver.resume src u (.Callable (.Result tail anchor)) r ⦃ next out =>
       Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
@@ -102,7 +102,7 @@ theorem Returning.strict (h : Returning src s t tail ctx origin types ps cursor 
 theorem Returning.signature (h : Returning src s t tail ctx origin types ps cursor first pos) :
     Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
       (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           tail.head.lead.q.depth.val .signature_return ctx pos.val)))
       (.Call (.Node .SignatureReturn) {tail.head.lead.q with pos}
         (.Callable (.Result tail tail.head.anchor))) t := by
@@ -111,11 +111,11 @@ theorem Returning.signature (h : Returning src s t tail ctx origin types ps curs
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t q (.Node .SignatureReturn) ctx rfl h.mode h.valid.context h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       tail.head.lead.q.depth.val .signature_return ctx pos.val) at post
   apply h.resume_spec tail.head.anchor _ post
   intro v stop tr hit
-  exact (Full.incremental_progress (r := .signature_return) rfl h.hi hit).1
+  exact (Full.Read.incremental_progress (r := .signature_return) rfl h.hi hit).1
 
 end seedbed_typescript.parser.driver.callable

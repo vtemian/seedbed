@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
   {cursor : Nat} {first : Initial.Derivation} {pos : Usize}
 
@@ -20,10 +20,10 @@ private theorem prepend {start : Nat} (marker : Initial.Derivation) (a : Initial
 private theorem Returning.push (h : Returning src s t tail ctx origin types ps cursor first pos)
     (x : token.Token) {log : trace.Trace} (hv : log.Valid)
     (ht : log.tokens = t.log.tokens ++ [x])
-    (hs : Initial.scan (specSource src) pos.val .normal ctx.mode = .ok (specToken x)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     Returning src s {t with log} tail ctx origin types ps cursor
       (first.append {tokens := [specToken x]}) x.span.stop := by
-  have bounds := (Initial.scan_valid (t := specToken x) hs).1.1.bounds
+  have bounds := (reader.scan_valid (t := specToken x) hs).1.1.bounds
   exact ⟨h.mode, h.log, h.width, h.children, h.saved, h.ext.trans (full.Extends.append_log hv ht),
     h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2, h.lower.trans bounds.1,
     by simp [ht, h.tokens, Initial.Derivation.append]⟩
@@ -31,14 +31,14 @@ private theorem Returning.push (h : Returning src s t tail ctx origin types ps c
 theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first pos) :
     result src t tail pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
       (cursorPost src tail.head.lead.q.pos.val s (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
-        (Full.callableResultReply (specSource src) ctx pos.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (Full.callableResultReply src.spec ctx pos.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec
             tail.head.lead.q.depth.val)))) next u ⦄ := by
   have probe : tail.head.lead.q.context.type_probe = ctx.flags.typeProbe := by
     rw [h.valid.context]
     rfl
   rw [result, Full.callableResultReply]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
