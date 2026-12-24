@@ -234,17 +234,26 @@ fn same(a: &[u8], mut left: Key, b: &[u8], mut right: Key) -> bool {
 }
 
 #[must_use]
+pub fn matching(a: &[u8], left: Key, b: &[u8], right: Key) -> bool {
+    same(a, left, b, right)
+}
+
+#[must_use]
 pub fn equal(src: &[u8], left: Key, right: Key) -> bool {
     same(src, left, src, right)
 }
 
 #[must_use]
-pub fn word(src: &[u8], key: Key, expected: &[u8]) -> bool {
-    let bytes = Span {
+pub fn bytes(text: &[u8]) -> Key {
+    raw(Span {
         start: 0,
-        stop: expected.len(),
-    };
-    same(src, key, expected, raw(bytes))
+        stop: text.len(),
+    })
+}
+
+#[must_use]
+pub fn word(src: &[u8], key: Key, expected: &[u8]) -> bool {
+    same(src, key, expected, bytes(expected))
 }
 
 #[must_use]

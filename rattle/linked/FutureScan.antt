@@ -16,7 +16,8 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.CheckLoop as walk
-from Rattle.seedbed_python.specs.AliasLoop use Aliases, id_from, idless
+from Rattle.seedbed_python.specs.AliasLoop use Aliases
+from Rattle.seedbed_python.specs.IdLoop use id_from, idless
 from Rattle.seedbed_python.specs.Arena use word_code, max64
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.CheckChain use Gives

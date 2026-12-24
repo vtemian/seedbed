@@ -8,7 +8,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
     Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use kind_at, start_at, list_item, stmt_view, expr_view, is_string-kind, is_docstring,
+from ml.SeedbedPython.FunsPart023 use kind_at, start_at, range_at, list_item, stmt_view, expr_view, is_string-kind, is_docstring,
     module-body, future_prefix_start, alias_name, is_add_or_subtract, is_negation, seedbed_python-check-stmt_view_of,
     expr_view_of
 from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
@@ -27,7 +27,7 @@ from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Trace use Run
 from Rattle.seedbed_python.specs.TreeViews use node_at, stmt_of, kind_stmt, stmt_seen, negates, sums, textual, expr_of,
-    kind_expr, expr_seen, literal_text, doc_of, documents, body_seen, alias_seen, Item, skipped
+    kind_expr, expr_seen, literal_text, doc_of, documents, body_seen, alias_seen, Item, skipped, range_seen
 from RattleGenerated.Prelude use Bool, true, false, Option, Some, None, cond, length
 from native.Decide use dec_le, dec_lt
 from native.List use get_elem?, get_elem?-eq-none
@@ -53,13 +53,21 @@ abbrev start_of : Maybe Node → Count
 start_of (some n) = n.range.start
 start_of none = first
 
+abbrev range_of : Maybe Node → model.TextRange
+range_of (some n) = n.range
+range_of none = record { start = first; end = first }
+
+abbrev pub spans : Coded model.TextRange
+spans = model.TextRange-coded
+
 abbrev kinds : Coded (Maybe model.NodeKind)
 kinds = maybe model.NodeKind-coded
 
 pub node : (t : Tree) (id : Word) → (v : Maybe Node) ×
     (kind_at t id ≡ returned ⦃cα = kinds⦄ (kind_of v)) ×
     (start_at t id ≡ returned ⦃cα = index_code⦄ (start_of v)) ×
-    (node_at (shown t) (id_of id) ≡ nodes_shown v)
+    (node_at (shown t) (id_of id) ≡ nodes_shown v) ×
+    (range_at t id ≡ returned ⦃cα = spans⦄ (range_of v))
 node t id =
     let n = widen (word id) _ refl id refl in
     let j = count n.0 in
@@ -68,6 +76,7 @@ node t id =
     let xs = (shown t).nodes in
     let codes = Aeneas-Std-Result-coded ⦃cα = kinds⦄ in
     let starts = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    let ranges = Aeneas-Std-Result-coded ⦃cα = spans⦄ in
     elim (dec_lt j k) [
       | yes inside ↦
           let x = vector_item node_code project.tree-Node t.nodes n.0 (grind only (size, inside)) in
@@ -78,14 +87,19 @@ node t id =
             advance index_code index_code _ n.0 _ n.1 ∙
               ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) (Run index_code) starts _ _ ∙
               advance node_code index_code _ x.0 _ x.1,
-            ap (get_elem? xs) n.2 ∙ x.2)
+            ap (get_elem? xs) n.2 ∙ x.2,
+            advance index_code spans _ n.0 _ n.1 ∙
+              ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) (Run spans) ranges _ _ ∙
+              advance node_code spans _ x.0 _ x.1)
       | no past ↦
           (none,
             advance index_code kinds _ n.0 _ n.1 ∙
               ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run kinds) codes _ _,
             advance index_code index_code _ n.0 _ n.1 ∙
               ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run index_code) starts _ _,
-            get_elem?-eq-none xs {n = word id} (grind only (n.2, size, past)))
+            get_elem?-eq-none xs {n = word id} (grind only (n.2, size, past)),
+            advance index_code spans _ n.0 _ n.1 ∙
+              ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run spans) ranges _ _)
     ]
 
 abbrev items : Coded (Maybe Word)
@@ -311,6 +325,20 @@ pub stmt_seen_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : rt.che
     out ≡ stmt_seen (node_at arena id) → StmtSeen arena id out
 stmt_seen_model arena id out eq = (eq, λ t i same at. let r = stmt_read t i in
     (r.0, r.1, eq ∙ (λ k. stmt_seen (node_at (same k) (at k))) ∙ r.2))
+
+range_shown : (v : Maybe Node) → range_seen (nodes_shown v) ≡ project.text-TextRange (range_of v)
+range_shown none = refl
+range_shown (some _) = refl
+
+abbrev pub RangeSeen : rt.tree-Tree → rt.tree-NodeId → rt.text-TextRange → Type 0
+RangeSeen arena id out = (t : Tree) (i : Word) → arena ≡ shown t → id ≡ id_of i →
+    Returns spans project.text-TextRange (range_at t i) out
+
+pub range_seen_model : (arena : rt.tree-Tree) (id : rt.tree-NodeId) (out : rt.text-TextRange) →
+    out ≡ range_seen (node_at arena id) → RangeSeen arena id out
+range_seen_model arena id out eq t i same at =
+    let n = node t i in
+    (range_of n.0, n.4, eq ∙ (λ k. range_seen (node_at (same k) (at k))) ∙ ap range_seen n.3 ∙ range_shown n.0)
 
 abbrev pub StmtOf : rt.tree-Stmt → rt.check-StmtView → Type 0
 StmtOf stmt out = (out ≡ stmt_of stmt) × ((s : model.seedbed_python-tree-Stmt) → stmt ≡ project.tree-Stmt s →

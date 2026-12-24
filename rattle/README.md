@@ -3849,9 +3849,9 @@ and the optimized benchmark are byte-identical between the linked and
 ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
 `Whole.tokenize_correct` covers the tokenizer for general input. The
 `whole` contract of `parse` covers every source and token stream.
-`parse_checked` returns the parser's error on every refused file. On
-success its contract still assumes that the tokens are `Quiet` and the
-tree is `Flat`. `check_mixed_bytes`, `check_conversions`, `check_escapes`
+The `exact` contracts of `check` and `parse_checked` cover every source
+and token stream, and for `check` every tree. They fix the returned tree
+or the error with its offset. `check_mixed_bytes`, `check_conversions`, `check_escapes`
 and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
 `linked/CheckLoop.antt` proves the token loop they share. The combined
@@ -3863,7 +3863,25 @@ trees with list items or a root outside the arena. `linked/TreeViews.antt`
 states what each tree lookup reads, and `linked/TreeReads.antt` proves
 that the extracted lookups read the same. `linked/FutureScan.antt`
 follows the statements after the docstring up to the first one that is
-no future import. The complex part check remains open for general input.
+no future import.
+
+`check_complex_parts` matches on every source and tree, including cyclic
+trees, unreachable patterns and a root outside the arena.
+`linked/ComplexValue.antt` covers the value and key checks.
+`linked/VisitOps.antt` gives the marks and the verdict of one visit, for
+every kind of node. `linked/MarkScan.antt` follows the descending scan and
+its repetition until the number of marks stops changing, and
+`linked/ComplexParts.antt` composes them. `linked/WholeCheck.antt` joins
+the token, future import and complex literal checks in order, then joins
+the parser's `whole` contract with that result.
+
+`linked/WholeCorrect.antt` carries these results to the ported theorems.
+Take any source whose doubled length plus four fits in `usize`. If the
+extracted tokenizer succeeds on it, then for that token vector the native
+`parse` returns a value satisfying the port of `parse_file_correct` and
+the native `parse_checked` one satisfying `tokenize_then_parse_checked_correct`.
+Those statements keep their own gaps: `TooDeep` at half the depth budget,
+`TooLarge` and the offset of `InvalidSyntax`.
 
 ## Comparing the two Rattle builds
 

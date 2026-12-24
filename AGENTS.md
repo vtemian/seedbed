@@ -153,10 +153,10 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs 266 of the 334 checks, listed in `Full.FlowCheck.active`.
+The full Rust parser runs 291 of the 334 checks, listed in `Full.FlowCheck.active`.
 `pending_functions.txt` names the rest. Use `make ts-checks ONLY=parameter` to
 select the parameter fixtures. The other
-full groups include `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
+full groups include `object`, `member`, `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
 `enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
@@ -2416,6 +2416,19 @@ including on a miss or scanner failure. `Full.implicit_termination` proves
 that insertion leaves the cursor unchanged and contributes no tokens.
 The compiler parses a line break before `=>` and reports TS1200 later.
 After `throw`, a line break can leave a zero-width operand with later TS1142.
+
+`check::property_key` reads the member name used by the object, class and overload
+checks. `Named` and `Owned` in `Check/PropertyName.lean` relate it to
+`Node.propertyKey` and `Node.memberKey`. Numeric names go through
+`check::number_key`, which rounds with fixed-width integers. `number_key_spec`
+proves that its text is that of `Full.NumberKey.read`, sign included. The object
+check compares a fingerprint before the full name. `fingerprint_spec` shows that
+equal names have equal fingerprints, so skipping a pair is sound.
+
+After an overload signature, a neighbour with a body and a name that needs type
+information settles the check without an issue. `class C{f();[x](){}}` passes
+here, while the compiler resolves `x` and reports TS2389. The object, class and
+overload checks scan siblings for each member and can take quadratic time.
 
 ## Python architecture
 

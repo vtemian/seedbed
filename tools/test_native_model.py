@@ -700,6 +700,64 @@ class ImplementationLinks(unittest.TestCase):
                      "check_future_imports-returns-clause-exact"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
 
+    def test_complex_literal_checks_visit_every_marked_node(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (self.root / "src/check.rt").read_text()
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        check = native_model.native_check
+        for step in (check.complex_values, check.mark_steps, check.visit_steps, check.mark_loops):
+            step(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
+        for contract in ("model { complexvalue.ComplexAt source.now arena.now id result }",
+                         "model { visitops.Statement arena.now stmt.now marks.old marks.new }",
+                         "model { visitops.PatternAt source.now arena.now pattern.now marks.old marks.new result }",
+                         "model { markscan.GrowAt source.now arena.now marks.old marks.new result }",
+                         "exact { complexparts.Complex source.now arena.now result }"):
+            self.assertEqual(1, source.count(f"ensures {contract}"))
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        for walk in ("WalkKeysAt", "WalkMarksAt", "WalkFreshMarks", "WalkScanAt", "WalkGrowAt", "WalkPatternsAt"):
+            self.assertEqual(2, invariants.count(walk))
+        proof = self.lib.read_text()
+        for goal in ("mark_statement-returns-clause-model", "visit_kind-returns-in-Pattern-clause-model",
+                     "scan_marked-returns-in_err-visit_marked-clause-model", "grow_marks-loop-changed-preserved",
+                     "has_pattern-returns-in-Pattern-clause-model",
+                     "check_complex_parts-returns-then-root-len-clause-exact",
+                     "check_complex_parts-returns-clause-exact"):
+            self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
+        for variant in ("Try", "TryStar", "FunctionDef", "AsyncFor", "Match", "Continue"):
+            self.assertEqual(1, proof.count(f".in-{variant}.is"))
+
+    def test_whole_check_covers_every_refusal_in_order(self):
+        path = "src/check.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        native_model.native_check.whole_check(self.root, native_model.paths)
+        source = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
+        for contract in ("exact { wholecheck.Whole source.now tokens.now arena.now result }",
+                         "exact { wholecheck.Outcome source.now tokens.now result }"):
+            self.assertEqual(1, source.count(f"ensures {contract}"))
+        proof = self.lib.read_text()
+        for goal in ("check-returns-in_err-check_tokens", "check-returns-in_err-check_future_imports", "check-returns",
+                     "parse_checked-returns-in_err-arena", "parse_checked-returns-in_err-check",
+                     "parse_checked-returns"):
+            self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
+
+    def test_tokenizer_output_reaches_the_ported_theorems(self):
+        for path in ("src/check.rt", "src/parser.rt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        native_model.native_check.whole_correct(self.root, native_model.paths)
+        for path, model in (("src/check.rt", "Correct"), ("src/parser.rt", "Parsed")):
+            clause = f"ensures correct {{ wholecorrect.{model} source.now tokens.now result }}"
+            self.assertEqual(1, (self.root / path).read_text().count(clause))
+        proof = self.lib.read_text()
+        self.assertEqual(3, proof.count(" = whole_correct "))
+        self.assertEqual(4, proof.count(" = whole_parsed "))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

@@ -2273,6 +2273,51 @@ theorem coverage.check_fields : ∀ {src : Slice U8} {x : source_file.SourceFile
   @check.field_check.check_fields_spec
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_objects : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.object_check.check_objects src x h s ⦃ r =>
+      r.cover.map specSpan = Full.Objects.cover.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      check_stack.AllHits r.problem (Full.ChoiceObjectCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧
+      r.optional.map specSpan = Full.Objects.optional.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      r.definite.map specSpan = Full.Objects.definite.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      r.private_name.map specSpan =
+        Full.Objects.privateName.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      r.bigint_name.map specSpan =
+        Full.Objects.bigintName.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      r.computed_comma.map specSpan =
+        Full.Objects.computed.run f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.object_check.check_objects_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_class_member_check : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.class_member_check.check_class_member_check src x h s ⦃ r =>
+      check_stack.AllHits r (Full.ChoiceClassMemberCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.class_member_check.check_class_member_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_overload_check : ∀ {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.overload_check.check_overload_check src x h s ⦃ r =>
+      check_stack.AllHits r (Full.ChoiceOverloadCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.overload_check.check_overload_check_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_class_private : ∀ {src : Slice U8} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}

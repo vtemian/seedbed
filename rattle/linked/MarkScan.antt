@@ -1,0 +1,234 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_b_eq_u_scalar_1, inst_lawful_b_eq_u_scalar
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool-coded
+from ml.Init.Core use ite-eq_left, ite-eq_right, bne
+from ml.Init.Prelude use PUnit, Unit-unit, Nat-Ltᵖ, Nat-dec_lt
+from ml.Init.SimpLemmas use bne_iff_ne
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use count_marked, grow_marks, grow_marks_loop, scan_marked, scan_marked_loop, visit_marked
+from ml.SeedbedPython.FunsPart024 use grow_marks_loop-eq_def, scan_marked_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckLoop use Verdict, unit, clean, verdict, rejected, refusal
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tree, code, flow, Residual
+from Rattle.seedbed_python.specs.Items use decrement, item
+from Rattle.seedbed_python.specs.MarkCount use Counted, count_read
+from Rattle.seedbed_python.specs.MarkOps use Marks, bools, bools_size
+from Rattle.seedbed_python.specs.Marks use tally
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.VisitOps use Both, VisitAt, both_shown, deliver, pair
+from RattleGenerated.Prelude use List, Bool, true, false, Some, Ok, Err, length, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev Reply : Type 0
+Reply = Returned (PUnit {0}) model.ParseError
+
+abbrev finished : Marks → Both
+finished m = deliver (success Unit-unit, m)
+
+abbrev resume : (Marks → Both) → Marks → ControlFlow Residual (PUnit {0}) → Both
+resume next m cf = elim cf [
+  | ControlFlow-continue-con _ ↦ next m
+  | ControlFlow-break-con e ↦ bind ⦃cα = code unit⦄ ⦃cβ = pair⦄ (rejected e) (λ r. deliver (r, m))
+]
+
+abbrev judge : (Marks → Both) → Reply × Marks → Both
+judge next p = bind ⦃cα = flow unit⦄ ⦃cβ = pair⦄
+    (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ p.0) (resume next p.1)
+
+goes : (next : Marks → Both) (p : Reply × Marks) (new : List Bool) → (Ok tt, new) ≡ both_shown p →
+    judge next p ≡ next p.1
+goes next p new eq =
+    let x = walk.accepted unit clean p.0 tt (λ i. (eq i).0) in
+    ap (λ r. judge next (r, p.1)) x.1 ∙
+        advance (flow unit) pair _ (ControlFlow-continue-con x.0) (resume next p.1) refl
+
+halts : (next : Marks → Both) (p : Reply × Marks) (e : rt.error-ParseError) (new : List Bool) →
+    (Err e, new) ≡ both_shown p → Returns pair both_shown (judge next p) (Err e, new)
+halts next p e new eq =
+    let x = walk.denied unit clean p.0 e (λ i. (eq i).0) in
+    ((failure x.0, p.1), ap (λ r. judge next (r, p.1)) x.1 ∙
+        advance (flow unit) pair _ (ControlFlow-break-con (failure x.0)) (resume next p.1) refl ∙
+        advance (code unit) pair _ (failure x.0) (λ r. deliver (r, p.1)) (refusal x.0),
+        λ i. (Err (x.2 i), (eq i).1))
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev loop : Count → Marks → Both
+  loop j m = scan_marked_loop src t m j
+
+  abbrev choose : Marks → Count → Bool → Both
+  choose m j b = when pair b (bind ⦃cα = pair⦄ ⦃cβ = pair⦄ (visit_marked src t m j) (judge (loop j))) (loop j m)
+
+  abbrev read : Marks → Count → Both
+  read m j = bind ⦃cα = Bool-coded⦄ ⦃cβ = pair⦄ (Slice-index_usize ⦃cα = Bool-coded⦄ m j) (choose m j)
+
+  abbrev lower : Marks → Count → Both
+  lower m k = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (UScalar-sub {ty = UScalarTy-Usize-con} k one) (read m)
+
+  opened : (m : Marks) (k : Count) (i : ℕ) (b : Bool) → 0 < count k → i ≡ count k - 1 →
+      get_elem? (bools m) i ≡ Some b → i < length (bools m) →
+      (j : Count) × (i ≡ count j) × (loop k m ≡ choose m j b)
+  opened m k i b positive at found inside =
+      let j = decrement k positive in
+      let x = item Bool-coded (λ b. b) m j.0 (grind only (inside, at, j.2)) in
+      let same : x.0 ≡ b = grind only (found, x.2, at, j.2) in
+      (j.0, at ∙ j.2, scan_marked_loop-eq_def src t m k ∙
+          ite-eq_left (Nat-Ltᵖ 0 (count k)) (Nat-dec_lt 0 (count k)) (to_lt 0 (count k) positive) Both
+          (Aeneas-Std-Result-coded ⦃cα = pair⦄) (lower m k) (finished m) ∙
+          advance index_code pair _ j.0 (read m) j.1 ∙ advance Bool-coded pair _ x.0 (choose m j.0) x.1 ∙
+          ap (choose m j.0) same)
+
+abbrev pub WalkScan : List ℕ → Shown → List Bool → ℕ → List Bool → Type 0
+WalkScan xs arena old k now = (src : Bytes) (t : Tree) (m : Marks) → xs ≡ source src → arena ≡ shown t →
+    old ≡ bools m → (n : Marks) × (j : Count) × (k ≡ count j) × (now ≡ bools n) ×
+        (scan_marked src t m ≡ scan_marked_loop src t n j)
+
+abbrev pub ScanAt : List ℕ → Shown → List Bool → List Bool → Verdict → Type 0
+ScanAt xs arena old new out = (src : Bytes) (t : Tree) (m : Marks) → xs ≡ source src → arena ≡ shown t →
+    old ≡ bools m → Returns pair both_shown (scan_marked src t m) (out, new)
+
+pub begin_scan_marks : (xs : List ℕ) (arena : Shown) (old : List Bool) (k : ℕ) → k ≡ length old →
+    WalkScan xs arena old k old
+begin_scan_marks xs arena old k len src t m text same now =
+    (m, Slice-len ⦃cα = Bool-coded⦄ m, len ∙ ap length now ∙ bools_size m, now, refl)
+
+abbrev pub Spot : List ℕ → Shown → ℕ → ℕ → List Bool → Bool → Type 0
+Spot xs arena k i now b = (0 < k) × (i ≡ k - 1) × (i < length now) × (get_elem? now i ≡ Some b)
+
+pub skip_scan_marks : (xs : List ℕ) (arena : Shown) (old : List Bool) (k i : ℕ) (now : List Bool) →
+    WalkScan xs arena old k now → Spot xs arena k i now false → WalkScan xs arena old i now
+skip_scan_marks xs arena old k i now h spot src t m text same start =
+    let w = h src t m text same start in
+    let o = opened src t w.0 w.1 i false (subst (λ a. 0 < a) w.2 spot.0) (spot.1 ∙ ap (λ a. a - 1) w.2)
+        (subst (λ ys. get_elem? ys i ≡ Some false) w.3 spot.3) (subst (λ ys. i < length ys) w.3 spot.2) in
+    (w.0, o.0, o.1, w.3, w.4 ∙ o.2)
+
+pub more_scan_marks : (xs : List ℕ) (arena : Shown) (old : List Bool) (k i : ℕ) (now new : List Bool) →
+    WalkScan xs arena old k now → Spot xs arena k i now true → VisitAt xs arena now i new (Ok tt) →
+    WalkScan xs arena old i new
+more_scan_marks xs arena old k i now new h spot visit src t m text same start =
+    let w = h src t m text same start in
+    let o = opened src t w.0 w.1 i true (subst (λ a. 0 < a) w.2 spot.0) (spot.1 ∙ ap (λ a. a - 1) w.2)
+        (subst (λ ys. get_elem? ys i ≡ Some true) w.3 spot.3) (subst (λ ys. i < length ys) w.3 spot.2) in
+    let r = visit src t w.0 o.0 text same w.3 o.1 in
+    (r.0.1, o.0, o.1, (λ e. (r.2 e).1), w.4 ∙ o.2 ∙ advance pair pair _ r.0 (judge (loop src t o.0)) r.1 ∙
+        goes (loop src t o.0) r.0 new r.2)
+
+abbrev pub Stopped : List ℕ → Shown → ℕ → List Bool → List Bool → Verdict → Type 0
+Stopped xs arena k now new out = ((¬ 0 < k) × (new ≡ now) × (out ≡ Ok tt)) ⊎
+    ((i : ℕ) × Spot xs arena k i now true × (e : rt.error-ParseError) × VisitAt xs arena now i new (Err e) × (out ≡ Err e))
+
+pub end_scan_marks : (xs : List ℕ) (arena : Shown) (old new : List Bool) (out : Verdict) (k : ℕ) (now : List Bool) →
+    WalkScan xs arena old k now → Stopped xs arena k now new out → ScanAt xs arena old new out
+end_scan_marks xs arena old new out k now h (inl a) src t m text same start =
+    let w = h src t m text same start in
+    let j = count w.1 in
+    ((success Unit-unit, w.0), w.4 ∙ scan_marked_loop-eq_def src t w.0 w.1 ∙ ite-eq_right (Nat-Ltᵖ 0 j) (Nat-dec_lt 0 j)
+        (λ p. a.0 (subst (λ a. 0 < a) (sym w.2) (from_lt 0 j p))) Both (Aeneas-Std-Result-coded ⦃cα = pair⦄)
+        (lower src t w.0 w.1) (finished w.0), λ i. (a.2 i, (a.1 ∙ w.3) i))
+end_scan_marks xs arena old new out k now h (inr a) src t m text same start =
+    let w = h src t m text same start in
+    let i = a.0 in
+    let o = opened src t w.0 w.1 i true (subst (λ a. 0 < a) w.2 a.1.0) (a.1.1 ∙ ap (λ a. a - 1) w.2)
+        (subst (λ ys. get_elem? ys i ≡ Some true) w.3 a.1.3) (subst (λ ys. i < length ys) w.3 a.1.2) in
+    let r = a.3 src t w.0 o.0 text same w.3 o.1 in
+    let z = halts (loop src t o.0) r.0 a.2 new r.2 in
+    (z.0, w.4 ∙ o.2 ∙ advance pair pair _ r.0 (judge (loop src t o.0)) r.1 ∙ z.1, (λ e. (a.4 e, new)) ∙ z.2)
+
+both_ways : (a b : Bool) → ((a ≡ true) → b ≡ true) → ((b ≡ true) → a ≡ true) → a ≡ b
+both_ways true b f g = sym (f refl)
+both_ways false true f g = g refl
+both_ways false false f g = refl
+
+abbrev differs : Count → Count → Bool
+differs = bne ⦃i1 = inst_b_eq_u_scalar_1 {ty = UScalarTy-Usize-con}⦄
+
+unlike : (a b : Count) (c : Bool) → ((c ≡ true) ↔ (¬ (count a ≡ count b))) → differs a b ≡ c
+unlike a b c h =
+    let t = bne_iff_ne Count index_code (inst_b_eq_u_scalar_1 {ty = UScalarTy-Usize-con})
+        (inst_lawful_b_eq_u_scalar UScalarTy-Usize-con) a b in
+    both_ways (differs a b) c (λ e. h.1 (λ p. t.0 e (UScalar-eq_of_val_eq UScalarTy-Usize-con a b p)))
+        (λ e. t.1 (λ p. h.0 e (ap count p)))
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev grown : Marks → Count → Bool → Both
+  grown m b c = grow_marks_loop src t m b c
+
+  abbrev compare : Count → Marks → Count → Both
+  compare b m a = grown m a (differs a b)
+
+  abbrev again : Count → Marks → Both
+  again b m = bind ⦃cα = index_code⦄ ⦃cβ = pair⦄ (count_marked m) (compare b m)
+
+  abbrev round : Marks → Count → Both
+  round m b = bind ⦃cα = pair⦄ ⦃cβ = pair⦄ (scan_marked src t m) (judge (again b))
+
+abbrev pub WalkGrow : List ℕ → Shown → List Bool → List Bool → ℕ → Bool → Type 0
+WalkGrow xs arena old now before changed = (src : Bytes) (t : Tree) (m : Marks) → xs ≡ source src →
+    arena ≡ shown t → old ≡ bools m → (n : Marks) × (b : Count) × (now ≡ bools n) × (before ≡ count b) ×
+        (grow_marks src t m ≡ grow_marks_loop src t n b changed)
+
+abbrev pub GrowAt : List ℕ → Shown → List Bool → List Bool → Verdict → Type 0
+GrowAt xs arena old new out = (src : Bytes) (t : Tree) (m : Marks) → xs ≡ source src → arena ≡ shown t →
+    old ≡ bools m → Returns pair both_shown (grow_marks src t m) (out, new)
+
+pub begin_grow : (xs : List ℕ) (arena : Shown) (old : List Bool) (before : ℕ) → Counted old before →
+    WalkGrow xs arena old old before true
+begin_grow xs arena old before h src t m text same start =
+    let r = h m start in
+    (m, r.0, start, r.2, advance index_code pair _ r.0 (λ b. grown src t m b true) r.1)
+
+pub more_grow : (xs : List ℕ) (arena : Shown) (old now new : List Bool) (before after : ℕ) (changed c : Bool) →
+    WalkGrow xs arena old now before changed → changed ≡ true → ScanAt xs arena now new (Ok tt) → Counted new after →
+    ((c ≡ true) ↔ (¬ (after ≡ before))) → WalkGrow xs arena old new after c
+more_grow xs arena old now new before after changed c h go scan total flip src t m text same start =
+    let w = h src t m text same start in
+    let r = scan src t w.0 text same w.2 in
+    let now' : new ≡ bools r.0.1 = λ i. (r.2 i).1 in
+    let a = total r.0.1 now' in
+    let d = unlike a.0 w.1 c (subst (λ P. P) (λ i. (c ≡ true) ↔ (¬ (a.2 i ≡ w.3 i))) flip) in
+    (r.0.1, a.0, now', a.2, w.4 ∙ ap (grown src t w.0 w.1) go ∙ grow_marks_loop-eq_def src t w.0 w.1 true ∙
+        advance pair pair _ r.0 (judge (again src t w.1)) r.1 ∙ goes (again src t w.1) r.0 new r.2 ∙
+        advance index_code pair _ a.0 (compare src t w.1 r.0.1) a.1 ∙ ap (grown src t r.0.1 a.0) d)
+
+abbrev pub Grown : List ℕ → Shown → List Bool → Bool → List Bool → Verdict → Type 0
+Grown xs arena now changed new out = ((changed ≡ false) × (new ≡ now) × (out ≡ Ok tt)) ⊎
+    ((changed ≡ true) × (e : rt.error-ParseError) × ScanAt xs arena now new (Err e) × (out ≡ Err e))
+
+pub end_grow : (xs : List ℕ) (arena : Shown) (old new : List Bool) (out : Verdict) (now : List Bool) (before : ℕ)
+    (changed : Bool) → WalkGrow xs arena old now before changed → Grown xs arena now changed new out →
+    GrowAt xs arena old new out
+end_grow xs arena old new out now before changed h (inl a) src t m text same start =
+    let w = h src t m text same start in
+    ((success Unit-unit, w.0), w.4 ∙ ap (grown src t w.0 w.1) a.0 ∙ grow_marks_loop-eq_def src t w.0 w.1 false,
+        λ i. (a.2 i, (a.1 ∙ w.2) i))
+end_grow xs arena old new out now before changed h (inr a) src t m text same start =
+    let w = h src t m text same start in
+    let r = a.2 src t w.0 text same w.2 in
+    let z = halts (again src t w.1) r.0 a.1 new r.2 in
+    (z.0, w.4 ∙ ap (grown src t w.0 w.1) a.0 ∙ grow_marks_loop-eq_def src t w.0 w.1 true ∙
+        advance pair pair _ r.0 (judge (again src t w.1)) r.1 ∙ z.1, (λ e. (a.3 e, new)) ∙ z.2)

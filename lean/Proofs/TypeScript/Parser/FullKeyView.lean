@@ -38,6 +38,7 @@ private theorem dispatch_eq (src : Slice U8) (info : Header) :
 
 inductive Direct.Valid (src : Slice U8) (n : Full.Node) : Direct → Prop
   | named {out} (publicKey : n.kind ≠ .privateIdentifier)
+      (written : n.kind ≠ .computedPropertyName)
       (data : check_keys.Valid src out (n.propertyKey (specSource src))) :
       Direct.Valid src n (.Public out)
   | secret {out} (privateKey : n.kind = .privateIdentifier)
@@ -56,7 +57,9 @@ theorem direct_spec (src : Slice U8) {info : Header} {n : Full.Node} (h : Header
     apply WP.spec_bind (check_keys.read_spec src info.span (spelling how))
     intro got ok
     rw [round_trip, h.span, ← key] at ok
-    exact (WP.spec_ok _).mpr (.named ne ok)
+    exact (WP.spec_ok _).mpr (.named ne (fun eq => by
+      rw [(computed_iff _).mpr eq] at active
+      contradiction) ok)
   | privateName =>
     rw [by_route]
     apply WP.spec_bind (check_keys.read_spec src info.span .Private)
@@ -68,7 +71,9 @@ theorem direct_spec (src : Slice U8) {info : Header} {n : Full.Node} (h : Header
   | missing =>
     obtain ⟨ne, key⟩ := missing_key (specSource src) active
     apply (WP.spec_ok _).mpr
-    apply Direct.Valid.named ne
+    apply Direct.Valid.named ne (fun eq => by
+      rw [(computed_iff _).mpr eq] at active
+      contradiction)
     rw [key]
     exact .none
 
@@ -78,7 +83,7 @@ theorem public_member {src : Slice U8} {owner n : Full.Node} {out : Option check
       (n.propertyKey (specSource src)).map (fun xs => (false, xs)) ∧
     check_keys.Valid src out (n.propertyKey (specSource src)) := by
   cases h with
-  | named ne data => exact ⟨member_public _ found ne, data⟩
+  | named ne _ data => exact ⟨member_public _ found ne, data⟩
 
 theorem private_member {src : Slice U8} {owner n : Full.Node} {out : Option check_keys.Key}
     (found : owner.atRole "name" = some n) (h : Direct.Valid src n (.Private out)) :

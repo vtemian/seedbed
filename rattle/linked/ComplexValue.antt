@@ -1,0 +1,317 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool-coded
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use Unit-unit, Bool-beq, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, number_kind-proof_7 as small, number_kind-proof_6 as large
+from ml.SeedbedPython.FunsPart023 use check-complex-value, expr_view, is_imaginary, is_number_kind, is_number_with,
+    is_real_part, range_at, refuse
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckChain use Gives
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit
+from Rattle.seedbed_python.specs.CheckTests use after, equal_byte, if_both, if_either, recast, same_byte
+from Rattle.seedbed_python.specs.Comments use byte_code, raw
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.Early use Tree, code
+from Rattle.seedbed_python.specs.Items use difference, item, slice_size
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, settle
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TreeReads use ExprSeen, RangeSeen, spans
+from Rattle.seedbed_python.specs.TreeViews use numeric
+from RattleGenerated.Prelude use List, Bool, true, false, cond, Option, Some, None, Ok, Err, length
+from native.List use get_elem?
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev id_of : Word → Id
+id_of = project.tree-NodeId
+
+abbrev Last : List ℕ → ℕ → Type 0
+Last xs e = (get_elem? xs (e - 1) ≡ Some 106) ⊎ (get_elem? xs (e - 1) ≡ Some 74)
+
+abbrev Suffixed : List ℕ → rt.text-TextRange → Type 0
+Suffixed xs r = (r.start < r.end) × (r.end ≤ length xs) × Last xs r.end
+
+abbrev lower : Byte
+lower = U8-of_nat 106 small
+
+abbrev upper : Byte
+upper = U8-of_nat 74 large
+
+abbrev value : ℕ → Option ℕ → ℕ
+value _ (Some n) = n
+value d None = d
+
+spelled : (xs : List ℕ) (i n : ℕ) → get_elem? xs i ≡ Some n → (b : ℕ) → (n ≡ b) ↔ (get_elem? xs i ≡ Some b)
+spelled xs i n found b = (λ eq. found ∙ ap Some eq, λ eq. ap (value 0) (sym found ∙ eq))
+
+suffix_test : (src : Bytes) (r : model.TextRange) → Test (is_imaginary src r) (Suffixed (source src) (project.text-TextRange r))
+suffix_test src r =
+    let s = count r.start in
+    let e = count r.end in
+    let xs = source src in
+    let size = ap length (raw src) ∙ slice_size byte_code byte src in
+    let n = length xs in
+    let len = slice_size byte_code byte src in
+    recast (λ h. (h.0, subst (λ k. e ≤ k) (sym size) h.1.0, h.1.1), λ h. (h.0, (subst (λ k. e ≤ k) size h.1, h.2)))
+      (if_both (Nat-Ltᵖ s e) (Nat-dec_lt s e) {A = s < e} (from_lt s e, to_lt s e) (λ positive.
+        if_both (Nat-Leᵖ e _) (Nat-dec_le e _) (at_most e _) {Q = Last xs e} (λ fits.
+          let k = difference r.end one (grind only positive) in
+          let x = item byte_code byte src k.0 (grind only (positive, fits, len, k.2)) in
+          let found : get_elem? xs (e - 1) ≡ Some (byte x.0) =
+              ap (λ ys. get_elem? ys (e - 1)) (raw src) ∙ ap (get_elem? _) k.2 ∙ x.2 in
+          let is = spelled xs (e - 1) (byte x.0) found in
+          after index_code _ k.0 _ k.1 (after byte_code _ x.0 _ x.1
+            (recast (λ h. elim h [ inl a ↦ inl ((is 106).0 a) | inr b ↦ inr ((is 74).0 b) ],
+                λ h. elim h [ inl a ↦ inl ((is 106).1 a) | inr b ↦ inr ((is 74).1 b) ])
+              (if_either (Eqᵖ Byte x.0 lower) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x.0 lower)
+                (equal_byte x.0 lower) (λ _. after byte_code _ x.0 _ x.1 (same_byte x.0 upper))))))))
+
+abbrev pub Imaginary : List ℕ → rt.text-TextRange → Bool → Type 0
+Imaginary xs range out = (src : Bytes) (r : model.TextRange) → xs ≡ source src → range ≡ project.text-TextRange r →
+    is_imaginary src r ≡ flag out
+
+pub complex_imaginary_model : (xs : List ℕ) (range : rt.text-TextRange) (out : Bool) → ((out ≡ true) ↔ Suffixed xs range) →
+    Imaginary xs range out
+complex_imaginary_model xs range out h src r text same =
+    let v = settle (suffix_test src r) out (subst (λ P. (out ≡ true) ↔ P) (λ i. Suffixed (text i) (same i)) h) in
+    v.1 ∙ ap flag (sym v.2)
+
+abbrev pub Numeric : rt.tree-LiteralKind → Bool → Type 0
+Numeric kind out = (k : model.LiteralKind) → kind ≡ project.tree-LiteralKind k → is_number_kind k ≡ flag out
+
+number_flag : (k : model.LiteralKind) → is_number_kind k ≡ flag (numeric (project.tree-LiteralKind k))
+number_flag model.LiteralKind-Int-con = refl
+number_flag model.LiteralKind-float-con = refl
+number_flag model.LiteralKind-Complex-con = refl
+number_flag model.LiteralKind-str-con = refl
+number_flag model.LiteralKind-bytes-con = refl
+number_flag model.LiteralKind-True-con = refl
+number_flag model.LiteralKind-False-con = refl
+number_flag model.LiteralKind-none-con = refl
+number_flag model.LiteralKind-ellipsis-con = refl
+
+pub numeric_model : (kind : rt.tree-LiteralKind) (out : Bool) → out ≡ numeric kind → Numeric kind out
+numeric_model kind out eq k same = number_flag k ∙ ap flag (sym (eq ∙ ap numeric same))
+
+abbrev pub same : Bool → Bool → Bool
+same true b = b
+same false b = cond b false true
+
+agree : (a b : Bool) → Bool-beq a b ≡ same a b
+agree true true = refl
+agree true false = refl
+agree false true = refl
+agree false false = refl
+
+abbrev pub number_of : rt.check-ExprView → Option rt.tree-LiteralKind
+number_of (rt.check-ExprView.Constant literal) = Some literal.kind
+number_of _ = None
+
+abbrev pub NumberWith : List ℕ → Shown → Id → Bool → Bool → Type 0
+NumberWith xs arena id want out = (src : Bytes) (t : Tree) (i : Word) → xs ≡ source src → arena ≡ shown t →
+    id ≡ id_of i → is_number_with src t i want ≡ flag out
+
+abbrev pub Counted : List ℕ → Shown → Id → Bool → rt.check-ExprView → Bool → Type 0
+Counted xs arena id want e out = ((number_of e ≡ None) × (out ≡ false)) ⊎
+    ((kind : rt.tree-LiteralKind) × (number_of e ≡ Some kind) × (k : Bool) × Numeric kind k ×
+        (((k ≡ false) × (out ≡ false)) ⊎ ((k ≡ true) × (r : rt.text-TextRange) × RangeSeen arena id r × (b : Bool) ×
+            Imaginary xs r b × (out ≡ same b want))))
+
+abbrev kind_in : rt.tree-LiteralKind → Option rt.tree-LiteralKind → rt.tree-LiteralKind
+kind_in _ (Some k) = k
+kind_in d None = d
+
+abbrev Present : {A : Type 0} → Option A → Type 0
+Present (Some _) = Unit {0}
+Present None = ⊥
+
+mod _ (src : Bytes) (t : Tree) (i : Word) (want : Bool) where
+  abbrev compare : model.TextRange → Run
+  compare r = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (is_imaginary src r) (λ b. flag (Bool-beq b want))
+
+  abbrev measured : Bool → Run
+  measured b = when Bool-coded b (bind ⦃cα = spans⦄ ⦃cβ = Bool-coded⦄ (range_at t i) compare) (flag false)
+
+  abbrev judged : model.ExprView → Run
+  judged e = elim e [
+    | model.ExprView-Constant-con a ↦ bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (is_number_kind a.kind) measured
+    | model.ExprView-negated-con _ ↦ flag false
+    | model.ExprView-sum-con _ _ _ ↦ flag false
+    | model.ExprView-other-con ↦ flag false
+  ]
+
+  counted : (xs : List ℕ) (arena : Shown) (id : Id) (out : Bool) (e : model.ExprView) → xs ≡ source src →
+      arena ≡ shown t → id ≡ id_of i → Counted xs arena id want (project.check-ExprView e) out → judged e ≡ flag out
+  counted xs arena id out (model.ExprView-Constant-con a) text same at (inl h) =
+      absurd (coe 0 1 (k. Present (h.0 k)) tt)
+  counted xs arena id out (model.ExprView-Constant-con a) text same at (inr h) =
+      let into = advance Bool-coded Bool-coded _ h.2 measured
+          (h.3 a.kind (ap (kind_in h.0) (sym h.1))) in
+      elim h.4 [
+        | inl c ↦ into ∙ ap measured c.0 ∙ ap flag (sym c.1)
+        | inr c ↦
+            let r = c.2 t i same at in
+            into ∙ ap measured c.0 ∙ advance spans Bool-coded _ r.0 compare r.1 ∙
+                advance Bool-coded Bool-coded _ c.3 (λ b. flag (Bool-beq b want)) (c.4 src r.0 text r.2) ∙
+                ap flag (agree c.3 want ∙ sym c.5)
+      ]
+  counted xs arena id out (model.ExprView-negated-con _) text same at (inl h) = ap flag (sym h.1)
+  counted xs arena id out (model.ExprView-sum-con _ _ _) text same at (inl h) = ap flag (sym h.1)
+  counted xs arena id out model.ExprView-other-con text same at (inl h) = ap flag (sym h.1)
+  counted xs arena id out (model.ExprView-negated-con _) text same at (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  counted xs arena id out (model.ExprView-sum-con _ _ _) text same at (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  counted xs arena id out model.ExprView-other-con text same at (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+
+pub number_with_model : (xs : List ℕ) (arena : Shown) (id : Id) (want out : Bool) →
+    (e : rt.check-ExprView) × ExprSeen arena id e × Counted xs arena id want e out → NumberWith xs arena id want out
+number_with_model xs arena id want out h src t i text same at =
+    let r = h.1.1 t i same at in
+    advance model.ExprView-coded Bool-coded _ r.0 (judged src t i want) r.1 ∙
+        counted src t i want xs arena id out r.0 text same at (subst (λ v. Counted xs arena id want v out) r.2 h.2)
+
+abbrev pub real_of : Id → rt.check-ExprView → Option Id
+real_of _ (rt.check-ExprView.Negated operand) = Some operand
+real_of id (rt.check-ExprView.Constant _) = Some id
+real_of _ _ = None
+
+abbrev pub RealPart : List ℕ → Shown → Id → Bool → Type 0
+RealPart xs arena id out = (src : Bytes) (t : Tree) (i : Word) → xs ≡ source src → arena ≡ shown t →
+    id ≡ id_of i → is_real_part src t i ≡ flag out
+
+abbrev pub Real : List ℕ → Shown → Id → rt.check-ExprView → Bool → Type 0
+Real xs arena id e out = ((real_of id e ≡ None) × (out ≡ false)) ⊎
+    ((x : Id) × (real_of id e ≡ Some x) × NumberWith xs arena x false out)
+
+abbrev id_in : Id → Option Id → Id
+id_in _ (Some k) = k
+id_in d None = d
+
+mod _ (src : Bytes) (t : Tree) (i : Word) where
+  abbrev parted : model.ExprView → Run
+  parted e = elim e [
+    | model.ExprView-Constant-con _ ↦ is_number_with src t i false
+    | model.ExprView-negated-con x ↦ is_number_with src t x false
+    | model.ExprView-sum-con _ _ _ ↦ flag false
+    | model.ExprView-other-con ↦ flag false
+  ]
+
+  real : (xs : List ℕ) (arena : Shown) (id : Id) (out : Bool) (e : model.ExprView) → xs ≡ source src →
+      arena ≡ shown t → id ≡ id_of i → Real xs arena id (project.check-ExprView e) out → parted e ≡ flag out
+  real xs arena id out (model.ExprView-Constant-con _) text same at (inl h) = absurd (coe 0 1 (k. Present (h.0 k)) tt)
+  real xs arena id out (model.ExprView-negated-con _) text same at (inl h) = absurd (coe 0 1 (k. Present (h.0 k)) tt)
+  real xs arena id out (model.ExprView-Constant-con _) text same at (inr h) =
+      h.2 src t i text same (ap (id_in h.0) (sym h.1) ∙ at)
+  real xs arena id out (model.ExprView-negated-con x) text same at (inr h) =
+      h.2 src t x text same (ap (id_in h.0) (sym h.1))
+  real xs arena id out (model.ExprView-sum-con _ _ _) text same at (inl h) = ap flag (sym h.1)
+  real xs arena id out model.ExprView-other-con text same at (inl h) = ap flag (sym h.1)
+  real xs arena id out (model.ExprView-sum-con _ _ _) text same at (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  real xs arena id out model.ExprView-other-con text same at (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+
+pub real_part_model : (xs : List ℕ) (arena : Shown) (id : Id) (out : Bool) →
+    (e : rt.check-ExprView) × ExprSeen arena id e × Real xs arena id e out → RealPart xs arena id out
+real_part_model xs arena id out h src t i text same at =
+    let r = h.1.1 t i same at in
+    advance model.ExprView-coded Bool-coded _ r.0 (parted src t i) r.1 ∙
+        real src t i xs arena id out r.0 text same at (subst (λ v. Real xs arena id v out) r.2 h.2)
+
+abbrev pub Parts : Type 0
+Parts = Id × (Id × ℕ)
+
+abbrev pub sum_of : rt.check-ExprView → Option Parts
+sum_of (rt.check-ExprView.Sum left right start) = Some (left, (right, start))
+sum_of _ = None
+
+abbrev pub ComplexAt : List ℕ → Shown → Id → Verdict → Type 0
+ComplexAt xs arena id out = (src : Bytes) (t : Tree) (i : Word) → xs ≡ source src → arena ≡ shown t →
+    id ≡ id_of i → Gives (check-complex-value src t i) out
+
+abbrev pub bad : ℕ → Verdict
+bad n = Err (rt.error-ParseError.InvalidSyntax n)
+
+abbrev pub Summed : List ℕ → Shown → rt.check-ExprView → Verdict → Type 0
+Summed xs arena e out = ((sum_of e ≡ None) × (out ≡ Ok tt)) ⊎
+    ((p : Parts) × (sum_of e ≡ Some p) × (a : Bool) × RealPart xs arena p.0 a ×
+        (((a ≡ false) × (out ≡ bad p.1.1)) ⊎ ((a ≡ true) × (b : Bool) × NumberWith xs arena p.1.0 true b ×
+            (out ≡ cond b (Ok tt) (bad p.1.1)))))
+
+abbrev parts_in : Parts → Option Parts → Parts
+parts_in _ (Some k) = k
+parts_in d None = d
+
+abbrev fine : Check
+fine = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev refused : Count → Check
+  refused n = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code unit⦄ (refuse n) (λ e. returned ⦃cα = code unit⦄ (failure e))
+
+  abbrev second : Count → Bool → Check
+  second n b = when (code unit) b fine (refused n)
+
+  abbrev first : Word → Count → Bool → Check
+  first y n a = when (code unit) a (bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (is_number_with src t y true) (second n)) (refused n)
+
+  abbrev added : model.ExprView → Check
+  added e = elim e [
+    | model.ExprView-Constant-con _ ↦ fine
+    | model.ExprView-negated-con _ ↦ fine
+    | model.ExprView-sum-con x y n ↦ bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (is_real_part src t x) (first y n)
+    | model.ExprView-other-con ↦ fine
+  ]
+
+  refusing : (n : Count) → Gives (refused n) (bad (count n))
+  refusing n = (failure (model.ParseError-invalid_syntax-con n),
+      advance model.ParseError-coded (code unit) _ _ (λ e. returned ⦃cα = code unit⦄ (failure e)) refl, refl)
+
+  settled : (n : Count) (b : Bool) → Gives (second n b) (cond b (Ok tt) (bad (count n)))
+  settled n true = (success Unit-unit, refl, refl)
+  settled n false = refusing n
+
+  summed : (xs : List ℕ) (arena : Shown) (out : Verdict) (e : model.ExprView) → xs ≡ source src →
+      arena ≡ shown t → Summed xs arena (project.check-ExprView e) out → Gives (added e) out
+  summed xs arena out (model.ExprView-Constant-con _) text same (inl h) = (success Unit-unit, refl, h.1)
+  summed xs arena out (model.ExprView-negated-con _) text same (inl h) = (success Unit-unit, refl, h.1)
+  summed xs arena out model.ExprView-other-con text same (inl h) = (success Unit-unit, refl, h.1)
+  summed xs arena out (model.ExprView-Constant-con _) text same (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  summed xs arena out (model.ExprView-negated-con _) text same (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  summed xs arena out model.ExprView-other-con text same (inr h) = absurd (coe 1 0 (k. Present (h.1 k)) tt)
+  summed xs arena out (model.ExprView-sum-con x y n) text same (inl h) = absurd (coe 0 1 (k. Present (h.0 k)) tt)
+  summed xs arena out (model.ExprView-sum-con x y n) text same (inr h) =
+      let p : h.0 ≡ (id_of x, (id_of y, count n)) = ap (parts_in h.0) (sym h.1) in
+      let into = advance Bool-coded (code unit) _ h.2 (first y n) (h.3 src t x text same (λ k. (p k).0)) in
+      elim h.4 [
+        | inl c ↦ let z = refusing n in (z.0, into ∙ ap (first y n) c.0 ∙ z.1, c.1 ∙ (λ k. bad (p k).1.1) ∙ z.2)
+        | inr c ↦
+            let z = settled n c.1 in
+            (z.0, into ∙ ap (first y n) c.0 ∙ advance Bool-coded (code unit) _ c.1 (second n)
+                (c.2 src t y text same (λ k. (p k).1.0)) ∙ z.1, c.3 ∙ (λ k. cond c.1 (Ok tt) (bad (p k).1.1)) ∙ z.2)
+      ]
+
+pub complex_value_model : (xs : List ℕ) (arena : Shown) (id : Id) (out : Verdict) →
+    (e : rt.check-ExprView) × ExprSeen arena id e × Summed xs arena e out → ComplexAt xs arena id out
+complex_value_model xs arena id out h src t i text same at =
+    let r = h.1.1 t i same at in
+    let z = summed src t xs arena out r.0 text same (subst (λ v. Summed xs arena v out) r.2 h.2) in
+    (z.0, advance model.ExprView-coded (code unit) _ r.0 (added src t) r.1 ∙ z.1, z.2)

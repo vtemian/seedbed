@@ -15,6 +15,9 @@ import Spec.TypeScript.Full.CheckChoiceAmbientModuleCheck
 import Spec.TypeScript.Full.CheckChoiceAttributeCheck
 import Spec.TypeScript.Full.CheckChoiceClassPrivate
 import Spec.TypeScript.Full.CheckChoiceFieldCheck
+import Spec.TypeScript.Full.CheckChoiceClassMemberCheck
+import Spec.TypeScript.Full.CheckChoiceOverloadCheck
+import Spec.TypeScript.Full.CheckObjectRank
 import Spec.TypeScript.Full.CheckDirectiveRun
 import Spec.TypeScript.Full.CheckFieldRank
 import Spec.TypeScript.Full.CheckStrictRun
@@ -34,6 +37,7 @@ def active : CheckMask
   | .modifier_check, _ | .member_modifier, _ | .module_placement, _ | .ambient_check, _ => true
   | .namespace_check, _ | .import_clause_check, _ | .import_argument, _ => true
   | .directives, _ | .strict_names, _ | .class_private, _ | .field_check, _ => true
+  | .object_check, _ | .class_member_check, _ | .overload_check, _ => true
   | .ambient_module_check, _ | .attribute_check, _ => true
   | r, label => TypeCheck.active r label
 
@@ -74,8 +78,12 @@ def classes : CheckSegment :=
 def members : CheckSegment :=
   (CheckSegment.ofGroup ChoiceModifierCheck.group ChoiceModifierCheck.registered
     ChoiceModifierCheck.independent).append
-    (CheckSegment.ofGroup ChoiceMemberModifier.group ChoiceMemberModifier.registered
-    ChoiceMemberModifier.independent)
+    ((CheckSegment.ofGroup ChoiceMemberModifier.group ChoiceMemberModifier.registered
+    ChoiceMemberModifier.independent).append
+      ((CheckSegment.ofGroup ChoiceClassMemberCheck.group ChoiceClassMemberCheck.registered
+    ChoiceClassMemberCheck.independent).append
+        (CheckSegment.ofGroup ChoiceOverloadCheck.group ChoiceOverloadCheck.registered
+    ChoiceOverloadCheck.independent)))
 
 def modules : CheckSegment :=
   (CheckSegment.ofGroup ChoiceModulePlacement.group ChoiceModulePlacement.registered
@@ -117,7 +125,8 @@ def later : CheckSegment :=
 def suffix : CheckSegment :=
   (SignatureCheck.part _ _ OperatorCheck.ranked OperatorCheck.independent).append
     (ContextCheck.segment.append
-      (PatternCheck.segment.append (ResourceCheck.segment.append later)))
+      (PatternCheck.segment.append (Objects.segment.append
+        (ResourceCheck.segment.append later))))
 
 def all : CheckSegment :=
   openings.append (jumps.append (abrupt.append (heads.append
@@ -129,11 +138,11 @@ private theorem ordered : rankedChecks active = all.entries :=
 theorem ranked : rankedChecks active =
     openings.entries ++ (JumpCheck.entries ++ (AbruptCheck.entries ++ (LoopCheck.heads ++
       (WriteCheck.entries ++ (LoopCheck.targets ++ (OperatorCheck.entries ++
-        (ContextCheck.entries ++ (PatternCheck.entries ++ (ResourceCheck.entries ++
+        (ContextCheck.entries ++ (PatternCheck.entries ++ (Objects.segment.entries ++ (ResourceCheck.entries ++
           (signatures.entries ++
           (MethodCheck.methods.entries ++ (classes.entries ++
             (members.entries ++ (GenericCheck.generics.entries ++
-              (TupleCheck.group ++ tail.entries))))))))))))))) := by
+              (TupleCheck.group ++ tail.entries)))))))))))))))) := by
   rw [ordered]
   simp only [all, CheckSegment.append, jumps, abrupt, heads, WriteCheck.segment, targets,
     later, suffix, ContextCheck.segment, PatternCheck.segment, ResourceCheck.segment,

@@ -35,10 +35,15 @@ private def groups : List Family :=
    ⟨.class_private, "privateIssue", "privateChecks", []⟩,
    ⟨.field_check, "fieldProblem", "fieldChecks", ["abstract_initializer"]⟩,
    ⟨.ambient_module_check, "ambientModuleIssue", "ambientModuleChecks", []⟩,
-   ⟨.attribute_check, "attributeIssue", "attributeChecks", []⟩]
+   ⟨.attribute_check, "attributeIssue", "attributeChecks", []⟩,
+   ⟨.object_check, "duplicateIssue", "objectChecks",
+     ["cover_default", "optional", "definite", "private_name", "bigint_name", "computed_comma"]⟩,
+   ⟨.class_member_check, "classPairIssue", "classPairChecks", []⟩,
+   ⟨.overload_check, "overloadIssue", "overloadChecks", []⟩]
 
 private def blocks : List (String × List SyntaxCheck) :=
-  [("parameterChecks", parameterChecks), ("receiverChecks", receiverChecks),
+  [("objectChecks", objectChecks), ("resourceChecks", resourceChecks),
+   ("parameterChecks", parameterChecks), ("receiverChecks", receiverChecks),
    ("suspensionChecks", suspensionChecks), ("accessorChecks", accessorChecks),
    ("methodChecks", methodChecks), ("heritageChecks", heritageChecks),
    ("privateChecks", privateChecks), ("fieldChecks", fieldChecks),

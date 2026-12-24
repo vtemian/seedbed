@@ -1,0 +1,99 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.SliceDef use Slice-val, Slice-property
+from ml.Base.Data use Bool-coded
+from ml.Base.NatLaws use le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use List-length, Nat-Ltᵖ, Nat-dec_lt, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use count_marked, count_marked_loop as loop, count_marked_loop-eq_def
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.MarkOps use Marks, bools, bools_size
+from Rattle.seedbed_python.specs.Marks use marked, tally
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], ◌∷◌, Bool, true, false, Some, cond, length
+from native.List use get_elem?, get_or
+from native.Nat use add-zero, add-suc
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+read_or : (xs : List Bool) (j : ℕ) (b : Bool) → get_elem? xs j ≡ Some b → get_or xs j false ≡ b
+read_or [] j b eq = absurd (grind)
+read_or (x ∷ xs) zero b eq = grind
+read_or (x ∷ xs) (suc j) b eq = read_or xs j b eq
+
+tallied : (xs : List Bool) (j : ℕ) (b : Bool) → get_elem? xs j ≡ Some b → marked xs (suc j) ≡ marked xs j + cond b 1 0
+unfolding marked
+tallied xs j b eq = ap (λ v. marked xs j + cond v 1 0) (read_or xs j b eq)
+
+none_yet : (xs : List Bool) → 0 ≡ marked xs 0
+unfolding marked
+none_yet xs = refl
+
+room : (m : Marks) → length (bools m) ≤ Usize-max
+room m =
+    let xs = Slice-val ⦃cα = Bool-coded⦄ m in
+    let fits = le_of_ble (List-length xs) Usize-max (Nat-ble-eq_true_of_le (List-length xs) Usize-max
+        (Slice-property Bool Bool-coded m)) in
+    grind only (fits, size (λ (b : Bool). b) xs)
+
+abbrev Op : Type 0
+Op = Run index_code
+
+mod _ (m : Marks) where
+  abbrev next : Count → Count → Op
+  next j c = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop m c)
+
+  abbrev bump : Count → Bool → Op
+  bump c b = when index_code b (UScalar-add {ty = UScalarTy-Usize-con} c one) (returned ⦃cα = index_code⦄ c)
+
+  abbrev add : Count → Count → Bool → Op
+  add c j b = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (bump c b) (next j)
+
+  bumped : (c : Count) (b : Bool) → count c < Usize-max → Returns index_code count (bump c b) (count c + cond b 1 0)
+  bumped c true small = let r = increment c small in (r.0, r.1, r.2)
+  bumped c false small = (c, refl, add-zero (count c))
+
+  counted : (n : ℕ) (c j : Count) → count j + n ≡ length (bools m) → count c ≤ count j →
+      count c ≡ marked (bools m) (count j) → Returns index_code count (loop m c j) (tally (bools m))
+  counted zero c j end small now =
+      let k = count (Slice-len ⦃cα = Bool-coded⦄ m) in
+      (c, count_marked_loop-eq_def m c j ∙ ite-eq_right (Nat-Ltᵖ (count j) k) (Nat-dec_lt (count j) k)
+          (λ p. absurd (grind only (from_lt (count j) k p, end, bools_size m))) Op
+          (Aeneas-Std-Result-coded ⦃cα = index_code⦄) _ (returned ⦃cα = index_code⦄ c),
+          ap (marked (bools m)) (sym end ∙ add-zero (count j)) ∙ sym now)
+  counted (suc n) c j end small now =
+      let k = count (Slice-len ⦃cα = Bool-coded⦄ m) in
+      let below : count j < length (bools m) = grind only end in
+      let x = item Bool-coded (λ b. b) m j below in
+      let d = bumped c x.0 (grind only (small, below, room m)) in
+      let i = increment j (grind only (below, room m)) in
+      let path : count j + 1 ≡ suc (count j) = add-suc (count j) 0 ∙ ap suc (add-zero (count j)) in
+      let more : count d.0 ≡ marked (bools m) (count i.0) =
+          sym d.2 ∙ ap (λ a. a + cond x.0 1 0) now ∙ sym (tallied (bools m) (count j) x.0 x.2) ∙
+              ap (marked (bools m)) (sym path ∙ i.2) in
+      let fits : cond x.0 1 0 ≤ 1 = elim x.0 as (λ b. cond b 1 0 ≤ 1) [ true ↦ grind | false ↦ grind ] in
+      let r = counted n d.0 i.0 (grind only (end, i.2)) (grind only (small, d.2, i.2, fits)) more in
+      (r.0, count_marked_loop-eq_def m c j ∙ ite-eq_left (Nat-Ltᵖ (count j) k) (Nat-dec_lt (count j) k)
+          (to_lt (count j) k (grind only (below, bools_size m))) Op (Aeneas-Std-Result-coded ⦃cα = index_code⦄) _
+          (returned ⦃cα = index_code⦄ c) ∙
+          advance Bool-coded index_code _ x.0 (add c j) x.1 ∙ advance index_code index_code _ d.0 (next j) d.1 ∙
+          advance index_code index_code _ i.0 (loop m d.0) i.1 ∙ r.1, r.2)
+
+pub count_read : (m : Marks) → Returns index_code count (count_marked m) (tally (bools m))
+count_read m = counted m (length (bools m)) first first (grind) (grind) (none_yet (bools m))
+
+abbrev pub Counted : List Bool → ℕ → Type 0
+Counted xs out = (m : Marks) → xs ≡ bools m → Returns index_code count (count_marked m) out
+
+pub count_model : (xs : List Bool) (out : ℕ) → out ≡ tally xs → Counted xs out
+count_model xs out eq m same = let r = count_read m in (r.0, r.1, eq ∙ ap tally same ∙ r.2)
