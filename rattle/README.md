@@ -2976,6 +2976,11 @@ by the guard parser. Only a successful block can allocate its body
 list and finish the case. Each child still requires its own input
 condition.
 
+The case loop appends the returned node only when the hit advances.
+A miss or a nonadvancing hit returns the accumulated cases with the
+parser state left by that attempt. The loop propagates a parser error
+without trying another case.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

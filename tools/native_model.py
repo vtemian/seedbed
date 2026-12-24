@@ -3520,6 +3520,7 @@ def gather_loops(target):
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = ("use Rattle.seedbed_python.specs.GatherLoop as gather\n"
            "use Rattle.seedbed_python.specs.Decorators as decor\n"
+           "use Rattle.seedbed_python.specs.CaseBlock as caseblocks\n"
            "use Rattle.seedbed_python.specs.HandlerChoice as handlers\n")
     layers = "use Rattle.seedbed_python.specs.Nesting as layers\n"
     inv = use + invariants.read_text()
@@ -3531,7 +3532,9 @@ def gather_loops(target):
         ("parse_except_block", "GatherLoop", "Ordinary", "gather.plain (handlers.Input (layers.lines level))", "lines"),
         ("parse_except_star_block", "GatherLoop", "Starred", "gather.star (handlers.StarInput (layers.lines level))", "lines"),
         ("decorator", "Decorators", "Many", "decor.program decor.One", None),
+        ("parse_case_block", "CaseBlock", "Many", "caseblocks.program (caseblocks.Input (layers.lines level))", "lines"),
     ):
+        file = "pattern" if child == "parse_case_block" else "compound"
         name = "repeat_" + child.removeprefix("parse_")
         binder = "λ level. " if domain else ""
         level = " level" if domain else ""
@@ -3542,9 +3545,9 @@ def gather_loops(target):
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-        ensure_model(target, "parser/compound", signature, module, model, (*args, "state.new"),
+        ensure_model(target, f"parser/{file}", signature, module, model, (*args, "state.new"),
                      recursive=True, label="action", domain=domain)
-        prefix = f"parser-compound-{name}"
+        prefix = f"parser-{file}-{name}"
         anchor = prefix + " = record {\n  loop-found = λ now. Preserves now.args.state.old now.state.old;"
         inv = link.replace_once(inv, anchor, anchor[:-1] + f""" ×
       ({index}gather.Invariant {entry}
