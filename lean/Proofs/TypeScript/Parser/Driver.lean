@@ -107,16 +107,16 @@ import Proofs.TypeScript.Parser.DriverVariableStatement
 import Proofs.TypeScript.Parser.DriverDeclarationList
 import Proofs.TypeScript.Parser.DriverVariable
 import Proofs.TypeScript.Parser.DriverCommaStart
-import Spec.TypeScript.Full.IncrementalGrowth
+import Spec.TypeScript.Full.ReadEntry
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private def forward (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
+private def forward (src : reader.Input) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
     Result (Step × full.Parser) := do
-  let (r, t) ← dispatch.parse_rule src s q k
+  let (r, t) ← dispatch.read_rule src s q k
   ok (.Done r, t)
 
 private def beginBinary (s : full.Parser) (q : full.Request) (level : binary.Level) :
@@ -124,7 +124,7 @@ private def beginBinary (s : full.Parser) (q : full.Request) (level : binary.Lev
   let next ← binary.start s q level
   ok (next, s)
 
-private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
+private def beginRule (src : reader.Input) (s : full.Parser) (q : full.Request)
     (fallback : Result (Step × full.Parser)) :
     Rule → Result (Step × full.Parser)
   | .jsx_element => begin_jsx src s q .Element
@@ -415,7 +415,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | _ => fallback
 
-private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
+private theorem enter_eq (src : reader.Input) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
     enter src s q k = (do
       if q.depth = 0#usize then
         let v ← failed .Exhausted
@@ -426,17 +426,6 @@ private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (
           beginRule src s { q with depth := i } (forward src s q k) (rule.decode k)
         else forward src s q k) := by
   cases k <;> rename_i x <;> cases x <;> rfl
-
-private theorem forward_answer (src : Source) (ctx : Initial.Context) (r : Rule) (d p : Nat)
-    (off : Full.driverRules r ≠ true) :
-    Initial.run (Full.incremental Full.driverRules) src d r ctx p =
-      Initial.run Full.stage src d r ctx p := by
-  rw [Full.run_stage]
-  cases ha : Full.available r with
-  | false =>
-    exact Full.incremental_pending ha (Bool.eq_false_iff.mpr off)
-  | true =>
-    simp only [↓reduceIte, Initial.run, Full.incremental_available ha]
 
 private theorem ready {pair : Step × full.Parser} {post : Step × full.Parser → Prop}
     (h : post pair) : ok pair ⦃ next => post next ⦄ := by
@@ -453,14 +442,15 @@ private theorem keep_parser {entry : Result Step} {s : full.Parser}
   rw [WP.spec_ok]
   exact result
 
-private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (r : Rule)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src) s r q.context ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+private theorem beginRule_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (r : Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src.src) s r q.context ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (children : ∀ input, Children input q.depth.val)
     (fallback : Result (Step × full.Parser)) (active : Full.driverRules r = true) :
     beginRule src s q fallback r ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
-      dispatch.StagePost (EntryRel (specSource src) q.pos.val r) s v out
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      dispatch.StagePost (EntryRel (specSource src.src) q.pos.val r) s v out
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) r ctx q.pos.val)) next t ⦄ := by
+  have ih := children src
   cases r with
   | jsx_element => exact jsx_element_spec src s q ctx hm hc h h32 ih
   | jsx_fragment => exact jsx_fragment_spec src s q ctx hm hc h h32 ih
@@ -741,8 +731,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact type_postfix.start_spec src s q ctx hm hc h h32 ih
   | _ => contradiction
 
-theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
-  induction d with
+theorem enter_spec (src : reader.Input) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
+  induction d generalizing src with
   | zero =>
     intro s q k ctx hd _ _ h
     have hz : q.depth = 0#usize := UScalar.eq_of_val_eq hd
@@ -758,12 +748,24 @@ theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Chil
     · have eq : i.val = d := by scalar_tac
       rw [ite_eq_left active, hd, ← eq]
       exact beginRule_spec src s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
-    rw [ite_eq_right active, forward_answer _ _ _ _ _ active, forward]
+    rw [ite_eq_right active, Full.Read.forward_answer (extra := Full.driverRules) _ _ _ _ _ active, forward]
     have projected := EntryContext.inactive hc active
-    apply WP.spec_bind (dispatch.parse_rule_entry_spec src s q k ctx hm projected h h32)
+    apply WP.spec_bind (dispatch.read_rule_entry_spec src s q k ctx hm projected h h32)
     rintro ⟨v, t⟩ result
     simp
     exact Delivers.done result
+
+theorem probe_incremental_input_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : EntryContext (specSource src.src) s (rule.decode k) q.context ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    probe_incremental_input src s q k ⦃ r out =>
+      dispatch.StagePost (dispatch.ValueRel (specSource src.src)) s r out
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
+          q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (Delivers.run (enter_spec src h32 q.depth.val s q k ctx rfl hm hc h))
+  rintro ⟨r, out⟩ post
+  exact dispatch.StagePost.value (owner := rule.decode k) post
 
 theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
@@ -772,9 +774,9 @@ theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
-  apply WP.spec_mono (Delivers.run (enter_spec src h32 q.depth.val s q k ctx rfl hm hc h))
-  rintro ⟨r, out⟩ post
-  exact dispatch.StagePost.value (owner := rule.decode k) post
+  rw [probe_incremental]
+  simpa only [reader.Input.run_plain] using
+    probe_incremental_input_spec ⟨src, none⟩ s q k ctx hm hc h h32
 
 private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : Reply}
     {a b : Initial.Reply α} (grows : Initial.PendingStable a b)
@@ -797,14 +799,25 @@ private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : 
         all_goals cases post
   · exact h
 
+theorem probe_incremental_input_full (src : reader.Input) (s : full.Parser) (q : full.Request)
+    (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : EntryContext (specSource src.src) s (rule.decode k) q.context ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    probe_incremental_input src s q k ⦃ r out => (∀ d, r ≠ .Err (.Pending d)) →
+      dispatch.StagePost (dispatch.ValueRel (specSource src.src)) s r out
+        (Full.Read.run Full.grammar src.spec q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (probe_incremental_input_spec src s q k ctx hm hc h h32)
+  rintro ⟨r, out⟩ post done
+  exact completed (Full.Read.run_stable (Full.incremental_unrestrict Full.driverRules) _ _ _ _ _) post done
+
 theorem probe_incremental_full (src : Slice U8) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     probe_incremental src s q k ⦃ r out => (∀ d, r ≠ .Err (.Pending d)) →
       dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
-  apply WP.spec_mono (probe_incremental_spec src s q k ctx hm hc h h32)
-  rintro ⟨r, out⟩ post done
-  exact completed ((Full.incremental_unrestrict Full.driverRules).run_stable _ _ _ _ _) post done
+  rw [probe_incremental]
+  simpa only [reader.Input.run_plain] using
+    probe_incremental_input_full ⟨src, none⟩ s q k ctx hm hc h h32
 
 end seedbed_typescript.parser.driver
