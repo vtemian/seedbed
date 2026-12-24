@@ -71,5 +71,11 @@ Ordinary (goals.block _ _ r) = Clear r
 abbrev pub Keep : (Goal → Type 0) → (Goal → Type 0) → Type 0
 Keep old new = (child : Goal) → new child → old child × Ordinary child
 
+abbrev pub Covers : {old new : Goal → Type 0} → Keep old new → Type 0
+Covers {old} {new} back = (child : Goal) (p : old child) → (q : new child) × (back child q).0 ≡ p
+
+abbrev pub Transport : (Goal → Type 0) → (Goal → Type 0) → Type 0
+Transport old new = (back : Keep old new) × Covers {old = old} {new = new} back
+
 abbrev pub Lift : {A B : Type 0} → Goal → (A → Goal → Type 0) → (B → Goal → Type 0) → Type 0
 Lift {A} {B} g old new = (d : A) → Ordinary g → (u : B) × Keep (old d) (new u)
