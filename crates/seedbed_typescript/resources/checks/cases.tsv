@@ -58,3 +58,7 @@ tuple/tuple_check__21.ts	ts	tuple_type.brackets	tuple_check.misplaced_rest	11:23
 tuple/tuple_check__22.ts	ts	tuple_type.brackets	tuple_check.misplaced_rest	pass
 tuple/tuple_check__23.tsx	tsx	tuple_type.brackets	tuple_check.misplaced_rest	11:22
 tuple/tuple_check__24.tsx	tsx	tuple_type.brackets	tuple_check.misplaced_rest	pass
+index/index_check__1.ts	ts	type_member.modifiers	index_check.modifier	8:14
+index/index_check__2.ts	ts	type_member.modifiers	index_check.modifier	pass
+index/index_check__1.tsx	tsx	type_member.modifiers	index_check.modifier	8:14
+index/index_check__2.tsx	tsx	type_member.modifiers	index_check.modifier	pass
