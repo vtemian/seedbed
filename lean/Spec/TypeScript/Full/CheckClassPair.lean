@@ -15,7 +15,7 @@ def Node.accessLevel (n : Node) : Nat :=
   else if n.hasModifier .protectedKeyword then 1
   else 2
 
-private def classPairIssue (env : CheckEnv) (v : Visit) :
+def classPairIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .class_member_check × Span) := do
   let n := v.node
   guard (n.kind.accessor || n.kind == .methodDeclaration || n.kind == .propertyDeclaration)

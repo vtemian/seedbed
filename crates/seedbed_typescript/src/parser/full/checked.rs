@@ -6,6 +6,7 @@ use crate::check::ambient_module_check::check_ambient_module_check;
 use crate::check::angle_list::check_angle_list;
 use crate::check::attribute_check::check_attribute_check;
 use crate::check::check_enum_member_check;
+use crate::check::class_member_check::check_class_member_check;
 use crate::check::class_private::check_class_private;
 use crate::check::constructor_check::plan::check_constructor_check;
 use crate::check::decorator_check::check_decorator_check;
@@ -33,8 +34,11 @@ use crate::check::method_check::check_method_check;
 use crate::check::modifier_check::check_modifier_check;
 use crate::check::module_placement::check_module_placement;
 use crate::check::namespace_check::check_namespace_check;
+pub use crate::check::object_check::Hits as ObjectHits;
+use crate::check::object_check::check_objects;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
+use crate::check::overload_check::check_overload_check;
 use crate::check::parameter_check::check_parameter_check;
 use crate::check::parameter_property::check_parameter_property;
 pub use crate::check::pattern::{RestHits, SpreadHits};
@@ -121,6 +125,12 @@ pub const SPREAD_INITIALIZER: usize = 52;
 pub const SPREAD_NESTED: usize = 53;
 pub const SPREAD_TARGET: usize = 54;
 pub const SPREAD_OPTIONAL: usize = 55;
+pub const OBJECT_COVER: usize = 56;
+pub const OBJECT_OPTIONAL: usize = 61;
+pub const OBJECT_DEFINITE: usize = 62;
+pub const OBJECT_PRIVATE: usize = 63;
+pub const OBJECT_BIGINT: usize = 64;
+pub const OBJECT_COMMA: usize = 65;
 pub const VARIABLE_UNBLOCKED: usize = 66;
 pub const RESOURCE_MODIFIERS: usize = 67;
 pub const AWAIT_USING: usize = 68;
@@ -169,6 +179,13 @@ pub struct Abrupt {
     pub labels: Labels,
 }
 
+pub struct Members {
+    pub modifiers: Option<Issue>,
+    pub member_modifier: Option<Issue>,
+    pub class_member: Option<Issue>,
+    pub overload: Option<Issue>,
+}
+
 pub struct Candidates {
     pub directives: DirectiveHits,
     pub names: StrictHits,
@@ -183,6 +200,7 @@ pub struct Candidates {
     pub super_use: SuperHits,
     pub rest: RestHits,
     pub spread: SpreadHits,
+    pub objects: ObjectHits,
     pub resources: ResourceHits,
     pub parameters: Option<Issue>,
     pub receiver: Option<Issue>,
@@ -198,8 +216,7 @@ pub struct Candidates {
     pub class_private: Option<Issue>,
     pub fields: FieldHits,
     pub decorator: Option<Issue>,
-    pub modifiers: Option<Issue>,
-    pub member_modifier: Option<Issue>,
+    pub members: Members,
     pub generic_parameter: Option<Issue>,
     pub reserved_name: Option<Issue>,
     pub angles: Option<Issue>,
@@ -247,6 +264,7 @@ impl<'a> Suite<'a> {
         let super_use = check_super_check(self.file, node, path);
         let rest = check_rest_pattern(self.src, self.file, node, path);
         let spread = check_spread_pattern(self.src, self.file, node, path);
+        let objects = check_objects(self.src, self.file, node, path);
         let resources = check_variable_context(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
         let receiver = check_receiver_check(self.src, self.file, node, path);
@@ -262,8 +280,7 @@ impl<'a> Suite<'a> {
         let class_private = check_class_private(self.src, self.file, node, path);
         let fields = check_fields(self.src, self.file, node, path);
         let decorator = check_decorator_check(self.src, self.file, node, path);
-        let modifiers = check_modifier_check(self.src, self.file, node, path);
-        let member_modifier = check_member_modifier(self.src, self.file, node, path);
+        let members = member_candidates(self.src, self.file, node, path);
         let generic_parameter = check_generic_parameter(self.src, self.file, node, path);
         let reserved_name = check_reserved_type_name(self.src, self.file, node, path);
         let angles = check_angle_list(self.src, self.file, node, path);
@@ -297,6 +314,7 @@ impl<'a> Suite<'a> {
             super_use,
             rest,
             spread,
+            objects,
             resources,
             parameters,
             receiver,
@@ -312,8 +330,7 @@ impl<'a> Suite<'a> {
             class_private,
             fields,
             decorator,
-            modifiers,
-            member_modifier,
+            members,
             generic_parameter,
             reserved_name,
             angles,
@@ -397,6 +414,15 @@ fn abrupt_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) 
     }
 }
 
+fn member_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Members {
+    Members {
+        modifiers: check_modifier_check(src, file, node, path),
+        member_modifier: check_member_modifier(src, file, node, path),
+        class_member: check_class_member_check(src, file, node, path),
+        overload: check_overload_check(src, file, node, path),
+    }
+}
+
 fn openings(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, DIRECTIVE_PARAMETER, hits.directives.parameter);
     let best = record(best, DIRECTIVE_STATEMENT, hits.directives.statement);
@@ -463,9 +489,11 @@ fn classes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     earlier(best, hits.decorator)
 }
 
-fn members(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+fn members(hits: &Members, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.modifiers);
-    earlier(best, hits.member_modifier)
+    let best = earlier(best, hits.member_modifier);
+    let best = earlier(best, hits.class_member);
+    earlier(best, hits.overload)
 }
 
 fn modules(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
@@ -529,6 +557,16 @@ fn patterns(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     record(best, SPREAD_OPTIONAL, hits.spread.optional)
 }
 
+fn objects(hits: &ObjectHits, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, OBJECT_COVER, hits.cover);
+    let best = earlier(best, hits.problem);
+    let best = record(best, OBJECT_OPTIONAL, hits.optional);
+    let best = record(best, OBJECT_DEFINITE, hits.definite);
+    let best = record(best, OBJECT_PRIVATE, hits.private_name);
+    let best = record(best, OBJECT_BIGINT, hits.bigint_name);
+    record(best, OBJECT_COMMA, hits.computed_comma)
+}
+
 fn resources(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, VARIABLE_UNBLOCKED, hits.resources.unblocked);
     let best = record(best, RESOURCE_MODIFIERS, hits.resources.resource_modifiers);
@@ -589,11 +627,12 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = operators(&hits.operators, best);
     let best = contexts(hits, best);
     let best = patterns(hits, best);
+    let best = objects(&hits.objects, best);
     let best = resources(hits, best);
     let best = signatures(hits, best);
     let best = methods(hits, best);
     let best = classes(hits, best);
-    let best = members(hits, best);
+    let best = members(&hits.members, best);
     let best = generics(hits, best);
     let best = tuples(&hits.tuples, best);
     let best = type_positions(hits, best);

@@ -2,18 +2,18 @@ import Spec.TypeScript.Full.CheckClassPair
 
 namespace Spec.TypeScript.Full
 
-private def overloadSpan (env : CheckEnv) (n : Node) : Option Span := do
+def overloadSpan (env : CheckEnv) (n : Node) : Option Span := do
   if let some name := n.atRole "name" then return name.span
   let start := ((n.itemsAt "modifiers").map fun xs => xs.span.stop).getD n.span.start
   let .ok t := Initial.scan env.src start .normal env.kind.mode | none
   return ⟨n.span.start, t.span.stop⟩
 
-private def sameName (src : Source) (a b : Node) : Bool :=
+def sameName (src : Source) (a b : Node) : Bool :=
   if a.kind != b.kind then false
   else if a.kind == .«constructor» then true
   else (a.memberKey src).any fun key => b.memberKey src == some key
 
-private def agreementIssue (n canonical : Node) : Option (Alternative .overload_check) := do
+def agreementIssue (n canonical : Node) : Option (Alternative .overload_check) := do
   if n.hasModifier .exportKeyword != canonical.hasModifier .exportKeyword then
     return ⟨"export", by decide⟩
   if n.flags.ambient != canonical.flags.ambient then return ⟨"ambient", by decide⟩
@@ -23,7 +23,7 @@ private def agreementIssue (n canonical : Node) : Option (Alternative .overload_
   guard (n.hasRole "questionToken" != canonical.hasRole "questionToken")
   return ⟨"optional", by decide⟩
 
-private def expectedImplementation (env : CheckEnv) (n : Node) (after : List Node)
+def expectedImplementation (env : CheckEnv) (n : Node) (after : List Node)
     (hasLater : Bool) : Option (Alternative .overload_check × Span) := do
   let isAbstract := n.hasModifier .abstractKeyword
   guard (!n.flags.ambient && !(n.hasRole "body") &&
@@ -41,7 +41,7 @@ private def expectedImplementation (env : CheckEnv) (n : Node) (after : List Nod
   if isAbstract then return (⟨"consecutive", by decide⟩, span)
   return (⟨"missing", by decide⟩, span)
 
-private def overloadIssue (env : CheckEnv) (v : Visit) :
+def overloadIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .overload_check × Span) := do
   let n := v.node
   guard ([Kind.functionDeclaration, .methodDeclaration, .methodSignature, .«constructor»].contains n.kind)
@@ -93,6 +93,8 @@ example : overloadResult "function f();function g(){}" =
     some "name" := by decide +kernel
 example : overloadResult "class C{constructor();}" =
     some "constructor" := by decide +kernel
+example : overloadResult "class C{f();[x](){}}" =
+    some "pass" := by decide +kernel
 example : overloadResult "function f();" =
     some "missing" := by decide +kernel
 example : overloadResult "abstract class C{abstract m();x:T;abstract m(y:T);}" =

@@ -35,6 +35,7 @@ fn clean_sources_preserve_eof_and_selection() {
             "class C { #x; }",
             "let missing;",
             "await(x); export enum E { x }",
+            "class C { f(); [x]() {} }",
         ] {
             let Ok(file) = read(src.as_bytes(), kind, 256, 64) else {
                 panic!("unexpected failure for {src}");

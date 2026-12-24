@@ -8,6 +8,8 @@ import Proofs.TypeScript.Check.FullChoiceImportClauseCheck
 import Proofs.TypeScript.Check.FullChoiceImportArgument
 import Proofs.TypeScript.Check.FullChoiceAmbientModuleCheck
 import Proofs.TypeScript.Check.FullChoiceAttributeCheck
+import Proofs.TypeScript.Check.FullChoiceClassMemberCheck
+import Proofs.TypeScript.Check.FullChoiceOverloadCheck
 import Spec.TypeScript.Full.CheckFlowRank
 open Aeneas Aeneas.Std Result
 
@@ -15,26 +17,30 @@ namespace seedbed_typescript.parser.full.checked
 
 open Spec.TypeScript check_stack check_view
 
-structure MemberHits (env : Full.CheckEnv) (v : Full.Visit)
-    (a b : Option Issue) : Prop where
-  modifiers : AllHits a (Full.ChoiceModifierCheck.group.entries.filterMap
+structure MemberHits (env : Full.CheckEnv) (v : Full.Visit) (m : Members) : Prop where
+  modifiers : AllHits m.modifiers (Full.ChoiceModifierCheck.group.entries.filterMap
     (Full.SyntaxCheck.issue env v))
-  member : AllHits b (Full.ChoiceMemberModifier.group.entries.filterMap
+  member : AllHits m.member_modifier (Full.ChoiceMemberModifier.group.entries.filterMap
+    (Full.SyntaxCheck.issue env v))
+  pair : AllHits m.class_member (Full.ChoiceClassMemberCheck.group.entries.filterMap
+    (Full.SyntaxCheck.issue env v))
+  overload : AllHits m.overload (Full.ChoiceOverloadCheck.group.entries.filterMap
     (Full.SyntaxCheck.issue env v))
 
-theorem MemberHits.apply {env : Full.CheckEnv} {v : Full.Visit} {a b : Option Issue}
-    (hits : MemberHits env v a b) :
-    Implements env v Full.FlowCheck.members.entries (fun best => do
-      let best ← earlier best a
-      earlier best b) := by
+theorem MemberHits.apply {env : Full.CheckEnv} {v : Full.Visit} {m : Members}
+    (hits : MemberHits env v m) :
+    Implements env v Full.FlowCheck.members.entries (members m) := by
   have modifiers : Implements env v Full.ChoiceModifierCheck.group.entries
-      (fun best => earlier best a) :=
-    AllHits.apply hits.modifiers
+      (fun best => earlier best m.modifiers) := AllHits.apply hits.modifiers
   have member : Implements env v Full.ChoiceMemberModifier.group.entries
-      (fun best => earlier best b) :=
-    AllHits.apply hits.member
+      (fun best => earlier best m.member_modifier) := AllHits.apply hits.member
+  have pair : Implements env v Full.ChoiceClassMemberCheck.group.entries
+      (fun best => earlier best m.class_member) := AllHits.apply hits.pair
+  have overload : Implements env v Full.ChoiceOverloadCheck.group.entries
+      (fun best => earlier best m.overload) := AllHits.apply hits.overload
   intro x y previous
-  exact (modifiers.append member) previous
+  rw [members]
+  exact (modifiers.append (member.append (pair.append overload))) previous
 
 structure ModuleHits (env : Full.CheckEnv) (v : Full.Visit)
     (a b m c d e t : Option Issue) : Prop where
