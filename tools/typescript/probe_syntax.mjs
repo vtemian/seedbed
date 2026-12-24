@@ -53,9 +53,20 @@ const mixed = 'const missing; enum E { #x }'
 const afterAwait = 'await(x); f<T>+x; export enum E { #x }'
 const viaMeta = 'await(x); import("m"); import.meta; enum E { #x }'
 const cleanMeta = 'await(x); import("m"); import.meta; enum E { x }'
+const sharedStart = 'delete (a||b??c);'
+const reversePriority = 'delete (a?.b`x`);'
+const regexOperand = 'delete (/a{3,2}/gg);'
+const tupleOverlap = 'type X=[...x?:T?];'
+const joined = tupleOverlap + ' type Y={[k,]:T}; ' + sharedStart + ' enum E { #x }'
 
 const pairs = [
   ...orderCases,
+  ['operator_check.coalescing', 5076, sharedStart, 'a||b', 'delete (((a||b)??c).x);'],
+  ['operator_check.delete_operand', 2703, reversePriority, 'a?.b`x`', 'delete (a?.b);'],
+  ['operator_check.delete_operand', 2703, regexOperand, '/a{3,2}/gg', 'delete (/a{2,3}/g.x);'],
+  ['tuple_check.optional_rest', 5085, tupleOverlap, '...x?:T?', 'type X=[...x:T[]];'],
+  ['tuple_check.optional_rest', 5085, joined, '...x?:T?',
+    'type X=[...x:T[]]; type Y={[k:string]:T}; delete (a.x); enum E { x }'],
   ...regexPropertyCases,
   ...regexClassCases,
   ...regexEscapeCases,
@@ -134,7 +145,8 @@ for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
 assert.deepEqual([...missing], [], 'Missing checks or dialects')
 const size = cases.length
 for (const sample of cases.slice(0, size)) {
-  if (![1155, 18024].includes(sample.code) || !sample.range) continue
+  if (![1019, 1022, 1155, 1257, 1358, 2703, 5076, 17000, 17001, 18011, 18024]
+    .includes(sample.code) || !sample.range) continue
   for (const directive of ['ignore', 'expect-error', 'nocheck']) {
     const prefix = '// @ts-' + directive + '\n'
     cases.push({ ...sample, suppressed: true, text: prefix + sample.text,
@@ -159,6 +171,37 @@ function enumDiagnostics(file, later, suite, suppressed) {
     suppressed ? [] : names, 'TS18024 ranges')
 }
 
+function compareGroups({ id, text, range }, { groups, active }) {
+  const names = groups.map(([, , hits]) => hits.map(hit => hit[0]))
+  if (text === sharedStart || text === reversePriority) {
+    const first = text === sharedStart ? 'operator_check.coalescing' : 'operator_check.optional_tag'
+    assert.deepEqual(names, [[first, 'operator_check.delete_operand']])
+    if (text === sharedStart) assert.equal(active.all[0][1][0], active.all[1][1][0])
+    else assert.ok(active.all[0][1][0] > active.all[1][1][0])
+  }
+  if (text === regexOperand) {
+    assert.deepEqual(names, [['operator_check.delete_operand']])
+    assert.ok(groups[0][1] > 1, 'Expected repeated regex contexts')
+  }
+  if (text === tupleOverlap || text === joined) {
+    assert.deepEqual(groups[0][2].map(hit => hit.slice(0, 2)), [
+      ['tuple_check.optional_rest', [8, 16]],
+      ['tuple_check.trailing_optional', [14, 16]],
+    ])
+    if (text === joined) assert.deepEqual(names, [
+      ['tuple_check.optional_rest', 'tuple_check.trailing_optional'],
+      ['index_check.trailing_comma', 'index_check.untyped'],
+      ['operator_check.coalescing', 'operator_check.delete_operand'],
+      ['enum_member_check.private_name'],
+    ])
+  }
+  if (text === 'type X = { [k,]: T };' || text === 'interface I { [k?: string,]: T; }') {
+    assert.deepEqual(names, [['index_check.trailing_comma', id]])
+    assert.deepEqual(active.first, active.all[1])
+  }
+  assert.deepEqual(active.first?.slice(0, 2) ?? null, range && [id, range])
+}
+
 function compareSample(sample, file, result, reversed, enabled) {
   const { id, code, text, range, expected, suppressed, fixture } = sample
   if (!suppressed) assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
@@ -173,8 +216,15 @@ function compareSample(sample, file, result, reversed, enabled) {
     return
   }
   assert.deepEqual(spans, range && !suppressed ? expected : [])
+  if (enabled.includes(id) && /^(operator|tuple|index)_check\./.test(id)) {
+    compareGroups(sample, result)
+  }
+  if ([17000, 17001].includes(code) && enabled.includes(id)) {
+    assert.deepEqual(active.first?.slice(0, 2) ?? null, range && [id, range])
+  }
   if (reversed.delete(text)) {
     assert.ok(suite.all[0][1][0] > suite.first[1][0], 'Expected later outer issue before inner issue')
+    assert.ok(active.all[0][1][0] > active.first[1][0], 'Active JSX checks must use byte order')
   }
   if (text === afterAwait) assert.ok(result.reparsed, 'Expected the post-await tree')
   if (text === viaMeta || text === cleanMeta) {

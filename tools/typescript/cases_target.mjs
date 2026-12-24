@@ -18,6 +18,12 @@ export const targetCases = [
   ['operator_check.optional_tag', 1358, 'obj?.tag`text`;', '`text`', '(obj?.tag)`text`;'],
   ['operator_check.optional_tag', 1358, 'tag?.`a${x}`;', '`a${x}`', 'tag`a${x}`;'],
   ['operator_check.delete_operand', 2703, 'delete (obj.x!);', 'obj.x!', 'delete (obj.x);'],
+  ['operator_check.delete_operand', 2703, 'delete (x /*gap*/ satisfies T);', 'satisfies',
+    'delete (x.prop);'],
+  ['operator_check.delete_operand', 2703, 'delete (function named(){});', 'named',
+    'delete (function named(){}.x);'],
+  ['operator_check.delete_operand', 2703, 'delete (x=>{\r\nreturn x;});', 'x=>{',
+    'delete ((x=>{\r\nreturn x;}).x);'],
   ['operator_check.delete_private', 18011, 'class C { #x; f() { delete (this.#x); } }', 'this.#x',
     'class C { x; f() { delete (this.x); } }'],
 ]
