@@ -228,38 +228,38 @@ fn gather(
     src: &[u8],
     kind: FileKind,
     depth: usize,
-    mut state: Parser,
-) -> Result<FirstPass, StageError> {
+    state: &mut Parser,
+) -> Result<(Vec<FirstElement>, usize, Span), StageError> {
     let mut cursor = Cursor {
         pos: 0,
         prior: None,
     };
     let mut entries = Vec::new();
     loop {
-        match advance(src, &mut state, kind, depth, cursor) {
+        match advance(src, state, kind, depth, cursor) {
             Ok(Next::More(entry, next)) => {
                 entries.push(entry);
                 cursor = next;
             }
-            Ok(Next::End(eof)) => {
-                return Ok(FirstPass {
-                    kind,
-                    state,
-                    entries,
-                    stop: cursor.pos,
-                    eof,
-                });
-            }
+            Ok(Next::End(eof)) => return Ok((entries, cursor.pos, eof)),
             Err(error) => return Err(error),
         }
     }
 }
 
 pub fn first_pass(src: &[u8], kind: FileKind, depth: usize) -> Result<FirstPass, StageError> {
-    match validate_utf8(src, 0) {
-        Err(e) => Err(StageError::Parse(ParseError::Lexical(e))),
-        Ok(()) => gather(src, kind, depth, Parser::empty(kind.mode())),
+    if let Err(e) = validate_utf8(src, 0) {
+        return Err(StageError::Parse(ParseError::Lexical(e)));
     }
+    let mut state = Parser::empty(kind.mode());
+    let (entries, stop, eof) = gather(src, kind, depth, &mut state)?;
+    Ok(FirstPass {
+        kind,
+        state,
+        entries,
+        stop,
+        eof,
+    })
 }
 
 #[cfg(test)]
