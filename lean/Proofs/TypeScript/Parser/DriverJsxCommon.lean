@@ -71,6 +71,6 @@ theorem missing_bind {α : Type} {ctx : Initial.Context} {p : Nat}
        | .error e => .fail (.lexical e)
        | .ok t => .fail (.syntaxError (if t.kind == .eof then p else t.span.start))) := by
   unfold Full.missingExpressionReply
-  split <;> rfl
+  cases Initial.scan (specSource src) p .normal ctx.mode <;> rfl
 
 end seedbed_typescript.parser.driver.jsx

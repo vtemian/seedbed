@@ -88,7 +88,8 @@ theorem root_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have eq : call .jsx_fragment inner q.pos.val = .fail .miss := first
     rw [Full.jsxRootRead, eq, Initial.choiceReply]
     have jump : resume src t (.Jsx (.Root q update)) (.Err (.Parse .Miss)) =
-        ok (.Call (.Node .JsxElement) q (.Jsx (.Tag q update)), t) := rfl
+        ok (.Call (.Node .JsxElement) q (.Jsx (.Tag q update)), t) := by
+      simp [resume, resume_jsx, root_result]
     rw [jump, WP.spec_ok]
     have linked : Linked (specSource src) t q.context inner := hc.symm ▸ Linked.root t ctx
     apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .JsxElement) inner rfl
@@ -97,11 +98,11 @@ theorem root_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     exact tag_spec update (ctx := inner) hm (dispatch.StagePost.retry ext tokens post)
   · have eq : resume src t (.Jsx (.Root q update)) r = resume src t (.Jsx (.Tag q update)) r := by
       cases r with
-      | Ok => rfl
+      | Ok => simp [resume, resume_jsx, root_result]
       | Err e =>
         cases e with
-        | Pending => rfl
-        | Parse p => cases p <;> first | rfl | contradiction
+        | Pending => simp [resume, resume_jsx, root_result]
+        | Parse p => cases p <;> first | contradiction | simp [resume, resume_jsx, root_result]
     rw [eq]
     exact tag_spec update (ctx := inner) hm (dispatch.StagePost.keep answer miss _)
 
