@@ -4,7 +4,7 @@ import { branchWitnesses } from './branch_witnesses.mjs'
 import { fullFixtures } from './full_fixtures.mjs'
 import { projectFull } from './full_tree.mjs'
 import { parse, ts } from './oracle.mjs'
-import { compareSourceFile } from './source_files.mjs'
+import { compareParsedSources, compareSourceFile } from './source_files.mjs'
 
 function compareDirectSelfClosing({ file, tree, trace, marks }, layouts) {
   compareSourceFile(file, layouts)
@@ -52,6 +52,8 @@ export function compareWitnesses(files) {
     }
   }
   assert.equal(errors.length, 0, errors.join('\n'))
+  compareParsedSources([...sources, self.file])
+  console.log(`Matched ${sources.length + 1} witness files through the Rust source-file entry`)
   console.log(`Matched ${branches.length} optional grammar branches`)
   console.log(`Matched ${count} full alternative and dialect pairs in ${files.length} files`)
 }

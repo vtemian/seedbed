@@ -8,6 +8,12 @@ import { sourceView } from './source.mjs'
 const possible = n => Boolean(n.transformFlags & ts.TransformFlags.ContainsPossibleTopLevelAwait)
 const active = n => Boolean(n.flags & ts.NodeFlags.AwaitContext)
 
+function sourceSuffix(name) {
+  const match = name.match(/\.(?:d\.)?[mc]?tsx?$/)
+  assert.ok(match, name)
+  return match[0]
+}
+
 function compareFirstSelection(sample, first) {
   const { entries, selection } = sample.pass.tree
   const { indicator, possible: filePossible, candidates } = selection
@@ -79,7 +85,7 @@ function selectionCases(cases) {
   const retained = new Set(['.d.ts', '.d.mts', '.d.cts'])
   const priority = new Set(['.ts', '.tsx'])
   for (const { name, text, pass, indicator, reparsed } of cases) {
-    const [suffix] = name.match(/\.(?:d\.)?[mc]?tsx?$/)
+    const suffix = sourceSuffix(name)
     const first = pass.tree.selection
     if (text === 'await /import.meta/ + x; await(y);') {
       assert.deepEqual(first, { indicator: [7, 18], possible: true, candidates: [true, true] }, name)
@@ -150,6 +156,14 @@ function sourceRow(label, ext, bytes, tree, trace) {
   return { label: 'source file ' + label, input, tree, trace }
 }
 
+function parsedRow({ name, text, tree, indicator, reparsed, trace }, suffix) {
+  return sourceRow(name, suffix.slice(1), Buffer.from(text), { file: tree, indicator, reparsed }, trace)
+}
+
+export function compareParsedSources(sources) {
+  compareRows(sources.map(sample => parsedRow(sample, sourceSuffix(sample.name))))
+}
+
 export function compareSourceFiles(cases, layouts, edges) {
   const missing = new Set(['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts', '.d.cts'])
   const rows = []
@@ -158,7 +172,7 @@ export function compareSourceFiles(cases, layouts, edges) {
   let recovered = false
   let changed = false
   for (const sample of cases) {
-    const [suffix] = sample.name.match(/\.(?:d\.)?[mc]?tsx?$/)
+    const suffix = sourceSuffix(sample.name)
     missing.delete(suffix)
     const result = compareSourceFile(sample, layouts)
     const entries = sample.pass.tree.entries
@@ -167,8 +181,7 @@ export function compareSourceFiles(cases, layouts, edges) {
     const { statements, endOfFileToken } = Object.fromEntries(sample.tree.fields)
     const tree = { statements, eof: endOfFileToken.span, indicator: sample.indicator, reparsed: sample.reparsed }
     selected.push(selectedRow(sample.name, suffix.slice(1), Buffer.from(sample.text), tree, sample.trace))
-    const raw = { file: sample.tree, indicator: sample.indicator, reparsed: sample.reparsed }
-    parsed.push(sourceRow(sample.name, suffix.slice(1), Buffer.from(sample.text), raw, sample.trace))
+    parsed.push(parsedRow(sample, suffix))
     recovered ||= result.recovered
     changed ||= result.changed
   }
