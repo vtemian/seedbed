@@ -20,10 +20,12 @@ theorem jsx_element_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (
   rw [Full.run_incremental_jsx_element _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_bind (jsx_pair.element_spec src s q ctx false hm hc h wide ih)
   intro k good
   rw [WP.spec_ok]
@@ -39,10 +41,12 @@ theorem jsx_fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request) 
   rw [Full.run_incremental_jsx_fragment _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_bind (jsx_pair.fragment_spec src s q ctx hm hc h wide ih)
   intro k good
   rw [WP.spec_ok]
@@ -58,10 +62,12 @@ theorem jsx_opening_element_spec (src : Slice U8) (s : full.Parser) (q : full.Re
   rw [Full.run_incremental_jsx_opening_element _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   exact jsx_open.start_spec src s q ctx hm hc h wide ih
 
 theorem jsx_self_closing_element_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
@@ -74,10 +80,12 @@ theorem jsx_self_closing_element_spec (src : Slice U8) (s : full.Parser) (q : fu
   rw [Full.run_incremental_jsx_self_closing_element _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_bind (jsx_pair.element_spec src s q ctx true hm hc h wide ih)
   intro k good
   rw [WP.spec_ok]
@@ -93,10 +101,12 @@ theorem jsx_child_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ct
   rw [Full.run_incremental_jsx_child _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   exact jsx_choice.child_spec src s q ctx hm hc h wide ih
 
 theorem jsx_children_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
@@ -109,10 +119,12 @@ theorem jsx_children_spec (src : Slice U8) (s : full.Parser) (q : full.Request) 
   rw [Full.run_incremental_jsx_children _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_mono (jsx_list.start_spec src s q ctx false hm tsx hc h wide ih)
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
@@ -127,10 +139,12 @@ theorem jsx_attribute_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rw [Full.run_incremental_jsx_attribute _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   rw [trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
   exact jsx_attribute.start_spec src s q ctx hm hc h wide ih
 
@@ -144,10 +158,12 @@ theorem jsx_attributes_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   rw [Full.run_incremental_jsx_attributes _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_mono (jsx_list.start_spec src s q ctx true hm tsx hc h wide ih)
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
@@ -162,10 +178,12 @@ theorem jsx_attribute_value_spec (src : Slice U8) (s : full.Parser) (q : full.Re
   rw [Full.run_incremental_jsx_attribute_value _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   exact jsx_choice.value_spec src s q ctx hm hc h wide ih
 
 theorem jsx_expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
@@ -178,10 +196,12 @@ theorem jsx_expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   rw [Full.run_incremental_jsx_expression _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_mono (jsx_box.start_spec src s q .Container ctx hm hc h wide ih)
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
@@ -196,10 +216,12 @@ theorem jsx_spread_attribute_spec (src : Slice U8) (s : full.Parser) (q : full.R
   rw [Full.run_incremental_jsx_spread_attribute _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_mono (jsx_box.start_spec src s q .Attribute ctx hm hc h wide ih)
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
@@ -214,10 +236,12 @@ theorem jsx_spread_child_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
   rw [Full.run_incremental_jsx_spread_child _ rfl]
   cases mode : s.mode
   · have ts : ctx.mode = .ts := hm.trans (congrArg specMode mode)
-    simp only [begin_jsx, mode, ts, failed, Std.bind_ok, WP.spec_ok, ↓reduceIte]
+    have back : { s with mode := .Ts } = s := by rw [← mode]
+    simp [begin_jsx, mode, ts, failed, back]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   have tsx : ctx.mode = .tsx := hm.trans (congrArg specMode mode)
-  simp only [begin_jsx, mode, ite_eq_left tsx]
+  have back : { s with mode := .Tsx } = s := by rw [← mode]
+  simp [begin_jsx, mode, back, tsx]
   apply WP.spec_mono (jsx_box.start_spec src s q .Child ctx hm hc h wide ih)
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
