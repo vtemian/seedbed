@@ -5822,6 +5822,74 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def node_values(target):
+    header = """fn node_values(
+    source: &[u8],
+    state: &mut Parser,
+    values: Vec<NodeId>,
+    node: NodeId,
+    raw: bool,
+) -> Result<Vec<NodeId>, ParseError>"""
+    args = ("source.now", "state.old", "state.new", "values", "node", "raw")
+    room = "(grind only (known.ranges.values-facts.0, known.wide_words.address_space))"
+
+    def shape(kind, who):
+        tag = f"batch_types.parser-action-Shape.{kind}"
+        if kind == "Constant":
+            tag = f"({tag} {who}.in-Constant.field-0 {who}.in-Constant.field-1)"
+        if kind == "Joined":
+            tag = f"({tag} {who}.in-Joined.field-0)"
+        return f"{tag}, {who}.in-{kind}.is"
+
+    def branch(kind, result, who="known"):
+        suffix = {"Constant": "", "Joined": "-2", "Other": "-3"}[kind]
+        mid = f"{who}.borrow-room_for.new" if kind == "Constant" else "known.args.state.new"
+        if result:
+            out = f"Ok {who}.in_ok-room_for{suffix}.field-0"
+        else:
+            out = f"Err {who}.in_err-room_for{suffix}.field-0"
+            result = "(refl, grind default_tactic)"
+        space = f"({mid}, {out}, grind default_tactic, {result})"
+        if kind == "Constant":
+            space = f"inr (grind only ({who}.if-text_is_empty.is, {who}.text_is_empty.ensures.model), {space})"
+        if kind == "Joined":
+            space = f"({who}.list_items-more.result, {who}.list_items-more.ensures.model, {space})"
+        return f"({shape(kind, who)}, {space})"
+
+    empty = f"({shape('Constant', 'known')}, inl (grind default_tactic))"
+    failed = """(Some known.in-Some.field-0, grind default_tactic,
+        (Err known.in_err-add_literal.field-0,
+         grind only (known.add_literal.ensures.model.0, known.in_err-add_literal.is), (refl, refl)))"""
+    trimmed = """(elim way.match-trimmed_literal.branch [
+          | inl added ↦ (Some added.in-Some.field-0,
+              grind only (way.trimmed_literal.ensures.model, added.in-Some.is),
+              (Ok added.in_ok-add_literal.field-0,
+               grind only (added.add_literal.ensures.model.0, added.in_ok-add_literal.is),
+               grind only (added.push.ensures.value, added.values-is, way.value-is)))
+          | inr kept ↦ (None, grind only (way.trimmed_literal.ensures.model, kept.in-None.is),
+              (kept.end-state, grind only (kept.push-in-None.ensures.value, kept.values-is, way.value-is)))
+        ])"""
+    joined = """(way.seq_extend.result, grind default_tactic, grind default_tactic, grind default_tactic)"""
+    cases = {
+        "-then-text_is_empty": empty,
+        "-in_err-room_for": branch("Constant", None),
+        "-in_err-add_literal": branch("Constant", failed),
+        "-in_err-room_for-2": branch("Joined", None),
+        "-in_err-room_for-3": branch("Other", None),
+        "": f"""(elim known.match-shape_of.branch [
+      | inl way ↦ {branch("Constant", trimmed, "way")}
+      | inr rest ↦ elim rest [
+          | inl way ↦ {branch("Joined", joined, "way")}
+          | inr way ↦ {branch("Other", "(grind default_tactic)", "way")}
+        ]
+    ])""",
+    }
+    paths(target, "parser/string", "node_values", header, "NodeValues", "Node", "node_values_model",
+          tuple(branch for branch in cases if branch), args,
+          witnesses=("shape_of.result", "shape_of.ensures.model"),
+          evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8323,7 +8391,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount", "TextPieces",
+               "PieceCount", "TextPieces", "NodeValues",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8530,6 +8598,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_trim(target)
     piece_count(target)
     text_pieces(target)
+    node_values(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

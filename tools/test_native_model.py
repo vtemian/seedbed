@@ -4079,6 +4079,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.pieces_added-total.ensures.model"), 1)
         self.assertIn("known.in-Joined.is", proof)
 
+    def test_node_values_follows_empty_trimmed_joined_and_other_nodes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.node_values(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.shape_of.ensures.model"), 6)
+        self.assertIn("way.trimmed_literal.ensures.model", proof)
+        self.assertIn("known.add_literal.ensures.model.0", proof)
+        self.assertIn("way.list_items-more.ensures.model", proof)
+        self.assertIn("way.seq_extend.result", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

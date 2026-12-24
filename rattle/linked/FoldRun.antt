@@ -44,13 +44,13 @@ Out = Result Nodes rt.error-ParseError
 abbrev pub give : Vec Word → model.Parser → Run ids
 give w s = returned ⦃cα = state_code (result_code ids)⦄ (success w, s)
 
-abbrev push : Vec Word → Word → model.Parser → Run ids
+abbrev pub push : Vec Word → Word → model.Parser → Run ids
 push w x s = bind ⦃cα = ids⦄ ⦃cβ = state_code (result_code ids)⦄ (Vec-push ⦃cα = word_code⦄ w x) (λ z. give z s)
 
-abbrev Pushed : Nodes → Out → rt.tree-NodeId → Type 0
+abbrev pub Pushed : Nodes → Out → rt.tree-NodeId → Type 0
 Pushed ys r id = r ≡ Ok (ys ++ [ id ])
 
-pushed : (w : Vec Word) (ys : Nodes) (new : Parser) (r : Out) → ys ≡ values w → length ys < 18446744073709551615 →
+pub pushed : (w : Vec Word) (ys : Nodes) (new : Parser) (r : Out) → ys ≡ values w → length ys < 18446744073709551615 →
     (x : Word) (s : model.Parser) → new ≡ project.parser-Parser s → Pushed ys r (project.tree-NodeId x) →
     Agrees ids values (push w x s) r new
 pushed w ys new r names room x s same h =

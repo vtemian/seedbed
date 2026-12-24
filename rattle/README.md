@@ -2988,6 +2988,11 @@ inputs directly would overflow.
 it reads the literal range and adds the piece count with the same cap. A joined or
 other node returns zero immediately, including after a nonzero running total.
 
+`linked/NodeValues.antt` compares one update to a string's value list. Empty constants
+leave the list alone. A changed literal contributes its new ID and an unchanged one
+keeps its existing ID. Joined nodes contribute their children. Failures retain the
+state reached by the space check or literal allocation.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
