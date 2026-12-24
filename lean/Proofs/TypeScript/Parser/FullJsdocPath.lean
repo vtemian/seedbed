@@ -81,7 +81,7 @@ theorem read_jsdoc_namepath_type_spec (src : reader.Input) (s : full.Parser) (q 
               exact ⟨.refl h, rfl⟩
             · simp
               refine primary.record_spec h h32 ?_ rfl
-              rw [full.decodeNode, ite_eq_left hb]; rfl
+              erw [full.decodeNode, ite_eq_left hb]; rfl
           · simp only [ite_eq_right hp, WP.spec_ok]
             exact ⟨.refl h, rfl, rfl⟩
       · simp only [ite_eq_right hk, WP.spec_ok]

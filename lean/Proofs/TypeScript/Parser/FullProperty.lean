@@ -68,6 +68,6 @@ theorem required_property_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   have active := read_required_property_spec ⟨src, none⟩ s q ctx hm hc h h32
   rw [reader.Input.run_plain] at active
   simpa only [Full.Read.requiredPropertyReply, reader.Input.spec, Option.map_none,
-    Initial.Doc.scan_plain, Full.requiredPropertyReply] using active
+    Initial.Doc.scan_plain, Full.requiredPropertyReply] using! active
 
 end seedbed_typescript.parser.keyword_head
