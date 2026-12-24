@@ -8,14 +8,14 @@ open Spec.TypeScript
 private theorem opener_eq (k : token.TokenKind) :
     opener k = ok (Full.recoveryOpener (specTokenKind k)) := by cases k <;> rfl
 
-private theorem recover_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem recover_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     recover src s q s.log.live ⦃ next u => Delivers src (q.depth.val + 1)
       (cursorReply src s q ctx none
-        (Full.recoveryAfter (specSource src) ctx q.pos.val (calls src q))) next u ⦄ := by
+        (Full.recoveryAfter src.spec ctx q.pos.val (calls src q))) next u ⦄ := by
   unfold recover Full.recoveryAfter
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -24,7 +24,7 @@ private theorem recover_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show (specToken x).span.stop = x.span.stop.val by rfl,
@@ -48,7 +48,7 @@ private theorem recover_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
     rw [WP.spec_ok]
     exact ready.name_spec
 
-private theorem direct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem direct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let k ← ordinary src s.mode q s.log.live; ok (k, s)) ⦃ next t =>
@@ -59,11 +59,11 @@ private theorem direct_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   rw [WP.spec_ok]
   exact done
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Full.primaryReferenceReply (specSource src) ctx q.pos.val (calls src q))) next t ⦄ := by
+      (Full.primaryReferenceReply src.spec ctx q.pos.val (calls src q))) next t ⦄ := by
   have probe : q.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, probe, Full.primaryReferenceReply,
     Full.primaryRecovery, Full.recoveryEnabled]
@@ -72,7 +72,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rintro ⟨k, t⟩ go
     exact Delivers.tagged .primary_type "reference" q.pos.val go
   simp only [↓reduceIte]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .TypeDelimiter s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .TypeDelimiter s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

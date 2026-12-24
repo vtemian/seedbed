@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.type_group
 
 open Spec.TypeScript
 
-private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_type (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left])
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.typeGroupFinish (specSource src) ctx q.pos.val (specToken left)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.typeGroupFinish src.spec ctx q.pos.val (specToken left)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .type ctx left.span.stop.val)))
       (.Call (.Node .«Type») { q with pos := left.span.stop }
         (.Types (.Group ⟨s.log.live, q.context, left.span⟩))) t := by
@@ -22,8 +22,8 @@ private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request
     (ih t { q with pos := left.span.stop } (.Node .«Type») ctx rfl
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) left.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec left.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .type ctx left.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -41,8 +41,8 @@ private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := reply
-    have bounds := primary.scanned_bounds (x := left) hl
-    have step := Full.incremental_progress (r := .type) rfl bounds.2 hit
+    have bounds := reader.scanned_bounds (x := left) hl
+    have step := Full.Read.incremental_progress (r := .type) rfl bounds.2 hit
     obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel step.1.le
     rw [hit, valid.end_eq, hc]
     simp only [resume, resume_type, finish, unpack, Std.bind_ok]
@@ -51,14 +51,14 @@ private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request
       (bounds.1.trans (valid.lo.trans valid.gap)) valid.bound valid.node_rel.2.2
       (by simp [tokens, ht])
 
-private theorem group_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val)
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     group s q left ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.typeGroupFinish (specSource src) ctx q.pos.val (specToken left)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.typeGroupFinish src.spec ctx q.pos.val (specToken left)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .type ctx left.span.stop.val))) next t ⦄ := by
   simp only [group, trace.Trace.checkpoint, Std.bind_ok]
   step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
@@ -69,15 +69,15 @@ private theorem group_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   exact call_type src s { s with log } q ctx left hm hc h h32 ih
     (full.Extends.append_log hv ht) ht hl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .parenthesized_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_parenthesized_type _ rfl, Full.typeGroupReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

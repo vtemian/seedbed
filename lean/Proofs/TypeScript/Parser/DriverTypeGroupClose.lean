@@ -7,15 +7,15 @@ namespace seedbed_typescript.parser.driver.type_group
 
 open Spec.TypeScript
 
-theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (left : token.Token) (p : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)
-    (hi : p.stop.val ≤ (specSource src).length) (means : full.Means (specSource src) t p.node.id v)
+    (hi : p.stop.val ≤ src.spec.bytes.length) (means : full.Means src.spec t p.node.id v)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
     close src t ⟨s.log.live, full.project ctx, left.span⟩ p ⦃ next out =>
-      Delivers src depth (nodePost src s (Full.typeGroupFinish (specSource src) ctx pos
+      Delivers src depth (nodePost src s (Full.typeGroupFinish src.spec ctx pos
         (specToken left) (.hit v p.stop.val tr))) next out ⦄ := by
   unfold close Full.typeGroupFinish
   simp only [Initial.cutReply, show (full.project ctx).type_probe = ctx.flags.typeProbe by rfl]
@@ -40,10 +40,10 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
     let node : full.Node :=
       ⟨⟨left.span.start, stop⟩, full.project ctx, .ParenthesizedType p.node.id⟩
     let value := Full.Node.inContext ctx (specSpan node.span) .parenthesizedType (.child v .nil)
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some value := by
       have span : node.span.start.val ≤ node.span.stop.val ∧
-          node.span.stop.val ≤ (specSource src).length := ⟨lo.trans le, bound⟩
+          node.span.stop.val ≤ src.spec.bytes.length := ⟨lo.trans le, bound⟩
       have child := means.grow more.2.2.1
       unfold full.Means at child
       rw [full.decodeNode, ite_eq_left span]
