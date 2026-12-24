@@ -77,7 +77,7 @@ theorem sourceAttributes_committed (a : Reply Node) :
   | fail why =>
     cases why <;> try simp [bindReply]
     cases a with
-    | fail why => cases why <;> contradiction
+    | fail why => cases why <;> simp [optReply] at h
     | hit => contradiction
   | hit attrs q tr =>
     rw [import_bind_hit]
@@ -88,7 +88,7 @@ theorem sourceAttributes_committed (a : Reply Node) :
 
 theorem sourceAttached_committed :
     sourceAttached src ctx start pos d owner source call ≠ .fail .miss := by
-  unfold sourceAttached
+  simp only [sourceAttached]
   split
   · simp
   · exact sourceAttributes_committed _
@@ -107,22 +107,23 @@ theorem sourceOperand_committed :
 
 theorem sourceFrom_committed {required : Bool} (can : required = true ∨ owner.exported = true) :
     sourceFrom src ctx start pos d owner required call ≠ .fail .miss := by
-  rw [sourceFrom]
+  simp only [sourceFrom]
   cases scan src pos .normal (moduleScope ctx owner.exported).mode with
   | error => simp
   | ok t =>
+    simp only
     by_cases good : t.kind = .kwFrom
-    · rw [if_pos good]
+    · rw [ite_eq_left good]
       split
       · simp
       · cases h : sourceOperand src ctx start t.span.stop d owner call with
         | fail why =>
           cases why <;> first | exact False.elim (sourceOperand_committed h) | simp [prependReply]
         | hit => simp [prependReply]
-    · rw [if_neg good]
+    · rw [ite_eq_right good]
       by_cases needed : required = true
       · simp [needed]
-      rw [if_neg needed]
+      rw [ite_eq_right needed]
       have he := can.resolve_left needed
       cases owner with
       | importing => contradiction
@@ -156,9 +157,10 @@ theorem eval_moduleFrom :
       bindReply (fromToken src ctx pos) fun _ p =>
         recoverExpression src ctx p (call .module_specifier ctx p) := by
   simp only [moduleFrom, eval_map, eval_seq, eval_moduleKeyword .kwFrom (by decide), eval_cut,
-    eval_recoverSpecifier, cut_recovered, bindReply_assoc, bindReply_pure, fromToken]
+    bindReply_assoc, bindReply_pure, fromToken]
   apply congrArg (bindReply _)
   funext _ p
+  rw [eval_recoverSpecifier, cut_recovered]
   cases recoverExpression src ctx p (call .module_specifier ctx p) <;>
     simp [bindReply, Derivation.append]
 
@@ -170,6 +172,7 @@ theorem sourceFrom_required :
   cases scan src pos .normal (moduleScope ctx owner.exported).mode with
   | error => rfl
   | ok t =>
+    simp only [↓reduceIte]
     split
     · split
       · rfl

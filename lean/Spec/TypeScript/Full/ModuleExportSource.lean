@@ -82,7 +82,7 @@ theorem eval_sourceFrom (required : Bool) :
       sourceFrom src ctx start pos d (.exporting typed clause) required call := by
   cases required with
   | true =>
-    rw [exportFrom, if_pos rfl, eval_map]
+    rw [exportFrom, ite_eq_left rfl, eval_map]
     exact export_required
   | false =>
     rw [eval_sourceOption]
@@ -92,13 +92,14 @@ theorem eval_sourceFrom (required : Bool) :
         ctx.enter .exportBody by rfl, h]
       rfl
     | ok t =>
+      simp only
       by_cases good : t.kind = .kwFrom
       case neg =>
-        rw [if_neg good, bindReply_pure]
+        rw [ite_eq_right good, bindReply_pure]
         simp only [sourceFrom, show moduleScope ctx (SourceOwner.exporting typed clause).exported =
           ctx.enter .exportBody by rfl, h, ite_eq_right good, Bool.false_eq_true, ↓reduceIte]
         rfl
-      rw [if_pos good]
+      rw [ite_eq_left good]
       change bindReply _ (afterSource src ctx start d typed clause) = _
       rw [export_required]
       simp only [sourceFrom, show moduleScope ctx (SourceOwner.exporting typed clause).exported =

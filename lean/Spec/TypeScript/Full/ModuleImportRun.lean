@@ -90,10 +90,15 @@ private theorem eval_sideEffectSource :
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    simp only [sideEffectStart, eval_recoverSpecifier, bindReply_assoc, bindReply_pure]
-    split
-    · simp only [bindReply_pure]; rfl
-    · rfl
+    simp only [bindReply_assoc, bindReply_pure]
+    by_cases ok : sideEffectStart ctx t = true
+    · rw [ite_eq_left ok]
+      unfold sideEffectStart at ok
+      rw [ite_eq_left ok, bindReply_pure, eval_recoverSpecifier]
+      rfl
+    · rw [ite_eq_right ok]
+      unfold sideEffectStart at ok
+      rw [ite_eq_right ok]; rfl
 
 private theorem eval_deferredSource (hs : scan src pos .normal ctx.mode = .ok first) :
     bindReply (eval src call ctx pos (.map Prod.snd (.seq deferPhase sideEffectImport)))
@@ -134,10 +139,11 @@ private theorem direct_choice (hs : scan src pos .normal ctx.mode = .ok first)
       · contradiction
     have denied : sideEffectStart ctx first = false := by
       rw [sideEffectStart, typeParameterName, kind]
+      rw [show Initial.NameRole.ordinary.accepts .kwDefer = true by decide +kernel]
       unfold Initial.Context.permitsReference
       cases ctx.flags.awaitContext <;> cases ctx.flags.yieldContext <;> rfl
     rw [prependReply_append, show sideEffectSource src ctx start pos d call = .fail .miss by
-      rw [sideEffectSource, hs, denied]; rfl]
+      simp [sideEffectSource, hs, denied]]
     exact module_last_choice _
   · rfl
 
@@ -154,8 +160,12 @@ theorem run_incremental_import_declaration (d : Nat) (on : extra .import_declara
       importDeclarationReply src ctx pos d (run (incremental extra) src d) := by
   rw [run, incremental_step (body := importDeclaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos importDeclaration = _
-  rw [importDeclaration, eval_choice, eval_importPart _ clauseSource rfl, eval_choice,
-    eval_importPart _ _ rfl, eval_importPart _ _ rfl, importDeclarationReply]
+  change eval _ _ _ _ (.choice (importPart ⟨"clause", by decide⟩ clauseSource)
+    (.choice (importPart ⟨"deferred_side_effect", by decide⟩ (.map Prod.snd (.seq deferPhase sideEffectImport)))
+      (importPart ⟨"side_effect", by decide⟩ sideEffectImport))) = _
+  rw [eval_choice, eval_importPart ⟨"clause", by decide⟩ clauseSource rfl, eval_choice,
+    eval_importPart ⟨"deferred_side_effect", by decide⟩ _ rfl,
+    eval_importPart ⟨"side_effect", by decide⟩ _ rfl, importDeclarationReply]
   cases h : staticImportReply src ctx pos with
   | fail why => cases why <;> rfl
   | hit pair p tr =>

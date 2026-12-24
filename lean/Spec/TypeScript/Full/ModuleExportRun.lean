@@ -9,7 +9,7 @@ def reExportStar (src : Source) (ctx : Context) (pos d : Nat) (call : Call Value
     (start : Nat) (typed : Bool) (tr : Derivation) (star : Token) : Reply Node :=
   let c := ctx.enter .exportBody
   let next := scan src star.span.stop .normal c.mode
-  if (match next with | .ok t => t.kind == .kwAs | .error _ => false) then .fail .miss
+  if (match next with | .ok t => t.kind == .kwAs | .error _ => false) = true then .fail .miss
   else markReply .export_declaration "star" pos
     (prependReply (tr.append {tokens := [star]})
       (sourceFrom src ctx start star.span.stop d (.exporting typed none) true call))
@@ -62,20 +62,20 @@ private theorem eval_namesBody (k : TokenKind) (hs : scan src p .normal ctx.mode
   have same : run (incremental extra) src d .export_clause =
     run grammar src d .export_clause := incremental_available (r := .export_clause) rfl
   rw [namesBody, eval_map, eval_seq, nextKind, eval, eval, hs]
-  by_cases hk : t.kind = k <;>
-    simp [hk, bindReply_pure, bindReply_assoc, eval_ref, same, show ∀ {α β} (f : α → Nat → Reply β),
-      bindReply (.fail .miss) f = .fail .miss by intros; rfl]
+  by_cases hk : t.kind = k
+  · simp [hk, bindReply_pure, bindReply_assoc, eval_ref, same]
+  · simp [hk, bindReply]
 
 private theorem eval_starBody (hs : scan src p .normal ctx.mode = .ok t) :
     eval src call ctx p starBody =
       if t.kind = .star then
         if (match scan src t.span.stop .normal ctx.mode with
-          | .ok next => next.kind == .kwAs | .error _ => false) then .fail .miss
+          | .ok next => next.kind == .kwAs | .error _ => false) = true then .fail .miss
         else .hit none t.span.stop {tokens := [t]}
       else .fail .miss := by
   rw [starBody, eval, eval, eval_importToken (by decide), importToken, hs]
   by_cases hk : t.kind = .star
-  case neg => simp only [ite_eq_right hk]; rfl
+  case neg => simp only [ite_eq_right hk]
   simp only [ite_eq_left hk, eval_negative, eval_importToken (k := .kwAs) (by decide), importToken]
   cases scan src t.span.stop .normal ctx.mode with
   | error => rfl
@@ -131,9 +131,10 @@ private theorem attempts (typed : Bool) :
     | fail why =>
       cases why <;> try rfl
       simp only [reExportStar]
-      split
-      · rfl
-      · simp only [import_bind_hit, prependReply_append]; rfl
+      by_cases accept : (match scan src item.span.stop .normal (ctx.enter .exportBody).mode with
+          | .ok next => next.kind == .kwAs | .error _ => false) = true
+      · simp only [ite_eq_left accept]; rfl
+      · simp only [ite_eq_right accept, import_bind_hit, prependReply_append]; rfl
     | hit =>
       rw [show ∀ x : Reply Node, choiceReply
         (markReply .export_declaration "named" pos
@@ -148,9 +149,12 @@ theorem run_incremental_export_declaration (d : Nat) (on : extra .export_declara
       reExportReply src ctx pos d (run (incremental extra) src d) := by
   rw [run, incremental_step (body := exportDeclaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos exportDeclaration = _
-  rw [exportDeclaration, eval_choice, eval_exportPart _ (namesBody .leftBrace) false rfl,
-    eval_choice, eval_exportPart _ (namesBody .star) true rfl,
-    eval_exportPart _ starBody true rfl, reExportReply]
+  change eval _ _ _ _ (.choice (exportPart ⟨"named", by decide⟩ (namesBody .leftBrace) false)
+    (.choice (exportPart ⟨"namespace", by decide⟩ (namesBody .star) true)
+      (exportPart ⟨"star", by decide⟩ starBody true))) = _
+  rw [eval_choice, eval_exportPart ⟨"named", by decide⟩ _ false rfl,
+    eval_choice, eval_exportPart ⟨"namespace", by decide⟩ _ true rfl,
+    eval_exportPart ⟨"star", by decide⟩ _ true rfl, reExportReply]
   cases importWord src ctx pos .kwExport with
   | fail why => cases why <;> rfl
   | hit kw q first =>
