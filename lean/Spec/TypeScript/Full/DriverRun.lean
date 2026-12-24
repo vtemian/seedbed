@@ -1,3 +1,7 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadProgress
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.YieldRun
 import Spec.TypeScript.Full.BindingEval
 
@@ -208,15 +212,21 @@ private theorem initializer_entry (entry : Option Nat) :
                 ((missingExpression : Body .initializer Node).inJSDoc entry))))))) := by
   cases entry <;> rfl
 
-private theorem eval_second (a : Body .initializer Token) (b : Body .initializer Node) :
-    eval src call ctx pos (.map Prod.snd (.seq a b)) =
-      bindReply (eval src call ctx pos a) (fun _ q => eval src call ctx q b) := by
-  rw [eval, eval]
-  cases eval src call ctx pos a with
+private theorem eval_second_read (a : Body .initializer Token) (b : Body .initializer Node) :
+    Doc.eval entry src call ctx pos (.map Prod.snd (.seq a b)) =
+      bindReply (Doc.eval entry src call ctx pos a) (fun _ q => Doc.eval entry src call ctx q b) := by
+  rw [Doc.eval, Doc.eval]
+  cases Doc.eval entry src call ctx pos a with
   | fail => rfl
   | hit _ q =>
     dsimp only [bindReply]
-    cases eval src call ctx q b <;> rfl
+    cases Doc.eval entry src call ctx q b <;> rfl
+
+private theorem eval_second (a : Body .initializer Token) (b : Body .initializer Node) :
+    eval src call ctx pos (.map Prod.snd (.seq a b)) =
+      bindReply (eval src call ctx pos a) (fun _ q => eval src call ctx q b) := by
+  simpa only [Doc.eval_plain] using eval_second_read (src := src) (entry := none)
+    (call := call) (ctx := ctx) (pos := pos) a b
 
 private theorem committed_target {a b c : Reply Node} (hb : b ≠ .fail .miss) :
     cutReply pos (choiceReply a (choiceReply b c)) = choiceReply a b := by
@@ -249,10 +259,10 @@ theorem runFrom_incremental_initializer (d : Nat)
   rw [eval_cut, eval_within, eval_choice, eval_choice, eval_ref]
   exact committed_target (incremental_assignment_committed ha off)
 
-def initializerTargetReply (src : Source) (ctx : Context) (pos : Nat)
+def initializerTargetReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (child : Reply Node) : Reply Node :=
   if ctx.flags.typeProbe then
-    match scan src pos .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if t.kind ∈ [TokenKind.comma, .rightParen, .rightBracket, .rightBrace] then
@@ -260,29 +270,29 @@ def initializerTargetReply (src : Source) (ctx : Context) (pos : Nat)
       else child
   else child
 
-private theorem plain_target (hc : call .assignment_expression ctx pos ≠ .fail .miss) :
-    choiceReply (eval src call ctx pos missingInitializer) (call .assignment_expression ctx pos) =
+private theorem plain_target {src : Read.Input} (hc : call .assignment_expression ctx pos ≠ .fail .miss) :
+    choiceReply (Doc.eval src.entry src.bytes call ctx pos missingInitializer) (call .assignment_expression ctx pos) =
       initializerTargetReply src ctx pos (call .assignment_expression ctx pos) := by
   have skip : choiceReply (call .assignment_expression ctx pos)
-      (eval src call ctx pos (missingExpression (r := .initializer))) =
+      (Doc.eval src.entry src.bytes call ctx pos (missingExpression (r := .initializer))) =
       call .assignment_expression ctx pos := by
     cases h : call .assignment_expression ctx pos with
     | hit => rfl
     | fail e => cases e <;> first | rfl | exact False.elim (hc h)
-  have reduce : eval src call ctx pos initializerTarget =
-      choiceReply (eval src call ctx pos missingInitializer) (call .assignment_expression ctx pos) := by
-    rw [initializerTarget, eval_choice, eval_choice, eval_ref, skip]
+  have reduce : Doc.eval src.entry src.bytes call ctx pos initializerTarget =
+      choiceReply (Doc.eval src.entry src.bytes call ctx pos missingInitializer) (call .assignment_expression ctx pos) := by
+    rw [initializerTarget, Doc.eval_choice, Doc.eval_choice, Doc.eval_ref, skip]
   rw [← reduce, initializerTargetReply]
   cases hp : ctx.flags.typeProbe with
-  | false => rw [initializerTarget_strict hp, skip]; rfl
-  | true => rw [initializerTarget_probe hp, skip]; rfl
+  | false => rw [initializerTarget_strict (src := src) hp, skip]; rfl
+  | true => rw [initializerTarget_probe (src := src) hp, skip]; rfl
 
 def initializerFinish (pos : Nat) (equal : Token) (body : Reply Node) : Reply Node :=
   markReply .initializer "equal" pos (prependReply { tokens := [equal] } body)
 
-def initializerReply (src : Source) (ctx : Context) (pos : Nat)
+def initializerReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (assignment : Nat → Reply Node) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .equal then
@@ -290,49 +300,60 @@ def initializerReply (src : Source) (ctx : Context) (pos : Nat)
         (initializerTargetReply src (ctx.enter .freshAssignment) t.span.stop (assignment t.span.stop))
     else .fail .miss
 
-private theorem plain_initializer
+private theorem plain_initializer {src : Read.Input}
     (hc : ∀ p, call .assignment_expression (ctx.enter .freshAssignment) p ≠ .fail .miss) :
     markReply .initializer "equal" pos (bindReply
-      (eval src call ctx pos (tok .equal : Body .initializer Token))
+      (Doc.eval src.entry src.bytes call ctx pos (tok .equal : Body .initializer Token))
       (fun _ q => choiceReply
-        (eval src call (ctx.enter .freshAssignment) q missingInitializer)
+        (Doc.eval src.entry src.bytes call (ctx.enter .freshAssignment) q missingInitializer)
         (call .assignment_expression (ctx.enter .freshAssignment) q))) =
       initializerReply src ctx pos (call .assignment_expression (ctx.enter .freshAssignment)) := by
-  rw [initializerReply, tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [initializerReply, tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .equal
     · have htok : t.kind = .equal ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; decide⟩
       simp only [ite_eq_left htok, ite_eq_left hk, bindReply]
-      rw [plain_target (hc _)]
+      rw [plain_target (src := src) (hc _)]
       cases initializerTargetReply src (ctx.enter .freshAssignment) t.span.stop
         (call .assignment_expression (ctx.enter .freshAssignment) t.span.stop) <;> rfl
     · simp [hk, markReply, bindReply]
 
-theorem run_incremental_initializer (d : Nat)
+theorem run_incremental_initializer {src : Read.Input} (d : Nat)
     (hi : extra .initializer = true) (ha : extra .assignment_expression = true)
     (off : extra .arrow_function = false) :
-    run (incremental extra) src (d + 1) .initializer ctx pos =
+    Read.run (incremental extra) src (d + 1) .initializer ctx pos =
       initializerReply src ctx pos
-        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
-  rw [run, runFrom_incremental_initializer d hi ha off]
-  exact plain_initializer (call := run (incremental extra) src d)
-    (fun _ => incremental_assignment_committed ha off)
+        (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
+  have committed : ∀ p, Read.run (incremental extra) src d .assignment_expression
+      (ctx.enter .freshAssignment) p ≠ .fail .miss := by
+    intro p miss
+    exact incremental_assignment_committed (src := src.bytes) (entry := src.entry) ha off
+      ((Read.run_fail_iff (src := src)).mpr miss)
+  rw [Read.incremental_step (body := initializer) hi rfl (by decide), Read.eval, initializer,
+    Doc.eval_tag, ite_eq_left (by rfl), eval_second_read,
+    ← plain_initializer (src := src) (ctx := ctx)
+      (call := Read.run (incremental extra) src d) committed]
+  apply congrArg (markReply .initializer "equal" pos)
+  apply congrArg (bindReply _)
+  funext _ q
+  rw [Doc.eval_cut, Doc.eval_within, initializerTarget, Doc.eval_choice, Doc.eval_choice, Doc.eval_ref]
+  exact committed_target (committed q)
 
 theorem initializerFinish_pending (equal : Token) (r : Rule) :
     initializerFinish pos equal (.fail (.pending r)) = .fail (.pending r) := rfl
 
-theorem incremental_initializer_rollback {equal : Token} {r : Rule}
+theorem incremental_initializer_rollback {src : Read.Input} {equal : Token} {r : Rule}
     (hi : extra .initializer = true) (ha : extra .assignment_expression = true)
     (off : extra .arrow_function = false)
-    (hs : scan src pos .normal ctx.mode = .ok equal) (hk : equal.kind = .equal)
+    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok equal) (hk : equal.kind = .equal)
     (takeChild : ctx.flags.typeProbe = false ∨
-      ∃ next, scan src equal.span.stop .normal ctx.mode = .ok next ∧
+      ∃ next, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes equal.span.stop .normal = .ok next ∧
         next.kind ∉ [TokenKind.comma, .rightParen, .rightBracket, .rightBrace])
-    (child : run (incremental extra) src d .assignment_expression
+    (child : Read.run (incremental extra) src d .assignment_expression
       (ctx.enter .freshAssignment) equal.span.stop = .fail (.pending r)) :
-    run (incremental extra) src (d + 1) .initializer ctx pos = .fail (.pending r) := by
+    Read.run (incremental extra) src (d + 1) .initializer ctx pos = .fail (.pending r) := by
   rw [run_incremental_initializer d hi ha off, initializerReply, hs]
   simp only [hk, ↓reduceIte, child, initializerTargetReply, Context.enter_mode,
     show (ctx.enter .freshAssignment).flags.typeProbe = ctx.flags.typeProbe by rfl]

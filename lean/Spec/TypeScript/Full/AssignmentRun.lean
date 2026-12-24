@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Combinators
 import Spec.TypeScript.EvalScope
 import Spec.TypeScript.Full.Incremental
@@ -32,7 +35,7 @@ def assignmentReply (pos : Nat) (first arrow fallback : Reply Node) : Reply Node
   choiceReply (markReply .assignment_expression "yield" pos first)
     (choiceReply (markReply .assignment_expression "arrow" pos arrow) fallback)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos q p stop : Nat} {extra : Rule → Bool}
+variable {call : Call Value} {ctx : Context} {pos q p stop : Nat} {extra : Rule → Bool}
   {head : Reply Node} {ops right : Nat → Reply Node} {left op value : Node}
   {first middle last : Derivation}
 
@@ -86,11 +89,11 @@ theorem assignmentRight_hit :
         ⟨middle.tokens ++ last.tokens,
           ⟨.assignment_expression, "assign", q, stop⟩ :: (middle.marks ++ last.marks)⟩ := rfl
 
-theorem eval_assignmentFallbackReply :
-    eval src call ctx pos assignmentFallback =
+theorem eval_assignmentFallbackReply {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos assignmentFallback =
       assignmentFallbackReply ctx pos (call .conditional_expression ctx pos)
         (call .assignment_operator ctx) (call .assignment_expression ctx) := by
-  rw [assignmentFallback, eval_mapWithContext, eval, eval_tag, ite_eq_left (by rfl), eval_ref,
+  rw [assignmentFallback, Doc.eval_mapWithContext, Doc.eval, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref,
     assignmentFallbackReply]
   cases call .conditional_expression ctx pos with
   | fail => rfl
@@ -98,27 +101,27 @@ theorem eval_assignmentFallbackReply :
     by_cases allow : left.kind.isLeftHandSide = true
     case neg => simp [allow, markReply, bindReply, Derivation.append]
     simp only [markReply, bindReply, allow, ↓reduceIte]
-    rw [eval_tag, ite_eq_left (by rfl), eval, eval_ref]
+    rw [Doc.eval_tag, ite_eq_left (by rfl), Doc.eval, Doc.eval_ref]
     cases call .assignment_operator ctx q with
     | fail why =>
       cases why <;> try rfl
       simp [markReply, assignmentRest, Derivation.append]
     | hit op p middle =>
       dsimp only [assignmentRest]
-      rw [eval_cut, eval_ref]
+      rw [Doc.eval_cut, Doc.eval_ref]
       cases call .assignment_expression ctx p with
       | fail why => cases why <;> rfl
       | hit => rfl
 
-theorem eval_assignmentReply :
-    eval src call ctx pos assignmentExpression =
+theorem eval_assignmentReply {src : Read.Input} :
+    Doc.eval src.entry src.bytes call ctx pos assignmentExpression =
       assignmentReply pos (call .yield_expression ctx pos) (call .arrow_function ctx pos)
         (assignmentFallbackReply ctx pos (call .conditional_expression ctx pos)
           (call .assignment_operator ctx) (call .assignment_expression ctx)) := by
-  rw [assignmentExpression, eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref,
-    eval_choice, eval_tag, ite_eq_left (by rfl), eval_ref, eval_assignmentFallbackReply, assignmentReply]
+  rw [assignmentExpression, Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref,
+    Doc.eval_choice, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_ref, eval_assignmentFallbackReply (src := src), assignmentReply]
 
-theorem runFrom_incremental_assignment_expression {entry : Option Nat} (d : Nat)
+theorem runFrom_incremental_assignment_expression {src : Source} {entry : Option Nat} (d : Nat)
     (on : extra .assignment_expression = true) :
     runFrom (incremental extra) src (d + 1) entry .assignment_expression ctx pos =
       assignmentReply pos (runFrom (incremental extra) src d entry .yield_expression ctx pos)
@@ -129,16 +132,17 @@ theorem runFrom_incremental_assignment_expression {entry : Option Nat} (d : Nat)
           (runFrom (incremental extra) src d entry .assignment_expression ctx)) := by
   have keep : jsdocEntry entry .assignment_expression pos = entry := by cases entry <;> rfl
   have stable : assignmentExpression.inJSDoc entry = assignmentExpression := by cases entry <;> rfl
-  rw [incremental_step (body := assignmentExpression) on rfl, keep, stable]
-  exact eval_assignmentReply (call := runFrom (incremental extra) src d entry)
+  rw [incremental_step (body := assignmentExpression) on rfl, keep, stable, ← Doc.eval_plain]
+  exact eval_assignmentReply (src := ⟨src, none⟩) (call := runFrom (incremental extra) src d entry)
 
-theorem run_incremental_assignment_expression (d : Nat) (on : extra .assignment_expression = true) :
-    run (incremental extra) src (d + 1) .assignment_expression ctx pos =
-      assignmentReply pos (run (incremental extra) src d .yield_expression ctx pos)
-        (run (incremental extra) src d .arrow_function ctx pos)
-        (assignmentFallbackReply ctx pos (run (incremental extra) src d .conditional_expression ctx pos)
-          (run (incremental extra) src d .assignment_operator ctx)
-          (run (incremental extra) src d .assignment_expression ctx)) :=
-  runFrom_incremental_assignment_expression (entry := none) d on
+theorem run_incremental_assignment_expression {src : Read.Input} (d : Nat) (on : extra .assignment_expression = true) :
+    Read.run (incremental extra) src (d + 1) .assignment_expression ctx pos =
+      assignmentReply pos (Read.run (incremental extra) src d .yield_expression ctx pos)
+        (Read.run (incremental extra) src d .arrow_function ctx pos)
+        (assignmentFallbackReply ctx pos (Read.run (incremental extra) src d .conditional_expression ctx pos)
+          (Read.run (incremental extra) src d .assignment_operator ctx)
+          (Read.run (incremental extra) src d .assignment_expression ctx)) := by
+  rw [Read.incremental_step (body := assignmentExpression) on rfl (by decide), Read.eval]
+  exact eval_assignmentReply (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full
