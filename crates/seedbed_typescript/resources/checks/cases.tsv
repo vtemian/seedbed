@@ -38,3 +38,7 @@ tuple/tuple_check__1.ts	ts	tuple_type.brackets	tuple_check.required	16:22
 tuple/tuple_check__2.ts	ts	tuple_type.brackets	tuple_check.required	pass
 tuple/tuple_check__3.tsx	tsx	tuple_type.brackets	tuple_check.required	18:26
 tuple/tuple_check__4.tsx	tsx	tuple_type.brackets	tuple_check.required	pass
+tuple/tuple_check__5.ts	ts	tuple_type.brackets	tuple_check.repeated_rest	20:31
+tuple/tuple_check__6.ts	ts	tuple_type.brackets	tuple_check.repeated_rest	pass
+tuple/tuple_check__7.tsx	tsx	tuple_type.brackets	tuple_check.repeated_rest	23:37
+tuple/tuple_check__8.tsx	tsx	tuple_type.brackets	tuple_check.repeated_rest	pass
