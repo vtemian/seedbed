@@ -89,7 +89,5 @@ theorem run_incremental_module_attributes (d : Nat) (on : extra .module_attribut
   rw [moduleAttributes, eval_choice, moduleAttributesReply]
   congr 1
   · exact eval_moduleAttributeList false (r := .module_attributes) ⟨"with", by decide⟩ rfl rfl rfl
-  · rw [eval_tag, if_pos (show enabled .module_attributes ⟨"assert", by decide⟩ ctx = true by rfl),
-      eval_ref]
 
 end Spec.TypeScript.Full

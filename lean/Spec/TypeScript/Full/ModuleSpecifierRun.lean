@@ -21,13 +21,13 @@ theorem eval_moduleSpecifier :
     change eval (owner := .module_specifier) src call ctx pos (.tag label
       (.mapWithContext (fun c t => Node.inContext c t.span .stringLiteral (stringFields t))
         (tok .stringLiteral))) = _
-    rw [eval_tag, if_pos (show enabled .module_specifier label ctx = true by rfl),
+    rw [eval_tag, ite_eq_left (show enabled .module_specifier label ctx = true by rfl),
       eval_mapWithContext, eval_importToken (by decide), importToken, attributeText]
     cases scan src pos .normal ctx.mode with
     | error => rfl
     | ok t => by_cases h : t.kind = .stringLiteral <;> simp only [h, ↓reduceIte] <;> rfl
   rw [moduleSpecifier, eval_choice, hs, eval_tag,
-    if_pos (show enabled .module_specifier ⟨"expression", by decide⟩ ctx = true by rfl), eval_ref]
+    ite_eq_left (show enabled .module_specifier ⟨"expression", by decide⟩ ctx = true by rfl), eval_ref]
   rfl
 
 theorem run_incremental_module_specifier (d : Nat) (on : extra .module_specifier = true) :

@@ -57,7 +57,7 @@ theorem negative_defaultFollow :
       eval (owner := .modifier) src call ctx pos defaultLead
     simp only [defaultLead, followWord, tok, eval]
   have yes := eval_modifierFollow (src := src) (call := call) (ctx := ctx) (pos := pos) .kwDefault
-  rw [eval_look, ← same, modifierAhead, if_pos rfl] at yes
+  rw [eval_look, ← same, modifierAhead, ite_eq_left rfl] at yes
   rw [eval_negative]
   cases h : defaultAhead src pos ctx.mode <;> rw [h] at yes <;>
     cases hx : eval (owner := r) src call ctx pos defaultFollow with
@@ -89,6 +89,7 @@ theorem eval_exportValue (label : Alternative r) (equals : Bool)
     eval_ref, missingExpression_result, eval_incremental_checkedStop, bindReply_assoc, bindReply_pure,
     exportValueReply, exportValueTail, exportValueOperand, recoverExpression, missingExpressionReply,
     moduleFinish, exportValueNode, ← owner]
+  rfl
 
 theorem run_incremental_export_assignment (d : Nat) (on : extra .export_assignment = true) :
     run (incremental extra) src (d + 1) .export_assignment ctx pos =
