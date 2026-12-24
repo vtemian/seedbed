@@ -333,6 +333,28 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'SeriesResult') {
+      if (name === 'parseUnionOrIntersectionType') {
+        proofs.push('',
+          'pub parseUnionOrIntersectionType : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →',
+          '    (layer : SeriesResult.Layer) →',
+          '    (SeriesResult.Execution layer mode cap a b r ↔ SeriesResult.Spec layer mode a cap b r) ×',
+          '    (SeriesResult.Result layer cap mode a b r → SeriesResult.Spec layer mode a cap b r)',
+          'parseUnionOrIntersectionType layer = (SeriesResult.equivalent layer, λ d. d.0.0)')
+      } else {
+        modules.add('SeriesAgreement')
+        const union = name === 'parseUnionTypeOrHigher'
+        const layer = union ? 'SeriesResult.union' : '(SeriesResult.intersection outer)'
+        const flags = union ? 'mode' : 'mode outer'
+        const args = (union ? 'Union' : 'Intersection') + ' cap ' + flags + ' a b r'
+        proofs.push('',
+          `pub ${name} : {cap : ℕ} {${flags} : Bool} {a b : Parser} {r : Step} →`,
+          `    (SeriesResult.Execution ${layer} mode cap a b r ↔ SeriesAgreement.${args}) ×`,
+          `    (SeriesResult.${args} → SeriesAgreement.${args})`,
+          `${name} ${union ? '' : '{outer = outer} '}= (SeriesResult.equivalent ${layer}, λ d. d.0.0)`)
+      }
+      continue
+    }
     if (grammar === 'ReferenceBranch') {
       for (const mod of ['ReferenceSourceDriver', 'ReferenceResult', 'CompilerLookahead']) modules.add(mod)
       const k = 'CompilerLookahead.' + kind

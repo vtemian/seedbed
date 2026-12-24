@@ -311,7 +311,8 @@ export function entryPoints(load = read) {
 export function evidenceInventory(graph, evidence, load = read) {
   if (!/^pub mod CompilerEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing evidence module')
   const proofs = load('specs/CompilerEvidence.antt')
-  const lookahead = load('specs/CompilerLookahead.antt')
+  const modules = new Map(['CompilerLookahead', 'CompilerTypeSeries'].map(name =>
+    [name, load('specs/' + name + '.antt')]))
   const rows = new Map(load('compiler-rules.tsv').trimEnd().split('\n').slice(1).map(row => {
     const [name, status, targets] = row.split('\t')
     return [name, { status, targets: targets.split(',') }]
@@ -321,7 +322,8 @@ export function evidenceInventory(graph, evidence, load = read) {
     const { production, source, flag, goal, contract, predicates, requires, fixed = [] } = descriptor
     const row = rows.get(name)
     if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing typed evidence ' + name)
-    if (!predicates.length || predicates.some(p => !lookahead.includes('\nabbrev pub ' + p + ' :'))) {
+    const definitions = modules.get(descriptor.predicateModule ?? 'CompilerLookahead')
+    if (!definitions || !predicates.length || predicates.some(p => !definitions.includes('\nabbrev pub ' + p + ' :'))) {
       throw Error('Missing compiler predicate for ' + name)
     }
     const args = [...(flag ? [flag] : []), 'p.old p.new result'].join(' ')

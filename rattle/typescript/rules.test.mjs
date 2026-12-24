@@ -1257,7 +1257,8 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.deepEqual([...local], [
     'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList',
     'parseVariableStatement', 'parseTypeParameter', 'parseTypeParameters',
-    'parseTypeArgumentsOfTypeReference', 'parseTypeReference', 'parseTypeQuery', 'parseImportType'
+    'parseTypeArgumentsOfTypeReference', 'parseTypeReference', 'parseTypeQuery', 'parseImportType',
+    'parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher', 'parseUnionOrIntersectionType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1280,6 +1281,14 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('links.Options p.old p.new result', ''), /parse_attributes derivation/)
   assert.throws(change('links.AttributeList list p.old', 'links.AttributeList list p.new'), /parse_attribute_list derivation/)
   assert.throws(change('abbrev pub ref_imported :', ''), /Missing compiler predicate for parseImportType/)
+  assert.throws(change('series_result.Union 256 conditional', 'series_result.Union 256 true'), /parse_union grammar/)
+  assert.throws(change('series_result.Intersection 256 conditional union', 'series_result.Intersection 256 conditional false'),
+    /parse_intersection grammar/)
+  assert.throws(change('constituent_test.Meaning 256 conditional union intersection',
+    'constituent_test.Meaning 256 conditional intersection union'), /parse_constituent choice/)
+  assert.throws(change('parse_intersection,parse_constituent', 'parse_intersection'),
+    /Unmapped evidence parseUnionOrIntersectionType/)
+  assert.throws(change('abbrev pub issue :', ''), /Missing compiler predicate for parseUnionOrIntersectionType/)
   assert.throws(change('generic_result.Result 256 conditional', ''), /parse_type_parameters choice/)
   assert.throws(change('expression_constraint,parse_type_parameters', 'expression_constraint'),
     /Unmapped evidence parseTypeParameter/)

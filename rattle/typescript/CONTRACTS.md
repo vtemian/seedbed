@@ -62,9 +62,9 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 12 |
+| Local theorem and contract | 15 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 393 |
+| No local theorem in this inventory | 390 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -80,6 +80,9 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 | `parseTypeReference` | `parse_reference` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseTypeReference` → `finishNode` |
 | `parseTypeQuery` | `parse_reference` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseTypeQuery` → `finishNode` |
 | `parseImportType` | `parse_reference`, `parse_attributes`, `parse_attribute_list` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseImportType` → `finishNode` |
+| `parseUnionTypeOrHigher` | `parse_union` | [SeriesResult](specs/SeriesResult.antt) | `parseUnionTypeOrHigher` → `parseUnionOrIntersectionType` → `createNodeArray` |
+| `parseIntersectionTypeOrHigher` | `parse_intersection` | [SeriesResult](specs/SeriesResult.antt) | `parseIntersectionTypeOrHigher` → `parseTypeOperatorOrHigher` |
+| `parseUnionOrIntersectionType` | `parse_union`, `parse_intersection`, `parse_constituent` | [SeriesResult](specs/SeriesResult.antt) | `parseUnionOrIntersectionType` → `createNodeArray` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

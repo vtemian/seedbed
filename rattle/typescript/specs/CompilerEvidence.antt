@@ -29,6 +29,8 @@ use Rattle.seedbed_typescript.specs.ArgumentResult as ArgumentResult
 use Rattle.seedbed_typescript.specs.ReferenceBranch as ReferenceBranch
 use Rattle.seedbed_typescript.specs.ReferenceSourceDriver as ReferenceSourceDriver
 use Rattle.seedbed_typescript.specs.CompilerLookahead as CompilerLookahead
+use Rattle.seedbed_typescript.specs.SeriesResult as SeriesResult
+use Rattle.seedbed_typescript.specs.SeriesAgreement as SeriesAgreement
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -111,3 +113,19 @@ pub parseImportType : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
     (ReferenceSourceDriver.Parsed cap m a b r ↔ ReferenceBranch.Meaning cap CompilerLookahead.ref_imported m a b r) ×
     (ReferenceResult.Result cap m a b r → ReferenceBranch.Meaning cap CompilerLookahead.ref_imported m a b r)
 parseImportType {cap} h = (ReferenceBranch.agreement cap h, ReferenceBranch.actual cap h)
+
+pub parseUnionTypeOrHigher : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    (SeriesResult.Execution SeriesResult.union mode cap a b r ↔ SeriesAgreement.Union cap mode a b r) ×
+    (SeriesResult.Union cap mode a b r → SeriesAgreement.Union cap mode a b r)
+parseUnionTypeOrHigher = (SeriesResult.equivalent SeriesResult.union, λ d. d.0.0)
+
+pub parseIntersectionTypeOrHigher : {cap : ℕ} {mode outer : Bool} {a b : Parser} {r : Step} →
+    (SeriesResult.Execution (SeriesResult.intersection outer) mode cap a b r ↔ SeriesAgreement.Intersection cap mode outer a b r) ×
+    (SeriesResult.Intersection cap mode outer a b r → SeriesAgreement.Intersection cap mode outer a b r)
+parseIntersectionTypeOrHigher {outer = outer} = (SeriesResult.equivalent (SeriesResult.intersection outer), λ d. d.0.0)
+
+pub parseUnionOrIntersectionType : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    (layer : SeriesResult.Layer) →
+    (SeriesResult.Execution layer mode cap a b r ↔ SeriesResult.Spec layer mode a cap b r) ×
+    (SeriesResult.Result layer cap mode a b r → SeriesResult.Spec layer mode a cap b r)
+parseUnionOrIntersectionType layer = (SeriesResult.equivalent layer, λ d. d.0.0)

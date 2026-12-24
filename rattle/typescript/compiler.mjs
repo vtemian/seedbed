@@ -1709,6 +1709,22 @@ export function productionEvidence(parser) {
   genericProduction(parser)
   typeStarts(parser)
   typeArguments(parser)
+  typeSeries(parser)
+  callableGuard(parser)
+  const seriesEntry = (name, args, choice = 'SeriesAgreement.' + name) => {
+    const suffix = 'conditional ' + args + 'p.old p.new result'
+    return { source: 'types', production: 'parse_' + name.toLowerCase(), visibility: '', clauses: {
+      derivation: 'Unions.' + name + ' Links.BaseType ' + suffix,
+      grammar: 'SeriesResult.' + name + ' 256 ' + suffix,
+      choice: choice + ' 256 ' + suffix
+    } }
+  }
+  const union = seriesEntry('Union', '')
+  const intersection = seriesEntry('Intersection', 'union ')
+  const constituent = seriesEntry('Constituent', 'union intersection ', 'ConstituentAgreement.Meaning')
+  const series = (entries, predicates) => ({
+    grammar: 'SeriesResult', entries, predicateModule: 'CompilerTypeSeries', predicates
+  })
   const reference = { source: 'types', production: 'parse_reference', visibility: '', clauses: {
     derivation: 'Modules.Reference Links.NamedType mark p.old p.new result',
     choice: 'ReferenceResult.Result 256 mark p.old p.new result'
@@ -1804,7 +1820,11 @@ export function productionEvidence(parser) {
       } },
       { source: 'statement', production: 'parse_attribute_list', clauses: {
         derivation: 'Links.AttributeList list p.old p.new result'
-      } })]
+      } })],
+    ['parseUnionTypeOrHigher', series([union], ['Union'])],
+    ['parseIntersectionTypeOrHigher', series([intersection], ['Intersection'])],
+    ['parseUnionOrIntersectionType', series([union, intersection, constituent],
+      ['Union', 'Intersection', 'Active', 'NonParen', 'Paren', 'Constructor', 'issue'])]
   ])
 }
 

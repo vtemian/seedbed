@@ -220,7 +220,7 @@ parseTypePredicatePrefix	mapped	parse_return_type	-
 parseTypeQuery	mapped	parse_reference	-
 parseTypeReference	mapped	parse_reference	-
 parseUnaryExpressionOrHigher	mapped	parse_unary	-
-parseUnionOrIntersectionType	mapped	parse_union,parse_intersection	-
+parseUnionOrIntersectionType	mapped	parse_union,parse_intersection,parse_constituent	-
 parseUnionTypeOrHigher	mapped	parse_union	-
 parseUpdateExpression	mapped	parse_unary	-
 parseVariableDeclaration	mapped	parse_variable	-
