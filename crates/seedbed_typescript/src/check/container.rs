@@ -22,7 +22,7 @@ fn selected(tag: Tag, arrows: bool) -> bool {
     scoped(tag) && (arrows || !matches!(tag, Tag::ArrowFunction))
 }
 
-fn owner(file: &SourceFile, path: &Stack, index: usize) -> Option<Tag> {
+pub(super) fn owner(file: &SourceFile, path: &Stack, index: usize) -> Option<Tag> {
     if let Some(frame) = path.ancestor(index)
         && let Some(info) = header(file, frame.parent)
     {
