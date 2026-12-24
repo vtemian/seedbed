@@ -95,3 +95,21 @@ InferStart k = k ≡ 96
 
 abbrev pub InferCommit : Bool → ℕ → Type 0
 InferCommit conditional next = (conditional ≡ false) ⊎ ¬ (next ≡ 58)
+
+abbrev pub ConditionalStart : Bool → Bool → ℕ → Type 0
+ConditionalStart enabled newline k = enabled ≡ true × newline ≡ false × k ≡ 96
+
+abbrev pub boundMode : Bool
+boundMode = false
+
+abbrev pub trueBranchMode : Bool
+trueBranchMode = true
+
+abbrev pub falseBranchMode : Bool
+falseBranchMode = true
+
+abbrev pub conditionalQuestion : ℕ
+conditionalQuestion = 58
+
+abbrev pub conditionalColon : ℕ
+conditionalColon = 59

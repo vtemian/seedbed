@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -168,6 +168,21 @@ function parameterPredicates({ identifier, reserved, patterns, receiver, rest, o
   ]
 }
 
+function conditionalPredicates({ keyword, question, colon, modes }) {
+  const operands = ['bound', 'trueBranch', 'falseBranch']
+  return [
+    '',
+    'abbrev pub ConditionalStart : Bool → Bool → ℕ → Type 0',
+    `ConditionalStart enabled newline k = enabled ≡ true × newline ≡ false × k ≡ ${keyword}`,
+    ...modes.flatMap((mode, i) => ['', `abbrev pub ${operands[i]}Mode : Bool`, `${operands[i]}Mode = ${mode}`]),
+    '',
+    'abbrev pub conditionalQuestion : ℕ',
+    `conditionalQuestion = ${question}`, '',
+    'abbrev pub conditionalColon : ℕ',
+    `conditionalColon = ${colon}`
+  ]
+}
+
 function inferPredicates({ keyword, question }) {
   return [
     '',
@@ -193,7 +208,8 @@ function namePredicates(rows) {
 
 output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
-  ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser))
+  ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
+  ...conditionalPredicates(conditionalProduction(parser))
 ])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
