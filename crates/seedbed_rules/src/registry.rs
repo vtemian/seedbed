@@ -17,10 +17,13 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::banned_imports::BANNED_IMPORTS;
+use crate::structure::shared_fan_in::SHARED_FAN_IN;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
     &[
+        &BANNED_IMPORTS,
         &BLANK_AFTER_DEF,
         &BLANK_AFTER_RETURN,
         &BLOCK_SPACING,
@@ -37,6 +40,7 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
         &PRIVATE_NAMES,
+        &SHARED_FAN_IN,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
     ]

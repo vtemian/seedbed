@@ -21,7 +21,7 @@ use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::rule::{Check, Rule};
 use crate::timings::{Stopwatch, Timings};
 
-const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
+pub(crate) const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
     major: 3,
     minor: 14,
 };

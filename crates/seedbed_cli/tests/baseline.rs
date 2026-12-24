@@ -21,7 +21,7 @@ mod tests {
         write(
             &root,
             "pyproject.toml",
-            "[tool.seedbed]\nsource = [\".\"]\n",
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n",
         );
         for (path, text) in files {
             write(&root, path, text);

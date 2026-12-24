@@ -2,3 +2,6 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["scripts", "tools", "vendor"]
+
+[tool.seedbed.owners]
+shared = ["src/backend/kernel", "src/backend/job"]

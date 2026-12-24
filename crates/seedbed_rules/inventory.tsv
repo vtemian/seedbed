@@ -29,9 +29,9 @@ one-liners	house	house	18
 short-functions	house	house	18
 unused	house	house	19
 indirection	house	house	20
-shared-fan-in	house	house	21
+shared-fan-in	house	structure	21
 import-contracts	house	house	21
-banned-imports	house	house	21
+banned-imports	house	structure	21
 vocabulary	house	house	22
 owned-literals	house	house	22
 guarded-awaits	house	house	22

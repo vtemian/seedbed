@@ -8,3 +8,6 @@ tests = [
     "**/test_*.py",
 ]
 scripts = ["assets/studio/tools", "docs", "scripts"]
+
+[tool.seedbed.owners]
+shared = ["apps/utils"]

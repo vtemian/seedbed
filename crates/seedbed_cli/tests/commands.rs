@@ -8,7 +8,8 @@ mod tests {
 
     const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            pass\n";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
-    const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
+    const CONFIG: &str =
+        "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\n";
 
     fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("commands_{name}"));
@@ -279,7 +280,7 @@ mod tests {
             &[
                 (
                     "pyproject.toml",
-                    "[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
                 ),
                 ("src/app/a.py", ONE),
                 ("tests/t.py", ONE),
@@ -469,7 +470,10 @@ mod tests {
             &[
                 (".git/HEAD", ""),
                 (".gitignore", "*\n"),
-                ("proj/pyproject.toml", "[tool.seedbed]\nsource = [\".\"]\n"),
+                (
+                    "proj/pyproject.toml",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n",
+                ),
                 ("proj/apps/a.py", ONE),
             ],
         );
@@ -502,7 +506,9 @@ mod tests {
     }
 
     fn patterned(name: &str, tests: &str) -> PathBuf {
-        let config = format!("[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n");
+        let config = format!(
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n"
+        );
         project(
             name,
             &[

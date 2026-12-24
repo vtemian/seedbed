@@ -70,7 +70,9 @@ mod tests {
             fs::remove_dir_all(&root).expect("the folder is removable");
         }
         fs::create_dir_all(&root).expect("writable");
-        let config = format!("[tool.seedbed]\nsource = [\".\"]\n{tables}");
+        let config = format!(
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n{tables}"
+        );
         fs::write(root.join("pyproject.toml"), config).expect("writable");
         for (path, text) in files {
             fs::write(root.join(path), text).expect("writable");
@@ -419,7 +421,7 @@ mod tests {
         );
         assert_eq!(ran(&root, &[&OUTSIDE], &["baseline"]).status, Status::Clean);
         assert_eq!(ran(&root, &[&OUTSIDE], &["check"]).status, Status::Clean);
-        let config = "[tool.seedbed]\nsource = [\".\"]\n[tool.seedbed.allow.outside]\n\
+        let config = "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n[tool.seedbed.allow.outside]\n\
                       \"templates/x.html\" = \"kept\"\n\"templates/y.html\" = \"gone\"\n";
         fs::write(root.join("pyproject.toml"), config).expect("writable");
         fs::remove_file(root.join("seedbed/baseline.json")).expect("removable");

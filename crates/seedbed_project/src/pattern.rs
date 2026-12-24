@@ -107,7 +107,8 @@ impl PathPattern {
         depths(&self.segments, path)
     }
 
-    pub(crate) fn deepest_named_depth(&self, path: &str) -> Option<usize> {
+    #[must_use]
+    pub fn deepest_named_depth(&self, path: &str) -> Option<usize> {
         depths(self.named(), path).last()
     }
 

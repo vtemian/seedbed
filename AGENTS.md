@@ -968,6 +968,14 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
 
+`shared-fan-in` reads `owners.shared`. The owner of a file outside those folders is its first folder
+below the `source` entry that covers it, one deeper for a folder below `apps` or `features`, and a
+file outside `source` has none. A reader inside a shared folder counts as one owner, `shared`,
+unless it is a test.
+
+`banned-imports` takes the target from `project.requires-python`. Without a lowest version there it
+reports that on `pyproject.toml` and checks nothing else. No version is assumed.
+
 ### Fixtures
 
 `crates/seedbed_rules/resources/<group>/<rule>/` holds `bad__<n>.py`, each with a `bad__<n>.txt` of

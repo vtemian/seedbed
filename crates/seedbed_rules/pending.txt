@@ -1,4 +1,3 @@
-banned-imports
 classes
 decision-records
 doc-paths
@@ -17,7 +16,6 @@ record-shapes
 route-modules
 scripts-index
 secret-registration
-shared-fan-in
 short-functions
 sql-text
 sync-in-async

@@ -1,0 +1,12 @@
+app/forms.py:1:24: `__future__.annotations` is banned: annotations are already deferred since Python 3.14
+app/forms.py:6:20: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:7:31: `typing_extensions.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:12:4: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:15:5: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:17:5: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:18:1: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:19:5: `typing_extensions.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/forms.py:23:24: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+app/future.py:3:1: `__future__.annotations` is banned: annotations are already deferred since Python 3.14
+app/future.py:4:26: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block
+tests/test_app.py:2:24: `__future__.annotations` is banned: annotations are already deferred since Python 3.14
