@@ -1977,7 +1977,7 @@ inductive check.super_check.Route where
 | Pass : check.super_check.Route
 
 /-- [seedbed_typescript::check::super_check::Hits]
-    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 123:0-128:1
+    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 134:0-139:1
     Visibility: public -/
 structure check.super_check.Hits where
   computed : Option text.Span
