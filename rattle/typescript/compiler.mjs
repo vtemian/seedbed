@@ -1419,7 +1419,7 @@ function nodeFields(include, visit) {
   return new Map([...layouts].sort(([a], [b]) => a - b))
 }
 
-export function compilerRules() {
+export function compilerGraph() {
   const functions = parserFunctions()
   const root = functions.get('parseSourceFileWorker')
   const file = root.getSourceFile()
@@ -1429,18 +1429,32 @@ export function compilerRules() {
   const program = ts.createProgram([file.fileName], options, host)
   const checker = program.getTypeChecker()
   const pending = new Set([root])
-  function references(node) {
-    if (ts.isIdentifier(node) && functions.has(node.text)) {
-      const target = functions.get(node.text)
-      const symbol = ts.isShorthandPropertyAssignment(node.parent)
-        ? checker.getShorthandAssignmentValueSymbol(node.parent)
-        : checker.getSymbolAtLocation(node)
-      if (symbol?.valueDeclaration === target) pending.add(target)
+  const graph = new Map()
+  for (const fn of pending) {
+    const sites = []
+    function references(node) {
+      if (ts.isIdentifier(node) && functions.has(node.text)) {
+        const target = functions.get(node.text)
+        const symbol = ts.isShorthandPropertyAssignment(node.parent)
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node)
+        if (symbol?.valueDeclaration === target) {
+          const direct = ts.isCallExpression(node.parent) && node.parent.expression === node
+          sites.push({ target: node.text, direct, offset: node.getStart(file) - fn.getStart(file) })
+          pending.add(target)
+        }
+      }
+      ts.forEachChild(node, references)
     }
-    ts.forEachChild(node, references)
+    for (const param of fn.parameters) references(param)
+    references(fn.body)
+    graph.set(fn.name.text, sites)
   }
-  for (const fn of pending) references(fn)
-  const rules = [...pending].map(fn => fn.name.text)
+  return graph
+}
+
+export function compilerRules(graph = compilerGraph()) {
+  const rules = [...graph.keys()]
     .filter(name => /^(?:parse|tryParse|reparse|tryReparse)/.test(name)).sort()
   if (!rules.includes('parseStatement') || !rules.includes('reparseTopLevelAwait')) {
     throw Error('Missing source file parser references')

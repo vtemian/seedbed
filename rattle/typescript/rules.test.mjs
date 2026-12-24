@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -1060,6 +1060,36 @@ test('internal question dot visits distinguish constructors and tagged templates
   assert.equal(tagged.questionDotToken.kind, ts.SyntaxKind.QuestionDotToken)
   assert.equal(plain.kind, ts.SyntaxKind.TaggedTemplateExpression)
   assert.equal(plain.questionDotToken, undefined)
+})
+
+test('the compiler graph keeps resolved calls, callbacks and recursive sites', () => {
+  const graph = compilerGraph()
+  const functions = parserFunctions()
+  assert.equal(graph.size, 405)
+  assert.equal(compilerRules(graph).length, 245)
+  let count = 0
+  let pairs = 0
+  for (const [caller, sites] of graph) {
+    const body = functions.get(caller).getText()
+    let last = -1
+    for (const { target, offset } of sites) {
+      assert.ok(graph.has(target), target)
+      assert.ok(offset > last && body.startsWith(target, offset), caller)
+      last = offset
+    }
+    count += sites.length
+    pairs += new Set(sites.map(s => s.target)).size
+  }
+  assert.equal(count, 2384)
+  assert.equal(pairs, 1781)
+  const variable = graph.get('parseVariableDeclarationList')
+  assert.deepEqual(variable.filter(s => !s.direct).map(s => s.target), [
+    'canFollowContextualOfKeyword', 'parseVariableDeclaration', 'parseVariableDeclarationAllowExclamation'
+  ])
+  assert.ok(variable.some(s => s.direct && s.target === 'parseDelimitedList'))
+  const recursive = graph.get('parseType').filter(s => s.target === 'parseType')
+  assert.deepEqual(recursive.map(s => s.direct), [false, false, false, false])
+  assert.ok(!graph.has('parseJsonText2'))
 })
 
 test('the compiler inventory follows callbacks and source file reparsing', () => {
