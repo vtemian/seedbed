@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
+use Rattle.seedbed_typescript.specs.InferResult as infer-result
 use Rattle.seedbed_typescript.specs.SeriesResult as series-result
 use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
@@ -983,3 +985,39 @@ pub parser-types-parse_constituent-returns-in_err-function_type-clause-grammar :
     needs.parser-types-parse_constituent-returns-in_err-function_type-clause-grammar-goal
 parser-types-parse_constituent-returns-in_err-function_type-clause-grammar known =
     series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))
+
+pub parser-types-parse_infer-returns-in_err-entity_head-clause-choice :
+    needs.parser-types-parse_infer-returns-in_err-entity_head-clause-choice-goal
+parser-types-parse_infer-returns-in_err-entity_head-clause-choice known =
+    let d = parser-types-parse_infer-returns-in_err-entity_head-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-parse_infer-returns-in_err-infer_bound-clause-choice :
+    needs.parser-types-parse_infer-returns-in_err-infer_bound-clause-choice-goal
+parser-types-parse_infer-returns-in_err-infer_bound-clause-choice known =
+    let d = parser-types-parse_infer-returns-in_err-infer_bound-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-parse_infer-returns-clause-choice :
+    needs.parser-types-parse_infer-returns-clause-choice-goal
+parser-types-parse_infer-returns-clause-choice known =
+    let d = parser-types-parse_infer-returns-clause-derivation known in
+    infer-result.result (grind) (d.0, links.supply (links.InferCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-then-not-eat-clause-choice :
+    needs.parser-types-infer_bound-returns-then-not-eat-clause-choice-goal
+parser-types-infer_bound-returns-then-not-eat-clause-choice known =
+    let d = parser-types-infer_bound-returns-then-not-eat-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-in_err-type_expression-clause-choice :
+    needs.parser-types-infer_bound-returns-in_err-type_expression-clause-choice-goal
+parser-types-infer_bound-returns-in_err-type_expression-clause-choice known =
+    let d = parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-infer_bound-returns-clause-choice :
+    needs.parser-types-infer_bound-returns-clause-choice-goal
+parser-types-infer_bound-returns-clause-choice known =
+    let d = parser-types-infer_bound-returns-clause-derivation known in
+    infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)

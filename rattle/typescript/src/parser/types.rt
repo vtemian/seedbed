@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
+ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
 ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
@@ -647,6 +649,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn infer_bound(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { links.InferBound conditional p.old p.new result }
+    ensures choice { infer_bound_result.Result 256 conditional p.old p.new result }
     ensures compiler { infer_test.Meaning 256 conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -667,6 +670,7 @@ fn infer_bound(p: &mut Parser, conditional: bool) -> Step
 fn parse_infer(p: &mut Parser, conditional: bool) -> Step
     requires { p.old.token.kind ≡ 140 }
     ensures derivation { links.Infer conditional p.old p.new result }
+    ensures choice { infer_result.Result 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_fields.Inference 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → grammar.Root (grammar.mark p.old) 196 p.new × length p.old.nodes < length p.new.nodes
