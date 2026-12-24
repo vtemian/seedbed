@@ -2358,8 +2358,7 @@ of `parse_compound_stmt`. The first accepts `def`, `@` or `async`.
 On a miss the next alternative sees the new parser state at the
 original position. A decorated class can therefore reach the class
 rule and an asynchronous loop can reach `for` or `with`. A miss
-on `while` reaches the final `match` test, which still requires
-the soft keyword to be absent when depth remains.
+on `while` reaches the final `match` rule with the same depth budget.
 The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
@@ -3012,8 +3011,14 @@ only when that test succeeds.
 `match` against the extracted constant. At depth zero it compares
 the recursion error for any token. At positive depth, a token other
 than a name or a name with different source text gives a miss with
-unchanged state. A matching name still requires the subject and case
-block proofs.
+unchanged state.
+
+`linked/MatchStatement.antt` follows a matching name through the
+subject, colon, newline, indent and case loop. The loop must advance
+and end on a dedent. The parser stores the case list before adding
+one to the dedent position and finishing the statement. A failed
+write returns its error and the parser state at that write. This
+comparison requires the subject and reached case conditions.
 
 `linked/Wildcard.antt` recovers the byte `95` from the extracted
 one-element array and its slice. It follows `parse_wildcard_pattern`

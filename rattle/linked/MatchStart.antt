@@ -47,10 +47,10 @@ bytes = cons (U8-of_nat 109 m.match_body-proof_2) (cons (U8-of_nat 97 m.match_bo
     (cons (U8-of_nat 116 m.match_body-proof_4) (cons (U8-of_nat 99 m.match_body-proof_5)
     (cons (U8-of_nat 104 m.match_body-proof_6) nil))))
 
-abbrev word : Bytes
+abbrev pub word : Bytes
 word = Array-to_slice ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes m.match_body-proof_7)
 
-spelling : letters ≡ source word
+pub spelling : letters ≡ source word
 spelling =
     let size = m.match_body-proof_7 in
     let a = Array-make ⦃cα = byte_code⦄ n bytes size in

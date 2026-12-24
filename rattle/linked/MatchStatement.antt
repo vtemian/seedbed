@@ -1,0 +1,184 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use Usize-of_nat, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use true
+from ml.Proofs.Parser.MatchStmt use parse-match_stmt_eq
+from ml.Proofs.Parser.MatchStmtRest use match_rest_m-proof_3
+from ml.SeedbedPython.FunsPart001 use add-list, closed-07836c1086ad as one, closed-2b3e25d67008 as two
+from ml.SeedbedPython.FunsPart022 use finish_solid, parse_subject_expr
+from ml.SeedbedPython.FunsPart023 use parse-match_stmt
+from ml.SeedbedPython.FunsPart024 use repeat_case_block
+from ml.SeedbedPython.Types use TokenKind-colon-con as colon, TokenKind-newline-con as newline,
+    TokenKind-indent-con as indent, TokenKind-dedent-con as dedent
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Goal, Store, Solid
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, follow, step, match_code, NativeStep, FinishSolid
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.CaseBlock use program, Input as Case, Many
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, deref
+from Rattle.seedbed_python.specs.GatherLoop use Remaining
+from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.MatchStart use letters, word, spelling
+from Rattle.seedbed_python.specs.MatchSubject use Input as Subject
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PatternEnd use advance
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.SoftPrefix use soft
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from Rattle.seedbed_python.specs.TryStatement use choose as test, take, skip
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, Ok, Err, [], ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev three : Count
+three = Usize-of_nat 3 match_rest_m-proof_3
+
+abbrev seed : ℕ → Seq
+seed i = record { items = []; end = i }
+
+mod _ (p : Count) (x : Word) where
+  abbrev node : ℕ → rt.tree-NodeList → Goal
+  node i ids = Solid (rt.tree-NodeKind.Stmt (rt.tree-Stmt.Match (project.tree-NodeId x) ids)) (count p) (i + 1)
+
+  abbrev finish : Count → model.NodeList → model.Parser → Run match_code
+  finish e ids s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} e one)
+      (finish_solid s (model.NodeKind-Stmt-con (model.Stmt-match-con x ids)) p)
+
+  abbrev store : model.Sequence → model.Parser → Run match_code
+  store z s = attempt model.NodeList-coded match_code (finish z.end) (add-list s (Vec-deref ⦃cT = word_code⦄ z.items))
+
+  abbrev after : Count → model.Sequence → model.Parser → Run match_code
+  after q z s = test true q z.end (choose (state_code step_code) s z.end dedent (store z s) (miss s)) (miss s)
+
+  abbrev Path : Parser → Parser → ℕ → NativeStep → Seq → Type 0
+  Path mid new i r z = ((z.end ≡ i) × Miss mid new r) ⊎
+      ((¬ (z.end ≡ i)) × Cases mid new z.end rt.Dedent r (Store z.items (node z.end) mid new r))
+
+  next : (mid new : Parser) (i : ℕ) (r : NativeStep) (q : Count) → i ≡ count q →
+      (z : model.Sequence) (s : model.Parser) → mid ≡ project.parser-Parser s → Path mid new i r (project.parser-Sequence z) →
+      Agrees match_code hit (after q z s) r new
+  unfolding Add FinishSolid
+  next mid new i r q pos z s same (inl a) =
+      let v = absent s new r (a.1.0, a.1.1 ∙ same) in
+      (v.0, skip true q z.end _ _ (λ ne. ne (a.0 ∙ pos)) ∙ v.1, v.2)
+  next mid new i r q pos z s same (inr a) =
+      let v = select mid new (count z.end) rt.Dedent r (Store (values z.items) (node (count z.end)) mid new r)
+          a.1 s z.end dedent (store z s) same refl refl (λ h seen.
+            chain model.NodeList-coded match_code (finish z.end) project.tree-NodeList hit h.0 new r
+                (λ ids. node (count z.end) ids h.0 new r) _ h.1
+                (h.2 s (Vec-deref ⦃cT = word_code⦄ z.items) same (deref z.items)) h.3 (λ ids t at done.
+                  let k = model.NodeKind-Stmt-con (model.Stmt-match-con x ids) in
+                  with_value index_code count match_code hit _ (finish_solid t k p) (count z.end + 1) r new
+                      (consume s z.end dedent seen) (λ e eq. done t k p e at refl refl eq))) in
+      (v.0, take true q z.end _ _ (λ eq. a.0 (eq ∙ sym pos)) ∙ v.1, v.2)
+
+  abbrev read : Rule
+  read src s q b = attempt model.Sequence-coded match_code (after q)
+      (repeat_case_block src s b record { items = empty; end = q })
+
+  mod _ (L : Domain) where
+    abbrev Calls : Evidence
+    Calls xs old new i d r = (mid : Parser) × (w : Answer) × Many L xs old d (seed i) mid w ×
+        (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+         ((z : Seq) × (w ≡ Ok z) × Path mid new i r z))
+
+    pub cases_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Calls xs old new i d r → Claim word_code project.tree-NodeId read (Remaining program (Case L)) xs old new i d r
+    cases_model xs old new i d r h ready src s q b bytes same pos budget =
+        let pass = Passed (Path h.0 new i r) r new h.0 in
+        let ok : pass h.1 = elim h.3 [
+          | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+          | inr z ↦ subst pass (sym z.1) z.2
+        ] in
+        let start : model.Sequence = record { items = empty; end = q } in
+        chain model.Sequence-coded match_code (after q) project.parser-Sequence hit h.0 new r (Path h.0 new i r)
+            (repeat_case_block src s b start) h.1
+            (h.2 ready src s b start bytes same budget (λ j. record { items = empty_eq j; end = pos j })) ok
+            (next h.0 new i r q pos)
+
+    abbrev cases : Node
+    cases = (read, Remaining program (Case L), Calls, cases_model)
+
+abbrev Header : Parser → ℕ → Type 0
+Header old i = Has old.tokens i rt.Colon × Has old.tokens (i + 1) rt.Newline × Has old.tokens (i + 2) rt.Indent
+
+mod _ (g : Node) where
+  abbrev start : Rule
+  start src s p d =
+      let c = state_code step_code in
+      let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} p n in
+      let op = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add three) (λ e. g.0 src s e d) in
+      let second = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) (λ q. choose c s q indent op (miss s)) in
+      let first = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) (λ q. choose c s q newline second (miss s)) in
+      choose c s p colon first (miss s)
+
+  abbrev Need : Domain
+  Need xs old i d = Header old i → g.1 xs old (i + 3) d
+
+  abbrev Paths : Evidence
+  Paths xs old new i d r = (Header old i → g.2 xs old new (i + 3) d r) × (¬ Header old i → Miss old new r)
+
+  pub header_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Paths xs old new i d r → Claim word_code project.tree-NodeId start Need xs old new i d r
+  header_model xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} p n in
+      let child = λ (e : Count). g.0 src s e b in
+      let op = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add three) child in
+      let last = λ (q : Count). choose c s q indent op (miss s) in
+      let second = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add two) last in
+      let test_line = λ (q : Count). choose c s q newline second (miss s) in
+      let first = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (add one) test_line in
+      let no = λ (bad : ¬ Header old i). let z = h.1 bad in absent s new r (z.0, z.1 ∙ same) in
+      pick c s p colon first (miss s) (update step) (r, new) (λ a.
+          let j = consume s p colon a in
+          let y = pick c s j.0 newline second (miss s) (update step) (r, new) (λ l.
+              let k = offset s p two (grind only (j.2, get_elem?-eq-none, l)) in
+              let z = pick c s k.0 indent op (miss s) (update step) (r, new) (λ t.
+                  let e = offset s p three (grind only (k.2, get_elem?-eq-none, t)) in
+                  let ok : Header old i = grind only (same, pos, a, j.2, l, k.2, t) in
+                  let v = g.3 xs old new (i + 3) d r (h.0 ok) (ready ok)
+                      src s e.0 b bytes same (ap (λ n. n + 3) pos ∙ e.2) budget in
+                  (v.0, follow index_code c _ e.0 child _ e.1 v.1, v.2))
+                  (λ bad. no (λ ok. bad (grind only (ok.2, k.2, same, pos)))) in
+              (z.0, follow index_code c _ k.0 last _ k.1 z.1, z.2))
+              (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
+          (y.0, follow index_code c _ j.0 test_line _ j.1 y.1, y.2))
+          (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+  abbrev header : Node
+  header = (start, Need, Paths, header_model)
+
+mod _ (L : Domain) where
+  abbrev plan : Node
+  plan =
+      let f = project.tree-NodeId in
+      depth word_code f (capture word_code f (λ p. soft letters word spelling
+          (advance (followed word_code f word_code f (leaf word_code f parse_subject_expr Subject)
+              (λ x. header (cases p x L))))))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Parse : Evidence
+  Parse = Claim word_code project.tree-NodeId parse-match_stmt Input
+
+  pub match_statement_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Parse xs old new i d r
+  match_statement_model = prove word_code project.tree-NodeId parse-match_stmt plan parse-match_stmt_eq

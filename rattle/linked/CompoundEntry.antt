@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌<◌
+from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.AltChain use guard_p_fn
 from ml.Proofs.Parser.CompoundAlt use guard1, guard2, guard3, compound_if_eq, compound_try_eq, compound_while_eq,
     compound_for_eq, compound_with_eq, compound_class_def_eq, compound_function_def_eq
@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, pr
 from Rattle.seedbed_python.specs.IfChain use Input as Condition
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Lookahead use Test, Run, probe
-from Rattle.seedbed_python.specs.MatchStart use Missing
+from Rattle.seedbed_python.specs.MatchStatement use Input as Match
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -162,7 +162,7 @@ enter_while L = guarded (one model.TokenKind-kw_while-con) (Loop L) parse_while_
 abbrev plan : Domain → Node
 plan L =
     let next = alt word_code project.tree-NodeId in
-    let pattern = leaf word_code project.tree-NodeId parse-match_stmt (λ xs old i d. 0 < d → Missing xs old i) in
+    let pattern = leaf word_code project.tree-NodeId parse-match_stmt (Match L) in
     let loops = next compound_while (While L) pattern in
     let handlers = next compound_try (Try L) loops in
     let iter = next compound_for (For L) handlers in

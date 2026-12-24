@@ -3406,7 +3406,7 @@ def compound_entry(target):
         return choice_evidence(name, tail, f"known.{name}-found.ensures.action level")
 
     rules = (*[f"compound_{name}" for name in COMPOUND], "parse_match_stmt")
-    last = "(λ missing. (known.parse_match_stmt.ensures.model missing).0)"
+    last = "known.parse_match_stmt.ensures.action level"
     branches = native_choices.descending(native_choices.ordered(rules, arm, last))
     paths(target, "parser/statement", "parse_compound_stmt", pattern_signature("parse_compound_stmt"),
           "CompoundEntry", "Compound", "enter_compound", tuple(k for k in branches if k),
@@ -5280,6 +5280,32 @@ def soft_prefix(calls):
     return native_choices.descending(cases)
 
 
+def match_statement(target):
+    head = """(λ x subject. ((λ _. (known.borrow-repeat_case_block.new, known.repeat_case_block-cases.result,
+        grind only (known.repeat_case_block-cases.ensures.action level, known.new.ensures.value, known.first.is),
+        """
+    ok = head + "inr (known.in_ok-cases.field-0, known.in_ok-cases.is, "
+    tail = {
+        "-then-not-at": "(λ x subject. (grind default_tactic, grind default_tactic))",
+        "-in_err-cases": head + """inl (known.in_err-cases.field-0, known.in_err-cases.is, refl, known.end-state))),
+            grind default_tactic))""",
+        "-then-not-at-2": ok + """elim known.after-if-end-first-2.branch [
+          | inl way ↦ inl (grind default_tactic, grind default_tactic)
+          | inr way ↦ inr (grind default_tactic, inr (grind default_tactic, grind default_tactic, known.end-state))
+        ]))), grind default_tactic))""",
+    }
+    finish = "grind only (pos, subject, known.finish_solid.ensures.model)"
+    stores = native_actions.allocations((("cases_list", "cases.items"),), finish,
+                                        "known.borrow-repeat_case_block.new", sources={"cases": "known.in_ok-cases.field-0"})
+    for path, term in stores.items():
+        tail[path] = ok + f"""inr (grind default_tactic, inl (grind default_tactic, {term}))))),
+            grind default_tactic))"""
+    facts = soft_prefix(child_call("parse_subject_expr", tail, "known.parse_subject_expr-found.ensures.action"))
+    paths(target, "parser/pattern", "parse_match_stmt", pattern_signature("parse_match_stmt"),
+          "MatchStatement", "Parse", "match_statement_model", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, label="action", domain="lines", evidence=facts)
+
+
 def case_block(target):
     stores = native_actions.allocations((("body_list", "body.value"),), initial="known.borrow-parse_block.new",
                                         sources={"body": "known.in-Some-found-2.field-0"})
@@ -7077,7 +7103,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
-               "ClassPatterns", "PatternEntry", "SoftPrefix", "CaseBlock",
+               "ClassPatterns", "PatternEntry", "SoftPrefix", "CaseBlock", "MatchStatement",
                "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -7267,6 +7293,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_as(target)
     pattern_sequence(target)
     case_block(target)
+    match_statement(target)
     pattern_pairs(target)
     pattern_loop(target)
     pattern_gather(target)

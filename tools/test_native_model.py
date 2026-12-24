@@ -2489,6 +2489,26 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_match_statement_requires_an_advancing_case_and_dedent_before_allocation(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.match_start(self.root)
+        native_model.match_statement(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for i, path in enumerate(("-in_err-budget", "-then-not-at_soft_keyword", "-in_err-found", "-else-found",
+                                  "-then-not-at", "-in_err-cases", "-then-not-at-2", "-in_err-cases_list", "")):
+            key = f"parse_match_stmt-returns{path}-clause-action known ="
+            term = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_subject_expr-found.ensures.action" in term, i >= 2)
+            self.assertEqual("known.repeat_case_block-cases.ensures.action level" in term, i >= 5)
+            self.assertEqual("known.after-if-end-first-2.branch" in term, i == 6)
+            self.assertEqual("known.add_list-cases_list.ensures.model" in term, i >= 7)
+            self.assertEqual("known.finish_solid.ensures.model" in term, i == 8)
+
     def test_compound_entry_retries_the_next_alternative_only_on_miss(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
@@ -2511,7 +2531,7 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             for index, child in enabled.items():
                 self.assertEqual(f"known.compound_{child}-found.ensures.action level" in body, index <= last)
-            self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
+            self.assertEqual("known.parse_match_stmt.ensures.action level" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 

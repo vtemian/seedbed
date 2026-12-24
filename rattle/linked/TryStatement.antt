@@ -44,24 +44,24 @@ from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, Ok, Err, Option, Some, None, [], ◌⊎◌, inl, inr
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-abbrev Use : Bool → ℕ → ℕ → Type 0
+abbrev pub Use : Bool → ℕ → ℕ → Type 0
 Use false i j = i < j
 Use true i j = ¬ (j ≡ i)
 
 abbrev code : Coded (Run match_code)
 code = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄
 
-abbrev choose : Bool → Count → Count → Run match_code → Run match_code → Run match_code
+abbrev pub choose : Bool → Count → Count → Run match_code → Run match_code → Run match_code
 choose false p e accept reject = ite (Nat-Ltᵖ (count p) (count e)) ⦃h = Nat-dec_lt (count p) (count e)⦄ accept reject
 choose true p e accept reject = ite (Eqᵖ Count e p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p⦄ reject accept
 
-take : (flag : Bool) (p e : Count) (accept reject : Run match_code) →
+pub take : (flag : Bool) (p e : Count) (accept reject : Run match_code) →
     Use flag (count p) (count e) → choose flag p e accept reject ≡ accept
 take false p e accept reject h = ite-eq_left _ (Nat-dec_lt (count p) (count e)) (to_lt _ _ h) _ code accept reject
 take true p e accept reject h = ite-eq_right _ (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p)
     (λ z. h (ap count (≡ᵖ_elim Count index_code e p z))) _ code reject accept
 
-skip : (flag : Bool) (p e : Count) (accept reject : Run match_code) →
+pub skip : (flag : Bool) (p e : Count) (accept reject : Run match_code) →
     ¬ Use flag (count p) (count e) → choose flag p e accept reject ≡ reject
 skip false p e accept reject h = ite-eq_right _ (Nat-dec_lt (count p) (count e)) (λ z. h (from_lt _ _ z)) _ code accept reject
 skip true p e accept reject h = ite-eq_left _ (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con e p)
