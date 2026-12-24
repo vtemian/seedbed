@@ -36,17 +36,17 @@ fn decorator(tag: Tag) -> bool {
     matches!(tag, Tag::Decorator)
 }
 
-fn rejected(tag: Tag, policy: &Policy) -> bool {
+fn rejected(tag: Tag, policy: Policy) -> bool {
     match policy {
         Policy::Owner(class) => {
-            !(matches!(tag, Tag::ReadonlyKeyword) || *class && matches!(tag, Tag::StaticKeyword))
+            !(matches!(tag, Tag::ReadonlyKeyword) || class && matches!(tag, Tag::StaticKeyword))
         }
         Policy::Parameter => !decorator(tag),
     }
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
-fn scan_modifiers(file: &SourceFile, node: Handle, slot: usize, policy: &Policy) -> Option<Header> {
+fn scan_modifiers(file: &SourceFile, node: Handle, slot: usize, policy: Policy) -> Option<Header> {
     let mut i = 0;
     while let Some(handle) = child(file, node, slot, i) {
         let Some(info) = header(file, handle) else {
@@ -62,7 +62,7 @@ fn scan_modifiers(file: &SourceFile, node: Handle, slot: usize, policy: &Policy)
 
 fn bad(file: &SourceFile, node: Handle, policy: Policy) -> Option<Header> {
     if let Some(slot) = locate(file, node, 2) {
-        return scan_modifiers(file, node, slot, &policy);
+        return scan_modifiers(file, node, slot, policy);
     }
     None
 }
