@@ -88,7 +88,7 @@ private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
       exact p.wrap_spec grow (h.front.grow more.2.2.1) ⟨rfl, span, means⟩
         (Phase.bare hit) advance
         { tr with marks := ⟨.type_member, phase.label, p.q.pos.val, item.span.stop.val⟩ :: tr.marks }
-        (by simp [seen, h.tokens, Initial.Derivation.append])
+        (by simp [seen, h.tokens])
     | Err e =>
       cases e with
       | Pending target =>
@@ -113,7 +113,7 @@ private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
             exact done
           | Named =>
             simp only [h.front.1]
-            apply WP.spec_bind (trace.Trace.rollback p.valid grow.2.1 grow.2.2.2)
+            apply WP.spec_bind (trace.Trace.rollback_entries p.valid grow.2.1 grow.2.2.2)
             rintro log ⟨valid, _, tokens⟩
             erw [failed, Std.bind_ok, WP.spec_ok]
             apply Delivers.done

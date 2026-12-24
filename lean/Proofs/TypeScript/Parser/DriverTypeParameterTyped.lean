@@ -18,19 +18,19 @@ theorem typed_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx :
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src head.q.depth.val)
     (ext : full.Extends s t) (saved : head.saved = s.log.live)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ first.observed)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos .normal = .ok (specToken marker))
     (accepted : ∀ (u : full.Parser) (p : cursor.Read) (v : Full.Node) (trace : Initial.Derivation),
       full.Extends t u → full.Means src.spec u p.node.id v →
       marker.span.stop.val ≤ p.stop.val → p.stop.val ≤ src.spec.bytes.length →
-      u.log.tokens.map specToken = s.log.tokens.map specToken ++ trace.tokens →
+      seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view s.log.entries ++ trace.observed →
       accept src u head phase p ⦃ k out => Delivers src (head.q.depth.val + 1)
         (nodePost src s (Initial.prependReply trace (next v p.stop.val))) k out ⦄) :
     typed t head phase marker ⦃ k u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamTyped label pos (specToken marker)
         (readType src head ctx marker.span.stop.val) next))) k u ⦄ := by
   unfold typed
-  step with trace.Trace.trace_push_spec t.log marker ext.2.1 as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries t.log marker ext.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, pushed⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

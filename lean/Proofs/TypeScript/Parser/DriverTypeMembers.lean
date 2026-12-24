@@ -19,7 +19,7 @@ private theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - pos < fuel) :
     request src t.mode head ⦃ k => Delivers src (depth + 1)
       (relatedPost (dispatch.MembersValue src.spec) s (Initial.prependReply first
@@ -46,7 +46,7 @@ private theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head)
       simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       apply Delivers.done
       exact ⟨ext, _, pos, first.append {}, rfl, ⟨head.items, rfl, Or.inl ⟨cursor, valid.rel.2⟩⟩,
-        by simp [ht, Initial.Derivation.append]⟩
+        by simp [ht]⟩
     | true =>
       simp only [↓reduceIte, WP.spec_ok]
       let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
@@ -84,7 +84,7 @@ private theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head)
           (cursor ▸ advance.1) advance.2 as ⟨after, saved', _, depth', context', _, ok⟩
         apply WP.spec_bind (recur u after item.span.stop.val (values ++ [node]) (first.append tr)
           (context'.trans hc) ((congrArg UScalar.val depth').trans hd) (saved'.trans saved)
-          grow ok (by simp [tokens, ht, Initial.Derivation.append]) remaining)
+          grow ok (by simp [tokens, ht]) remaining)
         intro k result
         rw [WP.spec_ok]
         exact result

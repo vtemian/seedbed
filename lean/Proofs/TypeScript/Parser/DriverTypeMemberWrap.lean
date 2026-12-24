@@ -33,11 +33,11 @@ abbrev send (p : Plan) (a : Initial.Reply Full.Node) := Delivers p.src (p.q.dept
 structure Ready (p : Plan) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
   front : p.front.Valid p.source p.s t p.mods p.q.pos.val
-  tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ p.first.tokens
+  tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ p.first.observed
 
 variable {p : Plan} {t u : full.Parser} {item : full.Parsed} {v : Full.Node}
 
-theorem Ready.move (h : p.Ready t) (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+theorem Ready.move (h : p.Ready t) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     p.Ready u := ⟨h.ext.trans more, h.front.grow more.2.2.1, by rw [same, h.tokens]⟩
 
 private theorem modified_span {ms : Initial.Items Full.Node} {pos : Nat}
@@ -53,8 +53,8 @@ theorem wrap_spec (p : Plan) (ext : full.Extends p.s t)
     (rel : full.NodeRel p.source t item v item.span.stop.val)
     (bare : Full.bareMember v = true ∧ v.flags = Full.Flags.ofContext p.ctx)
     (advance : p.q.pos.val ≤ p.source.length → p.q.pos.val < item.span.stop.val)
-    (last : Initial.Derivation) (seen : t.log.tokens.map specToken =
-      p.s.log.tokens.map specToken ++ (p.first.append last).tokens) :
+    (last : Initial.Derivation) (seen : trace.view t.log.entries =
+      trace.view p.s.log.entries ++ (p.first.append last).observed) :
     wrap t p.q p.front item ⦃ k u => p.send (.hit v item.span.stop.val last) k u ⦄ := by
   have resolved := front.2.1
   unfold wrap

@@ -103,7 +103,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (le
     have ok := list.Head.Valid.initial src.spec u s.log.live q.pos q.depth q.context q.pos
       (Nat.le_refl _) bound
     let marks := level.spec.marked "leading" q.pos.val item.stop.val (some (specToken op)) tr
-    have history : u.log.tokens.map specToken = s.log.tokens.map specToken ++ marks.tokens := by
+    have history : trace.view u.log.entries = trace.view s.log.entries ++ marks.observed := by
       simp [tokens, pushed, marks, Full.TypeSeries.marked]
     exact advance_spec src s u head ctx q.depth.val q.pos.val [] item v marks
       (src.spec.bytes.length - item.stop.val + 1) h wide ih hm hc rfl rfl (ext.trans grow) ok

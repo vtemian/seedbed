@@ -12,14 +12,14 @@ open Spec.TypeScript
 private theorem modifiers_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :
     modifiers src t q ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.memberWithModifiers ctx
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) q.pos.val))
       next u ⦄ := by
   have saved : t.log.live = s.log.live := by
     apply UScalar.eq_of_val_eq
-    rw [← trace.Trace.tokens_length ext.2.1, ← trace.Trace.tokens_length h, same]
+    rw [← trace.Trace.entries_length ext.2.1, ← trace.Trace.entries_length h, same]
   have mode := hm.trans (congrArg specMode ext.1.symm)
   simp only [modifiers, trace.Trace.checkpoint, Std.bind_ok, Full.memberWithModifiers]
   apply WP.spec_bind (modifier_list.read_modifier_list_spec src t q ctx mode hc ext.2.1 h32)

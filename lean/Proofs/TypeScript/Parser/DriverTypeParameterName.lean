@@ -42,8 +42,8 @@ private theorem ident_committed {src : Full.Read.Input}
 
 private theorem empty_trace {src : Full.Read.Input} (ext : full.Extends s t)
     (hit : Full.typeModifiersReply src ctx pos d = .hit none q tr)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
-    t.log.tokens = s.log.tokens := by
+    (tokens : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ tr.observed) :
+    t.log.entries = s.log.entries := by
   obtain ⟨_, rfl⟩ := Full.typeModifiersReply_none hit
   obtain ⟨suffix, eq⟩ := ext.2.2.2
   rw [← eq, List.map_append] at tokens
@@ -130,7 +130,7 @@ theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx
         have bounds := means.bounds
         rw [span] at bounds
         refine ⟨grow, _, _, _, rfl, ⟨rfl, means, congrArg Span.start span, rfl, bounds⟩, ?_⟩
-        simp [trace, tokens, Initial.Derivation.append]
+        simp [trace, tokens]
       · exact False.elim parts
       · exact False.elim parts
       · have kept := full.ItemsRel.grow parts more.2.2.1
@@ -138,6 +138,6 @@ theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx
         intro k valid
         rw [WP.spec_ok]
         refine ⟨grow, _, _, _, rfl, valid, ?_⟩
-        simp [trace, tokens, Initial.Derivation.append]
+        simp [trace, tokens]
 
 end seedbed_typescript.parser.driver.type_parameter_name
