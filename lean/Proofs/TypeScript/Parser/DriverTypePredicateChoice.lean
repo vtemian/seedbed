@@ -12,14 +12,14 @@ private inductive Ends (q : full.Request) : Step → List ChoiceRow → Prop whe
       (jump : driver.retry q next = ok tail) (path : Ends q tail rest) :
       Ends q (.Call (.Node k) q (.Retry q next)) ((k, label) :: rest)
 
-private def readSuffix (src : Slice U8) (q : full.Request) (ctx : Initial.Context)
+private def readSuffix (src : reader.Input) (q : full.Request) (ctx : Initial.Context)
     (entries : List ChoiceRow) : Initial.Reply Full.Node :=
   entries.foldr (fun row rest => Initial.choiceReply
     (Initial.markReply .primary_type row.2 q.pos.val
-      (nodeRun (specSource src) q.depth.val row.1 ctx q.pos.val)) rest)
-    (Full.primaryReferenceReply (specSource src) ctx q.pos.val (type_fallback.calls src q))
+      (nodeRun src.spec q.depth.val row.1 ctx q.pos.val)) rest)
+    (Full.primaryReferenceReply src.spec ctx q.pos.val (type_fallback.calls src q))
 
-private theorem keep_function {src : Slice U8} {t : full.Parser} {q : full.Request} {r : Reply}
+private theorem keep_function {src : reader.Input} {t : full.Parser} {q : full.Request} {r : Reply}
     (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.Types (.PrimaryReference q)) r =
       ok (.Done r, t) := by
   cases r with
@@ -29,7 +29,7 @@ private theorem keep_function {src : Slice U8} {t : full.Parser} {q : full.Reque
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
-private theorem Ends.delivers {src : Slice U8} {s : full.Parser} {q : full.Request}
+private theorem Ends.delivers {src : reader.Input} {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {step : Step} {entries : List ChoiceRow}
     (p : Ends q step entries) (ih : Children src q.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -75,15 +75,15 @@ private theorem this_chain (q : full.Request) :
       ((.TypePredicate, "this_predicate") :: suffix) :=
   .more rfl rfl (suffix_chain q)
 
-private theorem predicate_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem predicate_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     predicate src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Full.primaryTypePredicate (specSource src)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+      (Full.primaryTypePredicate src.spec
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
         ctx q.pos.val)) next s ⦄ := by
   unfold predicate Full.primaryTypePredicate Full.primaryTypeThis
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -101,7 +101,7 @@ private theorem predicate_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     · simp only [ite_eq_right ht, retry, candidate, WP.spec_ok]
       exact (suffix_chain q).delivers ih hm hc h h32
 
-private theorem keep_keyword {src : Slice U8} {t : full.Parser} {q : full.Request} {r : Reply}
+private theorem keep_keyword {src : reader.Input} {t : full.Parser} {q : full.Request} {r : Reply}
     (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.Types (.Keyword q)) r = ok (.Done r, t) := by
   cases r with
   | Ok => simp only [resume, resume_type, after_keyword, Std.bind_ok]
@@ -110,14 +110,14 @@ private theorem keep_keyword {src : Slice U8} {t : full.Parser} {q : full.Reques
     | Pending => simp only [resume, resume_type, after_keyword, Std.bind_ok]
     | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, resume_type, after_keyword, Std.bind_ok]
 
-theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.choiceReply (Initial.markReply .primary_type "keyword" q.pos.val
-        (nodeRun (specSource src) q.depth.val .KeywordType ctx q.pos.val))
-        (Full.primaryTypePredicate (specSource src)
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+        (nodeRun src.spec q.depth.val .KeywordType ctx q.pos.val))
+        (Full.primaryTypePredicate src.spec
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
           ctx q.pos.val))) (.Call (.Node .KeywordType) q (.Types (.Keyword q))) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode .KeywordType rfl hm hc h)
   intro r t post
