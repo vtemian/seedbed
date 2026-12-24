@@ -81,16 +81,16 @@ mod _ {S V : Type 0} (state : Coded S) (show : S → V) where
 
   mod _ (step : Bytes → model.Token → S → Run (code state))
       (loop : Bytes → Tokens → S → Count → Check) (final : Bytes → S → Check) (start : S) where
-    abbrev next : Bytes → Tokens → Count → S → Check
+    abbrev pub next : Bytes → Tokens → Count → S → Check
     next src ts j s = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src ts s)
 
-    abbrev resolve : Bytes → Tokens → Count → ControlFlow Residual S → Check
+    abbrev pub resolve : Bytes → Tokens → Count → ControlFlow Residual S → Check
     resolve src ts j cf = elim cf [
       | ControlFlow-continue-con s ↦ next src ts j s
       | ControlFlow-break-con e ↦ rejected e
     ]
 
-    abbrev proceed : Bytes → Tokens → Count → Returned S model.ParseError → Check
+    abbrev pub proceed : Bytes → Tokens → Count → Returned S model.ParseError → Check
     proceed src ts j r = bind ⦃cα = flow state⦄ ⦃cβ = code unit⦄
         (Result-branch ⦃cT = state⦄ ⦃cE = model.ParseError-coded⦄ r) (resolve src ts j)
 

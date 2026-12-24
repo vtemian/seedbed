@@ -1,0 +1,93 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart023 use int_digits_step, check_int_digits_loop
+from ml.SeedbedPython.FunsPart024 use check_int_digits_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.DigitStep use Stepped
+from Rattle.seedbed_python.specs.Early use Tokens, code
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, clean, unit, verdict
+from RattleGenerated.Prelude use List, Result, Ok, Err, Some, length, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev State : Type 0
+State = PUnit {0}
+
+abbrev Shown : Type 0
+Shown = Unit {0}
+
+abbrev state : Coded State
+state = unit
+
+abbrev show : State → Shown
+show = clean
+
+abbrev step : Bytes → model.Token → State → Check
+step src t _ = int_digits_step src t
+
+abbrev loop : Bytes → Tokens → State → Count → Check
+loop src ts _ j = check_int_digits_loop src ts j
+
+abbrev pass : Check
+pass = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+abbrev start : State
+start = Unit-unit
+
+abbrev final : Bytes → State → Check
+final _ _ = pass
+
+unroll : walk.Unrolled state show step loop final start
+unroll src ts _ j = check_int_digits_loop-eq_def src ts j
+
+abbrev pub Walk : List ℕ → Stream → ℕ → Shown → Type 0
+Walk = walk.Walk state show step loop final start
+
+abbrev pub Read : List ℕ → Stream → ℕ → Shown → Result Shown rt.error-ParseError → Type 0
+Read = walk.Read state show step loop final start
+
+abbrev pub Finished : List ℕ → Stream → Verdict → Type 0
+Finished = walk.Finished state show step loop final start
+
+pub digit_read : (xs : List ℕ) (ts : Stream) (i : ℕ) (tok : rt.token-Token) (r out : Verdict) → i < length ts →
+    get_elem? ts i ≡ Some tok → Stepped xs tok r → r ≡ out → Read xs ts i tt out
+digit_read xs ts i tok r out lt at h eq = (tok, lt, at, λ src t _ text same _.
+    let z = h src t text same in (z.0, z.1, sym eq ∙ z.2))
+
+pub begin_digits : (xs : List ℕ) (ts : Stream) → Walk xs ts 0 tt
+begin_digits xs ts = walk.begin state show step loop final start xs ts tt refl
+
+pub more_digits : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : Shown) (k : ℕ) (w : Shown) → Walk xs ts i v →
+    Read xs ts i v (Ok w) → k ≡ i + 1 → Walk xs ts k w
+more_digits = walk.more state show step loop final start unroll
+
+abbrev answer : List ℕ → Shown → Verdict
+answer _ _ = Ok tt
+
+ended : (src : Bytes) (s : State) → Returns (code unit) verdict (final src s) (answer (raw src) (show s))
+ended src s = (success Unit-unit, refl, refl)
+
+abbrev Ending : List ℕ → Stream → Verdict → ℕ → Shown → Type 0
+Ending xs ts out i v = ((e : rt.error-ParseError) × Read xs ts i v (Err e) × (out ≡ Err e)) ⊎
+    ((¬ i < length ts) × (out ≡ answer xs v))
+
+pub end_digits : (xs : List ℕ) (ts : Stream) (out : Verdict) (i : ℕ) → Walk xs ts i tt →
+    Ending xs ts out i tt → Finished xs ts out
+end_digits xs ts out i h (inl a) src input text same =
+    let r = walk.stop state show step loop final start unroll xs ts i tt a.0 h a.1 src input text same in
+    (r.0, r.1, a.2 ∙ r.2)
+end_digits xs ts out i h (inr a) src input text same = walk.finish state show step loop final start unroll xs ts i tt out h a.0
+    (λ src s text now. let r = ended src s in (r.0, r.1, a.1 ∙ (λ k. answer (text k) (now k)) ∙ r.2)) src input text same

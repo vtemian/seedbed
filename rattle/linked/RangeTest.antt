@@ -1,0 +1,80 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1
+from ml.Base.Data use Bool, true, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add
+from ml.Proofs.CheckEscapeLeaf use byte_plus-eq
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-e44edb300cb7 as three, closed-42a00af5f58a as nought
+from ml.SeedbedPython.FunsPart023 use byte_at, byte_plus, unicode-range-ok, unicode-range-ok-proof_1
+from ml.Spec.Checks use Spec-byte_at
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, read
+from Rattle.seedbed_python.specs.CheckTests use after, if_both, if_either, equal_byte, same_byte, recast
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.ConversionName use letter_at
+from Rattle.seedbed_python.specs.Lookahead use Test, settle
+from Rattle.seedbed_python.specs.PrefixFlags use flag
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spelling use sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List
+from native.List use get_or
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+pub plus_at : (src : Bytes) (p o : Count) → Returns byte_code byte (byte_plus src p o)
+    (get_or (source src) (count p + count o) 0)
+plus_at src p o =
+    let n = Nat-add (count p) (count o) in
+    let v = Spec-byte_at (spec_src src) n in
+    let r = complete byte_code (byte_plus src p o) (λ x. Eqᵖ ℕ (byte x) v) (byte_plus-eq src p o) in
+    (r.0, r.1, ap (λ k. get_or (source src) k 0) (sym (sum (count p) (count o))) ∙ read (spec_src src) n ∙
+        sym (≡ᵖ_elim ℕ ℕ_coded (byte r.0) v r.2))
+
+abbrev pub Plus : List ℕ → ℕ → ℕ → ℕ → Type 0
+Plus xs i k n = (n ≡ get_or xs (i + k) 0) × ((src : Bytes) (p o : Count) → xs ≡ source src → i ≡ count p →
+    k ≡ count o → Returns byte_code byte (byte_plus src p o) n)
+
+pub plus_model : (xs : List ℕ) (i k n : ℕ) → n ≡ get_or xs (i + k) 0 → Plus xs i k n
+plus_model xs i k n h = (h, λ src p o text pos step. let r = plus_at src p o in
+    (r.0, r.1, h ∙ (λ j. get_or (text j) (pos j + step j) 0) ∙ r.2))
+
+abbrev pub Range : List ℕ → ℕ → Type 0
+Range xs i = (get_or xs i 0 ≡ 48) × (get_or xs (i + 1) 0 ≡ 48) ×
+    ((get_or xs (i + 2) 0 ≡ 48) ⊎ ((get_or xs (i + 2) 0 ≡ 49) × (get_or xs (i + 3) 0 ≡ 48)))
+
+range_test : (src : Bytes) (p : Count) → Test (unicode-range-ok src p) (Range (source src) (count p))
+range_test src p =
+    let eq = λ (x k : Byte). inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k in
+    let unit = U8-of_nat 49 unicode-range-ok-proof_1 in
+    let a = letter_at src p in
+    let b = plus_at src p one in
+    let c = plus_at src p two in
+    let d = plus_at src p three in
+    let Last = (byte c.0 ≡ 48) ⊎ ((byte c.0 ≡ 49) × (byte d.0 ≡ 48)) in
+    let run = after byte_code (byte_plus src p two) c.0 _ c.1 (after byte_code (byte_at src p) a.0 _ a.1
+          (if_both (Eqᵖ Byte a.0 nought) (eq a.0 nought) {A = byte a.0 ≡ 48} (equal_byte a.0 nought)
+            {Q = (byte b.0 ≡ 48) × Last} (λ _. after byte_code (byte_plus src p one) b.0 _ b.1
+            (if_both (Eqᵖ Byte b.0 nought) (eq b.0 nought) {A = byte b.0 ≡ 48} (equal_byte b.0 nought) {Q = Last} (λ _.
+              if_either (Eqᵖ Byte c.0 nought) (eq c.0 nought) {A = byte c.0 ≡ 48} (equal_byte c.0 nought)
+                {Q = (byte c.0 ≡ 49) × (byte d.0 ≡ 48)} (λ _.
+                if_both (Eqᵖ Byte c.0 unit) (eq c.0 unit) {A = byte c.0 ≡ 49} (equal_byte c.0 unit)
+                  {Q = byte d.0 ≡ 48} (λ _.
+                  after byte_code (byte_plus src p three) d.0 _ d.1 (same_byte d.0 nought)))))))) in
+    recast (λ h. (a.2 ∙ h.0, b.2 ∙ h.1.0, elim h.1.1 [
+          | inl e ↦ inl (c.2 ∙ e)
+          | inr e ↦ inr (c.2 ∙ e.0, d.2 ∙ e.1) ]),
+        λ h. (sym a.2 ∙ h.0, (sym b.2 ∙ h.1, elim h.2 [
+          | inl e ↦ inl (sym c.2 ∙ e)
+          | inr e ↦ inr (sym c.2 ∙ e.0, sym d.2 ∙ e.1) ]))) run
+
+abbrev pub Ranged : List ℕ → ℕ → Bool → Type 0
+Ranged xs i out = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → unicode-range-ok src p ≡ flag out
+
+pub unicode_model : (xs : List ℕ) (i : ℕ) (out : Bool) → ((out ≡ true) ↔ Range xs i) → Ranged xs i out
+unicode_model xs i out h src p text pos =
+    let r = settle (range_test src p) out (subst (λ P. (out ≡ true) ↔ P) (λ j. Range (text j) (pos j)) h) in
+    r.1 ∙ ap flag (sym r.2)

@@ -630,6 +630,31 @@ class ImplementationLinks(unittest.TestCase):
             for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
                 self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
 
+    def test_escape_and_digit_checks_cover_every_return_once(self):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        needs = "from Rattle.seedbed_python.crate.needs use\n"
+        scans = original[original.index("pub check-scan_digits-loop-pos-init"):original.index("pub lexer-open-returns")]
+        self.lib.write_text(needs + scans)
+        check = native_model.native_check
+        for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
+                     check.string_scans, check.nest_steps, check.escape_loop):
+            step(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        proof = self.lib.read_text()
+        for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
+                         "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
+                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count"):
+            self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
+            self.assertEqual(2, invariants.count(walk))
+        for branch in check.escape_cases():
+            self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
+        self.assertEqual(1, proof.count("elim miss.matches!in_default.is ["))
+        self.assertIn("role_other known.args.tok.kind", proof)
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

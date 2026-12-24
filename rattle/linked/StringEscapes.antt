@@ -1,0 +1,241 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Ω, El, Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Decidable, Nat-Leᵖ, Nat-dec_le, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-e44edb300cb7 as three,
+    closed-7951d257a7c1 as six
+from ml.SeedbedPython.FunsPart023 use byte_at, byte_plus, quote-len, scan_escapes, scan_result, string_escapes, string_prefix
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, verdict
+from Rattle.seedbed_python.specs.CheckTests use decided, equal_byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most, letter_at
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.EscapeScan use Scanned
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.PrefixFlags use Flags, when
+from Rattle.seedbed_python.specs.RangeTest use plus_at
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Ok, Err
+from native.List use get_or
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ {B : Type 0} (b : Coded B) (P : Ω) (d : Decidable P) {A : Type 0} (link : El P ↔ A) where
+  abbrev pick : Run b → Run b → Run b
+  pick x y = ite P ⦃h = d⦄ x y
+
+  taken : (x y : Run b) → A → pick x y ≡ x
+  taken x y a = ite-eq_left P d (link.1 a) (Run b) (Aeneas-Std-Result-coded ⦃cα = b⦄) x y
+
+  other : (x y : Run b) → ¬ A → pick x y ≡ y
+  other x y f = ite-eq_right P d (λ p. f (link.0 p)) (Run b) (Aeneas-Std-Result-coded ⦃cα = b⦄) x y
+
+abbrev Size : Type 0
+Size = Run index_code
+
+abbrev give : Count → Size
+give = returned ⦃cα = index_code⦄
+
+abbrev Measures : Size → Type 0 → Type 0
+Measures op P = (r : Count) × (op ≡ give r) × ((P × (count r ≡ 3)) ⊎ ((¬ P) × (count r ≡ 1)))
+
+along : {x y : Size} {P : Type 0} → x ≡ y → Measures y P → Measures x P
+along eq m = (m.0, eq ∙ m.1, m.2)
+
+both : (P : Ω) (d : Decidable P) {A : Type 0} (link : El P ↔ A) {x : Size} {Q : Type 0} → (A → Measures x Q) →
+    Measures (ite P ⦃h = d⦄ x (give one)) (A × Q)
+both P d {A} link {x} {Q} t = elim (decided P d {A = A} link) [
+  | inl a ↦
+      let m = t a in
+      (m.0, taken index_code P d link x (give one) a ∙ m.1, elim m.2 [
+        | inl z ↦ inl ((a, z.0), z.1)
+        | inr z ↦ inr ((λ q. z.0 q.1), z.1) ])
+  | inr f ↦ (one, other index_code P d link x (give one) f, inr ((λ q. f q.0), refl))
+]
+
+abbrev pub Triple : List ℕ → ℕ → ℕ → Type 0
+Triple xs i e = (6 ≤ e) × (i ≤ e - 6) × (get_or xs (i + 1) 0 ≡ get_or xs i 0) × (get_or xs (i + 2) 0 ≡ get_or xs i 0)
+
+abbrev read : Bytes → Count → (Byte → Size) → Size
+read src p f = bind ⦃cα = byte_code⦄ ⦃cβ = index_code⦄ (byte_at src p) f
+
+measured : (src : Bytes) (p q : Count) → Measures (quote-len src p q) (Triple (source src) (count p) (count q))
+measured src p q =
+    let eq = λ (x k : Byte). inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x k in
+    let a = letter_at src p in
+    let b = plus_at src p one in
+    let c = plus_at src p two in
+    let Last = byte c.0 ≡ byte a.0 in
+    let Middle = (byte b.0 ≡ byte a.0) × Last in
+    let m = both (Nat-Leᵖ (count six) (count q)) (Nat-dec_le (count six) (count q)) {A = 6 ≤ count q} (at_most 6 (count q))
+          {Q = (count p ≤ count q - 6) × Middle} (λ big.
+        let j = difference q six big in
+        let inner = both (Nat-Leᵖ (count p) (count j.0)) (Nat-dec_le (count p) (count j.0)) {A = count p ≤ count j.0}
+              (at_most (count p) (count j.0)) {Q = Middle} (λ _.
+            along (advance byte_code index_code (byte_plus src p one) b.0 _ b.1)
+              (both (Eqᵖ Byte b.0 a.0) (eq b.0 a.0) {A = byte b.0 ≡ byte a.0} (equal_byte b.0 a.0) {Q = Last} (λ _.
+                along (advance byte_code index_code (byte_plus src p two) c.0 _ c.1) (elim (decided (Eqᵖ Byte c.0 a.0)
+                    (eq c.0 a.0) {A = Last} (equal_byte c.0 a.0)) [
+                  | inl z ↦ (three, taken index_code (Eqᵖ Byte c.0 a.0) (eq c.0 a.0) (equal_byte c.0 a.0)
+                      (give three) (give one) z, inl (z, refl))
+                  | inr f ↦ (one, other index_code (Eqᵖ Byte c.0 a.0) (eq c.0 a.0) (equal_byte c.0 a.0)
+                      (give three) (give one) f, inr (f, refl))
+                ])))) in
+        (inner.0, advance index_code index_code _ j.0 _ j.1 ∙ inner.1, elim inner.2 [
+          | inl z ↦ inl ((subst (λ k. count p ≤ k) (sym j.2) z.0.0, z.0.1), z.1)
+          | inr z ↦ inr ((λ t. z.0 (subst (λ k. count p ≤ k) j.2 t.0, t.1)), z.1) ])) in
+    (m.0, advance byte_code index_code (byte_at src p) a.0 _ a.1 ∙ m.1, elim m.2 [
+      | inl z ↦ inl ((z.0.0, z.0.1.0, b.2 ∙ z.0.1.1.0 ∙ sym a.2, c.2 ∙ z.0.1.1.1 ∙ sym a.2), z.1)
+      | inr z ↦ inr ((λ t. z.0 (t.0, (t.1, (sym b.2 ∙ t.2 ∙ a.2, sym c.2 ∙ t.3 ∙ a.2)))), z.1) ])
+
+abbrev pub Quotes : List ℕ → ℕ → ℕ → ℕ → Type 0
+Quotes xs i e out = (src : Bytes) (p q : Count) → xs ≡ source src → i ≡ count p → e ≡ count q →
+    Returns index_code count (quote-len src p q) out
+
+pub quotes_model : (xs : List ℕ) (i e out : ℕ) →
+    ((Triple xs i e × (out ≡ 3)) ⊎ ((¬ Triple xs i e) × (out ≡ 1))) → Quotes xs i e out
+quotes_model xs i e out h src p q text at stop =
+    let m = measured src p q in
+    let path : Triple xs i e ≡ Triple (source src) (count p) (count q) = λ j. Triple (text j) (at j) (stop j) in
+    (m.0, m.1, elim h [
+      | inl a ↦ elim m.2 [
+          | inl z ↦ a.1 ∙ sym z.1
+          | inr z ↦ absurd (z.0 (subst (λ P. P) path a.0)) ]
+      | inr a ↦ elim m.2 [
+          | inl z ↦ absurd (a.0 (subst (λ P. P) (sym path) z.0))
+          | inr z ↦ a.1 ∙ sym z.1 ]
+    ])
+
+abbrev pub outcome : rt.check-Scan → Verdict
+outcome rt.check-Scan.Clean = Ok tt
+outcome (rt.check-Scan.Bad n) = Err (rt.error-ParseError.InvalidSyntax n)
+
+pub scan_run : (s : model.seedbed_python-check-Scan) (out : Verdict) → out ≡ outcome (project.check-Scan s) →
+    Returns (code unit) verdict (scan_result s) out
+scan_run model.Scan-Clean-con out eq = (success Unit-unit, refl, eq)
+scan_run (model.Scan-Bad-con p) out eq = (failure (model.ParseError-invalid_syntax-con p),
+    advance model.ParseError-coded (code unit) _ (model.ParseError-invalid_syntax-con p)
+        (λ e. returned ⦃cα = code unit⦄ (failure e)) refl, eq)
+
+abbrev pub Result : rt.check-Scan → Verdict → Type 0
+Result s out = (k : model.seedbed_python-check-Scan) → s ≡ project.check-Scan k → Returns (code unit) verdict (scan_result k) out
+
+pub scan_result_model : (s : rt.check-Scan) (out : Verdict) → out ≡ outcome s → Result s out
+scan_result_model s out h k eq = scan_run k out (h ∙ ap outcome eq)
+
+abbrev pub Strung : List ℕ → rt.token-Token → Verdict → Type 0
+Strung xs tok out = (src : Bytes) (t : model.Token) → xs ≡ source src → tok ≡ project.token-Token t →
+    Returns (code unit) verdict (string_escapes src t) out
+
+abbrev Stop : ℕ → ℕ → ℕ → ℕ → Type 0
+Stop e i n z = ((n ≤ e - i) × (z ≡ e - n)) ⊎ ((¬ (n ≤ e - i)) × (z ≡ i))
+
+abbrev Body : List ℕ → rt.check-Prefix → ℕ → Verdict → Type 0
+Body xs p e out = ((p.raw ≡ true) × (out ≡ Ok tt)) ⊎ ((p.raw ≡ false) × (e ≤ p.quote_at) × (out ≡ Ok tt)) ⊎
+    ((p.raw ≡ false) × (p.quote_at < e) × (n : ℕ) × Quotes xs p.quote_at e n × (j : ℕ) ×
+        (j ≡ p.quote_at + n) × (j ≤ e) × (z : ℕ) × Stop e j n z × (s : rt.check-Scan) × Scanned xs j z p.bytes s ×
+        Result s out)
+
+abbrev at : {A : Type 0} (a : Coded A) → Run a → (A → Check) → Check
+at a x f = bind ⦃cα = a⦄ ⦃cβ = code unit⦄ x f
+
+mod _ (src : Bytes) (q : Count) (y : Bool) where
+  abbrev scan : Count → Count → Check
+  scan s z = at model.seedbed_python-check-Scan-coded (scan_escapes src s z y) scan_result
+
+  abbrev limit : Count → Count → Count → Size
+  limit n s i = pick index_code (Nat-Leᵖ (count n) (count i)) (Nat-dec_le (count n) (count i)) (at_most (count n) (count i))
+      (UScalar-sub {ty = UScalarTy-Usize-con} q n) (give s)
+
+  abbrev bounded : Count → Count → Check
+  bounded n s = at index_code (UScalar-sub {ty = UScalarTy-Usize-con} q s) (λ i. at index_code (limit n s i) (scan s))
+
+  abbrev body : Count → Count → Check
+  body p n = at index_code (UScalar-add {ty = UScalarTy-Usize-con} p n) (bounded n)
+
+  limit_run : (n s i : Count) (z : ℕ) → count n ≤ count q → count i ≡ count q - count s →
+      Stop (count q) (count s) (count n) z → Returns index_code count (limit n s i) z
+  limit_run n s i z room eq (inl h) =
+      let r = difference q n room in
+      (r.0, taken index_code (Nat-Leᵖ (count n) (count i)) (Nat-dec_le (count n) (count i)) (at_most (count n) (count i))
+          (UScalar-sub {ty = UScalarTy-Usize-con} q n) (give s) (subst (λ k. count n ≤ k) (sym eq) h.0) ∙ r.1, h.1 ∙ r.2)
+  limit_run n s i z room eq (inr h) =
+      (s, other index_code (Nat-Leᵖ (count n) (count i)) (Nat-dec_le (count n) (count i)) (at_most (count n) (count i))
+          (UScalar-sub {ty = UScalarTy-Usize-con} q n) (give s) (λ t. h.0 (subst (λ k. count n ≤ k) eq t)), h.1)
+
+  body_run : (xs : List ℕ) (p n : Count) (z : ℕ) (r : rt.check-Scan) (out : Verdict) → xs ≡ source src →
+      count p + count n ≤ count q → count q < 18446744073709551616 → Stop (count q) (count p + count n) (count n) z →
+      Scanned xs (count p + count n) z y r → Result r out → Returns (code unit) verdict (body p n) out
+  body_run xs p n z r out text room big stop scanned last =
+      let s = shift p n (grind only (room, big)) in
+      let fits : count s.0 ≤ count q = subst (λ k. k ≤ count q) s.2 room in
+      let i = difference q s.0 fits in
+      let l = limit_run n s.0 i.0 z (grind only room) (sym i.2) (subst (λ k. Stop (count q) k (count n) z) s.2 stop) in
+      let v = scanned src s.0 l.0 text s.2 l.2 in
+      let w = last v.0 v.2 in
+      (w.0, advance index_code (code unit) _ s.0 (bounded n) s.1 ∙
+          advance index_code (code unit) _ i.0 (λ i. at index_code (limit n s.0 i) (scan s.0)) i.1 ∙
+          advance index_code (code unit) _ l.0 (scan s.0) l.1 ∙
+          advance model.seedbed_python-check-Scan-coded (code unit) _ v.0 scan_result v.1 ∙ w.1, w.2)
+
+mod _ (src : Bytes) (t : model.Token) where
+  abbrev fine : Check
+  fine = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+  abbrev end : Count
+  end = t.range.end
+
+  abbrev quoted : model.seedbed_python-check-Prefix → Check
+  quoted p = at index_code (quote-len src p.quote_at end) (body src end p.bytes p.quote_at)
+
+  abbrev cooked : model.seedbed_python-check-Prefix → Check
+  cooked p = pick (code unit) (Nat-Leᵖ (count end) (count p.quote_at)) (Nat-dec_le (count end) (count p.quote_at))
+      (at_most (count end) (count p.quote_at)) fine (quoted p)
+
+  abbrev choose : model.seedbed_python-check-Prefix → Check
+  choose p = when (code unit) p.raw fine (cooked p)
+
+  chosen : (xs : List ℕ) (p : model.seedbed_python-check-Prefix) (out : Verdict) → xs ≡ source src →
+      count end < 18446744073709551616 → Body xs (project.check-Prefix p) (count end) out →
+      Returns (code unit) verdict (choose p) out
+  chosen xs p out text big (inl h) = (success Unit-unit, ap (λ b. when (code unit) b fine (cooked p)) h.0, h.1)
+  chosen xs p out text big (inr (inl h)) = (success Unit-unit, ap (λ b. when (code unit) b fine (cooked p)) h.0 ∙
+      taken (code unit) (Nat-Leᵖ (count end) (count p.quote_at)) (Nat-dec_le (count end) (count p.quote_at))
+          (at_most (count end) (count p.quote_at)) fine (quoted p) h.1, h.2)
+  chosen xs p out text big (inr (inr h)) =
+      let n = h.3 src p.quote_at end text refl refl in
+      let move = λ (P : ℕ → Type 0) (v : P h.2). subst P n.2 v in
+      let r = body_run src end p.bytes xs p.quote_at n.0 h.7 h.9 out text
+          (move (λ k. count p.quote_at + k ≤ count end) (subst (λ k. k ≤ count end) h.5 h.6)) big
+          (move (λ k. Stop (count end) (count p.quote_at + k) k h.7) (subst (λ k. Stop (count end) k h.2 h.7) h.5 h.8))
+          (move (λ k. Scanned xs (count p.quote_at + k) h.7 p.bytes h.9)
+              (subst (λ k. Scanned xs k h.7 p.bytes h.9) h.5 h.10)) h.11 in
+      (r.0, ap (λ b. when (code unit) b fine (cooked p)) h.0 ∙
+          other (code unit) (Nat-Leᵖ (count end) (count p.quote_at)) (Nat-dec_le (count end) (count p.quote_at))
+              (at_most (count end) (count p.quote_at)) fine (quoted p) (λ t. absurd (grind only (t, h.1))) ∙
+          advance index_code (code unit) _ n.0 (body src end p.bytes p.quote_at) n.1 ∙ r.1, r.2)
+
+pub strung_model : (xs : List ℕ) (tok : rt.token-Token) (out : Verdict) → tok.range.end < 18446744073709551616 →
+    (p : rt.check-Prefix) × Flags xs tok.range.start tok.range.end p × Body xs p tok.range.end out → Strung xs tok out
+strung_model xs tok out big h src t text same =
+    let stop : tok.range.end ≡ count t.range.end = λ i. (same i).range.end in
+    let p = h.1 src t.range.start t.range.end text (λ i. (same i).range.start) stop in
+    let r = chosen src t xs p.0 out text (subst (λ k. k < 18446744073709551616) stop big)
+        (subst (λ v. Body xs v (count t.range.end) out) p.2 (subst (λ k. Body xs h.0 k out) stop h.2)) in
+    (r.0, advance model.seedbed_python-check-Prefix-coded (code unit) _ p.0 (choose src t) p.1 ∙ r.1, r.2)

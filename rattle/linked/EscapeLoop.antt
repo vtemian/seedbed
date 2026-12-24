@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind,
+    bind_assoc, Never
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use escape_token
+from ml.SeedbedPython.FunsPart024 use check_escapes_loop, check_escapes_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, verdict, rejected
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tokens, code, flow
+from Rattle.seedbed_python.specs.NestSteps use Token, nest_code, pair
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, [], Result, Ok, Err, Some, length, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev State : Type 0
+State = model.seedbed_python-check-Nest
+
+abbrev Shown : Type 0
+Shown = rt.check-Nest
+
+abbrev state : Coded State
+state = nest_code
+
+abbrev show : State → Shown
+show = project.check-Nest
+
+abbrev pass : Check
+pass = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+abbrev start : State
+start = record { raws = Vec-new Bool ⦃cα = Bool-coded⦄; depth = first }
+
+abbrev final : Bytes → State → Check
+final _ _ = pass
+
+abbrev Outcome : Type 0
+Outcome = Returned (PUnit {0}) model.ParseError
+
+abbrev carry : Outcome → State → Returned State model.ParseError
+carry (success _) s = success s
+carry (failure e) _ = failure e
+
+abbrev merge : Outcome × State → Run (code state)
+merge p = returned ⦃cα = code state⦄ (carry p.0 p.1)
+
+abbrev step : Bytes → model.Token → State → Run (code state)
+step src t s = bind ⦃cα = pair⦄ ⦃cβ = code state⦄ (escape_token src t s) merge
+
+mod _ (src : Bytes) (ts : Tokens) (j : Count) where
+  abbrev onward : State → Check
+  onward = walk.next state show step check_escapes_loop final start src ts j
+
+  abbrev after : State → ControlFlow (Returned Never model.ParseError) (PUnit {0}) → Check
+  after s cf = elim cf [
+    | ControlFlow-continue-con _ ↦ onward s
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev split : Outcome × State → Check
+  split p = bind ⦃cα = flow unit⦄ ⦃cβ = code unit⦄ (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ p.0) (after p.1)
+
+  abbrev proceed : Returned State model.ParseError → Check
+  proceed = walk.proceed state show step check_escapes_loop final start src ts j
+
+  joined : (r : Outcome) (s : State) → split (r, s) ≡ proceed (carry r s)
+  joined (success u) s = advance (flow unit) (code unit) _ (ControlFlow-continue-con u) (after s) refl ∙
+      sym (advance (flow state) (code unit) _ (ControlFlow-continue-con s)
+          (walk.resolve state show step check_escapes_loop final start src ts j) refl)
+  joined (failure e) s = advance (flow unit) (code unit) _ (ControlFlow-break-con (failure e)) (after s) refl ∙
+      sym (advance (flow state) (code unit) _ (ControlFlow-break-con (failure e))
+          (walk.resolve state show step check_escapes_loop final start src ts j) refl)
+
+  merged : (t : model.Token) (s : State) → bind ⦃cα = pair⦄ ⦃cβ = code unit⦄ (escape_token src t s) split ≡
+      bind ⦃cα = code state⦄ ⦃cβ = code unit⦄ (step src t s) proceed
+  merged t s = (λ i. bind ⦃cα = pair⦄ ⦃cβ = code unit⦄ (escape_token src t s) (λ p. (joined p.0 p.1 ∙
+        sym (advance (code state) (code unit) (merge p) (carry p.0 p.1) proceed refl)) i)) ∙
+      sym (bind_assoc (Outcome × State) pair (Returned State model.ParseError) (code state) Outcome (code unit)
+          (escape_token src t s) merge proceed)
+
+unroll : walk.Unrolled state show step check_escapes_loop final start
+unroll src ts s j = check_escapes_loop-eq_def src ts s j ∙ (λ i. ite (Nat-Ltᵖ (count j) (count (Slice-len
+    ⦃cα = model.Token-coded⦄ ts))) ⦃h = Nat-dec_lt (count j) (count (Slice-len ⦃cα = model.Token-coded⦄ ts))⦄
+    (bind ⦃cα = model.Token-coded⦄ ⦃cβ = code unit⦄ (Slice-index_usize ⦃cα = model.Token-coded⦄ ts j)
+        (λ t. merged src ts j t s i)) pass)
+
+abbrev mix : Verdict → Shown → Result Shown rt.error-ParseError
+mix (Ok _) n = Ok n
+mix (Err e) _ = Err e
+
+mixed : (r : Outcome) (s : State) → mix (verdict r) (show s) ≡ walk.shown state show (carry r s)
+mixed (success _) s = refl
+mixed (failure e) s = refl
+
+abbrev pub Walk : List ℕ → Stream → ℕ → Shown → Type 0
+Walk = walk.Walk state show step check_escapes_loop final start
+
+abbrev pub Read : List ℕ → Stream → ℕ → Shown → Result Shown rt.error-ParseError → Type 0
+Read = walk.Read state show step check_escapes_loop final start
+
+abbrev pub Finished : List ℕ → Stream → Verdict → Type 0
+Finished = walk.Finished state show step check_escapes_loop final start
+
+pub escape_read : (xs : List ℕ) (ts : Stream) (i : ℕ) (tok : rt.token-Token) (old new : Shown) (r : Verdict)
+    (out : Result Shown rt.error-ParseError) → i < length ts → get_elem? ts i ≡ Some tok → Token xs tok old new r →
+    out ≡ mix r new → Read xs ts i old out
+escape_read xs ts i tok old new r out lt at h eq = (tok, lt, at, λ src t s text same now.
+    let z = h src t s text same now in
+    (carry z.0.0 z.0.1, advance pair (code state) _ z.0 merge z.1,
+        eq ∙ (λ k. mix (z.2 k).0 (z.2 k).1) ∙ mixed z.0.0 z.0.1))
+
+pub begin_escapes : (xs : List ℕ) (ts : Stream) (v : Shown) → v ≡ record { raws = []; depth = 0 } →
+    Walk xs ts 0 v
+begin_escapes xs ts v eq = walk.begin state show step check_escapes_loop final start xs ts v eq
+
+pub more_escapes : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : Shown) (k : ℕ) (w : Shown) → Walk xs ts i v →
+    Read xs ts i v (Ok w) → k ≡ i + 1 → Walk xs ts k w
+more_escapes = walk.more state show step check_escapes_loop final start unroll
+
+abbrev answer : List ℕ → Shown → Verdict
+answer _ _ = Ok tt
+
+ended : (src : Bytes) (s : State) → Returns (code unit) verdict (final src s) (answer (raw src) (show s))
+ended src s = (success Unit-unit, refl, refl)
+
+abbrev Ending : List ℕ → Stream → Verdict → ℕ → Shown → Type 0
+Ending xs ts out i v = ((e : rt.error-ParseError) × Read xs ts i v (Err e) × (out ≡ Err e)) ⊎
+    ((¬ i < length ts) × (out ≡ answer xs v))
+
+pub end_escapes : (xs : List ℕ) (ts : Stream) (out : Verdict) (i : ℕ) (v : Shown) → Walk xs ts i v →
+    Ending xs ts out i v → Finished xs ts out
+end_escapes xs ts out i v h (inl a) src input text same =
+    let r = walk.stop state show step check_escapes_loop final start unroll xs ts i v a.0 h a.1 src input text same in
+    (r.0, r.1, a.2 ∙ r.2)
+end_escapes xs ts out i v h (inr a) src input text same = walk.finish state show step check_escapes_loop final start unroll xs ts i v out h a.0
+    (λ src s text now. let r = ended src s in (r.0, r.1, a.1 ∙ (λ k. answer (text k) (now k)) ∙ r.2)) src input text same
