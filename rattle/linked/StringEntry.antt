@@ -17,6 +17,7 @@ use Rattle.seedbed_python.specs.FreshMemo as memo
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, follow
 from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.AtomGate use Clear, Alone
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.Conditions use unless, absent
@@ -36,12 +37,6 @@ from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Tag : Type 0
 Tag = rt.parser-Memoized
-
-abbrev Clear : Parser → ℕ → Type 0
-Clear old i = (¬ Has old.tokens i rt.String) × (¬ Has old.tokens i rt.FstringStart)
-
-abbrev pub Alone : Parser → ℕ → Type 0
-Alone old i = Has old.tokens i rt.String × Clear old (i + 1)
 
 abbrev ahead : model.Parser → Count → Run
 ahead s p = choose Bool-coded s p plain (done false)

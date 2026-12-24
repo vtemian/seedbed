@@ -1355,10 +1355,11 @@ The set rule requires an element. A missing closer never stores a
 list. On success the context and the end after the closing delimiter
 agree with the extracted action.
 
-`linked/AtomGate.antt` selects the string parser for ordinary,
-formatted and template string tokens. A string start requires the
-existing cache or depth condition for `parse_strings`. Each of the
-other three helpers returns a miss without changing the state when
+`linked/AtomGate.antt` compares `atom_strings` and `literal_strings`
+with the same opening test. Both allow an isolated plain string
+even on an empty cache. Other string starts retain the existing
+cache or depth condition for `parse_strings`. Each of the three
+delimiter helpers returns a miss without changing the state when
 its opening delimiter is absent.
 
 `linked/DisplayChoice.antt` follows a matching parenthesis or square

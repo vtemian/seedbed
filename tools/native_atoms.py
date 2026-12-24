@@ -19,7 +19,10 @@ def strings():
         trigger = ("inl", "inr (inl", "inr (inr")[n]
         present = test(n, "way")
         hint = f"{trigger} ({present})" + (")" if n else "")
-        result = f"inl ({present}, known.parse_strings.ensures.lookup (ready ({hint})))"
+        result = f"""inl ({present}, elim (ready ({hint})) [
+                | inl cached ↦ known.parse_strings.ensures.lookup cached
+                | inr isolated ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. absurd (blocked isolated))
+              ])"""
         for k in reversed(range(n)):
             result = f"inr ({test(k, 'way')}, {result})"
         return result
@@ -37,6 +40,13 @@ def strings():
         ]
       ])""",
     }
+
+
+def literal_strings(target, paths, args):
+    facts = strings()
+    paths(target, "parser/pattern", "literal_strings", signature("literal_strings"), "AtomGate",
+          "Literal", "literal_strings_model", tuple(k for k in facts if k), args,
+          recursive=True, evidence=facts, label="gate")
 
 
 def guards(target, paths, args):

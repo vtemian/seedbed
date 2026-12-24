@@ -6578,6 +6578,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     expression_entry(target)
     star_entry(target)
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
+    native_atoms.literal_strings(target, paths, MEMO_ARGS[:-1])
     atoms(target)
     primary_entry(target)
     primary_tails(target)

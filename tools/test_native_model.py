@@ -892,6 +892,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.starred-found.ensures.built", proof)
         self.assertIn("known.parse_named_expression.ensures.named", proof)
 
+    def test_literal_strings_reuses_the_atom_start_test_and_both_lookup_paths(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_atoms.literal_strings(self.root, native_model.paths, native_model.MEMO_ARGS[:-1])
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        miss = proof.split("literal_strings-returns-then-not-at-clause-gate known =", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("known.parse_strings", miss)
+        self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
+
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -900,7 +914,8 @@ class ImplementationLinks(unittest.TestCase):
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_strings.ensures.lookup"), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
         self.assertIn("way.at-then-not-at-2.ensures.value", proof)
         self.assertEqual(proof.count(" = parens_model "), 6)
         self.assertEqual(proof.count(" = brackets_model "), 4)
