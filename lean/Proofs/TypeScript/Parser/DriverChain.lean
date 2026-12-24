@@ -42,16 +42,17 @@ private theorem final_choice (a : Initial.Reply Full.Node) :
 
 theorem Chain.delivers (path : Chain q step rows) (owner : Rule)
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
-    (hc : q.context = full.project ctx) (h : s.log.Valid) :
+    (hc : q.context = full.project ctx) (h : s.log.Valid)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (chainReply src.spec q.depth.val ctx owner q.pos.val rows)) step s := by
   induction path generalizing s with
   | last plain =>
     simp only [chainReply, List.foldr, final_choice]
-    exact Delivers.forward (ih.node _ plain hm hc h)
+    exact Delivers.forward (ih.node _ plain hm hc h) quiet
   | more plain jump _ recurs =>
     rw [chainReply, List.foldr_cons]
-    apply Delivers.choice (ih.node _ plain hm hc h)
+    apply Delivers.choice (quiet := quiet) (ih.node _ plain hm hc h)
     intro t ext _
     rw [jump, WP.spec_ok]
     exact recurs (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
