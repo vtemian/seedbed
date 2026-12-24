@@ -99,7 +99,8 @@ theorem Delivers.doc {child : full.Request} {target : rule.Rule} {frame : Frame}
   apply Delivers.withEntry (src := src) (src.entered pos).entry hd start after
   intro stack
   rw [runStack, probe_incremental_input_loop]
-  rcases src with ⟨_, _ | _⟩ <;> rfl
+  rcases src with ⟨_, _ | _⟩ <;>
+    simp [core.option.Option.is_none, Std.bind_ok, reader.Input.entered, runStack]
 
 theorem Delivers.run {q : full.Request} {k : rule.Rule}
     (start : enter src s q k ⦃ next t => Delivers src q.depth.val Q next t ⦄) :
