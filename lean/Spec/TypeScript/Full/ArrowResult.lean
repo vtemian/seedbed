@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ArrowSimpleRun
 import Spec.TypeScript.Full.DelimitedArrowRun
 import Spec.TypeScript.Full.InitializerRun
@@ -14,7 +17,7 @@ def arrowFinish (ctx : Context) (pos : Nat) (label : String) (head : ArrowHead)
     .hit (head.build ctx value) stop
       ⟨first.tokens ++ last.tokens, ⟨.arrow_function, label, pos, stop⟩ :: (first.marks ++ last.marks)⟩
 
-def arrowResult (src : Source) (ctx : Context) (pos d : Nat) (isAsync : Bool) (label : String)
+def arrowResult (src : Read.Input) (ctx : Context) (pos d : Nat) (isAsync : Bool) (label : String)
     (call : Call Value) : Reply Node :=
   match attemptReply (simpleArrowRead src ctx pos d isAsync) with
   | .fail why => .fail why
@@ -22,7 +25,7 @@ def arrowResult (src : Source) (ctx : Context) (pos d : Nat) (isAsync : Bool) (l
     let inner := ctx.enter (.conciseArrow isAsync)
     arrowFinish ctx pos label head first (recoverExpression src inner stop (call .concise_body inner stop))
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 theorem recoverExpression_committed {a : Reply Node} :
     recoverExpression src ctx pos a ≠ .fail .miss := by
@@ -32,14 +35,14 @@ theorem recoverExpression_committed {a : Reply Node} :
     cases why <;> try (intro h; cases h)
     rw [recoverExpression_miss]
     unfold missingExpressionReply
-    cases scan src pos .normal ctx.mode <;> intro h <;> cases h
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> intro h <;> cases h
 
 theorem arrowFinish_missing (outer : Context) (p : Nat) (name : String) (head : ArrowHead)
     (tr : Derivation) :
     arrowFinish outer p name head tr (missingExpressionReply src ctx pos) =
       missingExpressionReply src ctx pos := by
   unfold missingExpressionReply
-  cases scan src pos .normal ctx.mode <;> rfl
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
 theorem arrowResult_choice {isAsync : Bool} {label : String} {head : ArrowHead} {stop : Nat}
     {first : Derivation} {rest : Reply Node}
@@ -60,38 +63,38 @@ theorem arrowResult_choice {isAsync : Bool} {label : String} {head : ArrowHead} 
     exact False.elim (keep h)
 
 theorem eval_arrowBody (isAsync : Bool) :
-    eval src call ctx pos (arrowBody isAsync) =
+    Doc.eval src.entry src.bytes call ctx pos (arrowBody isAsync) =
       recoverExpression src (ctx.enter (.conciseArrow isAsync)) pos
         (call .concise_body (ctx.enter (.conciseArrow isAsync)) pos) := by
-  rw [arrowBody, eval_within, eval_choice, eval_ref, missingExpression_result]
+  rw [arrowBody, Doc.eval_within, Doc.eval_choice, Doc.eval_ref, missingExpression_result]
   rfl
 
 theorem eval_simpleArrow (d : Nat) (label : Alternative .arrow_function) (isAsync : Bool)
     (active : enabled .arrow_function label ctx = true) :
-    eval src (run (incremental extra) src d) ctx pos (simpleArrow label isAsync) =
-      arrowResult src ctx pos d isAsync label.val (run (incremental extra) src d) := by
-  rw [simpleArrow, eval_tag, ite_eq_left active, eval_mapWithContext, eval, eval_attempt,
-    eval_simpleArrowRead, arrowResult]
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (simpleArrow label isAsync) =
+      arrowResult src ctx pos d isAsync label.val (Read.run (incremental extra) src d) := by
+  rw [simpleArrow, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext, Doc.eval, Doc.eval_attempt,
+    eval_simpleArrowRead (src := src), arrowResult]
   cases attemptReply (simpleArrowRead src ctx pos d isAsync) with
   | fail => rfl
   | hit head stop first =>
     dsimp only
-    rw [eval_arrowBody]
+    rw [eval_arrowBody (src := src)]
     cases recoverExpression src (ctx.enter (.conciseArrow isAsync)) stop
-      (run (incremental extra) src d .concise_body (ctx.enter (.conciseArrow isAsync)) stop) <;> rfl
+      (Read.run (incremental extra) src d .concise_body (ctx.enter (.conciseArrow isAsync)) stop) <;> rfl
 
 theorem run_incremental_arrow_function (d : Nat) (on : extra .arrow_function = true)
     (parens : extra .parenthesized_head = false) (types : extra .generic_arrow_head = false) :
-    run (incremental extra) src (d + 1) .arrow_function ctx pos =
-      choiceReply (arrowResult src ctx pos d false "simple" (run (incremental extra) src d))
-        (choiceReply (arrowResult src ctx pos d true "async_simple" (run (incremental extra) src d))
+    Read.run (incremental extra) src (d + 1) .arrow_function ctx pos =
+      choiceReply (arrowResult src ctx pos d false "simple" (Read.run (incremental extra) src d))
+        (choiceReply (arrowResult src ctx pos d true "async_simple" (Read.run (incremental extra) src d))
           (.fail (delimitedResult src ctx pos d))) := by
-  rw [run, incremental_step (body := arrowFunction) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos arrowFunction = _
-  rw [arrowFunction, eval_choice, eval_simpleArrow _ _ _ rfl, eval_choice,
-    eval_simpleArrow _ _ _ rfl, eval_choice, eval_delimitedArrow _ _ _ _ rfl parens types,
-    eval_choice, eval_delimitedArrow _ _ _ _ rfl parens types, eval_choice,
-    eval_delimitedArrow _ _ _ _ rfl parens types, eval_delimitedArrow _ _ _ _ rfl parens types,
+  rw [Read.incremental_step (body := arrowFunction) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos arrowFunction = _
+  rw [arrowFunction, Doc.eval_choice, eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice,
+    eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
+    Doc.eval_choice, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types, Doc.eval_choice,
+    eval_delimitedArrow (src := src) _ _ _ _ rfl parens types, eval_delimitedArrow (src := src) _ _ _ _ rfl parens types,
     delimited_choice]
 
 end Spec.TypeScript.Full

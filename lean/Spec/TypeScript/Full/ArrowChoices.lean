@@ -1,17 +1,20 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ParenArrowChoice
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-def arrowChoices (src : Source) (ctx : Context) (pos : Nat)
+def arrowChoices (src : Read.Input) (ctx : Context) (pos : Nat)
     (selected : Bool → Bool → Bool → Reply Node) : Reply Node :=
   parenSelect (arrowDecisionReply src ctx pos false false) (selected false false)
     (parenSelect (arrowDecisionReply src ctx pos false true) (selected false true)
       (parenSelect (arrowDecisionReply src ctx pos true false) (selected true false)
         (parenSelect (arrowDecisionReply src ctx pos true true) (selected true true) (.fail .miss))))
 
-variable {src : Source} {ctx : Context} {pos stop : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {ctx : Context} {pos stop : Nat} {extra : Rule → Bool}
   {isAsync generic : Bool} {v : ArrowDecision} {tr : Derivation}
 
 theorem genericAfterParen_miss
@@ -19,7 +22,7 @@ theorem genericAfterParen_miss
     arrowDecisionReply src ctx pos isAsync true = .fail .miss := by
   cases isAsync with
   | false =>
-    change arrowProbeReply src ctx pos false (scan src pos .normal ctx.mode) = _ at hit
+    change arrowProbeReply src ctx pos false (Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal) = _ at hit
     obtain ⟨left, hs, kind⟩ := arrowProbe_opener hit
     change left.kind = .leftParen at kind
     simp [arrowDecisionReply, hs, arrowProbeReply, kind]
@@ -31,7 +34,7 @@ theorem genericAfterParen_miss
 theorem asyncAfterPlain_miss
     (hit : arrowDecisionReply src ctx pos false generic = .hit v stop tr) (next : Bool) :
     arrowDecisionReply src ctx pos true next = .fail .miss := by
-  change arrowProbeReply src ctx pos generic (scan src pos .normal ctx.mode) = _ at hit
+  change arrowProbeReply src ctx pos generic (Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal) = _ at hit
   obtain ⟨left, hs, kind⟩ := arrowProbe_opener hit
   cases generic <;> simp [arrowDecisionReply, hs, kind]
 
@@ -53,16 +56,16 @@ private theorem afterPlainParen_miss (selected : Bool → Bool → Bool → Repl
   rfl
 
 theorem run_incremental_arrow_choices (d : Nat) (on : extra .arrow_function = true) :
-    run (incremental extra) src (d + 1) .arrow_function ctx pos =
-      choiceReply (arrowResult src ctx pos d false "simple" (run (incremental extra) src d))
-        (choiceReply (arrowResult src ctx pos d true "async_simple" (run (incremental extra) src d))
+    Read.run (incremental extra) src (d + 1) .arrow_function ctx pos =
+      choiceReply (arrowResult src ctx pos d false "simple" (Read.run (incremental extra) src d))
+        (choiceReply (arrowResult src ctx pos d true "async_simple" (Read.run (incremental extra) src d))
           (arrowChoices src ctx pos
-            (parenArrowSelected src ctx pos (run (incremental extra) src d)))) := by
-  rw [run, incremental_step (body := arrowFunction) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos arrowFunction = _
-  rw [arrowFunction, eval_choice, eval_simpleArrow _ _ _ rfl, eval_choice,
-    eval_simpleArrow _ _ _ rfl, eval_choice, eval_choice, eval_choice, arrowChoices]
-  let call := run (incremental extra) src d
+            (parenArrowSelected src ctx pos (Read.run (incremental extra) src d)))) := by
+  rw [Read.incremental_step (body := arrowFunction) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos arrowFunction = _
+  rw [arrowFunction, Doc.eval_choice, eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice,
+    eval_simpleArrow (src := src) _ _ _ rfl, Doc.eval_choice, Doc.eval_choice, Doc.eval_choice, arrowChoices]
+  let call := Read.run (incremental extra) src d
   let selected := parenArrowSelected src ctx pos call
   have last := eval_parenChoice (src := src) (ctx := ctx) (pos := pos) (call := call)
     ⟨"async_generic", by decide⟩ true true rfl rfl (.fail .miss) (fun _ => rfl)
@@ -88,7 +91,7 @@ private theorem parenSelect_congr {f g : Bool → Reply Node} {x y : Reply Node}
   | fail why => cases why <;> rfl
   | hit value q trace =>
     have probe := (eval_arrowDecision (src := src) (ctx := ctx) (pos := pos)
-      (call := run grammar src 0) isAsync generic).trans hd
+      (call := Read.run grammar src 0) isAsync generic).trans hd
     obtain ⟨hq, ht⟩ := arrowDecision_hit probe
     subst q
     subst trace

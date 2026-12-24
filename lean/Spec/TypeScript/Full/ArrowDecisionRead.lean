@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Eval
 import Spec.TypeScript.Full.Rules.Arrow
 
@@ -5,23 +6,23 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def arrowFollowingTokens (src : Source) (ctx : Context) (pos : Nat) (marker : TokenKind) :
+def arrowFollowingTokens (src : Read.Input) (ctx : Context) (pos : Nat) (marker : TokenKind) :
     Except Diagnostic (TokenKind × Option TokenKind) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .error e
   | .ok next =>
     if next.kind = marker then
-      match scan src next.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes next.span.stop .normal with
       | .error e => .error e
       | .ok after => .ok (next.kind, some after.kind)
     else .ok (next.kind, none)
 
-def parenArrowAt (src : Source) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
-  match scan src pos .normal ctx.mode with
+def parenArrowAt (src : Read.Input) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .error e
   | .ok first =>
     if first.kind = .rightParen then
-      match scan src first.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes first.span.stop .normal with
       | .error e => .error e
       | .ok next => .ok (if next.kind == .arrow || next.kind == .colon || next.kind == .leftBrace
           then .definite else .declined)
@@ -34,19 +35,19 @@ def parenArrowAt (src : Source) (ctx : Context) (pos : Nat) : Except Diagnostic 
       | .ellipsis => .definite
       | _ => .declined)
 
-def tsxArrowAfter (src : Source) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
+def tsxArrowAfter (src : Read.Input) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
   match arrowFollowingTokens src ctx pos .kwExtends with
   | .error e => .error e
   | .ok (next, bound) => .ok (tsxArrowDecision next bound)
 
-def genericArrowAt (src : Source) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
-  match scan src pos .normal ctx.mode with
+def genericArrowAt (src : Read.Input) (ctx : Context) (pos : Nat) : Except Diagnostic ArrowDecision :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .error e
   | .ok first =>
     if ctx.mode == .ts then
       .ok (if first.kind == .kwConst || arrowName ctx first.kind then .possible else .declined)
     else if first.kind = .kwConst then
-      match scan src first.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes first.span.stop .normal with
       | .error e => .error e
       | .ok name =>
         if NameRole.property.accepts name.kind then tsxArrowAfter src ctx name.span.stop
@@ -54,7 +55,7 @@ def genericArrowAt (src : Source) (ctx : Context) (pos : Nat) : Except Diagnosti
     else if arrowName ctx first.kind then tsxArrowAfter src ctx first.span.stop
     else .ok .declined
 
-def arrowProbeReply (src : Source) (ctx : Context) (pos : Nat) (generic : Bool) :
+def arrowProbeReply (src : Read.Input) (ctx : Context) (pos : Nat) (generic : Bool) :
     ScanResult → Reply ArrowDecision
   | .error e => .fail (.lexical e)
   | .ok left =>
@@ -65,15 +66,15 @@ def arrowProbeReply (src : Source) (ctx : Context) (pos : Nat) (generic : Bool) 
       | .ok result => .hit result pos {}
     else .fail .miss
 
-def arrowDecisionReply (src : Source) (ctx : Context) (pos : Nat) (isAsync generic : Bool) :
+def arrowDecisionReply (src : Read.Input) (ctx : Context) (pos : Nat) (isAsync generic : Bool) :
     Reply ArrowDecision :=
-  let first := scan src pos .normal ctx.mode
+  let first := Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal
   if isAsync then
     match first with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if t.kind = .kwAsync then
-        match scan src t.span.stop .normal ctx.mode with
+        match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
         | .error e => .fail (.lexical e)
         | .ok left =>
           if left.precedingLineBreak then .fail .miss else arrowProbeReply src ctx pos generic (.ok left)
