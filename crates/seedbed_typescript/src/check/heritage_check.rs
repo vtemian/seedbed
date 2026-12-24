@@ -5,7 +5,7 @@ use super::operand;
 use super::signatures::parent;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, ListMeta, Tag, Value, child, field, header, items};
+use crate::parser::full::check_view::{ListMeta, Tag, Value, child, field, header, items};
 use crate::parser::full::roles::{first, locate};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -81,6 +81,7 @@ fn earlier_clauses(file: &SourceFile, owner: Handle, start: usize, word: bool) -
     seen
 }
 
+#[derive(Clone, Copy)]
 enum Stage {
     RepeatExtends,
     LateExtends,
@@ -141,6 +142,7 @@ fn one_base(src: &[u8], file: &SourceFile, node: Handle, xs: &ListMeta) -> Optio
     common(xs)
 }
 
+#[derive(Clone, Copy)]
 struct Lead {
     node: Handle,
     start: usize,

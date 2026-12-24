@@ -11,6 +11,7 @@ use crate::text::Span;
 
 pub(super) mod marks;
 
+#[derive(Clone, Copy)]
 enum State {
     Looking(bool),
     Clear,
