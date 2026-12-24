@@ -23,7 +23,8 @@ private theorem named (src : Source) (n : Node) :
     (tag src n).isName = (n.kind == .identifier) := by
   unfold tag
   cases n.kind <;> try rfl
-  repeat' first | rfl | split
+  simp only []
+  split <;> first | rfl | (split <;> rfl)
 
 private theorem policy (body mask : Bool) (n : Node) (src : Source) :
     let gate := fun (child : Kind) => child.passesAwait && !body &&
@@ -49,7 +50,8 @@ theorem fields_cons (src : Source) (k : Kind) (key : String) (n : Node) (xs : Li
     exact policy _ _ n src
   have hm : (select (usage k key) (inspect src n)).meta = «meta» src n := by
     cases usage k key <;> rfl
-  have pair := congrArg₂ (Flow.mk (α := Option Node)) hm.symm hp.symm
+  have pair : Flow.mk («meta» src n) (k.takesAwait key n.kind && n.possibleAwait src) =
+      select (usage k key) (inspect src n) := by rw [← hm, ← hp]
   simpa [fields, «meta»] using! pair
 
 theorem fields_many (src : Source) (k : Kind) (key : String) (xs : List Node)
@@ -68,8 +70,9 @@ theorem fields_optional (src : Source) (k : Kind) (key : String) (x : Option Nod
 
 private theorem attach_any {α : Type} (xs : List α) (test : α → Bool) :
     (xs.attach.any fun x => test x.val) = xs.any test := by
-  rw [← List.any_map Subtype.val test]
-  simp
+  calc
+    _ = (xs.attach.map Subtype.val).any test := by rw [List.any_map]; rfl
+    _ = _ := by rw [List.attach_map_subtype_val]
 
 def assemble (root : Option (Option Node)) (word : Bool) (inner : Flow (Option Node))
     (tail : Flow (Option Node)) (label : Tag) (active passes accepts explicit : Bool) :
@@ -83,7 +86,8 @@ theorem inspect_eq (src : Source) (n : Node) :
         (fields src n.kind n.childRoles) (parameterTail src n) (tag src n)
         n.flags.awaitContext n.kind.passesAwait (n.acceptsAwait src) n.explicitModule := by
   unfold inspect «meta» assemble fields
-  rw [Node.preorder_eq, List.find?_cons, Node.possibleAwait, attach_any,
+  rw [Node.preorder_eq, List.find?_cons, Node.possibleAwait, attach_any n.childRoles
+    (fun p => n.kind.takesAwait p.1 p.2.kind && p.2.possibleAwait src),
     ← Node.childRoles_map n, List.flatMap_map]
   cases n.isImportMeta src <;> rfl
 
