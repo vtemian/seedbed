@@ -18,7 +18,7 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Hea
     (stop : Usize) (first : Initial.Derivation)
     (hc : head.q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
     (lo : head.start.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
     finish t head ids stop ⦃ next u => Goal src s head
@@ -35,13 +35,13 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Hea
   rintro ⟨next, out⟩ ⟨more, log, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   exact Delivers.done ⟨ext.trans more, _, _, first.append {}, rfl, ⟨item, rfl, result⟩,
-    by simp [log, ht, Initial.Derivation.append]⟩
+    by simp [log, ht]⟩
 
 theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ids : full.Items) (items : Initial.Items Full.Node) (ctx : Initial.Context)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
     (lo : head.start.val ≤ ids.span.stop.val) :
     after_list src t head (.Ok (.Items ids)) ⦃ next u => Goal src s head
@@ -67,14 +67,14 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     rw [hit, Full.import_bind_hit, Full.prependReply_append, rightEnd]
     exact finish_spec src s u head ids items ctx span.stop (first.append tr)
       hc h32 (ext.trans more)
-      (by simp [seen, ht, Initial.Derivation.append]) (rel.grow more.2.2.1) (lo.trans low) high
+      (by simp [seen, ht]) (rel.grow more.2.2.1) (lo.trans low) high
 
 private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (saved : head.saved = s.log.live)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (lo : head.start.val ≤ head.q.pos.val) :
     Goal src s head (Initial.prependReply first
       (Initial.bindReply (Initial.cutReply head.q.pos.val
@@ -111,7 +111,7 @@ private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head
     rw [hit, Full.import_cut_hit, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec src s u head ids items ctx (first.append tr)
       (hm.trans (congrArg specMode more.1.symm)) hc h32 grow
-      (by simp [seen, ht, Initial.Derivation.append]) ⟨rfl, resolved⟩
+      (by simp [seen, ht]) ⟨rfl, resolved⟩
       (lo.trans (Full.Read.run_hit_le hit))
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)

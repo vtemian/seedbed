@@ -19,7 +19,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
 
 private theorem close_spec {items : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t head ⦃ next u => goal src s depth first
       (Full.classClose src.spec ctx head.start.val items head.items.span.stop.val) next u ⦄ := by
   rw [close, Full.classClose]
@@ -43,14 +43,14 @@ private theorem close_spec {items : Initial.Items Full.Node} (hm : ctx.mode = sp
     apply Delivers.done
     refine ⟨grow, _, _, _, rfl, ⟨_, _, rfl,
       ⟨rfl, rfl, valid.lo, advance, bound, (valid.grow more).rel⟩⟩, ?_⟩
-    simp [seen, ht, Initial.Derivation.append]
+    simp [seen, ht]
 
 private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
     {inside pos : Nat} {values : List Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ⟨⟨inside, pos⟩, values, false⟩)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - pos < fuel) :
     member head ⦃ next => goal src s depth first
       (Full.classMembersRest src.spec ctx
@@ -86,7 +86,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       cases err with
       | Pending target =>
         simp only [saved, pending]
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
         apply Delivers.done
@@ -113,7 +113,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       apply WP.spec_bind (recur (t := out) (head := after) (pos := item.span.stop.val)
         (values := values ++ [node]) (first := first.append tr) mode (inner.trans hc)
         (by rw [dep, hd]) (ha.trans saved) grow ok
-        (by simp [seen, ht, Initial.Derivation.append]) remaining)
+        (by simp [seen, ht]) remaining)
       intro k result
       rw [WP.spec_ok]
       exact result

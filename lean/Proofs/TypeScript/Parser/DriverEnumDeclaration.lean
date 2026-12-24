@@ -48,9 +48,9 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
       have initial := list.Head.Valid.initial src.spec u lead.saved lead.start q.depth
         q.context stop (valid.lo.trans advance) bound
       let fuel := src.spec.bytes.length - stop.val + 1
-      have recorded : u.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append tr).tokens := by
-        simp [tokens, seen, Initial.Derivation.append]
+      have recorded : trace.view u.log.entries =
+          trace.view s.log.entries ++ (first.append tr).observed := by
+        simp [tokens, seen]
       rw [leftHit, Full.import_bind_hit, Full.prependReply_append, Full.enumContents, valid.first]
       simp only [list.begin_eq, Std.bind_ok]
       apply WP.spec_bind (tail_spec src s u _ ctx _ (first.append tr) lead.ident v.2

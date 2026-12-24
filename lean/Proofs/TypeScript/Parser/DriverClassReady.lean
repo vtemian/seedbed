@@ -40,7 +40,7 @@ structure Started (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : 
   declared : lead.expression = false → mods = none
   lo : lead.start.val ≤ pos
   hi : pos ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 structure Ready (src : reader.Input) (s t : full.Parser) (header : Header) (ctx : Initial.Context)
     (v : Full.ClassLead) (pos : Nat) (first : Initial.Derivation) : Prop
@@ -65,27 +65,27 @@ theorem Ident.grow {id : Option full.NodeId} {«name» : Option Full.Node}
     exact Option.map_eq_some_iff.mpr ⟨_, ok.grow ext.2.2.1, rfl⟩
 
 theorem Started.move (h : Started src s t lead ctx mods kw pos first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Started src s u lead ctx mods kw pos first :=
+    (same : u.log.entries = t.log.entries) : Started src s u lead ctx mods kw pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.start, full.resolveOptionalItems_grow h.front more.2.2.1,
     h.declared, h.lo, h.hi, by rw [same, h.tokens]⟩
 
 theorem Started.push (h : Started src s t lead ctx mods kw pos first) (more : full.Extends t u)
     (advance : pos ≤ stop) (hi : stop ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Started src s u lead ctx mods kw stop (first.append tr) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.start, full.resolveOptionalItems_grow h.front more.2.2.1,
-    h.declared, h.lo.trans advance, hi, by simp [tokens, h.tokens, Initial.Derivation.append]⟩
+    h.declared, h.lo.trans advance, hi, by simp [tokens, h.tokens]⟩
 
 theorem Ready.move (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u header ctx v pos first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u header ctx v pos first :=
   ⟨h.toStarted.move more same, h.expression, h.cut, h.ident.grow more,
     full.resolveOptionalItems_grow h.params more.2.2.1⟩
 
 theorem Ready.push (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
     (advance : pos ≤ stop) (hi : stop ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u header ctx v stop (first.append tr) :=
   ⟨h.toStarted.push more advance hi tokens, h.expression, h.cut, h.ident.grow more,
     full.resolveOptionalItems_grow h.params more.2.2.1⟩

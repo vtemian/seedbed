@@ -21,7 +21,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
   ident : full.Means src.spec t lead.ident id
   low : lead.start.val ≤ lead.q.pos.val
   high : lead.q.pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
     {id : Full.Node} {first : Initial.Derivation}
@@ -31,7 +31,7 @@ private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
     (stop : Usize) (tr : Initial.Derivation)
     (valid : full.resolveOptional (full.decode src.spec u.nodes.val) b = some block)
     (lo : lead.q.pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     finish u lead b stop ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (.hit
         (Full.ambientValue ctx lead.global lead.start.val id block stop.val) stop.val tr))) next out ⦄ := by
@@ -51,10 +51,10 @@ private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
   rintro ⟨next, out⟩ ⟨big, same, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
   · exact Delivers.done ⟨h.ext.trans (more.trans big), Or.inl size⟩
   exact Delivers.done ⟨h.ext.trans (more.trans big), _, _, _, rfl, ⟨item, rfl, result⟩,
-    by simp [same, ht, h.tokens, Initial.Derivation.append]⟩
+    by simp [same, ht, h.tokens]⟩
 
 private theorem Ready.ending_spec (h : Ready src s t lead ctx id first)
-    (u : full.Parser) (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+    (u : full.Parser) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     resume src u lead (.Err (.Parse .Miss)) ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Full.ambientEnd src.spec ctx lead.q.pos.val lead.q.depth.val

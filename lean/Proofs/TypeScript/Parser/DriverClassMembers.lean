@@ -103,7 +103,7 @@ private theorem finish_spec {clauses : Option full.Items}
     · exact Delivers.done ⟨grow.trans ext, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-    simp [same, seen, h.tokens, Initial.Derivation.append]
+    simp [same, seen, h.tokens]
 
 theorem members_spec {pos : Usize} {items : Option full.Items}
     (h : Ready src s t header ctx v pos.val first)
