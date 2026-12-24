@@ -61,8 +61,10 @@ theorem record_slot {env : Full.CheckEnv} {v : Full.Visit} {p : Usize}
     {c : Full.SyntaxCheck} {s : Option text.Span}
     (index : Full.syntaxChecks[p.val]? = some c)
     (hit : s.map specSpan = c.run env v) :
-    Implements env v [(c, p.val)] (fun best => record best p s) :=
-  apply_check_spec (readSpan := ok s) index ((WP.spec_ok _).mpr hit)
+    Implements env v [(c, p.val)] (fun best => record best p s) := by
+  intro best answer prior
+  simpa only [apply_check, Std.bind_ok] using apply_check_spec (env := env)
+    (v := v) (readSpan := ok s) index ((WP.spec_ok _).mpr hit) prior
 
 theorem jsx_spec (all : check_view.Complete (specSource src) x)
     {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
@@ -73,14 +75,11 @@ theorem jsx_spec (all : check_view.Complete (specSource src) x)
   rw [jsx]
   apply WP.spec_bind (check.dialect.check_jsx_check_using src all node env bytes path)
   intro reply hit
-  have duplicate := record_slot (p := JSX_REPEATED_NAME) (env := env) (v := ⟨n, path⟩)
-    (c := Full.DialectCheck.duplicate)
+  have duplicate := @record_slot env ⟨n, path⟩ JSX_REPEATED_NAME Full.DialectCheck.duplicate _
     (by rw [duplicate_priority]; exact Full.DialectCheck.duplicate_index) hit.1
-  have empty := record_slot (p := JSX_EMPTY_ATTRIBUTE) (env := env) (v := ⟨n, path⟩)
-    (c := Full.DialectCheck.empty)
+  have empty := @record_slot env ⟨n, path⟩ JSX_EMPTY_ATTRIBUTE Full.DialectCheck.empty _
     (by rw [empty_priority]; exact Full.DialectCheck.empty_index) hit.2.1
-  have comma := record_slot (p := JSX_COMMA_EXPRESSION) (env := env) (v := ⟨n, path⟩)
-    (c := Full.DialectCheck.comma)
+  have comma := @record_slot env ⟨n, path⟩ JSX_COMMA_EXPRESSION Full.DialectCheck.comma _
     (by rw [comma_priority]; exact Full.DialectCheck.comma_index) hit.2.2
   have verified := (duplicate.append (empty.append comma)) previous
   rw [duplicate_priority, empty_priority, comma_priority] at verified
@@ -91,24 +90,20 @@ theorem evaluate_spec (all : check_view.Complete (specSource src) x)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) :
     Implements env ⟨n, path⟩ (Full.rankedChecks Full.DialectCheck.active) (evaluate src x h) := by
-  have privateName := apply_check_spec (p := ENUM_MEMBER_PRIVATE_NAME)
-    (env := env) (v := ⟨n, path⟩) (c := Full.EnumCheck.entry)
+  have privateName := @apply_check_spec env ⟨n, path⟩ ENUM_MEMBER_PRIVATE_NAME Full.EnumCheck.entry _
     (by rw [enum_priority]; exact Full.EnumCheck.index)
     (check.check_enum_member_check_using all node)
-  have attributes := jsx_spec all node env bytes path
-  have assertion := apply_check_spec (p := ANGLE_ASSERTION)
-    (env := env) (v := ⟨n, path⟩) (c := Full.DialectCheck.assertion)
+  have attributes := @jsx_spec src x all h n node env bytes path
+  have assertion := @apply_check_spec env ⟨n, path⟩ ANGLE_ASSERTION Full.DialectCheck.assertion _
     (by rw [assertion_priority]; exact Full.DialectCheck.assertion_index)
     (check.dialect.check_angle_check_using all node env kind path .Assertion)
-  have arrow := apply_check_spec (p := ANGLE_ARROW)
-    (env := env) (v := ⟨n, path⟩) (c := Full.DialectCheck.arrow)
+  have arrow := @apply_check_spec env ⟨n, path⟩ ANGLE_ARROW Full.DialectCheck.arrow _
     (by rw [arrow_priority]; exact Full.DialectCheck.arrow_index)
     (check.dialect.check_angle_check_using all node env kind path .Arrow)
-  have checks := privateName.append (attributes.append (assertion.append arrow))
-  rw [enum_priority, assertion_priority, arrow_priority] at checks
-  rw [Full.DialectCheck.ranked]
   intro b a previous
-  have verified := checks previous
+  have verified := (privateName.append (attributes.append (assertion.append arrow))) previous
+  rw [enum_priority, assertion_priority, arrow_priority] at verified
+  rw [Full.DialectCheck.ranked]
   simp only [apply_check, Std.bind_assoc] at verified
   rw [evaluate]
   exact verified
