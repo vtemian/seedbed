@@ -15,6 +15,7 @@ from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Act, Post, Good, Outcome, on_hit
 from Rattle.seedbed_python.specs.CommaLoop use target, Repeat, Rest
 from Rattle.seedbed_python.specs.Edges use reject
+from Rattle.seedbed_python.specs.ExpressionEntry use inputs
 from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
 from Rattle.seedbed_python.specs.TargetLoop use target as series
 from Rattle.seedbed_python.specs.FileTail use hit
@@ -101,10 +102,10 @@ all n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId s
     (leaf word_code project.tree-NodeId star_targets_tuple (Need n)))
 
 abbrev pub Enabled : ℕ → Domain
-Enabled n = (all n).1
+Enabled n = (inputs n).1
 
 abbrev pub Targets : Evidence
-Targets = Indexed parse-star_targets all
+Targets xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-star_targets (Enabled n) xs old new i d r
 
 pub star_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Paths parse-star_targets all xs old new i d r → Targets xs old new i d r

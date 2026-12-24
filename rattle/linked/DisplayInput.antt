@@ -23,18 +23,18 @@ from std.Path use ◌≡◌
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev before : Rule → Domain → Domain → Domain
+abbrev pub before : Rule → Domain → Domain → Domain
 before f P Q xs old i d = P xs old i d ×
     ((mid : Parser) → Exact f xs old mid i d (Ok None) → Q xs mid i d)
 
-abbrev descend : Domain → Domain
+abbrev pub descend : Domain → Domain
 descend P xs old i d = (m : ℕ) → m + 1 ≡ d → P xs old i m
 
 abbrev after : Domain → Domain → Domain
 after P Q xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
     Exact child xs old mid i d (Ok (Some h)) → Q xs mid h.end d)
 
-abbrev open_at : rt.token-TokenKind → Domain → Domain
+abbrev pub open_at : rt.token-TokenKind → Domain → Domain
 open_at k P xs old i d = Has old.tokens i k → P xs old (i + 1) d
 
 abbrev away : rt.token-TokenKind → Domain

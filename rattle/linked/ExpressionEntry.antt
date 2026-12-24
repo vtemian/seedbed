@@ -38,6 +38,7 @@ from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, chain, attempt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+use Rattle.seedbed_python.specs.TargetInput as targets
 from Rattle.seedbed_python.specs.Trace use Run as Pure
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌, inl, inr
@@ -168,9 +169,17 @@ mod _ (F : Domain) (level : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) wher
               ] in
           (ans.0, expression-raw-eq_def src s p b ∙ ans.1, ans.2)
 
+abbrev pub layers : ℕ → Domain × targets.Family
+layers zero = ((λ xs old i d. d ≡ 0), targets.base)
+layers (suc n) =
+    let v = layers n in
+    (memo.Enabled key (Need v.0 n), targets.advance v.0 n v.1)
+
 abbrev pub roll : ℕ → Domain
-roll zero xs old i d = d ≡ 0
-roll (suc n) xs old i d = memo.Enabled key (Need (roll n) n) xs old i d
+roll n = (layers n).0
+
+abbrev pub inputs : ℕ → Domain × Domain
+inputs n = (roll n, targets.targets (targets.elements n (layers n).1))
 
 abbrev pub Condition : Evidence
 Condition xs old new i d r = (n : ℕ) → cond.Conditional (roll n) xs old new i d r

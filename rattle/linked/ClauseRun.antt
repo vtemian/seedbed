@@ -3,7 +3,7 @@ from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
 from Rattle.seedbed_python.specs.ChildNode use Hit
-from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.ExpressionEntry use roll, inputs as shared
 from Rattle.seedbed_python.specs.ForClause use Input, Clause
 from Rattle.seedbed_python.specs.ForClauses use program
 from Rattle.seedbed_python.specs.Guarded use Domain
@@ -16,7 +16,7 @@ from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
 from std.Path use ◌≡◌
 
 abbrev pub inputs : ℕ → Domain × Domain
-inputs n = (roll n, Enabled n)
+inputs = shared
 
 pub element : (n : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) →
     Element (roll n) xs old i d → expr.element.1 xs old i d

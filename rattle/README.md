@@ -1255,6 +1255,15 @@ the corresponding raw target condition holds at the preceding
 index. This allows nested groups without assuming that each inner
 target already has a memo entry.
 
+`ExpressionEntry.layers` builds the expression and three target
+conditions together. `linked/TargetInput.antt` uses the preceding
+expression level for every target primary and subscript. A tuple
+or list target reuses its element condition across the comma loop.
+The proof of `parse_star_targets` checks the resulting condition
+against the actual ordered choice of a single target and a tuple.
+Comprehension elements and targets take their conditions from the
+same level.
+
 `linked/SingleTarget.antt` retries a name or parenthesized target
 only after the member rule misses. A group needs both delimiters.
 The inner target supplies the node ID and the outer hit ends just
