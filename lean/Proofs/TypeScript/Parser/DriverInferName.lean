@@ -24,13 +24,13 @@ private theorem hole_spec (src : Source) (s : full.Parser) (ctx : Initial.Contex
   rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) hi)]
   rfl
 
-theorem read_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    read_name src s q ⦃ r t => full.NodePost (specSource src) s r t
-      (Full.inferNameReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    read_name src s q ⦃ r t => full.NodePost src.spec s r t
+      (Full.inferNameReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   rw [read_name, Full.inferNameReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -39,8 +39,8 @@ theorem read_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [WP.spec_ok]
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
-    have order := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := reader.scanned_bounds (x := x) hs.symm
+    have order := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, hc, arrow_probe.name_eq, allowed_eq, Std.bind_ok, Full.inferNameToken,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases (ctx.flags.typeProbe || specTokenKind x.kind == .eof ||
@@ -78,6 +78,6 @@ theorem read_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
             rw [full.decodeNode, ite_eq_left bounds]
             rfl
           · simp only [ite_eq_right priv]
-            exact hole_spec (specSource src) s ctx q.pos h h32 (order.1.trans order.2)
+            exact hole_spec src.spec s ctx q.pos h h32 (order.1.trans order.2)
 
 end seedbed_typescript.parser.driver.infer

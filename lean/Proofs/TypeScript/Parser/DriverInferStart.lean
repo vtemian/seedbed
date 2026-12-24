@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.infer
 
 open Spec.TypeScript
 
-private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem after_keyword (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -22,9 +22,9 @@ private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Req
         let next ← failed e
         ok (next, u))
       ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-        (Full.inferAfterName (specSource src) ctx q.pos.val (specToken kw)
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
-          (Full.inferNameReply (specSource src) ctx kw.span.stop.val q.depth.val))) next u ⦄ := by
+        (Full.inferAfterName src.spec ctx q.pos.val (specToken kw)
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
+          (Full.inferNameReply src.spec ctx kw.span.stop.val q.depth.val))) next u ⦄ := by
   apply WP.spec_bind (read_name_spec src t {q with pos := kw.span.stop} ctx hm hc ext.2.1 h32)
   rintro ⟨r, u⟩ ⟨more, reply⟩
   have grow := ext.trans more
@@ -50,14 +50,14 @@ private theorem after_keyword (src : Slice U8) (s t : full.Parser) (q : full.Req
     simp only [trace.Trace.checkpoint, Std.bind_ok]
     exact ready.constraint_spec
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .infer_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_infer_type _ rfl, Full.inferTypeReply, start]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -66,7 +66,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok kw =>
-    have bounds := primary.scanned_bounds (x := kw) hs.symm
+    have bounds := reader.scanned_bounds (x := kw) hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken kw).kind = specTokenKind kw.kind by rfl,
       show specTokenKind .KwInfer = .kwInfer by rfl]

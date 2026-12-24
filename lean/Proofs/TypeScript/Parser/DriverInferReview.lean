@@ -6,10 +6,10 @@ namespace seedbed_typescript.parser.driver.infer
 
 open Spec.TypeScript
 
-private theorem question_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem question_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
-    question src mode pos = ok (Full.inferQuestion (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+    question src mode pos = ok (Full.inferQuestion src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [question, eq, Std.bind_ok, Full.inferQuestion, ← hs]
   cases item with
@@ -28,17 +28,17 @@ private theorem needs_review_eq (ctx : Initial.Context) (kw : token.Token) :
   simp only [needs_review, full.project, yield_expression.preceding_line_break_eq]
   cases ctx.flags.typeProbe <;> cases ctx.flags.allowConditionalType <;> rfl
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
 private theorem Ready.reviewed_spec (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (discard : Bool)
-    (hs : Initial.scan (specSource src) head.ident.span.stop.val .normal ctx.mode =
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) (more : full.Extends t u) :
     reviewed src u head kw discard ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first
         (if discard then .hit none head.ident.span.stop.val {}
-         else Full.inferBound (specSource src) ctx head.ident.span.stop.val
+         else Full.inferBound src.spec ctx head.ident.span.stop.val
            (specToken kw) (calls src head)))) next out ⦄ := by
   rw [reviewed]
   apply WP.spec_bind (h.rewind more)
@@ -49,11 +49,11 @@ private theorem Ready.reviewed_spec (h : Ready src s t head ctx keyword ident fi
 
 private theorem Ready.review_call (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
-    (hs : Initial.scan (specSource src) head.ident.span.stop.val .normal ctx.mode =
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :
     let scope := (ctx.enter .typeProbe).enter .conditionalBound
     Delivers src (head.q.depth.val + 1) (nodePost src s (answer head ctx keyword ident first
-      (Full.inferAfterReview (specSource src) ctx head.ident.span.stop.val (specToken kw)
+      (Full.inferAfterReview src.spec ctx head.ident.span.stop.val (specToken kw)
         (calls src head) (calls src head .type scope kw.span.stop.val))))
       (.Call (.Node .«Type») ⟨kw.span.stop, head.q.depth, full.project scope⟩
         (.Types (.Infer head (.Review kw)))) t := by
@@ -63,7 +63,7 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children.cursorNode (q := child) (ctx := scope) .«Type» rfl mode rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec kw.span.stop.val) t r u
     (calls src head .type scope kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -89,8 +89,8 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
         exact h.reviewed_spec kw false hs more
   | Ok x =>
     obtain ⟨v, _, tr, hit, hv, _⟩ := reply
-    have progress := Full.incremental_progress (r := .type) rfl
-      (show kw.span.stop.val ≤ (specSource src).length from (Initial.scan_valid hs).1.1.bounds.2) hit
+    have progress := Full.Read.incremental_progress (r := .type) rfl
+      (show kw.span.stop.val ≤ src.spec.bytes.length from (reader.scan_valid hs).1.1.bounds.2) hit
     obtain ⟨p, read, rel⟩ := cursor.unpack_spec hv progress.1.le
     rw [rel.end_eq] at hit
     have hm := h.mode.trans (congrArg specMode more.1.symm)
@@ -100,17 +100,17 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
 
 private theorem Ready.review_spec (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
-    (hs : Initial.scan (specSource src) head.ident.span.stop.val .normal ctx.mode =
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :
     review src t head kw ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first
-        (Full.inferAfterReview (specSource src) ctx head.ident.span.stop.val (specToken kw)
-          (calls src head) (Full.inferOperand (specSource src) (ctx.enter .typeProbe)
+        (Full.inferAfterReview src.spec ctx head.ident.span.stop.val (specToken kw)
+          (calls src head) (Full.inferOperand src.spec (ctx.enter .typeProbe)
             kw.span.stop.val (calls src head))))) next out ⦄ := by
   simp only [review, Full.inferOperand, Full.typeOperandReply,
     show (ctx.enter .typeProbe).flags.typeProbe = true by rfl, ↓reduceIte,
     Initial.Context.enter_mode]
-  apply WP.spec_bind (scanner.scan_correct src kw.span.stop .TypeDelimiter t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .TypeDelimiter t.mode)
   intro item hi
   simp only [specGoal, ← h.mode] at hi
   rw [← hi]
@@ -136,10 +136,10 @@ private theorem Ready.review_spec (h : Ready src s t head ctx keyword ident firs
 theorem Ready.constraint_spec (h : Ready src s t head ctx keyword ident first) :
     constraint src t head ⦃ next out => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first
-        (Full.inferConstraintReply (specSource src) ctx head.ident.span.stop.val (calls src head))))
+        (Full.inferConstraintReply src.spec ctx head.ident.span.stop.val (calls src head))))
       next out ⦄ := by
   rw [constraint, Full.inferConstraintReply]
-  apply WP.spec_bind (scanner.scan_correct src head.ident.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src head.ident.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
