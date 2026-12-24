@@ -47,7 +47,7 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request) (c
     obtain ⟨_, heads, lo⟩ := Full.modifierGroupsReply_head hit
     rw [Full.classElementStart, Full.classModifiersReply, hit, Initial.markReply, Initial.optReply,
       Full.import_bind_hit]
-    simp only [groups.complete, after_groups, flags_eq rel, Std.bind_ok]
+    simp only [groups.complete, after_groups, flags_eq rel, Std.bind_ok, Std.bind_assoc]
     apply WP.spec_bind (parameter.start_byte_spec rel heads)
     intro first eq
     let history : Initial.Derivation := { tr with marks :=

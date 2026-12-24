@@ -117,7 +117,10 @@ theorem Phase.step (phase : Phase) (p : Plan) :
   all_goals rfl
 
 theorem child_eq (phase : Phase) (p : Plan) : child p.q phase = ok (phase.input p) := by
-  cases phase <;> simp only [child, Phase.input, p.context, Phase.scope, full.project,
+  have q : p.q = ⟨p.q.pos, p.q.depth, full.project p.ctx⟩ := by rw [← p.context]
+  unfold Phase.input
+  rw [q]
+  cases phase <;> simp only [child, Std.bind_ok, Phase.scope, full.project,
     Initial.Context.enter, Initial.ContextFlags.enter] <;>
     cases p.ctx.flags.classMember <;> cases p.ctx.flags.ambient <;> rfl
 
