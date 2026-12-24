@@ -5,16 +5,16 @@ namespace seedbed_typescript.parser.driver.parameter
 
 open Spec.TypeScript
 
-theorem after_groups_none (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem after_groups_none (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
-    (hit : Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
+    (hit : Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .fail .miss) :
     after_groups src t ⟨s.log.live, q, .Parameter⟩ none ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.parameterAfterGroups (specSource src)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
-        (Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
+      (nodePost src s (Full.parameterAfterGroups src.spec
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) ctx q.pos.val
+        (Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
           (ctx.enter .parameterModifiers) q.pos.val))) next t ⦄ := by
   have empty (answer : Initial.Reply Full.Node) : Initial.prependReply {} answer = answer := by
     cases answer <;> rfl
@@ -25,23 +25,23 @@ theorem after_groups_none (src : Slice U8) (s t : full.Parser) (q : full.Request
   rw [hit]
   exact ready
 
-theorem after_groups_some (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem after_groups_some (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (items : full.Items) (v : Initial.Items Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
-    (rel : full.ItemsRel (specSource src) t items v items.span.stop.val)
-    (hit : Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
+    (rel : full.ItemsRel src.spec t items v items.span.stop.val)
+    (hit : Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
       (ctx.enter .parameterModifiers) q.pos.val = .hit v items.span.stop.val tr) :
     after_groups src t ⟨s.log.live, q, .Parameter⟩ (some items) ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.parameterAfterGroups (specSource src)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
-        (Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
+      (nodePost src s (Full.parameterAfterGroups src.spec
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) ctx q.pos.val
+        (Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
           (ctx.enter .parameterModifiers) q.pos.val))) next t ⦄ := by
   have mode := hm.trans (congrArg specMode ext.1.symm)
   simp only [after_groups, hit, Full.parameterAfterGroups, Full.formalModifiersReply]
-  apply WP.spec_bind (scanner.scan_correct src items.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src items.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← mode] at hs
   rw [← hs]
@@ -67,10 +67,10 @@ theorem after_groups_some (src : Slice U8) (s t : full.Parser) (q : full.Request
     apply WP.spec_bind (start_byte_spec rel head)
     intro k hk
     let front : Front := ⟨s.log.live, some items, k⟩
-    have valid : Front.Valid (specSource src) s t front (some v) items.span.stop.val := by
+    have valid : Front.Valid src.spec s t front (some v) items.span.stop.val := by
       refine ⟨rfl, ?_, ?_⟩
-      · change full.resolveOptionalItems (specSource src)
-          (full.decode (specSource src) t.nodes.val) (some items) = some (some v)
+      · change full.resolveOptionalItems src.spec
+          (full.decode src.spec t.nodes.val) (some items) = some (some v)
         rw [full.resolveOptionalItems, rel.2]
         rfl
       · intro w hw
