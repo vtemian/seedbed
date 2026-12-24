@@ -95,6 +95,6 @@ theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
     rintro ⟨next, out⟩ ⟨bigger, log, (⟨rfl, size⟩ | ⟨child, rfl, rel⟩)⟩
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     exact Delivers.done ⟨grow.trans bigger, _, _, _, rfl, ⟨child, rfl, rel⟩,
-      by simp [log, seen, h.tokens, Initial.Derivation.append]⟩
+      by simp [log, seen, h.tokens]⟩
 
 end seedbed_typescript.parser.driver.«scoped»

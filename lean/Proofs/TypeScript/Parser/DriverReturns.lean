@@ -38,7 +38,7 @@ theorem signature_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right valid, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left valid, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
