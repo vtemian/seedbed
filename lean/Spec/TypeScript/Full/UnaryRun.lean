@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.UnaryRest
 
 namespace Spec.TypeScript.Full
@@ -21,34 +24,34 @@ def unaryDispatch (ctx : Context) (pos : Nat) (t : Token) (child rest : Reply No
     keywordResult ctx .unary_expression "void" .voidExpression (fun n => .child n .nil) pos t child
   else rest
 
-def unaryReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+def unaryReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     unaryDispatch ctx pos t (call .unary_expression (ctx.enter (.jsx .unary)) t.span.stop)
       (unaryRest ctx pos t call)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 theorem eval_keywordUnary (label : Alternative .unary_expression) (op : TokenKind)
     (kind : Kind) (fields : Node → Fields Node kind.layout)
     (active : enabled .unary_expression label ctx = true) (ne : op ≠ .eof) :
-    eval src call ctx pos (keywordUnary label op kind fields) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (keywordUnary label op kind fields) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         if t.kind = op then
           keywordResult ctx .unary_expression label.val kind fields pos t
             (call .unary_expression (ctx.enter (.jsx .unary)) t.span.stop)
         else .fail .miss := by
-  rw [keywordUnary, eval_tag, ite_eq_left active, eval_mapWithContext, eval, tok, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [keywordUnary, Doc.eval_tag, ite_eq_left active, Doc.eval_mapWithContext, Doc.eval, tok, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = op
     · have he : t.kind ≠ .eof := fun eq => ne (hk.symm.trans eq)
-      simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, eval_cut, keywordResult,
-        unaryOperand, eval_within, eval_ref]
+      simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, Doc.eval_cut, keywordResult,
+        unaryOperand, Doc.eval_within, Doc.eval_ref]
       cases cutReply t.span.stop
         (call .unary_expression (ctx.enter (.jsx .unary)) t.span.stop) <;> rfl
     · simp [hk, markReply]
@@ -56,30 +59,30 @@ theorem eval_keywordUnary (label : Alternative .unary_expression) (op : TokenKin
 private theorem choiceReply_miss (x : Reply Node) : choiceReply (.fail .miss) x = x := rfl
 
 theorem eval_unaryReply (active : extra .type_assertion = true) :
-    eval src (run (incremental extra) src d) ctx pos unaryExpression =
-      unaryReply src ctx pos (run (incremental extra) src d) := by
+    Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos unaryExpression =
+      unaryReply src ctx pos (Read.run (incremental extra) src d) := by
   delta unaryExpression unaryPrefixes
   simp only [List.foldr]
-  rw [eval_choice, eval_prefixUnary (r := .unary_expression) ⟨"plus", by decide⟩ .plus
+  rw [Doc.eval_choice, eval_prefixUnary (src := src) (r := .unary_expression) ⟨"plus", by decide⟩ .plus
     (by decide) unaryOperand (by rfl)]
-  rw [eval_choice, eval_prefixUnary (r := .unary_expression) ⟨"minus", by decide⟩ .minus
+  rw [Doc.eval_choice, eval_prefixUnary (src := src) (r := .unary_expression) ⟨"minus", by decide⟩ .minus
     (by decide) unaryOperand (by rfl)]
-  rw [eval_choice, eval_prefixUnary (r := .unary_expression) ⟨"tilde", by decide⟩ .tilde
+  rw [Doc.eval_choice, eval_prefixUnary (src := src) (r := .unary_expression) ⟨"tilde", by decide⟩ .tilde
     (by decide) unaryOperand (by rfl)]
-  rw [eval_choice, eval_prefixUnary (r := .unary_expression) ⟨"not", by decide⟩ .bang
+  rw [Doc.eval_choice, eval_prefixUnary (src := src) (r := .unary_expression) ⟨"not", by decide⟩ .bang
     (by decide) unaryOperand (by rfl)]
-  rw [eval_choice, eval_keywordUnary ⟨"delete", by decide⟩ .kwDelete .deleteExpression
+  rw [Doc.eval_choice, eval_keywordUnary (src := src) ⟨"delete", by decide⟩ .kwDelete .deleteExpression
     (fun n => .child n .nil) (by rfl) (by decide)]
-  rw [eval_choice, eval_keywordUnary ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression
+  rw [Doc.eval_choice, eval_keywordUnary (src := src) ⟨"typeof", by decide⟩ .kwTypeof .typeOfExpression
     (fun n => .child n .nil) (by rfl) (by decide)]
-  rw [eval_choice, eval_keywordUnary ⟨"void", by decide⟩ .kwVoid .voidExpression
+  rw [Doc.eval_choice, eval_keywordUnary (src := src) ⟨"void", by decide⟩ .kwVoid .voidExpression
     (fun n => .child n .nil) (by rfl) (by decide)]
   rw [unaryReply]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
-    rw [eval_unaryRest hs active]
-    simp only [unaryOperand, eval_within, eval_ref, unaryDispatch]
+    rw [eval_unaryRest (src := src) hs active]
+    simp only [unaryOperand, Doc.eval_within, Doc.eval_ref, unaryDispatch]
     by_cases hk : t.kind = .plus
     · simp only [ite_eq_left hk]
       exact prefixResult_choice _ _
@@ -111,9 +114,9 @@ theorem eval_unaryReply (active : extra .type_assertion = true) :
 
 theorem run_incremental_unary_expression (d : Nat) (on : extra .unary_expression = true)
     (active : extra .type_assertion = true) :
-    run (incremental extra) src (d + 1) .unary_expression ctx pos =
-      unaryReply src ctx pos (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := unaryExpression) on rfl]
-  exact eval_unaryReply (d := d) active
+    Read.run (incremental extra) src (d + 1) .unary_expression ctx pos =
+      unaryReply src ctx pos (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := unaryExpression) on rfl (by decide), Read.eval]
+  exact eval_unaryReply (src := src) (d := d) active
 
 end Spec.TypeScript.Full
