@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Loops {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.VariableLoop 256 as boundary
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.LoopAction as action
 use Rattle.seedbed_typescript.specs.Loops as loop
@@ -181,3 +182,68 @@ parser-statement-parse_for-prove-2 known =
                 λ i d lt. grind with_elements, grind, grind, grind)
         ]
     ]
+
+pub parser-statement-parse_for-returns-in_err-expect-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-expect-clause-choice-goal
+parser-statement-parse_for-returns-in_err-expect-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_variables-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_variables-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_variables-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_variables-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_expr-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_expr-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_expr-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_expr-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-expect-2-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-expect-2-clause-choice-goal
+parser-statement-parse_for-returns-in_err-expect-2-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-expect-2-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-expect-3-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-expect-3-clause-choice-goal
+parser-statement-parse_for-returns-in_err-expect-3-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-expect-3-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice-goal
+parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run known)
+
+pub parser-statement-parse_for-returns-then-not-at-clause-choice :
+    needs.parser-statement-parse_for-returns-then-not-at-clause-choice-goal
+parser-statement-parse_for-returns-then-not-at-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-then-not-at-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-expect-4-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-expect-4-clause-choice-goal
+parser-statement-parse_for-returns-in_err-expect-4-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-expect-4-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-required_statement-clause-choice :
+    needs.parser-statement-parse_for-returns-in_err-required_statement-clause-choice-goal
+parser-statement-parse_for-returns-in_err-required_statement-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in_err-required_statement-clause-run known)
+
+pub parser-statement-parse_for-returns-clause-choice :
+    needs.parser-statement-parse_for-returns-clause-choice-goal
+parser-statement-parse_for-returns-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-clause-run known)

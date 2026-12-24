@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.VariableLoop as for_boundary };
 ghost { use Rattle.seedbed_typescript.specs.VariableResult as variable_result };
 ghost { use Rattle.seedbed_typescript.specs.InvalidNameAgreement as name_test };
 ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
@@ -497,6 +498,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.iteration mark p.old p.new result) }
     ensures fields { loopAction.Result mark p.old p.new result }
     ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
+    ensures choice { for_boundary.Meaning 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Span mark p.new × 249 ≤ (forms.last p.new).kind × (forms.last p.new).kind ≤ 251 }

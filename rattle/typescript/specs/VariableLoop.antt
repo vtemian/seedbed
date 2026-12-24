@@ -1,0 +1,100 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ⊤, ◌⊎◌, ◌≡◌
+mod VariableLoop (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.Derivations cap use Local, Run, Goal, iteration, node, variables, Need, IterationCalls
+from Rattle.seedbed_typescript.specs.Goals use Calls
+from Rattle.seedbed_typescript.specs.StatementRules cap use for-body, for-error, for-close
+from Rattle.seedbed_typescript.specs.VariableBoundary cap use Closed
+use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
+use Rattle.seedbed_typescript.specs.VariableLookahead as test
+use Rattle.seedbed_typescript.specs.LoopRules cap as loop
+
+abbrev Supply : Calls → Type 0
+Supply calls = (g : Goal) → Need calls g → Run g
+
+abbrev pub Initial : Parser → Parser → Step → Type 0
+Initial p x r = let q = record p { no_in = true } in test.Starts true q → list.Meaning true q x r
+
+initial : (p x : Parser) (r : Step) → (d : loop.Initial p x r) →
+    Supply (loop.InitialCalls p x r d) → Initial p x r
+initial p x r (inl d) sub _ = list.forward (sub (variables true (record p { no_in = true }) x r) refl)
+initial p x r (inr d) _ start = absurd (grind only ((test.result d.0).1 start))
+
+abbrev pub Delimiter : Bool → ℕ → ℕ → Type 0
+Delimiter awaited token kind =
+    (token ≡ 165 × kind ≡ 251) ⊎
+    (awaited ≡ false × ((token ≡ 103 × kind ≡ 250) ⊎ (token ≡ 27 × kind ≡ 249)))
+
+abbrev pub Accepted : Bool → Parser → Parser → ℕ → Type 0
+Accepted awaited p x k = Delimiter awaited x.token.kind k ×
+    (test.Starts true (record p { no_in = true }) → Closed true (record p { no_in = true }) x)
+
+accept : (a : Parser) (awaited : Bool) (p : Parser) (k : ℕ) → (pre : loop.Prefix a awaited p) →
+    Supply (loop.LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) →
+    Delimiter awaited p.token.kind k → Accepted awaited pre.0 pre.1 k
+accept a awaited p k pre sub next =
+    (grind only (next, pre.4), λ start.
+        (initial pre.0 pre.1 (Ok tt) pre.3 sub start, grind only (next, pre.4)))
+
+abbrev pub Header : {a b : Parser} {k : ℕ} → loop.Header a b k → Type 0
+Header {k = k} (loop.of-loop {awaited} pre _ _ _) = Accepted awaited pre.0 pre.1 k
+Header {k = k} (loop.in-loop {awaited} pre _ _ _ _) = Accepted awaited pre.0 pre.1 k
+Header {k = k} (loop.classic {awaited} pre _ _ _ _) = Accepted awaited pre.0 pre.1 k
+
+header : {a b : Parser} {k : ℕ} → (d : loop.Header a b k) → Supply (loop.HeaderCalls d) → Header d
+header {a} {k = k} (loop.of-loop {awaited} {p} pre sep _ eq) sub =
+    accept a awaited p k pre (λ g h. sub g (inl h)) (inl (sep.0, eq))
+header {a} {k = k} (loop.in-loop {awaited} {p} pre plain sep _ eq) sub =
+    accept a awaited p k pre (λ g h. sub g (inl h)) (inr (plain, inl (sep.0, eq)))
+header {a} {k = k} (loop.classic {awaited} {p} pre d _ _ eq) sub =
+    accept a awaited p k pre (λ g h. sub g (inl h)) (inr (d.1.0, inr (d.2.0, eq)))
+
+abbrev pub Invalid : Bool → Parser → Parser → Parser → Diagnostic → Type 0
+Invalid awaited p x b e = Initial p x (Ok tt) × b ≡ record x { no_in = false } ×
+    ((k : ℕ) → ¬ (Delimiter awaited x.token.kind k)) × e ≡ issue x.token 1005
+
+abbrev pub Failure : {a b : Parser} {e : Diagnostic} → loop.Error a b e → Type 0
+Failure (loop.opening _) = ⊤
+Failure {b = b} {e} (loop.initial {p = p} _ _) = Initial p b (Err e)
+Failure {b = b} {e} (loop.missing-of {awaited} pre _ _ _ _) = Invalid awaited pre.0 pre.1 b e
+Failure {b = b} {e} (loop.first-semi {awaited} pre _ _) = Invalid awaited pre.0 pre.1 b e
+Failure (loop.of-error {awaited} pre _ _) = Accepted awaited pre.0 pre.1 251
+Failure (loop.in-error {awaited} pre _ _ _) = Accepted awaited pre.0 pre.1 250
+Failure (loop.test-error {awaited} pre _ _ _) = Accepted awaited pre.0 pre.1 249
+Failure (loop.second-semi {awaited} pre _ _) = Accepted awaited pre.0 pre.1 249
+Failure (loop.increment-error {awaited} pre _ _ _) = Accepted awaited pre.0 pre.1 249
+
+failed : {a b : Parser} {e : Diagnostic} → (d : loop.Error a b e) → Supply (loop.LoopErrorCalls d) → Failure d
+failed (loop.opening _) _ = tt
+failed {b = b} {e} (loop.initial {p = p} _ d) sub = initial p b (Err e) d sub
+failed (loop.missing-of pre await eq bad code) sub =
+    (initial pre.0 pre.1 (Ok tt) pre.3 sub, grind only (pre.4, eq),
+        λ _. grind only (pre.4, await, eq, bad), grind only (code, pre.4, eq))
+failed (loop.first-semi pre d sep) sub =
+    (initial pre.0 pre.1 (Ok tt) pre.3 sub, grind only (pre.4, sep.1.0),
+        λ _. grind only (pre.4, d, sep.0), grind only (pre.4, sep.1.1))
+failed {a} (loop.of-error {awaited} {p} pre sep _) sub =
+    accept a awaited p 251 pre (λ g h. sub g (inl h)) (inl (sep.0, refl))
+failed {a} (loop.in-error {awaited} {p} pre plain sep _) sub =
+    accept a awaited p 250 pre (λ g h. sub g (inl h)) (inr (plain, inl (sep.0, refl)))
+failed {a} (loop.test-error {awaited} {p} pre d sep _) sub =
+    accept a awaited p 249 pre (λ g h. sub g (inl h)) (inr (d.0, inr (sep.0, refl)))
+failed {a} (loop.second-semi {awaited} {p} pre d _) sub =
+    accept a awaited p 249 pre (λ g h. sub g (inl h)) (inr (d.1.0, inr (d.2.0, refl)))
+failed {a} (loop.increment-error {awaited} {p} pre d _ _) sub =
+    accept a awaited p 249 pre (λ g h. sub g (inl h)) (inr (d.1.0, inr (d.2.0, refl)))
+
+abbrev pub Outcome : {m : Mark} {a b : Parser} {r : Step} → Local (iteration m a b r) → Type 0
+Outcome (for-error d) = Failure d
+Outcome (for-close h _) = Header h
+Outcome (for-body h _ _ _) = Header h
+
+abbrev pub Meaning : Mark → Parser → Parser → Step → Type 0
+Meaning m a b r = (d : Local (iteration m a b r)) × Supply (IterationCalls d) × Outcome d
+
+pub forward : {m : Mark} {a b : Parser} {r : Step} → Run (iteration m a b r) → Meaning m a b r
+forward (node (for-error d) sub) = (for-error d, sub, failed d sub)
+forward (node (for-close d c) sub) = (for-close d c, sub, header d sub)
+forward (node (for-body d c stmt eq) sub) =
+    (for-body d c stmt eq, sub, header d (λ g h. sub g (inl h)))

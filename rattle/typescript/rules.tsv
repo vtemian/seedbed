@@ -66,7 +66,7 @@ parse_variable	composition	derivation=Declarations.Variable,run=Links.Run,compil
 condition	composition	derivation=Statements.Condition,run=Links.Run	GroupDriver.test
 parse_control	composition	derivation=Statements.Derive,run=Links.Run	FlowDriver.total
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.require
-parse_for	composition	derivation=Statements.Derive,run=Links.Run	LoopDriver.total
+parse_for	composition	derivation=Statements.Derive,run=Links.Run,choice=VariableLoop.Meaning	LoopDriver.total
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	SwitchDriver.total
 parse_try	composition	derivation=Statements.Derive,run=Links.Run	HandlerDriver.total
 parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement	JumpDriver.total
