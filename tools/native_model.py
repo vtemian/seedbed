@@ -4841,6 +4841,31 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_gather(target):
+    def signature(name):
+        return pattern_signature(name).replace("Step<NodeId>", "Step<(Vec<Option<NodeId>>, Vec<NodeId>)>")
+
+    header = signature("gather_pairs").removeprefix("pub(super) ").replace(") ->", "    which: PairItem,\n) ->")
+    finish = {}
+    for branch in ("-in_err-sequence", ""):
+        result = "Err known.in_err-sequence.field-0" if branch else "Ok known.in_ok-sequence.field-0"
+        status = "err" if branch else "ok"
+        end = "(refl, refl)" if branch else "known.matched.ensures.value"
+        finish[branch] = f"""(λ x eq. (known.singleton_optional.result, known.singleton_seq.result,
+            {result}, grind only (eq, known.singleton_optional.ensures.model),
+            grind only (eq, known.singleton_seq.ensures.model),
+            grind only (tag, known.in_{status}-sequence.is, known.repeat_pair_item-sequence.ensures.model), {end}))"""
+    calls = child_call("parse_pair_item", finish, "known.parse_pair_item-found.ensures.model k tag")
+    paths(target, "parser/pattern", "gather_pairs", header, "PatternGather", "Read", "pattern_gather_model",
+          tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "which"), recursive=True,
+          evidence={k: f"(λ k tag. {v})" for k, v in calls.items()})
+    for name, result, tag in (("parse_items_pattern", "Items", "key_value"),
+                              ("parse_keyword_patterns", "Keywords", "Keyword")):
+        evidence = depth_evidence("gather_pairs", f"known.gather_pairs.ensures.model model.PairItem-{tag}-con refl")
+        paths(target, "parser/pattern", name, signature(name), "PatternGather", result,
+              f"pattern_{result.lower()}_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+
+
 def pattern_loop(target):
     header = """fn repeat_pair_item(
     source: &[u8],
@@ -6695,7 +6720,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6885,6 +6910,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_sequence(target)
     pattern_pairs(target)
     pattern_loop(target)
+    pattern_gather(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

@@ -67,19 +67,19 @@ empty_parts_model r eq =
      eq ∙ (λ i. record { slash_without_default = empty_eq i; slash_with_default = None; plain_names = empty_eq i;
         names_with_default = zero i; star_etc = None }))
 
-abbrev Keys : Type 0
+abbrev pub Keys : Type 0
 Keys = Vec (Maybe Word) × Vec Word
 
-abbrev optional : Coded (Maybe Word)
+abbrev pub optional : Coded (Maybe Word)
 optional = Option-coded ⦃cα = word_code⦄
 
-abbrev code : Coded Keys
+abbrev pub code : Coded Keys
 code = Prod-coded (Vec (Maybe Word)) ⦃cα = Vec-coded ⦃cα = optional⦄⦄ (Vec Word) ⦃cβ = Vec-coded ⦃cα = word_code⦄⦄
 
-abbrev NativeKeys : Type 0
+abbrev pub NativeKeys : Type 0
 NativeKeys = List (Option Id) × List Id
 
-abbrev keys : Keys → NativeKeys
+abbrev pub keys : Keys → NativeKeys
 keys xs = (vector optional (project.optional project.tree-NodeId) xs.0, values xs.1)
 
 abbrev pub Empty : NativeKeys → Type 0

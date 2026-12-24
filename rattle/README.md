@@ -2893,6 +2893,11 @@ An absent comma, a miss or a nonadvancing hit leaves the sequence
 intact. The comparison retains the state after the last child call
 and propagates a parser error before either append.
 
+`linked/PatternGather.antt` connects `parse_items_pattern` and
+`parse_keyword_patterns` to the same loop. It seeds the two lists
+from the first successful pair, keeps the selected rule throughout,
+and returns both lists and the final token position.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

@@ -3728,6 +3728,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_pair_gather_seeds_both_lists_and_keeps_the_chosen_pair_rule(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_gather(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(rule, suffix):
+            key = f"{rule}-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        for suffix in ("-in_err-found", "-else-found", "-in_err-sequence", ""):
+            term = clause("gather_pairs", suffix)
+            self.assertIn("known.parse_pair_item-found.ensures.model k tag", term)
+            for op in ("singleton_optional", "singleton_seq", "repeat_pair_item-sequence"):
+                self.assertEqual(f"known.{op}.ensures.model" in term, suffix in ("-in_err-sequence", ""))
+            self.assertEqual("known.matched.ensures.value" in term, not suffix)
+        for rule, tag in (("parse_items_pattern", "key_value"), ("parse_keyword_patterns", "Keyword")):
+            self.assertNotIn("known.gather_pairs", clause(rule, "-in_err-budget"))
+            self.assertIn(f"known.gather_pairs.ensures.model model.PairItem-{tag}-con refl", clause(rule, ""))
+
     def test_pair_loop_appends_both_columns_only_on_progress(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()
