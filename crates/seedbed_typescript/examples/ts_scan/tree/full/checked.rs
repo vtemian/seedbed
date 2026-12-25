@@ -28,7 +28,7 @@ use seedbed_typescript::full::checked::{
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 334] = [
+const CHECKS: [(&str, usize); 352] = [
     ("directives.non_simple_parameter", DIRECTIVE_PARAMETER),
     ("directives.directive_statement", DIRECTIVE_STATEMENT),
     ("strict_names.reserved", STRICT_RESERVED),
@@ -366,6 +366,24 @@ const CHECKS: [(&str, usize); 334] = [
     ("jsx_check.comma_expression", JSX_COMMA_EXPRESSION),
     ("angle_check.assertion", ANGLE_ASSERTION),
     ("angle_check.arrow", ANGLE_ARROW),
+    ("dynamic_name.enum_member", 334),
+    ("dynamic_name.class_field", 335),
+    ("dynamic_name.interface_member", 336),
+    ("dynamic_name.type_member", 337),
+    ("dynamic_name.ambient_method", 338),
+    ("dynamic_name.overload", 339),
+    ("form_check.import_modifier", 340),
+    ("form_check.assignment_modifier", 341),
+    ("form_check.object_accessor", 342),
+    ("form_check.type_accessor", 343),
+    ("form_check.unblocked_type", 344),
+    ("form_check.arrow_line_break", 345),
+    ("form_check.empty_branch", 346),
+    ("form_check.catch_initializer", 347),
+    ("form_check.unnamed_class", 348),
+    ("form_check.const_assertion", 349),
+    ("form_check.private_property", 350),
+    ("form_check.private_method", 351),
 ];
 
 pub(super) fn registry() -> String {
@@ -582,6 +600,8 @@ impl Log {
         ]);
         self.hits.extend(values.leaves.jsdoc);
         self.hits.extend(values.leaves.dialect);
+        self.hits.extend(values.leaves.dynamic_name);
+        self.hits.extend(values.leaves.form);
         self.hits.extend(values.leaves.regex);
     }
 

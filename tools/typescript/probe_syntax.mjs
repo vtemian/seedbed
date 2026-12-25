@@ -38,6 +38,8 @@ import { namespaceCases } from './cases_namespace.mjs'
 import { importClauseCases } from './cases_importClause.mjs'
 import { importArgumentCases } from './cases_importArgument.mjs'
 import { attributeCases } from './cases_attribute.mjs'
+import { dynamicNameCases } from './cases_dynamicName.mjs'
+import { formCases } from './cases_form.mjs'
 import { regexPatternCases } from './cases_regexPattern.mjs'
 import { regexFlagCases } from './cases_regexFlag.mjs'
 import { regexGroupCases } from './cases_regexGroup.mjs'
@@ -83,6 +85,8 @@ const pairs = [
   ...regexGroupCases,
   ...regexFlagCases,
   ...regexPatternCases,
+  ...formCases,
+  ...dynamicNameCases,
   ...attributeCases,
   ...importArgumentCases,
   ...importClauseCases,

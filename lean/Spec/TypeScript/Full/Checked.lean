@@ -37,6 +37,8 @@ import Spec.TypeScript.Full.CheckImportArgument
 import Spec.TypeScript.Full.CheckAttribute
 import Spec.TypeScript.Full.CheckRegex
 import Spec.TypeScript.Full.CheckVariable
+import Spec.TypeScript.Full.CheckDynamicName
+import Spec.TypeScript.Full.CheckForm
 
 namespace Spec.TypeScript.Full
 
@@ -65,7 +67,8 @@ def syntaxChecks : List SyntaxCheck :=
     importClauseChecks ++ importArgumentChecks ++
     attributeChecks ++
     regexChecks ++
-    variableChecks ++ localChecks ++ dialectChecks
+    variableChecks ++ localChecks ++ dialectChecks ++
+    dynamicNameChecks ++ formChecks
 
 def checkAlternatives : List (Rule × String) :=
   syntaxChecks.map fun c => (c.rule, c.alternative.val)

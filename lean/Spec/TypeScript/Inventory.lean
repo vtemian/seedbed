@@ -26,7 +26,7 @@ inductive Rule where
   | duplicate_jsx_attribute | jsdoc_type_check | enum_member_check
   | regex_pattern | regex_flag | regex_group | regex_escape | regex_class
   | regex_property
-  | import_clause_check | import_argument | attribute_check
+  | import_clause_check | import_argument | attribute_check | dynamic_name | form_check
   | ambient_check | ambient_module_check | module_placement | namespace_check
   | angle_list | generic_parameter | tuple_check | type_context | index_check
   | type_operator_check | predicate_check | reserved_type_name
@@ -482,6 +482,12 @@ def Rule.alts : Rule → List Entry
   | .import_argument => group 70 .both ["module", "type", "call_type", "arity", "spread"]
   | .attribute_check => group 70 .both
     ["string", "count", "key", "mode", "type_only", "value_only", "obsolete"]
+  | .dynamic_name => group 70 .both
+    ["enum_member", "class_field", "interface_member", "type_member", "ambient_method", "overload"]
+  | .form_check => group 70 .both
+    ["import_modifier", "assignment_modifier", "object_accessor", "type_accessor", "unblocked_type",
+     "arrow_line_break", "empty_branch", "catch_initializer", "unnamed_class", "const_assertion",
+     "private_property", "private_method"]
   | .ambient_check => group 70 .ts ["declare"] ++
     group 70 .both ["implementation", "statement", "initializer", "constant", "redundant", "assignment"]
   | .ambient_module_check => group 70 .both

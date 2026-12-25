@@ -21,11 +21,11 @@ the union of the rule names.
 | Types | 61 | 160 | 320 |
 | Modules and file operations | 39 | 76 | 152 |
 | JSX | 22 | 38 | 38 |
-| Source checks | 64 | 334 | 662 |
-| All groups | 372 | 1,250 | 2,444 |
+| Source checks | 66 | 352 | 698 |
+| All groups | 374 | 1,268 | 2,480 |
 
 Of these, 268 alternatives have lexical bodies, 17 describe file operations and
-334 specify later checks. The remaining 631 parser alternatives have 26 shared
+352 specify later checks. The remaining 631 parser alternatives have 26 shared
 bodies, 597 full-only bodies and eight initial-only bodies.
 [PhaseCoverage](../lean/Spec/TypeScript/Full/PhaseCoverage.lean) checks that each
 alternative belongs to exactly one phase. Its explicit list of initial-only IDs

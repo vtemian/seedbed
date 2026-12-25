@@ -35,14 +35,16 @@ private def following : List SyntaxCheck :=
     regexChecks ++
     variableChecks ++
     localChecks ++
-    dialectChecks
+    dialectChecks ++
+    dynamicNameChecks ++
+    formChecks
 
 private theorem suffix : syntaxChecks.drop 92 = following := by
   have tail : following <:+ syntaxChecks := by
     simp only [syntaxChecks, following, List.append_assoc]
     repeat' first | exact ⟨[], rfl⟩ | apply List.suffix_append_of_suffix
   rw [List.suffix_iff_eq_drop, checkAlternatives_size] at tail
-  have offset : 334 - following.length = 92 := by decide +kernel
+  have offset : 352 - following.length = 92 := by decide +kernel
   rw [offset] at tail
   exact tail.symm
 

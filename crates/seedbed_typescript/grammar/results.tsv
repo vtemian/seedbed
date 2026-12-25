@@ -77,6 +77,7 @@ division_punctuator	lexical
 do_statement	node
 do_while_terminator	terminator
 duplicate_jsx_attribute	check
+dynamic_name	check
 element_access	node
 empty_statement	node
 entity_name	node
@@ -104,6 +105,7 @@ for_binding	node
 for_init	node
 for_separator	terminator
 for_statement	node
+form_check	check
 fraction	lexical
 function_body	node
 function_declaration	node

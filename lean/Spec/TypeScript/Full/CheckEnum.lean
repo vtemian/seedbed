@@ -27,13 +27,16 @@ def entry := SyntaxCheck.localCheck (r := .enum_member_check) rfl
   (enumMemberChecks.get ⟨0, by decide⟩)
 
 theorem index : syntaxChecks[328]? = some entry := by
-  have tail : [entry] ++ dialectChecks <:+ syntaxChecks := by
+  have tail : [entry] ++ dialectChecks ++ dynamicNameChecks ++ formChecks <:+ syntaxChecks := by
     unfold syntaxChecks
+    apply List.suffix_append_self_iff.mpr
+    apply List.suffix_append_self_iff.mpr
     apply List.suffix_append_self_iff.mpr
     apply List.suffix_append_of_suffix
     exact ⟨jsdocChecks.map (SyntaxCheck.localCheck (r := .jsdoc_type_check) rfl), rfl⟩
   rw [List.suffix_iff_eq_drop, checkAlternatives_size] at tail
-  have pos : 334 - ([entry] ++ dialectChecks).length = 328 := rfl
+  have pos : 352 - ([entry] ++ dialectChecks ++ dynamicNameChecks ++ formChecks).length = 328 :=
+    rfl
   rw [pos] at tail
   rw [← List.head?_drop, ← tail]
   rfl

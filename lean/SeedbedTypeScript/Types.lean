@@ -2042,6 +2042,23 @@ inductive check.strict.Directive where
 | Other : check.strict.Directive
 | Strict : check.strict.Directive
 
+/-- [seedbed_typescript::check::dynamic_name::Usage]
+    Source: 'crates/seedbed_typescript/src/check/dynamic_name.rs', lines 15:0-20:1 -/
+@[discriminant isize]
+inductive check.dynamic_name.Usage where
+| Member : check.dynamic_name.Usage
+| Property : check.dynamic_name.Usage
+| Method : check.dynamic_name.Usage
+| Other : check.dynamic_name.Usage
+
+/-- [seedbed_typescript::check::dynamic_name::Key]
+    Source: 'crates/seedbed_typescript/src/check/dynamic_name.rs', lines 80:0-85:1 -/
+structure check.dynamic_name.Key where
+  node : parser.full.check_stack.Handle
+  expr : parser.full.check_stack.Handle
+  tag : parser.full.check_view.Tag
+  span : text.Span
+
 /-- [seedbed_typescript::check::field_check::Hits]
     Source: 'crates/seedbed_typescript/src/check/field_check.rs', lines 14:0-17:1
     Visibility: public -/
@@ -2105,6 +2122,23 @@ structure check.jump.Query where
   continuing : Bool
   label : Option parser.full.check_keys.Key
   iteration : Bool
+
+/-- [seedbed_typescript::check::form_check::Form]
+    Source: 'crates/seedbed_typescript/src/check/form_check.rs', lines 19:0-32:1 -/
+@[discriminant isize]
+inductive check.form_check.Form where
+| Import : check.form_check.Form
+| Assignment : check.form_check.Form
+| Accessor : check.form_check.Form
+| «Type» : check.form_check.Form
+| Arrow : check.form_check.Form
+| If : check.form_check.Form
+| Catch : check.form_check.Form
+| Class : check.form_check.Form
+| Assertion : check.form_check.Form
+| Property : check.form_check.Form
+| Method : check.form_check.Form
+| Other : check.form_check.Form
 
 /-- [seedbed_typescript::check::generic_parameter::Seen]
     Source: 'crates/seedbed_typescript/src/check/generic_parameter.rs', lines 41:0-44:1 -/
@@ -2999,7 +3033,7 @@ inductive check.variable_list.Fault where
 | Allowed : check.variable_list.Fault
 
 /-- [seedbed_typescript::check::CheckError]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 85:0-89:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 90:0-94:1
     Visibility: public -/
 @[discriminant isize]
 inductive check.CheckError where
@@ -5905,14 +5939,14 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::checked::Pair]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 171:0-174:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 173:0-176:1
     Visibility: public -/
 structure parser.full.checked.Pair where
   first : Option parser.full.check_stack.Issue
   second : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Abrupt]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 176:0-181:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 178:0-183:1
     Visibility: public -/
 structure parser.full.checked.Abrupt where
   duplicate : Option text.Span
@@ -5921,7 +5955,7 @@ structure parser.full.checked.Abrupt where
   labels : check.flow.Labels
 
 /-- [seedbed_typescript::parser::full::checked::Members]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 183:0-188:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 185:0-190:1
     Visibility: public -/
 structure parser.full.checked.Members where
   modifiers : Option parser.full.check_stack.Issue
@@ -5930,15 +5964,17 @@ structure parser.full.checked.Members where
   overload : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Leaves]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 190:0-194:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 192:0-198:1
     Visibility: public -/
 structure parser.full.checked.Leaves where
   jsdoc : Option parser.full.check_stack.Issue
   dialect : Option parser.full.check_stack.Issue
+  dynamic_name : Option parser.full.check_stack.Issue
+  form : Option parser.full.check_stack.Issue
   regex : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Candidates]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 196:0-245:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 200:0-249:1
     Visibility: public -/
 structure parser.full.checked.Candidates where
   directives : check.directives.Hits
@@ -5991,7 +6027,7 @@ structure parser.full.checked.Candidates where
   leaves : parser.full.checked.Leaves
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 247:0-250:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 251:0-254:1
     Visibility: public -/
 structure parser.full.checked.Suite where
   src : Slice Std.U8
@@ -6017,7 +6053,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 679:0-683:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 687:0-691:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where

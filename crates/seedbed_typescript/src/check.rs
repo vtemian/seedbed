@@ -11,9 +11,11 @@ pub(crate) mod container;
 pub(crate) mod decorator_check;
 pub(crate) mod dialect;
 pub(crate) mod directives;
+pub(crate) mod dynamic_name;
 pub(crate) mod external;
 pub(crate) mod field_check;
 pub(crate) mod flow;
+pub(crate) mod form_check;
 pub(crate) mod generator_check;
 pub(crate) mod generic_parameter;
 pub(crate) mod heritage_check;
@@ -69,6 +71,9 @@ mod choice_tests;
 #[cfg(test)]
 #[path = "../tests/unit/check/declaration_tests.rs"]
 mod declaration_tests;
+#[cfg(test)]
+#[path = "../tests/unit/check/form_tests.rs"]
+mod form_tests;
 
 #[cfg(test)]
 #[path = "../tests/unit/check/type_choice.rs"]

@@ -734,6 +734,60 @@ export const checks = new Map([
   ['import_clause_check.declare', {
     id: 'import_clause_check.declare', mark: 'statement.declaration', code: 1079,
   }],
+  ['dynamic_name.enum_member', {
+    id: 'dynamic_name.enum_member', mark: 'statement.declaration', code: 1164,
+  }],
+  ['dynamic_name.class_field', {
+    id: 'dynamic_name.class_field', mark: 'statement.declaration', code: 1166,
+  }],
+  ['dynamic_name.interface_member', {
+    id: 'dynamic_name.interface_member', mark: 'statement.declaration', code: 1169,
+  }],
+  ['dynamic_name.type_member', {
+    id: 'dynamic_name.type_member', mark: 'statement.declaration', code: 1170,
+  }],
+  ['dynamic_name.ambient_method', {
+    id: 'dynamic_name.ambient_method', mark: 'statement.declaration', code: 1165,
+  }],
+  ['dynamic_name.overload', {
+    id: 'dynamic_name.overload', mark: 'statement.declaration', code: 1168,
+  }],
+  ['form_check.import_modifier', {
+    id: 'form_check.import_modifier', mark: 'statement.declaration', code: 1191,
+  }],
+  ['form_check.assignment_modifier', {
+    id: 'form_check.assignment_modifier', mark: 'statement.declaration', code: 1120,
+  }],
+  ['form_check.object_accessor', {
+    id: 'form_check.object_accessor', mark: 'expression_statement.value', code: 1042,
+  }],
+  ['form_check.type_accessor', {
+    id: 'form_check.type_accessor', mark: 'statement.declaration', code: 1183,
+  }],
+  ['form_check.unblocked_type', {
+    id: 'form_check.unblocked_type', mark: 'statement.declaration', code: 1156,
+  }],
+  ['form_check.arrow_line_break', {
+    id: 'form_check.arrow_line_break', mark: 'variable_statement.var', code: 1200,
+  }],
+  ['form_check.empty_branch', {
+    id: 'form_check.empty_branch', mark: 'statement.if', code: 1313,
+  }],
+  ['form_check.catch_initializer', {
+    id: 'form_check.catch_initializer', mark: 'try_statement.try', code: 1197,
+  }],
+  ['form_check.unnamed_class', {
+    id: 'form_check.unnamed_class', mark: 'statement.declaration', code: 1211,
+  }],
+  ['form_check.const_assertion', {
+    id: 'form_check.const_assertion', mark: 'expression_statement.value', code: 1355,
+  }],
+  ['form_check.private_property', {
+    id: 'form_check.private_property', mark: 'statement.declaration', code: 18016,
+  }],
+  ['form_check.private_method', {
+    id: 'form_check.private_method', mark: 'statement.declaration', code: 18016,
+  }],
   ['member_modifier.constant', {
     id: 'member_modifier.constant', mark: 'property_declaration.field', code: 1248,
   }],

@@ -9,6 +9,8 @@ import Proofs.TypeScript.Check.FullJSDocTypeCheck
 import Proofs.TypeScript.Check.RegexLiteral
 import Proofs.TypeScript.Check.FullModuleHits
 import Proofs.TypeScript.Check.FullClassHits
+import Proofs.TypeScript.Check.FullChoiceDynamicName
+import Proofs.TypeScript.Check.FullChoiceFormCheck
 import Proofs.TypeScript.Check.FullObjectHits
 import Proofs.TypeScript.Parser.FullCheckOpenings
 import Proofs.TypeScript.Parser.FullCheckOperator
@@ -60,6 +62,10 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
   jsdoc : AllHits hits.leaves.jsdoc (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue env v))
   dialect : Winner hits.leaves.dialect (Full.firstIssue
     ((Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v)))
+  dynamicName : AllHits hits.leaves.dynamic_name
+    (Full.ChoiceDynamicName.group.entries.filterMap (Full.SyntaxCheck.issue env v))
+  form : AllHits hits.leaves.form
+    (Full.ChoiceFormCheck.group.entries.filterMap (Full.SyntaxCheck.issue env v))
   regex : Winner hits.leaves.regex (check.regex.log.regexBest env v.node)
 
 def Ending (env : Full.CheckEnv) (v : Full.Visit) (checks : Full.RankedChecks) (last : Full.Best)
@@ -139,11 +145,18 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     exact rel.types.pre previous
   have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.leaves.jsdoc) :=
     AllHits.apply rel.jsdoc
-  have finish : Ending env v (Full.JSDocCheck.entries ++ Full.rankedChecks Full.DialectCheck.active)
+  have named : Implements env v Full.ChoiceDynamicName.group.entries
+      (fun best => earlier best hits.leaves.dynamic_name) := AllHits.apply rel.dynamicName
+  have formed : Implements env v Full.ChoiceFormCheck.group.entries
+      (fun best => earlier best hits.leaves.form) := AllHits.apply rel.form
+  have finish : Ending env v (Full.JSDocCheck.entries ++
+      (Full.rankedChecks Full.DialectCheck.active ++ Full.FlowCheck.late.entries))
       (check.regex.log.regexBest env v.node) (leaves hits.leaves) := by
     intro b a previous
     rw [leaves]
-    exact (@Ending.after env v _ _ _ _ _ (Ending.start tail rel.regex) js) previous
+    have t0 := @Ending.after env v _ _ _ _ _ (Ending.start formed rel.regex) named
+    have t1 := @Ending.after env v _ _ _ _ _ t0 tail
+    exact (@Ending.after env v _ _ _ _ _ t1 js) previous
   have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
       (fun best => earlier best hits.type_operator) := rel.types.post
   rw [Full.FlowCheck.ranked, Full.FlowCheck.tail_entries]
@@ -348,11 +361,15 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
     ⟨Reports.exact_hits Full.ChoiceTypeContext.registered hctx,
      Reports.exact_hits Full.ChoicePredicateCheck.registered hpred,
      Reports.exact_hits Full.ChoiceTypeOperatorCheck.registered hop⟩
-  have gatheredLeaves : leaf_candidates src x h ⦃ r =>
+  have gatheredLeaves : leaf_candidates src x h s ⦃ r =>
       AllHits r.jsdoc (Full.JSDocCheck.entries.filterMap
         (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       Winner r.dialect (Full.firstIssue ((Full.rankedChecks Full.DialectCheck.active).filterMap
         (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩))) ∧
+      AllHits r.dynamic_name (Full.ChoiceDynamicName.group.entries.filterMap
+        (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
+      AllHits r.form (Full.ChoiceFormCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       Winner r.regex (check.regex.log.regexBest env n) ⦄ := by
     rw [leaf_candidates]
     apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
@@ -362,16 +379,22 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
       Winner.none)
     intro last lastHit
     rw [Full.runRanked_eq] at lastHit
+    apply WP.spec_bind (check.dynamic_name.check_dynamic_name_ready all node path env)
+    intro late hName
+    apply WP.spec_bind (check.form_check.check_form_check_ready all node path env bytes kind)
+    intro form hForm
     apply WP.spec_bind (check.regex.check_regex_using src all node env bytes)
     intro regex regexHit
-    exact (WP.spec_ok _).mpr ⟨hjsdoc, lastHit, regexHit⟩
+    exact (WP.spec_ok _).mpr ⟨hjsdoc, lastHit,
+      Reports.exact_hits Full.ChoiceDynamicName.registered hName,
+      Reports.exact_hits Full.ChoiceFormCheck.registered hForm, regexHit⟩
   apply WP.spec_bind gatheredLeaves
-  rintro leafHits ⟨hjsdoc, lastHit, regexHit⟩
+  rintro leafHits ⟨hjsdoc, lastHit, lateName, lateForm, regexHit⟩
   exact (WP.spec_ok _).mpr
     ⟨directiveHit, nameHit, abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
      superHit, signatures, restHit, spreadHit, objectHit, resourceHit, waitHit, yieldHit, defaultHit,
      variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
-     moduleHits, hjsdoc, lastHit, regexHit⟩
+     moduleHits, hjsdoc, lastHit, lateName, lateForm, regexHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>
