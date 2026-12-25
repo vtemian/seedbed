@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private theorem assignment_fallback (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem assignment_fallback (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.assignmentFallbackReply ctx q.pos.val
@@ -42,7 +42,7 @@ private theorem assignment_fallback (src : reader.Input) (s : full.Parser) (q : 
     exact assignment.after_head_spec src s t q ctx left a tr value unpacked
       (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext valid.normalized tokens
 
-private theorem assignment_choice {src : reader.Input} {s : full.Parser} {q : full.Request}
+private theorem assignment_choice {src : reader.Input} [src.Fresh] {s : full.Parser} {q : full.Request}
     {k : rule.Rule} {frame : Frame} {label : String} {a b : Initial.Reply Full.Node}
     (which : frame = .AfterYield q ∨ frame = .AfterArrow q)
     (start : Launch src s q k (cursorPost src q.pos.val s a))
@@ -71,7 +71,7 @@ private theorem assignment_choice {src : reader.Input} {s : full.Parser} {q : fu
   rw [keep, WP.spec_ok]
   exact Delivers.done ((dispatch.StagePost.tagged post .assignment_expression label q.pos.val).keep miss b)
 
-theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem assignment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1)

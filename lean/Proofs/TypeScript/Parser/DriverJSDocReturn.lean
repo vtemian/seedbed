@@ -30,7 +30,7 @@ variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.C
   {kw : token.Token} {items : full.Items} {ps : Full.Delimited}
   {body : Initial.Derivation} {pos : Usize}
 
-private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos)
+private theorem finish_spec [src.Fresh] (h : Returning src s t lead ctx kw items ps body pos)
     (u : full.Parser) (stop : Usize) (id : Option full.NodeId) (value : Option Full.Node)
     (rest : Initial.Derivation) (more : full.Extends t u)
     (rel : full.resolveOptional (full.decode src.spec u.nodes.val) id = some value)
@@ -63,14 +63,14 @@ private theorem finish_spec (h : Returning src s t lead ctx kw items ps body pos
   refine ⟨(h.ext.trans more).trans big, _, _, _, rfl, ⟨p, rfl, published⟩, ?_⟩
   simp [same, ht, h.tokens]
 
-private theorem missing_spec (h : Returning src s t lead ctx kw items ps body pos)
+private theorem missing_spec [src.Fresh] (h : Returning src s t lead ctx kw items ps body pos)
     (u : full.Parser) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     finish u lead items pos none ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Full.jsdocReturn ctx lead.q.pos.val (specToken kw)
         ps pos.val body (.fail .miss))) next out ⦄ := by
   exact finish_spec h u pos none none {} more rfl (Nat.le_refl _) h.hi (by simp [same])
 
-private theorem call_return (h : Returning src s t lead ctx kw items ps body pos) :
+private theorem call_return [src.Fresh] (h : Returning src s t lead ctx kw items ps body pos) :
     Delivers src (lead.q.depth.val + 1) (nodePost src s
       (Full.jsdocReturn ctx lead.q.pos.val (specToken kw) ps pos.val body
         (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
@@ -112,7 +112,7 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
     exact finish_spec h u item.stop (some item.node.id) (some v) tr more resolved
       (read.lo.trans read.gap) read.bound tokens
 
-theorem result_spec (h : Returning src s t lead ctx kw items ps body pos) :
+theorem result_spec [src.Fresh] (h : Returning src s t lead ctx kw items ps body pos) :
     result src t lead items pos ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Full.jsdocReturn ctx lead.q.pos.val (specToken kw) ps pos.val body
         (Full.returnAfterReply src.spec ctx pos.val .colon

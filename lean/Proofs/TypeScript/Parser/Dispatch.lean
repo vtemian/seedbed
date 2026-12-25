@@ -391,7 +391,7 @@ private theorem read_rule_eq (src : reader.Input) (s : full.Parser) (q : full.Re
       if Full.available (rule.decode d) then route src s q d (rule.decode d) else deferred s q d := by
   cases d <;> rename_i x <;> cases x <;> rfl
 
-private theorem route_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+private theorem route_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (r : Rule) (ha : Full.available r = true) :
     route src s q d r ⦃ v out => StagePost (EntryRel (specSource src.src) q.pos.val r) s v out
@@ -459,7 +459,7 @@ private theorem route_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   · exact liftItems_spec (modifier_list.read_modifier_list_spec src s q ctx hm hc h h32)
   · contradiction
 
-theorem read_rule_entry_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+theorem read_rule_entry_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src.src) q.pos.val (rule.decode d)) s r out
@@ -471,7 +471,7 @@ theorem read_rule_entry_spec (src : reader.Input) (s : full.Parser) (q : full.Re
   · rw [ite_eq_right ha]
     exact deferred_spec src.spec s q d ctx h ha
 
-theorem read_rule_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+theorem read_rule_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_rule src s q d ⦃ r out => StagePost (ValueRel (specSource src.src)) s r out
@@ -487,7 +487,7 @@ theorem parse_rule_entry_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [parse_rule]
   simpa only [reader.Input.run_plain] using
-    read_rule_entry_spec ⟨src, none⟩ s q d ctx hm hc h h32
+    read_rule_entry_spec ⟨src, none, none⟩ s q d ctx hm hc h h32
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

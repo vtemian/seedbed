@@ -22,7 +22,7 @@ private theorem finish_hit {value : Full.Node} {p : Nat} {tr : Initial.Derivatio
   rw [finish, Initial.bindReply]
   cases Full.jsdocEqual (inside src head) ctx value p <;> rfl
 
-private theorem operand_spec (a : Ready src s head ctx)
+private theorem operand_spec [src.Fresh] (a : Ready src s head ctx)
     (ext : full.Extends s t) (pre : Leading s t head dots)
     (post : cursorPost src (operandPos head dots).val t (operandReply src head ctx dots) r u) :
     operand src u head (dots.map (·.span)) r ⦃ next out =>
@@ -70,7 +70,7 @@ private theorem operand_spec (a : Ready src s head ctx)
     exact a.optional_spec (grow.trans built) ready.normalized
       (by rw [same]; exact pre.tokens tokens _)
 
-theorem Ready.call_operand (a : Ready src s head ctx) (ext : full.Extends s t)
+theorem Ready.call_operand [src.Fresh] (a : Ready src s head ctx) (ext : full.Extends s t)
     (pre : Leading s t head dots)
     (stable : Full.Read.StableReply src.spec.bytes ctx.mode (operandResult src head ctx dots)) :
     returns src s head ctx (operandResult src head ctx dots)

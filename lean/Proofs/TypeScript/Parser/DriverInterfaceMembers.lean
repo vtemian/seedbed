@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Ini
   {v : Token × Full.Node} {ps : Option Full.Delimited} {pos stop : Nat} {first tr : Initial.Derivation}
   {tail : Tail} {bases : Option (Initial.Items Full.Node)}
 
-private theorem after_members_spec (h : Ready src s t tail.header ctx v ps tail.pos.val first)
+private theorem after_members_spec [src.Fresh] (h : Ready src s t tail.header ctx v ps tail.pos.val first)
     (clauses : Related src t tail.clauses bases) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.MembersValue src.spec) t r u
       (calls src tail.header .type_member_list ctx tail.pos.val)) :
@@ -43,7 +43,7 @@ private theorem after_members_spec (h : Ready src s t tail.header ctx v ps tail.
     exact close_spec (tail := tail) current (full.resolveOptionalItems_grow clauses more.2.2.1)
       ⟨rfl, rel.2⟩
 
-theorem members_spec {pos : Usize} {items : Option full.Items}
+theorem members_spec [src.Fresh] {pos : Usize} {items : Option full.Items}
     (h : Ready src s t header ctx v ps pos.val first)
     (clauses : Related src t items bases) :
     members src t header items pos ⦃ next out => Delivers src (header.depth.val + 1)

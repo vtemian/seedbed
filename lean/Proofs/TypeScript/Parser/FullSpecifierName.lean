@@ -12,7 +12,7 @@ def NameRel (src : Source) (out : full.Parser) (p : token.Token × full.Parsed)
     (v : Token × Full.Node) (stop : Nat) : Prop :=
   specToken p.1 = v.1 ∧ full.NodeRel src out p.2 v.2 stop
 
-theorem specifier_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (required : Bool)
+theorem specifier_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (required : Bool)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     specifier_name src s q required ⦃ r out => full.Post (NameRel (specSource src.src)) s r out

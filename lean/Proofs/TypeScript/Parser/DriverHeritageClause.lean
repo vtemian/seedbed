@@ -9,7 +9,7 @@ open Spec.TypeScript
 abbrev entries (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .heritage_element ctx
 
-private theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem contents_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (isExtends : Bool) (left : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -30,7 +30,7 @@ private theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full
     (src.spec.bytes.length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
     (Nat.lt_succ_self _) h32
 
-private theorem second_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem second_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     second src s q ⦃ k u => Delivers src (q.depth.val + 1)
@@ -72,7 +72,7 @@ private theorem first_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos s
   | hit => rfl
   | fail why => cases why <;> first | rfl | exact False.elim (Full.heritageCollect_committed h)
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

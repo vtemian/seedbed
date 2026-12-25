@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx :
 
 variable {id : full.NodeId} {test : Full.Node}
 
-private theorem body_spec (h : Ready src s t lead ctx first)
+private theorem body_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t id test) :
     body src t lead id ⦃ next => control.Goal src s lead first
       (Full.switchBody src.spec ctx (read src lead)
@@ -36,7 +36,7 @@ private theorem body_spec (h : Ready src s t lead ctx first)
   simp only [ready.context, test', child, Full.switchNode, stop rfl]
   rfl
 
-private theorem close_spec (h : Ready src s t lead ctx first)
+private theorem close_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t id test) :
     close src t lead id ⦃ next u => control.Goal src s lead first
       (Full.switchClose src.spec ctx (read src lead)
@@ -51,7 +51,7 @@ private theorem close_spec (h : Ready src s t lead ctx first)
   rw [WP.spec_ok]
   exact go
 
-private theorem test_spec (h : Ready src s t lead ctx first) :
+private theorem test_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     control.Goal src s lead first (Full.switchTest src.spec ctx
       (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .Expression .SwitchTest) t := by
@@ -66,7 +66,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
   rw [accept]
   exact close_spec ready rel.2.2
 
-theorem opening_spec (h : Ready src s t lead ctx first) :
+theorem opening_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     opening src t lead ⦃ next u => control.Goal src s lead first
       (Full.switchOpen src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
         next u ⦄ := by

@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {depth start : Nat} {pos : Usize} {done : NReply → NReply}
 
-theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule.NodeRule)
+theorem Ready.launch [src.Fresh] (h : Ready src s t head ctx depth start pos done) (k : rule.NodeRule)
     (phase : Phase) (plain : nodeLike k = true) (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
     (result : NReply → NReply) (error : ∀ why, why ≠ .miss → result (.fail why) = .fail why)
     (miss : ∀ u, full.Extends t u → u.log.entries = t.log.entries →
@@ -59,7 +59,7 @@ theorem Ready.launch (h : Ready src s t head ctx depth start pos done) (k : rule
     exact hit u item v tr more ⟨rfl, valid.node_rel, valid.lo, valid.gap, valid.bound⟩
       progress.1.le seen
 
-theorem Ready.member_spec (h : Ready src s t head ctx depth start pos done) :
+theorem Ready.member_spec [src.Fresh] (h : Ready src s t head ctx depth start pos done) :
     Goal src s depth start (done (Initial.cutReply pos.val
       (head.level.spec.read (calls src depth) ctx pos.val)))
       (ask head pos head.level.child (.Member pos)) t := by

@@ -21,7 +21,7 @@ fn escaped(mode: Mode, flags: TokenFlags) -> bool {
 }
 
 pub(super) fn take(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,

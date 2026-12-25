@@ -13,7 +13,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {start : Usize} {kind : full.Kind} {d : Nat} {first : Initial.Derivation}
 
-theorem finish_spec (build : Nat → Full.Node)
+theorem finish_spec [src.Fresh] (build : Nat → Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)

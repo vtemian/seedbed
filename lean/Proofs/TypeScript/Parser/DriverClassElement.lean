@@ -17,7 +17,7 @@ private theorem flags_eq {src : Source} {t : full.Parser} {a : full.Items}
     groups_static.any_spec .Accessor rel, groups_static.findKeyword_eq, Std.bind_ok]
   rfl
 
-private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+private theorem grouped (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← groups.begin ⟨s.log.live, q, .ClassElement⟩
@@ -103,7 +103,7 @@ private theorem miss_eq (t : full.Parser) (q : full.Request) :
     after_empty t q (.Err (.Parse .Miss)) = groups.begin ⟨t.log.live, q, .ClassElement⟩ := by
   simp [after_empty, trace.Trace.checkpoint]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start q ⦃ k => Delivers src (q.depth.val + 1)

@@ -12,7 +12,7 @@ abbrev calls (src : reader.Input) (q : full.Request) :=
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {left : full.Parsed} {node : Full.Node} {first : Initial.Derivation}
 
-private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
+private theorem after_types_spec [src.Fresh] (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hc : q.context = full.project ctx)
     (rel : full.NodeRel src.spec t left node left.span.stop.val)
     (plain : node.kind ≠ .expressionWithTypeArguments)
@@ -56,7 +56,7 @@ private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
       (rel.grow more) plain (.present result.inner.2) le result.bound
       (by simp [seen, ht])
 
-theorem suffix_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
+theorem suffix_spec [src.Fresh] (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (ih : Children src q.depth.val)
     (rel : full.NodeRel src.spec t left node left.span.stop.val)

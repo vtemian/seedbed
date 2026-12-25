@@ -19,7 +19,7 @@ private abbrev after (src : reader.Input) (q : full.Request) (ctx : Initial.Cont
     Full.classCoreReply src.spec (Full.classExpressionScope ctx mods) p
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) true mods
 
-private theorem empty_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem empty_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
@@ -34,7 +34,7 @@ private theorem empty_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
   simp only [after_groups, hc, Std.bind_ok, after, Initial.bindReply_pure]
   exact read
 
-private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem grouped (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← groups.begin ⟨s.log.live, q, .ClassExpression⟩
@@ -69,7 +69,7 @@ private theorem grouped (src : reader.Input) (s : full.Parser) (q : full.Request
     rw [eq]
     exact pending_spec h ext rfl
 
-theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem declaration_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     declaration src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -84,7 +84,7 @@ theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
   rintro ⟨next, t⟩ result
   exact Delivers.tagged _ _ _ result
 
-theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     expression src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

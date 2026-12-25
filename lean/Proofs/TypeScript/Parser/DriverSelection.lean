@@ -10,7 +10,7 @@ open Spec.TypeScript
 private abbrev childPost (src : reader.Input) (pos : Nat) (k : rule.Rule) :=
   relatedPost (EntryRel src.spec pos (rule.decode k))
 
-private theorem select_ref {src : reader.Input} {s : full.Parser} {q : full.Request}
+private theorem select_ref {src : reader.Input} [src.Fresh] {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {owner : Rule} {label : String} {k : rule.Rule} {next : Next}
     {tail : Initial.Reply (Full.Value (rule.decode k))}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
@@ -26,7 +26,7 @@ private theorem select_ref {src : reader.Input} {s : full.Parser} {q : full.Requ
   intro t ext _
   exact rest t (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
 
-theorem binding_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem binding_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -41,7 +41,7 @@ theorem binding_name_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih s q (.Node .ObjectBindingPattern) ctx rfl hm hc h)
 
-theorem statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -95,7 +95,7 @@ theorem statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih s q (.Node .ExpressionStatement) ctx rfl hm hc h)
 
-theorem raw_file_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem raw_file_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (relatedPost (dispatch.ItemsValue src.spec) s
@@ -104,7 +104,7 @@ theorem raw_file_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rw [Full.run_incremental_file (extra := Full.driverRules) q.depth.val rfl]
   exact Delivers.forward (ih s q (.Items .StatementList) ctx rfl hm hc h)
 
-theorem function_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem function_body_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -113,7 +113,7 @@ theorem function_body_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   rw [Full.run_incremental_function_body (extra := Full.driverRules) q.depth.val rfl]
   exact Delivers.forward (ih s q (.Node .Block) ctx rfl hm hc h)
 
-theorem auto_accessor_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem auto_accessor_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -122,7 +122,7 @@ theorem auto_accessor_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   rw [Full.run_incremental_auto_accessor (extra := Full.driverRules) q.depth.val rfl]
   exact Delivers.forward (ih s q (.Node .PropertyDeclaration) ctx rfl hm hc h)
 
-theorem iteration_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem iteration_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -137,7 +137,7 @@ theorem iteration_statement_spec (src : reader.Input) (s : full.Parser) (q : ful
   simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih s q (.Node .ForStatement) ctx rfl hm hc h)
 
-theorem module_declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem module_declaration_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -152,7 +152,7 @@ theorem module_declaration_spec (src : reader.Input) (s : full.Parser) (q : full
   simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih s q (.Node .GlobalAugmentation) ctx rfl hm hc h)
 
-theorem tuple_element_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem tuple_element_type_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

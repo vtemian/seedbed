@@ -25,7 +25,7 @@ theorem record_base_spec {s : full.Parser} {src : Source} {x : token.Token}
     refine primary.record_spec (x := x) h h32 ?_ rfl quiet
     rw [full.decodeNode, ite_eq_left bounds]; rfl
 
-theorem tag_base_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem tag_base_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     tag_base src s q ⦃ r out => full.NodePost (specSource src.src) s r out

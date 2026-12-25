@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.angle
 
 open Spec.TypeScript
 
-theorem argument_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem argument_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     argument src s.mode q ⦃ k => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -70,7 +70,7 @@ private theorem allowed_result (x a b l k s : Bool) :
         else if s then none else some "boundary").isSome := by
   cases x <;> cases a <;> cases b <;> cases l <;> cases k <;> cases s <;> rfl
 
-theorem allowed_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem allowed_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     allowed src mode ctx.flags.allowIn pos =
       ok (followLabel src.spec ctx pos.val).isSome := by

@@ -21,7 +21,7 @@ theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
   cases k <;>
     simp only [lead, ordinary_eq, primary.permits_reference_eq, Std.bind_ok, and_result] <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

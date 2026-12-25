@@ -47,14 +47,14 @@ abbrev read (src : reader.Input) (head : Head) :=
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
     {lead : Token × Full.Node} {names : List Full.Node} {first : Initial.Derivation}
 
-theorem Ready.grow (h : Ready src s t head ctx lead names first)
+theorem Ready.grow [src.Fresh] (h : Ready src s t head ctx lead names first)
     (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     Ready src s u head ctx lead names first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children,
     h.ext.trans more, h.start.grow more, h.parts.grow more (Nat.le_refl _), h.size,
     h.lo, h.hi, by rw [same, h.tokens]⟩
 
-theorem Ready.add {item : full.Parsed} {v : Full.Node}
+theorem Ready.add [src.Fresh] {item : full.Parsed} {v : Full.Node}
     (h : Ready src s t head ctx lead names first) (more : full.Extends t u)
     (rel : full.NodeRel src.spec u item v item.span.stop.val)
     (lt : head.pos.val < item.span.stop.val) (hi : item.span.stop.val ≤ src.spec.bytes.length)

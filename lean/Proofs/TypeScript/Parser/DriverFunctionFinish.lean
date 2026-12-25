@@ -15,7 +15,7 @@ abbrev finishAt (src : reader.Input) (head : Head) (scope : Initial.Context)
   Full.functionFinish src.spec scope pos.val head.key.q.depth.val
     (calls src head.key.q) kind head.anchor.val target
 
-private theorem call_body (h : Ready src s t tail.head ctx scope kind pos first)
+private theorem call_body [src.Fresh] (h : Ready src s t tail.head ctx scope kind pos first)
     (valid : tail.Valid src.spec t ctx build types ps)
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (hi : pos.val ≤ src.spec.bytes.length) :
@@ -36,7 +36,7 @@ private theorem call_body (h : Ready src s t tail.head ctx scope kind pos first)
   simp only [driver.resume, resume_signature, resume]
   exact body_spec h valid ht hi u r post
 
-theorem finish_spec (h : Ready src s t tail.head ctx scope kind pos first)
+theorem finish_spec [src.Fresh] (h : Ready src s t tail.head ctx scope kind pos first)
     (valid : tail.Valid src.spec t ctx build types ps)
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (hi : pos.val ≤ src.spec.bytes.length) :

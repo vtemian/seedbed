@@ -36,7 +36,7 @@ private theorem build_span (f : Form) (ctx : Initial.Context) (span : Span)
     (f.target.build ctx span v multi).span = span := by
   cases f <;> rfl
 
-theorem close_spec (src : reader.Input) (t : full.Parser) (head : Literal) (items : full.Items)
+theorem close_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Literal) (items : full.Items)
     (ctx : Initial.Context) {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (h : t.log.Valid) (h32 : U32.max < Usize.max)
     (lo : head.left.start.val ≤ items.span.stop.val)

@@ -42,7 +42,7 @@ def recordFragment (t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     let next ← failed e
     ok (next, u)
 
-theorem recordFragment_spec {src : reader.Input} {s t : full.Parser} {f : Flavor} {ctx : Initial.Context}
+theorem recordFragment_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {f : Flavor} {ctx : Initial.Context}
     {p : full.Parsed} {x : token.Token} {k : full.Kind} {depth : Nat} {value lit : Full.Node}
     {first : Initial.Derivation} {marks : List Initial.Mark}
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)

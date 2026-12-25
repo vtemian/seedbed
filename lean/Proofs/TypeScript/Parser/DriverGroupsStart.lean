@@ -15,7 +15,7 @@ private inductive Leading (src : reader.Input) (s t : full.Parser) (q : full.Req
       (chunk : Chunk src.spec t items q.pos.val vs) :
       Leading src s t q (some items) (some vs) items.span.stop
 
-private theorem keywords_spec {front : Option full.Items} {vs : Option (List Full.Node)} {pos : Usize}
+private theorem keywords_spec [src.Fresh] {front : Option full.Items} {vs : Option (List Full.Node)} {pos : Usize}
     (ready : Setup src s q ctx head post) (ext : full.Extends s t) (ht : recorded s t tr)
     (lead : Leading src s t q front vs pos)
     (eq : read src q ctx = Initial.prependReply tr
@@ -65,7 +65,7 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
       rw [← cursor] at eq
       exact trailing_spec ready grow trace combined eq
 
-theorem begin_spec (ready : Setup src s q ctx head post) :
+theorem begin_spec [src.Fresh] (ready : Setup src s q ctx head post) :
     (do let next ← «begin» head; ok (next, s))
       ⦃ next t => Delivers src (q.depth.val + 1) post next t ⦄ := by
   simp only [«begin», ready.at_eq, ready.inner, Std.bind_ok, WP.spec_ok]
@@ -102,7 +102,7 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
     apply keywords_spec ready ext (tr := trace) tokens (.present chunk)
     rw [read, Full.modifierGroupsReply, hit]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

@@ -18,7 +18,7 @@ private theorem tail_error {α : Type} {s t out : full.Parser} {e : error.ParseE
   case TooLarge => exact post
   all_goals exact pass _ post
 
-theorem export_namespace_tail_spec (src : reader.Input) (s t : full.Parser) (depth : Usize)
+theorem export_namespace_tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (depth : Usize)
     (ctx : Initial.Context) (pos : Nat) (kw marker ns : token.Token)
     (hm : ctx.mode = specMode t.mode) (grow : full.Extends s t) (h32 : U32.max < Usize.max)
     (bounds : kw.span.start.val ≤ ns.span.stop.val ∧ ns.span.stop.val ≤ src.spec.length)

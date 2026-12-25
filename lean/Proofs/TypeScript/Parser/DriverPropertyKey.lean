@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.binding_property
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-private theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem colon_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (p : full.Parsed) (v : Full.Node) (first tr : Initial.Derivation) (pos : Nat)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -55,7 +55,7 @@ private theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
       (ext.trans grow) ?_ (hd.grow grow) (hk.grow grow) (lo.trans bounds.1) (prior.trans bounds.1) bounds.2
     simp [tokens, ht]
 
-theorem call_key (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_key (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (first : Initial.Derivation) (pos : Nat)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

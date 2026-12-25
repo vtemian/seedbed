@@ -9,7 +9,7 @@ use crate::token::{Goal, Mode, Token, TokenKind};
 use crate::trace::Trace;
 
 fn export_keyword(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     request: Request,
     kind: TokenKind,
@@ -47,7 +47,7 @@ fn push_head(
 }
 
 fn export_namespace_tail(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -73,11 +73,19 @@ pub fn parse_namespace_export_declaration(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_namespace_export_declaration(Input { src, entry: None }, state, request)
+    read_namespace_export_declaration(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_namespace_export_declaration(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -259,10 +267,11 @@ mod tests {
         }
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

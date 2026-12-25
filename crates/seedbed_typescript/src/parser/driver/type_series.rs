@@ -66,7 +66,7 @@ fn separate(state: &mut Parser, head: Head, op: Token) -> Step {
     request(head, pos, NodeRule::FunctionType, Phase::Function(pos))
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, level: Level) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request, level: Level) -> Step {
     let token = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -130,7 +130,7 @@ fn another(state: &mut Parser, head: Head, item: cursor::Read, op: Token) -> Ste
     )
 }
 
-fn advance(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+fn advance(src: Input<'_, '_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
     let token = match scan(src, item.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -146,7 +146,7 @@ fn intersection(level: Level) -> bool {
     matches!(level, Level::Intersection)
 }
 
-fn fallback(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
+fn fallback(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     if head.list.context.type_probe {
         let token = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -176,7 +176,7 @@ fn fallback(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step 
     request(head, pos, target, Phase::Member(pos))
 }
 
-fn retry(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase) -> Step {
+fn retry(src: Input<'_, '_>, state: &mut Parser, head: Head, phase: Phase) -> Step {
     match phase {
         Phase::First => failed(ParseError::Miss),
         Phase::Function(pos) => request(
@@ -191,7 +191,7 @@ fn retry(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase) -> Step {
 }
 
 fn accept(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,
@@ -209,7 +209,7 @@ fn accept(
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,

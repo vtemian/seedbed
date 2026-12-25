@@ -32,7 +32,7 @@ fn exported(owner: Owner) -> bool {
 }
 
 fn complete(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     source: Source,
     attrs: Option<NodeId>,
@@ -49,7 +49,7 @@ fn complete(
 }
 
 pub(super) fn after_attrs(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     source: Source,
     reply: Reply,
@@ -66,7 +66,7 @@ fn allowed(exported: bool, t: &Token) -> bool {
     !t.preceding_line_break() || (!exported && t.kind == TokenKind::KwWith)
 }
 
-fn attached(src: Input<'_>, state: &mut Parser, source: Source) -> Step {
+fn attached(src: Input<'_, '_>, state: &mut Parser, source: Source) -> Step {
     let next = match scan(src, source.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -90,7 +90,7 @@ fn attached(src: Input<'_>, state: &mut Parser, source: Source) -> Step {
 }
 
 pub(super) fn after_source(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     pos: usize,
@@ -128,7 +128,7 @@ pub(super) fn operand(head: Head, pos: usize) -> Step {
     )
 }
 
-fn local(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
+fn local(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     match head.owner {
         Owner::Import(_) => module_statement::rollback(state, head.lead.saved),
         Owner::Export(typed, clause) => {
@@ -139,7 +139,7 @@ fn local(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
 }
 
 pub(super) fn from(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     pos: usize,

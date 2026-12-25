@@ -11,7 +11,7 @@ open module_statement
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Bool) :
+private theorem marker_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (equals : Bool) :
     marker src t lead equals pos ⦃ next u => delivers src s lead.q
       (Initial.prependReply first (Full.exportValueTail src.spec ctx lead.start.val
         pos.val lead.q.depth.val equals (calls src lead.q))) next u ⦄ := by
@@ -94,7 +94,7 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         rw [WP.spec_ok]
         exact done
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) (equals : Bool) :
     start src s q equals ⦃ k u => delivers src s q (Full.exportValueReply src.spec ctx
@@ -122,7 +122,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     rintro ⟨next, u⟩ result
     exact result.tagged _ _ _ (by cases equals <;> decide)
 
-theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem assignment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)
@@ -131,7 +131,7 @@ theorem assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request
   rw [Full.run_incremental_export_assignment _ rfl]
   exact start_spec src s q ctx hm hc h h32 ih true
 
-theorem default_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem default_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)

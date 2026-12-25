@@ -8,6 +8,7 @@ open Spec.TypeScript
 
 structure State where
   src : reader.Input
+  [fresh : src.Fresh]
   s : full.Parser
   ctx : Initial.Context
   depth : Usize
@@ -15,6 +16,8 @@ structure State where
   valid : s.log.Valid
   wide : U32.max < Usize.max
   children : Children src depth.val
+
+attribute [instance] State.fresh
 
 namespace State
 

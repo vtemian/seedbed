@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {lead : Token × Full.Node} {names : List Full.Node} {first : Initial.Derivation}
 
-private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
+private theorem Ready.loop_spec [src.Fresh] (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
     (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed)
     (child : full.Parsed) (body : Full.Node)
@@ -68,7 +68,7 @@ private theorem Ready.loop_spec (h : Ready src s t head ctx lead names first)
     simp only [Full.namespaceRoot, List.foldr_append, List.foldr_cons, List.foldr_nil]
     exact ih out (more.trans ext) (by rw [same, seen]) p _ valid (lo.trans endEq.le) j index.le prev
 
-theorem Ready.finish_spec (h : Ready src s t head ctx lead names first)
+theorem Ready.finish_spec [src.Fresh] (h : Ready src s t head ctx lead names first)
     (u : full.Parser) (more : full.Extends t u) (tr : Initial.Derivation)
     (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed)
     (child : full.Parsed) (body : Full.Node)

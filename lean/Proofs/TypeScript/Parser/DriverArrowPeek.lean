@@ -11,7 +11,7 @@ def peekResult : core.result.Result token.Token error.LexError →
   | .Ok item => .Ok item
   | .Err _ => .Err .Miss
 
-theorem peek_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem peek_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     ∃ item, peek src mode pos = ok (peekResult item) ∧
       Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = specScan item := by

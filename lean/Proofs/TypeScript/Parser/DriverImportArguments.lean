@@ -37,7 +37,7 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
   {arg : Full.Node} {attrs qualifierNode : Option Full.Node} {first : Initial.Derivation}
   {id : Option full.NodeId}
 
-theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
+theorem Ready.finish_spec [src.Fresh] (h : Ready src s t head ctx arg attrs first)
     (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode)
     (u : full.Parser) (stop : Usize) (args : Option full.Items) (xs : Option Full.Delimited)
     (last : Initial.Derivation) (ext : full.Extends t u)
@@ -66,7 +66,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
   refine ⟨(h.ext.trans ext).trans grow, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
   simp [same, seen, h.tokens]
 
-theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
+theorem Ready.call_spec [src.Fresh] (h : Ready src s t head ctx arg attrs first)
     (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode) :
     Delivers src (head.q.depth.val + 1)
       (nodePost src s (result head ctx arg attrs qualifierNode first (child src head ctx)))
@@ -108,7 +108,7 @@ theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
     rw [full.resolveOptionalItems, rel.inner.2]
     rfl
 
-theorem Ready.arguments_spec (h : Ready src s t head ctx arg attrs first)
+theorem Ready.arguments_spec [src.Fresh] (h : Ready src s t head ctx arg attrs first)
     (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode) :
     arguments src t head id ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (result head ctx arg attrs qualifierNode first (Full.namedTypeArguments

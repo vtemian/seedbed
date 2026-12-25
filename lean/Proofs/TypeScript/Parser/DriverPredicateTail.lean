@@ -16,7 +16,7 @@ private theorem follows_eq (assertion : Bool) (x : token.Token) :
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
 
-theorem Ready.tail_spec (h : Ready src s t head ctx a) :
+theorem Ready.tail_spec [src.Fresh] (h : Ready src s t head ctx a) :
     tail src t head ⦃ next u => Delivers src (head.seed.q.depth.val + 1)
       (cursorPost src head.seed.q.pos.val s (Full.predicateTail src.spec ctx head.seed.q.pos.val
         head.subject.span.stop.val a (readType src head ctx))) next u ⦄ := by

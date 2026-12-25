@@ -21,7 +21,7 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
     {pos : Usize} {first : Initial.Derivation}
 
-theorem after_parameters_spec (h : Parameterizing src s t head ctx build types pos first)
+theorem after_parameters_spec [src.Fresh] (h : Parameterizing src s t head ctx build types pos first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src head.lead.q.depth .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)) :
@@ -60,7 +60,7 @@ theorem after_parameters_spec (h : Parameterizing src s t head ctx build types p
     rw [WP.spec_ok]
     exact ok
 
-theorem parameters_spec (h : Parameterizing src s t head ctx build types pos first) :
+theorem parameters_spec [src.Fresh] (h : Parameterizing src s t head ctx build types pos first) :
     parameters src t head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.signatureParameters src.spec ctx
         head.lead.q.pos.val pos.val (calls src head.lead.q.depth) (build types)))) next t ⦄ := by

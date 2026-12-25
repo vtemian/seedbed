@@ -25,7 +25,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head)
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {pos stop : Usize} {first tr : Initial.Derivation}
 
-theorem Ready.push (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
+theorem Ready.push [src.Fresh] (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u head ctx scope kind stop (first.append tr) :=
@@ -33,12 +33,12 @@ theorem Ready.push (h : Ready src s t head ctx scope kind pos first) (more : ful
     h.children, h.saved, h.ext.trans more, h.gen, h.isAsync, h.lo.trans advance,
     by simp [tokens, h.tokens]⟩
 
-theorem Ready.move (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
+theorem Ready.move [src.Fresh] (h : Ready src s t head ctx scope kind pos first) (more : full.Extends t u)
     (same : u.log.entries = t.log.entries) : Ready src s u head ctx scope kind pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.signature, h.log, h.width,
     h.children, h.saved, h.ext.trans more, h.gen, h.isAsync, h.lo, by rw [same, h.tokens]⟩
 
-theorem Ready.emit (h : Ready src s t head ctx scope kind pos first)
+theorem Ready.emit [src.Fresh] (h : Ready src s t head ctx scope kind pos first)
     {node : full.Node} {value : Full.Node}
     (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value)

@@ -33,7 +33,7 @@ abbrev answer (head : Head) (ctx : Initial.Context) (keyword : Token) (ident : F
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
-theorem Ready.rewind (h : Ready src s t head ctx keyword ident first) (more : full.Extends t u) :
+theorem Ready.rewind [src.Fresh] (h : Ready src s t head ctx keyword ident first) (more : full.Extends t u) :
     trace.Trace.rewind u.log head.mark ⦃ log =>
       Ready src s {u with log} head ctx keyword ident first ⦄ := by
   rw [h.mark]
@@ -44,7 +44,7 @@ theorem Ready.rewind (h : Ready src s t head ctx keyword ident first) (more : fu
     h.children, h.saved, h.ext.trans grow, h.start, h.rel.grow grow, h.lo,
     h.mark.trans live.symm, by simp [tokens, h.tokens]⟩
 
-private theorem published_parameter {id : Option full.NodeId} {bound : Option Full.Node}
+private theorem published_parameter [src.Fresh] {id : Option full.NodeId} {bound : Option Full.Node}
     {stop : Usize} (h : Ready src s t head ctx keyword ident first) (more : full.Extends t u)
     (resolved : full.resolveOptional (full.decode src.spec u.nodes.val) id = some bound)
     (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
@@ -60,7 +60,7 @@ private theorem published_parameter {id : Option full.NodeId} {bound : Option Fu
   · cases bound <;> exact resolved
   · cases bound <;> rfl
 
-theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
+theorem Ready.emit_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (id : Option full.NodeId) (bound : Option Full.Node) (stop : Usize) (last : Initial.Derivation)
     (more : full.Extends t u)
     (resolved : full.resolveOptional (full.decode src.spec u.nodes.val) id = some bound)
@@ -92,7 +92,7 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
   refine ⟨((h.ext.trans more).trans grow).trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
   simp [log, same, tokens, h.tokens]
 
-theorem Ready.bare_spec (h : Ready src s t head ctx keyword ident first) :
+theorem Ready.bare_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first) :
     bare t head ⦃ k u => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first (.hit none head.ident.span.stop.val {}))) k u ⦄ := by
   have hi := h.rel.2.2.bounds.2

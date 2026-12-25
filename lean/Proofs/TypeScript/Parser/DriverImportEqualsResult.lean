@@ -11,7 +11,7 @@ open module_statement
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.NodeId}
+private theorem resume_spec [src.Fresh] (h : Ready src s t lead ctx pos first) {key : full.NodeId}
     {v : Full.Node} (named : full.Means src.spec t key v) (typed : Bool) (r : Reply)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .module_reference ctx pos.val)) :
@@ -55,7 +55,7 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.N
     simp only [boundName, means]
     rfl
 
-theorem call_spec (h : Ready src s t lead ctx pos first) {key : full.NodeId}
+theorem call_spec [src.Fresh] (h : Ready src s t lead ctx pos first) {key : full.NodeId}
     {v : Full.Node} (named : full.Means src.spec t key v) (typed : Bool) :
     delivers src s lead.q (Initial.prependReply first
       (Full.equalsOperand src.spec ctx lead.start.val lead.q.depth.val typed v

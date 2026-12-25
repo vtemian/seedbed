@@ -45,7 +45,7 @@ private theorem star_low {x : token.Token}
   exact (show first.span.start.val = x.span.start.val from same.symm).le.trans
     (reader.scanned_bounds (x := x) hit).1
 
-theorem method_spec (h : Ready src s t q ctx first)
+theorem method_spec [src.Fresh] (h : Ready src s t q ctx first)
     (groups : Groups src.spec t q.pos.val ms mods)
     (low : Lower src.spec ctx start q.pos.val) (pos : Nat) :
     method src t q (s.log.live, start) ms ⦃ next u => Nodes src s q

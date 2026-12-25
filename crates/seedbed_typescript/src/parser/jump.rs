@@ -8,7 +8,7 @@ use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn read_checked_stop(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<usize, ParseError> {
@@ -39,7 +39,7 @@ pub(super) fn ends_statement(item: &Token) -> bool {
 }
 
 fn jump_value(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     keyword: TokenKind,
@@ -62,7 +62,7 @@ fn jump_value(
 }
 
 fn jump(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     keyword: TokenKind,
@@ -110,7 +110,7 @@ fn jump(
 }
 
 pub(super) fn read_break_statement(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -118,7 +118,7 @@ pub(super) fn read_break_statement(
 }
 
 pub(super) fn read_continue_statement(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -126,7 +126,7 @@ pub(super) fn read_continue_statement(
 }
 
 pub(super) fn read_debugger_statement(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -138,7 +138,15 @@ pub fn parse_break_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_break_statement(Input { src, entry: None }, state, request)
+    read_break_statement(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_continue_statement(
@@ -146,7 +154,15 @@ pub fn parse_continue_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_continue_statement(Input { src, entry: None }, state, request)
+    read_continue_statement(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_debugger_statement(
@@ -154,7 +170,15 @@ pub fn parse_debugger_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_debugger_statement(Input { src, entry: None }, state, request)
+    read_debugger_statement(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -305,10 +329,11 @@ mod tests {
         ));
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

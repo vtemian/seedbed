@@ -10,7 +10,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {key : Key} {ctx : Initial.Context}
     {v : Full.Node} {d : Nat}
 
-theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
+theorem emit_spec [src.Fresh] (first : Initial.Derivation) (value : Option full.NodeId)
     (init : Option Full.Node) (stop : Usize)
     (hc : key.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)
@@ -39,7 +39,7 @@ theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   exact Delivers.done ⟨ext.trans more, _, _, first, rfl, ⟨p, rfl, rel⟩, by rw [log, ht]⟩
 
-theorem after_value_spec (first : Initial.Derivation) (u : full.Parser) (r : Reply)
+theorem after_value_spec [src.Fresh] (first : Initial.Derivation) (u : full.Parser) (r : Reply)
     (hc : key.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (saved : key.saved = s.log.live) (ext : full.Extends s t)
     (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)

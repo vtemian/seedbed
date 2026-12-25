@@ -8,13 +8,13 @@ open Spec.TypeScript
 
 
 
-theorem rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem rest_loop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (rel : full.NodeRel src.spec s head node head.span.stop.val)
     (bound : src.spec.bytes.length - head.span.stop.val < fuel) :
-    rest_loop src.src src.entry s q head ⦃ r out => full.AtPost src.spec s r out
+    rest_loop src.src src.entry src.ahead s q head ⦃ r out => full.AtPost src.spec s r out
       (Full.modulePathRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
@@ -65,7 +65,7 @@ theorem rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         rw [← cursor] at rest
         exact full.Post.prepend (first := first) grow trace Full.modulePathRest_committed rest
 
-theorem path_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem path_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     path src s q ⦃ r out => full.AtPost src.spec s r out

@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.assignment
 
 open Spec.TypeScript
 
-theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_right (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : cursor.Read) (operator : full.Parsed) (a op : Full.Node)
     (first middle : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

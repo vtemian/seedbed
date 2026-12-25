@@ -53,7 +53,7 @@ theorem Loop.large (l : Loop src s head ctx items post) (ext : full.Extends s t)
     (max : t.log.live.val = Usize.max) : Goal src head post (.Done (.Err (.Parse .TooLarge))) t :=
   l.onError ext (by intro bad; cases bad) (Or.inr (max ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1)))
 
-theorem Loop.skip (l : Loop src s head ctx items post) {comma : Option Token}
+theorem Loop.skip [src.Fresh] (l : Loop src s head ctx items post) {comma : Option Token}
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (hit : read src head ctx = .hit (none, comma) pos.val tr) :
     (do let k ← parameter_probe.skip head pos comma.isSome; ok (k, t))

@@ -1289,6 +1289,14 @@ the outermost reader restores prefix stars in the physical token trace.
 `probe_full_fuel` relates a result other than depth exhaustion to the
 grammar's full fuel bound for an offset at or before EOF.
 
+The driver scans the first token of a rule once, under the normal goal, and passes it in
+`Input::ahead`. `known_scan` returns a copy when the position, goal and mode match and scans
+again otherwise. A frame resumes with the token it started with. `driver/tokens.rs` keeps 64
+such tokens by position. In Lean, `Input.Fresh` says that the token is what the scanner returns
+there. Theorems that scan take `[src.Fresh]`, and an input without a token always has it.
+`Input` needs a separate lifetime for each borrow: with one shared lifetime Aeneas fails on
+loops that pass the input on.
+
 The direct rule probes in `make ts-tree-probes` compare Rust with Lean and
 the compiler for bindings, references, labels, dotted property names,
 private names, literals, `this`, `super`, `import` and meta properties.

@@ -15,7 +15,7 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
 
 variable {kw : Token} {aw initValue : Option Full.Node}
 
-private theorem scanned_part (pos : Nat) (h : Ready src s t lead ctx first)
+private theorem scanned_part [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw)
     (rel : Resolved src t init initValue) (x : token.Token)
     (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok (specToken x)) :
@@ -42,7 +42,7 @@ private theorem scanned_part (pos : Nat) (h : Ready src s t lead ctx first)
     rw [Full.import_bind_hit]
     exact dispatch_valid ready start awaited rel x rfl valid seen
 
-theorem part_spec (pos : Nat) (h : Ready src s t lead ctx first)
+theorem part_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw)
     (rel : Resolved src t init initValue) :
     part src t lead modifier init ⦃ next out => ForGoal src s lead ctx pos first
@@ -64,7 +64,7 @@ theorem part_spec (pos : Nat) (h : Ready src s t lead ctx first)
         show specTokenKind .Semicolon = .semicolon by rfl,
         show specTokenKind .KwOf = .kwOf by rfl, show specTokenKind .KwIn = .kwIn by rfl] using go
 
-theorem initial_spec (pos : Nat) (h : Ready src s t lead ctx first)
+theorem initial_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw) :
     child lead (.Initial modifier) ⦃ next => ForGoal src s lead ctx pos first
       (Full.forInitial src.spec ctx (read src lead) kw aw lead.q.pos.val) next t ⦄ := by

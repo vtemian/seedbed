@@ -13,7 +13,7 @@ def StopRel (src : Source) (pos : Nat) (_ : full.Parser) (i : Usize) (v stop : N
 
 abbrev StopPost (src : Source) (pos : Nat) := full.Post (StopRel src pos)
 
-private theorem read_checked_stop_raw (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem read_checked_stop_raw (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) :
     read_checked_stop src s q ⦃ r out =>
@@ -55,7 +55,7 @@ private theorem read_checked_stop_raw (src : reader.Input) (s : full.Parser) (q 
         rw [post]
         rfl
 
-theorem read_checked_stop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_checked_stop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (le : q.pos.val ≤ (specSource src.src).length) :
     read_checked_stop src s q ⦃ r out => StopPost (specSource src.src) q.pos.val s r out

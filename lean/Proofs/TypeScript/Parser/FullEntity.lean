@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.entity
 
 open Spec.TypeScript
 
-theorem read_entity_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_entity_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_entity_name src s q ⦃ r out => full.AtPost (specSource src.src) s r out
@@ -49,6 +49,6 @@ theorem parse_entity_name_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       (Initial.run Full.grammar (specSource src) q.depth.val .entity_name ctx q.pos.val) ⦄ := by
   rw [parse_entity_name]
   simpa only [reader.Input.run_plain] using
-    read_entity_name_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_entity_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.entity

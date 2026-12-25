@@ -12,7 +12,7 @@ variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Init
 abbrev inside (ctx : Initial.Context) (q : full.Request) (kw : token.Token) : full.Request :=
   ⟨kw.span.stop, q.depth, full.project (ctx.enter .staticBlock)⟩
 
-private theorem static_call (h : Ready src s s q ctx {})
+private theorem static_call [src.Fresh] (h : Ready src s s q ctx {})
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw))
     (ext : full.Extends s t) (seen : t.log.entries = s.log.entries ++ [trace.blank kw]) :
     Nodes src s q (Initial.prependReply {tokens := [specToken kw]}
@@ -64,7 +64,7 @@ private theorem static_call (h : Ready src s s q ctx {})
       rfl
     · simp [same, tokens, seen]
 
-theorem block_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem block_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 
 open Spec.TypeScript
 
-private theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem keyword_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (p : full.Parsed) («name» : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -51,7 +51,7 @@ private theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.
     exact constraint_spec src s {t with log} q ctx p «name» kw first hm hc h h32 ih
       (ext.trans more) (rel.grow more) hs.symm (by simp [seen, ht])
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

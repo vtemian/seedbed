@@ -8,7 +8,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::token::TokenKind;
 
-pub(super) fn opening(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
+pub(super) fn opening(src: Input<'_, '_>, state: &mut Parser, lead: Lead) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => ask(
             advance(lead, span.stop),
@@ -19,14 +19,14 @@ pub(super) fn opening(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     }
 }
 
-fn body(src: Input<'_>, state: &Parser, lead: Lead, test: NodeId) -> Step {
+fn body(src: Input<'_, '_>, state: &Parser, lead: Lead, test: NodeId) -> Step {
     match control::check(src, state, lead.q.pos, Gate::Brace) {
         Ok(()) => ask(lead, NodeRule::CaseBlock, Phase::SwitchBody(test)),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn close(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId) -> Step {
+pub(super) fn close(src: Input<'_, '_>, state: &mut Parser, lead: Lead, test: NodeId) -> Step {
     match import_token::take(
         src,
         state,
@@ -39,7 +39,12 @@ pub(super) fn close(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId
     }
 }
 
-pub(super) fn colon(src: Input<'_>, state: &mut Parser, lead: Lead, test: Option<NodeId>) -> Step {
+pub(super) fn colon(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    lead: Lead,
+    test: Option<NodeId>,
+) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::Colon, Mode::Required) {
         Ok(span) => {
             let next = advance(lead, span.stop);
@@ -54,7 +59,7 @@ pub(super) fn colon(src: Input<'_>, state: &mut Parser, lead: Lead, test: Option
 }
 
 fn finish(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     test: Option<NodeId>,
@@ -72,7 +77,7 @@ fn finish(
 }
 
 pub(super) fn after_list(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     test: Option<NodeId>,

@@ -16,7 +16,7 @@ abbrev resultAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (kw : To
     (Full.accessorReturn src.spec ctx pos (calls src l))
     (fun ty => endAt src l ctx kw (n, types, ps, ty))
 
-private theorem after_result_spec (h : Ready src s t tail.head.key.lead ctx kw tail.pos first)
+private theorem after_result_spec [src.Fresh] (h : Ready src s t tail.head.key.lead ctx kw tail.pos first)
     (valid : tail.Valid src.spec t n types ps) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
       (calls src tail.head.key.lead .signature_return ctx tail.pos.val)) :
@@ -57,7 +57,7 @@ private theorem after_result_spec (h : Ready src s t tail.head.key.lead ctx kw t
     simp only [after_result, unpacked, Std.bind_ok, Full.accessorStage, Initial.cutReply]
     exact finish_spec ready current resolved
 
-theorem result_spec (h : Ready src s t tail.head.key.lead ctx kw tail.pos first)
+theorem result_spec [src.Fresh] (h : Ready src s t tail.head.key.lead ctx kw tail.pos first)
     (valid : tail.Valid src.spec t n types ps) :
     result src t tail ⦃ next u => delivers src s tail.head.key.lead
       (resultAt src tail.head.key.lead ctx kw n types ps tail.pos.val first) next u ⦄ := by

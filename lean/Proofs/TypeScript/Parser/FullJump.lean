@@ -36,7 +36,7 @@ private theorem jump_kind (u : full.Parser) (keyword : token.TokenKind) (id : Op
   · simp [jumpKind, hb]
   by_cases hc : specTokenKind keyword = .kwContinue <;> simp [jumpKind, hb, hc]
 
-theorem jump_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem jump_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (keyword : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (answer : Nat → Initial.Reply Full.Node) (hz : answer 0 = .fail .exhausted)
@@ -129,7 +129,7 @@ theorem jump_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
               split <;> first | decide | split <;> decide
             simp [tokens, toks, ht, Initial.Derivation.append, quiet.1, quiet.2]
 
-theorem read_break_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_break_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_break_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -138,7 +138,7 @@ theorem read_break_statement_spec (src : reader.Input) (s : full.Parser) (q : fu
     (fun n => Full.Read.run Full.grammar src.spec n .break_statement ctx q.pos.val) rfl
     (fun d => Full.Read.run_break_statement d)
 
-theorem read_continue_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_continue_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_continue_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -147,7 +147,7 @@ theorem read_continue_statement_spec (src : reader.Input) (s : full.Parser) (q :
     (fun n => Full.Read.run Full.grammar src.spec n .continue_statement ctx q.pos.val) rfl
     (fun d => Full.Read.run_continue_statement d)
 
-theorem read_debugger_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_debugger_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_debugger_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -163,7 +163,7 @@ theorem parse_break_statement_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ := by
   rw [parse_break_statement]
   simpa only [reader.Input.run_plain] using
-    read_break_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_break_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -172,7 +172,7 @@ theorem parse_continue_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ := by
   rw [parse_continue_statement]
   simpa only [reader.Input.run_plain] using
-    read_continue_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_continue_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -181,6 +181,6 @@ theorem parse_debugger_statement_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ := by
   rw [parse_debugger_statement]
   simpa only [reader.Input.run_plain] using
-    read_debugger_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_debugger_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jump

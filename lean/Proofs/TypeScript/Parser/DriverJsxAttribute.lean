@@ -7,7 +7,7 @@ open Spec.TypeScript
 
 open seedbed_typescript.parser.driver.jsx
 
-private theorem finish_spec {src : reader.Input} {s t : full.Parser} {depth : Nat}
+private theorem finish_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {depth : Nat}
     {head : Head} {ctx : Initial.Context} {first : Initial.Derivation} {«name» : Full.Node}
     {value : Option full.NodeId} {node : Option Full.Node} {stop : Usize}
     {answer : Initial.Reply Full.Node} (hc : head.context = full.project ctx)
@@ -30,7 +30,7 @@ private theorem finish_spec {src : reader.Input} {s t : full.Parser} {depth : Na
   simp [means, init, Full.jsxAttributeNode, Full.Node.inContext, hc, full.fullFlags_project,
     span, key.2.1, specSpan]
 
-private theorem value_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem value_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) («name» : full.Parsed) (v : Full.Node)
     (first eqTr : Initial.Derivation) (atPos : Usize)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -87,7 +87,7 @@ private theorem value_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     · rw [full.resolveOptional, show full.resolve _ _ = _ from valid]; rfl
     · change value.span.stop = _; rw [span]; rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     let call := Run src q.depth.val

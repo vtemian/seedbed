@@ -19,7 +19,7 @@ private theorem missing (src : Full.Read.Input) (ctx : Initial.Context) (start p
   rw [Full.externalOperand, Full.recoverExpression_miss, Full.missingExpressionReply]
   cases Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
-theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
+theorem resume_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (r : Reply)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .module_specifier ctx pos.val)) :
     resume src u lead pos r ⦃ next out => delivers src s lead.q

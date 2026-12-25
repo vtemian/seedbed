@@ -39,7 +39,7 @@ def dispatchPart (src : reader.Input) (t : full.Parser) (lead : branch.Lead)
       else ok (.Done (.Err (.Parse (.SyntaxError x.span.start))), t)
     | none => ok (.Done (.Err (.Parse (.SyntaxError x.span.start))), t)
 
-theorem dispatch_valid (h : Ready src s t lead ctx first)
+theorem dispatch_valid [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited)
     (rel : Resolved src t init head.initial) (x : token.Token)

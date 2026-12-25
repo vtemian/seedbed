@@ -36,7 +36,12 @@ pub(super) struct Spread {
     context: Context,
 }
 
-pub(super) fn spread(src: Input<'_>, state: &mut Parser, inner: Request, form: SpreadForm) -> Step {
+pub(super) fn spread(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    inner: Request,
+    form: SpreadForm,
+) -> Step {
     let token = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -110,7 +115,7 @@ pub(super) fn argument(inner: Request) -> Step {
     })
 }
 
-pub(super) fn element(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn element(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -185,7 +190,7 @@ pub(super) struct Literal {
     multi_line: bool,
 }
 
-pub(super) fn literal(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn literal(src: Input<'_, '_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -217,7 +222,7 @@ pub(super) fn literal(src: Input<'_>, state: &mut Parser, inner: Request, form: 
     )
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Literal, items: Items) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Literal, items: Items) -> Step {
     let offset = items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -244,7 +249,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: Literal, items: Items) -> Ste
 }
 
 pub(super) fn after_elements(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Literal,
     reply: Reply,

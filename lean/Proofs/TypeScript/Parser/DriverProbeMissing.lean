@@ -9,7 +9,7 @@ open list (Head)
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post}
 
-theorem Loop.missing_spec (l : Loop src s head ctx items post)
+theorem Loop.missing_spec [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (eq : read src head ctx = Full.probeParameterMissing src.spec head.depth.val
       Full.driverRules ctx head.items.span.stop.val) :

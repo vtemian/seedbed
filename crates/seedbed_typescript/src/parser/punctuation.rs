@@ -9,11 +9,19 @@ pub fn parse_empty_statement(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_empty_statement(Input { src, entry: None }, state, request)
+    read_empty_statement(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_empty_statement(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -31,11 +39,19 @@ pub fn parse_semicolon_element(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_semicolon_element(Input { src, entry: None }, state, request)
+    read_semicolon_element(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_semicolon_element(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -53,11 +69,19 @@ pub fn parse_rest_binding(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_rest_binding(Input { src, entry: None }, state, request)
+    read_rest_binding(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_rest_binding(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -75,11 +99,19 @@ pub fn parse_rest_parameter(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_rest_parameter(Input { src, entry: None }, state, request)
+    read_rest_parameter(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_rest_parameter(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -97,11 +129,19 @@ pub fn parse_jsdoc_all_type(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsdoc_all_type(Input { src, entry: None }, state, request)
+    read_jsdoc_all_type(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_jsdoc_all_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -124,11 +164,19 @@ pub fn parse_definite_assignment(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_definite_assignment(Input { src, entry: None }, state, request)
+    read_definite_assignment(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_definite_assignment(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -173,11 +221,19 @@ pub fn parse_assignment_operator(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_assignment_operator(Input { src, entry: None }, state, request)
+    read_assignment_operator(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_assignment_operator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -320,10 +376,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 1);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

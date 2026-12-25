@@ -12,7 +12,7 @@ theorem assignment_kind_eq (k : token.TokenKind) :
     assignment_kind k = ok (Full.assignmentSelect (specTokenKind k)).isSome := by
   cases k <;> rfl
 
-theorem read_assignment_operator_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_assignment_operator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_assignment_operator src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -54,6 +54,6 @@ theorem parse_assignment_operator_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .assignment_operator ctx q.pos.val) ⦄ := by
   rw [parse_assignment_operator]
   simpa only [reader.Input.run_plain] using
-    read_assignment_operator_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_assignment_operator_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.punctuation

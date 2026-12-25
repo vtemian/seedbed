@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.module_path
 
 open Spec.TypeScript
 
-theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem part_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     part src s q ⦃ r out => full.NodePost src.spec s r out
@@ -56,7 +56,7 @@ theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       exact named.segment_post .module_reference q.pos.val hv tokens
         (Full.moduleRight_committed _) post
 
-theorem finish_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (head : full.Parsed) (node : Full.Node) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (rel : full.NodeRel src.spec s head node head.span.stop.val) :
     entity.read_finish_entity src s head ⦃ r out => full.AtPost src.spec s r out

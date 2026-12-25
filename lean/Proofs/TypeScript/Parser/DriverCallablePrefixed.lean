@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-private theorem missing_parameters (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem missing_parameters (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
@@ -29,7 +29,7 @@ private theorem missing_parameters (src : reader.Input) (s t : full.Parser) (hea
       by simp [ht]⟩
   exact result_spec ready
 
-theorem prefixed_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem prefixed_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)

@@ -12,7 +12,7 @@ private theorem delimiter_eq (k : token.TokenKind) :
     show specTokenKind .Colon = .colon by rfl, show specTokenKind .Comma = .comma by rfl]
   by_cases c : specTokenKind k = .colon <;> by_cases m : specTokenKind k = .comma <;> simp [c, m]
 
-private theorem mark_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem mark_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (x : token.Token) :
     mark src mode x = ok (Full.indexMark src.spec ctx (specToken x)) := by
   simp only [mark, Full.indexMark, delimiter_eq, Std.bind_ok,
@@ -37,7 +37,7 @@ private theorem mark_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
       cases Full.indexDelimiter (specTokenKind value.kind) <;>
         by_cases right : specTokenKind value.kind = .rightBracket <;> simp [right]
 
-private theorem following_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem following_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (modded : Bool) (pos : Usize) :
     following src mode (full.project ctx) modded pos =
       ok (Full.indexFollowing src.spec ctx modded pos.val) := by
@@ -51,7 +51,7 @@ private theorem following_eq (src : reader.Input) (mode : token.Mode) (ctx : Ini
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases modded <;> cases Full.arrowName ctx (specTokenKind x.kind) <;> rfl
 
-private theorem first_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem first_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) :
     first src mode (full.project ctx) pos = ok (Full.indexFirst src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -73,7 +73,7 @@ private theorem first_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial
     cases (Full.modifierSelect (specTokenKind x.kind)).isSome <;>
       cases Full.arrowName ctx (specTokenKind x.kind) <;> simp [dots, right]
 
-theorem ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (q : full.Request) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     ahead src mode q = ok (Full.indexLook src.spec ctx q.pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal mode)

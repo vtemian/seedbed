@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.module_path
 
 open Spec.TypeScript
 
-private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem fallback_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) {s' : full.Parser}
     (ext : full.Extends s' s) (same : s.log.entries = s'.log.entries) :
@@ -36,7 +36,7 @@ private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.R
     rw [rel.1] at hit
     exact Delivers.done ⟨more, _, _, tr, hit, rel', tokens⟩
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start q ⦃ k => Delivers src (q.depth.val + 1)

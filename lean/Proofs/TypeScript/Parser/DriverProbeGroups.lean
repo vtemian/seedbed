@@ -22,7 +22,7 @@ theorem recorded_recovery {log : trace.Trace} {x : token.Token} (ht : t.log.entr
     groups.recorded s { t with log } { tokens := [specToken x] } := by
   simp [groups.recorded, added, ht]
 
-private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
+private theorem Loop.after_groups_none [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
     (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)
@@ -63,7 +63,7 @@ private theorem Loop.after_groups_none (l : Loop src s head ctx items post)
 abbrev groupRequest (head : Head) : full.Request :=
   ⟨head.items.span.stop, head.depth, head.context⟩
 
-theorem Loop.groups_spec (l : Loop src s head ctx items post) (ext : full.Extends s t)
+theorem Loop.groups_spec [src.Fresh] (l : Loop src s head ctx items post) (ext : full.Extends s t)
     (ht : t.log.entries = s.log.entries)
     (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal = .ok first)
     (eq : read src head ctx = Full.probeParameterAfterGroups src.spec (runAt src head)

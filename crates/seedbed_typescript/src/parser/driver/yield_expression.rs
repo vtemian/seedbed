@@ -120,7 +120,12 @@ fn expression_lead(allow_in: bool, kind: TokenKind) -> bool {
     NameRole::Ordinary.accepts(kind) || binary_lead(allow_in, kind)
 }
 
-pub(super) fn expression_start(src: Input<'_>, mode: Mode, allow_in: bool, next: &Token) -> bool {
+pub(super) fn expression_start(
+    src: Input<'_, '_>,
+    mode: Mode,
+    allow_in: bool,
+    next: &Token,
+) -> bool {
     if next.kind != TokenKind::KwImport {
         return expression_lead(allow_in, next.kind);
     }
@@ -137,7 +142,7 @@ fn delegated(kind: TokenKind) -> bool {
     kind == TokenKind::Star
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let keyword = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

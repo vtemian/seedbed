@@ -16,7 +16,7 @@ private theorem after_keep {src : reader.Input} {s : full.Parser} {q : full.Requ
     | Pending => simp only [resume, after_spread_choice, Std.bind_ok]
     | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, after_spread_choice, Std.bind_ok]
 
-private theorem choice_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (owner : Rule)
+private theorem choice_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (owner : Rule)
     (ctx other : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (mode : other.mode = specMode s.mode)
     (context : (q.freshAt q.pos).context = full.project other)
@@ -48,7 +48,7 @@ private theorem choice_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   · rw [after_keep miss, WP.spec_ok, Full.spreadChoice]
     exact Delivers.done ((dispatch.StagePost.tagged post owner "spread" q.pos.val quiet).keep miss _)
 
-theorem argument_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem argument_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     argument q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -79,7 +79,7 @@ private theorem element_post {src : Source} {pos : Nat} {s t : full.Parser} {r :
     rw [dispatch.ElementValue, ite_eq_right (ordinary v q tr hit)]
     exact rel
 
-theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     element src s q ⦃ next t => Delivers src (q.depth.val + 1) (binding_element.result src q.pos.val s

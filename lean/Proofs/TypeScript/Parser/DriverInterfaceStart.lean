@@ -20,7 +20,7 @@ structure Started (src : reader.Input) (s t : full.Parser) (lead : type_declarat
 variable {src : reader.Input} {s t : full.Parser} {lead : type_declaration.Lead}
   {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
 
-private theorem clauses_spec (h : Started src s t lead ctx v first)
+private theorem clauses_spec [src.Fresh] (h : Started src s t lead ctx v first)
     (params : Option full.Items) (ps : Option Full.Delimited)
     (related : Related src t params (ps.map Full.Delimited.items)) (pos : Usize)
     (lo : lead.start.val ≤ pos.val) (hi : pos.val ≤ src.spec.bytes.length) :
@@ -37,7 +37,7 @@ private theorem clauses_spec (h : Started src s t lead ctx v first)
   simp only [clauses, list.begin_eq, Std.bind_ok]
   exact rest_spec _ ready valid (Nat.lt_succ_self _)
 
-theorem after_parameters_spec (h : Started src s t lead ctx v first) (u : full.Parser) (r : Reply)
+theorem after_parameters_spec [src.Fresh] (h : Started src s t lead ctx v first) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
         .type_parameters ctx lead.pos.val)) :
@@ -86,7 +86,7 @@ theorem after_parameters_spec (h : Started src s t lead ctx v first) (u : full.P
     rw [WP.spec_ok]
     exact result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

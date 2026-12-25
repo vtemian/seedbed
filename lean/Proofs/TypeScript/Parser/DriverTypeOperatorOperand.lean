@@ -37,7 +37,7 @@ abbrev read (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (x :
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {x : token.Token}
 
-theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
+theorem Prefix.finish_spec [src.Fresh] (a : Prefix src s t q ctx x) (op : full.TypeOperator)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (ok : item.Valid src.spec x.span.stop.val u value item.stop.val)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
@@ -71,7 +71,7 @@ theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, built, ?_⟩
   simp [same, tokens, a.tokens]
 
-theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
+theorem Prefix.request_spec [src.Fresh] (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.typeOperatorFinish ctx q.pos.val
       op.decode (specToken x) (read src q ctx x)))
       (.Call (.Node .TypeOperator) (child q x) (.Types (.Operand (header s q x op)))) t := by
@@ -105,7 +105,7 @@ theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
     exact a.finish_spec op u item v tr more
       ⟨rfl, valid.node_rel, valid.lo, valid.gap, valid.bound⟩ tokens
 
-theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
+theorem Prefix.operand_spec [src.Fresh] (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
     operand src t (header s q x op) (child q x) ⦃ next out => Delivers src (q.depth.val + 1)
       (cursorPost src q.pos.val s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
         (Full.constituentReply src.spec ctx x.span.stop.val .intersection

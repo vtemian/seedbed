@@ -19,7 +19,7 @@ private theorem boundary_eq (k : token.TokenKind) : boundary k =
     ok (specTokenKind k == .rightBracket || specTokenKind k == .comma) := by
   cases k <;> simp only [boundary, kind_eq, Std.bind_ok] <;> rfl
 
-private theorem Ready.request_spec (a : Ready src s t head ctx pre first) :
+private theorem Ready.request_spec [src.Fresh] (a : Ready src s t head ctx pre first) :
     Delivers src (head.inner.depth.val + 1)
       (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first (read src head ctx)))
       (.Call (.Node head.shape.rule) head.inner (.Types (.TupleOperand head))) t := by
@@ -56,7 +56,7 @@ private theorem Ready.request_spec (a : Ready src s t head ctx pre first) :
     simp only [after_operand, unpack, Std.bind_ok]
     exact a.finish_cursor_spec u item v tr more valid tokens
 
-private theorem Ready.missing_spec (a : Ready src s t head ctx pre first) :
+private theorem Ready.missing_spec [src.Fresh] (a : Ready src s t head ctx pre first) :
     missing t head ⦃ next u => Delivers src (head.inner.depth.val + 1)
       (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first
         (.hit (Full.Node.missingType ctx head.inner.pos.val) head.inner.pos.val {}))) next u ⦄ := by
@@ -79,7 +79,7 @@ private theorem Ready.missing_spec (a : Ready src s t head ctx pre first) :
   rw [← stop] at finish
   exact finish
 
-theorem Ready.operand_spec (a : Ready src s t head ctx pre first) :
+theorem Ready.operand_spec [src.Fresh] (a : Ready src s t head ctx pre first) :
     operand src t head ⦃ next u => Delivers src (head.inner.depth.val + 1)
       (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first (Full.tupleOperandReply
         src.spec ctx head.inner.pos.val (read src head ctx)))) next u ⦄ := by
@@ -107,7 +107,7 @@ theorem Ready.operand_spec (a : Ready src s t head ctx pre first) :
       · simp only [request_eq, Std.bind_ok, WP.spec_ok]
         exact a.request_spec
 
-theorem rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem rest_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     rest src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

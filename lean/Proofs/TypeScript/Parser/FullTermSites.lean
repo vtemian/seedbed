@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.terminator
 
 open Spec.TypeScript
 
-theorem read_do_while_terminator_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_do_while_terminator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_do_while_terminator src s q ⦃ r out => TermPost s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .do_while_terminator ctx q.pos.val) ⦄ := by
@@ -45,9 +45,9 @@ theorem parse_do_while_terminator_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .do_while_terminator ctx q.pos.val) ⦄ := by
   rw [parse_do_while_terminator]
   simpa only [reader.Input.run_plain] using
-    read_do_while_terminator_spec ⟨src, none⟩ s q ctx hm h
+    read_do_while_terminator_spec ⟨src, none, none⟩ s q ctx hm h
 
-theorem read_type_member_terminator_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_type_member_terminator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_type_member_terminator src s q ⦃ r out => TermPost s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .type_member_terminator ctx q.pos.val) ⦄ := by
@@ -84,6 +84,6 @@ theorem parse_type_member_terminator_spec (src : Slice U8) (s : full.Parser) (q 
       (Initial.run Full.grammar (specSource src) q.depth.val .type_member_terminator ctx q.pos.val) ⦄ := by
   rw [parse_type_member_terminator]
   simpa only [reader.Input.run_plain] using
-    read_type_member_terminator_spec ⟨src, none⟩ s q ctx hm h
+    read_type_member_terminator_spec ⟨src, none, none⟩ s q ctx hm h
 
 end seedbed_typescript.parser.terminator

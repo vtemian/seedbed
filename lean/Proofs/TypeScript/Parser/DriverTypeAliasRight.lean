@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t : full.Parser} {lead : type_declaration.Lead}
     {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
     {tail : Tail} {ps : Option Full.Delimited}
 
-theorem after_body_spec (h : Ready src s t tail.lead ctx v first)
+theorem after_body_spec [src.Fresh] (h : Ready src s t tail.lead ctx v first)
     (params : Resolved src t tail.params ps) (lo : tail.lead.start.val ≤ tail.pos.val)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
@@ -41,7 +41,7 @@ theorem after_body_spec (h : Ready src s t tail.lead ctx v first)
     exact finish_spec (tail := tail) (h.grow (next := tr) more tokens) (params.grow more) lo
       item.node.id ty item.stop valid.node_rel.2.2 (valid.lo.trans valid.gap) valid.bound
 
-theorem equal_spec (h : Ready src s t lead ctx v first) (items : Option full.Items) (pos : Usize)
+theorem equal_spec [src.Fresh] (h : Ready src s t lead ctx v first) (items : Option full.Items) (pos : Usize)
     (params : Resolved src t items ps) (lo : lead.start.val ≤ pos.val) :
     equal src t lead items pos ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.aliasEqual src.spec

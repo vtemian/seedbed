@@ -77,7 +77,7 @@ private theorem parent_eq (link : Linked src.spec.bytes s head.lead.q.context ct
     rw [hc, entry]
     exact jsx_key.equal_parent (src := src.src) parent hm form shape
 
-theorem mismatch_spec {id : full.NodeId} (h : head.Valid src.spec.bytes s ctx v)
+theorem mismatch_spec [src.Fresh] {id : full.NodeId} (h : head.Valid src.spec.bytes s ctx v)
     (hid : head.name = some id) (rel : full.NodeRel src.spec.bytes s p last p.span.stop.val)
     (shape : last.kind = .jsxClosingElement ∧ Full.JsxName last.jsxName ∧
       last.span.start + 2 ≤ last.span.stop) (items : Initial.Items Full.Node) :

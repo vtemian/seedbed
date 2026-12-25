@@ -14,7 +14,7 @@ private theorem ordinary_eq (ctx : Initial.Context) (k : token.TokenKind) :
   have eof : Initial.NameRole.ordinary.accepts .eof = false := by decide +kernel
   simp [specTokenKind, Full.heritageOrdinary, Full.primaryLead, eof]
 
-private theorem object_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem object_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     object src mode pos = ok (Full.heritageObject src.spec ctx pos.val) := by
   obtain ⟨first, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -39,7 +39,7 @@ private theorem object_eq (src : reader.Input) (mode : token.Mode) (ctx : Initia
       simp only [specScan, show (specToken next).kind = specTokenKind next.kind by rfl]
       cases next.kind <;> rfl
 
-private theorem name_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem name_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     «name» src mode ctx.flags.allowIn pos = ok (Full.heritageName src.spec ctx pos.val) := by
   obtain ⟨next, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -57,7 +57,7 @@ def Answer (pos : Nat) : core.result.Result Bool error.ParseError → Initial.Re
   | .Err (.Lexical e) => .fail (.lexical (specLexError e))
   | .Err _ => .fail .miss
 
-theorem ahead_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem ahead_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     ahead src mode q ⦃ r => Answer q.pos.val r =
       Full.heritageStartReply src.spec ctx q.pos.val ∧

@@ -62,7 +62,7 @@ private theorem run_literal (f : Form) (d : Nat) :
   | Array => exact Full.run_incremental_array_literal (extra := Full.driverRules) (ctx := ctx) d rfl
   | Object => exact Full.run_incremental_object_literal (extra := Full.driverRules) (ctx := ctx) d rfl
 
-private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (q : full.Request)
+private theorem after_elements_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (q : full.Request)
     (f : Form) (ctx : Initial.Context) (left : token.Token) (multi : Bool) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -115,7 +115,7 @@ private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (
       Full.collectionClose_settled closed
     simp [tokens, ht]
 
-theorem literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Form)
+theorem literal_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (f : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     literal src s q f ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

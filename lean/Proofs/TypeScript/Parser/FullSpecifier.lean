@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.specifier
 
 open Spec.TypeScript
 
-theorem specifier_parts_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem specifier_parts_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (importing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     specifier_parts src s q ⦃ r out => full.Post (PartRel (specSource src.src)) s r out
@@ -39,7 +39,7 @@ theorem specifier_parts_spec (src : reader.Input) (s : full.Parser) (q : full.Re
   exact full.Post.tagged (quiet := by cases importing <;> decide)
     (attempt_spec src v q false false ctx (by rw [hv, mu]) hc vv h32)
 
-theorem specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem specifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (importing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (answer : Nat → Initial.Reply Full.Node) (hz : answer 0 = .fail .exhausted)
@@ -72,7 +72,7 @@ theorem specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hit, hc]
       exact publish_spec ctx importing ext h32 rel bounds tokens
 
-theorem read_import_specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_import_specifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_import_specifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -81,7 +81,7 @@ theorem read_import_specifier_spec (src : reader.Input) (s : full.Parser) (q : f
     (fun n => Full.Read.run Full.grammar src.spec n .import_specifier ctx q.pos.val) rfl
     (fun d => Full.Read.run_import_specifier d)
 
-theorem read_export_specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_export_specifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_export_specifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -97,7 +97,7 @@ theorem parse_import_specifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .import_specifier ctx q.pos.val) ⦄ := by
   rw [parse_import_specifier]
   simpa only [reader.Input.run_plain] using
-    read_import_specifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_import_specifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_export_specifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -106,6 +106,6 @@ theorem parse_export_specifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .export_specifier ctx q.pos.val) ⦄ := by
   rw [parse_export_specifier]
   simpa only [reader.Input.run_plain] using
-    read_export_specifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_export_specifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.specifier

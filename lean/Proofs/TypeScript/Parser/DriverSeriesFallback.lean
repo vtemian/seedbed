@@ -13,7 +13,7 @@ abbrev alternative (src : reader.Input) (head : Head) (ctx : Initial.Context) (d
   Full.constituentReply src.spec ctx pos.val head.level.spec
     (head.level.spec.read (calls src depth) ctx pos.val)
 
-theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
+theorem Ready.fallback_spec [src.Fresh] (h : Ready src s t head ctx depth start pos done) :
     fallback src t head pos ⦃ next u => Goal src s depth start (done (Initial.cutReply pos.val
       (alternative src head ctx depth pos))) next u ⦄ := by
   have probe : head.list.context.type_probe = ctx.flags.typeProbe := by rw [h.context]; rfl
@@ -57,7 +57,7 @@ theorem Ready.fallback_spec (h : Ready src s t head ctx depth start pos done) :
 def tryCallable (ctx : Initial.Context) (pos : Nat) (other value : NReply) : NReply :=
   Initial.cutReply pos (Initial.choiceReply (Full.TypeSeries.checked ctx pos value) other)
 
-theorem Ready.callable (h : Ready src s t head ctx depth start pos done)
+theorem Ready.callable [src.Fresh] (h : Ready src s t head ctx depth start pos done)
     (k : rule.NodeRule) (phase : Phase) (plain : nodeLike k = true)
     (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
     (shape : phase = .Function pos ∨ phase = .Constructor pos) (other : NReply)

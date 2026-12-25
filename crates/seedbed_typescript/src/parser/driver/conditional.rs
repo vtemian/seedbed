@@ -33,7 +33,7 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
 }
 
 pub(super) fn after_test(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     saved: usize,
     inner: Request,
@@ -79,7 +79,12 @@ pub(super) fn after_test(
     )
 }
 
-pub(super) fn after_true(src: Input<'_>, state: &mut Parser, head: &Middle, reply: Reply) -> Step {
+pub(super) fn after_true(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    head: &Middle,
+    reply: Reply,
+) -> Step {
     let yes = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(value) => value,

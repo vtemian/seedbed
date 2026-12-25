@@ -280,7 +280,7 @@ private theorem settled (can : memory.Eligible src s k q m) (ctx : Initial.Conte
   have present : (Full.grammar (rule.decode k)).isSome = true := by
     rw [← rule.encode_available, rule.encode_decode]
     rfl
-  obtain ⟨bytes, entry⟩ := src
+  obtain ⟨bytes, entry, _⟩ := src
   have entry := can.entry
   dsimp only at entry
   subst entry

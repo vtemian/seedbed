@@ -20,7 +20,7 @@ private theorem missing (src : Full.Read.Input) (ctx : Initial.Context) (start p
   rw [Full.exportValueOperand, Full.recoverExpression_miss, Full.missingExpressionReply]
   cases Initial.Doc.Reader.scan ⟨(valueContext ctx).mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
-private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Bool) (r : Reply)
+private theorem resume_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (equals : Bool) (r : Reply)
     (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .assignment_expression (valueContext ctx) pos.val)) :
     resume src u lead (equals, pos) r ⦃ next out => delivers src s lead.q
@@ -69,7 +69,7 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Boo
     simp only [means]
     rfl
 
-theorem operand_spec (h : Ready src s t lead ctx pos first) (equals : Bool) :
+theorem operand_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (equals : Bool) :
     operand lead equals pos ⦃ k => delivers src s lead.q
       (Initial.prependReply first (Full.exportValueOperand src.spec ctx lead.start.val
         pos.val lead.q.depth.val equals

@@ -14,7 +14,7 @@ abbrev HeadGoal (src : reader.Input) (s : full.Parser) (lead : Lead) (ctx : Init
   Goal src s lead (Full.branchAfterHead src.spec ctx pos (read src lead)
     (Initial.prependReply first a))
 
-private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
+private theorem Ready.then_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val)
     (testRel : full.Means src.spec t testId test) :
     child lead (.Then testId) ⦃ next => HeadGoal src s lead ctx pos first
@@ -52,7 +52,7 @@ private theorem Ready.then_spec (pos : Nat) (h : Ready src s t lead ctx first)
     simp only [resume, advance_eq, Std.bind_ok, Full.branchThen_hit _ _ body, start]
     exact ready.alternative_spec (testRel.grow more.2.2.1) resolved last
 
-theorem Ready.close_spec (pos : Nat) (h : Ready src s t lead ctx first)
+theorem Ready.close_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val)
     (testRel : full.Means src.spec t testId test) :
     close src t lead testId ⦃ next out => HeadGoal src s lead ctx pos first

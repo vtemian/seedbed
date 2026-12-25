@@ -22,11 +22,11 @@ structure Resolved (src : reader.Input) (t : full.Parser) (tail : Tail) (param :
   question : Slot src t tail.body.question markerValue
   result : Slot src t tail.ty ty
 
-theorem Resolved.grow (f : Resolved src t tail param «name» markerValue ty) (more : full.Extends t u) :
+theorem Resolved.grow [src.Fresh] (f : Resolved src t tail param «name» markerValue ty) (more : full.Extends t u) :
     Resolved src u tail param «name» markerValue ty :=
   ⟨f.parameter.grow more.2.2.1, f.remap.grow more, f.question.grow more, f.result.grow more⟩
 
-theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
+theorem close_spec [src.Fresh] {items : full.Items} {ms : Initial.Items Full.Node}
     (a : Ready src s t tail.body.key.lead ctx items.span.stop first ro)
     (f : Resolved src t tail param «name» markerValue ty)
     (rel : full.ItemsRel src.spec t items ms items.span.stop.val) :

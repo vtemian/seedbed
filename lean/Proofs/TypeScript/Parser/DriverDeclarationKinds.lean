@@ -20,7 +20,7 @@ theorem named_eq (ctx : Initial.Context) (x : token.Token) :
     Full.namedDeclaration, show (specToken x).kind = specTokenKind x.kind by rfl]
   cases (specToken x).precedingLineBreak <;> rfl
 
-theorem follows_export_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem follows_export_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (x : token.Token) (hm : ctx.mode = specMode mode) :
     follows_export src mode (full.project ctx) x =
       ok (Full.exportDeclarationNext src.spec ctx (specToken x)) := by
@@ -90,7 +90,7 @@ private theorem eq (a b : TokenKind) : decide (a = b) = (a == b) := by
   apply Bool.eq_iff_iff.mpr
   simp
 
-theorem terminal_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem terminal_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (word next : token.Token)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     terminal src mode q word.kind next = ok (Full.declarationTerminal src.spec

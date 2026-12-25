@@ -17,7 +17,7 @@ private theorem named_eq (k : token.TokenKind) :
     show specTokenKind .KwThis = .kwThis by rfl, show specTokenKind .KwNew = .kwNew by rfl]
   by_cases first : specTokenKind k = .kwThis <;> simp [first]
 
-private theorem starts_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem starts_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode)
     (hp : first.span.stop.val ≤ src.spec.bytes.length) :
     starts src mode (full.project ctx) first ⦃ r =>
@@ -57,7 +57,7 @@ private theorem after_hit_eq (t : full.Parser) (saved : Usize) (q : full.Request
     after_typed t ⟨saved, q, key⟩ (.Ok x) = cursor.publish t (wrap q key item.node) item.stop := by
   cases key <;> simp only [after_typed, unpacked, Std.bind_ok] <;> rfl
 
-private theorem typed_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem typed_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (start : Usize) (key : Option full.Parsed) (id : Option Full.Node)
     (label : String) (seen : List Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -121,7 +121,7 @@ private theorem typed_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
           Initial.Derivation.observed_prepend]
         simp [tokens, ht])
 
-theorem parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem parameter_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     parameter src s q ⦃ next t => Delivers src (q.depth.val + 1)

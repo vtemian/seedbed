@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.binding_element
 
 open Spec.TypeScript
 
-theorem elision_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem elision_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (token : token.Token)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (valid : q.pos.val ≤ src.spec.bytes.length)
@@ -46,7 +46,7 @@ theorem elision_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       exact ⟨p, token.span.stop, rfl, rfl, rfl, rel.2⟩
     · simp [same, t, ht, quiet.1, quiet.2]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s

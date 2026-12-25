@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.declarations
 
 open Spec.TypeScript
 
-theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem word_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (kind : full.DeclarationKind) (key : token.TokenKind) :
@@ -31,7 +31,7 @@ theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     rw [hit, Full.import_bind_hit, start]
     exact contents_spec src s t q ctx kind span tr hm hc h h32 ih ext lo hi seen
 
-theorem using_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem using_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     using_declaration src s q ⦃ k u => Delivers src (q.depth.val + 1)
@@ -42,7 +42,7 @@ theorem using_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rintro ⟨k, u⟩ result
   exact result.tagged _ _ _
 
-theorem await_using_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem await_using_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     await_using src s q ⦃ k u => Delivers src (q.depth.val + 1)

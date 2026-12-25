@@ -35,7 +35,7 @@ fn property_literal(kind: TokenKind, braced: bool) -> Option<Kind> {
     }
 }
 
-pub(super) fn property_name(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn property_name(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -53,7 +53,7 @@ pub(super) fn property_name(src: Input<'_>, state: &mut Parser, inner: Request) 
     }
 }
 
-pub(super) fn bracket(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn bracket(src: Input<'_, '_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -85,7 +85,7 @@ pub(super) fn bracket(src: Input<'_>, state: &mut Parser, inner: Request, form: 
     )
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
     let offset = child.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -118,7 +118,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -
     }
 }
 
-pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(child) => close(src, state, head, child),
@@ -137,7 +137,16 @@ pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Rep
 
 #[cfg(test)]
 pub(super) fn bracket_plain(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
-    bracket(Input { src, entry: None }, state, inner, form)
+    bracket(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        inner,
+        form,
+    )
 }
 
 #[cfg(test)]

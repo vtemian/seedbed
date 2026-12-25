@@ -9,7 +9,7 @@ use crate::text::Span;
 use crate::token::Mode;
 use alloc::boxed::Box;
 
-fn request(src: Input<'_>, mode: Mode, head: Head) -> Step {
+fn request(src: Input<'_, '_>, mode: Mode, head: Head) -> Step {
     let pos = head.items.span.stop;
     if member_look::ahead(src, mode, pos) {
         let child = Request {
@@ -27,7 +27,7 @@ fn request(src: Input<'_>, mode: Mode, head: Head) -> Step {
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &Parser, inner: Request) -> Step {
     let span = Span {
         start: inner.pos,
         stop: inner.pos,
@@ -39,7 +39,7 @@ pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn after_item(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_item(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(item)) => request(
             src,

@@ -5,7 +5,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, Mode, TokenKind};
 
-fn ahead(src: Input<'_>, mode: Mode, inner: Request) -> bool {
+fn ahead(src: Input<'_, '_>, mode: Mode, inner: Request) -> bool {
     let Ok(first) = scan(src, inner.pos, Goal::Normal, mode) else {
         return false;
     };
@@ -18,7 +18,7 @@ fn ahead(src: Input<'_>, mode: Mode, inner: Request) -> bool {
     next.kind == TokenKind::KwIs && !next.preceding_line_break()
 }
 
-pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &Parser, inner: Request) -> Step {
     if ahead(src, state.mode, inner) {
         Step::Call(
             Rule::Node(NodeRule::TypePredicate),

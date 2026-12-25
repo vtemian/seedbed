@@ -48,7 +48,7 @@ theorem unsigned_literal_spec {src : Source} {s : full.Parser} {ctx : Initial.Co
     rw [hs] at publish
     exact publish
 
-theorem read_literal_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_literal_type_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_literal_type src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -107,6 +107,6 @@ theorem parse_literal_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .literal_type ctx q.pos.val) ⦄ := by
   rw [parse_literal_type]
   simpa only [reader.Input.run_plain] using
-    read_literal_type_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_literal_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.literal_type

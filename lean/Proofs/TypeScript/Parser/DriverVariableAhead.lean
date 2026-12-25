@@ -26,7 +26,7 @@ private theorem keyword_spec (k : token.TokenKind) :
 private theorem test_eq (a b : TokenKind) : decide (a = b) = (a == b) :=
   Bool.eq_iff_iff.mpr (decide_eq_true_iff.trans beq_iff_eq.symm)
 
-private theorem resource_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+private theorem resource_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     resource src mode pos ⦃ b => b = Full.resourceAhead src.spec ctx pos.val ⦄ := by
   rw [resource, Full.resourceAhead]
@@ -44,7 +44,7 @@ private theorem resource_spec (src : reader.Input) (mode : token.Mode) (pos : Us
         simp only [↓reduceIte, Bool.not_false, Bool.not_true, Bool.false_eq_true,
           Bool.true_and, Bool.false_and, Bool.true_or, Bool.false_or, WP.spec_ok]; rfl
 
-theorem allowed_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem allowed_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (kind : full.DeclarationKind) (hm : ctx.mode = specMode mode) :
     allowed src mode pos kind ⦃ b =>
       b = Full.variableAllowed src.spec ctx pos.val kind.spec ⦄ := by
@@ -92,7 +92,7 @@ theorem allowed_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
       · exact resource_spec src mode x.span.stop ctx hm
       · rw [WP.spec_ok]
 
-theorem lead_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem lead_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     lead src mode pos ⦃ b => b = (Full.variableAhead src.spec ctx pos.val).isSome ⦄ := by
   rw [lead, Full.variableAhead]

@@ -28,7 +28,7 @@ fn body(lead: Lead) -> Step {
     )
 }
 
-pub(super) fn quoted(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn quoted(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let mode = Mode::Word(q.context);
     let kw = match import_token::take(src, state, q.pos, TokenKind::KwModule, mode) {
@@ -55,7 +55,7 @@ pub(super) fn quoted(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn global(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn global(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let word = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -99,7 +99,7 @@ fn finish(state: &mut Parser, lead: Lead, block: Option<NodeId>, stop: usize) ->
     )
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => finish(state, lead, Some(n.id), n.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => match read_checked_stop(src, state, lead.q) {

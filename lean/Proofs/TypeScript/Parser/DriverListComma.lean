@@ -13,7 +13,7 @@ def CommaRel (src : Source) (head : Head) (out : full.Parser) (next : Head)
   next.context = head.context ∧ next.items.trailing_comma = xs.trailingComma ∧
   xs.span.stop = stop ∧ next.Valid src out xs
 
-theorem comma_at_spec (src : reader.Input) (s : full.Parser) (head : Head) (item : full.Parsed)
+theorem comma_at_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (head : Head) (item : full.Parsed)
     (cursor : Usize) (ctx : Initial.Context) {items : Initial.Items Full.Node} {v : Full.Node}
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
     (valid : head.Valid src.spec s items)
@@ -48,7 +48,7 @@ theorem comma_at_spec (src : reader.Input) (s : full.Parser) (head : Head) (item
     rw [WP.spec_ok]
     exact ⟨ext, _, _, _, rfl, ⟨saved, start, depth, context, flag, rfl, ok⟩, tokens⟩
 
-theorem comma_spec (src : reader.Input) (s : full.Parser) (head : Head) (item : full.Parsed)
+theorem comma_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (head : Head) (item : full.Parsed)
     (ctx : Initial.Context) {items : Initial.Items Full.Node} {v : Full.Node}
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
     (valid : head.Valid src.spec s items)

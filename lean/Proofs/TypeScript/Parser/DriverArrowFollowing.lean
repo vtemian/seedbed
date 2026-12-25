@@ -15,7 +15,7 @@ def readDecision : core.result.Result Decision error.LexError → Except Diagnos
   | .Err e => .error (specLexError e)
   | .Ok d => .ok d.decode
 
-theorem following_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem following_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (marker : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     following src mode pos marker ⦃ r => readFollowing r =
       Full.arrowFollowingTokens src.spec ctx pos.val (specTokenKind marker) ⦄ := by
@@ -50,7 +50,7 @@ theorem following_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
       simp only [Std.bind_ok, WP.spec_ok]
       rfl
 
-theorem tsx_after_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem tsx_after_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     tsx_after src mode pos ⦃ r => readDecision r = Full.tsxArrowAfter src.spec ctx pos.val ⦄ := by
   unfold tsx_after Full.tsxArrowAfter
@@ -69,7 +69,7 @@ theorem tsx_after_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
     apply (WP.spec_ok _).mpr
     simp only [readDecision, decode_encode]
 
-theorem paren_at_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem paren_at_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     paren_at src mode (full.project ctx) pos ⦃ r =>
       readDecision r = Full.parenArrowAt src.spec ctx pos.val ⦄ := by

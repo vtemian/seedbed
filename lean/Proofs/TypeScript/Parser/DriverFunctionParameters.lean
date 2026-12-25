@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {kind : Initial.FunctionKind} {head : Head} {build : Full.FunctionBuilder}
   {types : Option Full.Delimited} {first : Initial.Derivation} {pos : Usize}
 
-private theorem after_parameters_spec (h : Ready src s t head ctx scope kind pos first)
+private theorem after_parameters_spec [src.Fresh] (h : Ready src s t head ctx scope kind pos first)
     (valid : head.Valid src.spec t ctx build types) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src head.key.q .parameter_list (scope.enter (.parameters kind)) pos.val)) :
@@ -45,7 +45,7 @@ private theorem after_parameters_spec (h : Ready src s t head ctx scope kind pos
     simp only [Initial.cutReply, Full.import_bind_hit, Full.prependReply_append]
     exact result_spec ready fields
 
-theorem parameters_spec (h : Ready src s t head ctx scope kind pos first)
+theorem parameters_spec [src.Fresh] (h : Ready src s t head ctx scope kind pos first)
     (valid : head.Valid src.spec t ctx build types) :
     parameters src t.mode head pos ⦃ next => delivers src s head.key.q
       (Initial.prependReply first (Full.functionParams src.spec scope pos.val

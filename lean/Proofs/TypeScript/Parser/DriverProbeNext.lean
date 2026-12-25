@@ -42,7 +42,7 @@ private theorem comma_fail {source : Full.Read.Input} {pos : Nat} {why : Initial
 
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {post : Post}
 
-private theorem Loop.afterParameter (l : Loop src s head ctx items post)
+private theorem Loop.afterParameter [src.Fresh] (l : Loop src s head ctx items post)
     {item : full.Parsed} {first : Initial.Derivation} (ext : full.Extends s t)
     (ht : groups.recorded s t first)
     (rel : full.NodeRel src.spec t item v item.span.stop.val)
@@ -76,7 +76,7 @@ private theorem Loop.afterParameter (l : Loop src s head ctx items post)
     rw [eq, sep]
     rfl
 
-theorem Loop.next_spec (l : Loop src s head ctx items post) :
+theorem Loop.next_spec [src.Fresh] (l : Loop src s head ctx items post) :
     (do let k ← next head; ok (k, s)) ⦃ k u => Goal src head post k u ⦄ := by
   simp only [next, child, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)

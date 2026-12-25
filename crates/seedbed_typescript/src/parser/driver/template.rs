@@ -38,7 +38,12 @@ fn next_span(flavor: Flavor, head: NodeId, spans: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, flavor: Flavor) -> Step {
+pub(super) fn start(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    inner: Request,
+    flavor: Flavor,
+) -> Step {
     let goal = match flavor {
         Flavor::Ordinary | Flavor::Type => Goal::TemplateStart,
         Flavor::Tagged => Goal::Normal,
@@ -88,7 +93,7 @@ pub(super) fn span(inner: Request, flavor: Flavor) -> Step {
 }
 
 fn continuation(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     flavor: Flavor,
     context: Context,
@@ -132,7 +137,7 @@ fn continuation(
 }
 
 pub(super) fn after_child(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     flavor: Flavor,
     context: Context,

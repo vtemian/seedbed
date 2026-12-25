@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.decorators
 
 open Spec.TypeScript
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let next ← start s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

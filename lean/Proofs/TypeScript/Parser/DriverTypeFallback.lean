@@ -8,7 +8,7 @@ open Spec.TypeScript
 private theorem opener_eq (k : token.TokenKind) :
     opener k = ok (Full.recoveryOpener (specTokenKind k)) := by cases k <;> rfl
 
-private theorem recover_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem recover_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     recover src s q s.log.live ⦃ next u => Delivers src (q.depth.val + 1)
@@ -48,7 +48,7 @@ private theorem recover_spec (src : reader.Input) (s : full.Parser) (q : full.Re
     rw [WP.spec_ok]
     exact ready.name_spec
 
-private theorem direct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem direct_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let k ← ordinary src s.mode q s.log.live; ok (k, s)) ⦃ next t =>
@@ -59,7 +59,7 @@ private theorem direct_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   rw [WP.spec_ok]
   exact done
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

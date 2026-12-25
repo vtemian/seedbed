@@ -62,7 +62,7 @@ pub(super) fn begin(head: Head) -> Step {
     )
 }
 
-fn complete(src: Input<'_>, s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
+fn complete(src: Input<'_, '_>, s: &mut Parser, h: Head, mods: Option<Items>) -> Step {
     match h.target {
         Target::Probe(list) => parameter_probe::after_groups(src, s, list, mods),
         Target::Declaration(exported) => {
@@ -78,7 +78,7 @@ fn complete(src: Input<'_>, s: &mut Parser, h: Head, mods: Option<Items>) -> Ste
 }
 
 fn keywords(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     pos: usize,
@@ -102,7 +102,7 @@ fn keywords(
     )
 }
 
-pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn first(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Items(leading)) => keywords(src, state, head, leading.span.stop, Some(leading)),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -114,7 +114,7 @@ pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply
     }
 }
 
-fn last(src: Input<'_>, state: &mut Parser, head: Head, items: Items) -> Step {
+fn last(src: Input<'_, '_>, state: &mut Parser, head: Head, items: Items) -> Step {
     let child = head.at(items.span.stop);
     let all = match read_modifier_list(src, state, child) {
         Ok(words) => join(items, &words),
@@ -124,7 +124,12 @@ fn last(src: Input<'_>, state: &mut Parser, head: Head, items: Items) -> Step {
     complete(src, state, head, Some(all))
 }
 
-pub(super) fn trailing(src: Input<'_>, state: &mut Parser, middle: Middle, reply: Reply) -> Step {
+pub(super) fn trailing(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    middle: Middle,
+    reply: Reply,
+) -> Step {
     let head = middle.head;
     let more = match reply {
         Ok(Value::Items(more)) => more,

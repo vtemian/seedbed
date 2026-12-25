@@ -16,7 +16,7 @@ struct Label {
 }
 
 fn colon(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     dots: Option<Token>,
     name: Token,
@@ -38,7 +38,7 @@ fn colon(
 }
 
 fn question(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     dots: Option<Token>,
     name: Token,
@@ -62,7 +62,7 @@ fn question(
 }
 
 fn label_at(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     dots: Option<Token>,
     name: Token,
@@ -74,7 +74,7 @@ fn label_at(
     }
 }
 
-fn read(src: Input<'_>, mode: Mode, pos: usize, active: bool) -> Result<Label, ParseError> {
+fn read(src: Input<'_, '_>, mode: Mode, pos: usize, active: bool) -> Result<Label, ParseError> {
     let first = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -132,7 +132,7 @@ fn prefix(state: &mut Parser, q: Request, label: Label) -> Result<Head, ParseErr
     })
 }
 
-pub(super) fn named(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn named(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let label = match read(src, state.mode, q.pos, q.depth != 0) {
         Ok(label) => label,
         Err(e) => return failed(e),
@@ -143,7 +143,7 @@ pub(super) fn named(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn element(src: Input<'_>, state: &Parser, q: Request) -> Step {
+pub(super) fn element(src: Input<'_, '_>, state: &Parser, q: Request) -> Step {
     match read(src, state.mode, q.pos, true) {
         Ok(_) => Step::Call(
             Rule::Node(NodeRule::NamedTupleMember),

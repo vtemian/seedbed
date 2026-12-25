@@ -30,7 +30,7 @@ pub(super) fn allows(mode: Mode, kind: TokenKind) -> bool {
     !unary_op(kind) && kind != TokenKind::KwAwait
 }
 
-pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -48,7 +48,12 @@ pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn after_base(src: Input<'_>, state: &mut Parser, base: &Base, reply: Reply) -> Step {
+pub(super) fn after_base(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    base: &Base,
+    reply: Reply,
+) -> Step {
     let left = match reply {
         Ok(Value::Node(left)) => left,
         other => return Step::Done(other),

@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {lead : Token × Full.Node} {names : List Full.Node} {first : Initial.Derivation}
 
-theorem Ready.tail_spec (h : Ready src s t head ctx lead names first)
+theorem Ready.tail_spec [src.Fresh] (h : Ready src s t head ctx lead names first)
     (fuel : Nat) (room : src.spec.bytes.length - head.pos.val < fuel) :
     next head ⦃ k => Goal src s head (Initial.prependReply first
       (Full.namespaceRest src.spec ctx head.pos.val (read src head)

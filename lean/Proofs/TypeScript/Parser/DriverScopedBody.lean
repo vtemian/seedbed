@@ -9,7 +9,7 @@ open Spec.TypeScript branch
 variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {head : Full.Node} {headId : full.NodeId}
 
-theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
+theorem reject_spec [src.Fresh] {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
     (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
@@ -42,7 +42,7 @@ theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat 
 private theorem scopedMode (ctx : Initial.Context) (inWith : Bool) :
     (Full.scopedContext ctx inWith).mode = ctx.mode := by cases inWith <;> rfl
 
-theorem body_spec (h : Ready src s t lead ctx first) (inWith : Bool)
+theorem body_spec [src.Fresh] (h : Ready src s t lead ctx first) (inWith : Bool)
     (resolved : full.Means src.spec t headId head) :
     body lead headId inWith ⦃ next => Goal src s lead
       (Initial.prependReply first (Full.scopedBody src.spec ctx lead.start.val

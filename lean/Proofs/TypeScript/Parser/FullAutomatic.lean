@@ -37,7 +37,7 @@ theorem automatic_spec (s : full.Parser) (pos : Usize) (x : token.Token) (h : s.
   · simp only [ite_eq_right hl, Std.bind_ok, WP.spec_ok]
     exact ⟨.refl h, rfl, rfl⟩
 
-theorem read_automatic_semicolon_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_automatic_semicolon_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_automatic_semicolon src s q ⦃ r out => TermPost s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .automatic_semicolon ctx q.pos.val) ⦄ := by
@@ -64,6 +64,6 @@ theorem parse_automatic_semicolon_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .automatic_semicolon ctx q.pos.val) ⦄ := by
   rw [parse_automatic_semicolon]
   simpa only [reader.Input.run_plain] using
-    read_automatic_semicolon_spec ⟨src, none⟩ s q ctx hm h
+    read_automatic_semicolon_spec ⟨src, none, none⟩ s q ctx hm h
 
 end seedbed_typescript.parser.terminator

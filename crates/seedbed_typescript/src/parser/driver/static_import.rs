@@ -14,7 +14,7 @@ fn allowed(kind: TokenKind) -> bool {
 }
 
 pub(super) fn read(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Span, Token), ParseError> {

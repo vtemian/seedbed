@@ -6,7 +6,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{DelimitedRule, Rule};
 use crate::token::Mode;
 
-pub(super) fn start(src: Input<'_>, mode: Mode, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, mode: Mode, inner: Request) -> Step {
     match decide(src, mode, inner, false, true) {
         Err(e) => failed(e),
         Ok(Decision::Declined) => failed(ParseError::Miss),

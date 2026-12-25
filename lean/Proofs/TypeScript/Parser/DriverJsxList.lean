@@ -25,7 +25,7 @@ private theorem finish_eq (s : full.Parser) (head : Head) (first : Option Usize)
       publish s ⟨⟨first.getD head.start, head.items.span.stop⟩, head.context,
         .JsxAttributes head.items⟩ := by cases first <;> rfl
 
-private theorem loop (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+private theorem loop (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (attr : Bool) (start pos : Nat) (values : List Full.Node) (first : Option Usize)
     (tr : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src depth)
@@ -116,7 +116,7 @@ private theorem loop (src : reader.Input) (s t : full.Parser) (head : Head) (ctx
           exact hb.1
         exact Nat.le_trans order advance.1.le
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (attr : Bool) (hm : ctx.mode = specMode s.mode) (tsx : ctx.mode = .tsx)
     (hc : Context src.spec s attr q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :

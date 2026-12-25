@@ -24,7 +24,7 @@ private theorem primary_bound {src : Full.Read.Input} {pos d stop : Nat} {ctx : 
         have limits := (reader.scan_valid hs).1.1.bounds
         exact limits.1.trans limits.2
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

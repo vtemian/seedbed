@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem fallback_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (jsx : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
     retry q (.UnaryFallback jsx) ⦃ next => Delivers src (q.depth.val + 1)
@@ -24,7 +24,7 @@ private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.R
       (Children.node (q := child) ih .UpdateExpression rfl mode rfl h)
   · exact jsx_choice.root_spec src s child ctx false hm rfl h ih
 
-theorem rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem rest_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (item : Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s (Full.unaryRest ctx q.pos.val item

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsdoc_type
 
 open Spec.TypeScript
 
-theorem leave_spec {src : reader.Input} {s t : full.Parser} {m : Mode} {pos d : Nat}
+theorem leave_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {m : Mode} {pos d : Nat}
     {a : Initial.Reply Full.Node} {r : Reply} (h : s.log.Valid) (hm : m = specMode t.mode)
     (stable : Full.Read.StableReply src.spec.bytes m a)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s r t a) :

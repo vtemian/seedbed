@@ -14,7 +14,7 @@ def Form.afterLeft (src : Full.Read.Input) (ctx : Initial.Context) (call : Initi
   | .Attribute => Full.jsxSpreadHead src ctx call false left.span.start pos
   | .Child => Full.jsxSpreadHead src ctx call true left.span.start pos
 
-private theorem attribute_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem attribute_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (start : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -53,7 +53,7 @@ private theorem attribute_spec (src : reader.Input) (s t : full.Parser) (q : ful
       .Attribute⟩ ctx (tr.append tail) (some none) (hm.trans (congrArg specMode more.1.symm))
       rfl h wide ih rfl grow (concat seen tokens) (low.trans gt) trivial
 
-private theorem child_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem child_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (start : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -114,7 +114,7 @@ private theorem child_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
         (concat seen (last := ⟨[specToken x], []⟩) tokens)
         (low.trans (advance.1.trans cursor.le)) means
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (form : Form)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (form : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q form ⦃ k u => jsx.Goal src s q.depth.val

@@ -11,7 +11,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, Token, TokenKind};
 
-fn word(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+fn word(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
     match read_private_name(src, state, q) {
         Ok(private) => Err(ParseError::SyntaxError {
             offset: private.span.stop,
@@ -22,7 +22,7 @@ fn word(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseE
 }
 
 fn right(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     item: &Token,
@@ -42,7 +42,7 @@ fn right(
     Ok(name)
 }
 
-fn part(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+fn part(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
     let dot = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -66,7 +66,7 @@ fn part(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseE
 }
 
 fn rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     mut head: Parsed,
@@ -85,12 +85,12 @@ fn rest(
     }
 }
 
-fn path(src: Input<'_>, state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
+fn path(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
     let head = read_namespace_name(src, state, q, false)?;
     rest(src, state, q, head)
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     let Err(StageError::Parse(ParseError::Miss)) = reply else {
         return Step::Done(reply);
     };

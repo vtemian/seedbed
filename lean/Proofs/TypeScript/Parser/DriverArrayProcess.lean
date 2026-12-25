@@ -23,7 +23,7 @@ def Processed (owner : Owner) (src : Source) (s : full.Parser) (head : Head)
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {items : Initial.Items Full.Node}
   {value : Full.Node} {p : full.Parsed} {first : Initial.Derivation} {mode : Mode}
 
-private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
+private theorem append_entry [src.Fresh] (owner : Owner) {stop : Usize} {flag : Option Bool}
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (means : full.Means src.spec t p.id value)
     (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length)
@@ -34,7 +34,7 @@ private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
   rintro next ⟨after, call, saved, start, depth, context, ok⟩
   exact ⟨ext, Or.inr ⟨after, _, _, _, _, rfl, call, saved, start, depth, context, ok, tokens⟩⟩
 
-private theorem separator_spec (owner : Owner) {endAt : Usize}
+private theorem separator_spec [src.Fresh] (owner : Owner) {endAt : Usize}
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (hm : mode = specMode t.mode)
     (means : full.Means src.spec t p.id value)
@@ -91,7 +91,7 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
     rw [WP.spec_ok]
     exact done
 
-theorem process_hit (owner : Owner) {x : dispatch.Value} {start stop : Nat}
+theorem process_hit [src.Fresh] (owner : Owner) {x : dispatch.Value} {start stop : Nat}
     (ext : full.Extends s t) (valid : head.Valid src.spec s items)
     (hm : mode = specMode t.mode)
     (rel : dispatch.ElementValue src.spec start t x value stop)

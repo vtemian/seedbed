@@ -28,7 +28,7 @@ private theorem allowed_eq (ctx : Initial.Context) (x : token.Token) :
     by_cases hs : specTokenKind x.kind = .star <;>
     by_cases hb : specTokenKind x.kind = .leftBrace <;> simp [hs, hb]
 
-private theorem bare_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
+private theorem bare_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (x : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     bare t lead pos x ⦃ next u => delivers src s lead.q
       (Initial.prependReply first (Full.sideEffectSource src.spec ctx lead.start.val
@@ -44,7 +44,7 @@ private theorem bare_spec (h : Ready src s t lead ctx pos first) (x : token.Toke
   rw [WP.spec_ok]
   exact done
 
-theorem direct_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
+theorem direct_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (x : token.Token)
     (kw : Token) (span : kw.span = ⟨lead.start.val, pos.val⟩)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     direct src t lead pos x ⦃ next u => delivers src s lead.q

@@ -19,7 +19,7 @@ private theorem parameter_decode {src : Source} {t : full.Parser} {p : full.Pars
   rw [full.decodeNode, ite_eq_left hb]
   simp [child, Full.Node.parameter, hv, Full.Node.inContext, full.fullFlags_project, specSpan]
 
-theorem read_single_parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_single_parameter_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_single_parameter src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -59,6 +59,6 @@ theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .single_parameter ctx q.pos.val) ⦄ := by
   rw [parse_single_parameter]
   simpa only [reader.Input.run_plain] using
-    read_single_parameter_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_single_parameter_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

@@ -19,7 +19,7 @@ pub(super) struct Head {
     pos: usize,
 }
 
-fn colon(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, key: Parsed) -> Step {
+fn colon(src: Input<'_, '_>, state: &mut Parser, q: Request, saved: usize, key: Parsed) -> Step {
     let pos = match take(src, state, key.span.stop, TokenKind::Colon, Mode::Required) {
         Ok(span) => span.stop,
         Err(e) => return failed(e),
@@ -37,14 +37,14 @@ fn colon(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, key: Pars
     )
 }
 
-fn quoted(src: Input<'_>, state: &mut Parser, q: Request, saved: usize) -> Step {
+fn quoted(src: Input<'_, '_>, state: &mut Parser, q: Request, saved: usize) -> Step {
     match read_export_string(src, state, q) {
         Ok(key) => colon(src, state, q, saved, key),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match read_identifier_or_keyword(src, state, q) {
         Ok(key) => colon(src, state, q, saved, key),
@@ -53,7 +53,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => {
             let Some(item) = cursor::unpack(&value) else {

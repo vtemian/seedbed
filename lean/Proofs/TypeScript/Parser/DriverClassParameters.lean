@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial
   {kw : Token} {mods : Option (Initial.Items Full.Node)} {first : Initial.Derivation}
   {«name» : Option full.NodeId} {id : Option Full.Node} {pos : Usize}
 
-private theorem clauses_spec (h : Started src s t lead ctx mods kw pos.val first)
+private theorem clauses_spec [src.Fresh] (h : Started src s t lead ctx mods kw pos.val first)
     (key : Ident src t «name» id) (params : Option full.Items) (ps : Option Full.Delimited)
     (related : Related src t params (ps.map Full.Delimited.items)) :
     clauses lead «name» params pos ⦃ next => Delivers src (lead.q.depth.val + 1)
@@ -24,7 +24,7 @@ private theorem clauses_spec (h : Started src s t lead ctx mods kw pos.val first
   simp only [clauses, list.begin_eq, Std.bind_ok]
   exact rest_spec _ ready valid (Nat.lt_succ_self _)
 
-private theorem after_parameters_spec (h : Started src s t lead ctx mods kw pos.val first)
+private theorem after_parameters_spec [src.Fresh] (h : Started src s t lead ctx mods kw pos.val first)
     (key : Ident src t «name» id) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src lead .type_parameters ctx pos.val)) :
@@ -68,7 +68,7 @@ private theorem after_parameters_spec (h : Started src s t lead ctx mods kw pos.
     rw [WP.spec_ok]
     exact result
 
-theorem parameters_spec (h : Started src s t lead ctx mods kw pos.val first)
+theorem parameters_spec [src.Fresh] (h : Started src s t lead ctx mods kw pos.val first)
     (key : Ident src t «name» id) :
     parameters lead «name» pos ⦃ next => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.classParameters src.spec

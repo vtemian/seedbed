@@ -27,7 +27,7 @@ fn issue(context: Context, keyword: TokenKind, next: &Token) -> Option<usize> {
 }
 
 pub(super) fn head(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     keyword: TokenKind,

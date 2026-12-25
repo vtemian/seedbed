@@ -56,7 +56,7 @@ private theorem attempt_spec (hm : ctx.mode = specMode s.mode)
         intro r u child
         exact endStep r u (dispatch.StagePost.retry ext same child)
 
-theorem worker_spec (hm : ctx.mode = specMode s.mode)
+theorem worker_spec [src.Fresh] (hm : ctx.mode = specMode s.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid)
     (ih : Children src head.q.depth.val)
     (endStep : Complete src s head post (work src head ctx)) :

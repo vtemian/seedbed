@@ -21,7 +21,7 @@ variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.C
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
     {ps : Full.Delimited} {first : Initial.Derivation}
 
-theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
+theorem after_result_spec [src.Fresh] (h : Returning src s t tail ctx build types ps first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
       (calls src tail.head.lead.q.depth .signature_return ctx tail.pos.val)) :
@@ -66,7 +66,7 @@ theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
       (some v) item.stop mode h.width grow valid resolved (read.lo.trans read.gap)
       (by simp [tokens, h.tokens])
 
-theorem result_spec (h : Returning src s t tail ctx build types ps first) :
+theorem result_spec [src.Fresh] (h : Returning src s t tail ctx build types ps first) :
     result src t tail ⦃ next => Delivers src (tail.head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.signatureResult src.spec
         ctx tail.pos.val (calls src tail.head.lead.q.depth) (build types ps)))) next t ⦄ := by

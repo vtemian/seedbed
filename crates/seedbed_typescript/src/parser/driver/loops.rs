@@ -38,14 +38,14 @@ fn test(lead: Lead, body: Option<NodeId>) -> Step {
     )
 }
 
-fn opening(src: Input<'_>, state: &mut Parser, lead: Lead, statement: Option<NodeId>) -> Step {
+fn opening(src: Input<'_, '_>, state: &mut Parser, lead: Lead, statement: Option<NodeId>) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => test(advance(lead, span.stop), statement),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, post: bool) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request, post: bool) -> Step {
     let saved = state.log.checkpoint();
     let kind = if post {
         TokenKind::KwDo
@@ -83,7 +83,7 @@ pub(super) fn emit(state: &mut Parser, lead: Lead, kind: Kind) -> Step {
 }
 
 fn terminate(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     statement: NodeId,
@@ -102,7 +102,7 @@ fn terminate(
 }
 
 fn close(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     statement: Option<NodeId>,
@@ -125,7 +125,7 @@ fn close(
     }
 }
 
-fn keyword(src: Input<'_>, state: &mut Parser, lead: Lead, statement: NodeId) -> Step {
+fn keyword(src: Input<'_, '_>, state: &mut Parser, lead: Lead, statement: NodeId) -> Step {
     let mode = Mode::RequiredWord(lead.q.context);
     match import_token::take(src, state, lead.q.pos, TokenKind::KwWhile, mode) {
         Ok(span) => opening(src, state, advance(lead, span.stop), Some(statement)),
@@ -134,7 +134,7 @@ fn keyword(src: Input<'_>, state: &mut Parser, lead: Lead, statement: NodeId) ->
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     phase: Phase,

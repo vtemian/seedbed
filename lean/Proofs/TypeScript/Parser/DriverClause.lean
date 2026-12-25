@@ -13,7 +13,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx :
 
 variable {id : Option full.NodeId} {test : Option Full.Node}
 
-private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id test)
+private theorem finish_spec [src.Fresh] (h : Ready src s t lead ctx first) (x : Opt src t id test)
     (ids : full.Items) (items : Initial.Items Full.Node)
     (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
     (le : lead.q.pos.val ≤ ids.span.stop.val) :
@@ -54,7 +54,7 @@ private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id
       simp only [ready.context, resolved, rel.2, Full.clauseNode, rel.span]
       rfl
 
-private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id test) :
+private theorem list_spec [src.Fresh] (h : Ready src s t lead ctx first) (x : Opt src t id test) :
     control.Goal src s lead first (Full.clauseList src.spec ctx (read src lead)
       lead.start.val test lead.q.pos.val)
       (.Call (.Items .StatementList) lead.q (.Statements (.Clause lead id))) t := by
@@ -93,7 +93,7 @@ private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id t
     exact finish_spec ready (arrow.optional_grow x more.2.2.1) ids items ⟨rfl, resolved⟩
       (Full.Read.run_hit_le hit)
 
-theorem colon_spec (h : Ready src s t lead ctx first) (x : Opt src t id test) :
+theorem colon_spec [src.Fresh] (h : Ready src s t lead ctx first) (x : Opt src t id test) :
     colon src t lead id ⦃ next u => control.Goal src s lead first
       (Full.clauseColon src.spec ctx (read src lead)
         lead.start.val test lead.q.pos.val) next u ⦄ := by
@@ -106,7 +106,7 @@ theorem colon_spec (h : Ready src s t lead ctx first) (x : Opt src t id test) :
   rw [WP.spec_ok]
   exact list_spec ready (arrow.optional_grow x more.2.2.1)
 
-theorem case_spec (h : Ready src s t lead ctx first) :
+theorem case_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     control.Goal src s lead first (Full.clauseTest src.spec ctx
       (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .Expression .CaseTest) t := by

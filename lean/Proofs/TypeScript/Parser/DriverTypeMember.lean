@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.type_member
 
 open Spec.TypeScript
 
-private theorem modifiers_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem modifiers_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :
@@ -82,7 +82,7 @@ private theorem keep (src : reader.Input) (t : full.Parser) (q : full.Request) (
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← start q; ok (k, s)) ⦃ k t => Delivers src (q.depth.val + 1)

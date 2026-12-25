@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem finish_hit (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem finish_hit (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword look : token.Token) (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
@@ -61,7 +61,7 @@ private theorem finish_hit (src : reader.Input) (s t : full.Parser) (head : Head
       simp [op, failed]
       exact Delivers.done ⟨ext, rfl⟩
 
-theorem call_operand (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem call_operand (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword look : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

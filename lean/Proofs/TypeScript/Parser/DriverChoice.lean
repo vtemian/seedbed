@@ -73,7 +73,7 @@ theorem Children.value (ih : Children src depth) (s : full.Parser) (q : full.Req
         (rule.decode k) ctx q.pos.val)) := by
   exact (ih s q k ctx hd hm hc h).mono fun _ _ post => dispatch.StagePost.value (owner := rule.decode k) post
 
-theorem Delivers.forward
+theorem Delivers.forward [src.Fresh]
     (start : Launch src s q k (relatedPost rel s a))
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1)
@@ -92,7 +92,7 @@ private theorem resume_keep {r : Reply} (next : Next) (hne : r ≠ .Err (.Parse 
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
-theorem Delivers.choice {next : Next}
+theorem Delivers.choice [src.Fresh] {next : Next}
     (start : Launch src s q k (relatedPost rel s a))
     (rest : ∀ t : full.Parser, full.Extends s t → t.log.entries = s.log.entries →
       retry q next ⦃ step => Delivers src (q.depth.val + 1) (relatedPost rel t b) step t ⦄)

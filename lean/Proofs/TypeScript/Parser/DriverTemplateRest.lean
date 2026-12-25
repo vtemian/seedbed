@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.template
 
 open Spec.TypeScript
 
-theorem rest_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (head : full.NodeId)
+theorem rest_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (f : Flavor) (head : full.NodeId)
     (spans : list.Head) (ctx : Initial.Context) (opening : Token) (items : Initial.Items Full.Node)
     (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)

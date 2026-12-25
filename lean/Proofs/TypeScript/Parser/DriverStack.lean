@@ -3,7 +3,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.Stack
 
-abbrev Slot := Frame × Option Usize × Option memory.Attempt
+abbrev Slot := Frame × Option Usize × Option memory.Attempt × Usize
 
 def frames (s : Stack) : List Slot := (s.slots.val.take s.live.val).reverse
 

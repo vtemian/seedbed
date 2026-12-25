@@ -33,7 +33,7 @@ fn finish(state: &mut Parser, head: Head, value: Option<NodeId>, stop: usize) ->
 }
 
 pub(super) fn after_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -78,7 +78,12 @@ pub(super) fn after_name(
     )
 }
 
-pub(super) fn after_value(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_value(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    head: Head,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Node(v)) => finish(state, head, Some(v.id), v.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.pos),

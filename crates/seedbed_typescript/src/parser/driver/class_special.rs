@@ -16,7 +16,7 @@ pub(super) struct Static {
     span: Span,
 }
 
-pub(super) fn block(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn block(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let Ok(kw) = scan(src, q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
@@ -89,7 +89,7 @@ fn signature(state: &mut Parser, q: Request, kw: Token) -> Step {
     })
 }
 
-fn quoted(src: Input<'_>, state: &mut Parser, q: Request, kw: Token) -> Step {
+fn quoted(src: Input<'_, '_>, state: &mut Parser, q: Request, kw: Token) -> Step {
     let Some(same) = constructor_word::decoded(src.src, kw.span.start) else {
         return failed(ParseError::Miss);
     };
@@ -104,7 +104,7 @@ fn quoted(src: Input<'_>, state: &mut Parser, q: Request, kw: Token) -> Step {
     }
 }
 
-pub(super) fn constructor(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn constructor(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(kw) => kw,
         Err(e) => return failed(ParseError::Lexical(e)),

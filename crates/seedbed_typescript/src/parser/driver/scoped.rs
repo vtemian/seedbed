@@ -12,7 +12,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
 
-fn reject(src: Input<'_>, state: &mut Parser, lead: Lead, err: StageError) -> Step {
+fn reject(src: Input<'_, '_>, state: &mut Parser, lead: Lead, err: StageError) -> Step {
     match err {
         StageError::Parse(ParseError::Miss) => missing_expression(src, state, lead.q.pos),
         StageError::Pending(target) => pending(state, lead.saved, target),
@@ -37,7 +37,7 @@ fn body(lead: Lead, head: NodeId, scoped: bool) -> Step {
 }
 
 pub(super) fn finish(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     head: (NodeId, bool),
@@ -77,7 +77,7 @@ pub(super) fn label(state: &Parser, q: Request) -> Step {
 }
 
 pub(super) fn after_label(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     saved: usize,
@@ -114,14 +114,14 @@ fn test(lead: Lead) -> Step {
     )
 }
 
-fn opening(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
+fn opening(src: Input<'_, '_>, state: &mut Parser, lead: Lead) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => test(advance(lead, span.stop)),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn with_start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn with_start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match import_token::take(src, state, q.pos, TokenKind::KwWith, Mode::Word(q.context)) {
         Ok(span) => span,
@@ -135,7 +135,7 @@ pub(super) fn with_start(src: Input<'_>, state: &mut Parser, q: Request) -> Step
     opening(src, state, lead)
 }
 
-fn close(src: Input<'_>, state: &mut Parser, lead: Lead, head: NodeId) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, lead: Lead, head: NodeId) -> Step {
     match import_token::take(
         src,
         state,
@@ -148,7 +148,7 @@ fn close(src: Input<'_>, state: &mut Parser, lead: Lead, head: NodeId) -> Step {
     }
 }
 
-pub(super) fn after_test(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn after_test(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     let value = match reply {
         Ok(value) => value,
         Err(err) => return reject(src, state, lead, err),

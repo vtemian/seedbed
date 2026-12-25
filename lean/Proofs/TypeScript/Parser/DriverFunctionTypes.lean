@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {key : Key}
   {kind : Initial.FunctionKind} {build : Full.FunctionBuilder} {first : Initial.Derivation}
 
-theorem after_types_spec (h : Before src s t key ctx kind build first)
+theorem after_types_spec [src.Fresh] (h : Before src s t key ctx kind build first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src key.q .type_parameters (key.innerContext ctx) key.q.pos.val)) :
@@ -45,7 +45,7 @@ theorem after_types_spec (h : Before src s t key ctx kind build first)
       (by simp [seen, h.tokens]) (items := some items) (ts := some ts)
       (Option.map_eq_some_iff.mpr ⟨ts.items, rel.inner.2, rfl⟩)
 
-theorem types_spec (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : Initial.Context)
+theorem types_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (key : Key) (ctx : Initial.Context)
     (kind : Initial.FunctionKind) (build : Full.FunctionBuilder) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : key.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src key.q.depth.val)

@@ -37,7 +37,7 @@ fn next(head: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     if !q.context.type_probe {
         return comma::parameters(src, state, q);
     }
@@ -55,7 +55,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     next(head)
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.items.span.stop;
     let t = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
         Ok(t) => t,
@@ -77,7 +77,7 @@ fn skip(mut head: Head, pos: usize, trailing: bool) -> Step {
     next(head)
 }
 
-fn separator(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
+fn separator(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     match read_named_comma(src, state, pos) {
         Ok(stop) => skip(head, stop, true),
         Err(ParseError::Miss) => skip(head, pos, false),
@@ -107,7 +107,7 @@ fn annotation(head: Head, pos: usize) -> Step {
     )
 }
 
-fn question(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
+fn question(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -153,7 +153,7 @@ fn stalled(kind: TokenKind) -> bool {
 }
 
 pub(super) fn after_groups(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     mods: Option<Items>,
@@ -181,7 +181,7 @@ pub(super) fn after_groups(
     skip(head, stop, false)
 }
 
-fn missing(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn missing(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let inner = child(&head, head.items.span.stop);
     let t = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -202,7 +202,7 @@ fn missing(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     action: Action,
     head: Head,

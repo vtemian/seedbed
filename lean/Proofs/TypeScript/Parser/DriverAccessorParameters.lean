@@ -15,7 +15,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : 
   {head : Head} {n : Full.Node} {types : Option Full.Delimited}
   {first : Initial.Derivation} {pos : Usize}
 
-private theorem after_parameters_spec (h : Ready src s t head.key.lead ctx kw pos first)
+private theorem after_parameters_spec [src.Fresh] (h : Ready src s t head.key.lead ctx kw pos first)
     (hn : full.Means src.spec t head.key.id n)
     (ht : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       head.types = some (types.map Full.Delimited.items)) (u : full.Parser) (r : Reply)
@@ -50,7 +50,7 @@ private theorem after_parameters_spec (h : Ready src s t head.key.lead ctx kw po
     rw [hit, rel.cursor]
     exact result_spec ready valid
 
-theorem parameters_spec (h : Ready src s t head.key.lead ctx kw pos first)
+theorem parameters_spec [src.Fresh] (h : Ready src s t head.key.lead ctx kw pos first)
     (hn : full.Means src.spec t head.key.id n)
     (ht : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       head.types = some (types.map Full.Delimited.items)) :

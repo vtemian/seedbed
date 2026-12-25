@@ -47,7 +47,7 @@ private theorem either_slash {α : Type} (p q : Prop) [Decidable p] [Decidable q
     (if p then a else if q then a else b) = if p ∨ q then a else b := by
   by_cases hp : p <;> simp [hp]
 
-theorem read_literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_literal_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_literal src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -118,6 +118,6 @@ theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run Full.grammar (specSource src) q.depth.val .literal ctx q.pos.val) ⦄ := by
   rw [parse_literal]
   simpa only [reader.Input.run_plain] using
-    read_literal_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_literal_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

@@ -7,7 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn read_export_string(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -30,11 +30,19 @@ pub fn parse_module_export_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_module_export_name(Input { src, entry: None }, state, request)
+    read_module_export_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_module_export_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -56,11 +64,19 @@ pub fn parse_namespace_segment(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_namespace_segment(Input { src, entry: None }, state, request)
+    read_namespace_segment(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_namespace_segment(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -89,11 +105,19 @@ pub fn parse_single_parameter(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_single_parameter(Input { src, entry: None }, state, request)
+    read_single_parameter(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_single_parameter(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -133,11 +157,19 @@ pub fn parse_property_access(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_property_access(Input { src, entry: None }, state, request)
+    read_property_access(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_property_access(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -310,10 +342,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 2);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

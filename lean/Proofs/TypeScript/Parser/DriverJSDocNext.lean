@@ -30,7 +30,7 @@ def Loop (src : reader.Input) (s : full.Parser) (ctx : Initial.Context) (depth f
       (Full.jsdocCollect src.spec ctx head.start.val (readItem src ctx depth) items))
       (launch head) t
 
-theorem consumed (src : reader.Input) (s t : full.Parser) (head : list.Head)
+theorem consumed (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)

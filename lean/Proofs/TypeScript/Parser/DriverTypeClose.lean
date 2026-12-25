@@ -12,7 +12,7 @@ def Rel (src : Source) (pos : Nat) (_ : full.Parser) (stop : Usize) (right : Tok
     (q : Nat) : Prop :=
   right.span.stop = stop.val ∧ q = stop.val ∧ pos ≤ stop.val ∧ stop.val ≤ src.length
 
-theorem required_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
+theorem required_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize)
     (kind : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) :
     required src s pos kind ⦃ r out => full.Post (Rel src.spec pos.val) s r out
@@ -44,7 +44,7 @@ theorem required_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
     refine ⟨full.Extends.append_log hv ht, _, _, _, rfl, ⟨rfl, rfl, bounds⟩, ?_⟩
     simp [ht]
 
-theorem read_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
+theorem read_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize)
     (kind : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (valid : pos.val ≤ src.spec.bytes.length) :
     read src s pos kind ctx.flags.typeProbe ⦃ r out => full.Post (Rel src.spec pos.val) s r out

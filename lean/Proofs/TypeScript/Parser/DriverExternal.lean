@@ -7,7 +7,7 @@ open Spec.TypeScript
 
 open module_statement
 
-private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem begin_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (keyword left : token.Token)
@@ -47,7 +47,7 @@ private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     rw [driver.resume, resume_module]
     exact resume_spec ready r result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

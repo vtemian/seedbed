@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.modifier
 
 open Spec.TypeScript
 
-private theorem normal_scan (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+private theorem normal_scan (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     ∃ r, reader.scan src pos .Normal mode = ok r ∧
       specScan r = Initial.Doc.Reader.scan ⟨specMode mode, src.spec.entry⟩ src.spec.bytes pos.val .normal := by
   exact file.result_of_spec (reader.scan_spec src pos .Normal mode)
@@ -38,7 +38,7 @@ private theorem can_follow_export_eq (x : token.Token) :
     kind_ne, Std.bind_ok, show (specToken x).kind = specTokenKind x.kind by rfl]
   cases x.kind <;> rfl
 
-private theorem same_line_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
+private theorem same_line_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode)
     (k : token.TokenKind) :
     same_line src pos mode k =
       ok (Full.Read.sameLineAhead src.spec pos.val (specMode mode) (specTokenKind k)) := by
@@ -55,7 +55,7 @@ private theorem is_default_target_eq (k : token.TokenKind) :
     is_default_target k = ok (Full.isDefaultTarget (specTokenKind k)) := by
   cases k <;> rfl
 
-theorem read_default_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+theorem read_default_follows_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     read_default_follows src pos mode = ok (Full.Read.defaultAhead src.spec pos.val (specMode mode)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [read_default_follows, hi, Full.Read.defaultAhead, ← hs]
@@ -73,7 +73,7 @@ theorem read_default_follows_eq (src : reader.Input) (pos : Usize) (mode : token
     · simp only [ite_eq_left hf]; rfl
     · simp only [ite_eq_right hf]
 
-private theorem export_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+private theorem export_follows_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     export_follows src pos mode = ok (Full.Read.exportAhead src.spec pos.val (specMode mode)) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [export_follows, hi, Full.Read.exportAhead, ← hs]
@@ -98,7 +98,7 @@ private theorem export_follows_eq (src : reader.Input) (pos : Usize) (mode : tok
     · simp only [ite_eq_right ht]
       exact can_follow_export_eq x
 
-theorem modifier_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
+theorem modifier_follows_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode)
     (ctx : Initial.Context) (k : token.TokenKind) (hm : ctx.mode = specMode mode) :
     modifier_follows src pos mode (full.project ctx) k =
       ok (Full.Read.modifierAhead src.spec ctx pos.val (specTokenKind k)) := by

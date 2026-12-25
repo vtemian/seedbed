@@ -26,7 +26,7 @@ private theorem wrap_spec (src : Source) (s : full.Parser) (level : Level) (xs :
   have proof := publish_spec h wide hd hs
   cases level <;> simp only [wrap, Std.bind_ok] <;> exact proof
 
-theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (prior : List Full.Node) (item : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (wide : U32.max < Usize.max)
     (hc : head.list.context = full.project ctx) (ext : full.Extends s t)

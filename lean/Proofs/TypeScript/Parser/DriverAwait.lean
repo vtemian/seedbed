@@ -17,7 +17,7 @@ private theorem if_accept {α : Type} (a b : Bool) (x y : α) :
     (if a then x else if b then x else y) = (if a || b then x else y) := by
   cases a <;> cases b <;> rfl
 
-theorem await_start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem await_start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     await_start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s

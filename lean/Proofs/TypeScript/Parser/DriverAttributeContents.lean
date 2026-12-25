@@ -10,7 +10,7 @@ open Spec.TypeScript
 abbrev entries (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .attribute_entry ctx
 
-theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem contents_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (left : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -40,7 +40,7 @@ theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request
       (src.spec.bytes.length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
       (Nat.lt_succ_self _) h32
 
-theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem colon_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (pos : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

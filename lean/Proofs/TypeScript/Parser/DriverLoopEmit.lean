@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : 
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
-theorem emit_spec {kind : full.Kind} {node : Full.Node} (h : Ready src s t lead ctx first)
+theorem emit_spec [src.Fresh] {kind : full.Kind} {node : Full.Node} (h : Ready src s t lead ctx first)
     (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       ⟨⟨lead.start, lead.q.pos⟩, lead.q.context, kind⟩ = some node) :
     emit t lead kind ⦃ next out => Goal src s lead (.hit node lead.q.pos.val first) next out ⦄ := by
@@ -21,7 +21,7 @@ theorem emit_spec {kind : full.Kind} {node : Full.Node} (h : Ready src s t lead 
   · exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   exact Delivers.done ⟨h.ext.trans more, _, _, first, rfl, ⟨item, rfl, rel⟩, by rw [log, h.tokens]⟩
 
-theorem terminate_spec (h : Ready src s t lead ctx first)
+theorem terminate_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (bodyRel : full.Means src.spec t stmtId stmt)
     (testRel : full.Means src.spec t valueId value) :
     terminate src t lead stmtId valueId ⦃ next out => Goal src s lead (Initial.prependReply first
@@ -60,7 +60,7 @@ theorem terminate_spec (h : Ready src s t lead ctx first)
     cases term <;> simpa [advance_eq, Initial.bindReply, Initial.prependReply,
       Initial.Derivation.append, pos] using! built
 
-theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
+theorem reject_spec [src.Fresh] {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
     (phase : Phase) (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
@@ -90,7 +90,7 @@ theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat 
     case TooLarge => exact result
     all_goals rw [eq _ result]; rfl
 
-theorem whileBody_spec (h : Ready src s t lead ctx first)
+theorem whileBody_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t valueId value) :
     body lead (some valueId) ⦃ next => Goal src s lead (Initial.prependReply first
       (Full.whileEnd src.spec ctx (read src lead) lead.start.val lead.q.pos.val value))

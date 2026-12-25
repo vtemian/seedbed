@@ -70,7 +70,7 @@ namespace seedbed_typescript.parser.driver.member
 
 open Spec.TypeScript
 
-private theorem run_tail (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem run_tail (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
@@ -93,7 +93,7 @@ private theorem run_tail (src : reader.Input) (s t : full.Parser) (head : Head)
     rw [Full.accessRest_succ]
     exact ready.tail_step next
 
-theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)

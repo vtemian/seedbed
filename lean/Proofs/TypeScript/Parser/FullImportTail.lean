@@ -11,7 +11,7 @@ def TailRel (src : Source) (out : full.Parser) (p : Option full.NodeId × Usize)
     (v : Option Full.Node) (stop : Nat) : Prop :=
   stop = p.2.val ∧ full.resolveOptional (full.decode src out.nodes.val) p.1 = some v
 
-theorem default_tail_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem default_tail_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     default_tail src s q ⦃ r out => full.Post (TailRel (specSource src.src)) s r out

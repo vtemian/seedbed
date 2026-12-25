@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.tuple
 
 open Spec.TypeScript
 
-theorem optional_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem optional_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← optional q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

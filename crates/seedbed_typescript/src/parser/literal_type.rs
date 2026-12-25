@@ -19,7 +19,7 @@ pub(super) fn number_ahead(src: &[u8], pos: usize) -> bool {
     }
 }
 
-pub(super) fn read_number_ahead(src: Input<'_>, pos: usize, mode: crate::Mode) -> bool {
+pub(super) fn read_number_ahead(src: Input<'_, '_>, pos: usize, mode: crate::Mode) -> bool {
     number_ahead(src.src, probe(src, pos, mode))
 }
 
@@ -53,7 +53,7 @@ fn unsigned_literal(
 }
 
 fn negative_literal(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     context: Context,
     minus: Token,
@@ -94,11 +94,19 @@ pub fn parse_literal_type(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_literal_type(Input { src, entry: None }, state, request)
+    read_literal_type(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_literal_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -222,10 +230,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 5);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

@@ -13,11 +13,19 @@ pub fn parse_import_head(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_import_head(Input { src, entry: None }, state, request)
+    read_import_head(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_import_head(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -45,11 +53,19 @@ pub fn parse_super_expression(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_super_expression(Input { src, entry: None }, state, request)
+    read_super_expression(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_super_expression(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -81,11 +97,19 @@ pub fn parse_identifier_or_keyword(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_identifier_or_keyword(Input { src, entry: None }, state, request)
+    read_identifier_or_keyword(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_identifier_or_keyword(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -115,7 +139,7 @@ pub(super) fn property_or_eof(kind: TokenKind) -> bool {
 }
 
 pub(super) fn read_required_property(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -133,7 +157,7 @@ pub(super) fn read_required_property(
 }
 
 fn meta_tail(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     first: Token,
@@ -170,11 +194,19 @@ pub fn parse_meta_property(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_meta_property(Input { src, entry: None }, state, request)
+    read_meta_property(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_meta_property(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -318,10 +350,11 @@ mod tests {
         ));
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

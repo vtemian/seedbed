@@ -11,7 +11,7 @@ private theorem allowed_eq (k : token.TokenKind) :
     allowed k = ok (specTokenKind k == .kwWith || specTokenKind k == .kwAssert) := by
   cases k <;> rfl
 
-private theorem request_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem request_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
@@ -45,7 +45,7 @@ private theorem request_spec (src : reader.Input) (s t : full.Parser) (q : full.
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .import_attributes ctx q.pos.val) r hm h ext ht post
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

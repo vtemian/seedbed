@@ -25,7 +25,7 @@ private theorem first_spec {kw : token.Token}
     simp only [Option.bind_some, head, Option.getD_some, eq]
     exact ⟨trivial, bound.trans (reader.scan_valid hs).1.1.bounds.1⟩
 
-private theorem call_accessor (h : Ready src s t q ctx first)
+private theorem call_accessor [src.Fresh] (h : Ready src s t q ctx first)
     (groups : Mods src.spec t ms mods) (getter : Bool) (kw : Token)
     (hs : ((mods.bind (·.values.head?)).map (·.span.start)).getD kw.span.start = start.val)
     (lo : start.val ≤ q.pos.val) :
@@ -73,7 +73,7 @@ private theorem keyword_eq (getter : Bool) : keyword getter = ok
     (if getter then token.TokenKind.KwGet else .KwSet) := by
   cases getter <;> rfl
 
-theorem accessor_spec (h : Ready src s t q ctx first)
+theorem accessor_spec [src.Fresh] (h : Ready src s t q ctx first)
     (groups : Groups src.spec t q.pos.val ms mods) (getter : Bool) :
     accessor src t q (s.log.live, getter) ms ⦃ next u => Nodes src s q
       (Initial.prependReply first (Full.valueAccessorTail src.spec ctx q.pos.val

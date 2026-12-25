@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.constructor
 
 open Spec.TypeScript
 
-theorem after_member_spec (src : reader.Input) (s t u : full.Parser) (q : full.Request)
+theorem after_member_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

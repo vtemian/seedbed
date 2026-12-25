@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.module_path
 
 open Spec.TypeScript
 
-private theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem word_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     word src s q ⦃ r out => full.NodePost src.spec s r out
@@ -35,7 +35,7 @@ private theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem right_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem right_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (item : token.Token) :
     right src s q item ⦃ r out => full.NodePost src.spec s r out

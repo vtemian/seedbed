@@ -88,7 +88,7 @@ theorem Owner.progress (o : Owner) (src : reader.Input) (ctx : Initial.Context) 
     | Parameters => exact nodeProgress .Parameter rfl
     | TypeParameters => exact nodeProgress .TypeParameter rfl
 
-theorem finish_spec {src : reader.Input} {s t : full.Parser} {head : Head}
+theorem finish_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
     {depth : Nat} (o : Owner) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)

@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.assignment
 
 open Spec.TypeScript
 
-private theorem call_operator (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_operator (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -57,7 +57,7 @@ private theorem call_operator (src : reader.Input) (s t : full.Parser) (q : full
       (hm.trans (congrArg specMode more.1.symm)) hc h h32 ih grow (rel.grow more)
       ⟨rfl, span, means⟩ progress (by rw [tokens, ht])
 
-theorem after_head_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem after_head_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (tr : Initial.Derivation)
     (x : dispatch.Value) (unpacked : cursor.unpack x = ok (some left))
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

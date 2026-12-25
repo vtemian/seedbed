@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.primary
 
 open Spec.TypeScript
 
-theorem read_fixed_leaf_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_fixed_leaf_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     {owner : Rule} (leaf : Full.Leaf owner) (tk : token.TokenKind) (k : full.Kind)
@@ -47,7 +47,7 @@ theorem read_fixed_zero {src : reader.Input} {s : full.Parser} {q : full.Request
   rw [read_fixed_leaf, ite_eq_left (show q.depth = 0#usize by scalar_tac), WP.spec_ok]
   exact ⟨.refl h, rfl⟩
 
-theorem read_this_expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_this_expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_this_expression src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -68,9 +68,9 @@ theorem parse_this_expression_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .this_expression ctx q.pos.val) ⦄ := by
   rw [parse_this_expression]
   simpa only [reader.Input.run_plain] using
-    read_this_expression_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_this_expression_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_super_keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_super_keyword_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_super_keyword src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -91,9 +91,9 @@ theorem parse_super_keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .super_keyword ctx q.pos.val) ⦄ := by
   rw [parse_super_keyword]
   simpa only [reader.Input.run_plain] using
-    read_super_keyword_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_super_keyword_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_private_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_private_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_private_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -114,6 +114,6 @@ theorem parse_private_name_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .private_name ctx q.pos.val) ⦄ := by
   rw [parse_private_name]
   simpa only [reader.Input.run_plain] using
-    read_private_name_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_private_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

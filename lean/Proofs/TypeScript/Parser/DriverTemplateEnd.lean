@@ -36,7 +36,7 @@ private theorem continuation_eq (src : reader.Input) (t : full.Parser) (f : Flav
         show specTokenKind .TemplateMiddle = .templateMiddle by rfl,
         show specTokenKind .TemplateTail = .templateTail by rfl] <;> rfl
 
-theorem continuation_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
+theorem continuation_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (p : cursor.Read) (value : Full.Node) (first : Initial.Derivation) (depth : Nat)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (rel : full.NodeRel src.spec t p.node value p.node.span.stop.val)

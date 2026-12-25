@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.export_namespace
 
 open Spec.TypeScript
 
-theorem read_namespace_export_declaration_spec (src : reader.Input) (s : full.Parser)
+theorem read_namespace_export_declaration_spec (src : reader.Input) [src.Fresh] (s : full.Parser)
     (q : full.Request) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_namespace_export_declaration src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -77,6 +77,6 @@ theorem parse_namespace_export_declaration_spec (src : Slice U8) (s : full.Parse
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ := by
   rw [parse_namespace_export_declaration]
   simpa only [reader.Input.run_plain] using
-    read_namespace_export_declaration_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_namespace_export_declaration_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.export_namespace

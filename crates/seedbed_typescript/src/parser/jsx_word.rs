@@ -7,7 +7,7 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 pub(super) fn jsx_identifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     pos: usize,
     mode: Mode,
     required: bool,
@@ -56,7 +56,7 @@ fn namespace_pair(
 }
 
 pub(super) fn read_jsx_namespaced_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -80,7 +80,7 @@ pub(super) fn read_jsx_namespaced_name(
 }
 
 fn attribute_identifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -89,7 +89,7 @@ fn attribute_identifier(
 }
 
 pub(super) fn read_jsx_attribute_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -114,7 +114,15 @@ pub fn parse_jsx_namespaced_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_namespaced_name(Input { src, entry: None }, state, request)
+    read_jsx_namespaced_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_jsx_attribute_name(
@@ -122,7 +130,15 @@ pub fn parse_jsx_attribute_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_attribute_name(Input { src, entry: None }, state, request)
+    read_jsx_attribute_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -222,6 +238,7 @@ mod tests {
         let src = super::Input {
             src: b"T\n* ns\n* :\n* id=",
             entry: Some(0),
+            ahead: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(2);
@@ -237,6 +254,7 @@ mod tests {
         let bad = super::Input {
             src: b"Tns:\n* \\u0061",
             entry: Some(0),
+            ahead: None,
         };
         assert!(matches!(
             super::read_jsx_attribute_name(bad, &mut state, q),

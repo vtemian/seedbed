@@ -26,7 +26,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : type_declaration.Lea
     {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
     {tail : Tail} {ps : Option Full.Delimited}
 
-theorem Ready.grow (h : Ready src s t lead ctx v first)
+theorem Ready.grow [src.Fresh] (h : Ready src s t lead ctx v first)
     (more : full.Extends t u) {next : Initial.Derivation}
     (seen : trace.view u.log.entries = trace.view t.log.entries ++ next.observed) :
     Ready src s u lead ctx v (first.append next) :=
@@ -42,7 +42,7 @@ theorem Resolved.grow {params : Option full.Items} (h : Resolved src t params ps
     (more : full.Extends t u) : Resolved src u params ps :=
   full.resolveOptionalItems_grow h more.2.2.1
 
-theorem finish_spec (h : Ready src s t tail.lead ctx v first)
+theorem finish_spec [src.Fresh] (h : Ready src s t tail.lead ctx v first)
     (params : Resolved src t tail.params ps) (lo : tail.lead.start.val ≤ tail.pos.val)
     (body : full.NodeId) (ty : Full.Node) (pos : Usize)
     (valid : full.Means src.spec t body ty)

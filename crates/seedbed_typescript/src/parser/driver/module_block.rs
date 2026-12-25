@@ -15,7 +15,7 @@ pub(super) struct Head {
     start: usize,
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let left = match import_token::take(src, state, q.pos, TokenKind::LeftBrace, Mode::Token) {
         Ok(span) => span,
@@ -51,7 +51,7 @@ fn finish(state: &mut Parser, head: Head, items: Items, stop: usize) -> Step {
     )
 }
 
-pub(super) fn after_list(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_list(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let items = match reply {
         Ok(Value::Items(items)) => items,
         Err(StageError::Parse(ParseError::Miss)) => {

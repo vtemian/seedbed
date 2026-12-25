@@ -12,7 +12,7 @@ open Spec.TypeScript
 abbrev readType (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val .type ctx
 
-theorem typed_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem typed_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (phase : Phase) (label : String) (pos : Nat) (marker : token.Token)
     (first : Initial.Derivation) (next : Full.Node → Nat → Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)

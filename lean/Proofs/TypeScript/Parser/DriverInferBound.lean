@@ -10,7 +10,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
-private theorem Ready.target_call (h : Ready src s t head ctx keyword ident first)
+private theorem Ready.target_call [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (more : full.Extends t u)
     (ht : u.log.entries = t.log.entries ++ [trace.blank kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
@@ -56,7 +56,7 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
     exact h.finish_spec kw p value tr grow rel.node_rel.2.2 (lo.trans progress.1.le) progress.2
       (by simp [tokens, ht])
 
-private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident first)
+private theorem Ready.target_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (more : full.Extends t u)
     (ht : u.log.entries = t.log.entries ++ [trace.blank kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
@@ -108,7 +108,7 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
         simp only [← stop] at done
         exact done
 
-theorem Ready.bound_spec (h : Ready src s t head ctx keyword ident first)
+theorem Ready.bound_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :

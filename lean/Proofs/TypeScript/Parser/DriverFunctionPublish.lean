@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
-theorem emit_spec (h : Ready src s t tail.head ctx scope kind pos first)
+theorem emit_spec [src.Fresh] (h : Ready src s t tail.head ctx scope kind pos first)
     (valid : tail.Valid src.spec t ctx build types ps)
     {body : Option full.NodeId} {block : Option Full.Node} {value : Full.Node}
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)

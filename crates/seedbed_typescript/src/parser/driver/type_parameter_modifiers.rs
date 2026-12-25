@@ -10,7 +10,7 @@ fn lead(context: Context, kind: TokenKind) -> bool {
 }
 
 pub(super) fn read(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Option<Items>, usize), ParseError> {
@@ -53,7 +53,15 @@ pub(super) fn read_plain(
     state: &mut Parser,
     q: Request,
 ) -> Result<(Option<Items>, usize), ParseError> {
-    read(Input { src, entry: None }, state, q)
+    read(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        q,
+    )
 }
 
 #[cfg(test)]

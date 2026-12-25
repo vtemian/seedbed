@@ -9,7 +9,7 @@ open list (Head)
 variable {src : reader.Input} {s t : full.Parser} {depth fuel : Nat} {ctx : Initial.Context}
   {head : Head} {items : Initial.Items Full.Node} {first : Initial.Derivation} {site : Site}
 
-private theorem hole_spec (ready : Ready src s t depth ctx head items first)
+private theorem hole_spec [src.Fresh] (ready : Ready src s t depth ctx head items first)
     (h32 : U32.max < Usize.max) (comma : token.Token)
     (step : head.items.span.stop.val < comma.span.stop.val ∧
       comma.span.stop.val ≤ src.spec.bytes.length) :
@@ -51,7 +51,7 @@ private theorem hole_spec (ready : Ready src s t depth ctx head items first)
   · rw [ready.cursor]; exact kept
   · simp [ht, same]
 
-theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
+theorem next_spec [src.Fresh] (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (fuel : Nat) : Recur src s depth site ctx fuel := by
   induction fuel with
   | zero =>

@@ -10,7 +10,7 @@ open seedbed_typescript.parser.driver.jsx
 variable {src : reader.Input} {s : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {a b : Initial.Reply Full.Node} {k : rule.NodeRule} {alt : Next}
 
-private theorem choose (owner : Rule) (label : String)
+private theorem choose [src.Fresh] (owner : Rule) (label : String)
     (link : Linked src.spec s q.context ctx)
     (start : Launch src s { q with context := full.project ctx } (.Node k) (nodePost src s a))
     (rest : ∀ t, full.Extends s t → after q alt (.Err (.Parse .Miss)) ⦃ next =>
@@ -41,7 +41,7 @@ private theorem choose (owner : Rule) (label : String)
     rw [same, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ((dispatch.StagePost.tagged answer owner label _ quiet).keep miss b)
 
-theorem continue_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem continue_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (hm : ctx.mode = specMode s.mode)
     (link : Linked src.spec s q.context ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
@@ -61,7 +61,7 @@ theorem continue_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   exact Delivers.forward (ih u q (.Node .JsxElement) ctx rfl
     (mode.trans (congrArg specMode more.1.symm)) ((link.grow ext).grow more) more.2.1) quiet
 
-private theorem child_tail (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem child_tail (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (link : Linked src.spec s q.context ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let step ← request q .JsxSpreadChild .Expression; ok (step, s))
@@ -79,7 +79,7 @@ private theorem child_tail (src : reader.Input) (s : full.Parser) (q : full.Requ
     exact continue_spec src t q ctx _ (hm.trans (congrArg specMode ext.1.symm))
       (link.grow ext) ext.2.1 ih
 
-private theorem leaf_spec (link : Linked src.spec s q.context ctx) (x : token.Token)
+private theorem leaf_spec [src.Fresh] (link : Linked src.spec s q.context ctx) (x : token.Token)
     (kind : full.Kind) (v : Full.Node) (marks : List Initial.Mark) (h : s.log.Valid)
     (h32 : U32.max < Usize.max)
     (decoded : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
@@ -102,7 +102,7 @@ private theorem leaf_spec (link : Linked src.spec s q.context ctx) (x : token.To
     erw [WP.spec_ok]
     exact Delivers.done ⟨ext, v, _, _, rfl, ⟨p, rfl, rel⟩, tokens⟩
 
-theorem value_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem value_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (link : Linked src.spec s q.context ctx) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -127,7 +127,7 @@ theorem value_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     · apply WP.spec_bind (continue_spec src s q ctx .jsx_attribute_value hm link h ih)
       intro k ok; rw [WP.spec_ok]; exact ok
 
-theorem child_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem child_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (link : Linked src.spec s q.context ctx) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :

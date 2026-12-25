@@ -25,7 +25,7 @@ def endReply (src : reader.Input) (q : full.Request) (scope : Initial.Context)
        | .fail why => .fail why)
       fun pair p => .hit (build pair.1 pair.2) p {}
 
-theorem stop_spec (h : Ready src s t tail.head ctx scope kind pos first)
+theorem stop_spec [src.Fresh] (h : Ready src s t tail.head ctx scope kind pos first)
     (valid : tail.Valid src.spec t ctx build types ps)
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (hi : pos.val ≤ src.spec.bytes.length) :

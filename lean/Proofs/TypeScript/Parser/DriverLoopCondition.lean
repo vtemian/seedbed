@@ -15,13 +15,13 @@ inductive Prior (src : Source) (t : full.Parser) : Option full.NodeId → Option
 
 variable {prior : Option full.NodeId} {node : Option Full.Node}
 
-theorem Prior.grow (priorRel : Prior src.spec t prior node) (more : full.Extends t u) :
+theorem Prior.grow [src.Fresh] (priorRel : Prior src.spec t prior node) (more : full.Extends t u) :
     Prior src.spec u prior node := by
   cases priorRel with
   | none => exact .none
   | some rel => exact .some (rel.grow more.2.2.1)
 
-theorem close_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node)
+theorem close_spec [src.Fresh] (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node)
     (testRel : full.Means src.spec t valueId value) :
     close src t lead prior valueId ⦃ next out => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.typeCloseRequired src.spec ctx lead.q.pos.val .rightParen)
@@ -54,7 +54,7 @@ theorem close_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec
       exact delivered
     | some rel => exact terminate_spec ready (rel.grow more.2.2.1) later
 
-theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node) :
+theorem test_spec [src.Fresh] (h : Ready src s t lead ctx first) (priorRel : Prior src.spec t prior node) :
     test lead prior ⦃ next => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.statementRead src.spec ctx lead.q.pos.val (read src lead))
         (fun v q =>
@@ -89,7 +89,7 @@ theorem test_spec (h : Ready src s t lead ctx first) (priorRel : Prior src.spec 
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec ready (priorRel.grow more) valid.node_rel.2.2
 
-theorem opening_spec (h : Ready src s t lead ctx first)
+theorem opening_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (priorRel : Prior src.spec t prior node) :
     opening src t lead prior ⦃ next out => Goal src s lead (Initial.prependReply first
       (Full.loopCondition src.spec ctx (read src lead) lead.q.depth.val

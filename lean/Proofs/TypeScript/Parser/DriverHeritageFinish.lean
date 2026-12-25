@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.heritage_clause
 
 open Spec.TypeScript
 
-theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (isExtends : Bool) {depth : Nat} (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)

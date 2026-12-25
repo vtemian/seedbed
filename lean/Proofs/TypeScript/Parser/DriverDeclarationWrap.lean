@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {q : full.Request}
   {a : full.Items} {v : Initial.Items Full.Node} {word : Usize} {tr : Initial.Derivation}
   {ctx : Initial.Context} {style : Style}
 
-private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.Derivation)
+private theorem wrap_spec [src.Fresh] (item : full.Parsed) (n : Full.Node) (last : Initial.Derivation)
     (wide : U32.max < Usize.max) (ext : full.Extends s u)
     (mods : full.ItemsRel src.spec u a v a.span.stop.val)
     (kinds : Full.modifierKinds v.values = true)
@@ -51,7 +51,7 @@ private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.D
 def modified (q : full.Request) (s : full.Parser) (a : full.Items) (word : Usize)
     (style : Style) : Head := ⟨q, ⟨s.log.live, some a, word⟩, style⟩
 
-theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : full.Extends s t)
+theorem modified_complete [src.Fresh] (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : full.Extends s t)
     (mods : full.ItemsRel src.spec t a v a.span.stop.val)
     (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val) (low : word.val ≤ q.pos.val)

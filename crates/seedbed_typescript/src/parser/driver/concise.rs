@@ -5,7 +5,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, Mode, TokenKind};
 
-pub(super) fn start(src: Input<'_>, mode: Mode, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, mode: Mode, inner: Request) -> Step {
     let first = match scan(src, inner.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

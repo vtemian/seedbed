@@ -38,7 +38,7 @@ theorem Delivers.weaken_cursor (le : pos ≤ start)
     Delivers src d (cursorPost src pos s a) next t :=
   h.mono fun _ _ result => dispatch.StagePost.weaken_cursor le result
 
-theorem Delivers.cursor_cut (le : pos ≤ q.pos.val) (first : Initial.Derivation)
+theorem Delivers.cursor_cut [src.Fresh] (le : pos ≤ q.pos.val) (first : Initial.Derivation)
     (h : s.log.Valid) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (started : Launch src t q k (cursorPost src q.pos.val t a)) :

@@ -15,6 +15,7 @@ def Owner.site : Owner → Full.AccessSite
 
 structure Path where
   src : reader.Input
+  [fresh : src.Fresh]
   s : full.Parser
   head : Head
   ctx : Initial.Context
@@ -29,6 +30,8 @@ structure Path where
   context : head.inner.context = full.project ctx
   saved : head.saved = s.log.live
   enough : src.spec.bytes.length - left.span.stop.val < fuel + 1
+
+attribute [instance] Path.fresh
 
 namespace Path
 

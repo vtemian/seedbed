@@ -28,7 +28,7 @@ pub(super) struct Head {
     subject: Parsed,
 }
 
-fn ahead(src: Input<'_>, mode: Mode, pos: usize) -> Option<Token> {
+fn ahead(src: Input<'_, '_>, mode: Mode, pos: usize) -> Option<Token> {
     let Ok(kw) = scan(src, pos, Goal::Normal, mode) else {
         return None;
     };
@@ -49,7 +49,11 @@ fn allowed(context: Context, kind: TokenKind) -> bool {
     name(context, kind) || (context.type_probe && kind == TokenKind::PrivateIdentifier)
 }
 
-fn assertion_name(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+fn assertion_name(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+) -> Result<Parsed, ParseError> {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -66,7 +70,7 @@ fn assertion_name(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Pars
 }
 
 fn subject(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     assertion: bool,
@@ -123,7 +127,7 @@ pub(super) fn after_type(state: &mut Parser, head: Head, pos: usize, reply: Repl
     }
 }
 
-fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
+fn target(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     let q = Request { pos, ..head.seed.q };
     if q.context.type_probe {
         let next = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
@@ -148,7 +152,7 @@ fn follows(assertion: bool, kw: &Token) -> bool {
     kw.kind == TokenKind::KwIs && (assertion || !kw.preceding_line_break())
 }
 
-fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn tail(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let kw = match scan(src, head.subject.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -173,7 +177,7 @@ fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     target(src, state, head, pos)
 }
 
-fn read(src: Input<'_>, state: &mut Parser, seed: Seed, pos: usize) -> Step {
+fn read(src: Input<'_, '_>, state: &mut Parser, seed: Seed, pos: usize) -> Step {
     let q = Request { pos, ..seed.q };
     match subject(src, state, q, seed.modifier.is_some()) {
         Err(ParseError::Miss) => miss(state, seed.saved),
@@ -182,7 +186,7 @@ fn read(src: Input<'_>, state: &mut Parser, seed: Seed, pos: usize) -> Step {
     }
 }
 
-pub(super) fn simple(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn simple(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let seed = Seed {
         saved: state.log.checkpoint(),
         q,
@@ -191,7 +195,7 @@ pub(super) fn simple(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     read(src, state, seed, q.pos)
 }
 
-pub(super) fn assertion(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn assertion(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let Some(kw) = ahead(src, state.mode, q.pos) else {
         return failed(ParseError::Miss);
     };

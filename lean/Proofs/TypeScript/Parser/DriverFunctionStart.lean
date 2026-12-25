@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.functions
 
 open Spec.TypeScript
 
-theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem declaration_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)
@@ -44,7 +44,7 @@ theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
     rw [asyncEq]
     exact star_spec ready
 
-theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)

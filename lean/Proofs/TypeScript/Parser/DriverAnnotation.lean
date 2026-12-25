@@ -20,7 +20,7 @@ theorem missing_spec (src : Source) (s : full.Parser) (q : full.Request) (ctx : 
   rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) hi)]
   rfl
 
-private theorem target_spec (src : reader.Input) (s t : full.Parser) (child : full.Request)
+private theorem target_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (child : full.Request)
     (ctx : Initial.Context) (pos : Nat) (colon : token.Token) (a : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : child.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -64,7 +64,7 @@ private theorem target_spec (src : reader.Input) (s t : full.Parser) (child : fu
         refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
         simp [same, ht, Initial.Derivation.append]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

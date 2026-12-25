@@ -34,7 +34,7 @@ fn group(state: &mut Parser, inner: Request, left: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -46,7 +46,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step 
     }
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
     let stop = match type_close::read(
         src,
         state,
@@ -70,7 +70,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -
     )
 }
 
-pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(child) => close(src, state, head, child),

@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.jsdoc_path
 
 open Spec.TypeScript
 
-private theorem path_boundary_spec (src : reader.Input) (mode : token.Mode) (word stop : Usize) :
+private theorem path_boundary_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (word stop : Usize) :
     path_boundary src mode word stop ⦃ r =>
       r = Full.Read.jsdocPathAllowed src.spec (specMode mode) word.val stop.val ⦄ := by
   unfold path_boundary Full.Read.jsdocPathAllowed
@@ -26,7 +26,7 @@ private theorem path_boundary_spec (src : reader.Input) (mode : token.Mode) (wor
   next =>
     simp only [ite_eq_right (show ¬word.val < stop.val by scalar_tac), WP.spec_ok]
 
-theorem read_jsdoc_namepath_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_jsdoc_namepath_type_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_jsdoc_namepath_type src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -94,6 +94,6 @@ theorem parse_jsdoc_namepath_type_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .jsdoc_namepath_type ctx q.pos.val) ⦄ := by
   rw [parse_jsdoc_namepath_type]
   simpa only [reader.Input.run_plain] using
-    read_jsdoc_namepath_type_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_jsdoc_namepath_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsdoc_path

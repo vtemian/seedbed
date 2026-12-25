@@ -13,7 +13,7 @@ open list (Head)
 abbrev readMember (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .type_member ctx
 
-private theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+private theorem rest_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (start pos : Nat) (values : List Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (ih : Children src depth) (hm : ctx.mode = specMode s.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
@@ -93,7 +93,7 @@ private theorem empty_prefix {α : Type} (reply : Initial.Reply α) :
     Initial.prependReply {} reply = reply := by
   cases reply <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let k ← start src s q; ok (k, s)) ⦃ k t => Delivers src (q.depth.val + 1)

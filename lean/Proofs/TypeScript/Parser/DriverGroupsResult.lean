@@ -66,7 +66,7 @@ theorem finish_chunk (ready : Setup src s q ctx head post) (ext : full.Extends s
   apply ready.onHit (tr := tr) ext ht chunk.rel
   simpa [Full.groupEnd, Initial.prependReply, Initial.Derivation.append] using hit
 
-theorem parse_words (ready : Setup src s q ctx head post) (ext : full.Extends s t) (pos : Usize) :
+theorem parse_words [src.Fresh] (ready : Setup src s q ctx head post) (ext : full.Extends s t) (pos : Usize) :
     modifier_list.read_modifier_list src t (child q ctx pos)
       ⦃ r out => full.ItemsPost src.spec t r out
         (Full.Read.run Full.grammar src.spec q.depth.val .modifier_list

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jump_value
 
 open Spec.TypeScript
 
-private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem begin_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (throwing : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -50,7 +50,7 @@ private theorem begin_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
         ⟨mode, hc, h, h32, ih, rfl, ext, seen, low, high⟩
       exact ready.route_spec x
 
-theorem return_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem return_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -62,7 +62,7 @@ theorem return_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rintro ⟨next, t⟩ result
   exact result.tagged _ _ _
 
-theorem throw_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem throw_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

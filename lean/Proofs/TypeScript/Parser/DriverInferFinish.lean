@@ -28,7 +28,7 @@ theorem operand_eq (q : full.Request) (ctx : Initial.Context)
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
-theorem Ready.finish_spec (h : Ready src s t head ctx keyword ident first)
+theorem Ready.finish_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (p : cursor.Read) (v : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (means : full.Means src.spec u p.node.id v)
     (lo : head.ident.span.stop.val ≤ p.stop.val)

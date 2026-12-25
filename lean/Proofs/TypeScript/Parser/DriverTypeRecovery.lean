@@ -36,7 +36,7 @@ abbrev calls (src : reader.Input) (q : full.Request) :=
 abbrev ordinaryReply (src : reader.Input) (q : full.Request) (ctx : Initial.Context) :=
   Full.ordinaryReference src.spec ctx q.pos.val (calls src q .type_reference ctx q.pos.val)
 
-theorem ordinary_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem ordinary_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     ordinary src s.mode q s.log.live ⦃ next => Delivers src (q.depth.val + 1)
@@ -93,7 +93,7 @@ theorem Ready.grow (a : Ready src s t q ctx dot) (more : full.Extends t u)
   ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid, a.width,
     a.children, a.ext.trans more, same.trans a.tokens, a.lo, a.hi⟩
 
-private theorem absent_spec (a : Ready src s t q ctx dot) (more : full.Extends t u)
+private theorem absent_spec [src.Fresh] (a : Ready src s t q ctx dot) (more : full.Extends t u)
     (stop : Usize) (tr : Initial.Derivation) (lo : q.pos.val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
@@ -112,7 +112,7 @@ private theorem absent_spec (a : Ready src s t q ctx dot) (more : full.Extends t
     rfl, rfl, built.2⟩, Nat.le_refl _, lo, hi⟩, ?_⟩
   simp [same, tokens, a.tokens]
 
-theorem Ready.success (a : Ready src s t q ctx dot) (more : full.Extends t u)
+theorem Ready.success [src.Fresh] (a : Ready src s t q ctx dot) (more : full.Extends t u)
     (stop : Usize) (tr : Initial.Derivation) (lo : (cursor q dot).val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
@@ -122,12 +122,12 @@ theorem Ready.success (a : Ready src s t q ctx dot) (more : full.Extends t u)
   have go := absent_spec a more stop tr (a.lo.trans lo) hi tokens
   cases dot <;> exact go
 
-theorem Ready.done {x : token.Token} (a : Ready src s t q ctx (some x)) :
+theorem Ready.done [src.Fresh] {x : token.Token} (a : Ready src s t q ctx (some x)) :
     absent t q x.span.stop ⦃ next out => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (recoverReply src q ctx (some x) (.fail .miss))) next out ⦄ := by
   exact absent_spec a (.refl a.ext.2.1) x.span.stop {} a.lo a.hi (by simp)
 
-theorem Ready.decline (a : Ready src s t q ctx none) :
+theorem Ready.decline [src.Fresh] (a : Ready src s t q ctx none) :
     (do let next ← ordinary src t.mode q s.log.live; ok (next, t)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (recoverReply src q ctx none (.fail .miss))) next u ⦄ := by

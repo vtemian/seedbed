@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots marker ty : Option Full.Node}
   {head : Head} {binding : Full.Node} {p : Option full.Parsed}
 
-theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
+theorem default_spec [src.Fresh] (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec s t ctx mods dots binding marker)
@@ -61,7 +61,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
       (OptionalNode.some rel.node_rel)
       progress.1.le progress.2 (by simp [tokens, ht, last])
 
-theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
+theorem annotation_spec [src.Fresh] (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec s t ctx mods dots binding marker)

@@ -17,7 +17,7 @@ private theorem required_kind (readonly : Bool) :
     specTokenKind (required readonly) = Full.modifierRequired readonly := by
   cases readonly <;> rfl
 
-private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem modifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (readonly : Bool)
     (answer : Initial.Reply Full.Node) (hz : q.depth.val = 0 → answer = .fail .exhausted)
@@ -73,7 +73,7 @@ private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.R
       · simp only [ite_eq_right hn, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 
-theorem read_optional_modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_optional_modifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_optional_modifier src s q ⦃ r out => full.AtPost (specSource src.src) s r out
@@ -92,9 +92,9 @@ theorem parse_optional_modifier_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .optional_modifier ctx q.pos.val) ⦄ := by
   rw [parse_optional_modifier]
   simpa only [reader.Input.run_plain] using
-    read_optional_modifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_optional_modifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_readonly_modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_readonly_modifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_readonly_modifier src s q ⦃ r out => full.AtPost (specSource src.src) s r out
@@ -113,6 +113,6 @@ theorem parse_readonly_modifier_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .readonly_modifier ctx q.pos.val) ⦄ := by
   rw [parse_readonly_modifier]
   simpa only [reader.Input.run_plain] using
-    read_readonly_modifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_readonly_modifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.signed

@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx scope : Initial.Context}
   {types : Option Full.Delimited} {ps : Full.Delimited} {first : Initial.Derivation}
   {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
-private theorem after_result_spec (h : Ready src s t tail.head ctx scope kind tail.pos first)
+private theorem after_result_spec [src.Fresh] (h : Ready src s t tail.head ctx scope kind tail.pos first)
     (valid : tail.Valid src.spec t ctx build types ps) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
       (calls src tail.head.key.q .signature_return scope tail.pos.val)) :
@@ -52,7 +52,7 @@ private theorem after_result_spec (h : Ready src s t tail.head ctx scope kind ta
     simp only [after_result, unpacked, Std.bind_ok, Full.import_bind_hit, Full.prependReply_append]
     exact finish_spec ready current resolved read.bound
 
-theorem result_spec (h : Ready src s t tail.head ctx scope kind tail.pos first)
+theorem result_spec [src.Fresh] (h : Ready src s t tail.head ctx scope kind tail.pos first)
     (valid : tail.Valid src.spec t ctx build types ps) :
     result src t tail ⦃ next u => delivers src s tail.head.key.q
       (Initial.prependReply first (Full.functionReturn src.spec scope tail.pos.val

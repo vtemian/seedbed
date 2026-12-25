@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.key
 
 open Spec.TypeScript
 
-private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_expression (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (form : Form) (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -60,7 +60,7 @@ private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : fu
       (hm.trans (congrArg specMode grow.1.symm)) h32 grow lo valid.node_rel
       (by simp [tokens, ht])
 
-private theorem bracket_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem bracket_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (form : Form) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -99,7 +99,7 @@ private theorem bracket_spec (src : reader.Input) (s : full.Parser) (q : full.Re
     exact call_expression src s { s with log } q form ctx left hm hc h h32 ih
       (full.Extends.append_log hv ht) ht hi.symm
 
-theorem computed_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem computed_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     bracket src s q .Computed ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -108,7 +108,7 @@ theorem computed_name_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   rw [Full.run_incremental_computed_name _ rfl]
   exact bracket_spec src s q .Computed ctx hm hc h h32 ih
 
-theorem element_access_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem element_access_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     bracket src s q .Element ⦃ next t => Delivers src (q.depth.val + 1)

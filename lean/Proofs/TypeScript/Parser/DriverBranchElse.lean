@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial
   {first : Initial.Derivation} {kw : Token} {pos : Nat} {test yes : Full.Node}
   {testId yesId : full.NodeId}
 
-private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
+private theorem Ready.else_spec [src.Fresh] (previous word : Initial.Derivation) (p : Nat)
     (h : Ready src s t lead ctx (previous.append word))
     (testRel : full.Means src.spec t testId test)
     (yesRel : full.Means src.spec t yesId yes) :
@@ -54,7 +54,7 @@ private theorem Ready.else_spec (previous word : Initial.Derivation) (p : Nat)
       Initial.Derivation.append, Lead.moved] using
       ready.emit_spec (testRel.grow more.2.2.1) (yesRel.grow more.2.2.1) final last
 
-theorem Ready.alternative_spec (h : Ready src s t lead ctx first)
+theorem Ready.alternative_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t testId test)
     (yesRel : full.Means src.spec t yesId yes) (ending : yes.span.stop = lead.q.pos.val) :
     alternative src t lead testId yesId ⦃ next out => Goal src s lead

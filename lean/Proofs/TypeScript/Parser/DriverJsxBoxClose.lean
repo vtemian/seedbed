@@ -42,7 +42,7 @@ def ResultAt (src : reader.Input) (head : Head) (ctx : Initial.Context) (dots : 
   | none => Full.jsxContainerRead src.spec ctx call head.start.val head.q.pos.val
   | some value => Full.jsxSpreadFinish src.spec ctx call head.start.val value head.q.pos.val
 
-private theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (tr : Initial.Derivation) (pos : Usize) (kind : full.Kind)
     (build : Nat → Full.Node) (hm : ctx.mode = specMode t.mode) (wide : U32.max < Usize.max)
     (ext : full.Extends s t) (seen : Trace s t tr)
@@ -77,7 +77,7 @@ private theorem finish_ok (src : reader.Input) (s : full.Parser) (head : Head)
   obtain ⟨saved, start, q, m⟩ := head
   cases m <;> simp only [finish, read, Std.bind_ok, doneKind] <;> rfl
 
-theorem request_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem request_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Initial.Derivation) (dots : Dots) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (wide : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (saved : head.saved = s.log.live)

@@ -24,7 +24,7 @@ theorem modifier_items_post {src : Source} {start : Nat} {s out : full.Parser}
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := hp
     exact ⟨v, stop, tr, hit, rel.1, tokens⟩
 
-theorem modifier_tail_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem modifier_tail_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (items : full.Items) (v : Initial.Items Full.Node) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) {start stop : Nat}

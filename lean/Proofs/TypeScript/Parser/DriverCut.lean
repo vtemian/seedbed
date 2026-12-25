@@ -16,7 +16,7 @@ theorem Delivers.tagged (owner : Rule) (label : String) (pos : Nat)
     Delivers src d (relatedPost rel s (Initial.markReply owner label pos a)) next t :=
   started.mono fun _ _ post => dispatch.StagePost.tagged post owner label pos quiet
 
-theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.Extends s t)
+theorem Delivers.cut [src.Fresh] (first : Initial.Derivation) (h : s.log.Valid) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (start : Launch src t q k (relatedPost rel t a)) :
     Delivers src (q.depth.val + 1)
@@ -51,7 +51,7 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
     exact ⟨grow, value, stop, first.append tr, rfl, resultRel,
       by simp [tokens, ht]⟩
 
-theorem Delivers.cut_here (h : s.log.Valid)
+theorem Delivers.cut_here [src.Fresh] (h : s.log.Valid)
     (start : Launch src s q k (relatedPost rel s a)) :
     Delivers src (q.depth.val + 1) (relatedPost rel s (Initial.cutReply q.pos.val a))
       (.Call k q (.Cut s.log.live q.pos)) s := by

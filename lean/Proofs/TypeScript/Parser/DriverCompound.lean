@@ -37,7 +37,7 @@ private theorem run_compound {src : Full.Read.Input} {pos : Nat} {ctx : Initial.
   | Tuple => exact Full.run_incremental_tuple_type (extra := Full.driverRules) (ctx := ctx) d rfl
   | Literal => exact Full.run_incremental_type_literal (extra := Full.driverRules) (ctx := ctx) d rfl
 
-private theorem members_spec (src : reader.Input) (s t u : full.Parser) (q : full.Request)
+private theorem members_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -86,7 +86,7 @@ private theorem members_spec (src : reader.Input) (s t u : full.Parser) (q : ful
       Full.compoundClose_settled closed
     simp [tokens, ht]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Form)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (f : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q f ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

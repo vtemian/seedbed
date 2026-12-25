@@ -22,7 +22,7 @@ private theorem greater_eq (k : token.TokenKind) :
   apply Bool.eq_iff_iff.mpr
   simp [show specTokenKind .Greater = .greater by rfl]
 
-private theorem jsx_ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem jsx_ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     jsx_ahead src mode pos = ok (Full.updateJsxAhead src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -43,7 +43,7 @@ private theorem jsx_ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Ini
       | Err => rfl
       | Ok t => exact greater_eq t.kind
 
-private theorem update_eq (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem update_eq (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (hm : ctx.mode = specMode s.mode)
     (eq : reader.scan src q.pos .Normal s.mode = ok (.Ok t)) :
     unary.update src s q =
@@ -68,7 +68,7 @@ private theorem update_eq (src : reader.Input) (s : full.Parser) (q : full.Reque
         simp [Std.bind_ok, kind_eq, look, hm, specMode, less, show specTokenKind .Less = .less by rfl]
 
 
-theorem update_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem update_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     unary.update src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s

@@ -23,7 +23,7 @@ abbrev answer (src : reader.Input) (s : full.Parser) (q : full.Request)
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {x : token.Token}
 
-private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
+private theorem published [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val) :
@@ -53,7 +53,7 @@ private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
   rw [finish_eq]
   exact ready
 
-private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
+private theorem finish_at_spec [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (cursor : Usize)
     (tr : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
@@ -79,7 +79,7 @@ private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
     exact gap
   · cases nullable <;> simp [same, tokens, a.tokens]
 
-private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
+private theorem finish_spec [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : x.span.stop.val ≤ item.span.stop.val)
@@ -93,7 +93,7 @@ private theorem finish_spec (a : Prefix src s t q ctx x) (nullable : Bool)
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
   cases nullable <;> simp [same, tokens, a.tokens]
 
-theorem missing_spec (a : Prefix src s t q ctx x) (nullable : Bool) :
+theorem missing_spec [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool) :
     missing t (header s q x nullable) ⦃ next out => Delivers src (q.depth.val + 1)
       (answer src s q ctx x nullable
         (.hit (Full.Node.missingType ctx x.span.stop.val) x.span.stop.val {})) next out ⦄ := by
@@ -109,7 +109,7 @@ theorem missing_spec (a : Prefix src s t q ctx x) (nullable : Bool) :
   rw [← stop] at final
   exact final
 
-private theorem call_spec (a : Prefix src s t q ctx x) (nullable : Bool)
+private theorem call_spec [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool)
     (k : rule.NodeRule) (plain : nodeLike k = true)
     (strict : Full.ranks.strict (rule.decode (.Node k)) = true) (retry : Bool)
     (again : retry = true → ∀ u : full.Parser, Prefix src s u q ctx x →
@@ -159,14 +159,14 @@ private theorem call_spec (a : Prefix src s t q ctx x) (nullable : Bool)
       rw [hit, stop]
       cases retry <;> exact finish_at_spec a nullable u item v cursor tr more rel.2 advance gap limit tokens
 
-theorem request_spec (a : Prefix src s t q ctx x) (nullable : Bool)
+theorem request_spec [src.Fresh] (a : Prefix src s t q ctx x) (nullable : Bool)
     (k : rule.NodeRule) (plain : nodeLike k = true)
     (strict : Full.ranks.strict (rule.decode (.Node k)) = true) :
     Delivers src (q.depth.val + 1) (answer src s q ctx x nullable (read src q ctx x k))
       (.Call (.Node k) (child q x) (.Types (.DocOperand (header s q x nullable) false))) t :=
   call_spec a nullable k plain strict false (by intro bad; contradiction)
 
-theorem reference_spec (a : Prefix src s t q ctx x) :
+theorem reference_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     Delivers src (q.depth.val + 1) (answer src s q ctx x false
       (Initial.choiceReply (read src q ctx x .TypeReference) (read src q ctx x .PrimaryType)))
       (.Call (.Node .TypeReference) (child q x) (.Types (.DocOperand (header s q x false) true))) t :=

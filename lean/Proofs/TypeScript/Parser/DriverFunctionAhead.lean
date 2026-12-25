@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.functions
 open Spec.TypeScript
 
 
-theorem async_ahead_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem async_ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     async_ahead src mode pos = ok (Full.functionAsyncAhead src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)

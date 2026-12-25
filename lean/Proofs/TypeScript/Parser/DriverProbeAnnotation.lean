@@ -10,7 +10,7 @@ open list (Head)
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {tr : Initial.Derivation}
 
-theorem Loop.initializer_spec (l : Loop src s head ctx items post)
+theorem Loop.initializer_spec [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
       (Full.probeParameterAfterInit src.spec ctx pos.val
@@ -51,7 +51,7 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
     simp only [driver.resume, resume_parameter, resume, unpack, Std.bind_ok]
     exact l.separator_spec grow (groups.recorded_append (rest := last) ht tokens) item.stop eq
 
-theorem Loop.annotation_spec (l : Loop src s head ctx items post)
+theorem Loop.annotation_spec [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
       (Full.probeParameterAnnotation src.spec (runAt src head) ctx pos.val)) :

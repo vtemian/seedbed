@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.type_group
 
 open Spec.TypeScript
 
-private theorem call_type (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_type (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -51,7 +51,7 @@ private theorem call_type (src : reader.Input) (s t : full.Parser) (q : full.Req
       (bounds.1.trans (valid.lo.trans valid.gap)) valid.bound valid.node_rel.2.2
       (by simp [tokens, ht])
 
-private theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem group_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val)
@@ -69,7 +69,7 @@ private theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   exact call_type src s { s with log } q ctx left hm hc h h32 ih
     (full.Extends.append_log hv ht) ht hl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

@@ -14,7 +14,7 @@ theorem Input.spec_length (src : Input) :
 theorem Input.spec_entry (src : Input) :
     src.spec.entry = src.entry.map (·.val) := rfl
 
-theorem scan_doc_spec (src : Input) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
+theorem scan_doc_spec (src : Input) [src.Fresh] (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
     scan src pos goal mode ⦃ out => specScan out =
       Initial.Doc.Reader.scan ⟨specMode mode, src.spec.entry⟩ src.spec.bytes pos.val
         (specGoal goal) ⦄ :=

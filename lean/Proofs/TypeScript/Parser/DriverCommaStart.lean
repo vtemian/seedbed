@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-private theorem next_past_end (src : reader.Input) (s : full.Parser) (head : Head)
+private theorem next_past_end (src : reader.Input) [src.Fresh] (s : full.Parser) (head : Head)
     (depth : Nat) (h : s.log.Valid) (past : src.spec.bytes.length < head.items.span.stop.val) :
     comma.next src s.mode .Properties head ⦃ k => Delivers src depth
       (relatedPost (dispatch.ItemsValue src.spec) s
@@ -28,7 +28,7 @@ private theorem empty_prefix {α : Type} (reply : Initial.Reply α) :
     Initial.prependReply {} reply = reply := by
   cases reply <;> rfl
 
-theorem properties_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem properties_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let step ← properties src s q; ok (step, s)) ⦃ k t => Delivers src (q.depth.val + 1)
@@ -72,7 +72,7 @@ private theorem opening_eq (f : Enclosure) : opening f = ok (openToken f) := by
 private theorem openToken_eq (f : Enclosure) : specTokenKind (openToken f) = f.form.opening := by
   cases f <;> rfl
 
-private theorem enclosed_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (p : Enclosure)
+private theorem enclosed_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (p : Enclosure)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     enclosed src s q p ⦃ k t => Delivers src (q.depth.val + 1)
@@ -121,7 +121,7 @@ private theorem enclosed_spec (src : reader.Input) (s : full.Parser) (q : full.R
     exact started.mono fun _ _ result => dispatch.StagePost.tagged result
       p.form.rule p.form.label q.pos.val (by cases p <;> decide)
 
-theorem arguments_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem arguments_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     arguments src s q ⦃ k t => Delivers src (q.depth.val + 1)
@@ -131,7 +131,7 @@ theorem arguments_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rw [Full.run_incremental_arguments (extra := Full.driverRules) q.depth.val rfl]
   exact enclosed_spec src s q .Arguments ctx hm hc h ih
 
-theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem parameters_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) (strict : ctx.flags.typeProbe = false) :
     parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)
@@ -141,7 +141,7 @@ theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request
   rw [Full.run_incremental_parameter_list_ordinary (extra := Full.driverRules) q.depth.val rfl strict]
   exact enclosed_spec src s q .Parameters ctx hm hc h ih
 
-theorem type_parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem type_parameters_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     type_parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)

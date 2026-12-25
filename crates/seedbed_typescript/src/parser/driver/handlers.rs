@@ -8,14 +8,14 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
 
-pub(super) fn body(src: Input<'_>, state: &Parser, lead: Lead, phase: Phase) -> Step {
+pub(super) fn body(src: Input<'_, '_>, state: &Parser, lead: Lead, phase: Phase) -> Step {
     match control::check(src, state, lead.q.pos, Gate::Brace) {
         Ok(()) => ask(lead, NodeRule::Block, phase),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn last(src: Input<'_>, state: &Parser, lead: Lead) -> Step {
+pub(super) fn last(src: Input<'_, '_>, state: &Parser, lead: Lead) -> Step {
     match control::check(src, state, lead.q.pos, Gate::Brace) {
         Ok(()) => Step::Call(
             Rule::Node(NodeRule::Block),
@@ -26,7 +26,7 @@ pub(super) fn last(src: Input<'_>, state: &Parser, lead: Lead) -> Step {
     }
 }
 
-pub(super) fn binding(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
+pub(super) fn binding(src: Input<'_, '_>, state: &mut Parser, lead: Lead) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Token) {
         Ok(span) => ask(
             advance(lead, span.stop),
@@ -38,7 +38,7 @@ pub(super) fn binding(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     }
 }
 
-fn close(src: Input<'_>, state: &mut Parser, lead: Lead, declaration: NodeId) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, lead: Lead, declaration: NodeId) -> Step {
     match import_token::take(
         src,
         state,
@@ -57,7 +57,7 @@ fn close(src: Input<'_>, state: &mut Parser, lead: Lead, declaration: NodeId) ->
 }
 
 pub(super) fn declaration(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     name: Parsed,
@@ -83,7 +83,7 @@ pub(super) fn declaration(
 }
 
 pub(super) fn after_catch(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &Parser,
     lead: Lead,
     block: NodeId,

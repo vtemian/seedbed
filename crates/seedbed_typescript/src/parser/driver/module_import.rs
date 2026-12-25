@@ -28,7 +28,7 @@ fn bare(state: &mut Parser, lead: Lead, pos: usize, first: &Token) -> Step {
     )
 }
 
-fn direct(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+fn direct(src: Input<'_, '_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
     if !matches!(
         read_import_phase(src, state.mode, lead.q.context, &first),
         ImportPhase::Deferred
@@ -46,7 +46,7 @@ fn direct(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Tok
     bare(state, lead, stop, &next)
 }
 
-fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+fn branch(src: Input<'_, '_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
     let q = Request { pos, ..lead.q };
     let clause = match read_import_clause(src, state, q) {
         Ok(n) => n,
@@ -60,7 +60,7 @@ fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Tok
     module_source::from(src, state, head, clause.span.stop, true)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let (kw, first) = match static_import::read(src, state, q) {
         Ok(pair) => pair,

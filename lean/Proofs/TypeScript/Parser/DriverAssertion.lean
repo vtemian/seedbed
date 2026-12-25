@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-private theorem close_assertion (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem close_assertion (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (x : dispatch.Value) (p : cursor.Read) (ty : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -52,7 +52,7 @@ private theorem close_assertion (src : reader.Input) (s t : full.Parser) (q : fu
     exact call_asserted_operand src s { t with log } q ctx left right p.node.id ty first hm hc h h32 ih
       (ext.trans more) (lo.trans bounds.1) bounds.2 hty (by simp [appended, ht])
 
-private theorem call_asserted_type (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_asserted_type (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -101,7 +101,7 @@ private theorem call_asserted_type (src : reader.Input) (s t : full.Parser) (q :
     exact close_assertion src s u q ctx left x p ty first (by rw [more.1]; exact hm) hc h h32 ih grow
       unpacked (bounds.1.trans (valid.lo.trans valid.gap)) valid.node_rel.2.2 (by simp [tokens, ht])
 
-theorem assertion_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem assertion_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s

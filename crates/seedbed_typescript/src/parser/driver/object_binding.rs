@@ -24,7 +24,7 @@ fn property(head: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -40,7 +40,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step 
     property(list::begin(saved, inner, span))
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let offset = head.items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -66,7 +66,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     )
 }
 
-fn separator(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+fn separator(src: Input<'_, '_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
     match list::comma_at(src, state, head, item.node, item.stop) {
         Ok(next) => {
             if next.items.trailing_comma {
@@ -79,7 +79,12 @@ fn separator(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read)
     }
 }
 
-pub(super) fn after_property(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_property(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    head: Head,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => separator(src, state, head, item),
@@ -96,7 +101,15 @@ pub(super) fn after_property(src: Input<'_>, state: &mut Parser, head: Head, rep
 
 #[cfg(test)]
 pub(super) fn start_plain(src: &[u8], state: &mut Parser, inner: Request) -> Step {
-    start(Input { src, entry: None }, state, inner)
+    start(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        inner,
+    )
 }
 
 #[cfg(test)]

@@ -21,7 +21,7 @@ def methodBuilder (ctx : Initial.Context) (start : Usize) (mods : Modifiers)
     (full.functionStar (full.project ctx) star) key (object_marks.fields ctx m).1
       (object_marks.fields ctx m).2 ts ps ty)
 
-theorem signature_spec (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
+theorem signature_spec [src.Fresh] (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
     (resolved : full.Means src.spec t n.id key) (a : Bool) (star : Option text.Span)
     (m : object_marks.Marks) (lo : start.val ≤ m.pos.val) :
     (do let step ← function_signature.types
@@ -46,7 +46,7 @@ private theorem enablesBang (ctx : Initial.Context) :
   simp only [full.project]
   cases ctx.flags.classMember <;> rfl
 
-theorem method_name (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
+theorem method_name [src.Fresh] (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
     (lo : start.val ≤ n.span.stop.val)
     (rel : full.NodeRel src.spec t n key n.span.stop.val) (a : Bool)
     (star : Option text.Span) :
@@ -108,7 +108,7 @@ theorem method_name (h : Ready src s t q ctx first) (groups : Mods src.spec t ms
           simp only [↓reduceIte, Initial.bindReply_pure]
           exact next
 
-theorem call_method (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
+theorem call_method [src.Fresh] (h : Ready src s t q ctx first) (groups : Mods src.spec t ms mods)
     (low : Lower src.spec ctx start q.pos.val) (a : Bool) (star : Option text.Span) :
     (do let step ← name_call (methodLead s q start ms a star)
         ok (step, t)) ⦃ next u => Nodes src s q

@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.named_list
 
 open Spec.TypeScript
 
-theorem from_string_spec (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+theorem from_string_spec (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     from_string src pos mode ⦃ r => r = Full.Read.fromString src.spec pos.val (specMode mode) ⦄ := by
   unfold from_string Full.Read.fromString
   step as ⟨first, hs⟩
@@ -32,7 +32,7 @@ theorem from_string_spec (src : reader.Input) (pos : Usize) (mode : token.Mode) 
       apply Bool.eq_iff_iff.mpr
       simp
 
-theorem named_entry_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem named_entry_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (importing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     named_entry src s q importing ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -49,7 +49,7 @@ theorem named_entry_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
 
 def CommaRel (_ : full.Parser) (p : Usize) (v stop : Nat) : Prop := v = p.val ∧ stop = p.val
 
-theorem read_named_comma_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
+theorem read_named_comma_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_named_comma src s pos ⦃ r out => full.Post CommaRel s r out
       (Full.Read.namedCommaReply src.spec ctx pos.val) ⦄ := by

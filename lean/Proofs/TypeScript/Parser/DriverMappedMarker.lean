@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
-private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first ro)
+private theorem annotation_spec [src.Fresh] (a : Ready src s t body.key.lead ctx pos first ro)
     (paramRel : full.Means src.spec t body.key.parameter param)
     (nm : Slot src t body.name «name») (marker : Slot src t body.question markerValue) :
     (do let next ← annotation body pos; ok (next, t)) ⦃ next u =>
@@ -58,7 +58,7 @@ private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first r
       (a.advance more (stop := item.stop) (last := tr) (valid.lo.trans valid.gap) valid.bound tokens)
       ⟨p, nm.grow more, marker.grow more, Slot.ofNode valid.node_rel.2.2⟩
 
-theorem marker_spec (a : Ready src s t key.lead ctx pos first ro)
+theorem marker_spec [src.Fresh] (a : Ready src s t key.lead ctx pos first ro)
     (paramRel : full.Means src.spec t key.parameter param) {id : Option full.NodeId}
     (nm : Slot src t id «name») :
     marker src t ⟨key, id, none⟩ pos ⦃ next u => Goal src s key.lead first

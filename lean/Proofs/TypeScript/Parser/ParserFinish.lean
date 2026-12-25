@@ -17,13 +17,13 @@ def finishReply (x : dispatch.Value) :
 variable {src : Input} {s t : full.Parser} {pos : Nat} {m : Mode} {a : Initial.Reply Full.Node}
   {x : dispatch.Value}
 
-theorem finish_spec (h : s.log.Valid) (hm : m = specMode t.mode)
+theorem finish_spec [src.Fresh] (h : s.log.Valid) (hm : m = specMode t.mode)
     (stable : Full.Read.StableReply src.spec.bytes m a)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Ok x) t a) :
     finish src t.mode t.log s.log.live ⦃ r log =>
       dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (finishReply x r)
         { t with log } (src.spec.leave m a) ⦄ := by
-  rcases src with ⟨bytes, _ | entry⟩
+  rcases src with ⟨bytes, _ | entry, _⟩
   case some =>
     rw [finish, WP.spec_ok]
     exact post
@@ -43,7 +43,7 @@ theorem finish_error {e : dispatch.StageError}
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Err e) t a) :
     dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Err e) t
       (src.spec.leave m a) := by
-  rcases src with ⟨bytes, _ | entry⟩
+  rcases src with ⟨bytes, _ | entry, _⟩
   case some => exact post
   obtain ⟨ext, fail⟩ := post
   refine ⟨ext, ?_⟩
@@ -59,7 +59,7 @@ theorem finish_error {e : dispatch.StageError}
     case TooLarge => exact fail
     all_goals rw [fail]; rfl
 
-theorem finish_rollback (h : s.log.Valid) (hm : m = specMode t.mode)
+theorem finish_rollback [src.Fresh] (h : s.log.Valid) (hm : m = specMode t.mode)
     (stable : Full.Read.StableReply src.spec.bytes m a)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec.bytes pos) s (.Ok x) t a) :
     (do let (_, log) ← finish src t.mode t.log s.log.live

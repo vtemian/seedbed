@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 
 open Spec.TypeScript
 
-theorem constraint_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem constraint_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (p : full.Parsed) («name» : Full.Node) (kw : token.Token)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

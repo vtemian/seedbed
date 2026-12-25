@@ -21,7 +21,7 @@ pub(super) enum Phase {
     Body(Tail),
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, body: NodeId, pos: usize) -> Step {
+fn finish(src: Input<'_, '_>, state: &mut Parser, tail: Tail, body: NodeId, pos: usize) -> Step {
     let q = Request { pos, ..tail.lead.q };
     let stop = match read_checked_stop(src, state, q) {
         Ok(end) => end,
@@ -40,7 +40,7 @@ fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, body: NodeId, pos: usi
     )
 }
 
-fn after_body(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+fn after_body(src: Input<'_, '_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => finish(src, state, tail, item.node.id, item.stop),
@@ -55,7 +55,7 @@ fn after_body(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> S
 }
 
 fn equal(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     params: Option<Items>,
@@ -76,7 +76,7 @@ fn equal(
     )
 }
 
-fn after_parameters(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+fn after_parameters(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, params)) => equal(src, state, lead, Some(params), span.stop),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -88,14 +88,14 @@ fn after_parameters(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply
     }
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Parameters(lead) => after_parameters(src, state, lead, reply),
         Phase::Body(tail) => after_body(src, state, tail, reply),
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match type_declaration::head(src, state, q, TokenKind::KwType) {
         Ok(lead) => Step::Call(
             Rule::Delimited(DelimitedRule::TypeParameters),

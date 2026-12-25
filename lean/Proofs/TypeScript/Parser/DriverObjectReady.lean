@@ -73,7 +73,7 @@ theorem Lower.reference (h : Lower src.spec ctx start q.pos.val)
   · exact lo.trans (Full.Read.run_hit_le hit)
   exact (reader.scanned_bounds (x := x) scan).1.trans (Full.objectReference_bound scan hit)
 
-theorem rollback_node (h : s.log.Valid) (ext : full.Extends s t) {depth : Nat} :
+theorem rollback_node [src.Fresh] (h : s.log.Valid) (ext : full.Extends s t) {depth : Nat} :
     paren_arrow.rollback t s.log.live ⦃ next u =>
       Delivers src depth (nodePost src s (.fail .miss)) next u ⦄ := by
   unfold paren_arrow.rollback

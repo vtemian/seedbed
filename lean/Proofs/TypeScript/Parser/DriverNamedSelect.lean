@@ -35,7 +35,7 @@ private theorem selected {d : Nat} {answer : Initial.Reply Full.Node} {k : Step}
         case TooLarge => exact post
         all_goals cases post
 
-theorem select_spec (h : Ready src s t head ctx key question first) (kind : token.TokenKind) :
+theorem select_spec [src.Fresh] (h : Ready src s t head ctx key question first) (kind : token.TokenKind) :
     select t head kind ⦃ next => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.namedSelect src.spec
         ctx head.q.pos.val (calls src head.q.depth) key question (specTokenKind kind)))) next t ⦄ := by

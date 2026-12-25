@@ -12,7 +12,7 @@ open list (Head)
 abbrev readElement (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .array_element ctx
 
-theorem elements_tail (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem elements_tail (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)

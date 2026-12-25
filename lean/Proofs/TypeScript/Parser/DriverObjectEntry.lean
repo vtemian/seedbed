@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.object_entry
 
 open Spec.TypeScript
 
-theorem get_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem get_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -16,7 +16,7 @@ theorem get_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rw [accessor, Full.run_incremental_get_accessor _ rfl]
   exact begin_spec (o := .Accessor true) ready trivial
 
-theorem set_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem set_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -27,7 +27,7 @@ theorem set_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   rw [accessor, Full.run_incremental_set_accessor _ rfl]
   exact begin_spec (o := .Accessor false) ready trivial
 
-theorem method_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem method_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :
@@ -47,7 +47,7 @@ theorem method_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   | Ok x =>
     exact begin_spec (o := .Method x.span.start) ready ⟨x, hs.symm, rfl⟩
 
-theorem data_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem data_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

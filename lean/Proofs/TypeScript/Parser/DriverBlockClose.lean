@@ -13,7 +13,7 @@ open Spec.TypeScript
 abbrev Goal (src : reader.Input) (s : full.Parser) (head : Head) (a : Initial.Reply Full.Node) :=
   Delivers src (head.q.depth.val + 1) (nodePost src s a)
 
-private theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ids : full.Items) (items : Initial.Items Full.Node) (ctx : Initial.Context)
     (stop : Usize) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
@@ -50,7 +50,7 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Hea
     exact Delivers.done ⟨ext.trans more, _, _, first.append {}, rfl, ⟨item, rfl, result⟩,
       by simp [log, ht]⟩
 
-theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ids : full.Items) (items : Initial.Items Full.Node) (ctx : Initial.Context)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)

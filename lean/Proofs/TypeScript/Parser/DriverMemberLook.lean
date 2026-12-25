@@ -26,7 +26,7 @@ private theorem after_eq (item : token.Token) :
     Initial.insertion, show (specToken item).kind = specTokenKind item.kind by rfl]
   cases item.kind <;> simp only [Std.bind_ok] <;> cases (specToken item).precedingLineBreak <;> rfl
 
-private theorem last_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem last_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (seen : Bool) (x : token.Token) (hm : ctx.mode = specMode mode) :
     last src mode seen x = ok (Full.memberLast src.spec ctx seen (specToken x)) := by
   simp only [last, Full.memberLast, literal_eq, Std.bind_ok]
@@ -45,10 +45,10 @@ private theorem last_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
     | Err => rfl
     | Ok value => exact after_eq value
 
-private theorem loop_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem loop_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (seen : Bool) (hm : ctx.mode = specMode mode) (fuel : Nat)
     (room : src.spec.bytes.length - pos.val < fuel) :
-    ahead_loop mode src.src src.entry pos seen = ok (Full.memberLook src.spec ctx seen pos.val fuel) := by
+    ahead_loop mode src.src src.entry src.ahead pos seen = ok (Full.memberLook src.spec ctx seen pos.val fuel) := by
   induction fuel generalizing pos seen with
   | zero => exact False.elim (Nat.not_lt_zero _ room)
   | succ fuel ih =>
@@ -78,7 +78,7 @@ private theorem loop_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
           (Nat.le_of_lt_succ room)
         have tail := ih x.span.stop true remaining
         rw [Full.memberLook] at tail
-        have same : ahead_loop mode src.src src.entry x.span.stop true =
+        have same : ahead_loop mode src.src src.entry src.ahead x.span.stop true =
             ok (Full.memberWords src.spec ctx true x.span.stop.val fuel) := by
           cases hnext : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes x.span.stop.val .normal with
           | ok => rw [hnext] at tail; exact tail
@@ -90,7 +90,7 @@ private theorem loop_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
         cases seen <;> cases Full.memberDirect (specTokenKind x.kind) <;>
           first | rfl | exact same
 
-theorem ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     ahead src mode pos = ok (Full.memberAhead src.spec ctx pos.val) :=
   loop_eq src mode ctx pos false hm _ (Nat.lt_succ_self _)

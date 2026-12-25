@@ -22,7 +22,7 @@ fn is_modifier(kind: TokenKind) -> bool {
 }
 
 fn following(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     pos: usize,
     marker: TokenKind,
@@ -105,7 +105,7 @@ fn other(first: TokenKind) -> Decision {
 }
 
 fn paren_at(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -142,13 +142,13 @@ fn type_tail(next: TokenKind, bound: Option<TokenKind>) -> Decision {
     }
 }
 
-fn tsx_after(src: Input<'_>, mode: Mode, pos: usize) -> Result<Decision, LexError> {
+fn tsx_after(src: Input<'_, '_>, mode: Mode, pos: usize) -> Result<Decision, LexError> {
     let (next, bound) = following(src, mode, pos, TokenKind::KwExtends)?;
     Ok(type_tail(next, bound))
 }
 
 fn generic_at(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -175,7 +175,7 @@ fn generic_at(
 }
 
 fn probe(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     left: &Token,
@@ -201,7 +201,7 @@ fn probe(
 }
 
 pub(super) fn decide(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     request: Request,
     is_async: bool,
@@ -235,7 +235,17 @@ pub(super) fn decide_plain(
     is_async: bool,
     generic: bool,
 ) -> Result<Decision, ParseError> {
-    decide(Input { src, entry: None }, mode, request, is_async, generic)
+    decide(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        mode,
+        request,
+        is_async,
+        generic,
+    )
 }
 
 #[cfg(test)]

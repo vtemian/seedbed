@@ -10,7 +10,7 @@ theorem init_eq (head : Head) (key : Option full.Parsed) (binding : full.Parsed)
     init head key binding = ok (.Call (.Node .Initializer) { head.child with pos := binding.span.stop }
       (.Bindings (.BindingInit ⟨head.saved, head.child.context, head.dots, key, binding⟩))) := rfl
 
-theorem call_init (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_init (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (savedKey : Option full.Parsed) (key : Option Full.Node) (binding : full.Parsed) (v : Full.Node)
     (first : Initial.Derivation) (pos : Nat)
@@ -38,7 +38,7 @@ theorem call_init (src : reader.Input) (s t : full.Parser) (q : full.Request)
   intro node stop last hit
   exact (Full.Read.incremental_progress (r := .initializer) rfl upper hit).1.le
 
-theorem call_target (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_target (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (key : full.Parsed) (v : Full.Node) (first : Initial.Derivation) (pos : Nat) (offset : Usize)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

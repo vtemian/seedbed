@@ -24,7 +24,7 @@ private theorem hole_spec (src : Source) (s : full.Parser) (ctx : Initial.Contex
   rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) hi)]
   rfl
 
-theorem read_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_name src s q ⦃ r t => full.NodePost src.spec s r t

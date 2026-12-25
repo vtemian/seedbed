@@ -11,7 +11,7 @@ private theorem bind_first {a : Full.Node} {q : Nat} {tr : Initial.Derivation}
   rw [Initial.bindReply]
   cases k a q <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (l : Level)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (l : Level)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node l.rule)) = true) :

@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.punctuation
 
 open Spec.TypeScript
 
-theorem read_empty_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_empty_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_empty_statement src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -30,9 +30,9 @@ theorem parse_empty_statement_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .empty_statement ctx q.pos.val) ⦄ := by
   rw [parse_empty_statement]
   simpa only [reader.Input.run_plain] using
-    read_empty_statement_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_empty_statement_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_semicolon_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_semicolon_element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_semicolon_element src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -53,9 +53,9 @@ theorem parse_semicolon_element_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .semicolon_element ctx q.pos.val) ⦄ := by
   rw [parse_semicolon_element]
   simpa only [reader.Input.run_plain] using
-    read_semicolon_element_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_semicolon_element_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_rest_binding_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_rest_binding_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_rest_binding src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -76,9 +76,9 @@ theorem parse_rest_binding_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .rest_binding ctx q.pos.val) ⦄ := by
   rw [parse_rest_binding]
   simpa only [reader.Input.run_plain] using
-    read_rest_binding_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_rest_binding_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_rest_parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_rest_parameter_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_rest_parameter src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -99,9 +99,9 @@ theorem parse_rest_parameter_spec (src : Slice U8) (s : full.Parser) (q : full.R
       (Initial.run Full.grammar (specSource src) q.depth.val .rest_parameter ctx q.pos.val) ⦄ := by
   rw [parse_rest_parameter]
   simpa only [reader.Input.run_plain] using
-    read_rest_parameter_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_rest_parameter_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_jsdoc_all_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_jsdoc_all_type_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_jsdoc_all_type src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -140,9 +140,9 @@ theorem parse_jsdoc_all_type_spec (src : Slice U8) (s : full.Parser) (q : full.R
       (Initial.run Full.grammar (specSource src) q.depth.val .jsdoc_all_type ctx q.pos.val) ⦄ := by
   rw [parse_jsdoc_all_type]
   simpa only [reader.Input.run_plain] using
-    read_jsdoc_all_type_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_jsdoc_all_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_definite_assignment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_definite_assignment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_definite_assignment src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -188,6 +188,6 @@ theorem parse_definite_assignment_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .definite_assignment ctx q.pos.val) ⦄ := by
   rw [parse_definite_assignment]
   simpa only [reader.Input.run_plain] using
-    read_definite_assignment_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_definite_assignment_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.punctuation

@@ -19,7 +19,7 @@ private theorem missing (src : Full.Read.Input) (ctx : Initial.Context) (v : Ful
   rw [Full.attributeValue, Full.recoverExpression_miss, Full.missingExpressionReply]
   cases Initial.Doc.Reader.scan ⟨(ctx.enter .freshAssignment).mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
-private theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Context)
+private theorem finish_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (ctx : Initial.Context)
     (p : full.Parsed) (key : Full.Node) (pos : Usize) (start depth : Nat) (first : Initial.Derivation)
     (r : Reply) (hm : ctx.mode = specMode t.mode) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -87,7 +87,7 @@ private theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : In
     refine ⟨grow.trans bigger, _, _, _, rfl, finished, ?_⟩
     simp [same, seen, ht]
 
-theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem colon_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (p : full.Parsed) (key : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

@@ -10,7 +10,7 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 
 open Spec.TypeScript
 
-theorem colon_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem colon_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     colon src mode pos = ok (Full.parenColon src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -48,7 +48,7 @@ private theorem needs_colon_eq {src : Source} {t : full.Parser} {ctx : Initial.C
   cases input.head.lead.definite <;> cases ctx.flags.allowArrowReturn <;>
     cases input.result <;> rfl
 
-private theorem finish_eq (src : reader.Input) (t : full.Parser) (input : Body) (ctx : Initial.Context)
+private theorem finish_eq (src : reader.Input) [src.Fresh] (t : full.Parser) (input : Body) (ctx : Initial.Context)
     (a : Full.ArrowHead) (x : dispatch.Value) (p : cursor.Read)
     (unpacked : cursor.unpack x = ok (some p)) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx)
@@ -84,7 +84,7 @@ private theorem body_eq (input : Body) (ctx : Initial.Context)
   · exact shape _
   · exact shape _
 
-theorem body_spec (src : reader.Input) (s t : full.Parser) (input : Body) (ctx : Initial.Context)
+theorem body_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (input : Body) (ctx : Initial.Context)
     (a : Full.ArrowHead) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src input.head.lead.q.depth.val)

@@ -10,7 +10,7 @@ open Spec.TypeScript
 abbrev body (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .import_type_body ctx
 
-private theorem after_of_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Context)
+private theorem after_of_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (ctx : Initial.Context)
     (depth pos : Nat) (kw : text.Span) (first : Initial.Derivation) (r : Reply)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (lo : kw.start.val ≤ kw.stop.val) (hi : kw.stop.val ≤ src.spec.bytes.length)
@@ -69,7 +69,7 @@ private theorem after_of_spec (src : reader.Input) (s t u : full.Parser) (ctx : 
     rw [same]
     simpa [Initial.Derivation.append, trace.Event.owner] using marked
 
-private theorem prefixed_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem prefixed_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     prefixed src s q ⦃ k u => Delivers src (q.depth.val + 1)
@@ -100,7 +100,7 @@ private theorem prefixed_spec (src : reader.Input) (s : full.Parser) (q : full.R
     rw [resume, resume_type, hc]
     exact after_of_spec src s t u ctx q.depth.val q.pos.val kw first r h h32 ext lo hi seen hp
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start q ⦃ next => Delivers src (q.depth.val + 1)

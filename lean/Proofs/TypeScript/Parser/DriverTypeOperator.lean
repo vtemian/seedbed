@@ -28,7 +28,7 @@ private theorem postfix_eq (q : full.Request) (ctx : Initial.Context)
   simp only [«postfix», hc]
   rfl
 
-private theorem base_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem base_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.typeOperatorBase ctx q.pos.val
@@ -43,7 +43,7 @@ private theorem base_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   exact Delivers.forward (ih t { q with context := full.project (ctx.enter .conditionalArm) }
     (.Node .PostfixType) (ctx.enter .conditionalArm) rfl mode rfl ext.2.1)
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

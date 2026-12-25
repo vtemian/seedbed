@@ -14,7 +14,7 @@ private theorem parameters_eq (head : Head) (ctx : Initial.Context) (pos : Usize
   simp only [parameters, hc]
   cases head.lead.is_async <;> rfl
 
-theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem parameters_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Token) (mods : Option (Initial.Items Full.Node)) (types : Option Full.Delimited)
     (pos : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.lead.q.context = full.project ctx)

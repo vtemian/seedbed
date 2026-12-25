@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.yield_expression
 
 open Spec.TypeScript
 
-theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_operand (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (star : Option token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

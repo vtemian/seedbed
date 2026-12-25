@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.arrow_probe
 
 open Spec.TypeScript
 
-theorem generic_at_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem generic_at_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     generic_at src mode (full.project ctx) pos ⦃ r =>
       readDecision r = Full.genericArrowAt src.spec ctx pos.val ⦄ := by

@@ -10,7 +10,7 @@ open Spec.TypeScript
 def PrefetchRel (value : Full.Node) (_ : full.Parser) (q : Usize) (v : Full.Node)
     (stop : Nat) : Prop := v = value ∧ stop = q.val
 
-theorem prefetch_spec (src : reader.Input) (s : full.Parser) (context : full.Context)
+theorem prefetch_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (context : full.Context)
     (item : cursor.Read) (ctx : Initial.Context) {x : dispatch.Value} {value : Full.Node}
     {pos : Nat} (hm : ctx.mode = specMode s.mode) (hc : context = full.project ctx)
     (h : s.log.Valid) (arg : dispatch.DocParameterValue src.spec pos s x value item.stop.val)

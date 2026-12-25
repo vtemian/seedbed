@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
     {first : Token} {mods : Option (Initial.Items Full.Node)} {types : Option Full.Delimited}
     {pos : Usize} {tr : Initial.Derivation} {ps : Full.Delimited} {params : full.Items}
 
-theorem annotation_spec (ready : Ready src s t head ctx first mods types pos tr)
+theorem annotation_spec [src.Fresh] (ready : Ready src s t head ctx first mods types pos tr)
     (items : full.ItemsRel src.spec t params ps.items params.span.stop.val) :
     annotation head params pos ⦃ next =>
       Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s (afterHead src ctx head

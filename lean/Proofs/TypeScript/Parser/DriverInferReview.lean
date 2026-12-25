@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.infer
 
 open Spec.TypeScript
 
-private theorem question_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem question_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     question src mode pos = ok (Full.inferQuestion src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -31,7 +31,7 @@ private theorem needs_review_eq (ctx : Initial.Context) (kw : token.Token) :
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
-private theorem Ready.reviewed_spec (h : Ready src s t head ctx keyword ident first)
+private theorem Ready.reviewed_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (discard : Bool)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) (more : full.Extends t u) :
@@ -47,7 +47,7 @@ private theorem Ready.reviewed_spec (h : Ready src s t head ctx keyword ident fi
   · exact ready.bound_spec kw hs
   · exact ready.bare_spec
 
-private theorem Ready.review_call (h : Ready src s t head ctx keyword ident first)
+private theorem Ready.review_call [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :
@@ -98,7 +98,7 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
       question_eq src u.mode ctx p.stop hm, Std.bind_ok]
     exact h.reviewed_spec kw _ hs more
 
-private theorem Ready.review_spec (h : Ready src s t head ctx keyword ident first)
+private theorem Ready.review_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :
@@ -133,7 +133,7 @@ private theorem Ready.review_spec (h : Ready src s t head ctx keyword ident firs
       rw [operand_eq q _ hc, Std.bind_ok, WP.spec_ok]
       exact h.review_call kw hs
 
-theorem Ready.constraint_spec (h : Ready src s t head ctx keyword ident first) :
+theorem Ready.constraint_spec [src.Fresh] (h : Ready src s t head ctx keyword ident first) :
     constraint src t head ⦃ next out => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first
         (Full.inferConstraintReply src.spec ctx head.ident.span.stop.val (calls src head))))

@@ -8,7 +8,7 @@ open Spec.TypeScript branch
 variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {head : Full.Node} {headId : full.NodeId}
 
-private theorem close_spec (h : Ready src s t lead ctx first)
+private theorem close_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t headId head) :
     close src t lead headId ⦃ next out => Goal src s lead
       (Initial.prependReply first (Full.withClose src.spec ctx lead.start.val
@@ -36,7 +36,7 @@ private theorem close_spec (h : Ready src s t lead ctx first)
     rw [WP.spec_ok]
     exact delivered
 
-private theorem test_spec (h : Ready src s t lead ctx first) :
+private theorem test_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     test lead ⦃ next => Goal src s lead (Initial.prependReply first
       (Full.withTest src.spec ctx lead.start.val lead.q.pos.val (read src lead))) next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
@@ -68,7 +68,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
       Full.import_bind_hit, Full.prependReply_append]
     exact close_spec ready valid.node_rel.2.2
 
-private theorem opening_spec (h : Ready src s t lead ctx first) :
+private theorem opening_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     opening src t lead ⦃ next out => Goal src s lead
       (Initial.prependReply first (Full.withOpen src.spec ctx lead.start.val
         lead.q.pos.val (read src lead))) next out ⦄ := by
@@ -95,7 +95,7 @@ private theorem opening_spec (h : Ready src s t lead ctx first) :
     rw [WP.spec_ok]
     exact delivered
 
-theorem with_start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem with_start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     with_start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

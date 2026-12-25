@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.enumeration
 
 open Spec.TypeScript
 
-theorem close_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
+theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (ident : full.NodeId) (id : Full.Node) (key : full.Means src.spec t ident id)
     {depth : Nat} (hm : ctx.mode = specMode t.mode)

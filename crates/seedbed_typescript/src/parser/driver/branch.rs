@@ -49,14 +49,14 @@ pub(super) fn advance(lead: Lead, pos: usize) -> Lead {
     }
 }
 
-fn opening(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
+fn opening(src: Input<'_, '_>, state: &mut Parser, lead: Lead) -> Step {
     match import_token::take(src, state, lead.q.pos, TokenKind::LeftParen, Mode::Required) {
         Ok(span) => child(advance(lead, span.stop), Phase::Test),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match import_token::take(src, state, q.pos, TokenKind::KwIf, Mode::Word(q.context)) {
         Ok(span) => span,
@@ -70,7 +70,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     opening(src, state, lead)
 }
 
-fn close(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, lead: Lead, test: NodeId) -> Step {
     match import_token::take(
         src,
         state,
@@ -97,7 +97,13 @@ fn emit(state: &mut Parser, lead: Lead, test: NodeId, yes: NodeId, no: Option<No
     )
 }
 
-fn alternative(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId, yes: NodeId) -> Step {
+fn alternative(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    lead: Lead,
+    test: NodeId,
+    yes: NodeId,
+) -> Step {
     let mode = Mode::Word(lead.q.context);
     match import_token::take(src, state, lead.q.pos, TokenKind::KwElse, mode) {
         Ok(span) => child(advance(lead, span.stop), Phase::Else(test, yes)),
@@ -107,7 +113,7 @@ fn alternative(src: Input<'_>, state: &mut Parser, lead: Lead, test: NodeId, yes
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     phase: Phase,

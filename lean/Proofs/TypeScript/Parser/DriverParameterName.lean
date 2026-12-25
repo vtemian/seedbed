@@ -33,7 +33,7 @@ private theorem lookup_progress {v : Full.Node} {stop : Nat} {tr : Initial.Deriv
       · contradiction
     all_goals cases hit
 
-private theorem after_private_spec (pos : Nat) (first rest : Initial.Derivation)
+private theorem after_private_spec [src.Fresh] (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)
@@ -82,7 +82,7 @@ private theorem after_name_keep (ne : r ≠ .Err (.Parse .Miss)) :
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
 
-theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
+theorem binding_name_spec [src.Fresh] (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)

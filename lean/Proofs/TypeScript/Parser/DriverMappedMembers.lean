@@ -12,7 +12,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
-private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
+private theorem members_spec [src.Fresh] (a : Ready src s t tail.body.key.lead ctx pos first ro)
     (f : Resolved src t tail param «name» markerValue ty) :
     Goal src s tail.body.key.lead first
       ((input src tail.body.key.lead ctx).members (fields tail ro param «name» markerValue ty) pos.val)
@@ -53,7 +53,7 @@ private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first
     erw [hit, rel.1, Full.mappedCover_hit]
     exact close_spec ready (f.grow more) ⟨rfl, rel.2⟩
 
-theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
+theorem ending_spec [src.Fresh] (a : Ready src s t tail.body.key.lead ctx pos first ro)
     (f : Resolved src t tail param «name» markerValue ty) :
     ending src t tail pos ⦃ next u => Goal src s tail.body.key.lead first
       ((input src tail.body.key.lead ctx).ending (fields tail ro param «name» markerValue ty) pos.val)

@@ -37,7 +37,7 @@ private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.Predi
   cases hm : a.modifier <;>
     exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm, Initial.Derivation.append]⟩
 
-theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser)
+theorem Target.finish_spec [src.Fresh] (h : Target src s t u head ctx a kw) (w : full.Parser)
     (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation) (more : full.Extends u w)
     (rel : full.NodeRel src.spec w p v p.span.stop.val)
     (advance : kw.span.stop.val ≤ p.span.stop.val)
@@ -59,7 +59,7 @@ theorem Target.finish_spec (h : Target src s t u head ctx a kw) (w : full.Parser
   refine ⟨(h.ready.ext.trans ext).trans grow, _, _, _, rfl, Or.inl ⟨item, rfl, built⟩, ?_⟩
   simp [same, ht, h.tokens, h.ready.tokens, tokens]
 
-theorem Target.call_spec (h : Target src s t u head ctx a kw) :
+theorem Target.call_spec [src.Fresh] (h : Target src s t u head ctx a kw) :
     Delivers src (head.seed.q.depth.val + 1)
       (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (readType src head ctx kw.span.stop.val)))
       (.Call (.Node .«Type») (child head kw) (.Types (.Predicate head kw.span.stop))) u := by
@@ -110,7 +110,7 @@ theorem Target.call_spec (h : Target src s t u head ctx a kw) :
     refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
     simp [same, tokens, h.tokens, h.ready.tokens, seen]
 
-theorem Target.target_spec (h : Target src s t u head ctx a kw) :
+theorem Target.target_spec [src.Fresh] (h : Target src s t u head ctx a kw) :
     target src u head kw.span.stop ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
       (cursorPost src head.seed.q.pos.val s (finishType head ctx a kw (Full.typeOperandReply src.spec ctx
         kw.span.stop.val (readType src head ctx kw.span.stop.val)))) next out ⦄ := by

@@ -51,7 +51,7 @@ fn accessor_start(state: &Parser, mods: &Option<Items>, pos: usize) -> usize {
 }
 
 pub(super) fn accessor(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     head: (usize, bool),
@@ -101,7 +101,7 @@ fn is_async(state: &Parser, q: Request, mods: &Option<Items>) -> bool {
 }
 
 pub(super) fn method(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     head: (usize, usize),
@@ -132,7 +132,7 @@ pub(super) fn method(
     })
 }
 
-fn after_name(src: Input<'_>, state: &mut Parser, lead: Lead, key: Parsed) -> Step {
+fn after_name(src: Input<'_, '_>, state: &mut Parser, lead: Lead, key: Parsed) -> Step {
     let q = lead.q;
     match lead.form {
         Form::Accessor(getter) => function_signature::types(Key {
@@ -178,7 +178,7 @@ fn after_name(src: Input<'_>, state: &mut Parser, lead: Lead, key: Parsed) -> St
     }
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => after_name(src, state, lead, n),
         Err(StageError::Parse(ParseError::Miss)) => {

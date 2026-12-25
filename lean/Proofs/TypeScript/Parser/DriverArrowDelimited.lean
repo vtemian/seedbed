@@ -16,7 +16,7 @@ private def CandidatePost (pos : Nat) (probe : Bool → Initial.Reply Full.Arrow
   | .Err (.Lexical e) => expected = .fail (.lexical (specLexError e))
   | .Err _ => False
 
-private theorem pick_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+private theorem pick_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync generic : Bool)
     (selected : Bool → Bool → Initial.Reply Full.Node) (rest : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
@@ -37,7 +37,7 @@ private theorem pick_spec (src : reader.Input) (mode : token.Mode) (q : full.Req
     case Declined => rw [post]; rfl
     all_goals exact ⟨post, by rw [post]; rfl⟩
 
-private theorem candidate_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+private theorem candidate_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync : Bool) (selected : Bool → Bool → Initial.Reply Full.Node)
     (rest : Initial.Reply Full.Node) (hm : ctx.mode = specMode mode)
     (hc : q.context = full.project ctx) :
@@ -60,7 +60,7 @@ private theorem candidate_spec (src : reader.Input) (mode : token.Mode) (q : ful
     rw [post]
     exact pick_spec src mode q ctx isAsync true selected rest hm hc
 
-theorem delimited_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem delimited_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     delimited src s q ⦃ next u => Delivers src (q.depth.val + 1)

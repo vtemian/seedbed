@@ -20,7 +20,7 @@ private theorem missing (src : Full.Read.Input) (ctx : Initial.Context)
   rw [Full.sourceOperand, miss, Full.recoverExpression_miss, Full.missingExpressionReply]
   cases Initial.Doc.Reader.scan ⟨(Full.moduleScope ctx owner.exported).mode, src.entry⟩ src.bytes pos .normal <;> rfl
 
-private theorem after_source_spec (h : Ready src s t head.lead ctx pos first)
+private theorem after_source_spec [src.Fresh] (h : Ready src s t head.lead ctx pos first)
     (valid : Owner.Valid src.spec t head.owner owner) (r : Reply)
     (post : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src head.lead.q .module_specifier (Full.moduleScope ctx owner.exported) pos.val)) :
@@ -61,7 +61,7 @@ private theorem after_source_spec (h : Ready src s t head.lead ctx pos first)
     exact attached_spec (source := ⟨head, item.node.id, item.stop⟩) ready
       (valid.grow more) read.node_rel.2.2
 
-theorem operand_spec (h : Ready src s t head.lead ctx pos first)
+theorem operand_spec [src.Fresh] (h : Ready src s t head.lead ctx pos first)
     (valid : Owner.Valid src.spec t head.owner owner) :
     operand head pos ⦃ next => delivers src s head.lead.q
       (Initial.prependReply first (Full.sourceOperand src.spec ctx head.lead.start.val

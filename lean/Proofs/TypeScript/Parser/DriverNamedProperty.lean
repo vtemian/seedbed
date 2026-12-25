@@ -10,7 +10,7 @@ open signature (calls prepend_pure prepend_bind)
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
-theorem initializer_spec (h : Ready src s t head ctx key question first)
+theorem initializer_spec [src.Fresh] (h : Ready src s t head ctx key question first)
     {ty : Option full.NodeId} {annotation : Option Full.Node}
     (typeEq : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some annotation) :
     initializer head ty ⦃ next => Delivers src (head.q.depth.val + 1)
@@ -51,7 +51,7 @@ theorem initializer_spec (h : Ready src s t head ctx key question first)
     exact finish_spec (h.advance more (pos := item.stop) (read.lo.trans read.gap) tr tokens)
       annotationEq resolved
 
-theorem property_spec (h : Ready src s t head ctx key question first) :
+theorem property_spec [src.Fresh] (h : Ready src s t head ctx key question first) :
     Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.propertySignatureReply src.spec
         ctx head.q.pos.val (calls src head.q.depth) key question)))

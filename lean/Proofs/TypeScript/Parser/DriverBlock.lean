@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.block
 
 open Spec.TypeScript
 
-private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem child_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (saved : head.saved = s.log.live)
@@ -51,7 +51,7 @@ private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head
       (by simp [seen, ht]) ⟨rfl, resolved⟩
       (lo.trans (Full.Read.run_hit_le hit))
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

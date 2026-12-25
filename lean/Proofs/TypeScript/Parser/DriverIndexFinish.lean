@@ -35,7 +35,7 @@ theorem Tail.Valid.decode {ty : Option full.NodeId} {v : Option Full.Node} {endi
     Full.Node.indexSignature, h.outer]
   rfl
 
-theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (ps : Full.Delimited) (first : Initial.Derivation) (ty : Option full.NodeId)
     (v : Option Full.Node) (pos : Usize)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s t)

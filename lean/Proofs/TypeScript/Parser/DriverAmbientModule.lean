@@ -19,7 +19,7 @@ private theorem text_bounds {src : Full.Read.Input} {ctx : Initial.Context} {pos
       exact (reader.scan_valid hs).1.1.bounds
     · contradiction
 
-theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem quoted_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     quoted src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
@@ -80,7 +80,7 @@ theorem quoted_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (c
       rw [WP.spec_ok]
       exact Delivers.tagged .ambient_module "quoted" q.pos.val ok
 
-theorem global_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem global_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     global src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s

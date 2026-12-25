@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {head : Head} {post : Post} {a : full.Items} {xs : List Full.Node} {tr : Initial.Derivation}
 
-theorem last_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
+theorem last_spec [src.Fresh] (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
       (Full.groupLast q.pos.val a.span.stop.val xs

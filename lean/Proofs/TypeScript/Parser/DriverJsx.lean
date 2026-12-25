@@ -10,7 +10,7 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-theorem jsx_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_element q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -31,7 +31,7 @@ theorem jsx_element_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
   rw [WP.spec_ok]
   exact Delivers.tagged _ _ _ good
 
-theorem jsx_fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_fragment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_fragment q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -52,7 +52,7 @@ theorem jsx_fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   rw [WP.spec_ok]
   exact Delivers.tagged _ _ _ good
 
-theorem jsx_opening_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_opening_element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_opening_element q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -70,7 +70,7 @@ theorem jsx_opening_element_spec (src : reader.Input) (s : full.Parser) (q : ful
   simp [begin_jsx, mode, back, tsx]
   exact jsx_open.start_spec src s q ctx hm hc h wide ih
 
-theorem jsx_self_closing_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_self_closing_element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_self_closing_element q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -91,7 +91,7 @@ theorem jsx_self_closing_element_spec (src : reader.Input) (s : full.Parser) (q 
   rw [WP.spec_ok]
   exact Delivers.tagged _ _ _ good
 
-theorem jsx_child_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_child_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_child q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -109,7 +109,7 @@ theorem jsx_child_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   simp [begin_jsx, mode, back, tsx]
   exact jsx_choice.child_spec src s q ctx hm hc h wide ih
 
-theorem jsx_children_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_children_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_children q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -129,7 +129,7 @@ theorem jsx_children_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
 
-theorem jsx_attribute_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_attribute_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_attribute q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -148,7 +148,7 @@ theorem jsx_attribute_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
   rw [trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
   exact jsx_attribute.start_spec src s q ctx hm hc h wide ih
 
-theorem jsx_attributes_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_attributes_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_attributes q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -168,7 +168,7 @@ theorem jsx_attributes_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
 
-theorem jsx_attribute_value_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_attribute_value_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_attribute_value q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -186,7 +186,7 @@ theorem jsx_attribute_value_spec (src : reader.Input) (s : full.Parser) (q : ful
   simp [begin_jsx, mode, back, tsx]
   exact jsx_choice.value_spec src s q ctx hm hc h wide ih
 
-theorem jsx_expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_expression q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -206,7 +206,7 @@ theorem jsx_expression_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
 
-theorem jsx_spread_attribute_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_spread_attribute_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_spread_attribute q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -226,7 +226,7 @@ theorem jsx_spread_attribute_spec (src : reader.Input) (s : full.Parser) (q : fu
   rintro ⟨step, t⟩ go
   exact Delivers.tagged _ _ _ go
 
-theorem jsx_spread_child_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem jsx_spread_child_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s .jsx_spread_child q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :

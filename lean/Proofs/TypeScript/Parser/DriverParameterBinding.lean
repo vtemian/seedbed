@@ -18,7 +18,7 @@ private theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
   cases ctx.flags.typeProbe <;> cases Initial.NameRole.ordinary.accepts (specTokenKind k) <;>
     first | rfl | (cases k <;> rfl)
 
-private theorem after_rest_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem after_rest_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (front : parameter.Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))
     (first rest : Initial.Derivation) (p : full.Parsed) (dots : Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -62,7 +62,7 @@ private theorem after_rest_spec (src : reader.Input) (s t : full.Parser) (q : fu
         exact bounds.1
       exact binding_name_spec q.pos.val first rest h h32 ih hm ext valid ht
 
-theorem start_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (front : parameter.Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

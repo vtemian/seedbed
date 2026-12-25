@@ -42,7 +42,7 @@ private def markedTrace (pos stop : Nat) (keyword : token.Token) (star : Option 
   ⟨(specToken keyword :: (star.map specToken).toList) ++ tr.tokens,
     ⟨.yield_expression, if star.isSome then "delegate" else "value", pos, stop⟩ :: tr.marks⟩
 
-private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Derivation}
+private theorem finish_hit [src.Fresh] {v : Full.Node} {p : cursor.Read} {tr : Initial.Derivation}
     (h32 : U32.max < Usize.max) (grow : full.Extends s u)
     (tokens : trace.view u.log.entries =
       trace.view s.log.entries ++ (markedTrace pos p.stop.val keyword star tr).observed)
@@ -69,7 +69,7 @@ private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Deriv
     · rw [log]
       exact tokens
 
-theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
+theorem finish_spec [src.Fresh] {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList).map trace.blank)
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)

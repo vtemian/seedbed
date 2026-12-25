@@ -1,5 +1,6 @@
 pub use self::memory::sufficient_depth;
 use self::memory::{Attempt, Memory};
+use self::tokens::Tokens;
 use crate::parser::reader::{Input, scan};
 use alloc::boxed::Box;
 mod accessor_signature;
@@ -188,6 +189,7 @@ mod static_import;
 mod switch;
 mod template;
 mod this_parameter;
+mod tokens;
 mod tuple;
 mod tuple_label;
 mod type_ahead;
@@ -437,7 +439,7 @@ enum JsxFrame {
     Close(jsx_pair::Open, crate::parser::full::Items),
 }
 
-fn begin_jsx(src: Input<'_>, state: &mut Parser, q: Request, rule: JsxRule) -> Step {
+fn begin_jsx(src: Input<'_, '_>, state: &mut Parser, q: Request, rule: JsxRule) -> Step {
     if matches!(state.mode, crate::token::Mode::Ts) {
         return failed(ParseError::Miss);
     }
@@ -461,7 +463,7 @@ fn begin_jsx(src: Input<'_>, state: &mut Parser, q: Request, rule: JsxRule) -> S
     }
 }
 
-fn resume_jsx(src: Input<'_>, state: &mut Parser, frame: JsxFrame, reply: Reply) -> Step {
+fn resume_jsx(src: Input<'_, '_>, state: &mut Parser, frame: JsxFrame, reply: Reply) -> Step {
     match frame {
         JsxFrame::Container(head) => jsx_box::finish(src, state, head, reply),
         JsxFrame::AttributeName(saved, q) => jsx_attribute::after_name(src, state, saved, q, reply),
@@ -549,7 +551,7 @@ enum Frame {
     YieldOperand(yield_expression::Head),
 }
 
-type Slot = (Frame, Option<usize>, Option<Box<Attempt>>);
+type Slot = (Frame, Option<usize>, Option<Box<Attempt>>, usize);
 
 struct Stack {
     slots: Vec<Slot>,
@@ -573,7 +575,7 @@ impl Stack {
         self.live -= 1;
         Some(core::mem::replace(
             &mut self.slots[self.live],
-            (Frame::Forward, None, None),
+            (Frame::Forward, None, None, 0),
         ))
     }
 }
@@ -619,7 +621,7 @@ fn elision(state: &mut Parser, inner: Request, item: Token) -> Step {
     }
 }
 
-fn missing_expression(src: Input<'_>, state: &Parser, pos: usize) -> Step {
+fn missing_expression(src: Input<'_, '_>, state: &Parser, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -632,7 +634,12 @@ fn missing_expression(src: Input<'_>, state: &Parser, pos: usize) -> Step {
     failed(ParseError::SyntaxError { offset })
 }
 
-fn initializer_target(src: Input<'_>, state: &mut Parser, child: Request, saved: usize) -> Step {
+fn initializer_target(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    child: Request,
+    saved: usize,
+) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::Normal, state.mode) {
             Ok(item) => item,
@@ -666,7 +673,7 @@ fn initializer_target(src: Input<'_>, state: &mut Parser, child: Request, saved:
     )
 }
 
-fn initializer(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+fn initializer(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let equal = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -767,7 +774,7 @@ fn retry(q: Request, next: Next) -> Step {
 }
 
 fn enter_secondary(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -856,7 +863,7 @@ fn enter_secondary(
 }
 
 fn enter_statements(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -925,7 +932,7 @@ fn enter_statements(
 }
 
 fn enter_types(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -1008,7 +1015,7 @@ fn enter_types(
     }
 }
 
-fn enter(src: Input<'_>, state: &mut Parser, request: Request, rule: Rule) -> Step {
+fn enter(src: Input<'_, '_>, state: &mut Parser, request: Request, rule: Rule) -> Step {
     if request.depth == 0 {
         return failed(ParseError::Exhausted);
     }
@@ -1115,7 +1122,7 @@ fn resume_cut(state: &mut Parser, saved: usize, pos: usize, reply: Reply) -> Ste
 }
 
 fn initializer_value(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     saved: usize,
     pos: usize,
@@ -1157,7 +1164,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
-fn resume_class(src: Input<'_>, state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
+fn resume_class(src: Input<'_, '_>, state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
     match frame {
         ClassFrame::Empty(q) => class_element::after_empty(state, q, reply),
         ClassFrame::Member(q, front, phase) => {
@@ -1172,7 +1179,7 @@ fn resume_class(src: Input<'_>, state: &mut Parser, frame: ClassFrame, reply: Re
 }
 
 fn resume_signature(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     frame: SignatureFrame,
     reply: Reply,
@@ -1205,7 +1212,7 @@ fn resume_signature(
     }
 }
 
-fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
+fn resume_type(src: Input<'_, '_>, state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
@@ -1277,7 +1284,7 @@ fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Repl
 }
 
 fn resume_parameter(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     frame: ParameterFrame,
     reply: Reply,
@@ -1307,7 +1314,7 @@ fn resume_parameter(
 }
 
 fn resume_statement(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     frame: StatementFrame,
     reply: Reply,
@@ -1341,7 +1348,7 @@ fn resume_statement(
     }
 }
 
-fn resume_member(src: Input<'_>, state: &mut Parser, frame: MemberFrame, reply: Reply) -> Step {
+fn resume_member(src: Input<'_, '_>, state: &mut Parser, frame: MemberFrame, reply: Reply) -> Step {
     match frame {
         MemberFrame::Head(head, choice) => member::after_head(src, state, head, choice, reply),
         MemberFrame::Call(prefix) => member::after_call(src, state, prefix, reply),
@@ -1353,7 +1360,7 @@ fn resume_member(src: Input<'_>, state: &mut Parser, frame: MemberFrame, reply: 
     }
 }
 
-fn resume_module(src: Input<'_>, state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
+fn resume_module(src: Input<'_, '_>, state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
         ModuleFrame::Source(head, pos) => module_source::after_source(src, state, head, pos, reply),
         ModuleFrame::Attributes(source) => module_source::after_attrs(src, state, source, reply),
@@ -1370,7 +1377,12 @@ fn resume_module(src: Input<'_>, state: &mut Parser, frame: ModuleFrame, reply: 
     }
 }
 
-fn resume_binding(src: Input<'_>, state: &mut Parser, frame: BindingFrame, reply: Reply) -> Step {
+fn resume_binding(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    frame: BindingFrame,
+    reply: Reply,
+) -> Step {
     match frame {
         BindingFrame::ArrayBinding(head) => {
             array_binding::after_element(src, state, head, reply, Owner::Binding)
@@ -1396,7 +1408,7 @@ fn resume_binding(src: Input<'_>, state: &mut Parser, frame: BindingFrame, reply
     }
 }
 
-fn resume_binary(src: Input<'_>, state: &mut Parser, frame: BinaryFrame, reply: Reply) -> Step {
+fn resume_binary(src: Input<'_, '_>, state: &mut Parser, frame: BinaryFrame, reply: Reply) -> Step {
     match frame {
         BinaryFrame::First(head) => binary::first(src, state, head, reply),
         BinaryFrame::Right(prefix) => binary::right(src, state, prefix, reply, false),
@@ -1405,7 +1417,7 @@ fn resume_binary(src: Input<'_>, state: &mut Parser, frame: BinaryFrame, reply: 
     }
 }
 
-fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Step {
+fn resume(src: Input<'_, '_>, state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Bindings(kind) => resume_binding(src, state, kind, reply),
         Frame::Classes(kind) => resume_class(src, state, *kind, reply),
@@ -1473,18 +1485,30 @@ fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Ste
     }
 }
 
+fn ahead<'a, 'b>(src: Input<'a, '_>, tokens: &'b Tokens, pos: usize) -> Input<'a, 'b> {
+    Input {
+        src: src.src,
+        entry: src.entry,
+        ahead: Some(tokens.at(pos)),
+    }
+}
+
 fn probe_incremental_input(
-    mut src: Input<'_>,
+    mut src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
 ) -> Reply {
+    let mode = state.mode;
     let mut stack = Stack {
         slots: Vec::new(),
         live: 0,
     };
     let mut seen = Memory::new(src.src.len());
-    let mut step = enter(src, state, request, rule);
+    let mut tokens = Tokens::new(src.src, mode);
+    let mut pos = request.pos;
+    tokens.load(src.src, pos, mode);
+    let mut step = enter(ahead(src, &tokens, pos), state, request, rule);
     loop {
         match step {
             Step::Call(target, child, frame) => {
@@ -1495,26 +1519,33 @@ fn probe_incremental_input(
                 };
                 if known {
                     let missed = Err(StageError::Parse(ParseError::Miss));
-                    step = resume(src, state, frame, missed);
+                    tokens.load(src.src, pos, mode);
+                    step = resume(ahead(src, &tokens, pos), state, frame, missed);
                 } else {
-                    stack.push((frame, src.entry, attempt));
-                    step = enter(src, state, child, target);
+                    stack.push((frame, src.entry, attempt, pos));
+                    pos = child.pos;
+                    tokens.load(src.src, pos, mode);
+                    step = enter(ahead(src, &tokens, pos), state, child, target);
                 }
             }
             Step::Doc(target, child, frame, at) => {
-                stack.push((frame, src.entry, None));
+                stack.push((frame, src.entry, None, pos));
                 if src.entry.is_none() {
                     src.entry = Some(at);
                 }
-                step = enter(src, state, child, target);
+                pos = child.pos;
+                tokens.load(src.src, pos, mode);
+                step = enter(ahead(src, &tokens, pos), state, child, target);
             }
             Step::Done(reply) => {
-                let Some((frame, previous, attempt)) = stack.pop() else {
+                let Some((frame, previous, attempt, at)) = stack.pop() else {
                     return reply;
                 };
                 src.entry = previous;
+                pos = at;
                 seen.settle(attempt, state.node_count(), &reply);
-                step = resume(src, state, frame, reply);
+                tokens.load(src.src, pos, mode);
+                step = resume(ahead(src, &tokens, pos), state, frame, reply);
             }
         }
     }
@@ -1522,16 +1553,43 @@ fn probe_incremental_input(
 
 #[cfg(test)]
 fn enter_plain(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
-    enter(Input { src, entry: None }, state, request, rule)
+    enter(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+        rule,
+    )
 }
 
 #[cfg(test)]
 fn resume_plain(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
-    resume(Input { src, entry: None }, state, frame, reply)
+    resume(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        frame,
+        reply,
+    )
 }
 
 pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
-    probe_incremental_input(Input { src, entry: None }, state, request, rule)
+    probe_incremental_input(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+        rule,
+    )
 }
 
 #[cfg(test)]
@@ -1557,7 +1615,11 @@ fn check_declaration(src: &[u8], mode: crate::Mode, request: Request, rule: Rule
 #[cfg(test)]
 fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
     check_declaration(src, state.mode, request, rule);
-    let mut src = Input { src, entry: None };
+    let mut src = Input {
+        src,
+        entry: None,
+        ahead: None,
+    };
     let mut frames = Vec::new();
     let mut step = enter(src, state, request, rule);
     loop {
@@ -1617,6 +1679,7 @@ mod tests {
         let active = super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         };
         let mut state = Parser::empty(mode);
         assert!(matches!(
@@ -1626,6 +1689,7 @@ mod tests {
         let at_entry = super::Input {
             src,
             entry: Some(1),
+            ahead: None,
         };
         assert!(matches!(
             super::probe_incremental_input(at_entry, &mut state, q, array),
@@ -1673,6 +1737,7 @@ mod tests {
         let active = super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         };
         let name = Rule::Node(NodeRule::IdentifierReference);
         let arrow = Rule::Node(NodeRule::ArrowFunction);
@@ -2075,25 +2140,25 @@ mod tests {
             slots: Vec::new(),
             live: 0,
         };
-        stack.push((Frame::InitializerValue(5, 0), None, None));
-        stack.push((Frame::AfterYield(request(2)), Some(7), None));
+        stack.push((Frame::InitializerValue(5, 0), None, None, 3));
+        stack.push((Frame::AfterYield(request(2)), Some(7), None, 4));
         assert!(matches!(
             stack.pop(),
-            Some((Frame::AfterYield(_), Some(7), None))
+            Some((Frame::AfterYield(_), Some(7), None, 4))
         ));
         assert!(matches!(
             stack.slots.get(1),
-            Some((Frame::Forward, None, None))
+            Some((Frame::Forward, None, None, 0))
         ));
-        stack.push((Frame::Forward, Some(11), None));
+        stack.push((Frame::Forward, Some(11), None, 9));
         assert_eq!(stack.slots.len(), 2);
         assert!(matches!(
             stack.pop(),
-            Some((Frame::Forward, Some(11), None))
+            Some((Frame::Forward, Some(11), None, 9))
         ));
         assert!(matches!(
             stack.pop(),
-            Some((Frame::InitializerValue(5, 0), None, None))
+            Some((Frame::InitializerValue(5, 0), None, None, 3))
         ));
         assert!(stack.pop().is_none());
     }

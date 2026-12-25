@@ -24,7 +24,7 @@ private theorem cut_noMiss {a : Initial.Reply Full.Node} {pos : Nat} :
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {arg : Full.Node} {attrs : Option Full.Node} {first : Initial.Derivation}
 
-theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Parser)
+theorem Ready.advance [src.Fresh] (h : Ready src s t head ctx arg attrs first) (u : full.Parser)
     (pos : Usize) (last : Initial.Derivation) (more : full.Extends t u)
     (lo : head.q.pos.val ≤ pos.val) (hi : pos.val ≤ src.spec.bytes.length)
     (seen : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
@@ -34,7 +34,7 @@ theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Par
     arrow.optional_grow (t := u) h.attributes more.2.2.1,
     by simp [seen, h.tokens]⟩
 
-theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
+theorem Ready.start_spec [src.Fresh] (h : Ready src s t head ctx arg attrs first) :
     start src t head ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.importTypeTailReply src.spec ctx
         (Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val)

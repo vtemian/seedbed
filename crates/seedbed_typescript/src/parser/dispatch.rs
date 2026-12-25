@@ -94,7 +94,7 @@ fn unavailable(rule: Rule, depth: usize) -> Result<Value, StageError> {
 }
 
 fn terminator_rule(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     rule: TerminatorRule,
@@ -115,7 +115,7 @@ fn terminator_rule(
 }
 
 pub(super) fn read_rule(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
@@ -174,7 +174,7 @@ pub(super) fn read_rule(
 }
 
 fn secondary_rule(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
@@ -245,7 +245,7 @@ fn secondary_rule(
 }
 
 fn module_rule(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     rule: Rule,
@@ -294,7 +294,16 @@ pub fn parse_rule(
     request: Request,
     rule: Rule,
 ) -> Result<Value, StageError> {
-    read_rule(Input { src, entry: None }, state, request, rule)
+    read_rule(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+        rule,
+    )
 }
 
 pub fn parse_optional(
@@ -356,10 +365,11 @@ mod tests {
         }
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

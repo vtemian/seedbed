@@ -15,7 +15,7 @@ private theorem is_arrow (k : token.TokenKind) :
   apply Bool.eq_iff_iff.mpr
   simp [show specTokenKind .Arrow = .arrow by rfl]
 
-theorem suffix_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem suffix_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     suffix src mode pos = ok (Full.functionSuffixAhead src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)

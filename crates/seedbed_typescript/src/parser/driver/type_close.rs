@@ -4,7 +4,7 @@ use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, TokenKind};
 
 pub(super) fn required(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,
@@ -24,7 +24,7 @@ pub(super) fn required(
 }
 
 pub(super) fn read(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,

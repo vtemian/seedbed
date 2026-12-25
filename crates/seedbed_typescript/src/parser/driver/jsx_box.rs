@@ -33,7 +33,7 @@ pub(super) struct Head {
     marker: Tag,
 }
 
-fn accepts(src: Input<'_>, state: &Parser, pos: usize, form: Form, goal: Goal) -> bool {
+fn accepts(src: Input<'_, '_>, state: &Parser, pos: usize, form: Form, goal: Goal) -> bool {
     if matches!(form, Form::Attribute) || !matches!(goal, Goal::JsxChild) {
         return true;
     }
@@ -44,7 +44,12 @@ fn accepts(src: Input<'_>, state: &Parser, pos: usize, form: Form, goal: Goal) -
     spread == matches!(form, Form::Child)
 }
 
-fn left(src: Input<'_>, state: &mut Parser, q: Request, form: Form) -> Result<Span, ParseError> {
+fn left(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+    form: Form,
+) -> Result<Span, ParseError> {
     let goal = match form {
         Form::Container => entry_goal(q.context.jsx_entry),
         Form::Attribute => Goal::Normal,
@@ -68,7 +73,7 @@ fn child_marker(item: Parsed) -> (Tag, usize) {
 }
 
 fn marker(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     form: Form,
@@ -91,7 +96,7 @@ fn marker(
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let saved = state.log.checkpoint();
     let span = match left(src, state, inner, form) {
         Ok(span) => span,
@@ -126,7 +131,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Fo
     )
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Head, pos: usize, kind: Kind) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Head, pos: usize, kind: Kind) -> Step {
     let span = match import_token::take(src, state, pos, TokenKind::RightBrace, Mode::Required) {
         Ok(span) => span,
         Err(e) => return failed(e),
@@ -144,7 +149,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: Head, pos: usize, kind: Kind)
     )
 }
 
-pub(super) fn finish(src: Input<'_>, s: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, s: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => {

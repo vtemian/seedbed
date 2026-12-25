@@ -24,7 +24,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
-theorem Ready.move (h : Ready src s t head ctx key question first) (more : full.Extends t u)
+theorem Ready.move [src.Fresh] (h : Ready src s t head ctx key question first) (more : full.Extends t u)
     (same : u.log.entries = t.log.entries) : Ready src s u head ctx key question first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width, h.children,
     h.saved, h.ext.trans more, h.rel.grow more, arrow.optional_grow h.marker more.2.2.1, h.lo,
@@ -32,7 +32,7 @@ theorem Ready.move (h : Ready src s t head ctx key question first) (more : full.
 
 def Head.advance (h : Head) (pos : Usize) := { h with q := { h.q with pos } }
 
-theorem Ready.advance (h : Ready src s t head ctx key question first) (more : full.Extends t u)
+theorem Ready.advance [src.Fresh] (h : Ready src s t head ctx key question first) (more : full.Extends t u)
     {pos : Usize} (lo : head.q.pos.val ≤ pos.val) (tr : Initial.Derivation)
     (seen : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u (head.advance pos) ctx key question (first.append tr) :=
@@ -40,7 +40,7 @@ theorem Ready.advance (h : Ready src s t head ctx key question first) (more : fu
     h.saved, h.ext.trans more, h.rel.grow more, arrow.optional_grow h.marker more.2.2.1,
     h.lo.trans lo, by simp [seen, h.tokens]⟩
 
-theorem finish_spec (h : Ready src s t head ctx key question first)
+theorem finish_spec [src.Fresh] (h : Ready src s t head ctx key question first)
     {ty init : Option full.NodeId} {annotation value : Option Full.Node}
     (typeEq : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some annotation)
     (initEq : full.resolveOptional (full.decode src.spec t.nodes.val) init = some value) :

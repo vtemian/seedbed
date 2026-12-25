@@ -61,7 +61,7 @@ fn accepts(gate: Gate, kind: TokenKind) -> bool {
 }
 
 pub(super) fn check(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &Parser,
     pos: usize,
     gate: Gate,
@@ -123,7 +123,7 @@ fn keyword(entry: Entry) -> TokenKind {
     }
 }
 
-fn begin(src: Input<'_>, state: &mut Parser, lead: Lead, entry: Entry) -> Step {
+fn begin(src: Input<'_, '_>, state: &mut Parser, lead: Lead, entry: Entry) -> Step {
     match entry {
         Entry::Case => ask(lead, NodeRule::Expression, Phase::CaseTest),
         Entry::Default => switch::colon(src, state, lead, None),
@@ -134,7 +134,7 @@ fn begin(src: Input<'_>, state: &mut Parser, lead: Lead, entry: Entry) -> Step {
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, entry: Entry) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request, entry: Entry) -> Step {
     let saved = state.log.checkpoint();
     let kw = match import_token::take(src, state, q.pos, keyword(entry), Mode::Word(q.context)) {
         Ok(span) => span,
@@ -153,7 +153,7 @@ pub(super) fn decline(state: &mut Parser, saved: usize) -> Step {
     failed(ParseError::Miss)
 }
 
-fn absent(src: Input<'_>, state: &mut Parser, lead: Lead, phase: Phase) -> Step {
+fn absent(src: Input<'_, '_>, state: &mut Parser, lead: Lead, phase: Phase) -> Step {
     match phase {
         Phase::CaseTest | Phase::SwitchTest | Phase::CatchName => {
             missing_expression(src, state, lead.q.pos)
@@ -171,7 +171,7 @@ fn absent(src: Input<'_>, state: &mut Parser, lead: Lead, phase: Phase) -> Step 
     }
 }
 
-fn accept(src: Input<'_>, state: &mut Parser, lead: Lead, phase: Phase, item: Parsed) -> Step {
+fn accept(src: Input<'_, '_>, state: &mut Parser, lead: Lead, phase: Phase, item: Parsed) -> Step {
     match phase {
         Phase::CaseTest => switch::colon(src, state, lead, Some(item.id)),
         Phase::SwitchTest => switch::close(src, state, lead, item.id),
@@ -197,7 +197,7 @@ fn accept(src: Input<'_>, state: &mut Parser, lead: Lead, phase: Phase, item: Pa
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     phase: Phase,

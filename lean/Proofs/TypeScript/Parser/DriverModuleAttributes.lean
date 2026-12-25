@@ -11,7 +11,7 @@ open Spec.TypeScript
 
 open import_attributes
 
-private theorem block_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem block_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (kw : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -45,7 +45,7 @@ private theorem block_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     rw [WP.spec_ok]
     exact started
 
-theorem assertion_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem assertion_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     assertion src s q ⦃ k u => Delivers src (q.depth.val + 1)
@@ -86,7 +86,7 @@ private theorem first_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos s
   | hit => rfl
   | fail why => cases why <;> first | rfl | exact False.elim (Full.moduleAttributeBlock_committed _ h)
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

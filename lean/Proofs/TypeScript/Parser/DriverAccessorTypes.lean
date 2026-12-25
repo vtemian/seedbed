@@ -14,7 +14,7 @@ abbrev typesAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (kw : Tok
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : Token}
   {key : Key} {n : Full.Node} {first : Initial.Derivation}
 
-theorem after_types_spec (h : Ready src s t key.lead ctx kw key.stop first)
+theorem after_types_spec [src.Fresh] (h : Ready src s t key.lead ctx kw key.stop first)
     (hn : full.Means src.spec t key.id n) (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src key.lead .type_parameters ctx key.stop.val)) :
@@ -58,7 +58,7 @@ theorem after_types_spec (h : Ready src s t key.lead ctx kw key.stop first)
     rw [WP.spec_ok]
     exact ok
 
-theorem after_name_spec {l : Lead} (h : Ready src s t l ctx kw l.keyword.stop first)
+theorem after_name_spec [src.Fresh] {l : Lead} (h : Ready src s t l ctx kw l.keyword.stop first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src l .property_name ctx l.keyword.stop.val)) :

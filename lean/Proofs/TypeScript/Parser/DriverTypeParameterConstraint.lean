@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem accept_constraint (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem accept_constraint (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (p : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -34,7 +34,7 @@ private theorem accept_constraint (src : reader.Input) (s t : full.Parser) (head
     exact complete_spec src s t head ctx front (some p.node.id) none (some (.inl v)) p.stop
       next first hm hc h h32 ih ext saved valid resolved rfl lo hi ht hs.symm
 
-theorem constraint_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem constraint_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (keyword : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

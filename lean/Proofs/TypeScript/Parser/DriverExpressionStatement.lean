@@ -12,7 +12,7 @@ private theorem allowed_eq (k : token.TokenKind) :
     allowed k = ok (Full.statementToken (specTokenKind k)) := by
   cases k <;> simp only [allowed, Std.bind_ok] <;> rfl
 
-private theorem lead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem lead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode) :
     lead src mode (full.project ctx) first =
       ok (Full.expressionStatementLead src.spec ctx (specToken first)) := by
@@ -26,7 +26,7 @@ private theorem lead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
       cases Full.arrowName ctx (specTokenKind first.kind) <;>
         simp [Std.bind_ok]
 
-private theorem child_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem child_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -76,7 +76,7 @@ private theorem child_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     simp [hc, resolved, Full.statementExpressionNode, valid.node_rel.2.1]
     rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s

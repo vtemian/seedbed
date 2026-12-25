@@ -418,7 +418,7 @@ private def beginRule (src : reader.Input) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | _ => fallback
 
-private theorem enter_eq (src : reader.Input) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
+private theorem enter_eq (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (k : rule.Rule) :
     enter src s q k = (do
       if q.depth = 0#usize then
         let v ← failed .Exhausted
@@ -445,7 +445,7 @@ private theorem keep_parser {entry : Result Step} {s : full.Parser}
   rw [WP.spec_ok]
   exact result
 
-private theorem beginRule_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (r : Rule)
+private theorem beginRule_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (r : Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src.src) s r q.context ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (children : ∀ input, Children input q.depth.val)
     (fallback : Result (Step × full.Parser)) (active : Full.driverRules r = true) :
@@ -743,6 +743,8 @@ theorem enter_spec (src : reader.Input) (h32 : U32.max < Usize.max) (d : Nat) : 
   | zero =>
     intro s q k ctx hd hm hc h
     refine ⟨ctx, hm, hc, h, ?_, fun _ _ => id⟩
+    intro a known
+    have fresh := src.seeing_fresh known
     unfold Answer
     have hz : q.depth = 0#usize := UScalar.eq_of_val_eq hd
     rw [enter_eq, ite_eq_left hz, failed, Std.bind_ok, WP.spec_ok, hd]
@@ -751,6 +753,8 @@ theorem enter_spec (src : reader.Input) (h32 : U32.max < Usize.max) (d : Nat) : 
   | succ d ih =>
     intro s q k ctx hd hm hc h
     refine ⟨ctx, hm, hc, h, ?_, fun _ _ => id⟩
+    intro a known
+    have fresh := src.seeing_fresh known
     unfold Answer
     have hn : q.depth ≠ 0#usize := by scalar_tac
     rw [enter_eq, ite_eq_right hn]
@@ -758,10 +762,10 @@ theorem enter_spec (src : reader.Input) (h32 : U32.max < Usize.max) (d : Nat) : 
     by_cases active : Full.driverRules (rule.decode k) = true
     · have eq : i.val = d := by scalar_tac
       rw [ite_eq_left active, hd, ← eq]
-      exact beginRule_spec src s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
+      exact beginRule_spec (src.seeing a) s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
     rw [ite_eq_right active, Full.Read.forward_answer (extra := Full.driverRules) _ _ _ _ _ active, forward]
     have projected := EntryContext.inactive hc active
-    apply WP.spec_bind (dispatch.read_rule_entry_spec src s q k ctx hm projected h h32)
+    apply WP.spec_bind (dispatch.read_rule_entry_spec (src.seeing a) s q k ctx hm projected h h32)
     rintro ⟨v, t⟩ result
     simp
     exact Delivers.done result
@@ -787,7 +791,7 @@ theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
   rw [probe_incremental]
   simpa only [reader.Input.run_plain] using
-    probe_incremental_input_spec ⟨src, none⟩ s q k ctx hm hc h h32
+    probe_incremental_input_spec ⟨src, none, none⟩ s q k ctx hm hc h h32
 
 private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : Reply}
     {a b : Initial.Reply α} (grows : Initial.PendingStable a b)
@@ -829,6 +833,6 @@ theorem probe_incremental_full (src : Slice U8) (s : full.Parser) (q : full.Requ
         (Initial.run Full.grammar (specSource src) q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
   rw [probe_incremental]
   simpa only [reader.Input.run_plain] using
-    probe_incremental_input_full ⟨src, none⟩ s q k ctx hm hc h h32
+    probe_incremental_input_full ⟨src, none, none⟩ s q k ctx hm hc h h32
 
 end seedbed_typescript.parser.driver

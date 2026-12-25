@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.binding_element
 
 open Spec.TypeScript
 
-theorem call_rest (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem call_rest (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (valid : q.pos.val ≤ src.spec.bytes.length) :

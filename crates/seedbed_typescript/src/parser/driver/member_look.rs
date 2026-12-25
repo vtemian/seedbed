@@ -32,7 +32,7 @@ fn after(item: &Token) -> bool {
     ) || item.preceding_line_break()
 }
 
-fn last(src: Input<'_>, mode: Mode, seen: bool, item: &Token) -> bool {
+fn last(src: Input<'_, '_>, mode: Mode, seen: bool, item: &Token) -> bool {
     if literal(item.kind) {
         match scan(src, item.span.stop, Goal::Normal, mode) {
             Ok(next) => after(&next),
@@ -43,7 +43,7 @@ fn last(src: Input<'_>, mode: Mode, seen: bool, item: &Token) -> bool {
     }
 }
 
-pub(super) fn ahead(src: Input<'_>, mode: Mode, mut pos: usize) -> bool {
+pub(super) fn ahead(src: Input<'_, '_>, mode: Mode, mut pos: usize) -> bool {
     let mut seen = false;
     loop {
         let Ok(item) = scan(src, pos, Goal::Normal, mode) else {
@@ -62,7 +62,15 @@ pub(super) fn ahead(src: Input<'_>, mode: Mode, mut pos: usize) -> bool {
 
 #[cfg(test)]
 pub(super) fn ahead_plain(src: &[u8], mode: Mode, pos: usize) -> bool {
-    ahead(Input { src, entry: None }, mode, pos)
+    ahead(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        mode,
+        pos,
+    )
 }
 
 #[cfg(test)]

@@ -143,7 +143,7 @@ fn emit(
 }
 
 fn after_body(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     tail: Tail,
     annotation: (Option<NodeId>, usize),
@@ -173,7 +173,13 @@ fn after_body(
     }
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
+fn finish(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    tail: Tail,
+    ty: Option<NodeId>,
+    pos: usize,
+) -> Step {
     if expression(&tail.head.key.owner) {
         let t = match scan(src, pos, Goal::Normal, state.mode) {
             Ok(t) => t,
@@ -211,7 +217,7 @@ fn body(tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
     )
 }
 
-fn after_result(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+fn after_result(src: Input<'_, '_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => finish(src, state, tail, Some(item.node.id), item.stop),
@@ -226,7 +232,7 @@ fn after_result(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) ->
     }
 }
 
-fn result(src: Input<'_>, state: &mut Parser, tail: Tail) -> Step {
+fn result(src: Input<'_, '_>, state: &mut Parser, tail: Tail) -> Step {
     let t = match scan(src, tail.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -247,7 +253,7 @@ fn result(src: Input<'_>, state: &mut Parser, tail: Tail) -> Step {
     )
 }
 
-fn after_parameters(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+fn after_parameters(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, parameters)) => result(
             src,
@@ -266,7 +272,7 @@ fn after_parameters(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply
     }
 }
 
-fn parameters(src: Input<'_>, mode: Mode, head: Head, pos: usize) -> Step {
+fn parameters(src: Input<'_, '_>, mode: Mode, head: Head, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -309,7 +315,7 @@ fn make_head(key: Key, types: Option<Items>, pos: usize) -> Head {
     }
 }
 
-fn after_types(src: Input<'_>, state: &mut Parser, key: Key, reply: Reply) -> Step {
+fn after_types(src: Input<'_, '_>, state: &mut Parser, key: Key, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, types)) => parameters(
             src,
@@ -350,7 +356,7 @@ pub(super) fn types(key: Key) -> Step {
     )
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Types(key) => after_types(src, state, key, reply),
         Phase::Parameters(head) => after_parameters(src, state, head, reply),

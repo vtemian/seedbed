@@ -60,7 +60,7 @@ private theorem published {clauses : Option full.Items} {members : full.Items}
       simp only [hm, Full.classApply, Full.classExpressionModifiers, Full.Node.inContext] at span ⊢
     all_goals rw [span]; exact ⟨rfl, rfl⟩
 
-private theorem finish_spec {clauses : Option full.Items}
+private theorem finish_spec [src.Fresh] {clauses : Option full.Items}
     (h : Ready src s t header ctx v pos first) (related : Related src t clauses bases)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
@@ -105,7 +105,7 @@ private theorem finish_spec {clauses : Option full.Items}
     refine ⟨grow.trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
     simp [same, seen, h.tokens]
 
-theorem members_spec {pos : Usize} {items : Option full.Items}
+theorem members_spec [src.Fresh] {pos : Usize} {items : Option full.Items}
     (h : Ready src s t header ctx v pos.val first)
     (clauses : Related src t items bases) :
     members src t header items pos ⦃ next => Delivers src (header.lead.q.depth.val + 1)

@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : 
 
 variable {kw : Token} {aw : Option Full.Node} {mod : Option text.Span}
 
-private theorem opening_spec (pos : Nat) (h : Ready src s t lead ctx first)
+private theorem opening_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) mod = aw) :
     opening src t lead mod ⦃ next out => ForGoal src s lead ctx pos first
       (Full.forOpening src.spec ctx (read src lead) kw aw lead.q.pos.val) next out ⦄ := by
@@ -38,7 +38,7 @@ private theorem opening_spec (pos : Nat) (h : Ready src s t lead ctx first)
     rw [WP.spec_ok]
     exact delivered
 
-private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
+private theorem modifier_spec [src.Fresh] (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) :
     modifier src t lead ⦃ next out => ForGoal src s lead ctx pos first
       (Initial.bindReply (Full.forModifier src.spec ctx lead.q.pos.val)
@@ -78,7 +78,7 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
       advance_eq, Std.bind_ok]
     exact opening_spec pos ready start rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

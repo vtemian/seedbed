@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-private theorem publish_prefix (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_prefix (src : reader.Input) [src.Fresh] (s u : full.Parser) (ctx : Initial.Context)
     (t : token.Token) (r : Rule) (label : String) (kind : Full.Kind)
     (fields : Full.Node → Full.Fields Full.Node kind.layout) (pos depth : Nat)
     (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
@@ -38,7 +38,7 @@ private theorem publish_prefix (src : reader.Input) (s u : full.Parser) (ctx : I
     rw [same]
     simpa [quiet.1, quiet.2] using tokens
 
-private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.Request)
+private theorem call_prefix (src : reader.Input) [src.Fresh] (s u : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
     (r : Rule) (label : String) (kind : Full.Kind)
     (fields : Full.Node → Full.Fields Full.Node kind.layout)
@@ -86,7 +86,7 @@ private theorem call_prefix (src : reader.Input) (s u : full.Parser) (q : full.R
     exact publish_prefix src s out ctx t r label kind fields q.pos.val (q.depth.val + 1)
       item v tr h32 grow limits rel.2.1 rel.2.2 (by simp [tokens, ht]) projects quiet
 
-theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem begin_prefix_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
     (r : Rule) (label : String) (kind : Full.Kind)
     (fields : Full.Node → Full.Fields Full.Node kind.layout)
@@ -111,7 +111,7 @@ theorem begin_prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   exact call_prefix src s {s with log} q ctx t target childCtx r label kind fields
     hm hc h h32 ih hs sameMode plain strict projects (full.Extends.append_log hv ht) ht quiet
 
-theorem symbol_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem symbol_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (target : rule.NodeRule) (childCtx : Initial.Context)
     (r : Rule) (label : String) (op : TokenKind)
     (valid : op ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang])

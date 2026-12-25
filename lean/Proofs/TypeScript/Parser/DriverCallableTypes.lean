@@ -25,7 +25,7 @@ structure TypeCases (src : reader.Input) (s t : full.Parser) (head : Head) (ctx 
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {answer : Initial.Reply Full.Delimited → Initial.Reply Full.Node}
 
-theorem after_types_spec (ready : TypeCases src s t head ctx answer) (u : full.Parser)
+theorem after_types_spec [src.Fresh] (ready : TypeCases src s t head ctx answer) (u : full.Parser)
     (r : Reply) (h : s.log.Valid) (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (post : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
@@ -66,7 +66,7 @@ theorem after_types_spec (ready : TypeCases src s t head ctx answer) (u : full.P
     rw [hit]
     exact ready.hit u span items v stop tr more rel hit seen
 
-theorem types_spec (ready : TypeCases src s t head ctx answer) (hm : ctx.mode = specMode t.mode)
+theorem types_spec [src.Fresh] (ready : TypeCases src s t head ctx answer) (hm : ctx.mode = specMode t.mode)
     (hc : head.lead.q.context = full.project ctx) (h : s.log.Valid)
     (ih : Children src head.lead.q.depth.val) (saved : head.lead.saved = s.log.live)
     (ext : full.Extends s t) :
@@ -98,7 +98,7 @@ private theorem generic_progress {src : Full.Read.Input} {d pos stop : Nat} {ctx
         exact bounds.1.trans bounds.2
   exact (Full.Read.incremental_progress (r := .type_parameters) rfl le hit).1.le
 
-theorem function_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem function_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (lookMiss : ∀ u, full.Extends s u → u.log.entries = s.log.entries →
@@ -133,7 +133,7 @@ theorem function_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   simp only [function, trace.Trace.checkpoint, Std.bind_ok]
   exact types_spec ready hm hc h ih rfl (.refl h)
 
-theorem constructor_types_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem constructor_types_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (id : Option full.NodeId) (start : Usize)
     (modifier : Option Token) (kw : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

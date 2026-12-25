@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.type_group
 
 open Spec.TypeScript
 
-theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (left : token.Token) (p : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)

@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx :
 
 variable {id : full.Parsed} {«name» : Full.Node}
 
-private theorem init_spec (h : Ready src s t lead ctx first)
+private theorem init_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (binding : full.NodeRel src.spec t id «name» id.span.stop.val)
     (le : id.span.start.val ≤ lead.q.pos.val)
     {i : Option full.NodeId} {ty : Option Full.Node} (x : Opt src t i ty) :
@@ -33,7 +33,7 @@ private theorem init_spec (h : Ready src s t lead ctx first)
   exact declaration_spec ready (binding.grow more) (le.trans low)
     (arrow.optional_grow x more.2.2.1) (some_opt rel.2.2)
 
-private theorem type_spec (h : Ready src s t lead ctx first)
+private theorem type_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (binding : full.NodeRel src.spec t id «name» id.span.stop.val)
     (le : id.span.start.val ≤ lead.q.pos.val) :
     control.Goal src s lead first (Initial.bindReply
@@ -52,7 +52,7 @@ private theorem type_spec (h : Ready src s t lead ctx first)
   simp only [accept, ask_eq, Std.bind_ok, WP.spec_ok]
   exact init_spec ready (binding.grow more) (le.trans low) (some_opt rel.2.2)
 
-private theorem need_spec (h : Ready src s t lead ctx first) :
+private theorem need_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     control.Goal src s lead first
       (Full.catchNeed src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
       (askStep lead .BindingName .CatchName) t := by
@@ -73,7 +73,7 @@ private theorem need_spec (h : Ready src s t lead ctx first) :
   simp only [accept, ask_eq, Std.bind_ok, WP.spec_ok]
   exact type_spec ready rel le
 
-theorem binding_spec (h : Ready src s t lead ctx first) :
+theorem binding_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     binding src t lead ⦃ next u => control.Goal src s lead first
       (Full.catchAfter src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
       next u ⦄ := by

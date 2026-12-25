@@ -30,7 +30,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initi
 variable {src : reader.Input} {s t u : full.Parser} {l : Lead} {ctx : Initial.Context}
   {kw : Token} {pos stop : Usize} {first tr : Initial.Derivation}
 
-theorem Ready.push (h : Ready src s t l ctx kw pos first) (more : full.Extends t u)
+theorem Ready.push [src.Fresh] (h : Ready src s t l ctx kw pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u l ctx kw stop (first.append tr) :=
@@ -66,7 +66,7 @@ private theorem emit_eq (t : full.Parser) (tail : Tail) (ty body : Option full.N
     emit t tail ty body stop = publish t (tail.node ty body stop) := by
   cases h : tail.head.key.lead.getter <;> simp [emit, Tail.node, h]
 
-theorem emit_spec (h : Ready src s t tail.head.key.lead ctx kw stop first)
+theorem emit_spec [src.Fresh] (h : Ready src s t tail.head.key.lead ctx kw stop first)
     (valid : tail.Valid src.spec t n types ps)
     {ty body : Option full.NodeId} {v block : Option Full.Node}
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)

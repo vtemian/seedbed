@@ -25,7 +25,7 @@ private theorem decode_list {src : Source} {t : full.Parser} {q : full.Request}
   simp only [resolved, hc]
   rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
@@ -74,7 +74,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨ext.trans more, _, _, _, rfl, ⟨item, rfl, rel⟩,
         by simp [log, seen]⟩
 
-theorem initial_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem initial_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     initial q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

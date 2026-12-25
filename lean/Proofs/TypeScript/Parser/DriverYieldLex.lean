@@ -46,7 +46,7 @@ theorem expression_lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
   simp only [expression_lead, role, binary_lead_eq ctx, Std.bind_ok, or_result]
   cases k <;> simp only [expression_atom, Std.bind_ok, Bool.true_or, Bool.false_or] <;> rfl
 
-theorem expression_start_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem expression_start_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (next : token.Token) (hm : ctx.mode = specMode mode) :
     expression_start src mode ctx.flags.allowIn next =
       ok (Full.startsExpressionAt src.spec ctx (specToken next)) := by

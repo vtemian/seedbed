@@ -49,7 +49,7 @@ pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     )
 }
 
-fn keyword(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, name: Parsed) -> Step {
+fn keyword(src: Input<'_, '_>, state: &mut Parser, q: Request, saved: usize, name: Parsed) -> Step {
     let kw = match scan(src, name.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -77,7 +77,7 @@ fn keyword(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, name: P
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match read_property_identifier(src, state, q) {
         Ok(name) => keyword(src, state, q, saved, name),
@@ -85,7 +85,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn remap(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn remap(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

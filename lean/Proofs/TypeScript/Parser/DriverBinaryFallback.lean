@@ -46,7 +46,7 @@ private theorem assertion_eq (l : Level) (x : token.Token) :
     simp only [assertion, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
     rfl
 
-theorem fallback_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem fallback_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (x : token.Token) (start depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src depth) (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)

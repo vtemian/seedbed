@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem index_parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem index_parameters_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     index_parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)

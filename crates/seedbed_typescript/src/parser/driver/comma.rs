@@ -44,7 +44,7 @@ fn request(owner: Owner, head: Head) -> Step {
     Step::Call(Rule::Node(target), child, Frame::Comma(owner, head))
 }
 
-pub(super) fn next(src: Input<'_>, mode: Mode, owner: Owner, head: Head) -> Step {
+pub(super) fn next(src: Input<'_, '_>, mode: Mode, owner: Owner, head: Head) -> Step {
     if matches!(owner, Owner::Properties) {
         let item = match scan(src, head.items.span.stop, Goal::Normal, mode) {
             Ok(t) => t,
@@ -59,7 +59,7 @@ pub(super) fn next(src: Input<'_>, mode: Mode, owner: Owner, head: Head) -> Step
     request(owner, head)
 }
 
-pub(super) fn properties(src: Input<'_>, state: &Parser, inner: Request) -> Step {
+pub(super) fn properties(src: Input<'_, '_>, state: &Parser, inner: Request) -> Step {
     let start = Span {
         start: inner.pos,
         stop: inner.pos,
@@ -82,7 +82,7 @@ fn closing(form: Enclosure) -> (Goal, TokenKind) {
     }
 }
 
-fn enclosed(src: Input<'_>, state: &mut Parser, inner: Request, form: Enclosure) -> Step {
+fn enclosed(src: Input<'_, '_>, state: &mut Parser, inner: Request, form: Enclosure) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -97,15 +97,15 @@ fn enclosed(src: Input<'_>, state: &mut Parser, inner: Request, form: Enclosure)
     next(src, state.mode, Owner::Enclosed(form), head)
 }
 
-pub(super) fn arguments(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn arguments(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     enclosed(src, state, inner, Enclosure::Arguments)
 }
 
-pub(super) fn parameters(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn parameters(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     enclosed(src, state, inner, Enclosure::Parameters)
 }
 
-pub(super) fn type_parameters(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn type_parameters(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     enclosed(src, state, inner, Enclosure::TypeParameters)
 }
 
@@ -117,11 +117,11 @@ pub(super) fn parenthesized(inner: Request) -> Step {
     )
 }
 
-pub(super) fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+pub(super) fn close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     close_enclosed(src, state, head, Enclosure::Parameters)
 }
 
-fn close_enclosed(src: Input<'_>, state: &mut Parser, head: Head, form: Enclosure) -> Step {
+fn close_enclosed(src: Input<'_, '_>, state: &mut Parser, head: Head, form: Enclosure) -> Step {
     let offset = head.items.span.stop;
     let (goal, kind) = closing(form);
     let right = match scan(src, offset, goal, state.mode) {
@@ -145,7 +145,7 @@ fn close_enclosed(src: Input<'_>, state: &mut Parser, head: Head, form: Enclosur
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
-pub(super) fn index_parameters(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn index_parameters(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let left = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -162,7 +162,7 @@ pub(super) fn index_parameters(src: Input<'_>, state: &mut Parser, q: Request) -
     next(src, state.mode, Owner::Index, head)
 }
 
-fn index_close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn index_close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let end = match super::type_close::read(
         src,
         state,
@@ -180,7 +180,7 @@ fn index_close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, owner: Owner, head: Head) -> Step {
+fn finish(src: Input<'_, '_>, state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
         Owner::Index => index_close(src, state, head),
         Owner::Heritage(is_extends) => super::heritage_clause::finish(state, head, is_extends),
@@ -194,7 +194,7 @@ fn finish(src: Input<'_>, state: &mut Parser, owner: Owner, head: Head) -> Step 
 }
 
 pub(super) fn after_item(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     owner: Owner,
     head: Head,

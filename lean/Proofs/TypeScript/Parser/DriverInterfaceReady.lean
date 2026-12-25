@@ -38,13 +38,13 @@ variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Ini
   {v : Token × Full.Node} {ps : Option Full.Delimited} {pos stop : Nat} {first tr : Initial.Derivation}
   {tail : Tail} {bases : Option (Initial.Items Full.Node)}
 
-theorem Ready.move (h : Ready src s t header ctx v ps pos first) (more : full.Extends t u)
+theorem Ready.move [src.Fresh] (h : Ready src s t header ctx v ps pos first) (more : full.Extends t u)
     (same : u.log.entries = t.log.entries) : Ready src s u header ctx v ps pos first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.start, h.ident.grow more.2.2.1, full.resolveOptionalItems_grow h.params more.2.2.1,
     h.lo, h.hi, by rw [same, h.tokens]⟩
 
-theorem Ready.push (h : Ready src s t header ctx v ps pos first) (more : full.Extends t u)
+theorem Ready.push [src.Fresh] (h : Ready src s t header ctx v ps pos first) (more : full.Extends t u)
     (advance : pos ≤ stop) (hi : stop ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u header ctx v ps stop (first.append tr) :=

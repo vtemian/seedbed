@@ -11,7 +11,7 @@ pub(super) struct Lead {
     pub(super) stop: usize,
 }
 
-pub(super) fn read(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Lead, ParseError> {
+pub(super) fn read(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Result<Lead, ParseError> {
     let (modifiers, pos) = type_parameter_modifiers::read(src, state, q)?;
     let id = read_identifier_reference(src, state, Request { pos, ..q })?;
     let start = match &modifiers {

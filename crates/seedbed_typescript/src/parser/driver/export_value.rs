@@ -10,7 +10,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::token::TokenKind;
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     (equals, pos): (bool, usize),
@@ -42,7 +42,7 @@ fn operand(lead: Lead, equals: bool, pos: usize) -> Step {
     )
 }
 
-fn marker(src: Input<'_>, state: &mut Parser, lead: Lead, equals: bool, pos: usize) -> Step {
+fn marker(src: Input<'_, '_>, state: &mut Parser, lead: Lead, equals: bool, pos: usize) -> Step {
     let (kind, mode) = if equals {
         (TokenKind::Equal, Mode::Token)
     } else {
@@ -59,7 +59,7 @@ fn marker(src: Input<'_>, state: &mut Parser, lead: Lead, equals: bool, pos: usi
     operand(lead, equals, token.stop)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, equals: bool) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request, equals: bool) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,

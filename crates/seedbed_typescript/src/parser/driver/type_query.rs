@@ -11,7 +11,7 @@ use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 fn last_dot(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     hole: Parsed,
     pos: usize,
@@ -30,7 +30,7 @@ fn last_dot(
 }
 
 fn recover(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     mut q: Request,
     hole: Parsed,
@@ -48,7 +48,11 @@ fn recover(
     }
 }
 
-fn missing(src: Input<'_>, state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
+fn missing(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+) -> Result<(Parsed, usize), ParseError> {
     let hole = state.push(Node {
         span: Span {
             start: q.pos,
@@ -61,7 +65,7 @@ fn missing(src: Input<'_>, state: &mut Parser, q: Request) -> Result<(Parsed, us
 }
 
 pub(super) fn required(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -72,7 +76,7 @@ pub(super) fn required(
 }
 
 fn subject(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     next: &Token,
@@ -90,7 +94,7 @@ fn subject(
     required(src, state, q)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let keyword = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),

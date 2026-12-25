@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.optional
 
 open Spec.TypeScript
 
-theorem pending_post {B : Type} {src : reader.Input} {s t : full.Parser} {target : rule.Rule}
+theorem pending_post {B : Type} {src : reader.Input} [src.Fresh] {s t : full.Parser} {target : rule.Rule}
     {d : Nat} {answer : Initial.Reply B} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
     (h : s.log.Valid) (ext : full.Extends s t) (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (relatedPost rel s answer) next u ⦄ := by
@@ -19,6 +19,7 @@ theorem pending_post {B : Type} {src : reader.Input} {s t : full.Parser} {target
 
 structure Plan where
   src : reader.Input
+  [fresh : src.Fresh]
   work : chain.Work
   ctx : Initial.Context
   s : full.Parser
@@ -27,6 +28,8 @@ structure Plan where
   valid : s.log.Valid
   wide : U32.max < Usize.max
   children : Children src work.q.depth.val
+
+attribute [instance] Plan.fresh
 
 namespace Plan
 

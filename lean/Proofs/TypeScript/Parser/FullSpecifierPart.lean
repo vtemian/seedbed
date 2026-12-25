@@ -20,7 +20,7 @@ private theorem required_eq (k : token.TokenKind) (typed : Bool) :
   rw [kind_ne, special]
   by_cases hk : specTokenKind k = (if typed then .kwAs else .kwType) <;> simp [hk]
 
-theorem part_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem part_body_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (start : Usize) (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     part_body src s q start (typed, aliased) ⦃ r out =>
@@ -76,7 +76,7 @@ theorem part_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
           ⟨rfl, rfl, ?_, rel.2⟩, tokens⟩
         exact congrArg (Option.map some) rel.1
 
-theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem part_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     part src s q typed aliased ⦃ r out => full.RawPost (PartRel (specSource src.src)) s r out

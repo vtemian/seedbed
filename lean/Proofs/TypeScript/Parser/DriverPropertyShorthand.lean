@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.binding_property
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_shorthand (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (first : Initial.Derivation) (pos : Nat)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

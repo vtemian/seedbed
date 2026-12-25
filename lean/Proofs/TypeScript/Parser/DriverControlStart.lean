@@ -16,7 +16,7 @@ def Entry.word : Entry → token.TokenKind
 theorem keyword_eq (entry : Entry) : keyword entry = ok entry.word := by
   cases entry <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (entry : Entry)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

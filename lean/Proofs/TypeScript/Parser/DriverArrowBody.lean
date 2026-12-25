@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.arrow
 
 open Spec.TypeScript
 
-private theorem call_body (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_body (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (isAsync : Bool) (label : String) (head : Head)
     (a : Full.ArrowHead) (stop : Nat) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -71,7 +71,7 @@ private theorem call_body (src : reader.Input) (s t : full.Parser) (q : full.Req
     refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
     simp [same, tokens, rel.tokens]
 
-theorem body_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem body_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (lead : arrow_read.Lead) (isAsync : Bool) (label : String) (rest : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

@@ -154,7 +154,7 @@ fn absent(s: &Parser, head: Open) -> Step {
     failed(ParseError::SyntaxError { offset })
 }
 
-fn parent_match(src: Input<'_>, s: &Parser, head: Open, other: NodeId) -> bool {
+fn parent_match(src: Input<'_, '_>, s: &Parser, head: Open, other: NodeId) -> bool {
     if let JsxEntry::Parent(parent) = head.lead.q.context.jsx_entry {
         jsx_key::equal(src.src, s, parent, other)
     } else {
@@ -162,7 +162,13 @@ fn parent_match(src: Input<'_>, s: &Parser, head: Open, other: NodeId) -> bool {
     }
 }
 
-fn mismatch(src: Input<'_>, s: &Parser, head: Open, name: NodeId, close: Parsed) -> Option<usize> {
+fn mismatch(
+    src: Input<'_, '_>,
+    s: &Parser,
+    head: Open,
+    name: NodeId,
+    close: Parsed,
+) -> Option<usize> {
     if let Some(node) = s.node(close.id)
         && let Kind::JsxClosingElement(other) = node.kind
     {
@@ -177,7 +183,7 @@ fn mismatch(src: Input<'_>, s: &Parser, head: Open, name: NodeId, close: Parsed)
 }
 
 pub(super) fn after_close(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     s: &mut Parser,
     head: Open,
     xs: Items,

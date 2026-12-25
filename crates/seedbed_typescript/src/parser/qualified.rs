@@ -6,7 +6,7 @@ use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 fn checked_property(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     kind: TokenKind,
@@ -21,7 +21,7 @@ fn checked_property(
 }
 
 fn qualified_property(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     next: &Token,
@@ -51,11 +51,19 @@ pub fn parse_qualified_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_qualified_name(Input { src, entry: None }, state, request)
+    read_qualified_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_qualified_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -202,6 +210,7 @@ mod tests {
         let input = super::Input {
             src: b"x.\n* <T>",
             entry: Some(0),
+            ahead: None,
         };
         assert!(matches!(
             super::read_qualified_name(input, &mut state, q),

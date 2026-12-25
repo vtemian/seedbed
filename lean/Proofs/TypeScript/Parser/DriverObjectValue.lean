@@ -30,7 +30,7 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {q : full.Requ
   {ctx : Initial.Context} {mods : Modifiers} {key : Full.Node} {first : Initial.Derivation}
   {pos : Nat} {item : cursor.Read} {v : Full.Node}
 
-private theorem publish_value (h : Operand src s t head ctx mods key first pos)
+private theorem publish_value [src.Fresh] (h : Operand src s t head ctx mods key first pos)
     (stop : Usize) (node : full.Node) (value : Full.Node)
     (hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value)
@@ -43,7 +43,7 @@ private theorem publish_value (h : Operand src s t head ctx mods key first pos)
   · exact Delivers.done ⟨h.ext.trans grow, Or.inl size⟩
   exact Delivers.done ⟨h.ext.trans grow, _, _, _, rfl, rel, by rw [same]; exact h.tokens⟩
 
-theorem build_spec (h : Operand src s t head ctx mods key first pos)
+theorem build_spec [src.Fresh] (h : Operand src s t head ctx mods key first pos)
     (valid : item.Valid src.spec head.q.pos.val t v item.stop.val) :
     build t head item ⦃ next out => Data src s head.q pos
       (.hit ((field ctx head.start mods key head.field).build ctx item.stop.val v
@@ -75,7 +75,7 @@ theorem build_spec (h : Operand src s t head ctx mods key first pos)
 abbrev child (q : full.Request) := {q with context := {q.context with
   allow_in := true, allow_arrow_return := true}}
 
-theorem step_spec (h : Operand src s t head ctx mods key first pos) :
+theorem step_spec [src.Fresh] (h : Operand src s t head ctx mods key first pos) :
     Data src s head.q pos (Initial.prependReply first (answer src head ctx mods key))
       (.Call (.Node .AssignmentExpression) (child head.q) (.Signatures (.FieldValue head))) t := by
   let c := (ctx.enter .allowIn).enter .freshAssignment
@@ -113,7 +113,7 @@ theorem step_spec (h : Operand src s t head ctx mods key first pos) :
       intro x; simp [Initial.Derivation.append]]
     exact build_spec ready valid.normalized
 
-theorem operand_spec {lead : Lead} {f : full.ObjectField} {marker : token.Token} {p : Nat}
+theorem operand_spec [src.Fresh] {lead : Lead} {f : full.ObjectField} {marker : token.Token} {p : Nat}
     (h : Ready src s t lead.q ctx first) (saved : lead.saved = s.log.live)
     (hm : Mods src.spec t lead.mods mods)
     (resolved : full.Means src.spec t f.name key) (equal : Option text.Span)

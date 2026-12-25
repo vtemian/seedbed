@@ -10,7 +10,7 @@ use crate::text::Span;
 use crate::token::TokenKind;
 
 fn block(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     (saved, assertion): (usize, bool),
@@ -33,7 +33,7 @@ fn block(
     import_attributes::contents(src, state, q, (saved, assertion), span)
 }
 
-pub(super) fn assertion(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn assertion(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(
         src,
@@ -47,7 +47,7 @@ pub(super) fn assertion(src: Input<'_>, state: &mut Parser, q: Request) -> Step 
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(src, state, q.pos, TokenKind::KwWith, Mode::Word(q.context)) {
         Ok(span) => block(src, state, q, (saved, false), span),
@@ -56,7 +56,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn specifier(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn specifier(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match read_export_string(src, state, q) {
         Ok(item) => Step::Done(Ok(Value::Node(item))),
         Err(ParseError::Miss) => Step::Call(Rule::Node(NodeRule::Expression), q, Frame::Forward),

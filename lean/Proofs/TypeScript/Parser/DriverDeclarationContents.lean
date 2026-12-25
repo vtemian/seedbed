@@ -17,7 +17,7 @@ theorem ordinary_eq (k : token.TokenKind) :
   obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Ordinary k)
   exact eq
 
-private theorem missing_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+private theorem missing_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode s.mode) :
     missing src s (full.project ctx) pos ⦃ r =>
       r = Full.variableMissing src.spec ctx pos.val ⦄ := by
@@ -60,7 +60,7 @@ private theorem missing_spec (src : reader.Input) (s : full.Parser) (ctx : Initi
         apply Bool.eq_iff_iff.mpr
         exact decide_eq_true_iff.trans beq_iff_eq.symm
 
-theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem contents_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kind : full.DeclarationKind) (first : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

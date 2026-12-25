@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 
 open Spec.TypeScript
 
-theorem remap_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem remap_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     remap src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

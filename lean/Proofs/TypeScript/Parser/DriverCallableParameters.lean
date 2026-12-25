@@ -13,7 +13,7 @@ private theorem parameters_eq (head : Head) (ctx : Initial.Context) (pos : Usize
   simp only [parameters, hc]
   rfl
 
-theorem after_parameters_spec (src : reader.Input) (s t u : full.Parser) (head : Head)
+theorem after_parameters_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (r : Reply)
     (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -63,7 +63,7 @@ theorem after_parameters_spec (src : reader.Input) (s t u : full.Parser) (head :
     rw [hit, rel.cursor, after_parameters_ok]
     exact result_spec ready
 
-theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem parameters_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (origin : Full.CallableOrigin) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
@@ -90,7 +90,7 @@ theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head)
   exact after_parameters_spec src s t u head ctx origin types pos first r
     hm h h32 ih saved ext valid hi ht post
 
-theorem parenthesized_spec (src : reader.Input) (s t : full.Parser) (lead : Lead)
+theorem parenthesized_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (lead : Lead)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t)

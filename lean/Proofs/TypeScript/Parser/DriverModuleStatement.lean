@@ -40,7 +40,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos stop : Usize} {first tr : Initial.Derivation}
 
-theorem Ready.push (h : Ready src s t lead ctx pos first) (more : full.Extends t u)
+theorem Ready.push [src.Fresh] (h : Ready src s t lead ctx pos first) (more : full.Extends t u)
     (advance : pos.val ≤ stop.val) (bound : stop.val ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u lead ctx stop (first.append tr) :=
@@ -52,7 +52,7 @@ theorem Ready.move (h : Ready src s t lead ctx pos first) (more : full.Extends t
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, h.lo, h.hi, by rw [same, h.tokens]⟩
 
-theorem rollback_spec {depth : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
+theorem rollback_spec [src.Fresh] {depth : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
     rollback t s.log.live ⦃ next u => Delivers src depth (nodePost src s (.fail .miss)) next u ⦄ := by
   unfold rollback
   apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
@@ -69,7 +69,7 @@ def Projects (src : Source) (t : full.Parser) (ctx : Initial.Context) (start : U
       ⟨⟨start, stop⟩, full.project ctx, kind⟩ = some (build stop.val) ∧
     (build stop.val).span = ⟨start.val, stop.val⟩
 
-theorem finish_spec (h : Ready src s t lead ctx pos first) (exported : Bool)
+theorem finish_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (exported : Bool)
     {kind : full.Kind} {build : Nat → Full.Node}
     (valid : Projects src.spec t ctx lead.start kind build) :
     finish src t (lead, exported) kind pos ⦃ next u => delivers src s lead.q

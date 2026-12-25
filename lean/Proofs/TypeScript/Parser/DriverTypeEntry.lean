@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.conditional_type
 
 open Spec.TypeScript
 
-theorem entry_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem entry_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let next ← entry q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

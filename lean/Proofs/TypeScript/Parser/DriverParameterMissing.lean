@@ -15,7 +15,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots : Option Full.Node}
   {base : Prefix} {binding : Full.Node} {p : full.Parsed}
 
-theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
+theorem named_spec [src.Fresh] (pos : Nat) (first rest last : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)
@@ -37,7 +37,7 @@ private theorem absent_eq (valid : base.Valid src.spec s t ctx mods dots) :
   have rest := valid.rest
   cases hd : base.dots <;> cases dots <;> first | rfl | (rw [hd] at rest; exact False.elim rest)
 
-theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
+theorem missing_spec [src.Fresh] (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)

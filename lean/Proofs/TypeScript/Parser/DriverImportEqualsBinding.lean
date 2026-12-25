@@ -13,7 +13,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial
 private def SepRel (src : Source) (p : Nat) (_ : full.Parser) (stop : Usize)
     (_ : Token) (q : Nat) := q = stop.val ∧ p ≤ stop.val ∧ stop.val ≤ src.length
 
-private theorem separator_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
+private theorem separator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     separator src s pos ⦃ r out => full.Post (SepRel src.spec pos.val) s r out
       (Full.equalsMarker src.spec ctx pos.val) ⦄ := by
@@ -51,7 +51,7 @@ private theorem separator_spec (src : reader.Input) (s : full.Parser) (pos : Usi
     exact ⟨full.Extends.append_log hv ht, _, _, _, rfl,
       ⟨rfl, (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds⟩, by simp [ht]⟩
 
-theorem binding_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
+theorem binding_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (typed : Bool) :
     binding src t lead typed pos ⦃ next u => delivers src s lead.q
       (Initial.prependReply first (Full.equalsName src.spec ctx lead.start.val pos.val
         lead.q.depth.val typed (calls src lead.q))) next u ⦄ := by

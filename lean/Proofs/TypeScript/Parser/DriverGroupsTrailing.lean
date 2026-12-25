@@ -13,7 +13,7 @@ abbrev decoratorsAt (src : reader.Input) (q : full.Request) (ctx : Initial.Conte
   Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
     .decorator_list ctx pos.val
 
-private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
+private theorem rest_spec [src.Fresh] (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
       (Full.groupAfterRest src.spec q.depth.val ctx q.pos.val seen
@@ -64,7 +64,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
       simp only [Bool.false_eq_true, ↓reduceIte, Full.prependReply_append] at eq ⊢
       exact last_spec ready grow trace (Chunk.ofRest rel) eq
 
-theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
+theorem trailing_spec [src.Fresh] (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
       (Full.groupTrailing src.spec q.depth.val ctx

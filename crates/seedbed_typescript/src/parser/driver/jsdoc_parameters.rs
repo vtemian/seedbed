@@ -20,7 +20,7 @@ fn named(kind: TokenKind) -> bool {
     kind == TokenKind::KwThis || kind == TokenKind::KwNew
 }
 
-fn starts(src: Input<'_>, mode: Mode, ctx: Context, item: &Token) -> bool {
+fn starts(src: Input<'_, '_>, mode: Mode, ctx: Context, item: &Token) -> bool {
     if item.kind == TokenKind::RightParen {
         return false;
     }
@@ -38,7 +38,7 @@ fn typed(lead: Lead, pos: usize) -> Step {
     )
 }
 
-pub(super) fn parameter(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn parameter(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -129,7 +129,7 @@ fn request(head: list::Head) -> Step {
     )
 }
 
-pub(super) fn parameters(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn parameters(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let left = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -144,7 +144,7 @@ pub(super) fn parameters(src: Input<'_>, state: &mut Parser, q: Request) -> Step
     request(head)
 }
 
-fn close(src: Input<'_>, state: &mut Parser, mut head: list::Head, end: usize) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, mut head: list::Head, end: usize) -> Step {
     let stop = match type_close::read(
         src,
         state,
@@ -180,7 +180,7 @@ fn ends_optional(state: &Parser, item: Parsed) -> bool {
 }
 
 fn prefetch(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     ctx: Context,
     item: cursor::Read,
@@ -202,7 +202,7 @@ fn prefetch(
 }
 
 pub(super) fn after_item(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: list::Head,
     reply: Reply,

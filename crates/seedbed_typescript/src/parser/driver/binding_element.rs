@@ -16,7 +16,7 @@ pub(super) struct Head {
     pub(super) name: Parsed,
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

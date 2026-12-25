@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots : Option Full.Node}
   {base : Prefix} {binding : Full.Node} {p : full.Parsed}
 
-theorem question_spec (first : Initial.Derivation) (h : s.log.Valid)
+theorem question_spec [src.Fresh] (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)

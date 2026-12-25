@@ -11,7 +11,7 @@ abbrev listPost (src : reader.Input) (s : full.Parser) (first : Initial.Derivati
     (answer : Initial.Reply Full.Delimited) :=
   relatedPost (dispatch.DelimitedValue src.spec) s (Initial.prependReply first answer)
 
-theorem close_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (endPos : Usize)
+theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head) (endPos : Usize)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)

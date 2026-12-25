@@ -29,7 +29,7 @@ private theorem keep_function {src : reader.Input} {t : full.Parser} {q : full.R
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
-private theorem Ends.delivers {src : reader.Input} {s : full.Parser} {q : full.Request}
+private theorem Ends.delivers {src : reader.Input} [src.Fresh] {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {step : Step} {entries : List ChoiceRow}
     (p : Ends q step entries) (ih : Children src q.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -75,7 +75,7 @@ private theorem this_chain (q : full.Request) :
       ((.TypePredicate, "this_predicate") :: suffix) :=
   .more rfl rfl (suffix_chain q)
 
-private theorem predicate_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem predicate_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     predicate src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -101,7 +101,7 @@ private theorem predicate_spec (src : reader.Input) (s : full.Parser) (q : full.
     · simp only [ite_eq_right ht, retry, candidate, WP.spec_ok]
       exact (suffix_chain q).delivers ih hm hc h h32
 
-private theorem keep_keyword {src : reader.Input} {t : full.Parser} {q : full.Request} {r : Reply}
+private theorem keep_keyword {src : reader.Input} [src.Fresh] {t : full.Parser} {q : full.Request} {r : Reply}
     (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.Types (.Keyword q)) r = ok (.Done r, t) := by
   cases r with
   | Ok => simp only [resume, resume_type, after_keyword, Std.bind_ok]
@@ -110,7 +110,7 @@ private theorem keep_keyword {src : reader.Input} {t : full.Parser} {q : full.Re
     | Pending => simp only [resume, resume_type, after_keyword, Std.bind_ok]
     | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, resume_type, after_keyword, Std.bind_ok]
 
-theorem keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

@@ -11,7 +11,7 @@ pub(super) struct Lead {
     pub(super) marker: Token,
 }
 
-fn peek(src: Input<'_>, mode: Mode, pos: usize) -> Result<Token, ParseError> {
+fn peek(src: Input<'_, '_>, mode: Mode, pos: usize) -> Result<Token, ParseError> {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => Ok(t),
         Err(_) => Err(ParseError::Miss),
@@ -19,7 +19,7 @@ fn peek(src: Input<'_>, mode: Mode, pos: usize) -> Result<Token, ParseError> {
 }
 
 fn names(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     q: Request,
     is_async: bool,
@@ -42,7 +42,7 @@ fn names(
 }
 
 pub(super) fn read(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     q: Request,
     is_async: bool,

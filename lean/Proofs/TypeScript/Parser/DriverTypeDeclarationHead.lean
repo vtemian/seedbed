@@ -42,7 +42,7 @@ private theorem quote_test {α : Type} (p q : Prop) [Decidable p] [Decidable q] 
     (if p then if q then a else b else b) = if p ∧ q then a else b := by
   by_cases hp : p <;> simp [hp]
 
-theorem head_any_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+theorem head_any_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     head src s q keyword ⦃ r t => full.Post (Lead.Valid src.spec s q) s r t
@@ -124,7 +124,7 @@ theorem head_any_spec (src : reader.Input) (s : full.Parser) (q : full.Request) 
           refine ⟨grow, _, _, _, rfl, ⟨rfl, rfl, rfl, resolved, rfl, le, limits.2⟩, ?_⟩
           simp [seen, t, ht, Initial.Derivation.append]
 
-theorem head_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
+theorem head_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (keyword : token.TokenKind)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ne : specTokenKind keyword ≠ .kwModule) :
     head src s q keyword ⦃ r t => full.Post (Lead.Valid src.spec s q) s r t

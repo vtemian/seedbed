@@ -34,7 +34,7 @@ pub(super) fn missing(state: &mut Parser, child: Request) -> Step {
     )
 }
 
-fn target(src: Input<'_>, state: &mut Parser, child: Request, saved: usize) -> Step {
+fn target(src: Input<'_, '_>, state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -51,7 +51,7 @@ fn target(src: Input<'_>, state: &mut Parser, child: Request, saved: usize) -> S
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let colon = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

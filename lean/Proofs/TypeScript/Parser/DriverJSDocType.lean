@@ -15,11 +15,11 @@ private theorem stable_fallback (src : reader.Input) (head : Head) (ctx : Initia
 
 private theorem leave_fail (src : Full.Read.Input) (mode : Mode) (why : Initial.Failure) :
     src.leave (α := Full.Node) mode (.fail why) = .fail why := by
-  rcases src with ⟨_, _ | _⟩ <;> rfl
+  rcases src with ⟨_, _ | _, _⟩ <;> rfl
 
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
 
-private theorem typed_spec (a : Ready src s head ctx)
+private theorem typed_spec [src.Fresh] (a : Ready src s head ctx)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     typed src t head ⦃ next u => returns src s head ctx (fallback src head ctx) next u ⦄ := by
   have stable := stable_fallback src head ctx
@@ -70,7 +70,7 @@ private theorem after_path_keep {r : Reply} (ne : r ≠ .Err (.Parse .Miss)) :
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
 
-private theorem call_path (a : Ready src s head ctx) :
+private theorem call_path [src.Fresh] (a : Ready src s head ctx) :
     returns src s head ctx (Initial.choiceReply
       (Initial.markReply .jsdoc_parameter_type "namepath" head.q.pos.val
         (calls src head .jsdoc_namepath_type ctx head.q.pos.val))
@@ -98,7 +98,7 @@ private theorem call_path (a : Ready src s head ctx) :
     ((path.mark .jsdoc_parameter_type "namepath" head.q.pos.val).choice
       (stable_fallback src head ctx)) result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children (src.entered q.pos) q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

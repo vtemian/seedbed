@@ -63,7 +63,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initi
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
-theorem signature_spec (h : Ready src s t n.lead ctx n.anchor first)
+theorem signature_spec [src.Fresh] (h : Ready src s t n.lead ctx n.anchor first)
     {id : Option full.NodeId} {v : Option Full.Node} {u : full.Parser}
     {pos : Usize} {tr : Initial.Derivation} (more : full.Extends t u)
     (ht : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed)

@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.C
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
   {cursor : Nat} {first : Initial.Derivation} {pos : Usize}
 
-private theorem Returning.predicate (h : Returning src s t tail ctx origin types ps cursor first pos)
+private theorem Returning.predicate [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) :
     Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
       (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
@@ -32,7 +32,7 @@ private theorem Returning.predicate (h : Returning src s t tail ctx origin types
   intro v stop tr hit
   exact (Full.Read.incremental_progress (r := .type_or_predicate) rfl h.hi hit).1
 
-theorem Returning.probe_operand_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
+theorem Returning.probe_operand_spec [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (probe : ctx.flags.typeProbe = true) :
     probe_operand src t tail pos anchor ⦃ next u =>
       Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s

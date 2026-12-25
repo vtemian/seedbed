@@ -26,7 +26,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
     (room : l.p.source.length - z.pos.val < fuel)
     (eq : l.step = Initial.prependReply z.tr
       (Full.bangsFrom l.p.source l.p.ctx l.p.read z.xs z.pos.val fuel)) :
-    member_loop z.u.mode l.p.src.src l.p.src.entry z.u.log (l.p.q z.pos) l.p.s.log.live l.c d.start.log.live z.bangs
+    member_loop z.u.mode l.p.src.src l.p.src.entry l.p.src.ahead z.u.log (l.p.q z.pos) l.p.s.log.live l.c d.start.log.live z.bangs
       ⦃ k log => l.sends k { z.u with log } ⦄ := by
   induction fuel generalizing z with
   | zero => exact False.elim (Nat.not_lt_zero _ room)

@@ -17,7 +17,7 @@ private abbrev goal (src : reader.Input) (s : full.Parser) (depth : Nat) (first 
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {head : list.Head} {depth : Nat} {first : Initial.Derivation}
 
-private theorem close_spec {items : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
+private theorem close_spec [src.Fresh] {items : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t head ⦃ next u => goal src s depth first
@@ -45,7 +45,7 @@ private theorem close_spec {items : Initial.Items Full.Node} (hm : ctx.mode = sp
       ⟨rfl, rfl, valid.lo, advance, bound, (valid.grow more).rel⟩⟩, ?_⟩
     simp [seen, ht]
 
-private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
+private theorem member_spec [src.Fresh] (fuel : Nat) (h : s.log.Valid) (ih : Children src depth)
     {inside pos : Nat} {values : List Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
@@ -118,7 +118,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       rw [WP.spec_ok]
       exact result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (_h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1)

@@ -15,7 +15,7 @@ private theorem keep_local (state : full.Parser) (q : full.Request) (s : full.Pa
     | Pending => rfl
     | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
 
-private theorem local_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem local_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     worker src s ⟨q, ⟨s.log.live, none, q.pos⟩, ⟨none, false, false⟩⟩
@@ -49,7 +49,7 @@ private theorem keep_export (src : reader.Input) (state : full.Parser) (q : full
     | Parse e =>
       cases e <;> first | contradiction | (simp only [after_export, Std.bind_ok]; erw [Std.bind_ok]; rfl)
 
-theorem after_export_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem after_export_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     let first := Full.Read.run (Full.incremental Full.driverRules) src.spec
@@ -75,7 +75,7 @@ theorem after_export_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   · rw [keep_export _ _ _ _ miss, WP.spec_ok]
     exact Delivers.done (answer.keep miss _)
 
-theorem exported_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem exported_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let k ← grouped s q true; ok (k, s)) ⦃ next u =>

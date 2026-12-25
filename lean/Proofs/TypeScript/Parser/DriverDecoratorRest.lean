@@ -17,7 +17,7 @@ def ask (head : Head) : Step :=
 
 theorem request_eq (head : Head) : request head = ok (ask head) := rfl
 
-theorem pending_list {src : reader.Input} {s t : full.Parser} {target : rule.Rule} {depth : Nat}
+theorem pending_list {src : reader.Input} [src.Fresh] {s t : full.Parser} {target : rule.Rule} {depth : Nat}
     {answer : Initial.Reply (Initial.Items Full.Node)} (h : s.log.Valid) (ext : full.Extends s t)
     (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src depth
@@ -40,7 +40,7 @@ private theorem nonempty {src : Source} {t : full.Parser} {head : Head}
     exact someItem (Option.some.inj eq.symm)
   simp [alloc.vec.Vec.is_empty, alloc.vec.Vec.length, ne]
 
-theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem rest_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (start pos : Nat) (values : List Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (ih : Children src depth) (hm : ctx.mode = specMode s.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)

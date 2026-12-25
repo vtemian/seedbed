@@ -12,7 +12,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx :
 
 variable {id : full.NodeId} {decl : Full.Node}
 
-theorem catch_body_spec (h : Ready src s t lead ctx first) {i : Option full.NodeId}
+theorem catch_body_spec [src.Fresh] (h : Ready src s t lead ctx first) {i : Option full.NodeId}
     {v : Option Full.Node} (x : Opt src t i v) :
     body src t lead (.CatchBody i) ⦃ next => control.Goal src s lead first
       (Full.catchBody src.spec ctx (read src lead)
@@ -37,7 +37,7 @@ theorem catch_body_spec (h : Ready src s t lead ctx first) {i : Option full.Node
   simp only [ready.context, opt, block, Full.catchNode, stop rfl]
   rfl
 
-private theorem close_spec (h : Ready src s t lead ctx first)
+private theorem close_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (x : full.Means src.spec t id decl) :
     close src t lead id ⦃ next u => control.Goal src s lead first
       (Full.catchClose src.spec ctx (read src lead)
@@ -52,7 +52,7 @@ private theorem close_spec (h : Ready src s t lead ctx first)
   rw [WP.spec_ok]
   exact go
 
-theorem declaration_spec (h : Ready src s t lead ctx first)
+theorem declaration_spec [src.Fresh] (h : Ready src s t lead ctx first)
     {item : full.Parsed} {«name» : Full.Node} {ty init : Option Full.Node} {a b : Option full.NodeId}
     (binding : full.NodeRel src.spec t item «name» item.span.stop.val)
     (le : item.span.start.val ≤ lead.q.pos.val) (typeRel : Opt src t a ty)

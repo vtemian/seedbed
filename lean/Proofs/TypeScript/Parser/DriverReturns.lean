@@ -13,7 +13,7 @@ private theorem delimiter_eq (k : token.TokenKind) :
     show specTokenKind .Arrow = .arrow by rfl, show specTokenKind .Colon = .colon by rfl]
   by_cases arrow : specTokenKind k = .arrow <;> simp [arrow]
 
-theorem signature_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem signature_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     signature src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -57,7 +57,7 @@ theorem signature_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       { tokens := [specToken x] } h ext (by simp [ht])
       (ih t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode project hv)
 
-theorem annotation_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem annotation_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     annotation src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

@@ -43,7 +43,7 @@ fn malformed_raw(src: &[u8], pos: usize, problem: LexError, grouped: bool) -> bo
 }
 
 pub(super) fn malformed(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     pos: usize,
     problem: LexError,
@@ -105,7 +105,7 @@ fn lead(context: Context, kind: TokenKind, grouped: bool) -> bool {
 }
 
 pub(super) fn starts(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     first: &Token,
@@ -117,7 +117,7 @@ pub(super) fn starts(
     first.kind == TokenKind::Minus && read_number_ahead(src, first.span.stop, mode)
 }
 
-fn group(src: Input<'_>, mode: Mode, context: Context, mut pos: usize) -> bool {
+fn group(src: Input<'_, '_>, mode: Mode, context: Context, mut pos: usize) -> bool {
     loop {
         let first = match scan(src, pos, Goal::Normal, mode) {
             Ok(t) => t,
@@ -130,7 +130,7 @@ fn group(src: Input<'_>, mode: Mode, context: Context, mut pos: usize) -> bool {
     }
 }
 
-pub(super) fn ahead(src: Input<'_>, mode: Mode, context: Context, first: &Token) -> bool {
+pub(super) fn ahead(src: Input<'_, '_>, mode: Mode, context: Context, first: &Token) -> bool {
     if first.kind == TokenKind::LeftParen {
         group(src, mode, context, first.span.stop)
     } else {
@@ -139,7 +139,7 @@ pub(super) fn ahead(src: Input<'_>, mode: Mode, context: Context, first: &Token)
 }
 
 pub(super) fn constraint_route(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -170,7 +170,16 @@ pub(super) fn constraint_route_plain(
     context: Context,
     pos: usize,
 ) -> Result<Option<Token>, LexError> {
-    constraint_route(Input { src, entry: None }, mode, context, pos)
+    constraint_route(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        mode,
+        context,
+        pos,
+    )
 }
 
 #[cfg(test)]
@@ -219,6 +228,7 @@ mod tests {
             Input {
                 src,
                 entry: Some(0),
+                ahead: None,
             },
             mode,
             Context::root(),

@@ -28,7 +28,7 @@ theorem qualify_spec {src : Source} {s t : full.Parser} {left right : full.Parse
   simp only [first, last]
   rfl
 
-theorem read_finish_entity_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem read_finish_entity_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (head : full.Parsed) (node : Full.Node) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val) :
     read_finish_entity src s head ⦃ r out => full.AtPost (specSource src.src) s r out

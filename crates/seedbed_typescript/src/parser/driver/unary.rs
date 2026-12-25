@@ -83,7 +83,7 @@ pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     }
 }
 
-pub(super) fn await_start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn await_start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let kw = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -107,7 +107,7 @@ pub(super) struct Assertion {
     child: Request,
 }
 
-pub(super) fn assertion(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn assertion(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     if matches!(state.mode, Mode::Tsx) {
         return failed(ParseError::Miss);
     }
@@ -143,7 +143,7 @@ fn exhausted(state: &mut Parser, saved: usize) -> Step {
 }
 
 pub(super) fn asserted_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: &Assertion,
     reply: Reply,
@@ -191,7 +191,7 @@ pub(super) fn asserted_type(
 }
 
 pub(super) fn asserted_operand(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: &Assertion,
     ty: NodeId,
@@ -246,7 +246,7 @@ pub(super) fn unary_op(kind: TokenKind) -> bool {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -264,7 +264,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step 
     )
 }
 
-fn jsx_ahead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
+fn jsx_ahead(src: Input<'_, '_>, mode: Mode, pos: usize) -> bool {
     let Ok(item) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -281,7 +281,7 @@ fn update_op(kind: TokenKind) -> bool {
     kind == TokenKind::Increment || kind == TokenKind::Decrement
 }
 
-pub(super) fn update(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn update(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -306,7 +306,12 @@ pub(super) fn update(src: Input<'_>, state: &mut Parser, inner: Request) -> Step
     )
 }
 
-pub(super) fn postfix(src: Input<'_>, state: &mut Parser, context: Context, reply: Reply) -> Step {
+pub(super) fn postfix(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    context: Context,
+    reply: Reply,
+) -> Step {
     let value = match reply {
         Ok(Value::Node(value)) => value,
         other => return Step::Done(other),

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsdoc
 
 open Spec.TypeScript
 
-private theorem parens_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem parens_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
     parens src mode pos ⦃ r => r = Full.jsdocParens src.spec ctx pos.val ⦄ := by
   unfold parens Full.jsdocParens
@@ -22,7 +22,7 @@ private theorem parens_spec (src : reader.Input) (mode : token.Mode) (ctx : Init
       show specTokenKind .LeftParen = .leftParen by rfl]
     cases x.kind <;> rfl
 
-private theorem reference_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem reference_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     reference s (full.project ctx) kw ⦃ next u => Delivers src (q.depth.val + 1)
@@ -50,7 +50,7 @@ private theorem reference_spec (src : reader.Input) (s : full.Parser) (q : full.
   refine ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
   simp [same, t, ht]
 
-private theorem call_parameters (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_parameters (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -94,7 +94,7 @@ private theorem call_parameters (src : reader.Input) (s t : full.Parser) (q : fu
     rw [hit, rel.cursor]
     exact result_spec ready
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

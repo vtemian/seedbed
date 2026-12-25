@@ -59,7 +59,7 @@ private theorem cut_name_spec {src : Source} {s : full.Parser} {answer : Initial
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem read_namespace_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_namespace_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (exporting : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_namespace_name src s q exporting ⦃ r out => full.NodePost (specSource src.src) s r out

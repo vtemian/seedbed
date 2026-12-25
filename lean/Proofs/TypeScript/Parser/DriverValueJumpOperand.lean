@@ -23,7 +23,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead)
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {first : Initial.Derivation}
 
-theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
+theorem Ready.implicit_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     «implicit» src t lead ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.statementFinish src.spec ctx
         lead.q.pos.val lead.q.depth.val
@@ -49,7 +49,7 @@ theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
   simp [h.context, resolved, Full.throwNode]
   rfl
 
-theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
+theorem Ready.operand_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     operand lead ⦃ next => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.statementValue src.spec ctx
         lead.q.depth.val (Full.jumpOperandNode ctx lead.start.val lead.throwing)
@@ -120,7 +120,7 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
         Full.throwNode]
       rfl
 
-theorem Ready.route_spec (h : Ready src s t lead ctx first) (x : token.Token) :
+theorem Ready.route_spec [src.Fresh] (h : Ready src s t lead ctx first) (x : token.Token) :
     route src t lead x ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.valueJumpRoute src.spec ctx
         lead.start.val lead.q.pos.val lead.q.depth.val lead.throwing (specToken x)

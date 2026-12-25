@@ -17,7 +17,7 @@ private theorem prepend {start : Nat} (marker : Initial.Derivation) (a : Initial
   | fail why => cases why <;> rfl
   | hit => simp [Full.callableFinish, Initial.prependReply, Initial.cutReply, Initial.Derivation.append]
 
-private theorem Returning.push (h : Returning src s t tail ctx origin types ps cursor first pos)
+private theorem Returning.push [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos)
     (x : token.Token) {log : trace.Trace} (hv : log.Valid)
     (ht : log.entries = t.log.entries ++ [trace.blank x])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
@@ -28,7 +28,7 @@ private theorem Returning.push (h : Returning src s t tail ctx origin types ps c
     h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2, h.lower.trans bounds.1,
     by simp [ht, h.tokens]⟩
 
-theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first pos) :
+theorem result_spec [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos) :
     result src t tail pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
       (cursorPost src tail.head.lead.q.pos.val s (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
         (Full.callableResultReply src.spec ctx pos.val

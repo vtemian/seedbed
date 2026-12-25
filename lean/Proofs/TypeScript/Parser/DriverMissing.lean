@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-theorem missing_expression_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+theorem missing_expression_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t) {depth : Nat} :
     missing_expression src t pos ⦃ next => Delivers src depth (nodePost src s
       (Full.missingExpressionReply src.spec ctx pos.val)) next t ⦄ := by

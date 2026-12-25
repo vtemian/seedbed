@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.constructor
 
 open Spec.TypeScript
 
-private theorem publish_new (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+private theorem publish_new (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (kw : token.Token) (ctor : full.Parsed) (v : Full.Node) (stop : Usize)
     (args : Option full.Items) (xs : Option Full.Delimited) (depth : Nat) (tr : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -35,7 +35,7 @@ private theorem publish_new (src : reader.Input) (s t : full.Parser) (ctx : Init
     rw [same]
     exact tokens
 
-theorem call_arguments (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_arguments (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (ctor : full.Parsed) (v : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

@@ -13,7 +13,7 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
   {init test increment : Option full.NodeId} {check update : Option Full.Node}
   {modifier : Option text.Span} {binding : full.NodeId} {initial : Full.Node}
 
-theorem advance_spec (h : Ready src s t lead ctx first) (k : token.TokenKind)
+theorem advance_spec [src.Fresh] (h : Ready src s t lead ctx first) (k : token.TokenKind)
     (mode : import_token.Mode) (phase : Phase) (arg : Initial.Reply Token)
     (next : Nat → Initial.Reply Full.Node)
     (no : arg ≠ .fail .miss)
@@ -46,7 +46,7 @@ theorem advance_spec (h : Ready src s t lead ctx first) (k : token.TokenKind)
     rw [WP.spec_ok]
     exact delivered
 
-theorem required_spec {phase : Phase} {err : dispatch.StageError}
+theorem required_spec [src.Fresh] {phase : Phase} {err : dispatch.StageError}
     {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop} {z : Initial.Reply Full.Node}
     (h : Ready src s t lead ctx first) (post : dispatch.StagePost rel t (.Err err) u z)
     (next : Full.Node → Nat → Initial.Reply Full.Node)
@@ -71,7 +71,7 @@ theorem required_spec {phase : Phase} {err : dispatch.StageError}
     rw [fail]
     cases why <;> first | rfl | exact False.elim (ne rfl)
 
-theorem body_spec (h : Ready src s t lead ctx first)
+theorem body_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (valid : tail.Valid src t ctx head partValue) :
     child lead (.Body tail) ⦃ next => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.branchBody src.spec ctx lead.q.pos.val (read src lead))
@@ -96,7 +96,7 @@ theorem body_spec (h : Ready src s t lead ctx first)
       Initial.bindReply, Full.forBuild, valid.selected, Initial.prependReply, Initial.Derivation.append]
         using! built
 
-theorem close_spec (h : Ready src s t lead ctx first)
+theorem close_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (valid : tail.Valid src t ctx head partValue) :
     close src t lead tail ⦃ next out => Goal src s lead (Initial.prependReply first
       (Full.forClose src.spec ctx (read src lead) head partValue lead.q.pos.val))

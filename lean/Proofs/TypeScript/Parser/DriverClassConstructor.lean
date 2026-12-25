@@ -13,7 +13,7 @@ open Spec.TypeScript object_entry
 variable {src : reader.Input} {s : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {kw : token.Token}
 
-private theorem signature_spec (label : String)
+private theorem signature_spec [src.Fresh] (label : String)
     (h : Ready src s s q ctx {})
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     signature s q kw ⦃ next u => Nodes src s q
@@ -38,7 +38,7 @@ private theorem signature_spec (label : String)
   rw [WP.spec_ok]
   exact Delivers.tagged .constructor_declaration label q.pos.val done
 
-private theorem quoted_spec (h : Ready src s s q ctx {})
+private theorem quoted_spec [src.Fresh] (h : Ready src s s q ctx {})
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken kw)) :
     quoted src s q kw ⦃ next u => Nodes src s q
         (Full.quotedHead src.spec ctx q.pos.val q.depth.val (call src q)
@@ -70,7 +70,7 @@ private theorem quoted_spec (h : Ready src s s q ctx {})
         | exact signature_spec "quoted" h hs
         | exact Delivers.done ⟨.refl h.valid, rfl, rfl⟩
 
-theorem constructor_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem constructor_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

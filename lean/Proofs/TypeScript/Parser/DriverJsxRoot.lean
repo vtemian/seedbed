@@ -11,7 +11,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {a : Initial.Reply Full.Node} {r : Reply}
 
-private theorem finish_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
+private theorem finish_spec [src.Fresh] (update : Bool) (hm : ctx.mode = specMode s.mode)
     (post : nodePost src s a r t) :
     finish src t q update r ⦃ next => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.jsxRootResult src.spec ctx update q.pos.val a)) next t ⦄ := by
@@ -57,7 +57,7 @@ private theorem finish_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
       · simp [less, Initial.markReply]
         exact Delivers.done ⟨ext, v, _, _, rfl, ⟨p, rfl, rfl, span, «name»⟩, tokens⟩
 
-private theorem tag_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
+private theorem tag_spec [src.Fresh] (update : Bool) (hm : ctx.mode = specMode s.mode)
     (post : nodePost src s a r t) :
     resume src t (.Jsx (.Tag q update)) r ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.jsxRootResult src.spec ctx update q.pos.val a)) next u ⦄ := by
@@ -69,7 +69,7 @@ private theorem tag_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
   rw [WP.spec_ok]
   exact ok
 
-theorem root_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem root_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (update : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project (ctx.enter (.jsx .expression))) (h : s.log.Valid)
     (ih : Children src q.depth.val) :

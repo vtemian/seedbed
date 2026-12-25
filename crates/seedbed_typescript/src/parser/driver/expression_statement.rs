@@ -13,13 +13,13 @@ fn allowed(kind: TokenKind) -> bool {
     )
 }
 
-fn lead(src: Input<'_>, mode: Mode, ctx: Context, first: &Token) -> bool {
+fn lead(src: Input<'_, '_>, mode: Mode, ctx: Context, first: &Token) -> bool {
     allowed(first.kind)
         && yield_expression::expression_start(src, mode, ctx.allow_in, first)
         && !(arrow_probe::name(ctx, first.kind) && paren_arrow::colon(src, mode, first.span.stop))
 }
 
-pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, mode: Mode, q: Request) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -41,7 +41,7 @@ pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
     )
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     let Ok(value) = reply else {
         return Step::Done(reply);
     };

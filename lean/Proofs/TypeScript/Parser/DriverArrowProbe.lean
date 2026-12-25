@@ -13,7 +13,7 @@ def DecisionPost (pos : Nat) (r : core.result.Result Decision error.ParseError)
   | .Err (.Lexical e) => answer = .fail (.lexical (specLexError e))
   | .Err _ => False
 
-private theorem probe_spec (src : reader.Input) (mode : token.Mode) (pos : Nat)
+private theorem probe_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Nat)
     (ctx : Initial.Context) (left : token.Token) (generic : Bool) (hm : ctx.mode = specMode mode) :
     probe src mode (full.project ctx) left generic ⦃ r => DecisionPost pos r
       (Full.arrowProbeReply src.spec ctx pos generic (.ok (specToken left))) ⦄ := by
@@ -47,7 +47,7 @@ private theorem probe_spec (src : reader.Input) (mode : token.Mode) (pos : Nat)
     rw [← h]
     cases answer <;> rw [WP.spec_ok] <;> rfl
 
-theorem decide_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem decide_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync generic : Bool)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     decide src mode q isAsync generic ⦃ r => DecisionPost q.pos.val r

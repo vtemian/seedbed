@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.tuple_label
 
 open Spec.TypeScript
 
-theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     element src s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -84,7 +84,7 @@ private theorem read_lower {src : Full.Read.Input} {ctx : Initial.Context} {pos 
       · exact label_lower hit
     · contradiction
 
-theorem named_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem named_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     named src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

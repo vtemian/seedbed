@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.control
 
 open Spec.TypeScript
 
-theorem case_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem case_clause_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Case ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -20,7 +20,7 @@ theorem case_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
   simp only [«begin», ask_eq, Std.bind_ok, WP.spec_ok]
   exact switch.case_spec ready
 
-theorem default_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem default_clause_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Default ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -33,7 +33,7 @@ theorem default_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   rw [«begin»]
   exact switch.colon_spec ready (test := none) (id := none) rfl
 
-theorem switch_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem switch_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Switch ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -46,7 +46,7 @@ theorem switch_statement_spec (src : reader.Input) (s : full.Parser) (q : full.R
   rw [«begin»]
   exact switch.opening_spec ready
 
-theorem catch_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem catch_clause_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Catch ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -59,7 +59,7 @@ theorem catch_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
   rw [«begin»]
   exact handlers.binding_spec ready
 
-theorem finally_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem finally_clause_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Finally ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
@@ -75,7 +75,7 @@ theorem finally_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Req
   rw [WP.spec_ok]
   exact go
 
-theorem try_statement_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem try_statement_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q .Try ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

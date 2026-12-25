@@ -17,7 +17,7 @@ private theorem project_block (ctx : Initial.Context) :
     simp only [Full.conciseBlockContext, full.project, active, Bool.false_eq_true, ↓reduceIte] <;>
     rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

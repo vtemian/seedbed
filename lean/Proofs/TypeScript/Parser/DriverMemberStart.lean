@@ -42,7 +42,7 @@ private theorem resume_error (src : reader.Input) (t : full.Parser) (head : Head
   | Pending => rfl
   | Parse why => cases why <;> first | rfl | exact False.elim (keep rfl)
 
-private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : Head) (c : Choice)
+private theorem candidate_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (c : Choice)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
@@ -103,7 +103,7 @@ private theorem choice_end (a : Initial.Reply Full.Node) :
   | hit => rfl
   | fail why => cases why <;> rfl
 
-private theorem primary_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem primary_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
@@ -115,7 +115,7 @@ private theorem primary_spec (src : reader.Input) (s t : full.Parser) (head : He
   simp only [member.retry, failed, WP.spec_ok]
   exact Delivers.done ⟨more, kept, rfl⟩
 
-private theorem import_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem import_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
@@ -148,7 +148,7 @@ private theorem import_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     · simp only [ite_eq_right key]
       exact primary_spec src s t head ctx hm hc h h32 ih rfl ext ht
 
-private theorem pair_start {src : reader.Input} {s : full.Parser} {q : full.Request} {owner : Owner}
+private theorem pair_start {src : reader.Input} [src.Fresh] {s : full.Parser} {q : full.Request} {owner : Owner}
     {Q : Post}
     (step : start s q owner ⦃ next => Delivers src (q.depth.val + 1) Q next s ⦄) :
     (do let next ← start s q owner; ok (next, s)) ⦃ next t =>
@@ -158,7 +158,7 @@ private theorem pair_start {src : reader.Input} {s : full.Parser} {q : full.Requ
   rw [WP.spec_ok]
   exact result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (owner : Owner)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (owner : Owner)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q owner; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

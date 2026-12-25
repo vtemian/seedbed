@@ -13,7 +13,7 @@ def KeywordPost (r : core.result.Result token.Token error.ParseError)
       ∀ s : full.Parser, full.FailurePost (B := Full.Node) s s e (.fail reason)
   | .Ok x => answer = .hit (specToken x) x.span.stop.val { tokens := [specToken x] }
 
-theorem export_keyword_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem export_keyword_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (k : token.TokenKind) (required : Bool) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     export_keyword src mode q k required ⦃ r => KeywordPost r

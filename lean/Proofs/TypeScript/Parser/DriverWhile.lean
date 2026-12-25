@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : 
   {first : Initial.Derivation} {stmt value : Full.Node} {stmtId valueId : full.NodeId}
 
 
-private theorem keyword_spec (h : Ready src s t lead ctx first)
+private theorem keyword_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (resolved : full.Means src.spec t stmtId stmt) :
     keyword src t lead stmtId ⦃ next out => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.Read.exportKeywordReply src.spec ctx lead.q.pos.val .kwWhile true)
@@ -35,7 +35,7 @@ private theorem keyword_spec (h : Ready src s t lead ctx first)
     simp only [hit, Full.import_bind_hit, Full.prependReply_append, advance_eq, Std.bind_ok]
     exact opening_spec ready (.some (resolved.grow more.2.2.1))
 
-private theorem doBody_spec (h : Ready src s t lead ctx first) :
+private theorem doBody_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     body lead none ⦃ next => Goal src s lead (Initial.prependReply first
       (Full.doBody src.spec ctx (read src lead) lead.q.depth.val
         lead.start.val lead.q.pos.val)) next t ⦄ := by
@@ -64,7 +64,7 @@ private theorem doBody_spec (h : Ready src s t lead ctx first) :
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact keyword_spec ready valid
 
-theorem while_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem while_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q false ⦃ k u => Delivers src (q.depth.val + 1)
@@ -95,7 +95,7 @@ theorem while_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     rintro ⟨next, out⟩ delivered
     exact delivered.tagged _ _ _
 
-theorem do_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem do_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q true ⦃ k u => Delivers src (q.depth.val + 1)

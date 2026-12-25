@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
 
-private theorem Ready.emit_spec (h : Ready src s t head ctx check first tail pos)
+private theorem Ready.emit_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (bound yes : full.NodeId) (no : cursor.Read) (b y n : Full.Node)
     (hb : full.Means src.spec t bound b) (hy : full.Means src.spec t yes y)
     (hn : no.Valid src.spec head.q.pos.val t n pos.val) :
@@ -38,7 +38,7 @@ private theorem Ready.emit_spec (h : Ready src s t head ctx check first tail pos
   refine ⟨h.ext.trans more, _, _, _, rfl, by rw [hn.end_eq]; exact rel, ?_⟩
   simp [same, h.tokens, Initial.Derivation.append]
 
-private theorem after_yes_spec (h : Ready src s t head ctx check first tail pos)
+private theorem after_yes_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (bound : full.NodeId) (yes : cursor.Read) (b y : Full.Node)
     (hb : full.Means src.spec t bound b)
     (hy : yes.Valid src.spec head.q.pos.val t y pos.val) :
@@ -52,7 +52,7 @@ private theorem after_yes_spec (h : Ready src s t head ctx check first tail pos)
   intro u no n last more ready hn
   exact ready.emit_spec bound yes.node.id no b y n (hb.grow more.2.2.1) (hy.grow more).node_rel.2.2 hn
 
-private theorem after_bound_spec (h : Ready src s t head ctx check first tail pos)
+private theorem after_bound_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (bound : cursor.Read) (b : Full.Node) (hb : bound.Valid src.spec head.q.pos.val t b pos.val) :
     after_bound src t head bound ⦃ next u => goal src s head first tail
       (Full.conditionalTrueType src.spec ctx (calls src head) check b pos.val)
@@ -64,7 +64,7 @@ private theorem after_bound_spec (h : Ready src s t head ctx check first tail po
   intro u yes y last more ready hy
   exact after_yes_spec ready bound.node.id yes b y (hb.grow more).node_rel.2.2 hy
 
-theorem body_spec (h : Ready src s t head ctx check first tail head.q.pos) :
+theorem body_spec [src.Fresh] (h : Ready src s t head ctx check first tail head.q.pos) :
     body src t head ⦃ next u => goal src s head first tail
       (Full.conditionalTypeBody src.spec ctx (calls src head) check head.q.pos.val)
       next u ⦄ := by

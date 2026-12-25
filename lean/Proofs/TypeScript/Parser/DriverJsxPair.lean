@@ -51,7 +51,7 @@ private theorem close_eq {src : reader.Input} {t : full.Parser} {head : Open} {c
     obtain ⟨link, _⟩ := kind
     cases link <;> simp only [closing, after_children, *, Std.bind_ok] <;> rw [← e] <;> rfl
 
-private theorem children_spec (src : reader.Input) (s t : full.Parser) (head : Open)
+private theorem children_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Open)
     (ctx : Initial.Context) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (wide : U32.max < Usize.max)
     (ih : Children src head.lead.q.depth.val) (saved : head.lead.saved = s.log.live)
@@ -102,7 +102,7 @@ private theorem children_spec (src : reader.Input) (s t : full.Parser) (head : O
       Full.import_bind_hit, Full.prependReply_append]
     exact next
 
-theorem fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem fragment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx) (h : s.log.Valid)
     (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     let call := Run src q.depth.val
@@ -143,7 +143,7 @@ def opened (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (sing
   if single then Full.jsxOnlySelf first
   else Initial.bindReply first (Full.jsxAfterOpen src.spec.bytes ctx read)
 
-theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (single : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : if single then q.context = full.project ctx else Linked src.spec.bytes s q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :

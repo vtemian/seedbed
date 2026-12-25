@@ -14,7 +14,7 @@ private theorem if_bare {α : Type} (a b : Bool) (x y : α) :
     (if a then x else if b then y else x) = (if a || !b then x else y) := by
   cases a <;> cases b <;> rfl
 
-private theorem bare_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem bare_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.entries = s.log.entries ++ [trace.blank keyword])
@@ -33,7 +33,7 @@ private theorem bare_spec (src : reader.Input) (s t : full.Parser) (q : full.Req
     refine ⟨ext.trans more, _, _, _, rfl, Or.inl ⟨item, rfl, result⟩, ?_⟩
     simp [log, ht]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>

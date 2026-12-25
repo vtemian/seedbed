@@ -11,7 +11,7 @@ private theorem property_eq (k : token.TokenKind) :
   obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Property k)
   exact eq
 
-theorem implements_eq (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem implements_eq (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode s.mode) :
     implements src s pos = ok (Full.classImplements src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal s.mode)
@@ -36,7 +36,7 @@ theorem implements_eq (src : reader.Input) (s : full.Parser) (ctx : Initial.Cont
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {mods : Option (Initial.Items Full.Node)} {first : Initial.Derivation}
 
-private theorem after_name_spec (h : Started src s t lead ctx mods kw lead.q.pos.val first)
+private theorem after_name_spec [src.Fresh] (h : Started src s t lead ctx mods kw lead.q.pos.val first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (NodeValue src.spec) t r u
       (calls src lead .binding_identifier ctx lead.q.pos.val)) :
@@ -81,7 +81,7 @@ private theorem after_name_spec (h : Started src s t lead ctx mods kw lead.q.pos
     rw [WP.spec_ok]
     exact result
 
-theorem name_spec (h : Started src s t lead ctx mods kw lead.q.pos.val first) :
+theorem name_spec [src.Fresh] (h : Started src s t lead ctx mods kw lead.q.pos.val first) :
     «name» src t lead ⦃ next => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.classNamed src.spec
         ctx lead.q.pos.val (calls src lead) lead.expression mods kw))) next t ⦄ := by

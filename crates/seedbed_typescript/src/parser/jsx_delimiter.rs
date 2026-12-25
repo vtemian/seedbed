@@ -13,7 +13,7 @@ pub(super) fn entry_goal(entry: JsxEntry) -> Goal {
 }
 
 fn delimiter(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     closing: bool,
@@ -72,7 +72,7 @@ fn delimiter(
 }
 
 pub(super) fn read_jsx_opening_fragment(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -80,7 +80,7 @@ pub(super) fn read_jsx_opening_fragment(
 }
 
 pub(super) fn read_jsx_closing_fragment(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -92,7 +92,15 @@ pub fn parse_jsx_opening_fragment(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_opening_fragment(Input { src, entry: None }, state, request)
+    read_jsx_opening_fragment(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_jsx_closing_fragment(
@@ -100,7 +108,15 @@ pub fn parse_jsx_closing_fragment(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_closing_fragment(Input { src, entry: None }, state, request)
+    read_jsx_closing_fragment(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -237,6 +253,7 @@ mod tests {
         let src = super::Input {
             src: b"T\n* <\n* >==",
             entry: Some(0),
+            ahead: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(JsxEntry::Child);
@@ -265,6 +282,7 @@ mod tests {
         let close = super::Input {
             src: b"T</\n* >==",
             entry: Some(0),
+            ahead: None,
         };
         let Ok(end) = super::read_jsx_closing_fragment(close, &mut state, q) else {
             panic!("expected closing fragment")

@@ -19,7 +19,7 @@ theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) (grouped : Bool) :
         else Full.typeArgumentLead ctx (specTokenKind k)) := by
   cases grouped <;> cases k <;> simp only [lead, argument_lead_eq, Std.bind_ok] <;> rfl
 
-theorem starts_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem starts_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (grouped : Bool) (hm : ctx.mode = specMode mode) :
     starts src mode (full.project ctx) first grouped =
       ok (Full.typeLeadAt src.spec ctx grouped (specToken first)) := by
@@ -36,7 +36,7 @@ theorem starts_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Contex
   | false =>
     by_cases minus : specTokenKind first.kind = .minus <;> simp [minus]
 
-theorem group_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context) (pos : Usize)
+theorem group_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context) (pos : Usize)
     (fuel : Nat) (hm : ctx.mode = specMode mode) (hp : pos.val ≤ src.spec.bytes.length)
     (enough : src.spec.bytes.length - pos.val < fuel) :
     group src mode (full.project ctx) pos ⦃ r =>
@@ -64,7 +64,7 @@ theorem group_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Conte
       exact recur first.span.stop (reader.scan_valid seen).1.1.bounds.2
         (Full.groupedLead_remaining (src := src.spec) (ctx := ctx) seen hk enough)
 
-theorem ahead_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem ahead_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode)
     (hp : first.span.stop.val ≤ src.spec.bytes.length) :
     ahead src mode (full.project ctx) first ⦃ r =>
@@ -77,7 +77,7 @@ theorem ahead_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Conte
     exact group_spec src mode ctx first.span.stop _ hm hp (Nat.lt_succ_self _)
   · simp only [ite_eq_right hk, starts_eq src mode ctx first false hm, WP.spec_ok]
 
-theorem constraint_route_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem constraint_route_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) (hp : pos.val ≤ src.spec.bytes.length) :
     constraint_route src mode (full.project ctx) pos ⦃ r =>
       specLex (Option.map specToken) r = Full.constraintRoute src.spec ctx pos.val ⦄ := by

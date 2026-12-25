@@ -47,7 +47,7 @@ theorem Children.cursorNode {src : reader.Input} {q : full.Request} {s : full.Pa
   intro r out post
   cases k <;> first | contradiction | exact post
 
-theorem cursor_pending_spec {src : reader.Input} {s t : full.Parser} {target : rule.Rule}
+theorem cursor_pending_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {target : rule.Rule}
     {d pos : Nat} {answer : Initial.Reply Full.Node} (h : s.log.Valid) (ext : full.Extends s t)
     (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (cursorPost src pos s answer) next u ⦄ := by

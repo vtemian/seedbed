@@ -36,7 +36,7 @@ private theorem push_conditional_spec {src : Source} {s : full.Parser} (ctx : In
   · rw [Full.Node.conditional, ls, rs]
     rfl
 
-theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_right (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (test : cursor.Read) (question yes : full.NodeId) (colon : full.Parsed)
     (a b : Full.Node) (first middle : Initial.Derivation) (x y : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

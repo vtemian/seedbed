@@ -13,7 +13,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : control.Lead} {ctx :
 variable {id : full.NodeId} {bodyNode : Full.Node} {c f : Option full.NodeId}
   {caught lastNode : Option Full.Node}
 
-private theorem emit_spec (h : Ready src s t lead ctx first)
+private theorem emit_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (block : full.Means src.spec t id bodyNode) (x : Opt src t c caught)
     (y : Opt src t f lastNode) :
     emit t lead (.TryStatement id c f) ⦃ next u => control.Goal src s lead first
@@ -25,7 +25,7 @@ private theorem emit_spec (h : Ready src s t lead ctx first)
   simp only [h.context, block, x, y, Full.tryNode]
   rfl
 
-private theorem after_catch_spec (h : Ready src s t lead ctx first)
+private theorem after_catch_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (block : full.Means src.spec t id bodyNode) (x : Opt src t c caught) :
     after_catch src t lead id c ⦃ next => control.Goal src s lead first
       (Full.tryAfterCatch src.spec ctx (read src lead)
@@ -48,7 +48,7 @@ private theorem after_catch_spec (h : Ready src s t lead ctx first)
   exact emit_spec ready (block.grow more.2.2.1) (arrow.optional_grow x more.2.2.1)
     (some_opt rel.2.2)
 
-private theorem catch_spec (h : Ready src s t lead ctx first)
+private theorem catch_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (block : full.Means src.spec t id bodyNode) :
     control.Goal src s lead first (Full.tryCatch src.spec ctx (read src lead)
       lead.start.val bodyNode lead.q.pos.val) (askStep lead .CatchClause (.TryCatch id)) t := by
@@ -72,7 +72,7 @@ private theorem catch_spec (h : Ready src s t lead ctx first)
   rw [WP.spec_ok]
   exact go
 
-theorem try_spec (h : Ready src s t lead ctx first) :
+theorem try_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     body src t lead .TryBody ⦃ next => control.Goal src s lead first
       (Full.tryBody src.spec ctx (read src lead) lead.start.val lead.q.pos.val)
         next t ⦄ := by
@@ -90,7 +90,7 @@ theorem try_spec (h : Ready src s t lead ctx first) :
   simp only [accept, ask_eq, Std.bind_ok, WP.spec_ok]
   exact catch_spec ready rel.2.2
 
-theorem last_spec (h : Ready src s t lead ctx first) :
+theorem last_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     last src t lead ⦃ next => control.Goal src s lead first
       (Full.controlBlock src.spec ctx (read src lead) lead.q.pos.val) next t ⦄ := by
   rw [last, Full.controlBlock]

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.attribute_entry
 
 open Spec.TypeScript
 
-theorem text_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem text_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     named.read_export_string src s q ⦃ r out => full.NodePost src.spec s r out
@@ -38,7 +38,7 @@ theorem text_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       cases hit
       exact ⟨_, _, _, rfl, rel, tokens⟩
 
-private theorem quoted_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem quoted_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :
@@ -78,7 +78,7 @@ private theorem quoted_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     rintro ⟨next, out⟩ result
     exact result.tagged _ _ _
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

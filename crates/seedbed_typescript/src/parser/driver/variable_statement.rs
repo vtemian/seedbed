@@ -25,7 +25,7 @@ fn keyword(kind: TokenKind) -> Option<DeclarationKind> {
     }
 }
 
-fn resource(src: Input<'_>, mode: Mode, pos: usize) -> bool {
+fn resource(src: Input<'_, '_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -33,7 +33,7 @@ fn resource(src: Input<'_>, mode: Mode, pos: usize) -> bool {
         && (NameRole::Ordinary.accepts(t.kind) || t.kind == TokenKind::LeftBrace)
 }
 
-pub(super) fn allowed(src: Input<'_>, mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
+pub(super) fn allowed(src: Input<'_, '_>, mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
     match kind {
         DeclarationKind::Var => true,
         DeclarationKind::Let => match scan(src, pos, Goal::Normal, mode) {
@@ -56,7 +56,7 @@ pub(super) fn allowed(src: Input<'_>, mode: Mode, pos: usize, kind: DeclarationK
     }
 }
 
-pub(super) fn lead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
+pub(super) fn lead(src: Input<'_, '_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -66,7 +66,7 @@ pub(super) fn lead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     }
 }
 
-pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, mode: Mode, q: Request) -> Step {
     if !lead(src, mode, q.pos) {
         return failed(ParseError::Miss);
     }
@@ -79,7 +79,7 @@ pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
     )
 }
 
-pub(super) fn finish(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     let group = match reply {
         Ok(Value::Node(group)) => group,
         other => return Step::Done(other),

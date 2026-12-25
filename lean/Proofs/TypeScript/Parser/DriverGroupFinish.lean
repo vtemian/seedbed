@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.atom
 
 open Spec.TypeScript
 
-private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_expression (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -60,7 +60,7 @@ private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : fu
       (hm.trans (congrArg specMode grow.1.symm)) h32 grow lo valid.node_rel.2.2
       (by simp [tokens, ht])
 
-theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem group_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val)

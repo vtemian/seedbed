@@ -23,7 +23,7 @@ private theorem allowed_eq (exported : Bool) (x : token.Token) :
   cases (specToken x).precedingLineBreak <;> cases exported <;>
     by_cases hw : specTokenKind x.kind = .kwWith <;> simp [hw]
 
-private theorem after_attrs_spec (h : Ready src s t source.head.lead ctx source.pos first)
+private theorem after_attrs_spec [src.Fresh] (h : Ready src s t source.head.lead ctx source.pos first)
     (valid : Owner.Valid src.spec t source.head.owner owner)
     (hs : full.Means src.spec t source.node v) (r : Reply)
     (post : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
@@ -66,7 +66,7 @@ private theorem after_attrs_spec (h : Ready src s t source.head.lead ctx source.
     rw [hit, relation.1, Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact complete_spec (source := source) ready (valid.grow more) (hs.grow more.2.2.1) resolved
 
-theorem attached_spec (h : Ready src s t source.head.lead ctx source.pos first)
+theorem attached_spec [src.Fresh] (h : Ready src s t source.head.lead ctx source.pos first)
     (valid : Owner.Valid src.spec t source.head.owner owner)
     (hs : full.Means src.spec t source.node v) :
     attached src t source ⦃ next u => delivers src s source.head.lead.q

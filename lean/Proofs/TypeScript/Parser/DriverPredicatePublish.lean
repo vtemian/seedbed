@@ -30,7 +30,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {a : Full.PredicateHead}
 
-theorem miss_spec {d pos : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
+theorem miss_spec [src.Fresh] {d pos : Nat} (h : s.log.Valid) (ext : full.Extends s t) :
     miss t s.log.live ⦃ next out =>
       Delivers src d (cursorPost src pos s (.fail .miss)) next out ⦄ := by
   unfold miss
@@ -49,7 +49,7 @@ private theorem finish_eq (t : full.Parser) (head : Head) (ty : Option full.Pars
   cases hm : head.seed.modifier <;> cases ty <;>
     simp only [finish, resultNode, hm, Std.bind_ok] <;> rfl
 
-theorem Ready.finish_spec (h : Ready src s t head ctx a) (more : full.Extends t u)
+theorem Ready.finish_spec [src.Fresh] (h : Ready src s t head ctx a) (more : full.Extends t u)
     (ty : Option full.Parsed) (v : Option Full.Node)
     (right : (v.getD a.subject).span.stop = (ty.getD head.subject).span.stop.val)
     (resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
@@ -73,7 +73,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx a) (more : full.Extends t 
   · rw [Full.Node.predicate, h.left, right]
     rfl
 
-theorem Ready.bare_spec (h : Ready src s t head ctx a) :
+theorem Ready.bare_spec [src.Fresh] (h : Ready src s t head ctx a) :
     (if a.modifier.isSome then finish t head none else miss t head.seed.saved)
       ⦃ next out => Delivers src (head.seed.q.depth.val + 1)
         (cursorPost src head.seed.q.pos.val s (Full.predicateBare ctx head.seed.q.pos.val head.subject.span.stop.val a))

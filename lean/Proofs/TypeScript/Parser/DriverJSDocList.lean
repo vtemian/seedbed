@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.jsdoc_parameters
 
 open Spec.TypeScript
 
-private theorem loop_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+private theorem loop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (depth : Nat) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
     (ih : Children src depth) (fuel : Nat) : Loop src s ctx depth fuel := by
   induction fuel with
@@ -70,7 +70,7 @@ private theorem loop_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.
       exact consumed src s u head ctx items (first.append tr) depth fuel mode' hc hd saved grow
         (valid.grow more) (by simp [tokens, ht]) bound recur arg advance
 
-theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem parameters_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     parameters src s q ⦃ next t => Delivers src (q.depth.val + 1)

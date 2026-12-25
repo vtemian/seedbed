@@ -17,7 +17,7 @@ pub(super) fn start(q: Request) -> Step {
     )
 }
 
-fn prefixed(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+fn prefixed(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,
@@ -36,7 +36,12 @@ fn prefixed(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     )
 }
 
-pub(super) fn after_plain(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_plain(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(item) => {
             state.log.imported();

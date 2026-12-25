@@ -45,7 +45,7 @@ theorem field_eq (head : Head) (phase : Phase) : field head phase = ok (request 
 
 def moved (head : Head) (stop : Usize) : Head := { head with q := { head.q with pos := stop } }
 
-theorem Ready.move (h : Ready src s t head ctx id bang ty first) (more : full.Extends t u)
+theorem Ready.move [src.Fresh] (h : Ready src s t head ctx id bang ty first) (more : full.Extends t u)
     {stop : Usize} (lo : head.q.pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     {tr : Initial.Derivation} (tokens : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view t.log.entries ++ tr.observed) :
     Ready src s u (moved head stop) ctx id bang ty (first.append tr) :=
@@ -54,7 +54,7 @@ theorem Ready.move (h : Ready src s t head ctx id bang ty first) (more : full.Ex
     arrow.optional_grow h.annotation more.2.2.1, h.lo.trans lo, hi,
     by simp [tokens, h.tokens]⟩
 
-theorem Ready.field_spec (h : Ready src s t head ctx id bang ty first) (phase : Phase)
+theorem Ready.field_spec [src.Fresh] (h : Ready src s t head ctx id bang ty first) (phase : Phase)
     (next : Option Full.Node → Nat → Initial.Reply Full.Node)
     (cont : ∀ (u : full.Parser) (stop : Usize) (i : Option full.NodeId) (v : Option Full.Node)
       (trace : Initial.Derivation), Ready src s u (moved head stop) ctx id bang ty trace →

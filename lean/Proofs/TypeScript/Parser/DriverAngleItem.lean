@@ -28,7 +28,7 @@ variable {src : reader.Input} {s t : full.Parser} {depth fuel : Nat} {ctx : Init
 theorem progress : Full.ArrayProgress src.spec (read src depth ctx) :=
   nodeProgress .TypeArgument rfl
 
-theorem request_spec (h : s.log.Valid) (ih : Children src depth)
+theorem request_spec [src.Fresh] (h : s.log.Valid) (ih : Children src depth)
     (ready : Ready src s t depth ctx head items first)
     (bound : src.spec.bytes.length - items.span.stop < fuel + 1)
     (recur : Recur src s depth site ctx fuel)

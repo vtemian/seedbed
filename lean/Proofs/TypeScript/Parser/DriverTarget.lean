@@ -18,7 +18,7 @@ private theorem missing_target {src : Source} {s t : full.Parser} (ctx : Initial
     rfl
   · simp [ht]
 
-theorem initializer_target_spec (src : reader.Input) (s t : full.Parser) (child : full.Request)
+theorem initializer_target_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (child : full.Request)
     (ctx : Initial.Context) (pos : Nat) (equal : token.Token) (a : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode t.mode) (hc : child.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)

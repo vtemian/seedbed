@@ -50,7 +50,7 @@ fn attach(query: bool, item: &Token) -> bool {
     !item.preceding_line_break() && (!query || item.kind == TokenKind::Less)
 }
 
-pub(super) fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+pub(super) fn tail(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let next = match scan(src, head.inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -65,7 +65,7 @@ pub(super) fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let saved = state.log.checkpoint();
     let (name, pos) = match read_entity_name(src, state, inner) {
         Ok(pair) => pair,

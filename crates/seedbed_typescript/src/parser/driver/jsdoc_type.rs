@@ -33,7 +33,7 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
     )
 }
 
-fn leave(src: Input<'_>, state: &mut Parser, saved: usize, reply: Reply) -> Step {
+fn leave(src: Input<'_, '_>, state: &mut Parser, saved: usize, reply: Reply) -> Step {
     match reply {
         Ok(value) => match reader::finish(src, state.mode, &mut state.log, saved) {
             Ok(()) => Step::Done(Ok(value)),
@@ -43,7 +43,7 @@ fn leave(src: Input<'_>, state: &mut Parser, saved: usize, reply: Reply) -> Step
     }
 }
 
-fn typed(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn typed(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let next = src.with_entry(head.q.pos);
     let first = match scan(next, head.q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -73,7 +73,7 @@ fn typed(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     )
 }
 
-pub(super) fn after_path(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_path(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => typed(src, state, head),
         other => leave(src, state, head.saved, other),
@@ -103,7 +103,7 @@ fn variadic(
     })
 }
 
-fn optional(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+fn optional(src: Input<'_, '_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
     let reader = src.with_entry(head.q.pos);
     let equal = match scan(reader, item.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -130,7 +130,7 @@ fn optional(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read) 
 }
 
 fn operand(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     dots: Option<Span>,
@@ -156,7 +156,7 @@ fn operand(
 }
 
 pub(super) fn after_operand(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     dots: Option<Span>,

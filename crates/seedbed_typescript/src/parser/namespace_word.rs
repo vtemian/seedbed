@@ -18,7 +18,7 @@ pub(super) fn allowed_name(ctx: Context, kind: TokenKind, exporting: bool) -> bo
 }
 
 pub(super) fn read_namespace_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     exporting: bool,
@@ -41,7 +41,7 @@ pub(super) fn read_namespace_name(
 }
 
 fn namespace_word(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     exporting: bool,
@@ -102,11 +102,19 @@ pub fn parse_namespace_import(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_namespace_import(Input { src, entry: None }, state, request)
+    read_namespace_import(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_namespace_import(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -118,11 +126,19 @@ pub fn parse_namespace_export(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_namespace_export(Input { src, entry: None }, state, request)
+    read_namespace_export(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_namespace_export(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -258,10 +274,11 @@ mod tests {
         ));
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

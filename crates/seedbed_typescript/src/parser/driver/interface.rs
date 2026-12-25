@@ -30,7 +30,7 @@ pub(super) enum Phase {
     Members(Tail),
 }
 
-fn close(src: Input<'_>, state: &mut Parser, tail: Tail, members: Items) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, tail: Tail, members: Items) -> Step {
     let stop = match type_close::required(src, state, members.span.stop, TokenKind::RightBrace) {
         Ok(end) => end,
         Err(e) => return failed(e),
@@ -49,7 +49,7 @@ fn close(src: Input<'_>, state: &mut Parser, tail: Tail, members: Items) -> Step
     )
 }
 
-fn after_members(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+fn after_members(src: Input<'_, '_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
     match reply {
         Ok(Value::Items(items)) => close(src, state, tail, items),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -61,7 +61,7 @@ fn after_members(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -
 }
 
 fn members(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     header: Header,
     clauses: Option<Items>,
@@ -102,7 +102,7 @@ fn request(header: Header, list: list::Head, empty: bool) -> Step {
 }
 
 fn after_clause(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     header: Header,
     group: (list::Head, bool),
@@ -155,7 +155,7 @@ fn after_parameters(state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     }
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Parameters(lead) => after_parameters(state, lead, reply),
         Phase::Clause(header, list, empty) => {
@@ -165,7 +165,7 @@ pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Re
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match type_declaration::head(src, state, q, TokenKind::KwInterface) {
         Ok(lead) => Step::Call(
             Rule::Delimited(DelimitedRule::TypeParameters),

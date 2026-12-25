@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.mapped
 
 open Spec.TypeScript mapped_body
 
-private theorem binder_spec {src : reader.Input} {s t : full.Parser} {lead : Opening}
+private theorem binder_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {lead : Opening}
     {ctx : Initial.Context} {first : Initial.Derivation} {pos : Usize} {ro : Option Full.Node}
     (a : Ready src s t lead ctx pos first ro) :
     binder src t lead pos ⦃ next u => mapped_body.Goal src s lead first
@@ -40,7 +40,7 @@ private theorem binder_spec {src : reader.Input} {s t : full.Parser} {lead : Ope
     exact parameter_spec (a.advance more (stop := x.span.stop) (last := {tokens := [specToken x]})
       bounds.1 bounds.2 (by simp [seen]))
 
-private theorem front_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem front_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -84,7 +84,7 @@ private theorem front_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     rw [hit, Initial.optReply, goal_hit]
     exact binder_spec ready
 
-private theorem start_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem start_body_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val)
@@ -101,7 +101,7 @@ private theorem start_body_spec (src : reader.Input) (s : full.Parser) (q : full
   exact front_spec src s {s with log} q ctx left hm hc h h32 ih
     (full.Extends.append_log hv seen) (reader.scanned_bounds (x := left) scan) seen
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

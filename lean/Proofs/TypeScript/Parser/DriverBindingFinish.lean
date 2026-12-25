@@ -34,7 +34,7 @@ private def marked (owner : Rule) (label : String) (ctx : Initial.Context) (pos 
     Initial.markReply owner label pos
       (.hit (Full.Node.binding ctx dots key binding value) stop (first.append last))
 
-private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
+private theorem publish_item [src.Fresh] {i : Option full.Parsed} {init : Option Full.Node}
     {head : Head} {a : Initial.Reply Full.Node} {tr : Initial.Derivation} {owner : Rule}
     (h32 : U32.max < Usize.max) (ext : full.Extends s u) (hc : head.context = full.project ctx)
     (hd : OptionalNode src.spec u head.dots dots)
@@ -54,7 +54,7 @@ private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
     refine ⟨ext.trans more, _, _, tr, hit, ?_, by rw [log]; exact tokens⟩
     exact published_value (Or.inl ⟨p, rfl, rel⟩)
 
-private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : String) (head : Head)
+private theorem finish_at [src.Fresh] {a : Initial.Reply Full.Node} (owner : Rule) (label : String) (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
@@ -118,7 +118,7 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
     refine ⟨grow.trans bigger, _, _, _, rfl, published_value built, ?_⟩
     simp [same, tokens, ht, quiet.1, quiet.2, Initial.Derivation.append]
 
-theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
+theorem finish_spec [src.Fresh] {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
@@ -133,7 +133,7 @@ theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
   finish_at (pos := pos) (depth := depth) .binding_element "item" head h h32 ext hp hc ht
     hd hk hn lo prior advance post
 
-theorem property_finish_spec {a : Initial.Reply Full.Node} (head : Head)
+theorem property_finish_spec [src.Fresh] {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)

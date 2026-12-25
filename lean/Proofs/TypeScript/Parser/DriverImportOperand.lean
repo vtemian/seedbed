@@ -19,7 +19,7 @@ abbrev afterArg (src : reader.Input) (ctx : Initial.Context) (kw : Token) (depth
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {first : Initial.Derivation}
 
-private theorem Ready.options_spec {p : cursor.Read} (h : Ready src s t lead ctx kw first p.stop)
+private theorem Ready.options_spec [src.Fresh] {p : cursor.Read} (h : Ready src s t lead ctx kw first p.stop)
     (origin : Nat) (arg : Full.Node) (means : full.Means src.spec t p.node.id arg) :
     Delivers src (lead.q.depth.val + 1)
       (nodePost src s (deliver src ctx lead.q.depth.val origin first
@@ -64,7 +64,7 @@ private theorem Ready.options_spec {p : cursor.Read} (h : Ready src s t lead ctx
     rw [full.resolveOptional, valid]
     rfl
 
-theorem Ready.operand_spec (h : Ready src s t lead ctx kw first lead.q.pos) (origin : Nat) :
+theorem Ready.operand_spec [src.Fresh] (h : Ready src s t lead ctx kw first lead.q.pos) (origin : Nat) :
     Delivers src (lead.q.depth.val + 1)
       (nodePost src s (deliver src ctx lead.q.depth.val origin first (Initial.bindReply
         (Initial.cutReply lead.q.pos.val (operand src ctx lead.q.depth.val lead.q.pos.val))

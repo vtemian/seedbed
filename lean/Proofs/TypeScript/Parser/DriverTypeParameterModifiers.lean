@@ -27,7 +27,7 @@ private theorem lead_eq (ctx : Initial.Context) (x : token.Token) :
   by_cases i : specTokenKind x.kind = .kwIn <;>
     by_cases c : specTokenKind x.kind = .kwConst <;> simp [i, c]
 
-theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read src s q ⦃ r out => full.Post (Rel src.spec q.pos.val) s r out

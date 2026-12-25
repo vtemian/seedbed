@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.modifier_list
 
 open Spec.TypeScript
 
-theorem read_modifier_list_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_modifier_list_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_modifier_list src s q ⦃ r out => full.ItemsPost (specSource src.src) s r out
@@ -85,6 +85,6 @@ theorem parse_modifier_list_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list ctx q.pos.val) ⦄ := by
   rw [parse_modifier_list]
   simpa only [reader.Input.run_plain] using
-    read_modifier_list_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_modifier_list_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.modifier_list

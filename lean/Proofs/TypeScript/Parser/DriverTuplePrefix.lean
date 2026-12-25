@@ -45,7 +45,7 @@ private def mark (ctx : Initial.Context) (t : Token) :=
 private theorem first_pos_eq (l : Label) : first_pos l = ok (firstPos l.dots l.name) := by
   cases hl : l.dots <;> simp only [first_pos, firstPos, hl]
 
-theorem prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem prefix_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (l : Label) (valid : l.Valid src.spec)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :

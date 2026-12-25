@@ -15,7 +15,7 @@ private theorem finish_committed {src : Full.Read.Input} {ctx : Initial.Context}
     exact Full.Read.namedFinish_committed he
   | hit => simp [Initial.prependReply]
 
-theorem named_list_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem named_list_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (importing : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (answer : Nat → Initial.Reply Full.Node) (hz : answer 0 = .fail .exhausted)
@@ -83,7 +83,7 @@ theorem named_list_spec (src : reader.Input) (s : full.Parser) (q : full.Request
         have tail := full.Post.prepend more tokens Full.Read.namedFinish_committed finish
         exact full.Post.prepend ext (by simp [ht]) finish_committed tail
 
-theorem read_named_imports_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_named_imports_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_named_imports src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -92,7 +92,7 @@ theorem read_named_imports_spec (src : reader.Input) (s : full.Parser) (q : full
     (fun n => Full.Read.run Full.grammar src.spec n .named_imports ctx q.pos.val) rfl
     (fun d => Full.Read.run_named_imports d)
 
-theorem read_named_exports_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_named_exports_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_named_exports src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -108,7 +108,7 @@ theorem parse_named_imports_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .named_imports ctx q.pos.val) ⦄ := by
   rw [parse_named_imports]
   simpa only [reader.Input.run_plain] using
-    read_named_imports_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_named_imports_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_named_exports_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -117,6 +117,6 @@ theorem parse_named_exports_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .named_exports ctx q.pos.val) ⦄ := by
   rw [parse_named_exports]
   simpa only [reader.Input.run_plain] using
-    read_named_exports_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_named_exports_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named_list

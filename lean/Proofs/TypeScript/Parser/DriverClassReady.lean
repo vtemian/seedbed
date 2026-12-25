@@ -55,7 +55,7 @@ variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Ini
   {bases : Option (Initial.Items Full.Node)}
   {lead : Lead} {mods : Option (Initial.Items Full.Node)} {kw : Token}
 
-theorem Ident.grow {id : Option full.NodeId} {«name» : Option Full.Node}
+theorem Ident.grow [src.Fresh] {id : Option full.NodeId} {«name» : Option Full.Node}
     (a : Ident src t id «name») (ext : full.Extends t u) : Ident src u id «name» := by
   cases id with
   | none => exact a
@@ -70,7 +70,7 @@ theorem Started.move (h : Started src s t lead ctx mods kw pos first) (more : fu
     h.ext.trans more, h.start, full.resolveOptionalItems_grow h.front more.2.2.1,
     h.declared, h.lo, h.hi, by rw [same, h.tokens]⟩
 
-theorem Started.push (h : Started src s t lead ctx mods kw pos first) (more : full.Extends t u)
+theorem Started.push [src.Fresh] (h : Started src s t lead ctx mods kw pos first) (more : full.Extends t u)
     (advance : pos ≤ stop) (hi : stop ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Started src s u lead ctx mods kw stop (first.append tr) :=
@@ -78,12 +78,12 @@ theorem Started.push (h : Started src s t lead ctx mods kw pos first) (more : fu
     h.ext.trans more, h.start, full.resolveOptionalItems_grow h.front more.2.2.1,
     h.declared, h.lo.trans advance, hi, by simp [tokens, h.tokens]⟩
 
-theorem Ready.move (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
+theorem Ready.move [src.Fresh] (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
     (same : u.log.entries = t.log.entries) : Ready src s u header ctx v pos first :=
   ⟨h.toStarted.move more same, h.expression, h.cut, h.ident.grow more,
     full.resolveOptionalItems_grow h.params more.2.2.1⟩
 
-theorem Ready.push (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
+theorem Ready.push [src.Fresh] (h : Ready src s t header ctx v pos first) (more : full.Extends t u)
     (advance : pos ≤ stop) (hi : stop ≤ src.spec.bytes.length)
     (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u header ctx v stop (first.append tr) :=

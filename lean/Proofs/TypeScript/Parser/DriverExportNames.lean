@@ -12,7 +12,7 @@ open module_statement
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem followed_by_as_eq (src : reader.Input) (mode : token.Mode) (p : Usize) :
+private theorem followed_by_as_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (p : Usize) :
     followed_by_as src mode p = ok (match Initial.Doc.Reader.scan ⟨(specMode mode), src.spec.entry⟩ src.spec.bytes p.val .normal
       with | .ok t => t.kind == .kwAs | .error _ => false) := by
   obtain ⟨r, hr, hs⟩ := file.result_of_spec (reader.scan_doc_spec src p .Normal mode)
@@ -25,7 +25,7 @@ private theorem followed_by_as_eq (src : reader.Input) (mode : token.Mode) (p : 
       show specTokenKind .KwAs = .kwAs by rfl]
     by_cases hk : specTokenKind x.kind = .kwAs <;> simp [hk]
 
-private theorem bare_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
+private theorem bare_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     bare src t lead typed x ⦃ next u => delivers src s lead.q
       (Full.reExportStar src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
@@ -61,7 +61,7 @@ private theorem bare_spec (h : Ready src s t lead ctx pos first) (typed : Bool) 
   rintro ⟨_, _⟩ result
   exact result.tagged _ _ _
 
-theorem names_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
+theorem names_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (typed : Bool) (x : token.Token)
     (star : Bool) (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     names src t (lead, pos) (typed, star) x ⦃ next u => delivers src s lead.q
       (Full.reExportNames src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)

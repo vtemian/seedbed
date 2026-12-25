@@ -53,7 +53,7 @@ private theorem meta_error {s t out : full.Parser} {e : error.ParseError} {ctx :
   case TooLarge => exact post
   all_goals rw [post]; rfl
 
-private theorem meta_tail_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem meta_tail_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (first : token.Token) (label : String) (key : TokenKind)
@@ -115,7 +115,7 @@ private theorem meta_tail_spec (src : reader.Input) (s : full.Parser) (q : full.
     · simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
 
-theorem read_meta_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_meta_property_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_meta_property src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -165,6 +165,6 @@ theorem parse_meta_property_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .meta_property ctx q.pos.val) ⦄ := by
   rw [parse_meta_property]
   simpa only [reader.Input.run_plain] using
-    read_meta_property_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_meta_property_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.keyword_head

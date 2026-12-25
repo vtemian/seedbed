@@ -25,7 +25,7 @@ private def accepts (ctx : Initial.Context) (role : name_role.NameRole) (referen
   if reference then fun k => (specNameRole role).accepts k && ctx.permitsReference k
   else (specNameRole role).accepts
 
-private theorem name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (owner : Rule) (role : name_role.NameRole) (reference : Bool)
@@ -68,7 +68,7 @@ private theorem name_spec (src : reader.Input) (s : full.Parser) (q : full.Reque
         refine ⟨.refl h, rfl, ?_⟩
         cases reference <;> simp [Full.nameReply, accepts, specScan, ha]
 
-theorem read_binding_identifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_binding_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_binding_identifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -88,9 +88,9 @@ theorem parse_binding_identifier_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .binding_identifier ctx q.pos.val) ⦄ := by
   rw [parse_binding_identifier]
   simpa only [reader.Input.run_plain] using
-    read_binding_identifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_binding_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_property_identifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_property_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_property_identifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -110,9 +110,9 @@ theorem parse_property_identifier_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .property_identifier ctx q.pos.val) ⦄ := by
   rw [parse_property_identifier]
   simpa only [reader.Input.run_plain] using
-    read_property_identifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_property_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_identifier_reference_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_identifier_reference_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_identifier_reference src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -132,9 +132,9 @@ theorem parse_identifier_reference_spec (src : Slice U8) (s : full.Parser) (q : 
       (Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val) ⦄ := by
   rw [parse_identifier_reference]
   simpa only [reader.Input.run_plain] using
-    read_identifier_reference_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_identifier_reference_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
-theorem read_label_identifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_label_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_label_identifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -154,6 +154,6 @@ theorem parse_label_identifier_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ := by
   rw [parse_label_identifier]
   simpa only [reader.Input.run_plain] using
-    read_label_identifier_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_label_identifier_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary

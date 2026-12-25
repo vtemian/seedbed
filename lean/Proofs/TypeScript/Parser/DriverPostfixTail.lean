@@ -71,7 +71,7 @@ namespace seedbed_typescript.parser.driver.type_postfix
 
 open Spec.TypeScript
 
-theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)

@@ -13,7 +13,7 @@ private def recorded (src : Source) (t : full.Parser) (ctx : Initial.Context) (p
     full.NodeRel src t p (Full.Node.inContext ctx kw.span .assertsKeyword .nil) pos.val
   | _, _ => False
 
-private theorem read_spec (src : reader.Input) (s t : full.Parser) (seed : Seed) (ctx : Initial.Context)
+private theorem read_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (seed : Seed) (ctx : Initial.Context)
     (pos : Usize) (modifier : Option Token) (hm : ctx.mode = specMode t.mode)
     (hc : seed.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src seed.q.depth.val) (saved : seed.saved = s.log.live)
@@ -85,7 +85,7 @@ private theorem read_spec (src : reader.Input) (s t : full.Parser) (seed : Seed)
           exact bounds.1.trans advance
     exact ready.tail_spec
 
-theorem simple_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem simple_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     simple src s q ⦃ next u => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -96,7 +96,7 @@ theorem simple_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   exact read_spec src s s ⟨s.log.live, q, none⟩ ctx q.pos none hm hc h h32 ih rfl
     (Nat.le_refl _) (.refl h) trivial (by simp)
 
-private theorem ahead_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
+private theorem ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     ahead src mode pos ⦃ kw => kw.map specToken =
       Full.assertionToken src.spec ctx pos.val ⦄ := by
@@ -127,7 +127,7 @@ private theorem ahead_eq (src : reader.Input) (mode : token.Mode) (pos : Usize)
       cases (specToken item).precedingLineBreak <;> cases Full.propertyWord (specToken item) <;>
         simp [WP.spec_ok]
 
-theorem assertion_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem assertion_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     assertion src s q ⦃ next u => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

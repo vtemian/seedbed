@@ -18,7 +18,7 @@ abbrev starAt (src : reader.Input) (l : Lead) (ctx : Initial.Context) (pos : Usi
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {l : Lead} {pos : Usize} {first : Initial.Derivation}
 
-theorem star_spec (h : Ready src s t l ctx pos first) :
+theorem star_spec [src.Fresh] (h : Ready src s t l ctx pos first) :
     star src t l pos ⦃ next u => delivers src s l.q
       (Initial.prependReply first (starAt src l ctx pos)) next u ⦄ := by
   rw [star, starAt, Full.functionStarRead]

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.conditional
 
 open Spec.TypeScript
 
-private theorem after_test_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem after_test_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (test : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -73,7 +73,7 @@ private theorem after_test_spec (src : reader.Input) (s t : full.Parser) (q : fu
         (hm.trans (congrArg specMode more.1.symm)) hc h h32 ih grow (testRel.grow more)
         questionRel advance (by simp [recorded, ht])
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

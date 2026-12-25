@@ -28,7 +28,7 @@ theorem dispatch.StagePost.cast_failure {A B : Type} {s t : full.Parser} {v : dr
 
 namespace driver
 
-theorem Delivers.forward_failure {B : Type} {src : reader.Input} {s : full.Parser}
+theorem Delivers.forward_failure {B : Type} {src : reader.Input} [src.Fresh] {s : full.Parser}
     {q : full.Request} {ctx : Initial.Context} {k : rule.Rule}
     {rel : full.Parser → dispatch.Value → B → Nat → Prop} {why : Initial.Failure}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)

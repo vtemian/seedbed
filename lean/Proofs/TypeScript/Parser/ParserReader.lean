@@ -1,7 +1,5 @@
-import Proofs.TypeScript.Parser.ParserInput
-import Proofs.TypeScript.Parser.Parse
+import Proofs.TypeScript.Parser.ParserKnown
 import Proofs.TypeScript.Parser.TokenEq
-import Proofs.TypeScript.Lexical.Scan
 import Spec.TypeScript.JSDocExpand
 open Aeneas Aeneas.Std Result
 
@@ -23,8 +21,8 @@ private theorem break_eq (x : token.Token) :
   exact eq
 
 @[step]
-theorem Reader.star_spec (d : Reader) (src : Slice U8) (pos : Usize) :
-    d.star src pos ⦃ t => t.map specToken = d.spec.star (specSource src) pos.val ⦄ := by
+theorem Reader.star_spec (d : Reader) (src : Input) [src.Fresh] (pos : Usize) :
+    d.star src pos ⦃ t => t.map specToken = d.spec.star (specSource src.src) pos.val ⦄ := by
   rcases d with ⟨mode, _ | entry⟩
   · rw [Reader.star, WP.spec_ok]
     rfl
@@ -32,7 +30,7 @@ theorem Reader.star_spec (d : Reader) (src : Slice U8) (pos : Usize) :
   split
   next =>
     rw [ite_eq_left (show entry.val < pos.val by scalar_tac)]
-    apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+    apply WP.spec_bind (known_scan_spec src pos .Normal mode)
     intro got hg
     simp only [specGoal] at hg
     rw [← hg]
@@ -50,18 +48,18 @@ theorem Reader.star_spec (d : Reader) (src : Slice U8) (pos : Usize) :
     rw [ite_eq_right (show ¬entry.val < pos.val by scalar_tac), WP.spec_ok]
     rfl
 
-private theorem prefix_spec (d : Reader) (src : Slice U8) (pos : Usize) (goal : token.Goal) :
+private theorem prefix_spec (d : Reader) (src : Input) [src.Fresh] (pos : Usize) (goal : token.Goal) :
     (if decide (specGoal goal = .jsxChild) then ok none else d.star src pos) ⦃ opt =>
       opt.map specToken = if specGoal goal = .jsxChild then none else
-        d.spec.star (specSource src) pos.val ⦄ := by
+        d.spec.star (specSource src.src) pos.val ⦄ := by
   by_cases h : specGoal goal = .jsxChild
   · simp [h]
   simpa only [h, decide_false, Bool.false_eq_true, ↓reduceIte] using Reader.star_spec d src pos
 
 @[step]
-theorem Reader.read_spec (d : Reader) (src : Slice U8) (pos : Usize) (goal : token.Goal) :
+theorem Reader.read_spec (d : Reader) (src : Input) [src.Fresh] (pos : Usize) (goal : token.Goal) :
     d.read src pos goal ⦃ out =>
-      specLex Packet.spec out = d.spec.read (specSource src) pos.val (specGoal goal) ⦄ := by
+      specLex Packet.spec out = d.spec.read (specSource src.src) pos.val (specGoal goal) ⦄ := by
   unfold Reader.read Initial.Doc.Reader.read
   apply WP.spec_bind (Pₘ := fun b => b = decide (specGoal goal = .jsxChild))
   · cases goal <;> rw [WP.spec_ok] <;> rfl
@@ -70,7 +68,7 @@ theorem Reader.read_spec (d : Reader) (src : Slice U8) (pos : Usize) (goal : tok
   intro star hs
   rw [← hs]
   let cursor := match star with | none => pos | some t => t.span.stop
-  obtain ⟨raw, eq, hit⟩ := file.result_of_spec (scanner.scan_correct src cursor goal d.mode)
+  obtain ⟨raw, eq, hit⟩ := file.result_of_spec (known_scan_spec src cursor goal d.mode)
   have shifted : Initial.Doc.shifted pos.val (star.map specToken) = cursor.val := by
     cases star <;> rfl
   dsimp only

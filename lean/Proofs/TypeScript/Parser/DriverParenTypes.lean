@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 
 open Spec.TypeScript
 
-private theorem after_types_spec {src : reader.Input} {s t : full.Parser} (head : Head)
+private theorem after_types_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} (head : Head)
     (items : full.Items) {ctx : Initial.Context} {first : Token}
     {mods : Option (Initial.Items Full.Node)} {types : Full.Delimited}
     {pos : Usize} {tr : Initial.Derivation}
@@ -44,7 +44,7 @@ private theorem after_types_spec {src : reader.Input} {s t : full.Parser} (head 
     rw [WP.spec_ok]
     exact done
 
-theorem before_types_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem before_types_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (first : Token) (mods : Option (Initial.Items Full.Node)) (pos : Usize) (tr : Initial.Derivation)
     (generic : Bool) (hm : ctx.mode = specMode t.mode) (hc : head.lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)

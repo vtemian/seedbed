@@ -9,7 +9,7 @@ pub(super) fn invalid_escape(context: Context, flags: TokenFlags) -> bool {
 }
 
 pub(super) fn read_this_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -33,7 +33,7 @@ pub(super) fn read_this_type(
 }
 
 pub(super) fn read_async_arrow_head(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -79,7 +79,7 @@ pub(super) fn primitive_kind(k: TokenKind) -> bool {
 }
 
 pub(super) fn read_keyword_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -116,7 +116,15 @@ pub fn parse_this_type(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_this_type(Input { src, entry: None }, state, request)
+    read_this_type(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_async_arrow_head(
@@ -124,7 +132,15 @@ pub fn parse_async_arrow_head(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_async_arrow_head(Input { src, entry: None }, state, request)
+    read_async_arrow_head(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_keyword_type(
@@ -132,7 +148,15 @@ pub fn parse_keyword_type(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_keyword_type(Input { src, entry: None }, state, request)
+    read_keyword_type(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -262,10 +286,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 11);
     }
 
-    fn active(src: &[u8], entry: usize) -> super::Input<'_> {
+    fn active(src: &[u8], entry: usize) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(entry),
+            ahead: None,
         }
     }
 

@@ -26,7 +26,7 @@ pub(super) fn qualify(
 }
 
 pub(super) fn read_finish_entity(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Parsed,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -44,7 +44,7 @@ pub(super) fn read_finish_entity(
 }
 
 fn entity_rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     mut head: Parsed,
@@ -68,11 +68,19 @@ pub fn parse_entity_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
-    read_entity_name(Input { src, entry: None }, state, request)
+    read_entity_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_entity_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -231,6 +239,7 @@ mod tests {
             let input = super::Input {
                 src,
                 entry: Some(0),
+                ahead: None,
             };
             let Ok((name, stop)) = super::read_entity_name(input, &mut state, request(4)) else {
                 panic!("expected a qualified name")

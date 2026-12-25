@@ -60,7 +60,7 @@ fn child(head: Head, phase: Phase, pos: usize) -> Request {
     }
 }
 
-fn operand(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
+fn operand(src: Input<'_, '_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
     if head.q.context.type_probe {
         let t = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -84,7 +84,7 @@ fn separator(phase: Phase) -> TokenKind {
     }
 }
 
-fn arm(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
+fn arm(src: Input<'_, '_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -120,7 +120,7 @@ fn emit(state: &mut Parser, head: Head, bound: NodeId, yes: NodeId, no: cursor::
 }
 
 fn after_yes(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     bound: NodeId,
@@ -142,7 +142,7 @@ fn after_yes(
     }
 }
 
-fn after_bound(src: Input<'_>, state: &mut Parser, head: Head, bound: cursor::Read) -> Step {
+fn after_bound(src: Input<'_, '_>, state: &mut Parser, head: Head, bound: cursor::Read) -> Step {
     let phase = Phase::Yes(bound.node.id);
     match arm(src, state, head, phase, bound.stop) {
         Step::Done(Ok(Value::Node(node))) => after_yes(
@@ -159,7 +159,7 @@ fn after_bound(src: Input<'_>, state: &mut Parser, head: Head, bound: cursor::Re
     }
 }
 
-fn body(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn body(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     match operand(src, state, head, Phase::Bound, head.q.pos) {
         Step::Done(Ok(Value::Node(node))) => after_bound(
             src,
@@ -175,7 +175,7 @@ fn body(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn after_check(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -216,7 +216,7 @@ pub(super) fn after_check(
 }
 
 fn advance(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,
@@ -230,7 +230,7 @@ fn advance(
 }
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,

@@ -27,7 +27,7 @@ variable {src : reader.Input} {s t u : full.Parser} {tail : Tail} {ctx : Initial
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
   {cursor : Nat} {first : Initial.Derivation} {pos : Usize}
 
-theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor first pos)
+theorem Returning.publish [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (p : full.Parsed) (v : Full.Node) (last : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u p v p.span.stop.val)
     (le : pos.val ≤ p.span.stop.val)
@@ -46,7 +46,7 @@ theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor
     cases origin <;> simp [Full.CallableOrigin.owner]
   simp [same, tokens, h.tokens, quiet.1, quiet.2]
 
-theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
+theorem Returning.resume_spec [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (a : Initial.Reply Full.Node) {r : Reply}
     (post : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u a)
     (progress : ∀ {v stop tr}, a = .hit v stop tr → pos.val < stop) :
@@ -99,7 +99,7 @@ theorem Returning.strict (h : Returning src s t tail ctx origin types ps cursor 
   | hit => rfl
   | fail why => cases why <;> rfl
 
-theorem Returning.signature (h : Returning src s t tail ctx origin types ps cursor first pos) :
+theorem Returning.signature [src.Fresh] (h : Returning src s t tail ctx origin types ps cursor first pos) :
     Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
       (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
         (Full.Read.run (Full.incremental Full.driverRules) src.spec

@@ -34,7 +34,7 @@ inductive Tail.Valid (src : reader.Input) (t : full.Parser) (ctx : Initial.Conte
       (b : full.Means src.spec t j w) :
       Tail.Valid src t ctx head (.Values m i j) (.values w)
 
-theorem Tail.Valid.grow (valid : tail.Valid src t ctx head partValue) (more : full.Extends t u) :
+theorem Tail.Valid.grow [src.Fresh] (valid : tail.Valid src t ctx head partValue) (more : full.Extends t u) :
     tail.Valid src u ctx head partValue := by
   have hp := more.2.2.1
   cases valid with
@@ -51,7 +51,7 @@ theorem Tail.Valid.selected (valid : tail.Valid src t ctx head partValue) :
   | keys kw plain => rw [kw, plain]; rfl
   | values kw => rw [kw]; rfl
 
-theorem emit_spec (h : Ready src s t lead ctx first) (start : head.keyword.span.start = lead.start.val)
+theorem emit_spec [src.Fresh] (h : Ready src s t lead ctx first) (start : head.keyword.span.start = lead.start.val)
     (valid : tail.Valid src t ctx head partValue)
     (body : full.Means src.spec t stmtId stmt) (stop : stmt.span.stop = lead.q.pos.val) :
     emit t lead tail stmtId ⦃ next out => Goal src s lead
@@ -86,7 +86,7 @@ theorem stay (h : Ready src s t lead ctx first) (more : full.Extends t u)
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width,
     h.children, h.saved, h.ext.trans more, by rw [same, h.tokens], h.lo, h.hi⟩
 
-theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
+theorem reject_spec [src.Fresh] {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
     (phase : Phase) (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)

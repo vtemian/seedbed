@@ -47,7 +47,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
-theorem Ready.move (h : Ready src s t head ctx check first tail pos)
+theorem Ready.move [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (p : Usize) (tr : Initial.Derivation) (more : full.Extends t u)
     (lo : pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
     (ht : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :

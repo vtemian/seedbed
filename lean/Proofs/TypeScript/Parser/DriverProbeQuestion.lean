@@ -9,7 +9,7 @@ open list (Head)
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {items : Initial.Items Full.Node} {post : Post} {tr : Initial.Derivation}
 
-theorem Loop.question_spec (l : Loop src s head ctx items post)
+theorem Loop.question_spec [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
       (Full.probeParameterQuestion src.spec (runAt src head) ctx pos.val)) :

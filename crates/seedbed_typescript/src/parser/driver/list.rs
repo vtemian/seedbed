@@ -39,7 +39,7 @@ pub(super) fn append(mut head: Head, item: Parsed, stop: usize, trailing: bool) 
 }
 
 pub(super) fn comma(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     item: Parsed,
@@ -48,7 +48,7 @@ pub(super) fn comma(
 }
 
 pub(super) fn comma_at(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     item: Parsed,

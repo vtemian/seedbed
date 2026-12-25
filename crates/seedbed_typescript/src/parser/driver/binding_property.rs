@@ -70,7 +70,7 @@ fn init(head: &Head, property: Option<Parsed>, name: Parsed) -> Step {
 }
 
 pub(super) fn shorthand(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     after_dots: usize,
@@ -95,7 +95,7 @@ pub(super) fn shorthand(
     }
 }
 
-pub(super) fn key(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn key(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let property = match reply {
         Ok(Value::Node(property)) => property,
         Err(StageError::Parse(ParseError::Miss)) => {

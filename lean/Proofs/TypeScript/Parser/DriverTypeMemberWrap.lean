@@ -10,6 +10,7 @@ open Spec.TypeScript
 
 structure Plan where
   src : reader.Input
+  [fresh : src.Fresh]
   s : full.Parser
   q : full.Request
   front : parameter.Front
@@ -22,6 +23,8 @@ structure Plan where
   wide : U32.max < Usize.max
   children : Children src q.depth.val
   bound : ∀ v, mods = some v → q.pos.val ≤ src.spec.bytes.length
+
+attribute [instance] Plan.fresh
 
 namespace Plan
 

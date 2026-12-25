@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.jsx_member
 
 open Spec.TypeScript
 
-theorem member_dot_spec (src : reader.Input) (s : full.Parser) (pos : Usize) :
+theorem member_dot_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize) :
     member_dot src pos s.mode ⦃ r => jsx_word.WordPost s r
       (Full.jsxMemberDot
         (Initial.Doc.Reader.scan ⟨specMode s.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal)) ⦄ := by
@@ -29,7 +29,7 @@ theorem member_dot_spec (src : reader.Input) (s : full.Parser) (pos : Usize) :
     · simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.miss, rfl, rfl, rfl⟩
 
-theorem member_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem member_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     member_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -71,7 +71,7 @@ theorem member_name_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
       · simp [hk]
         exact ⟨ext, v, stop, tr, rfl, rel, tokens⟩
 
-theorem member_step_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem member_step_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (dot : token.Token) (node : Full.Node)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)

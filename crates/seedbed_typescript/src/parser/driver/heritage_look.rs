@@ -15,7 +15,7 @@ fn ordinary(ctx: Context, k: TokenKind) -> bool {
     ) && (k == TokenKind::KwImport || constructor::lead(ctx, k))
 }
 
-fn object(src: Input<'_>, mode: Mode, pos: usize) -> bool {
+fn object(src: Input<'_, '_>, mode: Mode, pos: usize) -> bool {
     let Ok(right) = scan(src, pos, Goal::Normal, mode) else {
         return true;
     };
@@ -31,14 +31,14 @@ fn object(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     )
 }
 
-fn name(src: Input<'_>, mode: Mode, allow_in: bool, pos: usize) -> bool {
+fn name(src: Input<'_, '_>, mode: Mode, allow_in: bool, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return true;
     };
     !yield_expression::expression_start(src, mode, allow_in, &t)
 }
 
-pub(super) fn ahead(src: Input<'_>, mode: Mode, q: Request) -> Result<bool, ParseError> {
+pub(super) fn ahead(src: Input<'_, '_>, mode: Mode, q: Request) -> Result<bool, ParseError> {
     let t = match scan(src, q.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),

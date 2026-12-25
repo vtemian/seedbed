@@ -26,7 +26,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
     {id : Full.Node} {first : Initial.Derivation}
 
-private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
+private theorem Ready.finish_spec [src.Fresh] (h : Ready src s t lead ctx id first)
     (u : full.Parser) (more : full.Extends t u) (b : Option full.NodeId) (block : Option Full.Node)
     (stop : Usize) (tr : Initial.Derivation)
     (valid : full.resolveOptional (full.decode src.spec u.nodes.val) b = some block)
@@ -53,7 +53,7 @@ private theorem Ready.finish_spec (h : Ready src s t lead ctx id first)
   exact Delivers.done ⟨h.ext.trans (more.trans big), _, _, _, rfl, ⟨item, rfl, result⟩,
     by simp [same, ht, h.tokens]⟩
 
-private theorem Ready.ending_spec (h : Ready src s t lead ctx id first)
+private theorem Ready.ending_spec [src.Fresh] (h : Ready src s t lead ctx id first)
     (u : full.Parser) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     resume src u lead (.Err (.Parse .Miss)) ⦃ next out => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
@@ -79,7 +79,7 @@ private theorem Ready.ending_spec (h : Ready src s t lead ctx id first)
     simpa [Initial.bindReply, Initial.Derivation.append] using
       h.finish_spec out grow none none stop tr rfl limits.1 limits.2 seen
 
-theorem Ready.body_spec (h : Ready src s t lead ctx id first) :
+theorem Ready.body_spec [src.Fresh] (h : Ready src s t lead ctx id first) :
     body lead ⦃ next => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Full.ambientAfter src.spec ctx lead.q.pos.val lead.q.depth.val lead.global

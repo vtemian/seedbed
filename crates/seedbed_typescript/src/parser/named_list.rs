@@ -7,7 +7,7 @@ use crate::parser::specifier::{read_export_specifier, read_import_specifier};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn from_string(src: Input<'_>, pos: usize, mode: Mode) -> bool {
+fn from_string(src: Input<'_, '_>, pos: usize, mode: Mode) -> bool {
     let Ok(first) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -21,7 +21,7 @@ fn from_string(src: Input<'_>, pos: usize, mode: Mode) -> bool {
 }
 
 fn named_entry(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -37,7 +37,7 @@ fn named_entry(
 }
 
 pub(super) fn read_named_comma(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
 ) -> Result<usize, ParseError> {
@@ -54,7 +54,7 @@ pub(super) fn read_named_comma(
 }
 
 fn named_rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -81,7 +81,7 @@ fn named_rest(
 }
 
 fn named_items(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -105,7 +105,7 @@ fn named_items(
 }
 
 fn finish_list(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     context: Context,
     importing: bool,
@@ -136,7 +136,7 @@ fn finish_list(
 }
 
 fn named_list(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -163,7 +163,7 @@ fn named_list(
 }
 
 pub(super) fn read_named_imports(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -171,7 +171,7 @@ pub(super) fn read_named_imports(
 }
 
 pub(super) fn read_named_exports(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -183,7 +183,15 @@ pub fn parse_named_imports(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_named_imports(Input { src, entry: None }, state, request)
+    read_named_imports(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_named_exports(
@@ -191,7 +199,15 @@ pub fn parse_named_exports(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_named_exports(Input { src, entry: None }, state, request)
+    read_named_exports(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -315,10 +331,11 @@ mod tests {
         assert!(exports(b"{x, await}", &mut state, q).is_ok());
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

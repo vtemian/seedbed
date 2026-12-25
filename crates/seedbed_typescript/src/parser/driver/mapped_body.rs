@@ -52,7 +52,7 @@ fn annotation(body: Body, pos: usize) -> Step {
     )
 }
 
-fn marker(src: Input<'_>, state: &mut Parser, body: Body, pos: usize) -> Step {
+fn marker(src: Input<'_, '_>, state: &mut Parser, body: Body, pos: usize) -> Step {
     let request = Request {
         pos,
         ..body.key.lead.q
@@ -70,7 +70,13 @@ fn marker(src: Input<'_>, state: &mut Parser, body: Body, pos: usize) -> Step {
     }
 }
 
-fn bracket(src: Input<'_>, state: &mut Parser, key: Key, name: Option<NodeId>, pos: usize) -> Step {
+fn bracket(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    key: Key,
+    name: Option<NodeId>,
+    pos: usize,
+) -> Step {
     let probe = key.lead.q.context.type_probe;
     let stop = match type_close::read(src, state, pos, TokenKind::RightBracket, probe) {
         Ok(stop) => stop,
@@ -85,7 +91,7 @@ fn bracket(src: Input<'_>, state: &mut Parser, key: Key, name: Option<NodeId>, p
 }
 
 pub(super) fn after_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     key: Key,
     pos: usize,
@@ -102,7 +108,7 @@ pub(super) fn after_name(
     }
 }
 
-fn ending(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
+fn ending(src: Input<'_, '_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
     let q = tail.body.key.lead.q;
     let stop = match read_checked_stop(src, state, Request { pos, ..q }) {
         Ok(stop) => stop,
@@ -116,7 +122,7 @@ fn ending(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
 }
 
 pub(super) fn after_annotation(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     body: Body,
     pos: usize,
@@ -143,7 +149,7 @@ pub(super) fn after_annotation(
     }
 }
 
-fn close(src: Input<'_>, state: &mut Parser, tail: &Tail, members: Items) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, tail: &Tail, members: Items) -> Step {
     let body = &tail.body;
     let lead = body.key.lead;
     let context = lead.q.context;
@@ -177,7 +183,12 @@ fn close(src: Input<'_>, state: &mut Parser, tail: &Tail, members: Items) -> Ste
     )
 }
 
-pub(super) fn after_members(src: Input<'_>, state: &mut Parser, tail: &Tail, reply: Reply) -> Step {
+pub(super) fn after_members(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    tail: &Tail,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Items(items)) => close(src, state, tail, items),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {

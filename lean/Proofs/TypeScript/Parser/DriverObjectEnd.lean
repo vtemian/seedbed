@@ -25,7 +25,7 @@ def KeyReply (src : reader.Input) (ctx : Initial.Context) (pos : Nat) (lead : Le
       (Initial.bindReply (Initial.cutReply q (Full.importToken src.spec ctx q .colon))
         fun _ v => Full.dataValue ctx v (call src lead.q) data none)
 
-theorem bare_spec (h : Ready src s t lead.q ctx first)
+theorem bare_spec [src.Fresh] (h : Ready src s t lead.q ctx first)
     (groups : Mods src.spec t lead.mods mods)
     (resolved : full.Means src.spec t f.name key)
     (stop : Usize) (lo : lead.start.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
@@ -54,7 +54,7 @@ abbrev Again (src : reader.Input) (s t : full.Parser) (lead : Lead) (short : Boo
   short = true → ∀ u, full.Extends t u → named u lead ⦃ next out =>
     Data src s lead.q pos again next out ⦄
 
-theorem finish_key_spec {short : Bool} {again : Initial.Reply Full.Node}
+theorem finish_key_spec [src.Fresh] {short : Bool} {again : Initial.Reply Full.Node}
     (h : Ready src s t lead.q ctx first) (saved : lead.saved = s.log.live)
     (groups : Mods src.spec t lead.mods mods)
     (rel : full.NodeRel src.spec t n key n.span.stop.val)

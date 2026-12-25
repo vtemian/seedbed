@@ -14,7 +14,7 @@ def Prefix (src : Source) (s : full.Parser) (pos : Nat)
     full.ItemsRel src s a v a.span.stop.val ∧ ∃ p, v.values.head?.map (·.span.start) = some p ∧ p ≤ pos
   | _, _ => False
 
-theorem keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (expression : Bool) (ids : Option full.Items)
     (mods : Option (Initial.Items Full.Node)) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

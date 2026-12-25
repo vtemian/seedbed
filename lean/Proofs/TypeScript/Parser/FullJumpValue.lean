@@ -40,7 +40,7 @@ theorem ends_statement_eq (x : token.Token) :
     cases decide (specTokenKind x.kind = .eof) <;>
     cases decide (specTokenKind x.kind = .rightBrace) <;> rfl
 
-private theorem jump_value_raw (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem jump_value_raw (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (keyword : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     jump_value src s q keyword ⦃ r out =>
@@ -89,7 +89,7 @@ private theorem jump_value_raw (src : reader.Input) (s : full.Parser) (q : full.
           rw [post]
           rfl
 
-theorem jump_value_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem jump_value_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (keyword : token.TokenKind) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (le : q.pos.val ≤ (specSource src.src).length) :

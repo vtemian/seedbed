@@ -10,7 +10,7 @@ open module_statement
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem branch_spec (h : Ready src s t lead ctx pos first) (x : token.Token)
+private theorem branch_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (x : token.Token)
     (kw : Token) (span : kw.span = ⟨lead.start.val, pos.val⟩)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     branch src t lead pos x ⦃ next u => delivers src s lead.q
@@ -40,7 +40,7 @@ private theorem branch_spec (h : Ready src s t lead ctx pos first) (x : token.To
     rintro ⟨_, _⟩ result
     exact result.tagged _ _ _
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

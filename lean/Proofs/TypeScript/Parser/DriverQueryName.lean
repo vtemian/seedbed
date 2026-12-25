@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.type_query
 
 open Spec.TypeScript
 
-theorem required_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem required_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     required src s q ⦃ r out => full.AtPost src.spec s r out
@@ -26,7 +26,7 @@ theorem required_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     rw [WP.spec_ok, hit]
     exact ⟨ext, n, stop, tr, rfl, rel, tokens⟩
 
-theorem subject_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem subject_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (next : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hi : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken next)) :

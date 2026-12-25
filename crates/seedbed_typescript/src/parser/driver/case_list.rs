@@ -26,7 +26,7 @@ fn request(head: Head, fallback: bool) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match import_token::take(src, state, q.pos, TokenKind::LeftBrace, Mode::Token) {
         Ok(span) => request(list::begin(saved, q, span), false),
@@ -34,7 +34,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.items.span.stop;
     match import_token::take(src, state, pos, TokenKind::RightBrace, Mode::Required) {
         Err(e) => failed(e),
@@ -53,7 +53,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn after_item(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     fallback: bool,

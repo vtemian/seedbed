@@ -30,7 +30,7 @@ fn element(head: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -62,7 +62,7 @@ fn omitted(state: &Parser, id: NodeId) -> bool {
 }
 
 fn separator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     entry: cursor::Read,
@@ -87,7 +87,7 @@ fn separator(
     }
 }
 
-fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let offset = head.items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -114,7 +114,7 @@ fn close(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn after_element(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     reply: Reply,

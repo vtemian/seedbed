@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
-private theorem Ready.call_operand (h : Ready src s t head ctx check first tail pos)
+private theorem Ready.call_operand [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (phase : Phase) (k : Full.Node → Nat → Initial.Reply Full.Node)
     (after : NextProof src s t head ctx check first phase k) :
     let c := ctx.enter (scope phase)
@@ -48,7 +48,7 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
     exact after u p v _ more (h.move p.stop tr more progress.1.le progress.2 ht)
       ⟨rfl, valid.node_rel, h.base.trans valid.lo, valid.gap, valid.bound⟩
 
-private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos)
+private theorem Ready.hole_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (phase : Phase) (k : Full.Node → Nat → Initial.Reply Full.Node)
     (after : NextProof src s t head ctx check first phase k) :
     accept src head phase (annotation.missing t {head.q with pos}) ⦃ next u =>
@@ -68,7 +68,7 @@ private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos
   simp only [goal, wrap_hit]
   exact done
 
-theorem Ready.operand_spec (h : Ready src s t head ctx check first tail pos)
+theorem Ready.operand_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (phase : Phase) (k : Full.Node → Nat → Initial.Reply Full.Node)
     (after : NextProof src s t head ctx check first phase k) :
     accept src head phase (operand src t head phase pos) ⦃ next u =>

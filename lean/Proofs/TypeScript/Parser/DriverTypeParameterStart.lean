@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem bound_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem bound_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (front : Full.TypeParamLead) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
@@ -41,7 +41,7 @@ private theorem bind_front (x : Full.TypeParamLead) (p : Nat) (trace : Initial.D
     Initial.bindReply (.hit x p trace) next = Initial.prependReply trace (next x p) := by
   cases eq : next x p <;> simp [Initial.bindReply, eq, Initial.prependReply]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

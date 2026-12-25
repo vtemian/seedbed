@@ -26,7 +26,7 @@ def Mode.read (src : Full.Read.Input) (ctx : Initial.Context) (pos : Nat) (k : T
   | .Token => Full.importToken src ctx pos k
   | .Required => Full.typeCloseRequired src ctx pos k
 
-theorem take_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
+theorem take_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize)
     (kind : token.TokenKind) (m : Mode) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (valid : m.Valid ctx) :
     take src s pos kind m ⦃ r out => full.Post (Rel src.spec pos.val) s r out

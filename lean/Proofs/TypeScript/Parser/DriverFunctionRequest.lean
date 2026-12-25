@@ -11,7 +11,7 @@ open function_signature
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
-private theorem resume_spec (h : Ready src s t n.lead ctx n.anchor first)
+private theorem resume_spec [src.Fresh] (h : Ready src s t n.lead ctx n.anchor first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.NodeValue src.spec) t r u
       (calls src n.lead.q .binding_identifier ((n.value ctx).nameContext ctx) n.anchor.val)) :
@@ -76,7 +76,7 @@ theorem name_context_eq (n : Name) (ctx : Initial.Context)
     simp [full.project, Initial.Context.enter, Initial.ContextFlags.enter,
       Full.functionKind_async, Full.functionKind_generator, hy, ha]
 
-theorem request_spec (h : Ready src s t n.lead ctx n.anchor first) :
+theorem request_spec [src.Fresh] (h : Ready src s t n.lead ctx n.anchor first) :
     let l := n.lead
     request n ⦃ next => delivers src s l.q
       (Initial.prependReply first (Initial.bindReply

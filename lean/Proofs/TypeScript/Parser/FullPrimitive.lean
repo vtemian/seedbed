@@ -31,7 +31,7 @@ private theorem finish_primitive {src : Source} {s : full.Parser} {ctx : Initial
     rw [full.decodeNode, ite_eq_left hb]
     exact Full.primitiveSelect_node hs (specToken x) (full.fullFlags (full.project ctx))
 
-theorem read_keyword_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_keyword_type_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_keyword_type src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -92,6 +92,6 @@ theorem parse_keyword_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run Full.grammar (specSource src) q.depth.val .keyword_type ctx q.pos.val) ⦄ := by
   rw [parse_keyword_type]
   simpa only [reader.Input.run_plain] using
-    read_keyword_type_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_keyword_type_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.type_word

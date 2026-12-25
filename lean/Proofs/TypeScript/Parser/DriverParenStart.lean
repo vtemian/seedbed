@@ -26,7 +26,7 @@ private theorem async_span {src : Full.Read.Input} {ctx : Initial.Context} {pos 
     cases hit
     rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (isAsync generic definite : Bool) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (hit : Full.arrowDecisionReply src.spec ctx q.pos.val isAsync generic =

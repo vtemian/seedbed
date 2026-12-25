@@ -22,7 +22,7 @@ private theorem separator_eq (phase : Phase) :
 private theorem separator_kind (phase : Phase) :
     specTokenKind (expected phase) = phase.kind := by cases phase <;> rfl
 
-theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
+theorem Ready.arm_spec [src.Fresh] (h : Ready src s t head ctx check first tail pos)
     (phase : Phase) (k : Full.Node → Nat → Initial.Reply Full.Node)
     (after : NextProof src s t head ctx check first phase k) :
     accept src head phase (arm src t head phase pos) ⦃ next u =>

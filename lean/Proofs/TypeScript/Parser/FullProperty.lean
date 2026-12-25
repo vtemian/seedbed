@@ -23,7 +23,7 @@ theorem property_or_eof_eq (x : token.Token) :
   cases (specTokenKind x.kind == .privateIdentifier) <;>
     cases Initial.NameRole.property.accepts (specTokenKind x.kind) <;> rfl
 
-theorem read_required_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_required_property_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_required_property src s q ⦃ r out => full.NodePost (specSource src.src) s r out

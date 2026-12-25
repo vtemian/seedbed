@@ -12,7 +12,7 @@ private def output (head : Head) (init : Option full.NodeId) : full.Node :=
   ⟨⟨head.binding.span.start, head.q.pos⟩, head.q.context,
     .VariableDeclaration head.binding.id head.bang head.ty init⟩
 
-private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
+private theorem Ready.emit [src.Fresh] (h : Ready src s t head ctx id bang ty first)
     {i : Option full.NodeId} {v : Option Full.Node} (hi : Opt src t i v) :
     advance t head .Initializer i ⦃ k u =>
       Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
@@ -41,7 +41,7 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
   exact ⟨h.ext.trans more, value, head.q.pos.val, first.append {}, rfl,
     ⟨p, rfl, rel⟩, by simp [same, h.tokens]⟩
 
-theorem Ready.init_spec (h : Ready src s t head ctx id bang ty first) :
+theorem Ready.init_spec [src.Fresh] (h : Ready src s t head ctx id bang ty first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
       (Full.variableInit (read src head) ctx id bang ty head.q.pos.val)))
       (request head .Initializer) t := by
@@ -50,7 +50,7 @@ theorem Ready.init_spec (h : Ready src s t head ctx id bang ty first) :
   intro u stop i v trace ready resolved
   exact ready.emit resolved
 
-theorem Ready.type_spec (h : Ready src s t head ctx id bang none first) :
+theorem Ready.type_spec [src.Fresh] (h : Ready src s t head ctx id bang none first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
       (Full.variableType (read src head) ctx id bang head.q.pos.val)))
       (request head .Annotation) t := by
@@ -63,7 +63,7 @@ theorem Ready.type_spec (h : Ready src s t head ctx id bang none first) :
   simp only [advance, field_eq, Std.bind_ok, WP.spec_ok]
   exact typed.init_spec
 
-theorem Ready.bang_spec (h : Ready src s t head ctx id none none first) :
+theorem Ready.bang_spec [src.Fresh] (h : Ready src s t head ctx id none none first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
       (Initial.bindReply (Initial.optReply head.q.pos.val
         (read src head .definite_assignment ctx head.q.pos.val))

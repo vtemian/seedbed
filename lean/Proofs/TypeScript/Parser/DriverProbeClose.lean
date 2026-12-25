@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
     (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :

@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.type_query
 
 open Spec.TypeScript
 
-private theorem last_dot_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+private theorem last_dot_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (hole : full.Parsed) (pos : Usize) (node : Full.Node) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (rel : full.NodeRel src.spec s hole node hole.span.stop.val) :
     last_dot src s hole pos ⦃ r out => full.AtPost src.spec s r out
@@ -39,7 +39,7 @@ private theorem last_dot_spec (src : reader.Input) (s : full.Parser) (ctx : Init
       have ext := full.Extends.append_log (s := s) hv ht
       exact ⟨ext, _, _, _, rfl, ⟨rfl, rel.grow ext⟩, by simp [ht]⟩
 
-private theorem recover_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem recover_loop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hole : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -85,7 +85,7 @@ private theorem recover_loop_spec (src : reader.Input) (s : full.Parser) (q : fu
       rintro ⟨_, _⟩ rest
       exact full.Post.prepend (first := first) ext tokens Full.queryRecovery_committed rest
 
-theorem missing_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem missing_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (bound : q.pos.val ≤ src.spec.bytes.length) :
     missing src s q ⦃ r out => full.AtPost src.spec s r out

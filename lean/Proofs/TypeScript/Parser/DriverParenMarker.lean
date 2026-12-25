@@ -52,7 +52,7 @@ theorem bind_hit {α β : Type} (x : α) (p : Nat) (trace : Initial.Derivation)
     Initial.bindReply (.hit x p trace) next = Initial.prependReply trace (next x p) := by
   cases eq : next x p <;> simp [Initial.bindReply, eq, Initial.prependReply]
 
-theorem marker_spec {result : Option full.NodeId} {ty : Option Full.Node}
+theorem marker_spec [src.Fresh] {result : Option full.NodeId} {ty : Option Full.Node}
     (ready : Ready src s t head ctx first mods types pos tr)
     (items : full.ItemsRel src.spec t params ps.items params.span.stop.val)
     (ann : full.resolveOptional (full.decode src.spec t.nodes.val) result = some ty) :

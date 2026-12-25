@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.named_space
 
 open Spec.TypeScript
 
-private theorem begin_spec {src : reader.Input} {s t : full.Parser} {q : full.Request}
+private theorem begin_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {item : type_declaration.Lead} {v : Token × Full.Node}
     {tr : Initial.Derivation} (ns : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -25,7 +25,7 @@ private theorem begin_spec {src : reader.Input} {s t : full.Parser} {q : full.Re
       Nat.zero_le _, Nat.le_refl _, valid.hi, seen⟩
   exact ready.tail_spec _ (Nat.lt_succ_self _)
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next out => Delivers src (q.depth.val + 1)

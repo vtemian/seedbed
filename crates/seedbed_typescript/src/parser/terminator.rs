@@ -56,7 +56,7 @@ pub(super) fn terminator(
 }
 
 pub(super) fn read_automatic_semicolon(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -71,7 +71,7 @@ pub(super) fn read_automatic_semicolon(
 }
 
 pub(super) fn read_for_separator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -90,7 +90,7 @@ pub(super) fn read_for_separator(
 }
 
 pub(super) fn read_terminator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -105,7 +105,7 @@ pub(super) fn read_terminator(
 }
 
 pub(super) fn read_do_while_terminator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -123,7 +123,7 @@ pub(super) fn read_do_while_terminator(
 }
 
 pub(super) fn read_type_member_terminator(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
@@ -146,7 +146,15 @@ pub fn parse_automatic_semicolon(
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
-    read_automatic_semicolon(Input { src, entry: None }, state, request)
+    read_automatic_semicolon(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_for_separator(
@@ -154,7 +162,15 @@ pub fn parse_for_separator(
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
-    read_for_separator(Input { src, entry: None }, state, request)
+    read_for_separator(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_terminator(
@@ -162,7 +178,15 @@ pub fn parse_terminator(
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
-    read_terminator(Input { src, entry: None }, state, request)
+    read_terminator(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_do_while_terminator(
@@ -170,7 +194,15 @@ pub fn parse_do_while_terminator(
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
-    read_do_while_terminator(Input { src, entry: None }, state, request)
+    read_do_while_terminator(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_type_member_terminator(
@@ -178,7 +210,15 @@ pub fn parse_type_member_terminator(
     state: &mut Parser,
     request: Request,
 ) -> Result<Terminator, ParseError> {
-    read_type_member_terminator(Input { src, entry: None }, state, request)
+    read_type_member_terminator(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -205,6 +245,7 @@ mod tests {
             let name = super::Input {
                 src: b"x\n* next",
                 entry: Some(0),
+                ahead: None,
             };
             assert!(matches!(
                 super::read_terminator(name, &mut state, request(2)),
@@ -213,6 +254,7 @@ mod tests {
             let semi = super::Input {
                 src: b"x\n* ;",
                 entry: Some(0),
+                ahead: None,
             };
             assert!(matches!(
                 super::read_automatic_semicolon(semi, &mut state, request(1)),

@@ -35,7 +35,7 @@ def Checked (pos : Nat) (ans : Initial.Reply Unit) :
   | .Err (.SyntaxError p) => ans = .fail (.syntaxError p.val)
   | .Err _ => False
 
-theorem check_spec (src : reader.Input) (t : full.Parser) (p : Usize) (gate : Gate)
+theorem check_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (p : Usize) (gate : Gate)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) :
     check src t p gate ⦃ r => Checked p.val
       (Full.controlCheck src.spec ctx p.val gate.allow) r ⦄ := by
@@ -51,7 +51,7 @@ theorem check_spec (src : reader.Input) (t : full.Parser) (p : Usize) (gate : Ga
     cases gate.allow (specTokenKind x.kind) <;>
       simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
 
-theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
+theorem Ready.gate_spec [src.Fresh] (h : Ready src s t lead ctx first) (gate : Gate)
     (go : Result Step) (next : Nat → Initial.Reply Full.Node)
     (cont : go ⦃ k => Goal src s lead first (next lead.q.pos.val) k t ⦄) :
     (do
@@ -76,7 +76,7 @@ theorem Ready.gate_spec (h : Ready src s t lead ctx first) (gate : Gate)
       erw [WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
 
-theorem Ready.required (h : Ready src s t lead ctx first) (kind : token.TokenKind)
+theorem Ready.required [src.Fresh] (h : Ready src s t lead ctx first) (kind : token.TokenKind)
     (go : full.Parser → Usize → Result (Step × full.Parser))
     (next : Nat → Initial.Reply Full.Node)
     (cont : ∀ (u : full.Parser) (stop : Usize) (tr : Initial.Derivation),

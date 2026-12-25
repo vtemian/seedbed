@@ -9,7 +9,7 @@ private def blank (s : full.Parser) (q : full.Request) : list.Head :=
   ⟨s.log.live, q.pos, q.depth, q.context,
     ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
 
-private theorem first_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (level : Level)
+private theorem first_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (level : Level)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val)
     (bound : q.pos.val ≤ src.spec.bytes.length) :
@@ -59,7 +59,7 @@ private theorem first_spec (src : reader.Input) (s : full.Parser) (q : full.Requ
     rw [accepted]
     exact step
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (level : Level)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (level : Level)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q level ⦃ next u => Goal src s q.depth.val q.pos.val

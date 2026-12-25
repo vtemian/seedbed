@@ -18,7 +18,7 @@ struct Part {
 }
 
 fn specifier_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     required: bool,
@@ -42,7 +42,7 @@ fn specifier_name(
 }
 
 fn alias_names(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     required: bool,
@@ -70,7 +70,7 @@ fn alias_names(
 }
 
 fn part_body(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -108,7 +108,7 @@ fn part_body(
 }
 
 fn part(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     typed: bool,
@@ -135,7 +135,7 @@ fn part(
 }
 
 fn attempt(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     typed: bool,
@@ -150,7 +150,7 @@ fn attempt(
 }
 
 fn specifier_parts(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Part, ParseError> {
@@ -209,7 +209,7 @@ fn publish(
 }
 
 fn specifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     importing: bool,
@@ -226,7 +226,7 @@ fn specifier(
 }
 
 pub(super) fn read_import_specifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -234,7 +234,7 @@ pub(super) fn read_import_specifier(
 }
 
 pub(super) fn read_export_specifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -246,7 +246,15 @@ pub fn parse_import_specifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_import_specifier(Input { src, entry: None }, state, request)
+    read_import_specifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_export_specifier(
@@ -254,7 +262,15 @@ pub fn parse_export_specifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_export_specifier(Input { src, entry: None }, state, request)
+    read_export_specifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -282,6 +298,7 @@ mod tests {
         let src = Input {
             src: b"type as,",
             entry: None,
+            ahead: None,
         };
         let Ok(part) = super::specifier_parts(src, &mut state, q) else {
             panic!("expected type-only name")
@@ -294,6 +311,7 @@ mod tests {
         let comma = Input {
             src: b",",
             entry: None,
+            ahead: None,
         };
         assert!(matches!(
             super::specifier_parts(comma, &mut state, q),
@@ -442,6 +460,7 @@ mod tests {
         let src = Input {
             src: b"T\n* type\n* as\n* X,",
             entry: Some(0),
+            ahead: None,
         };
         assert!(matches!(
             import(src.src, &mut state, q),
@@ -480,6 +499,7 @@ mod tests {
         let src = Input {
             src: b"Ttype\n* X\n* as\n* 'y',",
             entry: Some(0),
+            ahead: None,
         };
         let Ok(item) = super::read_export_specifier(src, &mut state, q) else {
             panic!("expected a type-only export")

@@ -58,7 +58,7 @@ theorem Ready.extend (h : Ready src s t lead ctx first) (more : full.Extends t u
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, by rw [tokens, h.tokens], h.lo, h.hi⟩
 
-theorem Ready.emit_spec (h : Ready src s t lead ctx first) (kind : full.Kind) (v : Full.Node)
+theorem Ready.emit_spec [src.Fresh] (h : Ready src s t lead ctx first) (kind : full.Kind) (v : Full.Node)
     (decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       ⟨⟨lead.start, lead.q.pos⟩, lead.q.context, kind⟩ = some v) :
     emit t lead kind ⦃ next out => Goal src s lead first (.hit v lead.q.pos.val {}) next out ⦄ := by
@@ -69,7 +69,7 @@ theorem Ready.emit_spec (h : Ready src s t lead ctx first) (kind : full.Kind) (v
   exact Delivers.done ⟨h.ext.trans more, _, _, first.append {}, rfl, ⟨item, rfl, result⟩,
     by simp [log, h.tokens]⟩
 
-theorem Ready.decline_spec (h : Ready src s t lead ctx first) :
+theorem Ready.decline_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     decline t lead.saved ⦃ next out => Goal src s lead first (.fail .miss) next out ⦄ := by
   simp only [decline, h.saved]
   apply WP.spec_bind (trace.Trace.rollback_entries h.log h.ext.2.1 h.ext.2.2.2)
@@ -77,7 +77,7 @@ theorem Ready.decline_spec (h : Ready src s t lead ctx first) :
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨h.ext.1, valid, h.ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
 
-theorem Ready.missing_spec (h : Ready src s t lead ctx first) :
+theorem Ready.missing_spec [src.Fresh] (h : Ready src s t lead ctx first) :
     (do let k ← missing_expression src t lead.q.pos; ok (k, t)) ⦃ next out =>
       Goal src s lead first (Full.missingExpressionReply src.spec ctx lead.q.pos.val)
         next out ⦄ := by

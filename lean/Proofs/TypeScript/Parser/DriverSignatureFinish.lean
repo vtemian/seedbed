@@ -21,7 +21,7 @@ theorem prepend_pure {α : Type} (first : Initial.Derivation) (v : α) (pos : Na
 abbrev calls (src : reader.Input) (depth : Usize) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth.val
 
-theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (types : Option Full.Delimited) (ps : Full.Delimited)
     (first : Initial.Derivation) (ty : Option full.NodeId) (v : Option Full.Node) (pos : Usize)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s t)

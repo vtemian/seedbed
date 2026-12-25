@@ -17,7 +17,7 @@ structure Front (src : reader.Input) (s t : full.Parser) (lead : Lead)
   lower : Lower src.spec ctx lead.start lead.q.pos.val
   groups : Mods src.spec t lead.mods mods
 
-theorem call_named (h : Front src s t lead ctx mods first pos) :
+theorem call_named [src.Fresh] (h : Front src s t lead ctx mods first pos) :
     Data src s lead.q pos (namedReply src ctx pos lead mods first)
       (.Call (.Node .PropertyName) lead.q (.Signatures (.FieldKey lead false))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
@@ -61,7 +61,7 @@ theorem call_named (h : Front src s t lead ctx mods first pos) :
       rw [Full.import_bind_hit, Full.prependReply_append]
       exact done
 
-theorem replay (h : Front src s t lead ctx mods first pos) (same : lead.before = t.log.live)
+theorem replay [src.Fresh] (h : Front src s t lead ctx mods first pos) (same : lead.before = t.log.live)
     (more : full.Extends t u) :
     named u lead ⦃ next out => Data src s lead.q pos
       (namedReply src ctx pos lead mods first) next out ⦄ := by
@@ -83,7 +83,7 @@ private theorem branches (src : reader.Input) (ctx : Initial.Context) (pos : Nat
   cases eq : Full.objectMarks src.spec ctx p true <;>
     simp [eq, namedReply, Initial.Derivation.append]
 
-theorem call_short (h : Front src s t lead ctx mods first pos) (same : lead.before = t.log.live) :
+theorem call_short [src.Fresh] (h : Front src s t lead ctx mods first pos) (same : lead.before = t.log.live) :
     Data src s lead.q pos
       (Full.dataAfterMods src.spec ctx pos (call src lead.q) lead.start.val mods lead.q.pos.val first)
       (.Call (.Node .IdentifierReference) lead.q (.Signatures (.FieldKey lead true))) t := by
@@ -120,7 +120,7 @@ theorem call_short (h : Front src s t lead ctx mods first pos) (same : lead.befo
       (n := n) ⟨rfl, rel.2⟩ (h.before.trans (Full.Read.run_hit_le hit)) (h.lower.reference hit)
       (fun _ _ extend => replay h same (more.trans extend))
 
-theorem start_spec {q : full.Request} {startByte : Usize} {ms : Option full.Items}
+theorem start_spec [src.Fresh] {q : full.Request} {startByte : Usize} {ms : Option full.Items}
     (h : Ready src s t q ctx first) (before : pos ≤ q.pos.val)
     (low : Lower src.spec ctx startByte q.pos.val) (groups : Mods src.spec t ms mods) :
     start t q s.log.live startByte ms ⦃ next => Data src s q pos

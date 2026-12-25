@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.enumeration
 
 open Spec.TypeScript
 
-theorem named_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem named_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     named s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s

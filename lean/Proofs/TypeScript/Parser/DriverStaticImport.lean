@@ -26,7 +26,7 @@ def Valid (src : Full.Read.Input) (ctx : Initial.Context) (_ : full.Parser) (pai
   pair.1.start.val ≤ pair.1.stop.val ∧ pair.1.stop.val ≤ src.length ∧
   Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pair.1.stop.val .normal = .ok (specToken pair.2)
 
-theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) :
     read src s q ⦃ r out => full.Post (Valid src.spec ctx) s r out

@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.enumeration
 open Spec.TypeScript
 open list (Head)
 
-theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (ident : full.NodeId) (id : Full.Node) (key : full.Means src.spec t ident id)
     (depth fuel : Nat) (h32 : U32.max < Usize.max) (h : s.log.Valid) (ih : Children src depth)

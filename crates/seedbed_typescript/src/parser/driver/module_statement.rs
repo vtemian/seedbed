@@ -29,7 +29,7 @@ pub(super) fn rollback(state: &mut Parser, saved: usize) -> Step {
 }
 
 pub(super) fn finish(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     (lead, exported): (Lead, bool),
     kind: Kind,

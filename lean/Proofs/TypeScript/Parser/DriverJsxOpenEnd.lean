@@ -10,7 +10,7 @@ def EndRel (src : Source) (pos : Nat) (_ : full.Parser) (pair : Bool × Usize)
   value.1 = pair.1 ∧ value.2.span.stop = pair.2.val ∧ stop = pair.2.val ∧
     pos ≤ pair.2.val ∧ pair.2.val ≤ src.length
 
-theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Initial.Context)
+theorem end_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     «end» src s pos ⦃ r out => full.Post (EndRel src.spec pos.val) s r out
       (Full.jsxOpenEnd src.spec ctx pos.val) ⦄ := by

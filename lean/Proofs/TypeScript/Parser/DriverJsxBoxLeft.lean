@@ -54,7 +54,7 @@ theorem Form.read_child {src : Full.Read.Input} {ctx : Initial.Context} {pos sto
       next dots eq => exact ⟨dots, eq, by simpa using cond⟩
   next => contradiction
 
-private theorem accepts_eq (src : reader.Input) (s : full.Parser) (pos : Usize) (f : Form)
+private theorem accepts_eq (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize) (f : Form)
     (ctx : Initial.Context) (goal : token.Goal)
     (hm : ctx.mode = specMode s.mode) (eq : specGoal goal = f.goal ctx) :
     accepts src s pos f goal = ok (!(f.goal ctx == .jsxChild &&
@@ -75,7 +75,7 @@ private theorem chosen {α : Type} {x : Result α} {v : α}
     (eq : x = ok v) : x ⦃ z => z = v ⦄ := by
   rw [eq, WP.spec_ok]
 
-theorem left_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (form : Form)
+theorem left_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (form : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) :
     left src s q form ⦃ r out => full.Post (import_token.Rel src.spec q.pos.val) s r out

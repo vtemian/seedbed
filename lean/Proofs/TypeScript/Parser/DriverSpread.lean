@@ -54,7 +54,7 @@ abbrev PropertyFallback (src : reader.Input) (s : full.Parser) (q : full.Request
     (cursorPost src q.pos.val s (Full.propertyFallback src.spec ctx q.pos.val
       q.depth.val Full.driverRules)) next s ⦄
 
-private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem fallback_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (f : SpreadForm) (ctx : Initial.Context) (h : s.log.Valid)
     (rest : PropertyFallback src s q ctx) :
     spread_fallback f q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
@@ -65,7 +65,7 @@ private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.R
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Property => exact rest
 
-private theorem publish_spread (src : reader.Input) (s t : full.Parser) (f : SpreadForm)
+private theorem publish_spread (src : reader.Input) [src.Fresh] (s t : full.Parser) (f : SpreadForm)
     (ctx : Initial.Context)
     (pos depth : Nat) (dots : token.Token) (x : dispatch.Value) (item : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -102,7 +102,7 @@ private theorem publish_spread (src : reader.Input) (s t : full.Parser) (f : Spr
     rw [same]
     cases f <;> simpa [SpreadForm.target, Full.SpreadTarget.rule] using tokens
 
-private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_operand (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (f : SpreadForm) (ctx : Initial.Context) (dots : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -150,7 +150,7 @@ private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.
       (bounds.1.trans valid.lo) unpack (valid.normalized.weaken (reader.scan_valid hs).1.1.bounds.1)
       (by simp [tokens, ht])
 
-theorem spread_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : SpreadForm)
+theorem spread_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (f : SpreadForm)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (rest : PropertyFallback src s q ctx) :

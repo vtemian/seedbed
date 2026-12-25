@@ -18,7 +18,7 @@ private theorem allowed_eq (ctx : Initial.Context) (k : token.TokenKind) :
     cases ctx.permitsReference (specTokenKind k) <;> cases hp : ctx.flags.typeProbe <;>
     simp [full.project, hp, hk]
 
-private theorem assertion_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem assertion_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     assertion_name src s q ⦃ r t => full.NodePost src.spec s r t
@@ -86,7 +86,7 @@ private theorem named_post {src : Source} {s t : full.Parser}
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem subject_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem subject_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (assertion : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     subject src s q assertion ⦃ r t => full.Post (SubjectRel src.spec) s r t

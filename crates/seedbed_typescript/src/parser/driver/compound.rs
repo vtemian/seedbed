@@ -50,7 +50,7 @@ fn emit(state: &mut Parser, form: Form, context: Context, span: Span, items: Ite
 }
 
 fn close(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     shape: (Form, Context),
     start: usize,
@@ -70,7 +70,7 @@ fn close(
     emit(state, form, context, Span { start, stop }, items)
 }
 
-fn tuple(src: Input<'_>, state: &mut Parser, mut head: Head) -> Step {
+fn tuple(src: Input<'_, '_>, state: &mut Parser, mut head: Head) -> Step {
     loop {
         let pos = head.items.span.stop;
         let token = match scan(src, pos, Goal::Normal, state.mode) {
@@ -123,7 +123,7 @@ fn tuple(src: Input<'_>, state: &mut Parser, mut head: Head) -> Step {
     }
 }
 
-pub(super) fn after_item(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_item(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let value = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => item,
@@ -159,7 +159,7 @@ pub(super) fn after_item(src: Input<'_>, state: &mut Parser, head: Head, reply: 
 }
 
 pub(super) fn members(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     open: (usize, Span),
     context: Context,
@@ -176,7 +176,7 @@ pub(super) fn members(
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

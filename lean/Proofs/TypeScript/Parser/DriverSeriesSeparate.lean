@@ -19,7 +19,7 @@ private theorem collect_choice (ctx : Initial.Context) (pos : Nat)
     cases hp : ctx.flags.typeProbe <;>
       simp [tryCallable, Full.TypeSeries.checked, Initial.choiceReply, hp]
 
-theorem Ready.operand_spec (h : Ready src s t head ctx depth start pos done) :
+theorem Ready.operand_spec [src.Fresh] (h : Ready src s t head ctx depth start pos done) :
     Goal src s depth start (done (head.level.spec.operand src.spec ctx (calls src depth) pos.val))
       (ask head pos .FunctionType (.Function pos)) t := by
   rw [Full.TypeSeries.operand, collect_choice]
@@ -33,7 +33,7 @@ theorem Ready.operand_spec (h : Ready src s t head ctx depth start pos done) :
   intro v later
   exact later.fallback_spec
 
-theorem separate_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem separate_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (op : token.Token) (done : NReply → NReply) (ext : full.Extends s t)
     (after : ∀ u, full.Extends t u → u.log.entries = t.log.entries ++ [trace.blank op] →
       Ready src s u head ctx depth start op.span.stop done) :

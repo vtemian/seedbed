@@ -41,7 +41,7 @@ theorem record_property_spec (src : Source) (s : full.Parser) (ctx : Initial.Con
     rw [full.decodeNode, ite_eq_left hb]
     rfl
 
-theorem read_property_access_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_property_access_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_property_access src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -99,6 +99,6 @@ theorem parse_property_access_spec (src : Slice U8) (s : full.Parser) (q : full.
       (Initial.run Full.grammar (specSource src) q.depth.val .property_access ctx q.pos.val) ⦄ := by
   rw [parse_property_access]
   simpa only [reader.Input.run_plain] using
-    read_property_access_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_property_access_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

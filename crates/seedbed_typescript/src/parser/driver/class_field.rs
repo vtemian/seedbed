@@ -58,7 +58,7 @@ fn field(head: Head, phase: Phase) -> Step {
 }
 
 pub(super) fn after_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -89,7 +89,7 @@ pub(super) fn after_name(
 }
 
 fn advance(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     mut head: Head,
     phase: Phase,
@@ -109,7 +109,7 @@ fn advance(
 }
 
 pub(super) fn after_field(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     mut head: Head,
     phase: Phase,
@@ -149,7 +149,7 @@ fn issue(state: &Parser, head: &Head, init: Option<NodeId>, next: &Token) -> Opt
     None
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, head: &Head, init: Option<NodeId>) -> Step {
+fn finish(src: Input<'_, '_>, state: &mut Parser, head: &Head, init: Option<NodeId>) -> Step {
     let next = match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),

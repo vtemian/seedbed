@@ -6,13 +6,13 @@ namespace seedbed_typescript.parser.entity
 
 open Spec.TypeScript
 
-theorem entity_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem entity_rest_loop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val)
     (bound : src.spec.length - head.span.stop.val < fuel) :
-    entity_rest_loop src.src src.entry s q head ⦃ r out => full.AtPost (specSource src.src) s r out
+    entity_rest_loop src.src src.entry src.ahead s q head ⦃ r out => full.AtPost (specSource src.src) s r out
       (Full.Read.entityRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)

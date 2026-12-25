@@ -9,7 +9,7 @@ open Spec.TypeScript
 
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
 
-private theorem binding_eq (h : Looking src s t lead ctx) (base : Usize)
+private theorem binding_eq [src.Fresh] (h : Looking src s t lead ctx) (base : Usize)
     (n : full.Parsed) (v : Full.Node) (good : full.Means src.spec t n.id v) :
     resume src t (.Binding lead base) (.Ok (.Node n)) =
       selected t lead (Full.completeParameterName ctx v &&
@@ -21,14 +21,14 @@ private theorem binding_eq (h : Looking src s t lead ctx) (base : Usize)
     Std.bind_ok, Full.completeParameterName_eq]
   cases ctx.flags.typeProbe <;> cases v.completeNames <;> simp
 
-private theorem Looking.binding_error (h : Looking src s t lead ctx) (base : Usize)
+private theorem Looking.binding_error [src.Fresh] (h : Looking src s t lead ctx) (base : Usize)
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
     resume src t (.Binding lead base) (.Err e) ⦃ next out =>
       Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
         (Full.functionAfterBinding src.spec ctx (.fail why)))) next out ⦄ :=
   h.speculative_spec agree
 
-private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usize)
+private theorem Looking.binding_spec [src.Fresh] (h : Looking src s t lead ctx) (base : Usize)
     {r : Reply} {child : Initial.Reply Full.Node} (post : nodePost src t child r u) :
     resume src u (.Binding lead base) r ⦃ next out =>
       Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
@@ -63,7 +63,7 @@ private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usiz
     rw [hit, binding_eq more base n v good, Full.functionAfterBinding]
     exact more.selected_spec _
 
-theorem Looking.name_spec (h : Looking src s t lead ctx) (pos : Usize) :
+theorem Looking.name_spec [src.Fresh] (h : Looking src s t lead ctx) (pos : Usize) :
     «name» src t lead pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (cursorPost src lead.q.pos.val s (afterLook src lead ctx (Full.functionNameIssue src.spec ctx pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val)))) next u ⦄ := by

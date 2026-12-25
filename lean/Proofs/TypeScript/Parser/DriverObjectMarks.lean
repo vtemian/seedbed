@@ -24,7 +24,7 @@ def nextMarker (src : Full.Read.Input) (ctx : Initial.Context) (pos : Nat)
       .hit (some value) t.span.stop {tokens := [t]}
     else .hit none pos {}
 
-theorem marker_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (k : token.TokenKind)
+theorem marker_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize) (k : token.TokenKind)
     (enabled : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (bound : pos.val ≤ src.spec.bytes.length) :
     marker src s pos k enabled ⦃ r out =>
@@ -88,7 +88,7 @@ private theorem marks_eq :
   rw [Full.objectMarks, q]
   rfl
 
-theorem read_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (b : Bool) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (pos : Usize) (b : Bool) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
     (bound : pos.val ≤ src.spec.bytes.length) :
     read src s pos b ⦃ r out =>

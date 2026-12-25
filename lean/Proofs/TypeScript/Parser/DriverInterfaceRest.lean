@@ -18,7 +18,7 @@ private theorem selected {head : list.Head} {start : Nat} {values : List Full.No
   | nil => rfl
   | cons => exact Option.map_eq_some_iff.mpr ⟨_, valid.rel.2, rfl⟩
 
-theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
+theorem rest_spec [src.Fresh] {start : Nat} {values : List Full.Node} (fuel : Nat)
     (h : Ready src s t header ctx v ps pos first) {head : list.Head}
     (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
     (bound : src.spec.bytes.length - pos < fuel) :

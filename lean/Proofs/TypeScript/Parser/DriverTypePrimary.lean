@@ -27,7 +27,7 @@ private def read (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context)
     (Initial.markReply .primary_type row.2 pos (nodeRun src d row.1 ctx pos)) rest)
     (Full.primaryTypePredicate src (Full.Read.run (Full.incremental Full.driverRules) src d) ctx pos)
 
-private theorem path_spec {src : reader.Input} {s : full.Parser} {q : full.Request}
+private theorem path_spec {src : reader.Input} [src.Fresh] {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {step : Step} {entries : List ChoiceRow}
     (p : Path q step entries) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
@@ -42,7 +42,7 @@ private theorem path_spec {src : reader.Input} {s : full.Parser} {q : full.Reque
     rw [jump, WP.spec_ok]
     exact recurs (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

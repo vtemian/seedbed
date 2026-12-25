@@ -13,7 +13,7 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
   {init test increment : Option full.NodeId} {check update : Option Full.Node}
   {modifier : Option text.Span} {binding : full.NodeId} {initial : Full.Node}
 
-theorem test_spec (h : Ready src s t lead ctx first)
+theorem test_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (semi : head.boundary.kind = .semicolon)
     (plain : head.awaited = none) (a : Resolved src t init head.initial) :
     child lead (.Test init) ⦃ next => Goal src s lead (Initial.prependReply first
@@ -51,7 +51,7 @@ theorem test_spec (h : Ready src s t lead ctx first)
       Full.import_bind_hit, Full.prependReply_append]
     exact second_spec ready start semi plain (arrow.optional_grow a more.2.2.1) target
 
-theorem classic_spec (h : Ready src s t lead ctx first)
+theorem classic_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (semi : head.boundary.kind = .semicolon)
     (plain : head.awaited = none) (a : Resolved src t init head.initial)
     (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok head.boundary) :

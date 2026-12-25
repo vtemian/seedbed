@@ -28,7 +28,7 @@ theorem segment_post {src : Source} {s out : full.Parser} {log : trace.Trace}
     rw [Initial.Derivation.observed_clear _ _ _ _ _ _ quiet.1 quiet.2]
     simpa [ht] using tokens
 
-theorem read_namespace_segment_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_namespace_segment_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_namespace_segment src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -77,6 +77,6 @@ theorem parse_namespace_segment_spec (src : Slice U8) (s : full.Parser) (q : ful
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_segment ctx q.pos.val) ⦄ := by
   rw [parse_namespace_segment]
   simpa only [reader.Input.run_plain] using
-    read_namespace_segment_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_namespace_segment_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.named

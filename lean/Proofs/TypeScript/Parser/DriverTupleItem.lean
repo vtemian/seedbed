@@ -10,7 +10,7 @@ open Spec.TypeScript
 abbrev tupleChild (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec depth .tuple_element ctx
 
-private theorem close_items (src : reader.Input) (s t : full.Parser) (head : list.Head)
+private theorem close_items (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -39,7 +39,7 @@ def TupleLoop (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
       (Initial.prependReply first (Full.tupleTail src.spec ctx (tupleChild src ctx depth)
         head.start.val items))) next u ⦄
 
-theorem element_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
+theorem element_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : list.Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)

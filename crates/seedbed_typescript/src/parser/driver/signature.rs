@@ -47,7 +47,11 @@ pub(super) fn ahead(kind: TokenKind) -> bool {
     kind == TokenKind::LeftParen || kind == TokenKind::Less
 }
 
-pub(super) fn stop(src: Input<'_>, state: &mut Parser, q: Request) -> Result<usize, ParseError> {
+pub(super) fn stop(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+) -> Result<usize, ParseError> {
     let next = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -89,7 +93,13 @@ fn complete(state: &mut Parser, tail: Tail, ty: Option<NodeId>, end: usize) -> S
     )
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
+fn finish(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    tail: Tail,
+    ty: Option<NodeId>,
+    pos: usize,
+) -> Step {
     let q = Request {
         pos,
         ..tail.head.lead.q
@@ -100,7 +110,7 @@ fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, po
     }
 }
 
-fn after_result(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+fn after_result(src: Input<'_, '_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => finish(src, state, tail, Some(item.node.id), item.stop),
@@ -115,7 +125,7 @@ fn after_result(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) ->
     }
 }
 
-fn result(src: Input<'_>, state: &Parser, tail: Tail) -> Step {
+fn result(src: Input<'_, '_>, state: &Parser, tail: Tail) -> Step {
     let next = match scan(src, tail.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -133,7 +143,7 @@ fn result(src: Input<'_>, state: &Parser, tail: Tail) -> Step {
     )
 }
 
-fn after_parameters(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+fn after_parameters(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, parameters)) => {
             let start = if matches!(head.lead.owner, Owner::Call) && head.types.is_none() {
@@ -160,7 +170,7 @@ fn after_parameters(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply
     }
 }
 
-fn parameters(src: Input<'_>, state: &Parser, head: Head, pos: usize) -> Step {
+fn parameters(src: Input<'_, '_>, state: &Parser, head: Head, pos: usize) -> Step {
     let next = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -187,7 +197,7 @@ fn parameters(src: Input<'_>, state: &Parser, head: Head, pos: usize) -> Step {
     )
 }
 
-fn after_types(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+fn after_types(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, types)) => {
             let start = if matches!(lead.owner, Owner::Call) {
@@ -225,7 +235,7 @@ fn after_types(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> 
     }
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Types(lead) => after_types(src, state, lead, reply),
         Phase::Parameters(head) => after_parameters(src, state, head, reply),
@@ -247,7 +257,7 @@ pub(super) fn tail(_state: &Parser, q: Request, owner: Owner, start: usize, save
     )
 }
 
-fn construct(src: Input<'_>, state: &mut Parser, q: Request, kw: Token) -> Step {
+fn construct(src: Input<'_, '_>, state: &mut Parser, q: Request, kw: Token) -> Step {
     let Ok(next) = scan(src, kw.span.stop, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
@@ -271,7 +281,7 @@ fn construct(src: Input<'_>, state: &mut Parser, q: Request, kw: Token) -> Step 
     tail(state, child, Owner::Construct, start, saved)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

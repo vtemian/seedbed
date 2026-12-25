@@ -53,7 +53,7 @@ fn can_follow_static(kind: TokenKind, stop_at_block: bool) -> bool {
     can_follow_modifier(kind) && !(stop_at_block && kind == TokenKind::LeftBrace)
 }
 
-fn same_line(src: Input<'_>, pos: usize, mode: Mode, kind: TokenKind) -> bool {
+fn same_line(src: Input<'_, '_>, pos: usize, mode: Mode, kind: TokenKind) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -67,7 +67,7 @@ fn is_default_target(kind: TokenKind) -> bool {
     )
 }
 
-pub(super) fn read_default_follows(src: Input<'_>, pos: usize, mode: Mode) -> bool {
+pub(super) fn read_default_follows(src: Input<'_, '_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -80,7 +80,7 @@ pub(super) fn read_default_follows(src: Input<'_>, pos: usize, mode: Mode) -> bo
     }
 }
 
-fn export_follows(src: Input<'_>, pos: usize, mode: Mode) -> bool {
+fn export_follows(src: Input<'_, '_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -97,7 +97,7 @@ fn export_follows(src: Input<'_>, pos: usize, mode: Mode) -> bool {
 }
 
 fn modifier_follows(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     pos: usize,
     mode: Mode,
     context: Context,
@@ -126,7 +126,7 @@ fn modifier_follows(
 }
 
 pub(super) fn read_modifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -157,7 +157,15 @@ pub fn parse_modifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_modifier(Input { src, entry: None }, state, request)
+    read_modifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -296,10 +304,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 1);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

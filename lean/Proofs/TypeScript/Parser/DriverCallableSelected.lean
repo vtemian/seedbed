@@ -30,7 +30,7 @@ theorem Looking.grow (h : Looking src s t lead ctx) (more : full.Extends t u) :
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children,
     h.saved, h.ext.trans more, h.seen⟩
 
-private theorem Looking.rewind (h : Looking src s t lead ctx) :
+private theorem Looking.rewind [src.Fresh] (h : Looking src s t lead ctx) :
     trace.Trace.rewind t.log lead.saved ⦃ log =>
       full.Extends s {t with log} ∧ log.entries = s.log.entries ∧ log.slots = t.log.slots ⦄ := by
   rw [h.saved]
@@ -41,7 +41,7 @@ private theorem Looking.rewind (h : Looking src s t lead ctx) :
     rw [tokens, ← eq, ← trace.Trace.entries_length h.log, List.take_left]
   exact ⟨⟨h.ext.1, valid, h.ext.2.2.1, by simp [same]⟩, same, slots⟩
 
-theorem Looking.selected_spec (h : Looking src s t lead ctx) (accept : Bool) :
+theorem Looking.selected_spec [src.Fresh] (h : Looking src s t lead ctx) (accept : Bool) :
     selected t lead accept ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (cursorPost src lead.q.pos.val s (afterLook src lead ctx (if accept then none else some .miss))) next u ⦄ := by
   unfold selected
@@ -59,7 +59,7 @@ theorem Looking.selected_spec (h : Looking src s t lead ctx) (accept : Bool) :
     rw [WP.spec_ok]
     exact done
 
-theorem Looking.speculative_large (h : Looking src s t lead ctx) {a : Initial.Reply Full.Node}
+theorem Looking.speculative_large [src.Fresh] (h : Looking src s t lead ctx) {a : Initial.Reply Full.Node}
     (size : U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length) :
     speculative t lead (.Parse .TooLarge) ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (cursorPost src lead.q.pos.val s a) next u ⦄ := by
@@ -73,7 +73,7 @@ theorem Looking.speculative_large (h : Looking src s t lead ctx) {a : Initial.Re
   rw [slots]
   exact size
 
-theorem Looking.speculative_spec (h : Looking src s t lead ctx)
+theorem Looking.speculative_spec [src.Fresh] (h : Looking src s t lead ctx)
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
     speculative t lead e ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (cursorPost src lead.q.pos.val s (afterLook src lead ctx (some why.speculate))) next u ⦄ := by

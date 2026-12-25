@@ -16,7 +16,7 @@ pub(super) struct Lead {
     keyword: Span,
 }
 
-fn parens(src: Input<'_>, mode: Mode, pos: usize) -> bool {
+fn parens(src: Input<'_, '_>, mode: Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::LeftParen,
         Err(_) => false,
@@ -38,7 +38,7 @@ fn reference(state: &mut Parser, context: Context, item: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -110,7 +110,7 @@ pub(super) fn after_result(
     }
 }
 
-fn result(src: Input<'_>, state: &mut Parser, lead: Lead, items: Items, pos: usize) -> Step {
+fn result(src: Input<'_, '_>, state: &mut Parser, lead: Lead, items: Items, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -126,7 +126,7 @@ fn result(src: Input<'_>, state: &mut Parser, lead: Lead, items: Items, pos: usi
 }
 
 pub(super) fn after_parameters(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     reply: Reply,

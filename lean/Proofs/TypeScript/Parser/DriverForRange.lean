@@ -13,7 +13,7 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
   {init test increment : Option full.NodeId} {check update : Option Full.Node}
   {modifier : Option text.Span} {binding : full.NodeId} {initial : Full.Node}
 
-theorem tagged_spec {pos : Nat} {label : String} {a : Initial.Reply Full.Node}
+theorem tagged_spec [src.Fresh] {pos : Nat} {label : String} {a : Initial.Reply Full.Node}
     {m : Result (Step × full.Parser)}
     (h : m ⦃ next out => Goal src s lead (Initial.prependReply first a) next out ⦄) :
     m ⦃ next out => Goal src s lead
@@ -41,7 +41,7 @@ theorem tagged_spec {pos : Nat} {label : String} {a : Initial.Reply Full.Node}
       cases hit
       exact ⟨v, q, _, rfl, rel, by simpa using tokens⟩
 
-private theorem keys_spec (h : Ready src s t lead ctx first)
+private theorem keys_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwIn)
     (plain : head.awaited = none) (present : head.initial = some initial)
     (base : full.Means src.spec t binding initial) :
@@ -70,7 +70,7 @@ private theorem keys_spec (h : Ready src s t lead ctx first)
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec ready start (.keys kw plain present (base.grow more.2.2.1) valid.node_rel.2.2)
 
-theorem keysPart_spec (h : Ready src s t lead ctx first)
+theorem keysPart_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwIn)
     (plain : head.awaited = none) (present : head.initial = some initial)
     (base : full.Means src.spec t binding initial)
@@ -91,7 +91,7 @@ theorem keysPart_spec (h : Ready src s t lead ctx first)
   intro u p tr more ready
   exact keys_spec ready start kw plain present (base.grow more.2.2.1)
 
-private theorem values_spec (h : Ready src s t lead ctx first)
+private theorem values_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwOf)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited) (present : head.initial = some initial)
     (base : full.Means src.spec t binding initial) :
@@ -120,7 +120,7 @@ private theorem values_spec (h : Ready src s t lead ctx first)
       Initial.choiceReply, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec ready start (.values kw awaited present (base.grow more.2.2.1) valid.node_rel.2.2)
 
-theorem valuesPart_spec (h : Ready src s t lead ctx first)
+theorem valuesPart_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwOf)
     (awaited : full.loopAwait (.ofContext ctx) modifier = head.awaited) (present : head.initial = some initial)
     (base : full.Means src.spec t binding initial)

@@ -29,7 +29,7 @@ private theorem closeGoal_eq (f : Enclosure) : specGoal (closeGoal f) = f.form.c
 private theorem closeToken_eq (f : Enclosure) : specTokenKind (closeToken f) = f.form.closing := by
   cases f <;> rfl
 
-theorem close_enclosed_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_enclosed_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Head) (ctx : Initial.Context)
     (f : Enclosure) {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
     (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :
@@ -68,7 +68,7 @@ theorem close_enclosed_spec (src : reader.Input) (t : full.Parser) (head : Head)
       ⟨_, _, rfl, ⟨rfl, rfl, lo, bounds.1, bounds.2, rel⟩⟩, ?_⟩
     simp [ht]
 
-theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (lo : head.start.val ≤ head.items.span.start.val)
     (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :

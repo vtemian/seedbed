@@ -41,7 +41,7 @@ fn request(q: Request, front: Front) -> Step {
 }
 
 pub(super) fn after_groups(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &Parser,
     head: &Head,
     mods: Option<Items>,

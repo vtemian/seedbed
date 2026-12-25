@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.decorator
 
 open Spec.TypeScript
 
-theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     expression q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
@@ -22,7 +22,7 @@ theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request
     rfl
   exact Delivers.forward (ih s child (.Node .LeftHandSide) (ctx.enter .decorator) rfl hm project h)
 
-private theorem publish_decorator (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_decorator (src : reader.Input) [src.Fresh] (s u : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (item : token.Token) (p : full.Parsed) (v : Full.Node)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (lo : item.span.start.val ≤ p.span.stop.val)
@@ -54,7 +54,7 @@ private theorem publish_decorator (src : reader.Input) (s u : full.Parser) (ctx 
   rw [same]
   exact tokens
 
-private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem call_operand (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (item : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
@@ -105,7 +105,7 @@ private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.
     exact publish_decorator src s u ctx q.pos.val (q.depth.val + 1) item p v tr h32 grow
       (bounds.1.trans progress.1.le) progress.2 means (by simp [tokens, ht])
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s

@@ -9,7 +9,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {kw : 
   {tail : Tail} {n : Full.Node} {types : Option Full.Delimited} {ps : Full.Delimited}
   {first : Initial.Derivation} {pos : Usize} {ty : Option full.NodeId} {v : Option Full.Node}
 
-private theorem body_spec (h : Ready src s t tail.head.key.lead ctx kw pos first)
+private theorem body_spec [src.Fresh] (h : Ready src s t tail.head.key.lead ctx kw pos first)
     (valid : tail.Valid src.spec t n types ps)
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (u : full.Parser) (r : Reply)
@@ -53,7 +53,7 @@ private theorem body_spec (h : Ready src s t tail.head.key.lead ctx kw pos first
       Initial.Derivation.append, List.append_nil, same]
     exact emit_spec ready (valid.grow more) (arrow.optional_grow ht more.2.2.1) hb bound _
 
-theorem finish_spec (h : Ready src s t tail.head.key.lead ctx kw pos first)
+theorem finish_spec [src.Fresh] (h : Ready src s t tail.head.key.lead ctx kw pos first)
     (valid : tail.Valid src.spec t n types ps)
     (ht : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v) :
     finish src t tail ty pos ⦃ next u => delivers src s tail.head.key.lead

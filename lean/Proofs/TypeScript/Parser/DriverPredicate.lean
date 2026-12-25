@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.predicate
 
 open Spec.TypeScript
 
-theorem ahead_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     ahead src mode q = ok (Full.namedPredicateStart src.spec ctx q.pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal mode)
@@ -36,7 +36,7 @@ theorem ahead_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
       by_cases kw : specTokenKind keyword.kind = .kwIs <;>
         cases (specToken keyword).precedingLineBreak <;> simp [kw]
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     start src s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

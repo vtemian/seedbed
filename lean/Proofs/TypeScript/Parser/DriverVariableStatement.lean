@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.variable_statement
 
 open Spec.TypeScript
 
-private theorem finish_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem finish_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (group : full.Parsed) (decls : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -55,7 +55,7 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨p, rfl, result⟩,
       by simp [log, ht, seen]⟩
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s.mode q ⦃ k => Delivers src (q.depth.val + 1)

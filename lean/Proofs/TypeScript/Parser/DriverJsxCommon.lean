@@ -27,7 +27,7 @@ theorem concat (ht : Trace s t first) (hu : Trace t u last) :
     Trace s u (first.append last) := by
   simp [Trace, Initial.Derivation.append, hu, ht]
 
-theorem publish_node (h32 : U32.max < Usize.max) (ext : full.Extends s t)
+theorem publish_node [src.Fresh] (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : Trace s t first)
     (decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val) n =
       some v)
@@ -39,12 +39,12 @@ theorem publish_node (h32 : U32.max < Usize.max) (ext : full.Extends s t)
   · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
   · exact Delivers.done ⟨ext.trans grow, _, _, first, rfl, ⟨p, rfl, result⟩, by rw [same]; exact ht⟩
 
-theorem pending_node {r : rule.Rule} (h : s.log.Valid) (ext : full.Extends s t)
+theorem pending_node [src.Fresh] {r : rule.Rule} (h : s.log.Valid) (ext : full.Extends s t)
     (eq : a = .fail (.pending (rule.decode r))) :
     pending t s.log.live r ⦃ next out => Goal src s d a next out ⦄ :=
   pending_spec h ext eq
 
-theorem reject (h : s.log.Valid) (ext : full.Extends s t) (eq : a = .fail .miss) :
+theorem reject [src.Fresh] (h : s.log.Valid) (ext : full.Extends s t) (eq : a = .fail .miss) :
     (do let log ← trace.Trace.rewind t.log s.log.live
         let k ← failed .Miss
         ok (k, { t with log })) ⦃ next out => Goal src s d a next out ⦄ := by
@@ -53,7 +53,7 @@ theorem reject (h : s.log.Valid) (ext : full.Extends s t) (eq : a = .fail .miss)
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, eq⟩
 
-theorem missing {ctx : Initial.Context} {pos : Usize} (hm : ctx.mode = specMode t.mode)
+theorem missing [src.Fresh] {ctx : Initial.Context} {pos : Usize} (hm : ctx.mode = specMode t.mode)
     (ext : full.Extends s t)
     (eq : a = Full.missingExpressionReply src.spec ctx pos.val) :
     (do let k ← missing_expression src t pos; ok (k, t)) ⦃ next out => Goal src s d a next out ⦄ := by

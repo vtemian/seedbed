@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.named_signature
 open Spec.TypeScript
 open signature (calls prepend_pure prepend_bind)
 
-theorem question_spec {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+theorem question_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {key : Full.Node} {first : Initial.Derivation} (h : Ready src s t head ctx key none first) :
     question src t head ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.namedAfterKey src.spec

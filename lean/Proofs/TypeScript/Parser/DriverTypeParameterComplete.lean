@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.type_parameter
 
 open Spec.TypeScript
 
-private theorem emit_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+private theorem emit_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (front : Full.TypeParamLead) (bound : Option (Sum Full.Node Full.Node)) (fallback : Option Full.Node)
     (constraintId defaultId expr : Option full.NodeId) (stop : Usize) (first : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t) (hc : head.q.context = full.project ctx)
@@ -32,7 +32,7 @@ private theorem emit_spec (src : reader.Input) (s t : full.Parser) (head : Head)
   refine ⟨ext.trans more, _, _, _, rfl, ⟨node, rfl, rel⟩, ?_⟩
   simp [same, ht]
 
-theorem complete_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem complete_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (front : Full.TypeParamLead) (constraintId expr : Option full.NodeId)
     (bound : Option (Sum Full.Node Full.Node)) (stop : Usize) (next : token.Token)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)

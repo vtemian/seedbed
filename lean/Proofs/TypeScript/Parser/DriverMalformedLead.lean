@@ -94,7 +94,7 @@ private theorem malformed_raw_spec (src : Slice U8) (pos : Usize) (e : error.Lex
     | some first =>
       simp only [malformed_lead_eq src first e grouped hb.symm, WP.spec_ok]
 
-theorem malformed_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+theorem malformed_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (pos : Usize)
     (e : error.LexError) (grouped : Bool) {m : Mode} (hm : m = specMode mode)
     (hp : pos.val ≤ (specSource src.src).length)
     (hs : Full.Read.scan src.spec pos.val .normal m = .error (specLexError e)) :

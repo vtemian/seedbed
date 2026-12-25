@@ -174,7 +174,7 @@ fn fallback(state: &mut Parser, head: Head, left: Read, item: Token) -> Step {
     )
 }
 
-fn tail(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Step {
+fn tail(src: Input<'_, '_>, state: &mut Parser, head: Head, left: Read) -> Step {
     let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -227,7 +227,7 @@ fn after_operand(kind: TokenKind) -> Option<NodeRule> {
     }
 }
 
-fn after_type(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Step {
+fn after_type(src: Input<'_, '_>, state: &mut Parser, head: Head, left: Read) -> Step {
     let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -256,7 +256,7 @@ fn after_type(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Ste
     )
 }
 
-pub(super) fn cast(src: Input<'_>, state: &mut Parser, cast: Cast, reply: Reply) -> Step {
+pub(super) fn cast(src: Input<'_, '_>, state: &mut Parser, cast: Cast, reply: Reply) -> Step {
     let value = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(value) => value,
@@ -294,7 +294,7 @@ pub(super) fn cast(src: Input<'_>, state: &mut Parser, cast: Cast, reply: Reply)
     }
 }
 
-pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn first(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(left) => tail(src, state, head, left),
@@ -305,7 +305,7 @@ pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply
 }
 
 pub(super) fn right(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     reply: Reply,

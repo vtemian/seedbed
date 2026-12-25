@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.template
 
 open Spec.TypeScript
 
-theorem after_child_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
+theorem after_child_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (pos depth : Nat) (r : Reply) (answer : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max)
     (advance : ∀ {v stop tr}, answer = .hit v stop tr → pos ≤ stop)
@@ -37,7 +37,7 @@ theorem after_child_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (
     exact continuation_spec src s t f ctx p value first depth
       (hm.trans (congrArg specMode ext.1.symm)) h32 ext valid.node_rel valid.gap (by rw [quiet, tokens])
 
-theorem span_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Flavor)
+theorem span_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node f.spanRule)) = true) :

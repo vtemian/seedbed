@@ -44,7 +44,7 @@ theorem Ready.move (h : Ready src s t lead ctx first) (p : Usize)
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children, h.saved,
     h.ext.trans more, by simp [seen, h.tokens], h.lo.trans lo, hi⟩
 
-theorem Ready.failure_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
+theorem Ready.failure_spec [src.Fresh] {rel : full.Parser → dispatch.Value → Full.Node → Nat → Prop}
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
     (phase : Phase) (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
@@ -74,7 +74,7 @@ theorem Ready.failure_spec {rel : full.Parser → dispatch.Value → Full.Node �
     case TooLarge => exact result
     all_goals rw [eq _ result]; rfl
 
-theorem Ready.emit_spec {no : Option Full.Node} {noId : Option full.NodeId}
+theorem Ready.emit_spec [src.Fresh] {no : Option Full.Node} {noId : Option full.NodeId}
     (h : Ready src s t lead ctx first)
     (testRel : full.Means src.spec t testId test)
     (yesRel : full.Means src.spec t yesId yes)

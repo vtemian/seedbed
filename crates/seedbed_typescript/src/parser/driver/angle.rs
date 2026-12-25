@@ -16,7 +16,7 @@ pub(super) enum Site {
     Expression,
 }
 
-pub(super) fn argument(src: Input<'_>, mode: Mode, inner: Request) -> Step {
+pub(super) fn argument(src: Input<'_, '_>, mode: Mode, inner: Request) -> Step {
     let first = match scan(src, inner.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -74,7 +74,7 @@ fn hole(state: &mut Parser, head: Head, comma: Token) -> Result<Head, ParseError
     Ok(list::append(head, item, stop, true))
 }
 
-fn next(src: Input<'_>, state: &mut Parser, site: Site, mut head: Head) -> Step {
+fn next(src: Input<'_, '_>, state: &mut Parser, site: Site, mut head: Head) -> Step {
     loop {
         if !head.context.type_probe {
             return request(site, head);
@@ -93,7 +93,7 @@ fn next(src: Input<'_>, state: &mut Parser, site: Site, mut head: Head) -> Step 
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, site: Site) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request, site: Site) -> Step {
     let saved = state.log.checkpoint();
     let left = match scan(src, inner.pos, Goal::TypeDelimiter, state.mode) {
         Ok(t) => t,
@@ -131,7 +131,7 @@ fn direct(kind: TokenKind) -> bool {
     )
 }
 
-fn allowed(src: Input<'_>, mode: Mode, allow_in: bool, pos: usize) -> bool {
+fn allowed(src: Input<'_, '_>, mode: Mode, allow_in: bool, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -168,7 +168,7 @@ fn commit(state: &mut Parser, head: Head, right: Token) -> Step {
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
-fn finish(src: Input<'_>, state: &mut Parser, site: Site, head: Head) -> Step {
+fn finish(src: Input<'_, '_>, state: &mut Parser, site: Site, head: Head) -> Step {
     let pos = head.items.span.stop;
     let right = match scan(src, pos, close_goal(site), state.mode) {
         Ok(t) => t,
@@ -196,7 +196,7 @@ fn finish(src: Input<'_>, state: &mut Parser, site: Site, head: Head) -> Step {
 }
 
 pub(super) fn after_item(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     site: Site,
     head: Head,

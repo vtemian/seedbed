@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 open function_signature
 
-theorem asynchronous_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem asynchronous_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.entries = s.log.entries) :

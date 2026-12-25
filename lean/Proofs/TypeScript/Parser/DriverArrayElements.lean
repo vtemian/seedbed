@@ -17,7 +17,7 @@ private theorem past_end (src : reader.Input) (ctx : Initial.Context) (depth pos
     rw [Full.run_incremental_array_element (extra := Full.driverRules) depth rfl, Full.arrayElementReply,
       reader.scan_past past]
 
-private theorem initial_failure {src : reader.Input} {ctx : Initial.Context} {depth pos : Nat}
+private theorem initial_failure {src : reader.Input} [src.Fresh] {ctx : Initial.Context} {depth pos : Nat}
     {why : Initial.Failure} (failed : readElement src ctx depth pos = .fail why)
     (committed : why ≠ .miss) :
     Full.arrayItemsRest src.spec ctx.mode (Full.emptyArrayItems pos)
@@ -25,7 +25,7 @@ private theorem initial_failure {src : reader.Input} {ctx : Initial.Context} {de
   rw [Full.arrayItemsRest, Initial.gather]
   simp only [Full.emptyArrayItems, Full.arrayEntryReply, failed]
 
-private theorem beyond_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem beyond_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (head : list.Head) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) (past : src.spec.bytes.length < q.pos.val) :
@@ -62,7 +62,7 @@ private theorem empty_prefix {α : Type} (reply : Initial.Reply α) :
     Initial.prependReply {} reply = reply := by
   cases reply <;> rfl
 
-theorem elements_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem elements_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let next ← elements s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

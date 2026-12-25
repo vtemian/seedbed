@@ -9,28 +9,28 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 use alloc::boxed::Box;
 
-fn check(src: Input<'_>, mode: Mode, pos: usize, kind: TokenKind) -> bool {
+fn check(src: Input<'_, '_>, mode: Mode, pos: usize, kind: TokenKind) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == kind,
         Err(_) => false,
     }
 }
 
-fn name_in(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
+fn name_in(src: Input<'_, '_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => arrow_probe::name(ctx, t.kind) && check(src, mode, t.span.stop, TokenKind::KwIn),
         Err(_) => false,
     }
 }
 
-fn bracket_ahead(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
+fn bracket_ahead(src: Input<'_, '_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::LeftBracket && name_in(src, mode, ctx, t.span.stop),
         Err(_) => false,
     }
 }
 
-fn lead(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
+fn lead(src: Input<'_, '_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -43,7 +43,7 @@ fn lead(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     }
 }
 
-fn opening(src: Input<'_>, mode: Mode, q: Request) -> Option<Token> {
+fn opening(src: Input<'_, '_>, mode: Mode, q: Request) -> Option<Token> {
     let Ok(left) = scan(src, q.pos, Goal::Normal, mode) else {
         return None;
     };
@@ -62,7 +62,7 @@ pub(super) struct Opening {
     pub(super) readonly: Option<NodeId>,
 }
 
-fn binder(src: Input<'_>, state: &mut Parser, lead: Opening, pos: usize) -> Step {
+fn binder(src: Input<'_, '_>, state: &mut Parser, lead: Opening, pos: usize) -> Step {
     let bracket = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -83,7 +83,7 @@ fn binder(src: Input<'_>, state: &mut Parser, lead: Opening, pos: usize) -> Step
     )
 }
 
-fn front(src: Input<'_>, state: &mut Parser, lead: Opening) -> Step {
+fn front(src: Input<'_, '_>, state: &mut Parser, lead: Opening) -> Step {
     let q = Request {
         pos: lead.left.stop,
         ..lead.q
@@ -103,7 +103,7 @@ fn front(src: Input<'_>, state: &mut Parser, lead: Opening) -> Step {
     }
 }
 
-fn start_body(src: Input<'_>, state: &mut Parser, q: Request, left: Token) -> Step {
+fn start_body(src: Input<'_, '_>, state: &mut Parser, q: Request, left: Token) -> Step {
     let lead = Opening {
         q,
         left: left.span,
@@ -116,7 +116,7 @@ fn start_body(src: Input<'_>, state: &mut Parser, q: Request, left: Token) -> St
     front(src, state, lead)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match opening(src, state.mode, q) {
         Some(left) => start_body(src, state, q, left),
         None => failed(ParseError::Miss),

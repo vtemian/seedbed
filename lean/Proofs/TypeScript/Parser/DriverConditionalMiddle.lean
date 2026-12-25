@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.conditional
 
 open Spec.TypeScript
 
-private theorem after_true_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem after_true_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (test : cursor.Read) (question : full.Parsed) (yes : cursor.Read) (a b : Full.Node)
     (first middle : Initial.Derivation) (x : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -77,7 +77,7 @@ private theorem after_true_spec (src : reader.Input) (s t : full.Parser) (q : fu
         (questionRel.grow more.2.2.1) (yesRel.grow more.2.2.1) colonRel
         ⟨advance.trans progress.1, progress.2⟩ (by simp [recorded, ht])
 
-theorem call_middle (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_middle (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (test : cursor.Read) (question : full.Parsed) (a : Full.Node)
     (first : Initial.Derivation) (x : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)

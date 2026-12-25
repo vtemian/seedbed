@@ -89,7 +89,13 @@ fn operand(
     )
 }
 
-fn finish_key(src: Input<'_>, state: &mut Parser, lead: Lead, short: bool, key: Parsed) -> Step {
+fn finish_key(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    lead: Lead,
+    short: bool,
+    key: Parsed,
+) -> Step {
     let marks = match object_marks::read(src, state, key.span.stop, true) {
         Ok(marks) => marks,
         Err(e) => return failed(e),
@@ -130,7 +136,7 @@ fn finish_key(src: Input<'_>, state: &mut Parser, lead: Lead, short: bool, key: 
 }
 
 pub(super) fn after_key(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     short: bool,

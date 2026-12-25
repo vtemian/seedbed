@@ -85,7 +85,7 @@ fn tail(
 }
 
 fn accept(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     phase: &Phase,
@@ -108,7 +108,7 @@ fn accept(
 }
 
 pub(super) fn finish_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     marker: &(Phase, usize),
@@ -127,7 +127,7 @@ pub(super) fn finish_type(
     }
 }
 
-fn constraint(src: Input<'_>, state: &mut Parser, head: Head, keyword: Token) -> Step {
+fn constraint(src: Input<'_, '_>, state: &mut Parser, head: Head, keyword: Token) -> Step {
     if invalid_escape(head.q.context, keyword.flags) {
         return failed(ParseError::SyntaxError {
             offset: keyword.span.start,
@@ -156,7 +156,7 @@ fn constraint(src: Input<'_>, state: &mut Parser, head: Head, keyword: Token) ->
     )
 }
 
-fn bound(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn bound(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     let stop = head.lead.stop;
     let t = match scan(src, stop, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -169,7 +169,7 @@ fn bound(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match read(src, state, q) {
         Ok(lead) => bound(src, state, Head { saved, q, lead }),
@@ -177,7 +177,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: Input<'_>, s: &mut Parser, op: Operand, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, s: &mut Parser, op: Operand, reply: Reply) -> Step {
     let n = match reply {
         Ok(Value::Node(n)) => n,
         Err(StageError::Pending(target)) => return pending(s, op.head.saved, target),

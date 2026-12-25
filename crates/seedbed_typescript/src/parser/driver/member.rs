@@ -63,7 +63,7 @@ pub(super) fn start(state: &Parser, inner: Request, owner: Owner) -> Step {
     }
 }
 
-fn retry(src: Input<'_>, mode: Mode, head: Head, choice: Choice) -> Step {
+fn retry(src: Input<'_, '_>, mode: Mode, head: Head, choice: Choice) -> Step {
     match choice {
         Choice::Super => candidate(head, Choice::Import),
         Choice::Import => {
@@ -97,7 +97,7 @@ fn tag(prefix: Prefix) -> Step {
     )
 }
 
-fn property(src: Input<'_>, state: &Parser, prefix: Prefix, pos: usize) -> Step {
+fn property(src: Input<'_, '_>, state: &Parser, prefix: Prefix, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -117,7 +117,7 @@ fn property(src: Input<'_>, state: &Parser, prefix: Prefix, pos: usize) -> Step 
     )
 }
 
-fn common(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
+fn common(src: Input<'_, '_>, state: &mut Parser, prefix: Prefix) -> Step {
     let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -139,7 +139,7 @@ fn common(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     )
 }
 
-fn tail(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
+fn tail(src: Input<'_, '_>, state: &mut Parser, prefix: Prefix) -> Step {
     match prefix.head.owner {
         Owner::Member => common(src, state, prefix),
         Owner::Left => Step::Call(
@@ -150,7 +150,7 @@ fn tail(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     }
 }
 
-fn entered(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
+fn entered(src: Input<'_, '_>, state: &mut Parser, prefix: Prefix) -> Step {
     if matches!(prefix.head.owner, Owner::Left) {
         state.log.left();
     }
@@ -158,7 +158,7 @@ fn entered(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
 }
 
 pub(super) fn after_head(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     choice: Choice,
@@ -171,7 +171,7 @@ pub(super) fn after_head(
     }
 }
 
-fn append(src: Input<'_>, state: &mut Parser, prefix: Prefix, stop: usize, kind: Kind) -> Step {
+fn append(src: Input<'_, '_>, state: &mut Parser, prefix: Prefix, stop: usize, kind: Kind) -> Step {
     let node = Node {
         span: Span {
             start: prefix.left.span.start,
@@ -186,7 +186,12 @@ fn append(src: Input<'_>, state: &mut Parser, prefix: Prefix, stop: usize, kind:
     }
 }
 
-pub(super) fn after_call(src: Input<'_>, state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_call(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    prefix: Prefix,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Delimited(span, args)) => append(
             src,
@@ -202,7 +207,7 @@ pub(super) fn after_call(src: Input<'_>, state: &mut Parser, prefix: Prefix, rep
 }
 
 pub(super) fn after_property(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     offset: usize,
@@ -225,7 +230,12 @@ pub(super) fn after_property(
     }
 }
 
-pub(super) fn after_element(src: Input<'_>, state: &mut Parser, p: Prefix, reply: Reply) -> Step {
+pub(super) fn after_element(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    p: Prefix,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::At(index, stop)) => append(
             src,
@@ -240,7 +250,7 @@ pub(super) fn after_element(src: Input<'_>, state: &mut Parser, p: Prefix, reply
     }
 }
 
-fn non_null(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
+fn non_null(src: Input<'_, '_>, state: &mut Parser, prefix: Prefix) -> Step {
     let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -265,7 +275,7 @@ fn non_null(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     )
 }
 
-pub(super) fn after_tag(src: Input<'_>, state: &mut Parser, p: Prefix, reply: Reply) -> Step {
+pub(super) fn after_tag(src: Input<'_, '_>, state: &mut Parser, p: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(tpl)) => append(
             src,
@@ -287,7 +297,7 @@ enum Following {
 }
 
 fn property_ahead(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     depth: usize,
     pos: usize,
@@ -319,7 +329,7 @@ fn property_ahead(
     Following::Property
 }
 
-fn following(src: Input<'_>, mode: Mode, depth: usize, owner: Owner, pos: usize) -> Following {
+fn following(src: Input<'_, '_>, mode: Mode, depth: usize, owner: Owner, pos: usize) -> Following {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return Following::Absent;
     };
@@ -397,7 +407,7 @@ pub(super) fn after_strict(state: &mut Parser, prefix: Prefix, saved: usize, rep
 }
 
 pub(super) fn after_angle(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     reply: Reply,
@@ -430,7 +440,7 @@ pub(super) fn after_angle(
 }
 
 pub(super) fn after_chain(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     reply: Reply,

@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-private theorem tail_fuel (src : reader.Input) (s t : full.Parser) (head : Head)
+private theorem tail_fuel (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
@@ -66,7 +66,7 @@ private theorem tail_fuel (src : reader.Input) (s t : full.Parser) (head : Head)
       rw [depth', start'] at go
       exact go
 
-theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)

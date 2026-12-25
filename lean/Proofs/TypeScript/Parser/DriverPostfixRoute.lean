@@ -12,7 +12,7 @@ def Form.decode : Form → Full.PostfixForm
   | .Nullable => .nullable
   | .NonNullable => .nonNullable
 
-private theorem follows_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem follows_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (question : Bool) (hm : ctx.mode = specMode mode)
     (hp : pos.val ≤ src.spec.bytes.length) :
     follows src mode (full.project ctx) pos question ⦃ r => specLex id r =
@@ -40,7 +40,7 @@ private theorem follows_spec (src : reader.Input) (mode : token.Mode) (ctx : Ini
       rw [WP.spec_ok, eq]
       rfl
 
-theorem route_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem route_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (x : token.Token) (hm : ctx.mode = specMode mode)
     (hp : x.span.stop.val ≤ src.spec.bytes.length) :
     route src mode (full.project ctx) x ⦃ r => specLex (Option.map Form.decode) r =

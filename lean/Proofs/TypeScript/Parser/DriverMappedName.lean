@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx
   {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
-private theorem bracket_spec (a : Ready src s t key.lead ctx pos first ro)
+private theorem bracket_spec [src.Fresh] (a : Ready src s t key.lead ctx pos first ro)
     (paramRel : full.Means src.spec t key.parameter param) {id : Option full.NodeId}
     (nm : Slot src t id «name») :
     bracket src t key id pos ⦃ next u => Goal src s key.lead first
@@ -37,7 +37,7 @@ private theorem bracket_spec (a : Ready src s t key.lead ctx pos first ro)
     exact marker_spec (key := key) (a.advance more (stop := stop) (last := tr) le bound seen)
       (paramRel.grow more.2.2.1) (nm.grow more)
 
-private theorem name_spec (a : Ready src s t key.lead ctx pos first ro)
+private theorem name_spec [src.Fresh] (a : Ready src s t key.lead ctx pos first ro)
     (paramRel : full.Means src.spec t key.parameter param) :
     Goal src s key.lead first
       ((input src key.lead ctx).remap key.lead.left.start.val ro param pos.val)
@@ -80,7 +80,7 @@ private theorem name_spec (a : Ready src s t key.lead ctx pos first ro)
       (a.advance more (stop := item.stop) (last := tr) (valid.lo.trans valid.gap) valid.bound tokens)
       p (Slot.ofNode valid.node_rel.2.2)
 
-theorem parameter_spec (a : Ready src s t lead ctx pos first ro) :
+theorem parameter_spec [src.Fresh] (a : Ready src s t lead ctx pos first ro) :
     Goal src s lead first ((input src lead ctx).parameter lead.left.start.val ro pos.val)
       (.Call (.Node .MappedTypeParameter) {lead.q with pos} (.Types (.MappedKey lead pos))) t := by
   let q := {lead.q with pos}

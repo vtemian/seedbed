@@ -72,7 +72,7 @@ private theorem finish_eq (t : full.Parser) (head : Head) (p : full.Parsed) :
     finish t head p = publish t ⟨⟨head.start, p.span.stop⟩, head.inner.context, head.shape.build p.id⟩ := by
   cases hs : head.shape <;> simp only [finish, hs, Shape.build, Std.bind_ok]
 
-theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
+theorem Ready.finish_spec [src.Fresh] (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : head.inner.pos.val ≤ item.span.stop.val)
@@ -90,7 +90,7 @@ theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
   simp [same, tokens, a.tokens item.span.stop.val]
 
-theorem Ready.finish_cursor_spec (a : Ready src s t head ctx pre first)
+theorem Ready.finish_cursor_spec [src.Fresh] (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) {stop : Nat}
     (valid : item.Valid src.spec head.inner.pos.val u value stop)

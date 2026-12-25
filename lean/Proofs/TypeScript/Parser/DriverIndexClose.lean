@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem index_close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem index_close_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode) (h : t.log.Valid)
     (hc : head.context = full.project ctx) (lo : head.start.val ≤ head.items.span.start.val)
     (rel : full.ItemsRel src.spec t head.items v head.items.span.stop.val) :

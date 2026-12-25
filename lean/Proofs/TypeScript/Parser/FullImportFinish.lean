@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-theorem clause_finish_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem clause_finish_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (start : Usize) (phase : Full.ImportPhase) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)

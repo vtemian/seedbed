@@ -10,7 +10,7 @@ open module_statement
 variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
-private theorem route_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
+private theorem route_spec [src.Fresh] (h : Ready src s t lead ctx pos first) (typed : Bool) :
     route src t lead pos typed ⦃ next u => delivers src s lead.q
       (Full.reExportRoute src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         lead.start.val pos.val typed first) next u ⦄ := by
@@ -37,7 +37,7 @@ private theorem route_spec (h : Ready src s t lead ctx pos first) (typed : Bool)
     simp only [ite_eq_right hk, h.saved]
     exact rollback_spec h.log h.ext
 
-private theorem phase_spec (h : Ready src s t lead ctx pos first) :
+private theorem phase_spec [src.Fresh] (h : Ready src s t lead ctx pos first) :
     phase src t lead pos ⦃ next u => delivers src s lead.q
       (Full.reExportPhase src.spec ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         lead.start.val pos.val first) next u ⦄ := by
@@ -67,7 +67,7 @@ private theorem phase_spec (h : Ready src s t lead ctx pos first) :
     rw [hit]
     exact route_spec (h.push (tr := tr) more le hi seen) true
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.specifier
 
 open Spec.TypeScript
 
-theorem attempt_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem attempt_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     attempt src s q typed aliased ⦃ r out => full.Post (PartRel (specSource src.src)) s r out

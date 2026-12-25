@@ -41,7 +41,7 @@ theorem State.cursor (h : State src s t head ctx d start inside pos values first
 theorem State.high (h : State src s t head ctx d start inside pos values first) :
     pos ≤ src.spec.bytes.length := h.cursor.le.trans h.valid.rel.bounds.2
 
-theorem State.step (h : State src s t head ctx d start inside pos values first)
+theorem State.step [src.Fresh] (h : State src s t head ctx d start inside pos values first)
     (valid : s.log.Valid) (ih : Children src d) (mode : ctx.mode = specMode s.mode)
     (fallback : Bool) (miss : Initial.Reply Full.Node)
     (next : Full.Node → Nat → Initial.Reply Full.Node)

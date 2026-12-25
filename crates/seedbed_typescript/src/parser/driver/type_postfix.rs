@@ -28,7 +28,7 @@ enum Form {
 }
 
 fn follows(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -47,7 +47,7 @@ fn follows(
 }
 
 fn route(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     item: &Token,
@@ -92,7 +92,7 @@ fn append(
 }
 
 fn bracket(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     pos: usize,
@@ -107,7 +107,7 @@ fn bracket(
     append(state, prefix, stop, kind)
 }
 
-fn tail(src: Input<'_>, state: &mut Parser, head: Head, mut read: cursor::Read) -> Step {
+fn tail(src: Input<'_, '_>, state: &mut Parser, head: Head, mut read: cursor::Read) -> Step {
     loop {
         let left = read.node;
         let item = match scan(src, read.stop, Goal::Normal, state.mode) {
@@ -154,7 +154,7 @@ fn tail(src: Input<'_>, state: &mut Parser, head: Head, mut read: cursor::Read) 
 }
 
 pub(super) fn after_index(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     prefix: Prefix,
     pos: usize,
@@ -184,7 +184,7 @@ pub(super) fn after_index(
     }
 }
 
-pub(super) fn after_head(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_head(src: Input<'_, '_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => tail(src, state, head, item),

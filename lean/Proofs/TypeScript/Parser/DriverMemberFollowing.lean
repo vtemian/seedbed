@@ -12,7 +12,7 @@ def Following.check : Following → Except Initial.Failure Unit
   | .Property => .ok ()
   | .Exhausted => .error .exhausted
 
-private theorem property_ahead_spec (src : reader.Input) (mode : token.Mode)
+private theorem property_ahead_spec (src : reader.Input) [src.Fresh] (mode : token.Mode)
     (depth pos : Usize) (ctx : Initial.Context) (question : Bool)
     (hm : ctx.mode = specMode mode) :
     property_ahead src mode depth pos question ⦃ r => r.check =

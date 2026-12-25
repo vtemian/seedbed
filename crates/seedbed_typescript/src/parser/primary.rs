@@ -25,7 +25,7 @@ pub(super) fn permits_reference(ctx: Context, kind: TokenKind) -> bool {
 }
 
 fn name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     role: NameRole,
@@ -52,11 +52,19 @@ pub fn parse_binding_identifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_binding_identifier(Input { src, entry: None }, state, request)
+    read_binding_identifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_binding_identifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -68,11 +76,19 @@ pub fn parse_property_identifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_property_identifier(Input { src, entry: None }, state, request)
+    read_property_identifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_property_identifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -84,11 +100,19 @@ pub fn parse_identifier_reference(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_identifier_reference(Input { src, entry: None }, state, request)
+    read_identifier_reference(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_identifier_reference(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -100,11 +124,19 @@ pub fn parse_label_identifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_label_identifier(Input { src, entry: None }, state, request)
+    read_label_identifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_label_identifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -112,7 +144,7 @@ pub(super) fn read_label_identifier(
 }
 
 pub(super) fn read_fixed_leaf(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     expected: TokenKind,
@@ -137,11 +169,19 @@ pub fn parse_this_expression(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_this_expression(Input { src, entry: None }, state, request)
+    read_this_expression(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_this_expression(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -153,11 +193,19 @@ pub fn parse_super_keyword(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_super_keyword(Input { src, entry: None }, state, request)
+    read_super_keyword(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_super_keyword(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -169,11 +217,19 @@ pub fn parse_private_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_private_name(Input { src, entry: None }, state, request)
+    read_private_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_private_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -211,11 +267,19 @@ pub fn parse_literal(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_literal(Input { src, entry: None }, state, request)
+    read_literal(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_literal(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -384,10 +448,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 0);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

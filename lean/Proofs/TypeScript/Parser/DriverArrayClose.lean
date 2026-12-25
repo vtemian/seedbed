@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.driver.array_binding
 open Spec.TypeScript
 open list (Head)
 
-theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (t : full.Parser) (head : Head) (ctx : Initial.Context)
     {v : Initial.Items Full.Node} (hm : ctx.mode = specMode t.mode)
     (hc : head.context = full.project ctx) (h : t.log.Valid) (h32 : U32.max < Usize.max)
     (lo : head.start.val ≤ head.items.span.stop.val)

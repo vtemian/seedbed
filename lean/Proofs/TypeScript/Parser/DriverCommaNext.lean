@@ -18,7 +18,7 @@ private theorem request_eq (o : Owner) (head : Head) :
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
-theorem next_spec (src : reader.Input) (mode : token.Mode) (o : Owner) (head : Head)
+theorem next_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (o : Owner) (head : Head)
     (ctx : Initial.Context) (depth : Nat) (hm : ctx.mode = specMode mode) :
     next src mode o head ⦃ k =>
       let a := o.read src ctx depth head.items.span.stop.val

@@ -105,7 +105,7 @@ fn next(ident: NodeId, head: Head) -> Step {
     )
 }
 
-fn close(src: Input<'_>, state: &mut Parser, ident: NodeId, head: Head) -> Step {
+fn close(src: Input<'_, '_>, state: &mut Parser, ident: NodeId, head: Head) -> Step {
     let pos = head.items.span.stop;
     let stop = match type_close::required(src, state, pos, TokenKind::RightBrace) {
         Ok(end) => end,
@@ -125,7 +125,7 @@ fn close(src: Input<'_>, state: &mut Parser, ident: NodeId, head: Head) -> Step 
 }
 
 fn after_member(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     ident: NodeId,
     head: Head,
@@ -149,7 +149,7 @@ fn after_member(
     }
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Key(q, saved) => after_key(q, saved, reply),
         Phase::Value(key) => after_value(state, key, reply),
@@ -157,7 +157,7 @@ pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Re
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let lead = match type_declaration::head(src, state, q, TokenKind::KwEnum) {
         Ok(lead) => lead,
         Err(e) => return failed(e),

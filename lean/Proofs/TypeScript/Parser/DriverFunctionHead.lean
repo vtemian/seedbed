@@ -71,7 +71,7 @@ structure Before (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : Ini
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context} {key : Key}
   {kind : Initial.FunctionKind} {build : Full.FunctionBuilder} {first : Initial.Derivation}
 
-theorem Before.advance (h : Before src s t key ctx kind build first)
+theorem Before.advance [src.Fresh] (h : Before src s t key ctx kind build first)
     {u : full.Parser} (more : full.Extends t u) {pos : Usize} (lo : key.q.pos.val ≤ pos.val)
     {tr : Initial.Derivation}
     (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed)

@@ -21,7 +21,7 @@ abbrev calls (src : reader.Input) (q : full.Request) :=
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {x : token.Token}
 
-private theorem bang_child_spec (a : Prefix src s t q ctx x) :
+private theorem bang_child_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     (do let k ← bang_child src t.mode (header s q x false); ok (k, t)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (answer src s q ctx x false
         (Full.docBangChild src.spec ctx x.span.stop.val (calls src q))) next u ⦄ := by
@@ -50,7 +50,7 @@ private theorem bang_child_spec (a : Prefix src s t q ctx x) :
   rw [WP.spec_ok]
   exact done
 
-theorem bang_spec (a : Prefix src s t q ctx x) :
+theorem bang_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     bang src t (header s q x false) ⦃ next u =>
       Delivers src (q.depth.val + 1) (answer src s q ctx x false
         (Full.constituentReply src.spec ctx x.span.stop.val .intersection
@@ -80,7 +80,7 @@ theorem bang_spec (a : Prefix src s t q ctx x) :
     · exact bang_child_spec a
     · exact missing_spec a false
 
-private theorem nullable_child_spec (a : Prefix src s t q ctx x) :
+private theorem nullable_child_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     nullable_child src t (header s q x true) ⦃ next u =>
       Delivers src (q.depth.val + 1) (answer src s q ctx x true
         (Full.docQuestionChild src.spec ctx x.span.stop.val (calls src q))) next u ⦄ := by
@@ -108,7 +108,7 @@ private theorem nullable_child_spec (a : Prefix src s t q ctx x) :
       exact request_spec a true .«Type» rfl rfl
     · exact missing_spec a true
 
-private theorem unknown_spec (a : Prefix src s t q ctx x) :
+private theorem unknown_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     publish t ⟨x.span, q.context, .JsDocUnknownType⟩ ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (.hit
         (Full.Node.inContext ctx (specSpan x.span) .jSDocUnknownType .nil) x.span.stop.val
@@ -126,7 +126,7 @@ private theorem unknown_spec (a : Prefix src s t q ctx x) :
   refine ⟨a.ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
   simp [same, a.tokens]
 
-theorem question_spec (a : Prefix src s t q ctx x) :
+theorem question_spec [src.Fresh] (a : Prefix src s t q ctx x) :
     question src t (header s q x true) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (Full.docQuestionAfter src.spec ctx q.pos.val (specToken x) (calls src q)))

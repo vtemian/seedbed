@@ -22,7 +22,7 @@ def finish (src : reader.Input) (head : Open) (ctx : Initial.Context)
       | some n => .hit (Full.jsxFragmentNode ctx v xs n) q {}
     | some _ => Full.jsxJoined src.spec.bytes ctx v (some (xs, last)) q
 
-private theorem publish_pair (src : reader.Input) (s u : full.Parser) (head : Open)
+private theorem publish_pair (src : reader.Input) [src.Fresh] (s u : full.Parser) (head : Open)
     (ctx : Initial.Context) (v last : Full.Node) (ids : full.Items) (xs : Initial.Items Full.Node)
     (p : full.Parsed) (tr : Initial.Derivation) (depth : Nat) (wide : U32.max < Usize.max)
     (ext : full.Extends s u) (seen : Trace s u tr)
@@ -52,7 +52,7 @@ private theorem publish_pair (src : reader.Input) (s u : full.Parser) (head : Op
     simp [node, built, e, full.fullFlags_project, a, b, items.2, valid.node.2.1, close.2.1,
       Full.Node.inContext, Full.Node.jsxPair, Full.jsxFragmentNode, specSpan]
 
-theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Open) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Open) (ctx : Initial.Context)
     (v : Full.Node) (ids : full.Items) (xs : Initial.Items Full.Node)
     (tr : Initial.Derivation) (h : s.log.Valid) (wide : U32.max < Usize.max)
     (ih : Children src head.lead.q.depth.val) (hm : ctx.mode = specMode t.mode)

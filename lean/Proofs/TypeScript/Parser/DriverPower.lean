@@ -13,7 +13,7 @@ theorem allows_eq (mode : token.Mode) (k : token.TokenKind) :
   cases k <;> simp only [unary.unary_op, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
     first | rfl | (cases mode <;> rfl)
 
-private theorem after_base_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem after_base_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (first : token.Token) (left : full.Parsed) (a : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -83,7 +83,7 @@ private theorem bind_first {a : Full.Node} {q : Nat} {tr : Initial.Derivation}
   rw [Initial.bindReply]
   cases k a q <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start src s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)

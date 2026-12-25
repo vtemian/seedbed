@@ -41,7 +41,7 @@ def wrap (q : full.Request) (key : Option full.Parsed) (ty : full.Parsed) : full
   ⟨⟨(key.getD ty).span.start, ty.span.stop⟩, q.context,
     .JsDocParameter (key.map full.Parsed.id) ty.id⟩
 
-theorem published {src : reader.Input} {s u : full.Parser} {q : full.Request}
+theorem published {src : reader.Input} [src.Fresh] {s u : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {key : Option full.Parsed} {id : Option Full.Node}
     {ty : cursor.Read} {v : Full.Node} {start : Nat} {tr : Initial.Derivation}
     (h32 : U32.max < Usize.max) (ext : full.Extends s u) (hc : q.context = full.project ctx)

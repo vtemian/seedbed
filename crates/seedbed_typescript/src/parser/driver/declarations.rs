@@ -10,7 +10,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn missing(src: Input<'_>, state: &Parser, context: Context, pos: usize) -> bool {
+fn missing(src: Input<'_, '_>, state: &Parser, context: Context, pos: usize) -> bool {
     let Ok(word) = scan(src, pos, Goal::Normal, state.mode) else {
         return false;
     };
@@ -47,7 +47,7 @@ pub(super) fn finish(
 }
 
 fn contents(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     prefix: (usize, Span),
@@ -62,7 +62,7 @@ fn contents(
 }
 
 fn word(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     kind: DeclarationKind,
@@ -75,11 +75,11 @@ fn word(
     }
 }
 
-pub(super) fn using_declaration(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn using_declaration(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     word(src, state, q, DeclarationKind::Using, TokenKind::KwUsing)
 }
 
-pub(super) fn await_using(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn await_using(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let mode = Mode::Word(q.context);
     let first = match import_token::take(src, state, q.pos, TokenKind::KwAwait, mode) {
@@ -101,7 +101,7 @@ pub(super) fn await_using(src: Input<'_>, state: &mut Parser, q: Request) -> Ste
     contents(src, state, q, (saved, span), DeclarationKind::AwaitUsing)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

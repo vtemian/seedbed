@@ -9,7 +9,7 @@ namespace seedbed_typescript.parser.modifier_list
 
 open Spec.TypeScript
 
-theorem starts_static_spec (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+theorem starts_static_spec (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     starts_static src pos mode ⦃ r => r = Full.Read.startsStatic src.spec pos.val (specMode mode) ⦄ := by
   unfold starts_static Full.Read.startsStatic
   step as ⟨item, hi⟩
@@ -23,7 +23,7 @@ theorem starts_static_spec (src : reader.Input) (pos : Usize) (mode : token.Mode
     apply Bool.eq_iff_iff.mpr
     simp
 
-theorem non_static_modifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem non_static_modifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     non_static_modifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -51,7 +51,7 @@ def ModifierRel (src : Source) (start : Nat) (s : full.Parser) (items : full.Ite
   full.ItemsRel src s items v stop ∧ items.span.start.val = start ∧ items.trailing_comma = false ∧
   items.values.val.length ≤ items.span.stop.val ∧ full.Resolved src s items.values.val v.values
 
-theorem read_modifier_rest_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_modifier_rest_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (items : full.Items) (values : List Full.Node) (ctx : Initial.Context)
     (fuel : Nat) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)

@@ -40,7 +40,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (depth : Nat) (ctx : In
 variable {src : reader.Input} {s t u : full.Parser} {depth : Nat} {ctx : Initial.Context}
   {head after : Head} {items done : Initial.Items Full.Node} {first more : Initial.Derivation}
 
-theorem Ready.advance (ready : Ready src s t depth ctx head items first)
+theorem Ready.advance [src.Fresh] (ready : Ready src s t depth ctx head items first)
     (ext : full.Extends t u) {stop : Nat}
     (rel : list.CommaRel src.spec head u after done stop)
     (ht : trace.view u.log.entries = trace.view t.log.entries ++ more.observed) :
@@ -49,7 +49,7 @@ theorem Ready.advance (ready : Ready src s t depth ctx head items first)
     (congrArg UScalar.val rel.2.2.1).trans ready.level, rel.1.trans ready.saved,
     ready.ext.trans ext, rel.2.2.2.2.2.2, by simp [ht, ready.tokens]⟩
 
-theorem Ready.grow (ready : Ready src s t depth ctx head items first)
+theorem Ready.grow [src.Fresh] (ready : Ready src s t depth ctx head items first)
     (ext : full.Extends t u) (ht : u.log.entries = t.log.entries) :
     Ready src s u depth ctx head items first :=
   ⟨ready.mode.trans (congrArg specMode ext.1.symm), ready.context, ready.level, ready.saved,
@@ -64,7 +64,7 @@ theorem Ready.bound (ready : Ready src s t depth ctx head items first) :
   rw [ready.cursor]
   exact ready.valid.rel.bounds.2
 
-theorem rejected_miss {d : Nat} {a : Initial.Reply Full.Delimited}
+theorem rejected_miss [src.Fresh] {d : Nat} {a : Initial.Reply Full.Delimited}
     (h : s.log.Valid) (ext : full.Extends s t) (miss : a = .fail .miss) :
     (do let log ← t.log.rewind s.log.live
         let k ← failed .Miss
@@ -75,7 +75,7 @@ theorem rejected_miss {d : Nat} {a : Initial.Reply Full.Delimited}
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, miss⟩
 
-theorem rejected_lexical (site : Site) (e : error.LexError)
+theorem rejected_lexical [src.Fresh] (site : Site) (e : error.LexError)
     (h : s.log.Valid) (ext : full.Extends s t) :
     rejected t site s.log.live (.Lexical e) ⦃ next u => Goal src s depth site ctx first
       (.fail (.lexical (specLexError e))) next u ⦄ := by
@@ -88,7 +88,7 @@ theorem rejected_lexical (site : Site) (e : error.LexError)
     apply rejected_miss h ext
     rfl
 
-theorem rejected_syntax (site : Site) (p : Usize)
+theorem rejected_syntax [src.Fresh] (site : Site) (p : Usize)
     (h : s.log.Valid) (ext : full.Extends s t) :
     rejected t site s.log.live (.SyntaxError p) ⦃ next u => Goal src s depth site ctx first
       (.fail (.syntaxError p.val)) next u ⦄ := by

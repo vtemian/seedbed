@@ -14,7 +14,7 @@ theorem name_ahead_eq (x : token.Token) :
     show specTokenKind .LeftBracket = .leftBracket by rfl]
   by_cases h : specTokenKind x.kind = .leftBracket <;> simp [h]
 
-theorem keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem keyword_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (getter : Bool)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -66,7 +66,7 @@ theorem keyword_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       simp only [driver.resume, resume_signature, resume]
       exact after_name_spec ready u reply post
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

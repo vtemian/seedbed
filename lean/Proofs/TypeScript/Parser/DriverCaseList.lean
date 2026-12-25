@@ -9,7 +9,7 @@ open list (Head)
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {d start inside pos : Nat} {values : List Full.Node} {first : Initial.Derivation}
 
-private theorem State.close_spec (h : State src s t head ctx d start inside pos values first)
+private theorem State.close_spec [src.Fresh] (h : State src s t head ctx d start inside pos values first)
     (mode : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max) :
     close src t head ⦃ next u => Goal src s d first (Full.caseClose src.spec ctx start
       ⟨⟨inside, pos⟩, values, false⟩ pos) next u ⦄ := by
@@ -45,7 +45,7 @@ private theorem State.close_spec (h : State src s t head ctx d start inside pos 
     exact Delivers.done ⟨(h.ext.trans ext).trans more, _, _, first.append (tr.append {}), rfl,
       ⟨item, rfl, rel⟩, by simp [same, seen, h.seen]⟩
 
-private theorem rest_spec (fuel : Nat)
+private theorem rest_spec [src.Fresh] (fuel : Nat)
     (h : State src s t head ctx d start inside pos values first)
     (valid : s.log.Valid) (ih : Children src d) (mode : ctx.mode = specMode s.mode)
     (h32 : U32.max < Usize.max) (bound : src.spec.bytes.length - pos < fuel) :
@@ -76,7 +76,7 @@ private theorem rest_spec (fuel : Nat)
     simp only [after_item, ↓reduceIte]
     exact last.close_spec mode h32
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     case_list.start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

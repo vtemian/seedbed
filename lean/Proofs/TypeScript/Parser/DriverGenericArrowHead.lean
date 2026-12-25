@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.generic_arrow_head
 
 open Spec.TypeScript
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val)
     (on : Full.driverRules .generic_arrow_head = true) :

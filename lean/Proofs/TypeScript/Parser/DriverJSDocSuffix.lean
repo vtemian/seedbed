@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser
 
 theorem reader.Input.with_entry_eq (src : reader.Input) (pos : Usize) :
     src.with_entry pos = ok (src.entered pos) := by
-  rcases src with ⟨_, _ | _⟩ <;> rfl
+  rcases src with ⟨_, _ | _, _⟩ <;> rfl
 
 namespace driver.jsdoc_type
 
@@ -45,7 +45,7 @@ theorem Ready.modeAt (a : Ready src s head ctx) (ext : full.Extends s t) :
     ctx.mode = specMode t.mode :=
   a.mode.trans (congrArg specMode ext.1.symm)
 
-private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t)
+private theorem publish_equal [src.Fresh] (a : Ready src s head ctx) (ext : full.Extends s t)
     (valid : item.Valid src.spec.bytes head.q.pos.val t value item.stop.val)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed)
     (eq : token.Token)
@@ -86,7 +86,7 @@ private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t
   refine ⟨_, rfl, (ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, rel⟩, ?_⟩
   simp [same, tokens, ht]
 
-theorem Ready.optional_spec (a : Ready src s head ctx) (ext : full.Extends s t)
+theorem Ready.optional_spec [src.Fresh] (a : Ready src s head ctx) (ext : full.Extends s t)
     (valid : item.Valid src.spec.bytes head.q.pos.val t value item.stop.val)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     optional src t head item ⦃ next u => Complete src s head

@@ -37,7 +37,7 @@ theorem left_bounds (rel : full.NodeRel src.spec t left node left.span.stop.val)
   rw [rel.2.1] at bounds
   exact bounds
 
-theorem wrap_spec {types : Option full.Items} {args : Option Full.Delimited}
+theorem wrap_spec [src.Fresh] {types : Option full.Items} {args : Option Full.Delimited}
     (stop : Usize) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hc : q.context = full.project ctx)
     (rel : full.NodeRel src.spec t left node left.span.stop.val)

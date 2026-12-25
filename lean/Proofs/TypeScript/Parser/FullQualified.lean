@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.qualified
 
 open Spec.TypeScript
 
-theorem read_qualified_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_qualified_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_qualified_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -72,6 +72,6 @@ theorem parse_qualified_name_spec (src : Slice U8) (s : full.Parser) (q : full.R
       (Initial.run Full.grammar (specSource src) q.depth.val .qualified_name ctx q.pos.val) ⦄ := by
   rw [parse_qualified_name]
   simpa only [reader.Input.run_plain] using
-    read_qualified_name_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_qualified_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.qualified

@@ -10,6 +10,7 @@ open Spec.TypeScript
 
 structure Plan where
   src : reader.Input
+  [fresh : src.Fresh]
   s : full.Parser
   q : full.Request
   front : parameter.Front
@@ -25,6 +26,8 @@ structure Plan where
   kinds : ∀ ms, mods = some ms → Full.modifierKinds ms.values = true
   declared : ∀ ms, mods = some ms → ctx.flags.classMember.any (·.declared) =
     ms.values.any (fun n => n.kind == .declareKeyword)
+
+attribute [instance] Plan.fresh
 
 namespace Plan
 

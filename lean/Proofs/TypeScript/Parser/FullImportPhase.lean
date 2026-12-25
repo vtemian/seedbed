@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-private theorem normal_scan (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+private theorem normal_scan (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     ∃ r, reader.scan src pos .Normal mode = ok r ∧
       specScan r = Initial.Doc.Reader.scan ⟨(specMode mode), src.spec.entry⟩ src.spec.bytes pos.val .normal :=
   file.result_of_spec (reader.scan_spec src pos .Normal mode)
@@ -16,7 +16,7 @@ private theorem kind_bool (a b : TokenKind) : decide (a = b) = (a == b) := by
   apply Bool.eq_iff_iff.mpr
   simp
 
-private theorem type_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.Mode)
+private theorem type_ahead_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     type_ahead src pos mode (full.project ctx) =
       ok (Full.Read.typePhaseAhead src.spec ctx pos.val) := by
@@ -53,7 +53,7 @@ private theorem type_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.M
       cases ctx.permitsReference (specTokenKind x.kind) <;>
       cases (specTokenKind x.kind == .star) <;> rfl
 
-private theorem defer_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.Mode) :
+private theorem defer_ahead_eq (src : reader.Input) [src.Fresh] (pos : Usize) (mode : token.Mode) :
     defer_ahead src pos mode =
       ok (Full.Read.deferPhaseAhead src.spec (specMode mode) pos.val) := by
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
@@ -84,7 +84,7 @@ private theorem defer_ahead_eq (src : reader.Input) (pos : Usize) (mode : token.
     · simp [he]
     · simp [hc, he]
 
-theorem read_import_phase_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+theorem read_import_phase_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode) :
     read_import_phase src mode (full.project ctx) first =
       ok (full.projectPhase (Full.Read.selectImportPhase src.spec ctx (specToken first))) := by

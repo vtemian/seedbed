@@ -11,7 +11,7 @@ pub(super) struct Marks {
 }
 
 pub(super) fn marker(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,
@@ -31,7 +31,7 @@ pub(super) fn marker(
 }
 
 pub(super) fn read(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     pos: usize,
     enabled: bool,

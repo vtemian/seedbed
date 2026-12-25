@@ -7,12 +7,12 @@ namespace seedbed_typescript.parser.driver.declaration_ahead
 
 open Spec.TypeScript
 
-private theorem walk_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem walk_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (fuel : Nat) (q : full.Request) (word : token.Token)
     (hc : q.context = full.project ctx)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken word))
     (bound : src.spec.bytes.length - q.pos.val < fuel) :
-    walk_loop src.src src.entry mode q word =
+    walk_loop src.src src.entry src.ahead mode q word =
       ok (Full.declarationWalk src.spec ctx q.pos.val fuel) := by
   induction fuel generalizing q word with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
@@ -41,7 +41,7 @@ private theorem walk_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
             (Nat.le_of_lt_succ bound)
           exact recur {q with pos := word.span.stop} next hc hn.symm rest
 
-theorem ahead_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     ahead src mode q = ok (Full.declarationAhead src.spec ctx q.pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal mode)
@@ -58,7 +58,7 @@ theorem ahead_eq (src : reader.Input) (mode : token.Mode) (q : full.Request)
     simp only [ite_eq_right h, walk]
     exact walk_eq src mode ctx hm _ q word hc hs.symm (Nat.lt_succ_self _)
 
-private theorem pair_eq (src : reader.Input) (mode : token.Mode) (p : Usize)
+private theorem pair_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (p : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     pair src mode p = ok (Full.Read.modifierPair src.spec ctx p.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src p .Normal mode)
@@ -83,7 +83,7 @@ private theorem pair_eq (src : reader.Input) (mode : token.Mode) (p : Usize)
           seedbed_typescript.parser.named.property_word_eq]
         cases (specToken next).precedingLineBreak <;> rfl
 
-theorem item_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem item_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     item src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
@@ -98,7 +98,7 @@ theorem item_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     | exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | exact Delivers.forward (ih s q (.Node .Statement) ctx rfl hm hc h)
 
-theorem declaration_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem declaration_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     declaration src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s

@@ -6,7 +6,7 @@ use crate::parser::type_word::invalid_escape;
 use crate::token::{Goal, Token, TokenKind};
 
 fn signed_tail(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     context: Context,
     sign: Token,
@@ -29,7 +29,7 @@ fn signed_tail(
 }
 
 fn modifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     readonly: bool,
@@ -75,11 +75,19 @@ pub fn parse_optional_modifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
-    read_optional_modifier(Input { src, entry: None }, state, request)
+    read_optional_modifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_optional_modifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -91,11 +99,19 @@ pub fn parse_readonly_modifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
-    read_readonly_modifier(Input { src, entry: None }, state, request)
+    read_readonly_modifier(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_readonly_modifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -219,10 +235,11 @@ mod tests {
         }
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

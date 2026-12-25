@@ -5,7 +5,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn path_boundary(src: Input<'_>, mode: Mode, word_stop: usize, stop: usize) -> bool {
+fn path_boundary(src: Input<'_, '_>, mode: Mode, word_stop: usize, stop: usize) -> bool {
     if word_stop < stop {
         match scan(src, stop, Goal::Normal, mode) {
             Ok(next) => next.leading.is_empty(),
@@ -21,11 +21,19 @@ pub fn parse_jsdoc_namepath_type(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsdoc_namepath_type(Input { src, entry: None }, state, request)
+    read_jsdoc_namepath_type(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub(super) fn read_jsdoc_namepath_type(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -129,10 +137,11 @@ mod tests {
         assert!(parse_jsdoc_namepath_type(src, &mut state, probe).is_ok());
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

@@ -44,7 +44,7 @@ private theorem emit_spec (src : Source) (s : full.Parser) (f : Form) (context :
     cases f <;> simp only [compoundKind, hc, rel.2] <;> rfl
   · cases f <;> rfl
 
-theorem close_spec (src : reader.Input) (s : full.Parser) (f : Form) (context : full.Context)
+theorem close_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (f : Form) (context : full.Context)
     (start : Usize) (items : full.Items) (ctx : Initial.Context) {v : Initial.Items Full.Node}
     (hm : ctx.mode = specMode s.mode) (hc : context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (lo : start.val ≤ items.span.stop.val)

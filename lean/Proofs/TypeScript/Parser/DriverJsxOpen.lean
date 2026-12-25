@@ -11,7 +11,7 @@ open seedbed_typescript.parser.driver.jsx
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {left : Token} {first : Initial.Derivation}
 
-private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
+private theorem Ready.types_spec [src.Fresh] («name» : full.Parsed) (key : Full.Node)
     (h : Ready src s t lead ctx left first «name».span.stop)
     (keyId : full.Means src.spec t «name».id key) :
     jsx.Goal src s lead.q.depth.val (deliver src lead ctx first
@@ -54,7 +54,7 @@ private theorem Ready.types_spec («name» : full.Parsed) (key : Full.Node)
       (keyId.grow more.2.2.1) (by rw [full.resolveOptionalItems, rel.inner.2]; rfl))
     intro k good; rw [WP.spec_ok]; exact good
 
-private theorem Ready.arguments_spec («name» : full.Parsed) (key : Full.Node)
+private theorem Ready.arguments_spec [src.Fresh] («name» : full.Parsed) (key : Full.Node)
     (h : Ready src s t lead ctx left first «name».span.stop)
     (keyId : full.Means src.spec t «name».id key) :
     after_name src t lead (.Ok (.Node «name»)) ⦃ next u => jsx.Goal src s lead.q.depth.val
@@ -81,7 +81,7 @@ private theorem Ready.arguments_spec («name» : full.Parsed) (key : Full.Node)
     apply WP.spec_bind (next.attrs_spec «name».id none key none keyId rfl)
     intro k good; rw [WP.spec_ok]; exact good
 
-private theorem Ready.name_spec (pos : Usize) (h : Ready src s t lead ctx left first pos) :
+private theorem Ready.name_spec [src.Fresh] (pos : Usize) (h : Ready src s t lead ctx left first pos) :
     jsx.Goal src s lead.q.depth.val (deliver src lead ctx first
       (Initial.bindReply (Run src lead.q.depth.val .jsx_tag_name ctx pos.val) fun «name» p =>
         Initial.bindReply (Full.jsxTypeArgs src.spec ctx (Run src lead.q.depth.val) p)
@@ -114,7 +114,7 @@ private theorem Ready.name_spec (pos : Usize) (h : Ready src s t lead ctx left f
     rw [hit, Full.import_bind_hit, deliver, Full.prependReply_append]
     exact Ready.arguments_spec «name» v next means
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => jsx.Goal src s q.depth.val (Initial.bindReply

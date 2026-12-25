@@ -13,7 +13,7 @@ use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn resume(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     pos: usize,
@@ -70,7 +70,7 @@ fn begin(state: &mut Parser, q: Request, keyword: Token, left: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let Ok(keyword) = scan(src, q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };

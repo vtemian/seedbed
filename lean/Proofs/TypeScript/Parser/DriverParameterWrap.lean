@@ -41,7 +41,7 @@ private theorem has_front (valid : head.Valid src.spec s t ctx mods dots binding
     obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp h
     rfl
 
-theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
+theorem wrap_spec [src.Fresh] {d : Nat} {first last : Initial.Derivation}
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec s t ctx mods dots binding marker)
     (hp : OptionalNode src.spec t p ty) (hi : OptionalNode src.spec t i init)

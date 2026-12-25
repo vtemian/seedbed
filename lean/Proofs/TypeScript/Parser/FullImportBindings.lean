@@ -11,7 +11,7 @@ def BindingsRel (src : Source) (out : full.Parser) (p : Bindings)
     full.resolveOptional (full.decode src out.nodes.val) p.«name» = some v.1 ∧
     full.resolveOptional (full.decode src out.nodes.val) p.named = some v.2
 
-theorem import_bindings_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem import_bindings_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     import_bindings src s q ⦃ r out => full.Post (BindingsRel (specSource src.src)) s r out

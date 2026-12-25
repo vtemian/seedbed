@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.qualified
 
 open Spec.TypeScript
 
-theorem checked_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem checked_property_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (k : token.TokenKind) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     checked_property src s q k ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -50,7 +50,7 @@ private theorem missing_property (src : Source) (s : full.Parser) (ctx : Initial
     rfl
   · simp
 
-theorem qualified_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem qualified_property_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (next : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hi : Full.Read.scan src.spec q.pos.val .normal ctx.mode = .ok (specToken next)) :

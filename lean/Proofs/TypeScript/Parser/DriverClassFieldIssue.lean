@@ -25,7 +25,7 @@ private theorem termination_eq (n : Nat) (x : Token) :
   · rfl
   cases Initial.insertion .statement x <;> rfl
 
-theorem Ready.issue_spec (h : Ready src s t head ctx id bang ty first)
+theorem Ready.issue_spec [src.Fresh] (h : Ready src s t head ctx id bang ty first)
     {i : Option full.NodeId} {v : Option Full.Node} (hi : Opt src t i v)
     (x : token.Token) :
     issue t head i x ⦃ r => r.map (·.val) = Full.fieldIssue ctx id ty v (specToken x) ⦄ := by

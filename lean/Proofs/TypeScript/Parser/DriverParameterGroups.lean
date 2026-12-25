@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.parameter
 
 open Spec.TypeScript
 
-theorem after_groups_none (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem after_groups_none (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.entries = s.log.entries)
@@ -25,7 +25,7 @@ theorem after_groups_none (src : reader.Input) (s t : full.Parser) (q : full.Req
   rw [hit]
   exact ready
 
-theorem after_groups_some (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem after_groups_some (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (items : full.Items) (v : Initial.Items Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

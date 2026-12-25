@@ -24,7 +24,7 @@ private theorem comma_agrees (src : Full.Read.Input) (ctx : Initial.Context) (po
       exact ⟨t, rfl⟩
     · simp only [ite_eq_right h]
 
-theorem Loop.separator_spec (l : Loop src s head ctx items post)
+theorem Loop.separator_spec [src.Fresh] (l : Loop src s head ctx items post)
     (ext : full.Extends s t) (ht : groups.recorded s t tr) (pos : Usize)
     (eq : read src head ctx = Initial.prependReply tr
       (Full.probeParameterComma src.spec ctx none pos.val)) :

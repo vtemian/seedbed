@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.jsx_member
 
 open Spec.TypeScript
 
-theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem finish_closing_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (p : full.Parsed)
     {tagNode : Full.Node} {stop : Nat} {inner : Initial.Derivation}
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -53,7 +53,7 @@ theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.R
       simp [Initial.Derivation.append] at flushed
       simp [ht, tokens, flushed]
 
-theorem read_jsx_closing_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_jsx_closing_element_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_jsx_closing_element src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -130,6 +130,6 @@ theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : f
       (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_element ctx q.pos.val) ⦄ := by
   rw [parse_jsx_closing_element]
   simpa only [reader.Input.run_plain] using
-    read_jsx_closing_element_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_jsx_closing_element_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_member

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-theorem clause_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem clause_body_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (first : token.Token) (phase : Full.ImportPhase) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
@@ -54,7 +54,7 @@ theorem clause_body_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
     · rw [hit]; rfl
     · simp [tokens, ht]
 
-theorem read_import_clause_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_import_clause_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_import_clause src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -89,6 +89,6 @@ theorem parse_import_clause_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .import_clause ctx q.pos.val) ⦄ := by
   rw [parse_import_clause]
   simpa only [reader.Input.run_plain] using
-    read_import_clause_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_import_clause_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.clause

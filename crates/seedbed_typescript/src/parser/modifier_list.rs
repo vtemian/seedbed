@@ -7,7 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn starts_static(src: Input<'_>, pos: usize, mode: Mode) -> bool {
+fn starts_static(src: Input<'_, '_>, pos: usize, mode: Mode) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(item) => item.kind == TokenKind::KwStatic,
         Err(_) => false,
@@ -15,7 +15,7 @@ fn starts_static(src: Input<'_>, pos: usize, mode: Mode) -> bool {
 }
 
 fn non_static_modifier(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -30,7 +30,7 @@ fn non_static_modifier(
 }
 
 pub(super) fn read_modifier_rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     mut items: Items,
@@ -48,7 +48,7 @@ pub(super) fn read_modifier_rest(
 }
 
 fn modifier_tail(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     mut items: Items,
@@ -65,7 +65,7 @@ fn modifier_tail(
 }
 
 pub(super) fn read_modifier_list(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Items, ParseError> {
@@ -99,7 +99,15 @@ pub fn parse_modifier_list(
     state: &mut Parser,
     request: Request,
 ) -> Result<Items, ParseError> {
-    read_modifier_list(Input { src, entry: None }, state, request)
+    read_modifier_list(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -201,10 +209,11 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 193);
     }
 
-    fn active(src: &[u8]) -> super::Input<'_> {
+    fn active(src: &[u8]) -> super::Input<'_, '_> {
         super::Input {
             src,
             entry: Some(0),
+            ahead: None,
         }
     }
 

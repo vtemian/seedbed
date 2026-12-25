@@ -110,7 +110,7 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
       rw [finish]
       exact literal_wrapper_spec (ctx := ctx) (tr := tr) result' extendsState h32 tokens
 
-theorem negative_literal_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem negative_literal_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (pos : Nat) (minus : token.Token) (hm : ctx.mode = specMode s.mode)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hi : Initial.Doc.Reader.scan ⟨specMode s.mode, src.spec.entry⟩ src.spec.bytes pos .normal = .ok (specToken minus)) :

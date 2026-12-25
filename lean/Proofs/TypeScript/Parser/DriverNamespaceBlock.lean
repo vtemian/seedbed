@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {lead : Token × Full.Node} {names : List Full.Node} {first : Initial.Derivation}
 
-theorem Ready.block_spec (h : Ready src s t head ctx lead names first) :
+theorem Ready.block_spec [src.Fresh] (h : Ready src s t head ctx lead names first) :
     block src t head ⦃ next => Goal src s head (Initial.prependReply first
       (Full.namespaceFinish src.spec ctx head.pos.val (read src head)
         head.ns lead names)) next t ⦄ := by

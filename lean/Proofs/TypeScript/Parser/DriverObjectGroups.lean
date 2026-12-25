@@ -46,7 +46,7 @@ def Origin.read (src : reader.Input) (ctx : Initial.Context) (q : full.Request) 
 variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {o : Origin} {first : Initial.Derivation} {a : full.Items} {v : Initial.Items Full.Node}
 
-theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
+theorem after_empty [src.Fresh] (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
     after_groups src t q ⟨s.log.live, o⟩ none ⦃ next u => Delivers src (q.depth.val + 1)
       (o.post src s ctx q (.hit none q.pos.val {})) next u ⦄ := by
   cases o with
@@ -64,7 +64,7 @@ theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
     rw [WP.spec_ok]
     exact done
 
-theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
+theorem after_hit [src.Fresh] (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
     (rel : full.ItemsRel src.spec t a v a.span.stop.val)
     (hit : groups.read src q ctx = .hit v a.span.stop.val first) :
     after_groups src t q ⟨s.log.live, o⟩ (some a) ⦃ next u => Delivers src (q.depth.val + 1)
@@ -93,7 +93,7 @@ theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
     rw [WP.spec_ok]
     exact done
 
-theorem grouped (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
+theorem grouped [src.Fresh] (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
     (do let next ← groups.begin ⟨s.log.live, q, .Object ⟨s.log.live, o⟩⟩
         ok (next, s)) ⦃ next u => Delivers src (q.depth.val + 1)
       (o.post src s ctx q (Full.objectMods src.spec ctx q.pos.val q.depth.val Full.driverRules))
@@ -125,7 +125,7 @@ theorem grouped (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
     | Data => exact cursor_pending_spec h.valid ext rfl
     | Accessor | Method => exact pending_spec h.valid ext rfl
 
-theorem begin_spec (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
+theorem begin_spec [src.Fresh] (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
     «begin» src s q o ⦃ next u => Delivers src (q.depth.val + 1)
       (o.post src s ctx q (o.read src ctx q)) next u ⦄ := by
   have none : core.option.Option.is_none q.context.class_member = ctx.flags.classMember.isNone := by

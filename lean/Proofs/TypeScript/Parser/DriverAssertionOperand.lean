@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.unary
 
 open Spec.TypeScript
 
-theorem exhausted_spec {src : reader.Input} {s t : full.Parser} {depth : Nat}
+theorem exhausted_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {depth : Nat}
     (h : s.log.Valid) (ext : full.Extends s t) :
     exhausted t s.log.live ⦃ next u => Delivers src depth (nodePost src s
       (.fail .exhausted)) next u ⦄ := by
@@ -18,7 +18,7 @@ theorem exhausted_spec {src : reader.Input} {s t : full.Parser} {depth : Nat}
   apply Delivers.done
   exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, rfl⟩
 
-private theorem publish_assertion (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_assertion (src : reader.Input) [src.Fresh] (s u : full.Parser) (ctx : Initial.Context)
     (pos : Nat) (depth : Usize) (left right : token.Token) (id : full.NodeId) (ty : Full.Node)
     (p : full.Parsed) (v : Full.Node) (first last : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s u)
@@ -57,7 +57,7 @@ private theorem publish_assertion (src : reader.Input) (s u : full.Parser) (ctx 
   rw [same]
   simpa using tokens
 
-theorem call_asserted_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem call_asserted_operand (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left right : token.Token) (id : full.NodeId) (ty : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

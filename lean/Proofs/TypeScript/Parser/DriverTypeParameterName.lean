@@ -82,7 +82,7 @@ private theorem start_spec {src : Full.Read.Input} {items : full.Items} {p : ful
     rw [hk]
     exact lt.le.trans progress.1.le
 
-theorem read_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem read_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read src s q ⦃ r t => full.Post (Valid src.spec) s r t

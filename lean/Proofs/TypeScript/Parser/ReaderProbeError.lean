@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.reader
 
 open Spec.TypeScript
 
-theorem probe_error_spec (src : Input) (pos : Usize) (mode : token.Mode)
+theorem probe_error_spec (src : Input) [src.Fresh] (pos : Usize) (mode : token.Mode)
     {m : Mode} {e : Diagnostic} (hm : m = specMode mode) (hp : pos.val ≤ (specSource src.src).length)
     (hs : Full.Read.scan src.spec pos.val .normal m = .error e) :
     probe src pos mode ⦃ next => next.val = Full.Read.probe src.spec pos.val m ∧

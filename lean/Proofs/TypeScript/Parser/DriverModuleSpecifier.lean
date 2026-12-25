@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.module_attributes
 open Spec.TypeScript
 
 
-theorem specifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem specifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     specifier src s q ⦃ k u => Delivers src (q.depth.val + 1)

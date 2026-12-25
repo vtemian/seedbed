@@ -12,7 +12,7 @@ theorem update_op_eq (k : token.TokenKind) :
   simp only [update_op, kind_eq, Std.bind_ok, decide_eq_true_eq]
   cases k <;> rfl
 
-private theorem publish_postfix (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_postfix (src : reader.Input) [src.Fresh] (s u : full.Parser) (ctx : Initial.Context)
     (depth : Nat) (item : full.Parsed) (v : Full.Node) (x : token.Token) (op : Full.UpdateOp)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (rel : full.NodeRel src.spec u item v item.span.stop.val)
@@ -49,7 +49,7 @@ private theorem publish_postfix (src : reader.Input) (s u : full.Parser) (ctx : 
   · apply Delivers.done
     exact ⟨ext.trans grow, _, _, tr, rfl, ⟨p, rfl, result⟩, by rw [same]; exact tokens⟩
 
-private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
+private theorem postfix_spec (src : reader.Input) [src.Fresh] (s u : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (rel : full.NodeRel src.spec u item v item.span.stop.val)
@@ -99,7 +99,7 @@ private theorem postfix_spec (src : reader.Input) (s u : full.Parser) (ctx : Ini
         (rel.grow grow) progress key ?_
       simp [ht, tokens]
 
-theorem update_operand_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem update_operand_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s

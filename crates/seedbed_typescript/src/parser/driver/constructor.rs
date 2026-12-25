@@ -43,7 +43,7 @@ pub(super) fn lead(context: Context, kind: TokenKind) -> bool {
     ) || (NameRole::Ordinary.accepts(kind) && permits_reference(context, kind))
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let kw = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -79,7 +79,12 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step 
     )
 }
 
-pub(super) fn after_member(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_member(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    head: Head,
+    reply: Reply,
+) -> Step {
     let ctor = match reply {
         Ok(Value::Node(ctor)) => ctor,
         Err(StageError::Parse(ParseError::Miss)) => {

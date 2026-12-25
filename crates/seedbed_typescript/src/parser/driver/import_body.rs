@@ -15,7 +15,7 @@ pub(super) struct Lead {
     start: usize,
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,
@@ -65,7 +65,7 @@ pub(super) fn after_operand(state: &mut Parser, lead: Lead, reply: Reply) -> Ste
 }
 
 fn close(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     (arg, attrs): (NodeId, Option<NodeId>),
@@ -92,7 +92,7 @@ fn close(
 }
 
 pub(super) fn after_options(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     lead: Lead,
     arg: cursor::Read,

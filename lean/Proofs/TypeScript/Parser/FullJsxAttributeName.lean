@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.jsx_word
 
 open Spec.TypeScript
 
-private theorem attribute_identifier_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem attribute_identifier_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     attribute_identifier src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -28,7 +28,7 @@ private theorem attribute_identifier_spec (src : reader.Input) (s : full.Parser)
     refine primary.record_spec (x := x) h h32 ?_ rfl
     erw [full.decodeNode, ite_eq_left bounds]; rfl
 
-theorem read_jsx_attribute_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_jsx_attribute_name_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_jsx_attribute_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -85,6 +85,6 @@ theorem parse_jsx_attribute_name_spec (src : Slice U8) (s : full.Parser) (q : fu
       (Initial.run Full.grammar (specSource src) q.depth.val .jsx_attribute_name ctx q.pos.val) ⦄ := by
   rw [parse_jsx_attribute_name]
   simpa only [reader.Input.run_plain] using
-    read_jsx_attribute_name_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_jsx_attribute_name_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_word

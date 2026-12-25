@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private theorem resume_initializer {src : reader.Input} {s t u : full.Parser} {depth pos : Nat}
+private theorem resume_initializer {src : reader.Input} [src.Fresh] {s t u : full.Parser} {depth pos : Nat}
     {ctx : Initial.Context} {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ [trace.blank equal])
     (hm : ctx.mode = specMode t.mode)
@@ -44,7 +44,7 @@ private theorem resume_initializer {src : reader.Input} {s t u : full.Parser} {d
     exact ⟨grow, v, stop, ⟨specToken equal :: tr.tokens,
       ⟨.initializer, "equal", pos, stop⟩ :: tr.marks⟩, rfl, rel, by simp [tokens, ht]⟩
 
-theorem initializer_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem initializer_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     initializer src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>

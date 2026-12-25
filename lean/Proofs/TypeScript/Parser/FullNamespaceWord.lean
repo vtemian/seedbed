@@ -31,7 +31,7 @@ private theorem namespace_progress {src : Full.Read.Input} {ctx : Initial.Contex
   · exact Full.Read.run_progress Full.grammar_checked (r := .module_export_name)
       (by rfl) le child
 
-theorem namespace_word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem namespace_word_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (exporting : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     namespace_word src s q exporting ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -133,14 +133,14 @@ theorem namespace_word_spec (src : reader.Input) (s : full.Parser) (q : full.Req
           rw [hit]
           cases exporting <;> simpa using publish
 
-theorem read_namespace_import_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_namespace_import_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_namespace_import src s q ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .namespace_import ctx q.pos.val) ⦄ :=
   namespace_word_spec src s q false ctx hm hc h h32
 
-theorem read_namespace_export_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_namespace_export_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     read_namespace_export src s q ⦃ r out => full.NodePost (specSource src.src) s r out
@@ -154,7 +154,7 @@ theorem parse_namespace_import_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_import ctx q.pos.val) ⦄ := by
   rw [parse_namespace_import]
   simpa only [reader.Input.run_plain] using
-    read_namespace_import_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_namespace_import_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 theorem parse_namespace_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -163,6 +163,6 @@ theorem parse_namespace_export_spec (src : Slice U8) (s : full.Parser) (q : full
       (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export ctx q.pos.val) ⦄ := by
   rw [parse_namespace_export]
   simpa only [reader.Input.run_plain] using
-    read_namespace_export_spec ⟨src, none⟩ s q ctx hm hc h h32
+    read_namespace_export_spec ⟨src, none, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.namespace_word

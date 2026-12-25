@@ -11,7 +11,7 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial
   {pos : Usize} {first : Initial.Derivation} {source : module_source.Source} {v : Full.Node}
   {owner : Full.SourceOwner}
 
-theorem from_spec (h : Ready src s t head.lead ctx pos first)
+theorem from_spec [src.Fresh] (h : Ready src s t head.lead ctx pos first)
     (valid : Owner.Valid src.spec t head.owner owner) (required : Bool) :
     «from» src t head pos required ⦃ next u => delivers src s head.lead.q
       (Initial.prependReply first (Full.sourceFrom src.spec ctx head.lead.start.val

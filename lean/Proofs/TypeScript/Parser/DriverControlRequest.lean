@@ -59,7 +59,7 @@ private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k
     obtain ⟨v, p, tr, hit, relation, seen⟩ := post
     exact ⟨v, p, tr, hit, ⟨relation, fun e => False.elim (plain e)⟩, seen⟩
 
-theorem Ready.ask_spec (h : Ready src s t lead ctx first) (k : rule.NodeRule)
+theorem Ready.ask_spec [src.Fresh] (h : Ready src s t lead ctx first) (k : rule.NodeRule)
     (phase : Phase) (good : nodeLike k = true) (miss : Initial.Reply Full.Node)
     (next : Full.Node → Nat → Initial.Reply Full.Node)
     (failed : ∀ u, full.Extends t u → Ready src s u lead ctx first →

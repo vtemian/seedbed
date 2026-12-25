@@ -52,7 +52,7 @@ private theorem start_eq (src : reader.Input) (s : full.Parser) (q : full.Reques
         Flavor.target, Full.TemplateTarget.allowsLiteral, lit, head, ↓reduceIte,
         Bool.false_eq_true, true_and, false_and, and_false, trace.Trace.checkpoint] <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Flavor)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node f.rule)) = true) :

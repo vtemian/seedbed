@@ -42,7 +42,7 @@ fn leaf(state: &mut Parser, q: Request, t: crate::token::Token, kind: Kind) -> S
     }
 }
 
-pub(super) fn value(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn value(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::JsxAttribute, state.mode) {
         Err(e) => failed(ParseError::Lexical(e)),
         Ok(t) if t.kind == TokenKind::StringLiteral => {
@@ -60,7 +60,7 @@ pub(super) fn value(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn child(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn child(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     if matches!(q.context.jsx_entry, JsxEntry::Child | JsxEntry::Parent(_)) {
         let t = match scan(src, q.pos, Goal::JsxChild, state.mode) {
             Ok(t) => t,
@@ -84,7 +84,7 @@ pub(super) fn root(q: Request, update: bool) -> Step {
     )
 }
 
-fn finish(src: Input<'_>, state: &Parser, q: Request, update: bool, reply: Reply) -> Step {
+fn finish(src: Input<'_, '_>, state: &Parser, q: Request, update: bool, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: q.pos })
@@ -101,7 +101,7 @@ fn finish(src: Input<'_>, state: &Parser, q: Request, update: bool, reply: Reply
 }
 
 pub(super) fn root_result(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &Parser,
     q: Request,
     phase: (bool, bool),

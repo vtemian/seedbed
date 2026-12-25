@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-theorem constructor_keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem constructor_keyword_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (id : Option full.NodeId) (start : Usize)
     (modifier : Option Token) (kw : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
@@ -42,7 +42,7 @@ theorem constructor_keyword_spec (src : reader.Input) (s t : full.Parser) (q : f
   rw [WP.spec_ok]
   exact done
 
-theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem construct_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     construct src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s

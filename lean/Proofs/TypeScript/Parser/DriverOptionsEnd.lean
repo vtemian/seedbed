@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 abbrev optionsPost (src : reader.Input) := relatedPost (dispatch.AtValue src.spec)
 
-private theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+private theorem close_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (value : full.Parsed) (v : Full.Node) (pos : Usize) (first : Initial.Derivation)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t value v value.span.stop.val)
@@ -41,7 +41,7 @@ private theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initi
     refine ⟨grow, _, _, _, rfl, ⟨value, stop, rfl, rfl, rel.grow more⟩, ?_⟩
     simp [seen, ht]
 
-private theorem trailing_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+private theorem trailing_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (value : full.Parsed) (v : Full.Node) (first : Initial.Derivation)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t value v value.span.stop.val)
@@ -78,7 +78,7 @@ private theorem trailing_spec (src : reader.Input) (s t : full.Parser) (ctx : In
     exact close_spec src s u ctx value v span.stop (first.append tr) mode grow
       (rel.grow more) hi (by simp [seen, ht])
 
-theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) (a : Initial.Reply Full.Node) (r : Reply)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)

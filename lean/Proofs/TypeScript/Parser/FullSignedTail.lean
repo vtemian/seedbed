@@ -44,7 +44,7 @@ theorem record_at_spec {s : full.Parser} {src : Source} {x : token.Token}
     simp [core.result.Result.Insts.CoreOpsTry.branch]
     refine ⟨ext, _, _, _, rfl, ⟨rfl, rfl, rel.2⟩, tokens⟩
 
-theorem signed_tail_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem signed_tail_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (sign : token.Token) (kind : full.Kind) (required : token.TokenKind)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (pos : Nat) (owner : Rule) (label : String) (value : Full.Node)

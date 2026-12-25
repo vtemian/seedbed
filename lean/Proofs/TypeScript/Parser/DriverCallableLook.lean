@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-theorem look_spec (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+theorem look_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :

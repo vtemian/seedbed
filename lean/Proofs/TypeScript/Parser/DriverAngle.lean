@@ -17,7 +17,7 @@ private theorem raw_eq (site : Site) (src : reader.Input) (depth : Nat) (ctx : I
     exact Full.run_incremental_expression_arguments_list (extra := Full.driverRules)
       (ctx := ctx) depth rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (site : Site)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (site : Site)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q site ⦃ k t => Delivers src (q.depth.val + 1)

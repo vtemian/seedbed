@@ -36,7 +36,7 @@ private theorem resume_other (src : reader.Input) (t : full.Parser) (q : full.Re
       case Miss => contradiction
       all_goals simp
 
-private theorem choose (src : reader.Input) (s : full.Parser) (q : full.Request)
+private theorem choose (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (c : Candidate) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (next : Initial.Reply Full.Node)
@@ -69,7 +69,7 @@ private theorem choose (src : reader.Input) (s : full.Parser) (q : full.Request)
   rw [resume_other _ _ _ _ _ miss, WP.spec_ok]
   exact Delivers.done ((dispatch.StagePost.tagged post .property c.label q.pos.val).keep miss next)
 
-theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem fallback_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

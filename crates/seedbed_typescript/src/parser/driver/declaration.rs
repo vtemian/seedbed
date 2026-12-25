@@ -168,7 +168,7 @@ fn first(kind: TokenKind) -> Part {
     }
 }
 
-fn worker(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
+fn worker(src: Input<'_, '_>, state: &mut Parser, head: Head) -> Step {
     match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(t) => attempt(head, first(t.kind)),
         Err(e) => finish(state, head, Err(StageError::Parse(ParseError::Lexical(e)))),
@@ -196,7 +196,7 @@ fn matches_export(style: Style, exported: bool) -> bool {
 }
 
 pub(super) fn after_groups(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     (saved, exported): (usize, bool),
@@ -219,7 +219,12 @@ pub(super) fn after_groups(
     worker(src, state, Head { q, front, style })
 }
 
-pub(super) fn after_export(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_export(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    q: Request,
+    reply: Reply,
+) -> Step {
     if !matches!(reply, Err(StageError::Parse(ParseError::Miss))) {
         return Step::Done(reply);
     }

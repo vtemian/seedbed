@@ -42,7 +42,7 @@ private theorem finish_eq (t : full.Parser) (head : Head) (stop : Usize)
   cases h : head.query <;> simp only [finish, built, h, Bool.false_eq_true, ↓reduceIte,
     Std.bind_ok]
 
-theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
+theorem Ready.finish_spec [src.Fresh] (h : Ready src s t head ctx subjectNode first)
     (u : full.Parser) (stop : Usize) (args : Option full.Items) (xs : Option Full.Delimited)
     (last : Initial.Derivation) (ext : full.Extends t u)
     (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
@@ -72,13 +72,13 @@ theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
   refine ⟨(h.ext.trans ext).trans grow, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
   simp [same, seen, h.tokens]
 
-theorem Ready.absent_spec (h : Ready src s t head ctx subjectNode first) (u : full.Parser)
+theorem Ready.absent_spec [src.Fresh] (h : Ready src s t head ctx subjectNode first) (u : full.Parser)
     (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     finish u head head.inner.pos none ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (nodePost src s (result head ctx subjectNode first (.fail .miss))) next out ⦄ :=
   h.finish_spec u head.inner.pos none none {} more h.bounds rfl (by simp [same])
 
-theorem Ready.call_spec (h : Ready src s t head ctx subjectNode first) :
+theorem Ready.call_spec [src.Fresh] (h : Ready src s t head ctx subjectNode first) :
     Delivers src (head.inner.depth.val + 1)
       (nodePost src s (result head ctx subjectNode first (arguments src head ctx)))
       (.Call (.Delimited .TypeArguments) head.inner (.Types (.Attached head))) t := by
@@ -129,7 +129,7 @@ private theorem attach_eq (query : Bool) (x : token.Token) :
   by_cases hk : specTokenKind x.kind = .less <;> cases query <;>
     cases (specToken x).precedingLineBreak <;> simp [hk]
 
-theorem Ready.tail_spec (h : Ready src s t head ctx subjectNode first) :
+theorem Ready.tail_spec [src.Fresh] (h : Ready src s t head ctx subjectNode first) :
     tail src t head ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (nodePost src s (result head ctx subjectNode first (Full.namedTypeArguments src.spec
         ctx head.query head.inner.pos.val (arguments src head ctx)))) next out ⦄ := by

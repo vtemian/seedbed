@@ -18,7 +18,7 @@ theorem ahead_eq (k : token.TokenKind) : ahead k = ok (Full.signatureAhead (spec
   by_cases left : specTokenKind k = .leftParen <;>
     by_cases angle : specTokenKind k = .less <;> simp [left, angle]
 
-theorem stop_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem stop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx) (h : s.log.Valid) :
     stop src s q ⦃ r out => full.Post (StopRel src.spec q.pos.val) s r out
       (Full.memberStopReply src.spec ctx q.pos.val

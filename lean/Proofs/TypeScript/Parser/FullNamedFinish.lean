@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.named_list
 
 open Spec.TypeScript
 
-theorem finish_list_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
+theorem finish_list_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (ctx : Initial.Context)
     (importing : Bool) (start : Usize) (items : full.Items) {v : Initial.Items Full.Node}
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (rel : full.ItemsRel (specSource src.src) s items v items.span.stop.val)

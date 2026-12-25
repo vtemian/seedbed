@@ -37,7 +37,7 @@ fn request(q: Request, front: Front, phase: Phase) -> Step {
     )
 }
 
-fn modifiers(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+fn modifiers(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match read_modifier_list(src, state, q) {
         Ok(items) => request(
@@ -66,7 +66,7 @@ fn modifiers(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
 }
 
 pub(super) fn after_signature(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     reply: Reply,

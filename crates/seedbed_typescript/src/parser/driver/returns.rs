@@ -9,7 +9,7 @@ fn delimiter(kind: TokenKind) -> bool {
     kind == TokenKind::Arrow || kind == TokenKind::Colon
 }
 
-pub(super) fn signature(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
+pub(super) fn signature(src: Input<'_, '_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -36,7 +36,7 @@ pub(super) fn signature(src: Input<'_>, state: &mut Parser, inner: Request) -> S
     )
 }
 
-pub(super) fn annotation(src: Input<'_>, mode: Mode, inner: Request) -> Step {
+pub(super) fn annotation(src: Input<'_, '_>, mode: Mode, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

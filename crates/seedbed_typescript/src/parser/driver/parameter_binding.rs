@@ -51,7 +51,7 @@ fn binding_name(head: Prefix) -> Step {
 }
 
 pub(super) fn after_rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     front: Front,
@@ -86,7 +86,12 @@ pub(super) fn after_rest(
     })
 }
 
-pub(super) fn after_name(src: Input<'_>, state: &mut Parser, head: Prefix, reply: Reply) -> Step {
+pub(super) fn after_name(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    head: Prefix,
+    reply: Reply,
+) -> Step {
     if !head.q.context.type_probe {
         return after_private(src, state, head, reply);
     }
@@ -108,7 +113,7 @@ fn annotation(head: Head) -> Step {
     )
 }
 
-fn question(src: Input<'_>, state: &mut Parser, base: Prefix, name: Parsed) -> Step {
+fn question(src: Input<'_, '_>, state: &mut Parser, base: Prefix, name: Parsed) -> Step {
     let item = match scan(src, name.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -135,7 +140,7 @@ fn question(src: Input<'_>, state: &mut Parser, base: Prefix, name: Parsed) -> S
     annotation(head)
 }
 
-fn missing(src: Input<'_>, state: &mut Parser, head: Prefix) -> Step {
+fn missing(src: Input<'_, '_>, state: &mut Parser, head: Prefix) -> Step {
     if head.dots.is_none() {
         state.log.rewind(head.front.saved);
         return failed(ParseError::Miss);
@@ -159,7 +164,7 @@ fn missing(src: Input<'_>, state: &mut Parser, head: Prefix) -> Step {
 }
 
 pub(super) fn after_private(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Prefix,
     reply: Reply,

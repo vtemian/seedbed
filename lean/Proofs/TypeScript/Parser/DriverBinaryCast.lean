@@ -14,7 +14,7 @@ private def assertionNode (kind : Full.Assertion) (left value : full.NodeId) : f
   | .asType => .AsExpression left value
   | .satisfies => .SatisfiesExpression left value
 
-private theorem cast_eq (src : reader.Input) (s : full.Parser) (head : Head) (left : full.Parsed)
+private theorem cast_eq (src : reader.Input) [src.Fresh] (s : full.Parser) (head : Head) (left : full.Parsed)
     (kind : Full.Assertion) (pos : Usize) (x : dispatch.Value) (p : cursor.Read)
     (unpacked : cursor.unpack x = ok (some p)) :
     binary.cast src s ⟨head, left, encodeAssertion kind, pos⟩ (.Ok x) = (do
@@ -49,7 +49,7 @@ private theorem push_assertion_spec {src : Source} {s : full.Parser}
     cases kind <;> simp only [assertionNode, lm, rm, Full.Assertion.build, ls, rs] <;> rfl
   · cases kind <;> rw [Full.Assertion.build, ls, rs] <;> rfl
 
-theorem cast_hit (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem cast_hit (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (left : full.Parsed) (a : Full.Node) (kind : Full.Assertion) (pos : Usize)
     (x : dispatch.Value) (p : cursor.Read) (ty : Full.Node) (trace : Initial.Derivation)
     (start depth outer : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)

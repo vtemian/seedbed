@@ -9,7 +9,7 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 pub(super) fn read_named_bindings(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -27,7 +27,7 @@ pub(super) fn read_named_bindings(
 }
 
 pub(super) fn read_export_clause(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -44,7 +44,7 @@ pub(super) fn read_export_clause(
     }
 }
 
-fn type_ahead(src: Input<'_>, pos: usize, mode: Mode, context: Context) -> bool {
+fn type_ahead(src: Input<'_, '_>, pos: usize, mode: Mode, context: Context) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -59,7 +59,7 @@ fn type_ahead(src: Input<'_>, pos: usize, mode: Mode, context: Context) -> bool 
         || next.kind == TokenKind::LeftBrace
 }
 
-fn defer_ahead(src: Input<'_>, pos: usize, mode: Mode) -> bool {
+fn defer_ahead(src: Input<'_, '_>, pos: usize, mode: Mode) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return true;
     };
@@ -73,7 +73,7 @@ fn defer_ahead(src: Input<'_>, pos: usize, mode: Mode) -> bool {
 }
 
 pub(super) fn read_import_phase(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     context: Context,
     first: &Token,
@@ -88,7 +88,7 @@ pub(super) fn read_import_phase(
 }
 
 fn default_tail(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Option<NodeId>, usize), ParseError> {
@@ -111,7 +111,7 @@ struct Bindings {
 }
 
 fn import_bindings(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Bindings, ParseError> {
@@ -141,7 +141,7 @@ fn import_bindings(
 }
 
 fn clause_finish(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -163,7 +163,7 @@ fn clause_finish(
 }
 
 fn clause_body(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     first: Token,
@@ -187,7 +187,7 @@ fn clause_body(
 }
 
 pub(super) fn read_import_clause(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -211,7 +211,15 @@ pub fn parse_named_bindings(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_named_bindings(Input { src, entry: None }, state, request)
+    read_named_bindings(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_export_clause(
@@ -219,7 +227,15 @@ pub fn parse_export_clause(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_export_clause(Input { src, entry: None }, state, request)
+    read_export_clause(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_import_clause(
@@ -227,7 +243,15 @@ pub fn parse_import_clause(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_import_clause(Input { src, entry: None }, state, request)
+    read_import_clause(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -251,6 +275,7 @@ mod tests {
         let input = super::Input {
             src: src.as_bytes(),
             entry: Some(0),
+            ahead: None,
         };
         let Ok(item) = super::read_import_clause(input, &mut state, q) else {
             panic!("expected an import clause for {src}")

@@ -88,7 +88,7 @@ struct Candidate {
 }
 
 fn pick(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     q: Request,
     is_async: bool,
@@ -104,7 +104,7 @@ fn pick(
 }
 
 fn candidate(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     mode: Mode,
     q: Request,
     is_async: bool,
@@ -115,7 +115,7 @@ fn candidate(
     }
 }
 
-fn delimited(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+fn delimited(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match candidate(src, state.mode, q, false) {
         Ok(c) => return paren_arrow::start(src, state, q, false, (c.generic, c.definite)),
         Err(ParseError::Miss) => {}
@@ -127,7 +127,7 @@ fn delimited(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match read(src, state.mode, q, false) {
         Ok(lead) => return body(state, q, lead, false),
         Err(ParseError::Miss) => {}
@@ -140,7 +140,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_, '_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => {
             let Some(item) = cursor::unpack(&x) else {

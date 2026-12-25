@@ -15,13 +15,13 @@ theorem suffix_committed {src : Full.Read.Input} {ctx : Initial.Context} {d : Na
   | hit => simp [Initial.prependReply, Full.jsxMemberStep]
   | fail reason => cases reason <;> simp_all [Initial.prependReply, Full.jsxMemberStep]
 
-theorem member_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem member_rest_loop_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val)
     (bound : src.spec.length - head.span.stop.val < fuel) :
-    member_rest_loop src.src src.entry s q head ⦃ r out => full.NodePost (specSource src.src) s r out
+    member_rest_loop src.src src.entry src.ahead s q head ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.Read.jsxMemberRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)

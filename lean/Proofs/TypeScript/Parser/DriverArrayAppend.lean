@@ -17,7 +17,7 @@ def Owner.request (owner : Owner) (head : Head) : Step :=
 
 theorem next_eq (head : Head) : array.next head = ok (Owner.Elements.request head) := rfl
 
-theorem append_spec (src : reader.Input) (s : full.Parser) (head : Head) (item : full.Parsed)
+theorem append_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (head : Head) (item : full.Parsed)
     (stop : Usize) (trailing : Bool) (owner : Owner) {v : Initial.Items Full.Node} {value : Full.Node}
     (h : head.Valid src.spec s v) (means : full.Means src.spec s item.id value)
     (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length) :

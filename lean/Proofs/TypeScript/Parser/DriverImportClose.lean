@@ -44,7 +44,7 @@ theorem Ready.advance (h : Ready src s t lead ctx kw first pos) (u : full.Parser
     h.ext.trans more, h.start, ⟨h.bounds.1.trans lo, hi⟩,
     by simp [seen, h.tokens]⟩
 
-theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat)
+theorem Ready.close_spec [src.Fresh] (h : Ready src s t lead ctx kw first pos) (origin : Nat)
     (i : full.NodeId) (j : Option full.NodeId) (arg : Full.Node) (attrs : Option Full.Node)
     (means : full.Means src.spec t i arg)
     (opt : full.resolveOptional (full.decode src.spec t.nodes.val) j = some attrs) :

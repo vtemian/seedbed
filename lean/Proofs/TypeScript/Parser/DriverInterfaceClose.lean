@@ -10,7 +10,7 @@ variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Ini
   {v : Token × Full.Node} {ps : Option Full.Delimited} {pos stop : Nat} {first tr : Initial.Derivation}
   {tail : Tail} {bases : Option (Initial.Items Full.Node)}
 
-theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
+theorem close_spec [src.Fresh] {items : full.Items} {ms : Initial.Items Full.Node}
     (h : Ready src s t tail.header ctx v ps items.span.stop.val first)
     (clauses : Related src t tail.clauses bases)
     (members : full.ItemsRel src.spec t items ms items.span.stop.val) :

@@ -34,7 +34,7 @@ private theorem scoped_eq (q : full.Request) (pos : Usize) (style : Full.Declara
   obtain ⟨_, _, ambient⟩ := style
   cases ambient <;> rfl
 
-private theorem accept_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem accept_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (exported : Bool) (a : full.Items) (v : Initial.Items Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -87,7 +87,7 @@ private theorem accept_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     apply Delivers.done
     exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
 
-theorem grouped_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem grouped_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (exported : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) :

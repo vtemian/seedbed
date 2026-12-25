@@ -176,7 +176,7 @@ impl Memory {
 
     pub(super) fn attempt(
         &self,
-        src: Input<'_>,
+        src: Input<'_, '_>,
         state: &Parser,
         rule: Rule,
         q: Request,

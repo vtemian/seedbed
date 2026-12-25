@@ -12,7 +12,7 @@ abbrev cursorReply (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (dot : Option token.Token) (attempt : Initial.Reply Full.Node) :=
   cursorPost src q.pos.val s (recoverReply src q ctx dot attempt)
 
-theorem Ready.arguments_spec (a : Ready src s t q ctx dot) :
+theorem Ready.arguments_spec [src.Fresh] (a : Ready src s t q ctx dot) :
     Delivers src (q.depth.val + 1) (cursorReply src s q ctx dot
       (Full.recoveryAnswer ctx q.pos.val (calls src q .type_arguments ctx (cursor q dot).val)))
       (.Call (.Delimited .TypeArguments) { q with pos := cursor q dot }
@@ -53,7 +53,7 @@ abbrev attachedReply (src : reader.Input) (q : full.Request) (ctx : Initial.Cont
   Full.recoveryAnswer ctx q.pos.val (Full.namedTypeArguments src.spec ctx false
     x.span.stop.val (calls src q .type_arguments ctx x.span.stop.val))
 
-private theorem after_dot_spec (a : Ready src s t q ctx (some x)) :
+private theorem after_dot_spec [src.Fresh] (a : Ready src s t q ctx (some x)) :
     after_dot src t (head s q (some x)) ⦃ next u => Delivers src (q.depth.val + 1)
       (cursorReply src s q ctx (some x) (attachedReply src q ctx x)) next u ⦄ := by
   unfold after_dot attachedReply Full.namedTypeArguments
@@ -73,7 +73,7 @@ private theorem after_dot_spec (a : Ready src s t q ctx (some x)) :
     · simp [hl, arguments, Std.bind_ok, WP.spec_ok]
       exact a.arguments_spec
 
-theorem Ready.name_spec (a : Ready src s t q ctx (some x)) :
+theorem Ready.name_spec [src.Fresh] (a : Ready src s t q ctx (some x)) :
     Delivers src (q.depth.val + 1) (cursorReply src s q ctx (some x)
       (Initial.choiceReply
         (Full.recoveryAnswer ctx q.pos.val (calls src q .type_reference ctx x.span.stop.val))

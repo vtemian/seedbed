@@ -16,7 +16,7 @@ pub(super) struct Target {
     pub(super) typed: bool,
 }
 
-pub(super) fn resume(src: Input<'_>, state: &mut Parser, target: Target, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_, '_>, state: &mut Parser, target: Target, reply: Reply) -> Step {
     let lead = target.lead;
     match reply {
         Ok(value) => {
@@ -32,7 +32,7 @@ pub(super) fn resume(src: Input<'_>, state: &mut Parser, target: Target, reply: 
     }
 }
 
-fn separator(src: Input<'_>, state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
+fn separator(src: Input<'_, '_>, state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -50,7 +50,7 @@ fn separator(src: Input<'_>, state: &mut Parser, pos: usize) -> Result<usize, Pa
     Ok(stop)
 }
 
-fn binding(src: Input<'_>, state: &mut Parser, lead: Lead, typed: bool, pos: usize) -> Step {
+fn binding(src: Input<'_, '_>, state: &mut Parser, lead: Lead, typed: bool, pos: usize) -> Step {
     let q = Request { pos, ..lead.q };
     let key = match read_identifier_reference(src, state, q) {
         Ok(key) => key,
@@ -74,7 +74,7 @@ fn binding(src: Input<'_>, state: &mut Parser, lead: Lead, typed: bool, pos: usi
     )
 }
 
-fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
+fn branch(src: Input<'_, '_>, state: &mut Parser, lead: Lead, pos: usize, first: Token) -> Step {
     match read_import_phase(src, state.mode, lead.q.context, &first) {
         ImportPhase::Ordinary => binding(src, state, lead, false, pos),
         ImportPhase::TypeOnly => {
@@ -88,7 +88,7 @@ fn branch(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, first: Tok
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let (kw, first) = match static_import::read(src, state, q) {
         Ok(pair) => pair,

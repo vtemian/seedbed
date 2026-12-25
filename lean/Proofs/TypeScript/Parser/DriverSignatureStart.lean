@@ -11,7 +11,7 @@ private theorem empty_prepend (a : Initial.Reply Full.Node) :
     Initial.prependReply {} a = a := by
   cases a <;> simp [Initial.prependReply, Initial.Derivation.append]
 
-theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem construct_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -60,7 +60,7 @@ theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       refine Delivers.tagged _ _ _ ?_
       exact result
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

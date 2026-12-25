@@ -13,7 +13,7 @@ variable {head : Full.ForHead} {tail : Tail} {partValue : Full.ForTail}
   {init test increment : Option full.NodeId} {check update : Option Full.Node}
   {modifier : Option text.Span} {binding : full.NodeId} {initial : Full.Node}
 
-theorem update_spec (h : Ready src s t lead ctx first)
+theorem update_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (semi : head.boundary.kind = .semicolon)
     (plain : head.awaited = none) (a : Resolved src t init head.initial)
     (b : Resolved src t test check) :
@@ -67,7 +67,7 @@ theorem semi_committed {source : Full.Read.Input} {pos : Nat} :
   | hit => simp [Initial.markReply]
   | fail why => cases why <;> first | exact False.elim (Full.import_required_noMiss eq) | simp [Initial.markReply]
 
-theorem second_spec (h : Ready src s t lead ctx first)
+theorem second_spec [src.Fresh] (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (semi : head.boundary.kind = .semicolon)
     (plain : head.awaited = none) (a : Resolved src t init head.initial) (b : Resolved src t test check) :
     second src t lead init test ⦃ next out => Goal src s lead (Initial.prependReply first

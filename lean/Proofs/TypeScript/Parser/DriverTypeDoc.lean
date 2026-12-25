@@ -12,7 +12,7 @@ private def kind (nullable : Bool) : token.TokenKind := if nullable then .Questi
 private theorem opener_eq (nullable : Bool) :
     opener nullable = ok (goal nullable, kind nullable) := by cases nullable <;> rfl
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (nullable : Bool)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (nullable : Bool)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q nullable ⦃ next u => Delivers src (q.depth.val + 1)

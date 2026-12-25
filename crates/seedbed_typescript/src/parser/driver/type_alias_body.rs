@@ -12,7 +12,7 @@ fn fallback(q: Request) -> Step {
     Step::Call(Rule::Node(NodeRule::Type), q, Frame::Forward)
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

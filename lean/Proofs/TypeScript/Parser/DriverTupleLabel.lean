@@ -35,7 +35,7 @@ def LabelResult (src : Source) (r : core.result.Result Label error.ParseError)
 variable {src : reader.Input} {mode : token.Mode} {ctx : Initial.Context}
   {dots : Option token.Token} {labelToken : token.Token}
 
-private theorem colon_spec (hm : ctx.mode = specMode mode) (mark : token.Token)
+private theorem colon_spec [src.Fresh] (hm : ctx.mode = specMode mode) (mark : token.Token)
     (hd : ∀ t, dots = some t → Bounds src.spec t)
     (hn : Bounds src.spec labelToken) (hq : Bounds src.spec mark)
     (lo : (firstPos dots labelToken).val ≤ mark.span.stop.val) :
@@ -58,7 +58,7 @@ private theorem colon_spec (hm : ctx.mode = specMode mode) (mark : token.Token)
     · simp only [ite_eq_right c, ↓reduceIte, WP.spec_ok]
       rfl
 
-private theorem question_spec (hm : ctx.mode = specMode mode)
+private theorem question_spec [src.Fresh] (hm : ctx.mode = specMode mode)
     (hd : ∀ t, dots = some t → Bounds src.spec t)
     (hn : Bounds src.spec labelToken) (lo : (firstPos dots labelToken).val ≤ labelToken.span.stop.val) :
     question src mode dots labelToken ⦃ r => LabelResult src.spec r
@@ -85,7 +85,7 @@ private theorem question_spec (hm : ctx.mode = specMode mode)
     · simp only [ite_eq_right c, ↓reduceIte, WP.spec_ok]
       rfl
 
-private theorem label_at_spec (hm : ctx.mode = specMode mode) (pos : Usize)
+private theorem label_at_spec [src.Fresh] (hm : ctx.mode = specMode mode) (pos : Usize)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken labelToken))
     (hd : ∀ t, dots = some t → Bounds src.spec t ∧ t.span.start.val ≤ pos.val) :
     label_at src mode dots labelToken ⦃ r => LabelResult src.spec r
@@ -103,7 +103,7 @@ private theorem label_at_spec (hm : ctx.mode = specMode mode) (pos : Usize)
     | none => exact hn.1
     | some t => exact (hd t rfl).2.trans (reader.scan_valid hs).1.1.bounds.1
 
-theorem read_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context) (pos : Usize)
+theorem read_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context) (pos : Usize)
     (active : Bool) (hm : ctx.mode = specMode mode) :
     read src mode pos active ⦃ r => LabelResult src.spec r
       (Full.readTupleLabel src.spec ctx pos.val active) ⦄ := by

@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.signature
 
 open Spec.TypeScript
 
-theorem after_types_spec (src : reader.Input) (s t u : full.Parser) (lead : Lead) (ctx : Initial.Context)
+theorem after_types_spec (src : reader.Input) [src.Fresh] (s t u : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (first : Initial.Derivation) (r : Reply)
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
@@ -58,7 +58,7 @@ theorem after_types_spec (src : reader.Input) (s t u : full.Parser) (lead : Lead
     rw [WP.spec_ok]
     exact ok
 
-theorem tail_spec (src : reader.Input) (s t : full.Parser) (q : full.Request) (owner : Owner)
+theorem tail_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request) (owner : Owner)
     (start : Usize) (ctx : Initial.Context) (build : Full.SignatureBuilder) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)

@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-theorem pending_spec {src : reader.Input} {s t : full.Parser} {target : rule.Rule}
+theorem pending_spec {src : reader.Input} [src.Fresh] {s t : full.Parser} {target : rule.Rule}
     {d : Nat} {answer : Initial.Reply Full.Node} (h : s.log.Valid) (ext : full.Extends s t)
     (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (nodePost src s answer) next u ⦄ := by

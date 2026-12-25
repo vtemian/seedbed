@@ -26,7 +26,7 @@ pub(super) struct Start {
 }
 
 pub(super) fn after_groups(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     inner: Request,
     entry: &Start,
@@ -45,7 +45,7 @@ pub(super) fn after_groups(
     }
 }
 
-fn begin(src: Input<'_>, state: &mut Parser, q: Request, origin: Origin) -> Step {
+fn begin(src: Input<'_, '_>, state: &mut Parser, q: Request, origin: Origin) -> Step {
     let saved = state.log.checkpoint();
     let grouped = matches!(origin, Origin::Data(_)) || q.context.class_member.is_none();
     let entry = Start { saved, origin };
@@ -60,18 +60,18 @@ fn begin(src: Input<'_>, state: &mut Parser, q: Request, origin: Origin) -> Step
     }
 }
 
-pub(super) fn accessor(src: Input<'_>, state: &mut Parser, q: Request, getter: bool) -> Step {
+pub(super) fn accessor(src: Input<'_, '_>, state: &mut Parser, q: Request, getter: bool) -> Step {
     begin(src, state, q, Origin::Accessor(getter))
 }
 
-pub(super) fn method(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn method(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(first) => begin(src, state, q, Origin::Method(first.span.start)),
         Err(e) => failed(ParseError::Lexical(e)),
     }
 }
 
-fn data(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+fn data(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(first) => begin(src, state, q, Origin::Data(first.span.start)),
         Err(e) => failed(ParseError::Lexical(e)),
@@ -98,7 +98,7 @@ pub(super) fn fallback(q: Request) -> Step {
 }
 
 pub(super) fn after_member(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     q: Request,
     candidate: &Candidate,

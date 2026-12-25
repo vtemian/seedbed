@@ -16,7 +16,7 @@ private theorem another_eq (s : full.Parser) (head : Head) (item : cursor.Read) 
   obtain ⟨level, xs, start⟩ := head
   cases start <;> simp only [another, Std.bind_ok] <;> rfl
 
-theorem advance_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem advance_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (prior : List Full.Node) (item : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (fuel : Nat)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src depth)

@@ -7,7 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
-fn member_dot(src: Input<'_>, pos: usize, mode: Mode) -> Result<Token, ParseError> {
+fn member_dot(src: Input<'_, '_>, pos: usize, mode: Mode) -> Result<Token, ParseError> {
     let item = match scan(src, pos, Goal::Normal, mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -19,7 +19,11 @@ fn member_dot(src: Input<'_>, pos: usize, mode: Mode) -> Result<Token, ParseErro
     }
 }
 
-fn member_name(src: Input<'_>, state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
+fn member_name(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     let item = match scan(src, request.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -48,7 +52,7 @@ fn record_base(state: &mut Parser, context: Context, first: Token) -> Result<Par
 }
 
 fn member_step(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     head: Parsed,
@@ -71,7 +75,7 @@ fn member_step(
 }
 
 fn member_rest(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     mut head: Parsed,
@@ -87,7 +91,7 @@ fn member_rest(
 }
 
 pub(super) fn read_jsx_member_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -108,13 +112,17 @@ pub(super) fn read_jsx_member_name(
     member_rest(src, state, inner, head)
 }
 
-fn tag_base(src: Input<'_>, state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
+fn tag_base(
+    src: Input<'_, '_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     let first = jsx_identifier(src, request.pos, state.mode, false)?;
     record_base(state, request.context, first)
 }
 
 pub(super) fn read_jsx_tag_name(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -139,7 +147,7 @@ pub(super) fn read_jsx_tag_name(
 }
 
 fn finish_closing(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -164,7 +172,7 @@ fn finish_closing(
 }
 
 pub(super) fn read_jsx_closing_element(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -197,7 +205,15 @@ pub fn parse_jsx_member_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_member_name(Input { src, entry: None }, state, request)
+    read_jsx_member_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_jsx_tag_name(
@@ -205,7 +221,15 @@ pub fn parse_jsx_tag_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_tag_name(Input { src, entry: None }, state, request)
+    read_jsx_tag_name(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 pub fn parse_jsx_closing_element(
@@ -213,7 +237,15 @@ pub fn parse_jsx_closing_element(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    read_jsx_closing_element(Input { src, entry: None }, state, request)
+    read_jsx_closing_element(
+        Input {
+            src,
+            entry: None,
+            ahead: None,
+        },
+        state,
+        request,
+    )
 }
 
 #[cfg(test)]
@@ -391,6 +423,7 @@ mod tests {
         let src = super::Input {
             src: b"T</A\n* .\n* B\n* >==",
             entry: Some(0),
+            ahead: None,
         };
         let mut state = Parser::empty(Mode::Tsx);
         let mut q = request(5);

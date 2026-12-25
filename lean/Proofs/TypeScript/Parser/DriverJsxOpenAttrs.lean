@@ -34,14 +34,14 @@ def properties (src : reader.Input) (lead : Lead) (ctx : Initial.Context) (left 
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {left : Token} {first : Initial.Derivation} {pos : Usize}
 
-theorem Ready.advance (h : Ready src s t lead ctx left first pos)
+theorem Ready.advance [src.Fresh] (h : Ready src s t lead ctx left first pos)
     (u : full.Parser) (stop : Usize) (last : Initial.Derivation) (grow : full.Extends t u)
     (le : pos.val ≤ stop.val) (trace : Trace t u last) :
     Ready src s u lead ctx left (first.append last) stop :=
   ⟨h.context, h.mode.trans (congrArg specMode grow.1.symm), h.valid, h.wide, h.children, h.saved,
     h.ext.trans grow, h.start, h.lo.trans le, concat h.seen trace⟩
 
-private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
+private theorem Ready.end_spec [src.Fresh] (h : Ready src s t lead ctx left first pos)
     («name» attrs : full.NodeId) (types : Option full.Items) (key value : Full.Node)
     (args : Option Full.Delimited)
     (keyId : full.Means src.spec t «name» key)
@@ -99,7 +99,7 @@ private theorem Ready.end_spec (h : Ready src s t lead ctx left first pos)
         full.fullFlags_project, Full.Node.inContext, specSpan]
     · simp [hit, Initial.bindReply, Initial.prependReply, Initial.Derivation.append, h.start, e]
 
-theorem Ready.attrs_spec (h : Ready src s t lead ctx left first pos)
+theorem Ready.attrs_spec [src.Fresh] (h : Ready src s t lead ctx left first pos)
     («name» : full.NodeId) (types : Option full.Items) (key : Full.Node) (args : Option Full.Delimited)
     (keyId : full.Means src.spec t «name» key)
     (resolved : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)

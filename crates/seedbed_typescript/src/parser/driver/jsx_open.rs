@@ -23,7 +23,7 @@ pub(super) struct Head {
     types: Option<Items>,
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let left = match scan(src, q.pos, entry_goal(q.context.jsx_entry), state.mode) {
         Ok(t) if t.kind == TokenKind::Less => t,
@@ -62,7 +62,7 @@ fn decline(state: &mut Parser, saved: usize) -> Step {
     failed(ParseError::Miss)
 }
 
-pub(super) fn after_name(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn after_name(src: Input<'_, '_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(name)) => {
             let pos = name.span.stop;
@@ -96,7 +96,7 @@ pub(super) fn after_types(
     }
 }
 
-fn end(src: Input<'_>, state: &mut Parser, pos: usize) -> Result<(bool, usize), ParseError> {
+fn end(src: Input<'_, '_>, state: &mut Parser, pos: usize) -> Result<(bool, usize), ParseError> {
     let first = match scan(src, pos, Goal::JsxTag, state.mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -122,7 +122,7 @@ fn end(src: Input<'_>, state: &mut Parser, pos: usize) -> Result<(bool, usize), 
 }
 
 pub(super) fn after_attributes(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     head: Head,
     reply: Reply,

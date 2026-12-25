@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.this_parameter
 
 open Spec.TypeScript
 
-private theorem published {src : reader.Input} {s u : full.Parser} {ctx : Initial.Context}
+private theorem published {src : reader.Input} [src.Fresh] {s u : full.Parser} {ctx : Initial.Context}
     {d pos : Nat} {kw : token.Token} {stop : Usize} {ty : Option Full.Node}
     {i : Option full.NodeId} {tr : Initial.Derivation} (ext : full.Extends s u)
     (h32 : U32.max < Usize.max) (lo : kw.span.start.val ≤ stop.val)
@@ -34,7 +34,7 @@ private theorem published {src : reader.Input} {s u : full.Parser} {ctx : Initia
   apply Delivers.done
   exact ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, built⟩, by rw [same]; simpa using trace⟩
 
-private theorem after_annotation {src : reader.Input} {s t u : full.Parser} {ctx : Initial.Context}
+private theorem after_annotation {src : reader.Input} [src.Fresh] {s t u : full.Parser} {ctx : Initial.Context}
     {pos d : Nat} {kw : token.Token} {r : Reply} (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.entries = s.log.entries ++ [trace.blank kw])
@@ -80,7 +80,7 @@ private theorem after_annotation {src : reader.Input} {s t u : full.Parser} {ctx
       (kw := kw) (stop := p.stop) grow h32 (bounds.1.trans progress.1.le) progress.2
       (by rw [full.resolveOptional, means]; rfl) (by simp [tokens, ht])
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s

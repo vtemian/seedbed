@@ -22,7 +22,7 @@ private theorem permits_eq (ctx : Initial.Context) (k : token.TokenKind) :
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {n : Name} {first : Initial.Derivation}
 
-theorem name_spec (h : Ready src s t n.lead ctx n.anchor first) :
+theorem name_spec [src.Fresh] (h : Ready src s t n.lead ctx n.anchor first) :
     let l := n.lead
     «name» src t.mode n ⦃ next => delivers src s l.q
       (Initial.prependReply first (Full.functionTailReply src.spec ctx n.anchor.val
@@ -58,7 +58,7 @@ theorem name_spec (h : Ready src s t n.lead ctx n.anchor first) :
         simp only [↓reduceIte]
         exact target
 
-theorem tagged_name (h : Ready src s t n.lead ctx n.anchor first) :
+theorem tagged_name [src.Fresh] (h : Ready src s t n.lead ctx n.anchor first) :
     let l := n.lead
     «name» src t.mode n ⦃ next => delivers src s l.q
       (Initial.prependReply first (Full.functionTagged src.spec ctx l.q.pos.val

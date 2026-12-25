@@ -38,7 +38,7 @@ private theorem final_choice (a : Initial.Reply Full.Node) :
   | hit => rfl
   | fail why => cases why <;> rfl
 
-theorem Chain.delivers (path : Chain q step rows) (owner : Rule)
+theorem Chain.delivers [src.Fresh] (path : Chain q step rows) (owner : Rule)
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid)
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :

@@ -22,7 +22,7 @@ private theorem this_progress {src : Full.Read.Input} {d pos stop : Nat} {ctx : 
       have bounds := (reader.scan_valid hs).1.1.bounds
       exact Nat.le_trans bounds.1 bounds.2
 
-private theorem publish_modified (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
+private theorem publish_modified (src : reader.Input) [src.Fresh] (s t : full.Parser) (ctx : Initial.Context)
     (items : full.Items) (xs : Initial.Items Full.Node) (start : Usize) (p : full.Parsed)
     (kw : Token) (ty : Option Full.Node) (d : Nat) (tr : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -54,7 +54,7 @@ private theorem publish_modified (src : reader.Input) (s t : full.Parser) (ctx :
   apply Delivers.done
   exact ⟨ext.trans more, value, p.span.stop.val, tr, rfl, ⟨v, rfl, built⟩, by rw [same]; exact tokens⟩
 
-private theorem after_this_hit (src : reader.Input) (s t : full.Parser) (q : full.Request)
+private theorem after_this_hit (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (front : Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))
     (first tr : Initial.Derivation) (p : full.Parsed) (v : Full.Node)
     (hc : q.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -97,7 +97,7 @@ private theorem after_this_hit (src : reader.Input) (s t : full.Parser) (q : ful
       exact publish_modified src s t ctx items xs front.first p kw ty (q.depth.val + 1)
         marked h32 ext hv rel.2.2 head ⟨lo.trans progress.1.le, progress.2⟩ tokens
 
-theorem request_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
+theorem request_spec (src : reader.Input) [src.Fresh] (s t : full.Parser) (q : full.Request)
     (front : Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)

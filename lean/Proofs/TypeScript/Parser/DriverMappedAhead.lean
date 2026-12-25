@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.mapped
 
 open Spec.TypeScript
 
-private theorem check_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem check_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) (kind : token.TokenKind) :
     check src mode pos kind =
       ok (Full.mappedCheck src.spec ctx.mode pos.val (specTokenKind kind)) := by
@@ -19,7 +19,7 @@ private theorem check_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial
     simp only [specScan, kind_eq, show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases h : specTokenKind x.kind = specTokenKind kind <;> simp [h]
 
-private theorem name_in_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem name_in_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) :
     name_in src mode (full.project ctx) pos =
       ok (Full.mappedNameIn src.spec ctx pos.val) := by
@@ -35,7 +35,7 @@ private theorem name_in_eq (src : reader.Input) (mode : token.Mode) (ctx : Initi
       show specTokenKind .KwIn = .kwIn by rfl]
     cases Full.arrowName ctx (specTokenKind x.kind) <;> rfl
 
-private theorem bracket_ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem bracket_ahead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) :
     bracket_ahead src mode (full.project ctx) pos =
       ok (Full.mappedBracketAhead src.spec ctx pos.val) := by
@@ -51,7 +51,7 @@ private theorem bracket_ahead_eq (src : reader.Input) (mode : token.Mode) (ctx :
       show specTokenKind .LeftBracket = .leftBracket by rfl]
     by_cases h : specTokenKind x.kind = .leftBracket <;> simp [h]
 
-private theorem lead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
+private theorem lead_eq (src : reader.Input) [src.Fresh] (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) :
     lead src mode (full.project ctx) pos = ok (Full.mappedLead src.spec ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
@@ -75,7 +75,7 @@ private theorem lead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.
     · simp [ro]
     by_cases b : specTokenKind x.kind = .leftBracket <;> simp [p, m, ro, b]
 
-theorem opening_spec (src : reader.Input) (mode : token.Mode) (q : full.Request)
+theorem opening_spec (src : reader.Input) [src.Fresh] (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
     opening src mode q ⦃ r => r.map specToken =
       Full.mappedOpening src.spec ctx q.pos.val ⦄ := by

@@ -9,7 +9,7 @@ open list (Head)
 variable {src : reader.Input} {s t : full.Parser} {depth : Nat} {ctx : Initial.Context}
   {head : Head} {items : Initial.Items Full.Node} {first : Initial.Derivation}
 
-private theorem committed (ready : Ready src s t depth ctx head items first)
+private theorem committed [src.Fresh] (ready : Ready src s t depth ctx head items first)
     (right : token.Token)
     (bounds : head.items.span.stop.val ≤ right.span.stop.val ∧
       right.span.stop.val ≤ src.spec.bytes.length)
@@ -54,7 +54,7 @@ private theorem close_goal_eq (site : Site) : close_goal site = ok (closeGoal si
 private theorem specGoal_eq (site : Site) : specGoal (closeGoal site) = site.site.goal := by
   cases site <;> rfl
 
-theorem finish_spec (site : Site) (h : s.log.Valid)
+theorem finish_spec [src.Fresh] (site : Site) (h : s.log.Valid)
     (ready : Ready src s t depth ctx head items first) :
     finish src t site head ⦃ next u => Goal src s depth site ctx first
       (Full.angleClose site.site src.spec ctx head.start.val items) next u ⦄ := by

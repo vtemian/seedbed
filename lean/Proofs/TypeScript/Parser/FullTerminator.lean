@@ -30,7 +30,7 @@ theorem terminator_spec (s : full.Parser) (pos d : Usize) (x : token.Token) (h :
         rw [ite_eq_right (show d.val ≠ 1 by scalar_tac)]
         exact full.Post.tagged (automatic_spec s pos x h)
 
-theorem read_for_separator_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_for_separator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_for_separator src s q ⦃ r out => TermPost s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .for_separator ctx q.pos.val) ⦄ := by
@@ -65,9 +65,9 @@ theorem parse_for_separator_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run Full.grammar (specSource src) q.depth.val .for_separator ctx q.pos.val) ⦄ := by
   rw [parse_for_separator]
   simpa only [reader.Input.run_plain] using
-    read_for_separator_spec ⟨src, none⟩ s q ctx hm h
+    read_for_separator_spec ⟨src, none, none⟩ s q ctx hm h
 
-theorem read_terminator_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem read_terminator_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
     read_terminator src s q ⦃ r out => TermPost s r out
       (Full.Read.run Full.grammar src.spec q.depth.val .terminator ctx q.pos.val) ⦄ := by
@@ -96,6 +96,6 @@ theorem parse_terminator_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       (Initial.run Full.grammar (specSource src) q.depth.val .terminator ctx q.pos.val) ⦄ := by
   rw [parse_terminator]
   simpa only [reader.Input.run_plain] using
-    read_terminator_spec ⟨src, none⟩ s q ctx hm h
+    read_terminator_spec ⟨src, none, none⟩ s q ctx hm h
 
 end seedbed_typescript.parser.terminator

@@ -22,7 +22,7 @@ structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
 variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
     {ps : Full.Delimited} {first : Initial.Derivation}
 
-theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
+theorem after_annotation_spec [src.Fresh] (h : Returning src s t tail ctx ps first)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.span.stop.val) t r u
       (calls src tail.lead.q.depth .annotation ctx tail.span.stop.val)) :
@@ -67,7 +67,7 @@ theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
       (some v) item.stop mode h.width grow valid resolved (read.lo.trans read.gap)
       (by simp [tokens, h.tokens])
 
-theorem annotation_spec (h : Returning src s t tail ctx ps first) :
+theorem annotation_spec [src.Fresh] (h : Returning src s t tail ctx ps first) :
     Delivers src (tail.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.indexAnnotation src.spec
         ctx tail.span.stop.val (calls src tail.lead.q.depth) ps)))
@@ -80,7 +80,7 @@ theorem annotation_spec (h : Returning src s t tail ctx ps first) :
   simp only [driver.resume, resume_signature]
   exact after_annotation_spec h u r post
 
-theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s

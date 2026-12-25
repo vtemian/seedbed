@@ -7,7 +7,7 @@ open Spec.TypeScript
 
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
 
-theorem Looking.modifiers_spec (h : Looking src s t lead ctx) (pos : Usize) :
+theorem Looking.modifiers_spec [src.Fresh] (h : Looking src s t lead ctx) (pos : Usize) :
     let call := Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
     Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
       (Full.functionAfterModifiers src.spec ctx pos.val call

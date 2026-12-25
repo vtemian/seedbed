@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.comma
 
 open Spec.TypeScript
 
-theorem parenthesized_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
+theorem parenthesized_spec (src : reader.Input) [src.Fresh] (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     parenthesized q ⦃ next => Delivers src (q.depth.val + 1)

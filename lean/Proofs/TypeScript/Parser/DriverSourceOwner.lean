@@ -32,7 +32,7 @@ theorem Owner.Valid.exported_eq {r : Spec.TypeScript.Source} {o : Owner}
     (valid : Owner.Valid r t o owner) : exported o = ok owner.exported := by
   cases valid <;> rfl
 
-theorem local_spec (h : Ready src s t head.lead ctx pos first)
+theorem local_spec [src.Fresh] (h : Ready src s t head.lead ctx pos first)
     (valid : Owner.Valid src.spec t head.owner owner) :
     «local» src t head pos ⦃ next u => delivers src s head.lead.q (Initial.prependReply first
       (Full.moduleLocal src.spec ctx head.lead.start.val pos.val head.lead.q.depth.val
@@ -55,7 +55,7 @@ theorem local_spec (h : Ready src s t head.lead ctx pos first)
       simp only [arrow.optional_grow (t := u) resolved ext.2.2.1]
       rfl
 
-private theorem complete_import (start : Usize)
+private theorem complete_import [src.Fresh] (start : Usize)
     {id : full.NodeId} {attrs clause : Option Full.Node} {key names : Option full.NodeId}
     (hc : full.resolveOptional (full.decode src.spec t.nodes.val) names = some clause)
     (hs : full.Means src.spec t id v)
@@ -71,7 +71,7 @@ private theorem complete_import (start : Usize)
     arrow.optional_grow (t := u) ha ext.2.2.1]
   rfl
 
-theorem complete_spec (h : Ready src s t source.head.lead ctx pos first)
+theorem complete_spec [src.Fresh] (h : Ready src s t source.head.lead ctx pos first)
     (valid : Owner.Valid src.spec t source.head.owner owner)
     (hs : full.Means src.spec t source.node v)
     {attrs : Option Full.Node} {key : Option full.NodeId}

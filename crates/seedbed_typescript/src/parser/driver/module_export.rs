@@ -8,14 +8,14 @@ use crate::parser::full::{Parser, Request};
 use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
-fn followed_by_as(src: Input<'_>, mode: crate::Mode, pos: usize) -> bool {
+fn followed_by_as(src: Input<'_, '_>, mode: crate::Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(next) => next.kind == TokenKind::KwAs,
         Err(_) => false,
     }
 }
 
-fn bare(src: Input<'_>, state: &mut Parser, lead: Lead, typed: bool, star: Token) -> Step {
+fn bare(src: Input<'_, '_>, state: &mut Parser, lead: Lead, typed: bool, star: Token) -> Step {
     let stop = star.span.stop;
     if followed_by_as(src, state.mode, stop) {
         return module_statement::rollback(state, lead.saved);
@@ -31,7 +31,7 @@ fn bare(src: Input<'_>, state: &mut Parser, lead: Lead, typed: bool, star: Token
 }
 
 fn names(
-    src: Input<'_>,
+    src: Input<'_, '_>,
     state: &mut Parser,
     (lead, pos): (Lead, usize),
     (typed, star): (bool, bool),
@@ -59,7 +59,7 @@ fn names(
     module_source::from(src, state, head, clause.span.stop, star)
 }
 
-fn route(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, typed: bool) -> Step {
+fn route(src: Input<'_, '_>, state: &mut Parser, lead: Lead, pos: usize, typed: bool) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -73,7 +73,7 @@ fn route(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize, typed: bool
     module_statement::rollback(state, lead.saved)
 }
 
-fn phase(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
+fn phase(src: Input<'_, '_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
     match take(
         src,
         state,
@@ -87,7 +87,7 @@ fn phase(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
     }
 }
 
-pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_, '_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,
