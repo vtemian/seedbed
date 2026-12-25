@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Phase {
@@ -30,7 +31,7 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         q,
-        Frame::Classes(ClassFrame::FieldName(saved, q)),
+        Frame::Classes(Box::new(ClassFrame::FieldName(saved, q))),
     )
 }
 
@@ -52,7 +53,7 @@ fn field(head: Head, phase: Phase) -> Step {
     Step::Call(
         Rule::Node(target),
         child(head.q, phase),
-        Frame::Classes(ClassFrame::Field(head, phase)),
+        Frame::Classes(Box::new(ClassFrame::Field(head, phase))),
     )
 }
 

@@ -89,9 +89,8 @@ theorem mode_at (p : Plan) (ext : full.Extends p.s t) : p.ctx.mode = specMode t.
 
 theorem ask (p : Plan) (ext : full.Extends p.s t) (k : rule.Rule) (pos : Usize)
     (hc : EntryContext p.source t (rule.decode k) (p.child pos).context p.ctx) :
-    enter p.src t (p.child pos) k ⦃ next u => Delivers p.src p.q.depth.val
-      (relatedPost (EntryRel p.source pos.val (rule.decode k)) t
-        (p.read (rule.decode k) p.ctx pos.val)) next u ⦄ :=
+    Launch p.src t (p.child pos) k (relatedPost (EntryRel p.source pos.val (rule.decode k)) t
+        (p.read (rule.decode k) p.ctx pos.val)) :=
   p.children t _ k p.ctx rfl (p.mode_at ext) hc ext.2.1
 
 theorem Handles.failed (go : p.Handles answer post) (ext : full.Extends p.s t)

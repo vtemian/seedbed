@@ -9,6 +9,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Form {
@@ -86,7 +87,7 @@ fn tuple(src: Input<'_>, state: &mut Parser, mut head: Head) -> Step {
                 return Step::Call(
                     Rule::Node(NodeRule::TupleElement),
                     child,
-                    Frame::Types(TypeFrame::TupleItem(head)),
+                    Frame::Types(Box::new(TypeFrame::TupleItem(head))),
                 );
             }
             return close(
@@ -196,7 +197,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Fo
                 pos: span.stop,
                 ..inner
             },
-            Frame::Types(TypeFrame::TypeLiteral(saved, span, inner.context)),
+            Frame::Types(Box::new(TypeFrame::TypeLiteral(saved, span, inner.context))),
         ),
     }
 }

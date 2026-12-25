@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Lead {
     q: Request,
@@ -43,7 +44,7 @@ pub(super) fn start(
     Step::Call(
         Rule::Node(NodeRule::IdentifierReference),
         q,
-        Frame::Signatures(SignatureFrame::FieldKey(lead, true)),
+        Frame::Signatures(Box::new(SignatureFrame::FieldKey(lead, true))),
     )
 }
 
@@ -52,7 +53,7 @@ fn named(state: &mut Parser, lead: Lead) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         lead.q,
-        Frame::Signatures(SignatureFrame::FieldKey(lead, false)),
+        Frame::Signatures(Box::new(SignatureFrame::FieldKey(lead, false))),
     )
 }
 
@@ -84,7 +85,7 @@ fn operand(
     Step::Call(
         Rule::Node(NodeRule::AssignmentExpression),
         inner,
-        Frame::Signatures(SignatureFrame::FieldValue(head)),
+        Frame::Signatures(Box::new(SignatureFrame::FieldValue(head))),
     )
 }
 

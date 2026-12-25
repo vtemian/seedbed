@@ -9,6 +9,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Prefix {
     front: Front,
@@ -28,7 +29,7 @@ pub(super) fn start(q: Request, front: Front) -> Step {
     Step::Call(
         Rule::Node(NodeRule::RestParameter),
         q,
-        Frame::Parameters(ParameterFrame::ParameterRest(q, front)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterRest(q, front))),
     )
 }
 
@@ -45,7 +46,7 @@ fn binding_name(head: Prefix) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingName),
         head.q,
-        Frame::Parameters(ParameterFrame::ParameterName(head)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterName(head))),
     )
 }
 
@@ -93,7 +94,7 @@ pub(super) fn after_name(src: Input<'_>, state: &mut Parser, head: Prefix, reply
         Err(StageError::Parse(ParseError::Miss)) => Step::Call(
             Rule::Node(NodeRule::PrivateName),
             head.q,
-            Frame::Parameters(ParameterFrame::ParameterPrivate(head)),
+            Frame::Parameters(Box::new(ParameterFrame::ParameterPrivate(head))),
         ),
         other => after_private(src, state, head, other),
     }
@@ -103,7 +104,7 @@ fn annotation(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         head.q,
-        Frame::Parameters(ParameterFrame::ParameterAnnotation(head)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterAnnotation(head))),
     )
 }
 
@@ -187,7 +188,7 @@ pub(super) fn after_annotation(state: &mut Parser, mut head: Head, reply: Reply)
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         head.q,
-        Frame::Parameters(ParameterFrame::ParameterDefault(head, ty)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterDefault(head, ty))),
     )
 }
 

@@ -671,7 +671,7 @@ def parser.full.check_view.one
   ok { role := role, value := (parser.full.check_view.Value.One child) }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 602:4-608:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 606:4-612:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -152774,7 +152774,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 588:4-599:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 592:4-603:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -160308,14 +160308,14 @@ def parser.dispatch.parse_negative
       ok (core.result.Result.Err se, { state1 with log := t })
 
 /-- [seedbed_typescript::parser::driver::failed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 581:0-583:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 587:0-589:1 -/
 def parser.driver.failed
   (error : error.ParseError) : Result parser.driver.Step := do
   ok (parser.driver.Step.Done (core.result.Result.Err
     (parser.dispatch.StageError.Parse error)))
 
 /-- [seedbed_typescript::parser::driver::publish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 590:0-595:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 596:0-601:1 -/
 def parser.driver.publish
   (state : parser.full.Parser) (node : parser.full.Node) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -160329,7 +160329,7 @@ def parser.driver.publish
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 45:0-69:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 46:0-70:1 -/
 def parser.driver.accessor_signature.emit
   (state : parser.full.Parser) (tail : parser.driver.accessor_signature.Tail)
   (ty : Option parser.full.NodeId) (body : Option parser.full.NodeId)
@@ -160352,7 +160352,7 @@ def parser.driver.accessor_signature.emit
     }
 
 /-- [seedbed_typescript::parser::driver::pending]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 585:0-588:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 591:0-594:1 -/
 def parser.driver.pending
   (state : parser.full.Parser) (saved : Std.Usize) (target : parser.rule.Rule)
   :
@@ -160363,7 +160363,7 @@ def parser.driver.pending
     (parser.dispatch.StageError.Pending target)), { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::after_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 71:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 72:0-85:1 -/
 def parser.driver.accessor_signature.after_body
   (state : parser.full.Parser) (tail : parser.driver.accessor_signature.Tail)
   (ty : Option parser.full.NodeId) (pos : Std.Usize)
@@ -160404,7 +160404,7 @@ def parser.driver.accessor_signature.after_body
       parser.driver.pending state tail.head.key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::signature::stop]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 49:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 50:0-69:1 -/
 def parser.driver.signature.stop
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -160442,7 +160442,7 @@ def parser.driver.signature.stop
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 86:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 87:0-118:1 -/
 def parser.driver.accessor_signature.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.accessor_signature.Tail)
@@ -160508,7 +160508,7 @@ def parser.driver.cursor.unpack
   | parser.dispatch.Value.Terminator _ => ok none
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::after_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 117:0-130:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 120:0-133:1 -/
 def parser.driver.accessor_signature.after_result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.accessor_signature.Tail)
@@ -160539,7 +160539,7 @@ def parser.driver.accessor_signature.after_result
       parser.driver.pending state tail.head.key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 132:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 135:0-153:1 -/
 def parser.driver.accessor_signature.result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.accessor_signature.Tail) :
@@ -160565,7 +160565,7 @@ def parser.driver.accessor_signature.result
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 152:0-169:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 155:0-172:1 -/
 def parser.driver.accessor_signature.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.accessor_signature.Head)
@@ -160607,7 +160607,7 @@ def parser.driver.accessor_signature.after_parameters
       parser.driver.pending state head.key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 171:0-196:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 174:0-199:1 -/
 def parser.driver.accessor_signature.parameters
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.accessor_signature.Head) (pos : Std.Usize) :
@@ -160648,7 +160648,7 @@ def parser.driver.accessor_signature.parameters
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 198:0-216:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 201:0-219:1 -/
 def parser.driver.accessor_signature.after_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (key : parser.driver.accessor_signature.Key)
@@ -160692,7 +160692,7 @@ def parser.driver.accessor_signature.after_types
       parser.driver.pending state key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 218:0-243:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 221:0-246:1 -/
 def parser.driver.accessor_signature.after_name
   (state : parser.full.Parser) (lead : parser.driver.accessor_signature.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -160737,7 +160737,7 @@ def parser.driver.accessor_signature.after_name
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 245:0-253:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 248:0-256:1 -/
 def parser.driver.accessor_signature.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.accessor_signature.Phase)
@@ -160927,7 +160927,7 @@ def parser.driver.member_look.literal
     | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::name_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 255:0-257:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 258:0-260:1 -/
 def parser.driver.accessor_signature.name_ahead
   (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -160938,7 +160938,7 @@ def parser.driver.accessor_signature.name_ahead
   else parser.driver.member_look.literal kind
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 259:0-289:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 262:0-292:1 -/
 def parser.driver.accessor_signature.keyword
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (kw : token.Token) (getter : Bool) :
@@ -160978,7 +160978,7 @@ def parser.driver.accessor_signature.keyword
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::accessor_signature::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 291:0-302:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/accessor_signature.rs', lines 294:0-305:1 -/
 def parser.driver.accessor_signature.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -161249,14 +161249,14 @@ def parser.driver.ambient.resume
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::angle::{impl core::clone::Clone for seedbed_typescript::parser::driver::angle::Site}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.angle.Site.Insts.CoreCloneClone.clone
   (self : parser.driver.angle.Site) : Result parser.driver.angle.Site := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::angle::{impl core::clone::Clone for seedbed_typescript::parser::driver::angle::Site}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.angle.Site.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.angle.Site := {
@@ -161264,7 +161264,7 @@ def parser.driver.angle.Site.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::angle::{impl core::marker::Copy for seedbed_typescript::parser::driver::angle::Site}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.angle.Site.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.angle.Site := {
@@ -161815,7 +161815,7 @@ def parser.driver.type_ahead.ahead
   else parser.driver.type_ahead.starts src mode context first false
 
 /-- [seedbed_typescript::parser::driver::angle::argument]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 18:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 19:0-34:1 -/
 def parser.driver.angle.argument
   (src : parser.reader.Input) (mode : token.Mode) (inner : parser.full.Request)
   :
@@ -161840,7 +161840,7 @@ def parser.driver.angle.argument
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::angle::rejected]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 35:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 36:0-47:1 -/
 def parser.driver.angle.rejected
   (state : parser.full.Parser) (site : parser.driver.angle.Site)
   (saved : Std.Usize) (issue : error.ParseError) :
@@ -161870,7 +161870,7 @@ def parser.driver.angle.rejected
        ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::angle::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 48:0-59:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 49:0-60:1 -/
 def parser.driver.angle.request
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head) :
   Result parser.driver.Step
@@ -161901,7 +161901,7 @@ def parser.driver.list.append
     }
 
 /-- [seedbed_typescript::parser::driver::angle::hole]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 61:0-74:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 62:0-75:1 -/
 def parser.driver.angle.hole
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (comma : token.Token) :
@@ -161938,7 +161938,7 @@ def parser.driver.angle.hole
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::angle::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 77:4-92:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 78:4-93:5 -/
 @[rust_loop]
 def parser.driver.angle.next_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (state : parser.full.Parser)
@@ -161975,7 +161975,7 @@ def parser.driver.angle.next_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::angle::next]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 76:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 77:0-94:1 -/
 @[reducible]
 def parser.driver.angle.next
   (src : parser.reader.Input) (state : parser.full.Parser)
@@ -162005,7 +162005,7 @@ def parser.driver.list.begin
     }
 
 /-- [seedbed_typescript::parser::driver::angle::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 95:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 96:0-110:1 -/
 def parser.driver.angle.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) (site : parser.driver.angle.Site) :
@@ -162036,7 +162036,7 @@ def parser.driver.angle.start
     parser.driver.angle.rejected state site saved (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::angle::excludes]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 111:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 112:0-125:1 -/
 def parser.driver.angle.excludes (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok false
@@ -162200,7 +162200,7 @@ def parser.driver.angle.excludes (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::direct]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 126:0-131:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 127:0-132:1 -/
 def parser.driver.angle.direct (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok false
@@ -162892,7 +162892,7 @@ def parser.driver.yield_expression.expression_start
     | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::allowed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 133:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 134:0-151:1 -/
 def parser.driver.angle.allowed
   (src : parser.reader.Input) (mode : token.Mode) (allow_in : Bool)
   (pos : Std.Usize) :
@@ -162924,7 +162924,7 @@ def parser.driver.angle.allowed
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::angle::close_goal]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 152:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 153:0-158:1 -/
 def parser.driver.angle.close_goal
   (site : parser.driver.angle.Site) : Result token.Goal := do
   match site with
@@ -162932,7 +162932,7 @@ def parser.driver.angle.close_goal
   | parser.driver.angle.Site.Expression => ok token.Goal.Normal
 
 /-- [seedbed_typescript::parser::driver::angle::commit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 159:0-168:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 160:0-169:1 -/
 def parser.driver.angle.commit
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (right : token.Token) :
@@ -162949,7 +162949,7 @@ def parser.driver.angle.commit
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::angle::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 170:0-195:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 171:0-196:1 -/
 def parser.driver.angle.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head) :
@@ -163029,7 +163029,7 @@ def parser.driver.list.comma_at
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- [seedbed_typescript::parser::driver::angle::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 197:0-224:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 198:0-225:1 -/
 def parser.driver.angle.after_item
   (src : parser.reader.Input) (state : parser.full.Parser)
   (site : parser.driver.angle.Site) (head : parser.driver.list.Head)
@@ -163333,34 +163333,27 @@ def parser.driver.array.SpreadForm.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::object_entry::try_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 80:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 81:0-94:1 -/
 def parser.driver.object_entry.try_member
   (q : parser.full.Request) (candidate : parser.driver.object_entry.Candidate)
   :
   Result parser.driver.Step
   := do
-  match candidate with
-  | parser.driver.object_entry.Candidate.Getter =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.GetAccessor)
-      { q with context := { q.context with class_member := none } }
-      (parser.driver.Frame.Signatures (parser.driver.SignatureFrame.Candidate q
-      parser.driver.object_entry.Candidate.Getter)))
-  | parser.driver.object_entry.Candidate.Setter =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.SetAccessor)
-      { q with context := { q.context with class_member := none } }
-      (parser.driver.Frame.Signatures (parser.driver.SignatureFrame.Candidate q
-      parser.driver.object_entry.Candidate.Setter)))
-  | parser.driver.object_entry.Candidate.Method =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.MethodDeclaration)
-      { q with context := { q.context with class_member := none } }
-      (parser.driver.Frame.Signatures (parser.driver.SignatureFrame.Candidate q
-      parser.driver.object_entry.Candidate.Method)))
+  let rule ←
+    match candidate with
+    | parser.driver.object_entry.Candidate.Getter =>
+      ok parser.rule.NodeRule.GetAccessor
+    | parser.driver.object_entry.Candidate.Setter =>
+      ok parser.rule.NodeRule.SetAccessor
+    | parser.driver.object_entry.Candidate.Method =>
+      ok parser.rule.NodeRule.MethodDeclaration
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node rule)
+    { q with context := { q.context with class_member := none } }
+    (parser.driver.Frame.Signatures (parser.driver.SignatureFrame.Candidate q
+    candidate)))
 
 /-- [seedbed_typescript::parser::driver::object_entry::fallback]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 95:0-97:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 96:0-98:1 -/
 def parser.driver.object_entry.fallback
   (q : parser.full.Request) : Result parser.driver.Step := do
   parser.driver.object_entry.try_member q
@@ -163570,7 +163563,7 @@ def parser.driver.array.argument
     }
 
 /-- [seedbed_typescript::parser::driver::elision]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 597:0-614:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 603:0-620:1 -/
 def parser.driver.elision
   (state : parser.full.Parser) (inner : parser.full.Request)
   (item : token.Token) :
@@ -165770,7 +165763,7 @@ def parser.driver.arrow.candidate
     | error.ParseError.TooLarge => ok r
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 67:0-83:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 68:0-84:1 -/
 def parser.driver.paren_arrow.parameters
   (head : parser.driver.paren_arrow.Head) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -165796,7 +165789,7 @@ def parser.driver.paren_arrow.parameters
     (parser.driver.paren_arrow.Phase.Parameters head)))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::before_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 85:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 86:0-97:1 -/
 def parser.driver.paren_arrow.before_types
   (head : parser.driver.paren_arrow.Head) (pos : Std.Usize) (generic : Bool) :
   Result parser.driver.Step
@@ -165810,7 +165803,7 @@ def parser.driver.paren_arrow.before_types
   else parser.driver.paren_arrow.parameters head pos
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::rollback]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 42:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 43:0-46:1 -/
 def parser.driver.paren_arrow.rollback
   (state : parser.full.Parser) (saved : Std.Usize) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -165820,7 +165813,7 @@ def parser.driver.paren_arrow.rollback
   ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::reject]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 47:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 48:0-66:1 -/
 def parser.driver.paren_arrow.reject
   (state : parser.full.Parser) (lead : parser.driver.paren_arrow.Lead)
   (err : parser.dispatch.StageError) :
@@ -165866,7 +165859,7 @@ def parser.driver.paren_arrow.reject
     parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 121:0-163:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 122:0-164:1 -/
 def parser.driver.paren_arrow.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (is_async : Bool) (p : (Bool × Bool)) :
@@ -166099,7 +166092,7 @@ def parser.driver.arrow.start
       ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::missing_expression]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 616:0-627:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 622:0-633:1 -/
 def parser.driver.missing_expression
   (src : parser.reader.Input) (state : parser.full.Parser) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -166753,7 +166746,7 @@ def parser.driver.atom.finish
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::{impl core::clone::Clone for seedbed_typescript::parser::driver::attribute_entry::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.attribute_entry.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.attribute_entry.Head) :
@@ -166762,7 +166755,7 @@ def parser.driver.attribute_entry.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::attribute_entry::{impl core::clone::Clone for seedbed_typescript::parser::driver::attribute_entry::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.attribute_entry.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.attribute_entry.Head := {
@@ -166770,7 +166763,7 @@ def parser.driver.attribute_entry.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::attribute_entry::{impl core::marker::Copy for seedbed_typescript::parser::driver::attribute_entry::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.attribute_entry.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.attribute_entry.Head := {
@@ -166778,7 +166771,7 @@ def parser.driver.attribute_entry.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 21:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 22:0-38:1 -/
 def parser.driver.attribute_entry.colon
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) (key : parser.full.Parsed) :
@@ -166798,7 +166791,7 @@ def parser.driver.attribute_entry.colon
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::quoted]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 39:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 40:0-45:1 -/
 def parser.driver.attribute_entry.quoted
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) :
@@ -166812,7 +166805,7 @@ def parser.driver.attribute_entry.quoted
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 46:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 47:0-54:1 -/
 def parser.driver.attribute_entry.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -166842,7 +166835,7 @@ def parser.driver.attribute_entry.start
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::attribute_entry::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 55:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/attribute_entry.rs', lines 56:0-79:1 -/
 def parser.driver.attribute_entry.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.attribute_entry.Head)
@@ -168297,7 +168290,7 @@ def parser.driver.branch.resume
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::callable::{impl core::clone::Clone for seedbed_typescript::parser::driver::callable::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 15:9-15:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 16:9-16:14
     Visibility: public -/
 def parser.driver.callable.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.callable.Lead) :
@@ -168306,7 +168299,7 @@ def parser.driver.callable.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::callable::{impl core::clone::Clone for seedbed_typescript::parser::driver::callable::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 15:9-15:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 16:9-16:14 -/
 @[reducible]
 def parser.driver.callable.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.callable.Lead := {
@@ -168314,7 +168307,7 @@ def parser.driver.callable.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::callable::{impl core::marker::Copy for seedbed_typescript::parser::driver::callable::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 15:16-15:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 16:16-16:20 -/
 @[reducible]
 def parser.driver.callable.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.callable.Lead := {
@@ -168322,7 +168315,7 @@ def parser.driver.callable.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::callable::{impl core::clone::Clone for seedbed_typescript::parser::driver::callable::Origin}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 21:9-21:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 22:9-22:14
     Visibility: public -/
 def parser.driver.callable.Origin.Insts.CoreCloneClone.clone
   (self : parser.driver.callable.Origin) :
@@ -168331,7 +168324,7 @@ def parser.driver.callable.Origin.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::callable::{impl core::clone::Clone for seedbed_typescript::parser::driver::callable::Origin}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 21:9-21:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 22:9-22:14 -/
 @[reducible]
 def parser.driver.callable.Origin.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.callable.Origin := {
@@ -168339,7 +168332,7 @@ def parser.driver.callable.Origin.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::callable::{impl core::marker::Copy for seedbed_typescript::parser::driver::callable::Origin}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 21:16-21:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 22:16-22:20 -/
 @[reducible]
 def parser.driver.callable.Origin.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.callable.Origin := {
@@ -168347,7 +168340,7 @@ def parser.driver.callable.Origin.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::callable::publish_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 48:0-75:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 49:0-76:1 -/
 def parser.driver.callable.publish_result
   (state : parser.full.Parser) (tail : parser.driver.callable.Tail)
   (result : parser.full.Parsed) :
@@ -168369,7 +168362,7 @@ def parser.driver.callable.publish_result
     }
 
 /-- [seedbed_typescript::parser::driver::callable::probe_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 77:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 78:0-109:1 -/
 def parser.driver.callable.probe_operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.callable.Tail) (pos : Std.Usize) (anchor : Std.Usize) :
@@ -168423,7 +168416,7 @@ def parser.driver.callable.probe_operand
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::callable::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 110:0-137:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 111:0-138:1 -/
 def parser.driver.callable.result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.callable.Tail) (pos : Std.Usize) :
@@ -168468,7 +168461,7 @@ def parser.driver.callable.result
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::callable::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 139:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 140:0-156:1 -/
 def parser.driver.callable.parameters
   (head : parser.driver.callable.Head) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -168494,7 +168487,7 @@ def parser.driver.callable.parameters
     head)))
 
 /-- [seedbed_typescript::parser::driver::callable::prefixed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 157:0-179:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 158:0-180:1 -/
 def parser.driver.callable.prefixed
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.callable.Head) (pos : Std.Usize) :
@@ -168531,7 +168524,7 @@ def parser.driver.callable.prefixed
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::callable::suffix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 181:0-199:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 182:0-200:1 -/
 def parser.driver.callable.suffix
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -168580,7 +168573,7 @@ def parser.driver.callable.suffix
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::callable::selected]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 201:0-217:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 202:0-218:1 -/
 def parser.driver.callable.selected
   (state : parser.full.Parser) (lead : parser.driver.callable.Lead)
   (accept : Bool) :
@@ -168604,7 +168597,7 @@ def parser.driver.callable.selected
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::callable::speculative]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 219:0-231:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 220:0-232:1 -/
 def parser.driver.callable.speculative
   (state : parser.full.Parser) (lead : parser.driver.callable.Lead)
   (err : parser.dispatch.StageError) :
@@ -168636,7 +168629,7 @@ def parser.full.names.checkpoint
   ok (alloc.vec.Vec.len state.nodes)
 
 /-- [seedbed_typescript::parser::driver::callable::name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 233:0-247:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 234:0-248:1 -/
 def parser.driver.callable.name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.callable.Lead) (pos : Std.Usize) :
@@ -168662,7 +168655,7 @@ def parser.driver.callable.name
     parser.driver.callable.selected state lead false
 
 /-- [seedbed_typescript::parser::driver::callable::look]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 249:0-273:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 250:0-274:1 -/
 def parser.driver.callable.look
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.callable.Lead) :
@@ -168713,7 +168706,7 @@ def parser.driver.callable.look
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::callable::types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 275:0-284:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 276:0-285:1 -/
 def parser.driver.callable.types
   (head : parser.driver.callable.Head) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Delimited
@@ -168722,7 +168715,7 @@ def parser.driver.callable.types
     (parser.driver.callable.Phase.Types head)))
 
 /-- [seedbed_typescript::parser::driver::callable::function]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 286:0-297:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 287:0-298:1 -/
 def parser.driver.callable.function
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -168738,7 +168731,7 @@ def parser.driver.callable.function
     }
 
 /-- [seedbed_typescript::parser::driver::callable::constructor_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 299:0-322:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 300:0-323:1 -/
 def parser.driver.callable.constructor_keyword
   (state : parser.full.Parser) (lead : parser.driver.callable.Lead)
   (modifier : Option parser.full.NodeId) (start : Std.Usize) (kw : token.Token)
@@ -168769,7 +168762,7 @@ def parser.driver.callable.constructor_keyword
       ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::callable::construct]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 324:0-354:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 325:0-355:1 -/
 def parser.driver.callable.construct
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -168834,7 +168827,7 @@ def parser.driver.callable.construct
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::callable::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 356:0-376:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 357:0-377:1 -/
 def parser.driver.callable.after_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.callable.Head)
@@ -168894,7 +168887,7 @@ def parser.driver.callable.after_types
       parser.driver.pending state head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::callable::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 378:0-396:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 379:0-397:1 -/
 def parser.driver.callable.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.callable.Head)
@@ -173315,7 +173308,7 @@ def parser.full.names.complete
     | parser.full.names.Status.Earlier => ok false
 
 /-- [seedbed_typescript::parser::driver::callable::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 398:0-429:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/callable.rs', lines 399:0-430:1 -/
 def parser.driver.callable.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.callable.Phase)
@@ -173538,7 +173531,7 @@ def parser.driver.case_list.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::optional::tag]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 37:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 38:0-44:1 -/
 def parser.driver.optional.tag
   (work : parser.driver.chain.Work) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -173576,7 +173569,7 @@ def parser.driver.chain.reject
       parser.driver.pending state work.saved target
 
 /-- [seedbed_typescript::parser::driver::optional::call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 29:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 30:0-36:1 -/
 def parser.driver.optional.call
   (work : parser.driver.chain.Work) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Delimited
@@ -173893,7 +173886,7 @@ def parser.driver.chain.apply
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::class_body::member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 12:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 13:0-24:1 -/
 def parser.driver.class_body.member
   (head : parser.driver.list.Head) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -173934,7 +173927,7 @@ def parser.driver.type_close.required
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::class_body::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 25:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 26:0-36:1 -/
 def parser.driver.class_body.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) :
@@ -173952,7 +173945,7 @@ def parser.driver.class_body.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::class_body::after_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 37:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 38:0-45:1 -/
 def parser.driver.class_body.after_member
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head)
@@ -173992,7 +173985,7 @@ def parser.driver.class_body.after_member
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::class_body::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 46:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_body.rs', lines 47:0-54:1 -/
 def parser.driver.class_body.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -174011,7 +174004,7 @@ def parser.driver.class_body.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::class_definition::body_context]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 35:0-39:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 36:0-40:1 -/
 def parser.driver.class_definition.body_context
   (ctx : parser.full.Context) : Result parser.full.Context := do
   let b := core.option.Option.is_some ctx.declaration_export
@@ -174020,7 +174013,7 @@ def parser.driver.class_definition.body_context
   else ok { ctx with class_member := none }
 
 /-- [seedbed_typescript::parser::driver::class_definition::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 41:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 42:0-68:1 -/
 def parser.driver.class_definition.finish
   (state : parser.full.Parser) (header : parser.driver.class_definition.Header)
   (clauses : Option parser.full.Items)
@@ -174073,7 +174066,7 @@ def parser.driver.class_definition.finish
       parser.driver.pending state header.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::class_definition::members]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 69:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 70:0-99:1 -/
 def parser.driver.class_definition.members
   (src : parser.reader.Input) (state : parser.full.Parser)
   (header : parser.driver.class_definition.Header)
@@ -174101,7 +174094,7 @@ def parser.driver.class_definition.members
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::class_definition::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 98:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 101:0-114:1 -/
 def parser.driver.class_definition.request
   (header : parser.driver.class_definition.Header)
   (head : parser.driver.list.Head) (empty : Bool) :
@@ -174115,7 +174108,7 @@ def parser.driver.class_definition.request
     (parser.driver.class_definition.Phase.Clause header head empty))))
 
 /-- [seedbed_typescript::parser::driver::class_definition::after_clause]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 111:0-128:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 116:0-133:1 -/
 def parser.driver.class_definition.after_clause
   (src : parser.reader.Input) (state : parser.full.Parser)
   (header : parser.driver.class_definition.Header)
@@ -174165,7 +174158,7 @@ def parser.driver.class_definition.after_clause
       parser.driver.pending state header.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::class_definition::clauses]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 130:0-140:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 135:0-145:1 -/
 def parser.driver.class_definition.clauses
   (lead : parser.driver.class_definition.Lead)
   («name» : Option parser.full.NodeId) (params : Option parser.full.Items)
@@ -174177,7 +174170,7 @@ def parser.driver.class_definition.clauses
   parser.driver.class_definition.request { lead, «name», params } head true
 
 /-- [seedbed_typescript::parser::driver::class_definition::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 142:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 147:0-160:1 -/
 def parser.driver.class_definition.after_parameters
   (state : parser.full.Parser) (lead : parser.driver.class_definition.Lead)
   («name» : Option parser.full.NodeId) (pos : Std.Usize)
@@ -174219,7 +174212,7 @@ def parser.driver.class_definition.after_parameters
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::class_definition::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 157:0-163:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 162:0-170:1 -/
 def parser.driver.class_definition.parameters
   (lead : parser.driver.class_definition.Lead)
   («name» : Option parser.full.NodeId) (pos : Std.Usize) :
@@ -174231,7 +174224,7 @@ def parser.driver.class_definition.parameters
     (parser.driver.class_definition.Phase.Parameters lead «name» pos))))
 
 /-- [seedbed_typescript::parser::driver::class_definition::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 165:0-175:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 172:0-182:1 -/
 def parser.driver.class_definition.after_name
   (state : parser.full.Parser) (lead : parser.driver.class_definition.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -174273,7 +174266,7 @@ def parser.driver.class_definition.after_name
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::class_definition::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 177:0-186:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 184:0-193:1 -/
 def parser.driver.class_definition.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.class_definition.Phase)
@@ -174294,7 +174287,7 @@ def parser.driver.class_definition.resume
     parser.driver.class_definition.finish state header clauses reply
 
 /-- [seedbed_typescript::parser::driver::class_definition::implements]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 188:0-199:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 195:0-206:1 -/
 def parser.driver.class_definition.implements
   (src : parser.reader.Input) (state : parser.full.Parser) (pos : Std.Usize) :
   Result Bool
@@ -174318,7 +174311,7 @@ def parser.driver.class_definition.implements
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::class_definition::name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 201:0-211:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 208:0-218:1 -/
 def parser.driver.class_definition.name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.class_definition.Lead) :
@@ -174334,7 +174327,7 @@ def parser.driver.class_definition.name
       (parser.driver.class_definition.Phase.Name lead))))
 
 /-- [seedbed_typescript::parser::driver::parameter::start_byte]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 27:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 28:0-33:1 -/
 def parser.driver.parameter.start_byte
   (state : parser.full.Parser) (items : parser.full.Items) :
   Result Std.Usize
@@ -174348,7 +174341,7 @@ def parser.driver.parameter.start_byte
   | some node => ok node.span.start
 
 /-- [seedbed_typescript::parser::driver::class_definition::keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 213:0-241:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 220:0-248:1 -/
 def parser.driver.class_definition.keyword
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize)
@@ -175082,7 +175075,7 @@ def parser.driver.groups_static.any
   parser.driver.groups_static.any_loop state items find 0#usize
 
 /-- [seedbed_typescript::parser::driver::class_definition::exported]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 243:0-249:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 250:0-256:1 -/
 def parser.driver.class_definition.exported
   (state : parser.full.Parser) (items : parser.full.Items) :
   Result (Option Bool)
@@ -175099,7 +175092,7 @@ def parser.driver.class_definition.exported
   else ok none
 
 /-- [seedbed_typescript::parser::driver::class_definition::after_groups]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 251:0-267:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 258:0-274:1 -/
 def parser.driver.class_definition.after_groups
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize)
@@ -175123,7 +175116,7 @@ def parser.driver.class_definition.after_groups
     } saved (true, mods1)
 
 /-- [seedbed_typescript::parser::driver::groups::{seedbed_typescript::parser::driver::groups::Head}::at]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 26:4-39:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 27:4-40:5 -/
 def parser.driver.groups.Head.at
   (self : parser.driver.groups.Head) (pos : Std.Usize) :
   Result parser.full.Request
@@ -175179,7 +175172,7 @@ def parser.driver.groups.Head.at
         }
 
 /-- [seedbed_typescript::parser::driver::groups::begin]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 56:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 57:0-63:1 -/
 def parser.driver.groups.begin
   (head : parser.driver.groups.Head) : Result parser.driver.Step := do
   let r ← parser.driver.groups.Head.at head head.inner.pos
@@ -175188,7 +175181,7 @@ def parser.driver.groups.begin
     head))
 
 /-- [seedbed_typescript::parser::driver::class_definition::expression]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 269:0-284:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 276:0-291:1 -/
 def parser.driver.class_definition.expression
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -175217,7 +175210,7 @@ def parser.driver.class_definition.expression
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::class_definition::declaration]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 286:0-289:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_definition.rs', lines 293:0-296:1 -/
 def parser.driver.class_definition.declaration
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -175227,7 +175220,7 @@ def parser.driver.class_definition.declaration
   parser.driver.class_definition.keyword src state q saved (false, none)
 
 /-- [seedbed_typescript::parser::driver::class_element::{impl core::clone::Clone for seedbed_typescript::parser::driver::class_element::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.class_element.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.class_element.Phase) :
@@ -175236,7 +175229,7 @@ def parser.driver.class_element.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::class_element::{impl core::clone::Clone for seedbed_typescript::parser::driver::class_element::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.class_element.Phase.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.class_element.Phase := {
@@ -175244,7 +175237,7 @@ def parser.driver.class_element.Phase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::class_element::{impl core::marker::Copy for seedbed_typescript::parser::driver::class_element::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.class_element.Phase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.class_element.Phase := {
@@ -175252,7 +175245,7 @@ def parser.driver.class_element.Phase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::class_element::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 23:0-29:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 24:0-30:1 -/
 def parser.driver.class_element.start
   (q : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -175260,7 +175253,7 @@ def parser.driver.class_element.start
     (parser.driver.ClassFrame.Empty q)))
 
 /-- [seedbed_typescript::parser::driver::class_element::after_empty]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 31:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 32:0-41:1 -/
 def parser.driver.class_element.after_empty
   (state : parser.full.Parser) (q : parser.full.Request)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -175298,7 +175291,7 @@ def parser.driver.class_element.after_empty
   else ok (parser.driver.Step.Done reply1)
 
 /-- [seedbed_typescript::parser::driver::class_element::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 42:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 43:0-51:1 -/
 def parser.driver.class_element.child
   (q : parser.full.Request) (phase : parser.driver.class_element.Phase) :
   Result parser.full.Request
@@ -175325,7 +175318,7 @@ def parser.driver.class_element.child
   else ok q
 
 /-- [seedbed_typescript::parser::driver::class_element::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 52:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 53:0-69:1 -/
 def parser.driver.class_element.request
   (q : parser.full.Request) (front : parser.driver.parameter.Front)
   (phase : parser.driver.class_element.Phase) :
@@ -175355,7 +175348,7 @@ def parser.driver.class_element.request
     phase)))
 
 /-- [seedbed_typescript::parser::driver::class_element::flags]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 71:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 72:0-85:1 -/
 def parser.driver.class_element.flags
   (state : parser.full.Parser) (mods : Option parser.full.Items) :
   Result parser.full.ClassMemberFlags
@@ -175375,7 +175368,7 @@ def parser.driver.class_element.flags
     ok { is_async := b, declared := b1, accessor := b2 }
 
 /-- [seedbed_typescript::parser::driver::class_element::after_groups]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 86:0-101:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 87:0-102:1 -/
 def parser.driver.class_element.after_groups
   (state : parser.full.Parser) (q : parser.full.Request) (saved : Std.Usize)
   (mods : Option parser.full.Items) :
@@ -175394,7 +175387,7 @@ def parser.driver.class_element.after_groups
     } { saved, mods := mods1, first } parser.driver.class_element.Phase.Static
 
 /-- [seedbed_typescript::parser::driver::class_element::wrap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 103:0-118:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 104:0-119:1 -/
 def parser.driver.class_element.wrap
   (state : parser.full.Parser) (q : parser.full.Request)
   (front : parser.driver.parameter.Front) (item : parser.full.Parsed) :
@@ -175413,7 +175406,7 @@ def parser.driver.class_element.wrap
       }
 
 /-- [seedbed_typescript::parser::driver::class_element::last]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 120:0-125:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 121:0-126:1 -/
 def parser.driver.class_element.last
   (q : parser.full.Request) : Result parser.driver.class_element.Phase := do
   match q.context.class_member with
@@ -175424,7 +175417,7 @@ def parser.driver.class_element.last
     else ok parser.driver.class_element.Phase.Property
 
 /-- [seedbed_typescript::parser::driver::class_element::after_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 127:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_element.rs', lines 128:0-152:1 -/
 def parser.driver.class_element.after_body
   (state : parser.full.Parser) (q : parser.full.Request)
   (front : parser.driver.parameter.Front)
@@ -175502,7 +175495,7 @@ def parser.driver.class_element.after_body
       parser.driver.pending state front.saved target
 
 /-- [seedbed_typescript::parser::driver::class_field::{impl core::clone::Clone for seedbed_typescript::parser::driver::class_field::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.class_field.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.class_field.Phase) :
@@ -175511,7 +175504,7 @@ def parser.driver.class_field.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::class_field::{impl core::clone::Clone for seedbed_typescript::parser::driver::class_field::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.class_field.Phase.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.class_field.Phase := {
@@ -175519,7 +175512,7 @@ def parser.driver.class_field.Phase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::class_field::{impl core::marker::Copy for seedbed_typescript::parser::driver::class_field::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.class_field.Phase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.class_field.Phase := {
@@ -175527,7 +175520,7 @@ def parser.driver.class_field.Phase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::class_field::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 28:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 29:0-36:1 -/
 def parser.driver.class_field.start
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -175538,7 +175531,7 @@ def parser.driver.class_field.start
     (parser.driver.ClassFrame.FieldName saved q)))
 
 /-- [seedbed_typescript::parser::driver::class_field::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 37:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 38:0-45:1 -/
 def parser.driver.class_field.child
   (q : parser.full.Request) (phase : parser.driver.class_field.Phase) :
   Result parser.full.Request
@@ -175566,7 +175559,7 @@ def parser.driver.class_field.child
   else ok q
 
 /-- [seedbed_typescript::parser::driver::class_field::field]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 46:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 47:0-58:1 -/
 def parser.driver.class_field.field
   (head : parser.driver.class_field.Head)
   (phase : parser.driver.class_field.Phase) :
@@ -175619,7 +175612,7 @@ def parser.driver.object_marks.marker
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::class_field::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 59:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 60:0-89:1 -/
 def parser.driver.class_field.after_name
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (q : parser.full.Request)
@@ -175680,7 +175673,7 @@ def parser.driver.class_field.after_name
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::class_field::issue]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 131:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 132:0-150:1 -/
 def parser.driver.class_field.issue
   (state : parser.full.Parser) (head : parser.driver.class_field.Head)
   (init : Option parser.full.NodeId) (next : token.Token) :
@@ -175743,7 +175736,7 @@ def parser.driver.class_field.issue
         else ok none
 
 /-- [seedbed_typescript::parser::driver::class_field::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 151:0-180:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 152:0-181:1 -/
 def parser.driver.class_field.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.class_field.Head) (init : Option parser.full.NodeId) :
@@ -175781,7 +175774,7 @@ def parser.driver.class_field.finish
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::class_field::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 90:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 91:0-109:1 -/
 def parser.driver.class_field.advance
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.class_field.Head)
@@ -175804,7 +175797,7 @@ def parser.driver.class_field.advance
     parser.driver.class_field.finish src state head item
 
 /-- [seedbed_typescript::parser::driver::class_field::after_field]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 110:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_field.rs', lines 111:0-130:1 -/
 def parser.driver.class_field.after_field
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.class_field.Head)
@@ -175837,7 +175830,7 @@ def parser.driver.class_field.after_field
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::class_special::block]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 18:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 19:0-51:1 -/
 def parser.driver.class_special.block
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -175902,7 +175895,7 @@ def parser.driver.class_special.block
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::class_special::after_block]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 52:0-71:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 53:0-72:1 -/
 def parser.driver.class_special.after_block
   (state : parser.full.Parser) (head : parser.driver.class_special.Static)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -175947,7 +175940,7 @@ def parser.driver.class_special.after_block
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::inner]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 326:0-336:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 329:0-339:1 -/
 def parser.driver.function_signature.inner
   (context : parser.full.Context) (expression : Bool) :
   Result parser.full.Context
@@ -175957,7 +175950,7 @@ def parser.driver.function_signature.inner
   else ok context
 
 /-- [seedbed_typescript::parser::driver::function_signature::expression]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 56:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 57:0-59:1 -/
 def parser.driver.function_signature.expression
   (owner : parser.driver.function_signature.Owner) : Result Bool := do
   match owner with
@@ -175968,7 +175961,7 @@ def parser.driver.function_signature.expression
   | parser.driver.function_signature.Owner.Method _ _ _ _ _ => ok false
 
 /-- [seedbed_typescript::parser::driver::function_signature::types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 338:0-348:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 341:0-351:1 -/
 def parser.driver.function_signature.types
   (key : parser.driver.function_signature.Key) :
   Result parser.driver.Step
@@ -175981,7 +175974,7 @@ def parser.driver.function_signature.types
     (parser.driver.function_signature.Phase.Types key))))
 
 /-- [seedbed_typescript::parser::driver::class_special::signature]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 73:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 74:0-90:1 -/
 def parser.driver.class_special.signature
   (state : parser.full.Parser) (q : parser.full.Request) (kw : token.Token) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -176141,7 +176134,7 @@ def parser.driver.constructor_word.decoded
   | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::parser::driver::class_special::quoted]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 91:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 92:0-105:1 -/
 def parser.driver.class_special.quoted
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (kw : token.Token) :
@@ -176171,7 +176164,7 @@ def parser.driver.class_special.quoted
       ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::class_special::constructor]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 106:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/class_special.rs', lines 107:0-124:1 -/
 def parser.driver.class_special.constructor
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -176705,7 +176698,7 @@ def parser.driver.comma.after_item
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::compound::{impl core::clone::Clone for seedbed_typescript::parser::driver::compound::Form}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.compound.Form.Insts.CoreCloneClone.clone
   (self : parser.driver.compound.Form) :
@@ -176714,7 +176707,7 @@ def parser.driver.compound.Form.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::compound::{impl core::clone::Clone for seedbed_typescript::parser::driver::compound::Form}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.compound.Form.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.compound.Form := {
@@ -176722,7 +176715,7 @@ def parser.driver.compound.Form.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::compound::{impl core::marker::Copy for seedbed_typescript::parser::driver::compound::Form}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.compound.Form.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.compound.Form := {
@@ -176730,7 +176723,7 @@ def parser.driver.compound.Form.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::compound::opening]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 19:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 20:0-25:1 -/
 def parser.driver.compound.opening
   (form : parser.driver.compound.Form) : Result token.TokenKind := do
   match form with
@@ -176738,7 +176731,7 @@ def parser.driver.compound.opening
   | parser.driver.compound.Form.Literal => ok token.TokenKind.LeftBrace
 
 /-- [seedbed_typescript::parser::driver::compound::closing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 26:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 27:0-32:1 -/
 def parser.driver.compound.closing
   (form : parser.driver.compound.Form) : Result token.TokenKind := do
   match form with
@@ -176746,7 +176739,7 @@ def parser.driver.compound.closing
   | parser.driver.compound.Form.Literal => ok token.TokenKind.RightBrace
 
 /-- [seedbed_typescript::parser::driver::compound::kind]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 33:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 34:0-39:1 -/
 def parser.driver.compound.kind
   (form : parser.driver.compound.Form) (items : parser.full.Items) :
   Result parser.full.Kind
@@ -176757,7 +176750,7 @@ def parser.driver.compound.kind
     ok (parser.full.Kind.TypeLiteral items)
 
 /-- [seedbed_typescript::parser::driver::compound::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 40:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 41:0-50:1 -/
 def parser.driver.compound.emit
   (state : parser.full.Parser) (form : parser.driver.compound.Form)
   (context : parser.full.Context) (span : text.Span)
@@ -176768,7 +176761,7 @@ def parser.driver.compound.emit
   parser.driver.publish state { span, context, kind := k }
 
 /-- [seedbed_typescript::parser::driver::compound::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 51:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 52:0-71:1 -/
 def parser.driver.compound.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (shape : (parser.driver.compound.Form × parser.full.Context))
@@ -176787,7 +176780,7 @@ def parser.driver.compound.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::compound::tuple]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 73:4-122:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 74:4-123:5 -/
 @[rust_loop]
 def parser.driver.compound.tuple_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (state : parser.full.Parser)
@@ -176856,7 +176849,7 @@ def parser.driver.compound.tuple_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::compound::tuple]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 72:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 73:0-124:1 -/
 @[reducible]
 def parser.driver.compound.tuple
   (src : parser.reader.Input) (state : parser.full.Parser)
@@ -176866,7 +176859,7 @@ def parser.driver.compound.tuple
   parser.driver.compound.tuple_loop src.src src.entry state head
 
 /-- [seedbed_typescript::parser::driver::compound::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 125:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 126:0-159:1 -/
 def parser.driver.compound.after_item
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head)
@@ -176913,7 +176906,7 @@ def parser.driver.compound.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::compound::members]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 160:0-176:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 161:0-177:1 -/
 def parser.driver.compound.members
   (src : parser.reader.Input) (state : parser.full.Parser)
   («open» : (Std.Usize × text.Span)) (context : parser.full.Context)
@@ -176954,7 +176947,7 @@ def parser.driver.compound.members
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::compound::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 178:0-202:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/compound.rs', lines 179:0-203:1 -/
 def parser.driver.compound.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) (form : parser.driver.compound.Form) :
@@ -177209,7 +177202,7 @@ def parser.driver.conditional.after_false
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::conditional_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::conditional_type::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.conditional_type.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.conditional_type.Head) :
@@ -177218,7 +177211,7 @@ def parser.driver.conditional_type.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::conditional_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::conditional_type::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.conditional_type.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.conditional_type.Head := {
@@ -177226,7 +177219,7 @@ def parser.driver.conditional_type.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::conditional_type::{impl core::marker::Copy for seedbed_typescript::parser::driver::conditional_type::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.conditional_type.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.conditional_type.Head := {
@@ -177234,7 +177227,7 @@ def parser.driver.conditional_type.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::conditional_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::conditional_type::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 18:9-18:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 19:9-19:14
     Visibility: public -/
 def parser.driver.conditional_type.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.conditional_type.Phase) :
@@ -177243,7 +177236,7 @@ def parser.driver.conditional_type.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::conditional_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::conditional_type::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 18:9-18:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 19:9-19:14 -/
 @[reducible]
 def parser.driver.conditional_type.Phase.Insts.CoreCloneClone :
   core.clone.Clone parser.driver.conditional_type.Phase := {
@@ -177251,7 +177244,7 @@ def parser.driver.conditional_type.Phase.Insts.CoreCloneClone :
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::conditional_type::{impl core::marker::Copy for seedbed_typescript::parser::driver::conditional_type::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 18:16-18:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 19:16-19:20 -/
 @[reducible]
 def parser.driver.conditional_type.Phase.Insts.CoreMarkerCopy :
   core.marker.Copy parser.driver.conditional_type.Phase := {
@@ -177259,7 +177252,7 @@ def parser.driver.conditional_type.Phase.Insts.CoreMarkerCopy :
 }
 
 /-- [seedbed_typescript::parser::driver::conditional_type::entry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 25:0-39:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 26:0-40:1 -/
 def parser.driver.conditional_type.entry
   (inner : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -177278,7 +177271,7 @@ def parser.driver.conditional_type.entry
     } parser.driver.Next.ConstructorType))
 
 /-- [seedbed_typescript::parser::driver::conditional_type::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 41:0-47:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 42:0-48:1 -/
 def parser.driver.conditional_type.start
   (state : parser.full.Parser) (inner : parser.full.Request) :
   Result parser.driver.Step
@@ -177289,7 +177282,7 @@ def parser.driver.conditional_type.start
     (parser.driver.TypeFrame.Check i inner)))
 
 /-- [seedbed_typescript::parser::driver::conditional_type::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 49:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 50:0-61:1 -/
 def parser.driver.conditional_type.child
   (head : parser.driver.conditional_type.Head)
   (phase : parser.driver.conditional_type.Phase) (pos : Std.Usize) :
@@ -177316,7 +177309,7 @@ def parser.driver.conditional_type.child
     }
 
 /-- [seedbed_typescript::parser::driver::conditional_type::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 62:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 63:0-78:1 -/
 def parser.driver.conditional_type.operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -177346,7 +177339,7 @@ def parser.driver.conditional_type.operand
       (parser.driver.TypeFrame.Conditional head phase)), state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::separator]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 79:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 80:0-85:1 -/
 def parser.driver.conditional_type.separator
   (phase : parser.driver.conditional_type.Phase) : Result token.TokenKind := do
   match phase with
@@ -177355,7 +177348,7 @@ def parser.driver.conditional_type.separator
   | parser.driver.conditional_type.Phase.No _ _ => ok token.TokenKind.Colon
 
 /-- [seedbed_typescript::parser::driver::conditional_type::arm]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 86:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 87:0-105:1 -/
 def parser.driver.conditional_type.arm
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -177391,7 +177384,7 @@ def parser.driver.conditional_type.arm
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 106:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 107:0-120:1 -/
 def parser.driver.conditional_type.emit
   (state : parser.full.Parser) (head : parser.driver.conditional_type.Head)
   (bound : parser.full.NodeId) (yes : parser.full.NodeId)
@@ -177411,7 +177404,7 @@ def parser.driver.conditional_type.emit
     } no.stop
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_yes]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 121:0-142:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 122:0-143:1 -/
 def parser.driver.conditional_type.after_yes
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head) (bound : parser.full.NodeId)
@@ -177440,7 +177433,7 @@ def parser.driver.conditional_type.after_yes
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_bound]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 144:0-159:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 145:0-160:1 -/
 def parser.driver.conditional_type.after_bound
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -177469,7 +177462,7 @@ def parser.driver.conditional_type.after_bound
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 161:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 162:0-175:1 -/
 def parser.driver.conditional_type.body
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head) :
@@ -177497,7 +177490,7 @@ def parser.driver.conditional_type.body
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::after_check]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 176:0-215:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 177:0-216:1 -/
 def parser.driver.conditional_type.after_check
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (q : parser.full.Request)
@@ -177555,7 +177548,7 @@ def parser.driver.conditional_type.after_check
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::conditional_type::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 217:0-229:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 218:0-230:1 -/
 def parser.driver.conditional_type.advance
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -177572,7 +177565,7 @@ def parser.driver.conditional_type.advance
     parser.driver.conditional_type.emit state head bound yes item
 
 /-- [seedbed_typescript::parser::driver::conditional_type::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 231:0-249:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/conditional_type.rs', lines 232:0-250:1 -/
 def parser.driver.conditional_type.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.conditional_type.Head)
@@ -181182,7 +181175,7 @@ def parser.driver.decorators.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::enumeration::{impl core::clone::Clone for seedbed_typescript::parser::driver::enumeration::Key}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.enumeration.Key.Insts.CoreCloneClone.clone
   (self : parser.driver.enumeration.Key) :
@@ -181191,7 +181184,7 @@ def parser.driver.enumeration.Key.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::enumeration::{impl core::clone::Clone for seedbed_typescript::parser::driver::enumeration::Key}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.enumeration.Key.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.enumeration.Key := {
@@ -181199,7 +181192,7 @@ def parser.driver.enumeration.Key.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::enumeration::{impl core::marker::Copy for seedbed_typescript::parser::driver::enumeration::Key}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.enumeration.Key.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.enumeration.Key := {
@@ -181207,7 +181200,7 @@ def parser.driver.enumeration.Key.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::enumeration::named]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 26:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 27:0-36:1 -/
 def parser.driver.enumeration.named
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -181219,7 +181212,7 @@ def parser.driver.enumeration.named
     i))))
 
 /-- [seedbed_typescript::parser::driver::enumeration::after_key]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 37:0-59:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 38:0-60:1 -/
 def parser.driver.enumeration.after_key
   (q : parser.full.Request) (saved : Std.Usize)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -181249,7 +181242,7 @@ def parser.driver.enumeration.after_key
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply)
 
 /-- [seedbed_typescript::parser::driver::enumeration::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 61:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 62:0-74:1 -/
 def parser.driver.enumeration.emit
   (state : parser.full.Parser) (key : parser.driver.enumeration.Key)
   (value : Option parser.full.NodeId) (stop : Std.Usize) :
@@ -181263,7 +181256,7 @@ def parser.driver.enumeration.emit
     }
 
 /-- [seedbed_typescript::parser::driver::enumeration::after_value]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 75:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 76:0-89:1 -/
 def parser.driver.enumeration.after_value
   (state : parser.full.Parser) (key : parser.driver.enumeration.Key)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -181292,7 +181285,7 @@ def parser.driver.enumeration.after_value
       parser.driver.pending state key.saved target
 
 /-- [seedbed_typescript::parser::driver::enumeration::next]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 90:0-105:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 91:0-106:1 -/
 def parser.driver.enumeration.next
   (ident : parser.full.NodeId) (head : parser.driver.list.Head) :
   Result parser.driver.Step
@@ -181308,7 +181301,7 @@ def parser.driver.enumeration.next
     (parser.driver.enumeration.Phase.Member ident head))))
 
 /-- [seedbed_typescript::parser::driver::enumeration::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 107:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 108:0-125:1 -/
 def parser.driver.enumeration.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (ident : parser.full.NodeId) (head : parser.driver.list.Head) :
@@ -181329,7 +181322,7 @@ def parser.driver.enumeration.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::enumeration::after_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 126:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 127:0-150:1 -/
 def parser.driver.enumeration.after_member
   (src : parser.reader.Input) (state : parser.full.Parser)
   (ident : parser.full.NodeId) (head : parser.driver.list.Head)
@@ -181379,7 +181372,7 @@ def parser.driver.enumeration.after_member
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::enumeration::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 151:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 152:0-158:1 -/
 def parser.driver.enumeration.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.enumeration.Phase)
@@ -181570,7 +181563,7 @@ def parser.driver.type_declaration.head
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::enumeration::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 159:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/enumeration.rs', lines 160:0-174:1 -/
 def parser.driver.enumeration.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -181915,7 +181908,7 @@ def parser.driver.expression_statement.allowed
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 230:0-235:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 231:0-236:1 -/
 def parser.driver.paren_arrow.colon
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -182727,7 +182720,7 @@ def parser.driver.for_loop.resume
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 60:0-142:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 61:0-143:1 -/
 def parser.driver.function_signature.emit
   (state : parser.full.Parser) (tail : parser.driver.function_signature.Tail)
   (result : Option parser.full.NodeId) (body : Option parser.full.NodeId)
@@ -182836,7 +182829,7 @@ def parser.driver.function_signature.emit
       }
 
 /-- [seedbed_typescript::parser::driver::function_signature::after_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 144:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 145:0-174:1 -/
 def parser.driver.function_signature.after_body
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.function_signature.Tail)
@@ -182895,7 +182888,7 @@ def parser.driver.function_signature.after_body
       parser.driver.pending state tail.head.key.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 190:0-209:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 191:0-212:1 -/
 def parser.driver.function_signature.body
   (tail : parser.driver.function_signature.Tail)
   (ty : Option parser.full.NodeId) (pos : Std.Usize) :
@@ -182922,7 +182915,7 @@ def parser.driver.function_signature.body
     (parser.driver.function_signature.Phase.Body tail ty pos))))
 
 /-- [seedbed_typescript::parser::driver::function_signature::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 175:0-188:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 176:0-189:1 -/
 def parser.driver.function_signature.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.function_signature.Tail)
@@ -182955,7 +182948,7 @@ def parser.driver.function_signature.finish
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::function_signature::after_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 211:0-224:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 214:0-227:1 -/
 def parser.driver.function_signature.after_result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.function_signature.Tail)
@@ -182986,7 +182979,7 @@ def parser.driver.function_signature.after_result
       parser.driver.pending state tail.head.key.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 226:0-245:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 229:0-248:1 -/
 def parser.driver.function_signature.result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.function_signature.Tail) :
@@ -183012,7 +183005,7 @@ def parser.driver.function_signature.result
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::function_signature::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 247:0-264:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 250:0-267:1 -/
 def parser.driver.function_signature.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.function_signature.Head)
@@ -183053,7 +183046,7 @@ def parser.driver.function_signature.after_parameters
       parser.driver.pending state head.key.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 266:0-291:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 269:0-294:1 -/
 def parser.driver.function_signature.parameters
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.function_signature.Head) (pos : Std.Usize) :
@@ -183093,7 +183086,7 @@ def parser.driver.function_signature.parameters
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::function_signature::make_head]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 293:0-307:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 296:0-310:1 -/
 def parser.driver.function_signature.make_head
   (key : parser.driver.function_signature.Key)
   (types : Option parser.full.Items) (pos : Std.Usize) :
@@ -183143,7 +183136,7 @@ def parser.driver.function_signature.make_head
       }
 
 /-- [seedbed_typescript::parser::driver::function_signature::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 309:0-324:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 312:0-327:1 -/
 def parser.driver.function_signature.after_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (key : parser.driver.function_signature.Key)
@@ -183189,7 +183182,7 @@ def parser.driver.function_signature.after_types
       parser.driver.pending state key.saved target
 
 /-- [seedbed_typescript::parser::driver::function_signature::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 350:0-357:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/function_signature.rs', lines 353:0-360:1 -/
 def parser.driver.function_signature.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.function_signature.Phase)
@@ -183208,7 +183201,7 @@ def parser.driver.function_signature.resume
     parser.driver.function_signature.after_body src state tail (ty, pos) reply
 
 /-- [seedbed_typescript::parser::driver::functions::is_async]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 27:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 28:0-34:1 -/
 def parser.driver.functions.is_async
   (lead : parser.driver.functions.Lead) : Result Bool := do
   if lead.expression
@@ -183216,7 +183209,7 @@ def parser.driver.functions.is_async
   else ok lead.q.context.async_modifier
 
 /-- [seedbed_typescript::parser::driver::functions::signature]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 35:0-51:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 36:0-52:1 -/
 def parser.driver.functions.signature
   («name» : parser.driver.functions.Name) (id : Option parser.full.NodeId)
   (pos : Std.Usize) :
@@ -183244,7 +183237,7 @@ def parser.driver.functions.signature
     }
 
 /-- [seedbed_typescript::parser::driver::functions::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 53:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 54:0-64:1 -/
 def parser.driver.functions.resume
   (state : parser.full.Parser) («name» : parser.driver.functions.Name)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -183286,7 +183279,7 @@ def parser.driver.functions.resume
       parser.driver.pending state «name».lead.saved target
 
 /-- [seedbed_typescript::parser::driver::functions::name_context]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 65:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 66:0-77:1 -/
 def parser.driver.functions.name_context
   («name» : parser.driver.functions.Name) : Result parser.full.Context := do
   if «name».lead.expression
@@ -183305,7 +183298,7 @@ def parser.driver.functions.name_context
   else ok «name».lead.q.context
 
 /-- [seedbed_typescript::parser::driver::functions::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 78:0-90:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 79:0-91:1 -/
 def parser.driver.functions.request
   («name» : parser.driver.functions.Name) : Result parser.driver.Step := do
   let context ← parser.driver.functions.name_context «name»
@@ -183316,7 +183309,7 @@ def parser.driver.functions.request
     «name»)))
 
 /-- [seedbed_typescript::parser::driver::functions::permits]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 92:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 93:0-95:1 -/
 def parser.driver.functions.permits
   (outer : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -183330,7 +183323,7 @@ def parser.driver.functions.permits
   else name_role.NameRole.accepts name_role.NameRole.Ordinary kind
 
 /-- [seedbed_typescript::parser::driver::functions::name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 96:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 97:0-110:1 -/
 def parser.driver.functions.name
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.functions.Name) :
@@ -183350,7 +183343,7 @@ def parser.driver.functions.name
       parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::functions::star]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 111:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 112:0-139:1 -/
 def parser.driver.functions.star
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.functions.Lead) (pos : Std.Usize) :
@@ -183386,7 +183379,7 @@ def parser.driver.functions.star
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::functions::async_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 140:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 141:0-152:1 -/
 def parser.driver.functions.async_ahead
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -183415,7 +183408,7 @@ def parser.driver.functions.async_ahead
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::functions::asynchronous]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 153:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 154:0-175:1 -/
 def parser.driver.functions.asynchronous
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) :
@@ -183453,7 +183446,7 @@ def parser.driver.functions.asynchronous
        ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::functions::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 176:0-202:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/functions.rs', lines 177:0-203:1 -/
 def parser.driver.functions.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (expression : Bool) :
@@ -183512,7 +183505,7 @@ def parser.driver.generic_arrow_head.start
   | core.result.Result.Err e => parser.driver.failed e
 
 /-- [seedbed_typescript::parser::driver::groups::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 48:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 49:0-55:1 -/
 def parser.driver.groups.start
   (state : parser.full.Parser) (inner : parser.full.Request) :
   Result parser.driver.Step
@@ -183522,7 +183515,7 @@ def parser.driver.groups.start
     { saved := i, inner, target := parser.driver.groups.Target.Parameter }
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::stalled]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 128:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 132:0-153:1 -/
 def parser.driver.parameter_probe.stalled
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -183687,7 +183680,7 @@ def parser.driver.parameter_probe.stalled
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::reserved]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 121:0-126:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 125:0-130:1 -/
 def parser.driver.parameter_probe.reserved
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -183852,7 +183845,7 @@ def parser.driver.parameter_probe.reserved
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 20:0-26:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 21:0-27:1 -/
 def parser.driver.parameter_probe.child
   (head : parser.driver.list.Head) (pos : Std.Usize) :
   Result parser.full.Request
@@ -183860,7 +183853,7 @@ def parser.driver.parameter_probe.child
   ok { pos, depth := head.depth, context := head.context }
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 95:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 99:0-108:1 -/
 def parser.driver.parameter_probe.annotation
   (head : parser.driver.list.Head) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -183872,7 +183865,7 @@ def parser.driver.parameter_probe.annotation
     (parser.driver.parameter_probe.Action.Annotation pos) head)))
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 106:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 110:0-123:1 -/
 def parser.driver.parameter_probe.question
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) (pos : Std.Usize) :
@@ -183903,7 +183896,7 @@ def parser.driver.parameter_probe.question
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::next]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 28:0-34:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 29:0-38:1 -/
 def parser.driver.parameter_probe.next
   (head : parser.driver.list.Head) : Result parser.driver.Step := do
   let r ← parser.driver.parameter_probe.child head head.items.span.stop
@@ -183913,7 +183906,7 @@ def parser.driver.parameter_probe.next
     parser.driver.parameter_probe.Action.Parameter head)))
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::skip]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 70:0-74:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 74:0-78:1 -/
 def parser.driver.parameter_probe.skip
   (head : parser.driver.list.Head) (pos : Std.Usize) (trailing : Bool) :
   Result parser.driver.Step
@@ -183932,7 +183925,7 @@ def parser.driver.parameter_probe.skip
     }
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 54:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 58:0-72:1 -/
 def parser.driver.parameter_probe.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) :
@@ -183957,7 +183950,7 @@ def parser.driver.parameter_probe.close
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::after_groups]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 151:0-178:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 155:0-182:1 -/
 def parser.driver.parameter_probe.after_groups
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) (mods : Option parser.full.Items) :
@@ -184000,7 +183993,7 @@ def parser.driver.parameter_probe.after_groups
     parser.driver.parameter_probe.question src state head items.span.stop
 
 /-- [seedbed_typescript::parser::driver::parameter::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 34:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 35:0-41:1 -/
 def parser.driver.parameter.request
   (q : parser.full.Request) (front : parser.driver.parameter.Front) :
   Result parser.driver.Step
@@ -184010,7 +184003,7 @@ def parser.driver.parameter.request
     (parser.driver.ParameterFrame.ParameterThis q front)))
 
 /-- [seedbed_typescript::parser::driver::parameter::lead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 18:0-25:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 19:0-26:1 -/
 def parser.driver.parameter.lead
   (context : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
   if context.type_probe
@@ -184042,7 +184035,7 @@ def parser.driver.parameter.lead
               token.TokenKind.Ellipsis
 
 /-- [seedbed_typescript::parser::driver::parameter::after_groups]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 42:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 43:0-83:1 -/
 def parser.driver.parameter.after_groups
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.groups.Head) (mods : Option parser.full.Items) :
@@ -184091,7 +184084,7 @@ def parser.driver.groups_static.search
       parser.driver.groups_static.Query.Static
 
 /-- [seedbed_typescript::parser::driver::object_function::is_async]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 92:0-100:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 93:0-101:1 -/
 def parser.driver.object_function.is_async
   (state : parser.full.Parser) (q : parser.full.Request)
   (mods : Option parser.full.Items) :
@@ -184105,7 +184098,7 @@ def parser.driver.object_function.is_async
   | some flags => ok flags.is_async
 
 /-- [seedbed_typescript::parser::driver::object_function::name_call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 28:0-34:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 29:0-35:1 -/
 def parser.driver.object_function.name_call
   (lead : parser.driver.object_function.Lead) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -184113,7 +184106,7 @@ def parser.driver.object_function.name_call
     (parser.driver.SignatureFrame.ObjectName lead)))
 
 /-- [seedbed_typescript::parser::driver::object_function::method]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 102:0-132:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 103:0-133:1 -/
 def parser.driver.object_function.method
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (head : (Std.Usize × Std.Usize))
@@ -184175,7 +184168,7 @@ def parser.driver.object_function.method
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::object_function::accessor_start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 45:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 46:0-51:1 -/
 def parser.driver.object_function.accessor_start
   (state : parser.full.Parser) (mods : Option parser.full.Items)
   (pos : Std.Usize) :
@@ -184186,7 +184179,7 @@ def parser.driver.object_function.accessor_start
   | some items => parser.driver.parameter.start_byte state items
 
 /-- [seedbed_typescript::parser::driver::object_function::keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 36:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 37:0-43:1 -/
 def parser.driver.object_function.keyword
   (getter : Bool) : Result token.TokenKind := do
   if getter
@@ -184194,7 +184187,7 @@ def parser.driver.object_function.keyword
   else ok token.TokenKind.KwSet
 
 /-- [seedbed_typescript::parser::driver::object_function::accessor]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 52:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 53:0-90:1 -/
 def parser.driver.object_function.accessor
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (head : (Std.Usize × Bool))
@@ -184252,7 +184245,7 @@ def parser.driver.object_function.accessor
   | core.result.Result.Err _ => parser.driver.paren_arrow.rollback state saved
 
 /-- [seedbed_typescript::parser::driver::object_data::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 29:0-48:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 30:0-49:1 -/
 def parser.driver.object_data.start
   (state : parser.full.Parser) (q : parser.full.Request) (saved : Std.Usize)
   (start : Std.Usize) (mods : Option parser.full.Items) :
@@ -184265,7 +184258,7 @@ def parser.driver.object_data.start
     { q, saved, start, mods, before := i } true)))
 
 /-- [seedbed_typescript::parser::driver::object_entry::after_groups]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 27:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 28:0-46:1 -/
 def parser.driver.object_entry.after_groups
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) (entry : parser.driver.object_entry.Start)
@@ -184290,7 +184283,7 @@ def parser.driver.object_entry.after_groups
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::groups::complete]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 64:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 65:0-78:1 -/
 def parser.driver.groups.complete
   (src : parser.reader.Input) (s : parser.full.Parser)
   (h : parser.driver.groups.Head) (mods : Option parser.full.Items) :
@@ -184355,7 +184348,7 @@ def parser.driver.groups_join.join
     }
 
 /-- [seedbed_typescript::parser::driver::groups::keywords]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 79:0-102:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 80:0-103:1 -/
 def parser.driver.groups.keywords
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.groups.Head) (pos : Std.Usize)
@@ -184368,17 +184361,13 @@ def parser.driver.groups.keywords
   | core.result.Result.Ok words =>
     let seen ← parser.driver.groups_static.contains state1 words
     let child ← parser.driver.groups.Head.at head words.span.stop
-    match front with
-    | none =>
-      ok (parser.driver.Step.Call (parser.rule.Rule.Items
-        parser.rule.ItemsRule.DecoratorList) child
-        (parser.driver.Frame.GroupTrailing { head, items := words, seen }),
-        state1)
-    | some leading =>
-      let items ← parser.driver.groups_join.join leading words
-      ok (parser.driver.Step.Call (parser.rule.Rule.Items
-        parser.rule.ItemsRule.DecoratorList) child
-        (parser.driver.Frame.GroupTrailing { head, items, seen }), state1)
+    let items ←
+      match front with
+      | none => ok words
+      | some leading => parser.driver.groups_join.join leading words
+    ok (parser.driver.Step.Call (parser.rule.Rule.Items
+      parser.rule.ItemsRule.DecoratorList) child
+      (parser.driver.Frame.GroupTrailing { head, items, seen }), state1)
   | core.result.Result.Err pe =>
     match pe with
     | error.ParseError.Miss =>
@@ -184397,7 +184386,7 @@ def parser.driver.groups.keywords
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::groups::first]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 104:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 105:0-115:1 -/
 def parser.driver.groups.first
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.groups.Head)
@@ -184436,7 +184425,7 @@ def parser.driver.groups.first
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::groups::last]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 116:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 117:0-125:1 -/
 def parser.driver.groups.last
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.groups.Head) (items : parser.full.Items) :
@@ -184466,7 +184455,7 @@ def parser.driver.groups.last
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::groups::trailing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 126:0-147:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/groups.rs', lines 127:0-148:1 -/
 def parser.driver.groups.trailing
   (src : parser.reader.Input) (state : parser.full.Parser)
   (middle : parser.driver.groups.Middle)
@@ -184540,7 +184529,7 @@ def parser.driver.groups_static.Query.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::heritage::{impl core::clone::Clone for seedbed_typescript::parser::driver::heritage::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.heritage.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.heritage.Phase) :
@@ -184549,7 +184538,7 @@ def parser.driver.heritage.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::heritage::{impl core::clone::Clone for seedbed_typescript::parser::driver::heritage::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.heritage.Phase.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.heritage.Phase := {
@@ -184557,7 +184546,7 @@ def parser.driver.heritage.Phase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::heritage::{impl core::marker::Copy for seedbed_typescript::parser::driver::heritage::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.heritage.Phase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.heritage.Phase := {
@@ -184971,7 +184960,7 @@ def parser.driver.heritage_look.ahead
     ok (core.result.Result.Err (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::driver::heritage::element]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 16:0-26:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 17:0-30:1 -/
 def parser.driver.heritage.element
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -184991,7 +184980,7 @@ def parser.driver.heritage.element
   | core.result.Result.Err e => parser.driver.failed e
 
 /-- [seedbed_typescript::parser::driver::heritage::instantiated]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 28:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 32:0-40:1 -/
 def parser.driver.heritage.instantiated
   (state : parser.full.Parser) (id : parser.full.NodeId) : Result Bool := do
   let o ← parser.full.Parser.node state id
@@ -185195,7 +185184,7 @@ def parser.driver.heritage.instantiated
     | parser.full.Kind.TypeParameter _ _ _ _ _ => ok false
 
 /-- [seedbed_typescript::parser::driver::heritage::wrap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 38:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 42:0-64:1 -/
 def parser.driver.heritage.wrap
   (state : parser.full.Parser) (context : parser.full.Context)
   (left : parser.full.Parsed) (types : Option parser.full.Items)
@@ -185211,7 +185200,7 @@ def parser.driver.heritage.wrap
     { span := { left.span with stop }, context, kind }
 
 /-- [seedbed_typescript::parser::driver::heritage::suffix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 62:0-79:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 66:0-83:1 -/
 def parser.driver.heritage.suffix
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) (left : parser.full.Parsed) :
@@ -185244,7 +185233,7 @@ def parser.driver.heritage.suffix
       ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::heritage::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 81:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 85:0-95:1 -/
 def parser.driver.heritage.after_types
   (state : parser.full.Parser) (q : parser.full.Request) (saved : Std.Usize)
   (left : parser.full.Parsed)
@@ -185282,7 +185271,7 @@ def parser.driver.heritage.after_types
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::heritage::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 93:0-101:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/heritage.rs', lines 97:0-105:1 -/
 def parser.driver.heritage.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.heritage.Phase)
@@ -185471,7 +185460,7 @@ def parser.driver.import_attributes.start
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::{impl core::clone::Clone for seedbed_typescript::parser::driver::import_body::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.import_body.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.import_body.Lead) :
@@ -185480,7 +185469,7 @@ def parser.driver.import_body.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::import_body::{impl core::clone::Clone for seedbed_typescript::parser::driver::import_body::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.import_body.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.import_body.Lead := {
@@ -185488,7 +185477,7 @@ def parser.driver.import_body.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::import_body::{impl core::marker::Copy for seedbed_typescript::parser::driver::import_body::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.import_body.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.import_body.Lead := {
@@ -185496,7 +185485,7 @@ def parser.driver.import_body.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::import_body::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 17:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 18:0-44:1 -/
 def parser.driver.import_body.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -185525,7 +185514,7 @@ def parser.driver.import_body.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::after_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 45:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 46:0-65:1 -/
 def parser.driver.import_body.after_operand
   (state : parser.full.Parser) (lead : parser.driver.import_body.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -185579,7 +185568,7 @@ def parser.driver.type_query.required
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::parser::driver::import_tail::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 21:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 22:0-45:1 -/
 def parser.driver.import_tail.finish
   (state : parser.full.Parser) (head : parser.driver.import_tail.Head)
   («name» : Option parser.full.NodeId) (stop : Std.Usize)
@@ -185594,7 +185583,7 @@ def parser.driver.import_tail.finish
     }
 
 /-- [seedbed_typescript::parser::driver::import_tail::arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 60:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 61:0-74:1 -/
 def parser.driver.import_tail.arguments
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.import_tail.Head)
@@ -185617,7 +185606,7 @@ def parser.driver.import_tail.arguments
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::import_tail::qualifier]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 75:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 76:0-94:1 -/
 def parser.driver.import_tail.qualifier
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.import_tail.Head) (pos : Std.Usize) :
@@ -185648,7 +185637,7 @@ def parser.driver.import_tail.qualifier
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::import_tail::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 95:0-101:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 96:0-102:1 -/
 def parser.driver.import_tail.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.import_tail.Head) :
@@ -185678,7 +185667,7 @@ def parser.driver.import_tail.start
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 66:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 67:0-92:1 -/
 def parser.driver.import_body.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.import_body.Lead)
@@ -185703,7 +185692,7 @@ def parser.driver.import_body.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_body::after_options]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 93:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_body.rs', lines 94:0-109:1 -/
 def parser.driver.import_body.after_options
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.import_body.Lead) (arg : parser.driver.cursor.Read)
@@ -186012,7 +186001,7 @@ def parser.driver.import_equals.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_options::allowed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 10:0-12:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 11:0-13:1 -/
 def parser.driver.import_options.allowed
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -186177,7 +186166,7 @@ def parser.driver.import_options.allowed
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::import_options::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 14:0-29:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 15:0-34:1 -/
 def parser.driver.import_options.request
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) :
@@ -186197,7 +186186,7 @@ def parser.driver.import_options.request
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::import_options::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 31:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 36:0-47:1 -/
 def parser.driver.import_options.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -186225,7 +186214,7 @@ def parser.driver.import_options.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_options::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 44:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 49:0-54:1 -/
 def parser.driver.import_options.close
   (src : parser.reader.Input) (state : parser.full.Parser) (probe : Bool)
   (value : parser.full.Parsed) (pos : Std.Usize) :
@@ -186242,7 +186231,7 @@ def parser.driver.import_options.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_options::trailing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 51:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 56:0-63:1 -/
 def parser.driver.import_options.trailing
   (src : parser.reader.Input) (state : parser.full.Parser) (probe : Bool)
   (value : parser.full.Parsed) :
@@ -186272,7 +186261,7 @@ def parser.driver.import_options.trailing
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::import_options::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 60:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_options.rs', lines 65:0-78:1 -/
 def parser.driver.import_options.finish
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (p : (Std.Usize × Bool))
@@ -186313,7 +186302,7 @@ def parser.driver.import_options.finish
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::import_tail::{impl core::clone::Clone for seedbed_typescript::parser::driver::import_tail::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.import_tail.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.import_tail.Head) :
@@ -186322,7 +186311,7 @@ def parser.driver.import_tail.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::import_tail::{impl core::clone::Clone for seedbed_typescript::parser::driver::import_tail::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.import_tail.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.import_tail.Head := {
@@ -186330,7 +186319,7 @@ def parser.driver.import_tail.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::import_tail::{impl core::marker::Copy for seedbed_typescript::parser::driver::import_tail::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.import_tail.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.import_tail.Head := {
@@ -186338,7 +186327,7 @@ def parser.driver.import_tail.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::import_tail::after_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 46:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_tail.rs', lines 47:0-59:1 -/
 def parser.driver.import_tail.after_arguments
   (state : parser.full.Parser) (head : parser.driver.import_tail.Head)
   («name» : Option parser.full.NodeId)
@@ -186402,7 +186391,7 @@ def parser.driver.import_token.Mode.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::import_type::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 11:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 12:0-18:1 -/
 def parser.driver.import_type.start
   (q : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -186410,7 +186399,7 @@ def parser.driver.import_type.start
     (parser.driver.TypeFrame.ImportPlain q)))
 
 /-- [seedbed_typescript::parser::driver::import_type::prefixed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 19:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 20:0-37:1 -/
 def parser.driver.import_type.prefixed
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -186443,7 +186432,7 @@ def trace.Trace.imported (self : trace.Trace) : Result trace.Trace := do
   else ok self
 
 /-- [seedbed_typescript::parser::driver::import_type::after_plain]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 38:0-47:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 39:0-48:1 -/
 def parser.driver.import_type.after_plain
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request)
@@ -186469,7 +186458,7 @@ def parser.driver.import_type.after_plain
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::import_type::after_of]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 49:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/import_type.rs', lines 50:0-79:1 -/
 def parser.driver.import_type.after_of
   (state : parser.full.Parser) (saved : Std.Usize) (start : Std.Usize)
   (context : parser.full.Context)
@@ -186516,7 +186505,7 @@ def parser.driver.import_type.after_of
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::index_signature::delimiter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 23:0-25:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 24:0-26:1 -/
 def parser.driver.index_signature.delimiter
   (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -186529,7 +186518,7 @@ def parser.driver.index_signature.delimiter
       token.TokenKind.Comma
 
 /-- [seedbed_typescript::parser::driver::index_signature::mark]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 27:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 28:0-39:1 -/
 def parser.driver.index_signature.mark
   (src : parser.reader.Input) (mode : token.Mode) (item : token.Token) :
   Result Bool
@@ -186557,7 +186546,7 @@ def parser.driver.index_signature.mark
       | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::index_signature::following]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 40:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 41:0-46:1 -/
 def parser.driver.index_signature.following
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (modified : Bool) (pos : Std.Usize) :
@@ -186576,7 +186565,7 @@ def parser.driver.index_signature.following
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::index_signature::first]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 47:0-56:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 48:0-57:1 -/
 def parser.driver.index_signature.first
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (pos : Std.Usize) :
@@ -186612,7 +186601,7 @@ def parser.driver.index_signature.first
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::index_signature::ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 58:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 59:0-64:1 -/
 def parser.driver.index_signature.ahead
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request) :
   Result Bool
@@ -186629,7 +186618,7 @@ def parser.driver.index_signature.ahead
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::index_signature::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 65:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 66:0-79:1 -/
 def parser.driver.index_signature.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -186646,7 +186635,7 @@ def parser.driver.index_signature.start
   else parser.driver.failed error.ParseError.Miss
 
 /-- [seedbed_typescript::parser::driver::index_signature::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 80:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 81:0-105:1 -/
 def parser.driver.index_signature.after_parameters
   (state : parser.full.Parser) (lead : parser.driver.index_signature.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -186689,7 +186678,7 @@ def parser.driver.index_signature.after_parameters
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::index_signature::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 106:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 107:0-124:1 -/
 def parser.driver.index_signature.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.index_signature.Tail) (ty : Option parser.full.NodeId)
@@ -186710,7 +186699,7 @@ def parser.driver.index_signature.finish
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::index_signature::after_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 125:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/index_signature.rs', lines 126:0-144:1 -/
 def parser.driver.index_signature.after_annotation
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.index_signature.Tail)
@@ -186741,14 +186730,14 @@ def parser.driver.index_signature.after_annotation
       parser.driver.pending state tail.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::infer::{impl core::clone::Clone for seedbed_typescript::parser::driver::infer::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 14:9-14:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 15:9-15:14
     Visibility: public -/
 def parser.driver.infer.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.infer.Head) : Result parser.driver.infer.Head := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::infer::{impl core::clone::Clone for seedbed_typescript::parser::driver::infer::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 14:9-14:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 15:9-15:14 -/
 @[reducible]
 def parser.driver.infer.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.infer.Head := {
@@ -186756,7 +186745,7 @@ def parser.driver.infer.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::infer::{impl core::marker::Copy for seedbed_typescript::parser::driver::infer::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 14:16-14:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 15:16-15:20 -/
 @[reducible]
 def parser.driver.infer.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.infer.Head := {
@@ -186764,7 +186753,7 @@ def parser.driver.infer.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::infer::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 28:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 29:0-59:1 -/
 def parser.driver.infer.emit
   (state : parser.full.Parser) (head : parser.driver.infer.Head)
   (constraint : Option parser.full.NodeId) (stop : Std.Usize) :
@@ -186806,7 +186795,7 @@ def parser.driver.infer.emit
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::infer::bare]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 60:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 61:0-64:1 -/
 def parser.driver.infer.bare
   (state : parser.full.Parser) (head : parser.driver.infer.Head) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -186814,7 +186803,7 @@ def parser.driver.infer.bare
   parser.driver.infer.emit state head none head.ident.span.stop
 
 /-- [seedbed_typescript::parser::driver::infer::outer_question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 65:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 66:0-68:1 -/
 def parser.driver.infer.outer_question
   (ctx : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
   if ctx.allow_conditional_type
@@ -186824,7 +186813,7 @@ def parser.driver.infer.outer_question
   else ok false
 
 /-- [seedbed_typescript::parser::driver::infer::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 69:0-79:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 70:0-80:1 -/
 def parser.driver.infer.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (value : parser.driver.cursor.Read) :
@@ -186844,7 +186833,7 @@ def parser.driver.infer.finish
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::infer::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 81:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 82:0-92:1 -/
 def parser.driver.infer.operand
   (q : parser.full.Request) : Result parser.full.Request := do
   ok
@@ -186862,7 +186851,7 @@ def parser.driver.infer.operand
     }
 
 /-- [seedbed_typescript::parser::driver::infer::target]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 93:0-120:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 94:0-121:1 -/
 def parser.driver.infer.target
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (pos : Std.Usize) :
@@ -186912,7 +186901,7 @@ def parser.driver.infer.target
       pos))), state)
 
 /-- [seedbed_typescript::parser::driver::infer::bound]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 122:0-133:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 123:0-134:1 -/
 def parser.driver.infer.bound
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (kw : token.Token) :
@@ -186933,7 +186922,7 @@ def parser.driver.infer.bound
       ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::infer::question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 135:0-140:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 136:0-141:1 -/
 def parser.driver.infer.question
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -186946,7 +186935,7 @@ def parser.driver.infer.question
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::infer::reviewed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 142:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 143:0-150:1 -/
 def parser.driver.infer.reviewed
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (kw : token.Token) (discard : Bool) :
@@ -186958,7 +186947,7 @@ def parser.driver.infer.reviewed
   else parser.driver.infer.bound src { state with log := t } head kw
 
 /-- [seedbed_typescript::parser::driver::infer::review]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 151:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 152:0-175:1 -/
 def parser.driver.infer.review
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (kw : token.Token) :
@@ -186989,7 +186978,7 @@ def parser.driver.infer.review
   | core.result.Result.Err _ => parser.driver.infer.bound src state head kw
 
 /-- [seedbed_typescript::parser::driver::infer::needs_review]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 176:0-178:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 177:0-179:1 -/
 def parser.driver.infer.needs_review
   (ctx : parser.full.Context) (kw : token.Token) : Result Bool := do
   if ctx.type_probe
@@ -187000,7 +186989,7 @@ def parser.driver.infer.needs_review
     else ok false
 
 /-- [seedbed_typescript::parser::driver::infer::constraint]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 180:0-193:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 181:0-194:1 -/
 def parser.driver.infer.constraint
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) :
@@ -187026,7 +187015,7 @@ def parser.driver.infer.constraint
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::infer::allowed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 195:0-197:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 196:0-198:1 -/
 def parser.driver.infer.allowed
   (ctx : parser.full.Context) (kind : token.TokenKind) (named : Bool) :
   Result Bool
@@ -187042,7 +187031,7 @@ def parser.driver.infer.allowed
     else ok named
 
 /-- [seedbed_typescript::parser::driver::infer::recover]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 199:0-214:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 200:0-215:1 -/
 def parser.driver.infer.recover
   (state : parser.full.Parser) (q : parser.full.Request) (t : token.Token) :
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
@@ -187067,7 +187056,7 @@ def parser.driver.infer.recover
   else ok (core.result.Result.Err (error.ParseError.SyntaxError q.pos), state)
 
 /-- [seedbed_typescript::parser::driver::infer::read_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 216:0-234:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 217:0-235:1 -/
 def parser.driver.infer.read_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187095,7 +187084,7 @@ def parser.driver.infer.read_name
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::infer::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 236:0-265:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 237:0-266:1 -/
 def parser.driver.infer.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187142,7 +187131,7 @@ def parser.driver.infer.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::infer::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 267:0-301:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/infer.rs', lines 268:0-302:1 -/
 def parser.driver.infer.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.infer.Head) (phase : parser.driver.infer.Phase)
@@ -187202,7 +187191,7 @@ def parser.driver.infer.resume
         parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::interface::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 32:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 33:0-50:1 -/
 def parser.driver.interface.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.interface.Tail) (members : parser.full.Items) :
@@ -187228,7 +187217,7 @@ def parser.driver.interface.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::interface::after_members]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 51:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 52:0-61:1 -/
 def parser.driver.interface.after_members
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.interface.Tail)
@@ -187267,7 +187256,7 @@ def parser.driver.interface.after_members
       parser.driver.pending state tail.header.saved target
 
 /-- [seedbed_typescript::parser::driver::interface::members]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 62:0-86:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 63:0-87:1 -/
 def parser.driver.interface.members
   (src : parser.reader.Input) (state : parser.full.Parser)
   (header : parser.driver.interface.Header)
@@ -187288,7 +187277,7 @@ def parser.driver.interface.members
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::interface::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 88:0-99:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 89:0-102:1 -/
 def parser.driver.interface.request
   (header : parser.driver.interface.Header) (list : parser.driver.list.Head)
   (empty : Bool) :
@@ -187304,7 +187293,7 @@ def parser.driver.interface.request
     (parser.driver.interface.Phase.Clause header list empty))))
 
 /-- [seedbed_typescript::parser::driver::interface::after_clause]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 101:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 104:0-124:1 -/
 def parser.driver.interface.after_clause
   (src : parser.reader.Input) (state : parser.full.Parser)
   (header : parser.driver.interface.Header)
@@ -187352,7 +187341,7 @@ def parser.driver.interface.after_clause
       parser.driver.pending state header.saved target
 
 /-- [seedbed_typescript::parser::driver::interface::clauses]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 123:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 126:0-144:1 -/
 def parser.driver.interface.clauses
   (lead : parser.driver.type_declaration.Lead)
   (params : Option parser.full.Items) (pos : Std.Usize) :
@@ -187371,7 +187360,7 @@ def parser.driver.interface.clauses
     } head true
 
 /-- [seedbed_typescript::parser::driver::interface::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 143:0-153:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 146:0-156:1 -/
 def parser.driver.interface.after_parameters
   (state : parser.full.Parser) (lead : parser.driver.type_declaration.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -187410,7 +187399,7 @@ def parser.driver.interface.after_parameters
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::interface::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 155:0-163:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 158:0-166:1 -/
 def parser.driver.interface.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.interface.Phase)
@@ -187427,7 +187416,7 @@ def parser.driver.interface.resume
     parser.driver.interface.after_members src state tail reply
 
 /-- [seedbed_typescript::parser::driver::interface::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 165:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/interface.rs', lines 168:0-177:1 -/
 def parser.driver.interface.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187445,14 +187434,14 @@ def parser.driver.interface.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.jsdoc.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.jsdoc.Lead) : Result parser.driver.jsdoc.Lead := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.jsdoc.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsdoc.Lead := {
@@ -187460,7 +187449,7 @@ def parser.driver.jsdoc.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsdoc::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.jsdoc.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsdoc.Lead := {
@@ -187468,7 +187457,7 @@ def parser.driver.jsdoc.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsdoc::parens]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 18:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 19:0-24:1 -/
 def parser.driver.jsdoc.parens
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -187481,7 +187470,7 @@ def parser.driver.jsdoc.parens
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::jsdoc::reference]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 25:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 26:0-39:1 -/
 def parser.driver.jsdoc.reference
   (state : parser.full.Parser) (context : parser.full.Context)
   (item : token.Token) :
@@ -187501,7 +187490,7 @@ def parser.driver.jsdoc.reference
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::jsdoc::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 40:0-72:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 41:0-73:1 -/
 def parser.driver.jsdoc.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187546,7 +187535,7 @@ def parser.driver.jsdoc.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 74:0-92:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 75:0-93:1 -/
 def parser.driver.jsdoc.finish
   (state : parser.full.Parser) (lead : parser.driver.jsdoc.Lead)
   (items : parser.full.Items) (stop : Std.Usize)
@@ -187561,7 +187550,7 @@ def parser.driver.jsdoc.finish
     }
 
 /-- [seedbed_typescript::parser::driver::jsdoc::after_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 94:0-110:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 95:0-111:1 -/
 def parser.driver.jsdoc.after_result
   (state : parser.full.Parser) (lead : parser.driver.jsdoc.Lead)
   (items : parser.full.Items) (stop : Std.Usize)
@@ -187591,7 +187580,7 @@ def parser.driver.jsdoc.after_result
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 112:0-125:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 113:0-126:1 -/
 def parser.driver.jsdoc.result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.jsdoc.Lead) (items : parser.full.Items)
@@ -187617,7 +187606,7 @@ def parser.driver.jsdoc.result
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 127:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 128:0-142:1 -/
 def parser.driver.jsdoc.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.jsdoc.Lead)
@@ -187657,7 +187646,7 @@ def parser.driver.jsdoc.after_parameters
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc_parameters::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.jsdoc_parameters.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.jsdoc_parameters.Lead) :
@@ -187666,7 +187655,7 @@ def parser.driver.jsdoc_parameters.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc_parameters::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc_parameters::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.jsdoc_parameters.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsdoc_parameters.Lead := {
@@ -187674,7 +187663,7 @@ def parser.driver.jsdoc_parameters.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc_parameters::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsdoc_parameters::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.jsdoc_parameters.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsdoc_parameters.Lead := {
@@ -187682,7 +187671,7 @@ def parser.driver.jsdoc_parameters.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::named]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 18:0-20:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 19:0-21:1 -/
 def parser.driver.jsdoc_parameters.named
   (kind : token.TokenKind) : Result Bool := do
   let b ←
@@ -187695,7 +187684,7 @@ def parser.driver.jsdoc_parameters.named
       token.TokenKind.KwNew
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::starts]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 22:0-30:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 23:0-31:1 -/
 def parser.driver.jsdoc_parameters.starts
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (item : token.Token) :
@@ -187715,7 +187704,7 @@ def parser.driver.jsdoc_parameters.starts
     else parser.driver.type_ahead.starts src mode ctx item true
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::typed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 32:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 33:0-39:1 -/
 def parser.driver.jsdoc_parameters.typed
   (lead : parser.driver.jsdoc_parameters.Lead) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -187725,7 +187714,7 @@ def parser.driver.jsdoc_parameters.typed
     (parser.driver.Frame.Types (parser.driver.TypeFrame.DocParameter lead)))
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 40:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 41:0-79:1 -/
 def parser.driver.jsdoc_parameters.parameter
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187788,7 +187777,7 @@ def parser.driver.jsdoc_parameters.parameter
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::after_typed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 80:0-112:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 81:0-113:1 -/
 def parser.driver.jsdoc_parameters.after_typed
   (state : parser.full.Parser) (lead : parser.driver.jsdoc_parameters.Lead)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -187833,7 +187822,7 @@ def parser.driver.jsdoc_parameters.after_typed
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 114:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 115:0-130:1 -/
 def parser.driver.jsdoc_parameters.request
   (head : parser.driver.list.Head) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -187846,7 +187835,7 @@ def parser.driver.jsdoc_parameters.request
     } (parser.driver.Frame.Types (parser.driver.TypeFrame.DocList head)))
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 131:0-144:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 132:0-145:1 -/
 def parser.driver.jsdoc_parameters.parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -187878,7 +187867,7 @@ def parser.driver.jsdoc_parameters.parameters
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 146:0-163:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 147:0-164:1 -/
 def parser.driver.jsdoc_parameters.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) («end» : Std.Usize) :
@@ -187897,7 +187886,7 @@ def parser.driver.jsdoc_parameters.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::is_optional]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 165:0-170:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 166:0-171:1 -/
 def parser.driver.jsdoc_parameters.is_optional
   (state : parser.full.Parser) (id : parser.full.NodeId) : Result Bool := do
   let o ← parser.full.Parser.node state id
@@ -188101,7 +188090,7 @@ def parser.driver.jsdoc_parameters.is_optional
     | parser.full.Kind.TypeParameter _ _ _ _ _ => ok false
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::ends_optional]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 172:0-179:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 173:0-180:1 -/
 def parser.driver.jsdoc_parameters.ends_optional
   (state : parser.full.Parser) (item : parser.full.Parsed) : Result Bool := do
   let o ← parser.full.Parser.node state item.id
@@ -188306,7 +188295,7 @@ def parser.driver.jsdoc_parameters.ends_optional
     | parser.full.Kind.TypeParameter _ _ _ _ _ => ok false
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::prefetch]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 181:0-201:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 182:0-202:1 -/
 def parser.driver.jsdoc_parameters.prefetch
   (src : parser.reader.Input) (state : parser.full.Parser)
   (ctx : parser.full.Context) (item : parser.driver.cursor.Read) :
@@ -188347,7 +188336,7 @@ def parser.driver.jsdoc_parameters.prefetch
         ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_parameters::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 203:0-235:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_parameters.rs', lines 204:0-236:1 -/
 def parser.driver.jsdoc_parameters.after_item
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head)
@@ -188398,7 +188387,7 @@ def parser.driver.jsdoc_parameters.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc_type::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.jsdoc_type.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.jsdoc_type.Head) :
@@ -188407,7 +188396,7 @@ def parser.driver.jsdoc_type.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc_type::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc_type::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.jsdoc_type.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsdoc_type.Head := {
@@ -188415,7 +188404,7 @@ def parser.driver.jsdoc_type.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc_type::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsdoc_type::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.jsdoc_type.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsdoc_type.Head := {
@@ -188423,7 +188412,7 @@ def parser.driver.jsdoc_type.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 16:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 17:0-34:1 -/
 def parser.driver.jsdoc_type.start
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -188693,7 +188682,7 @@ def parser.reader.finish
   | some _ => ok (core.result.Result.Ok (), log)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::leave]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 35:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 36:0-44:1 -/
 def parser.driver.jsdoc_type.leave
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -188722,7 +188711,7 @@ def parser.reader.Input.with_entry
   | some _ => ok self
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::typed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 45:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 46:0-74:1 -/
 def parser.driver.jsdoc_type.typed
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsdoc_type.Head) :
@@ -188765,7 +188754,7 @@ def parser.driver.jsdoc_type.typed
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::after_path]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 75:0-80:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 76:0-81:1 -/
 def parser.driver.jsdoc_type.after_path
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsdoc_type.Head)
@@ -188793,7 +188782,7 @@ def parser.driver.jsdoc_type.after_path
       parser.driver.jsdoc_type.leave src state head.saved reply
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::variadic]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 82:0-103:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 83:0-104:1 -/
 def parser.driver.jsdoc_type.variadic
   (state : parser.full.Parser) (head : parser.driver.jsdoc_type.Head)
   (item : parser.driver.cursor.Read) (dots : Option text.Span) :
@@ -188822,7 +188811,7 @@ def parser.driver.jsdoc_type.variadic
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::optional]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 105:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 106:0-130:1 -/
 def parser.driver.jsdoc_type.optional
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsdoc_type.Head) (item : parser.driver.cursor.Read) :
@@ -188857,7 +188846,7 @@ def parser.driver.jsdoc_type.optional
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 131:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 132:0-156:1 -/
 def parser.driver.jsdoc_type.operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsdoc_type.Head) (dots : Option text.Span)
@@ -188901,7 +188890,7 @@ def parser.driver.jsdoc_type.operand
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc_type::after_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 157:0-168:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc_type.rs', lines 158:0-169:1 -/
 def parser.driver.jsdoc_type.after_operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsdoc_type.Head) (dots : Option text.Span)
@@ -188918,7 +188907,7 @@ def parser.driver.jsdoc_type.after_operand
     parser.driver.jsdoc_type.leave src state1 head.saved value
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_attribute::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.jsx_attribute.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_attribute.Head) :
@@ -188927,7 +188916,7 @@ def parser.driver.jsx_attribute.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_attribute::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_attribute::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.jsx_attribute.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_attribute.Head := {
@@ -188935,7 +188924,7 @@ def parser.driver.jsx_attribute.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_attribute::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_attribute::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.jsx_attribute.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_attribute.Head := {
@@ -188943,7 +188932,7 @@ def parser.driver.jsx_attribute.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 20:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 21:0-33:1 -/
 def parser.driver.jsx_attribute.finish
   (state : parser.full.Parser) (head : parser.driver.jsx_attribute.Head)
   (value : Option parser.full.NodeId) (stop : Std.Usize) :
@@ -188957,7 +188946,7 @@ def parser.driver.jsx_attribute.finish
     }
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 34:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 35:0-79:1 -/
 def parser.driver.jsx_attribute.after_name
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (q : parser.full.Request)
@@ -189017,7 +189006,7 @@ def parser.driver.jsx_attribute.after_name
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::jsx_attribute::after_value]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 80:0-87:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_attribute.rs', lines 81:0-88:1 -/
 def parser.driver.jsx_attribute.after_value
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsx_attribute.Head)
@@ -189057,14 +189046,14 @@ def parser.driver.jsx_attribute.after_value
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Form}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.jsx_box.Form.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_box.Form) : Result parser.driver.jsx_box.Form := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Form}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.jsx_box.Form.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_box.Form := {
@@ -189072,7 +189061,7 @@ def parser.driver.jsx_box.Form.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_box::Form}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.jsx_box.Form.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_box.Form := {
@@ -189080,14 +189069,14 @@ def parser.driver.jsx_box.Form.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Tag}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 20:9-20:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 21:9-21:14
     Visibility: public -/
 def parser.driver.jsx_box.Tag.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_box.Tag) : Result parser.driver.jsx_box.Tag := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Tag}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 20:9-20:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 21:9-21:14 -/
 @[reducible]
 def parser.driver.jsx_box.Tag.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_box.Tag := {
@@ -189095,7 +189084,7 @@ def parser.driver.jsx_box.Tag.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_box::Tag}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 20:16-20:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 21:16-21:20 -/
 @[reducible]
 def parser.driver.jsx_box.Tag.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_box.Tag := {
@@ -189103,14 +189092,14 @@ def parser.driver.jsx_box.Tag.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 27:9-27:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 28:9-28:14
     Visibility: public -/
 def parser.driver.jsx_box.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_box.Head) : Result parser.driver.jsx_box.Head := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_box::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 27:9-27:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 28:9-28:14 -/
 @[reducible]
 def parser.driver.jsx_box.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_box.Head := {
@@ -189118,7 +189107,7 @@ def parser.driver.jsx_box.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_box::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_box::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 27:16-27:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 28:16-28:20 -/
 @[reducible]
 def parser.driver.jsx_box.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_box.Head := {
@@ -189126,7 +189115,7 @@ def parser.driver.jsx_box.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_box::accepts]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 35:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 36:0-45:1 -/
 def parser.driver.jsx_box.accepts
   (src : parser.reader.Input) (state : parser.full.Parser) (pos : Std.Usize)
   (form : parser.driver.jsx_box.Form) (goal : token.Goal) :
@@ -189175,7 +189164,7 @@ def parser.driver.jsx_box.accepts
     else ok true
 
 /-- [seedbed_typescript::parser::driver::jsx_box::left]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 46:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 47:0-64:1 -/
 def parser.driver.jsx_box.left
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (form : parser.driver.jsx_box.Form) :
@@ -189217,7 +189206,7 @@ def parser.driver.jsx_box.left
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::jsx_box::child_marker]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 65:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 66:0-68:1 -/
 def parser.driver.jsx_box.child_marker
   (item : parser.full.Parsed) :
   Result (parser.driver.jsx_box.Tag × Std.Usize)
@@ -189225,7 +189214,7 @@ def parser.driver.jsx_box.child_marker
   ok (parser.driver.jsx_box.Tag.Child item.id, item.span.stop)
 
 /-- [seedbed_typescript::parser::driver::jsx_box::marker]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 69:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 70:0-92:1 -/
 def parser.driver.jsx_box.marker
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (form : parser.driver.jsx_box.Form) :
@@ -189279,7 +189268,7 @@ def parser.driver.jsx_box.marker
       ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::jsx_box::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 93:0-126:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 94:0-127:1 -/
 def parser.driver.jsx_box.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) (form : parser.driver.jsx_box.Form) :
@@ -189314,7 +189303,7 @@ def parser.driver.jsx_box.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsx_box::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 128:0-144:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 129:0-145:1 -/
 def parser.driver.jsx_box.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsx_box.Head) (pos : Std.Usize)
@@ -189336,7 +189325,7 @@ def parser.driver.jsx_box.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsx_box::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 146:0-170:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_box.rs', lines 147:0-171:1 -/
 def parser.driver.jsx_box.finish
   (src : parser.reader.Input) (s : parser.full.Parser)
   (head : parser.driver.jsx_box.Head)
@@ -189386,7 +189375,7 @@ def parser.driver.jsx_box.finish
       parser.driver.pending s head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_choice::Next}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.jsx_choice.Next.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_choice.Next) :
@@ -189395,7 +189384,7 @@ def parser.driver.jsx_choice.Next.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_choice::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_choice::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.jsx_choice.Next.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_choice.Next := {
@@ -189403,7 +189392,7 @@ def parser.driver.jsx_choice.Next.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_choice::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_choice::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.jsx_choice.Next.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_choice.Next := {
@@ -189411,7 +189400,7 @@ def parser.driver.jsx_choice.Next.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::strip]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 30:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 31:0-43:1 -/
 def parser.driver.jsx_pair.strip
   (q : parser.full.Request) : Result parser.full.Request := do
   let (je, b) ←
@@ -189434,7 +189423,7 @@ def parser.driver.jsx_pair.strip
   else ok { q with context := { q.context with jsx_entry := je } }
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 18:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 19:0-25:1 -/
 def parser.driver.jsx_choice.request
   (q : parser.full.Request) (rule : parser.rule.NodeRule)
   (next : parser.driver.jsx_choice.Next) :
@@ -189445,7 +189434,7 @@ def parser.driver.jsx_choice.request
     (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Next q next)))
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::after]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 26:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 27:0-36:1 -/
 def parser.driver.jsx_choice.after
   (q : parser.full.Request) (next : parser.driver.jsx_choice.Next)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -189486,7 +189475,7 @@ def parser.driver.jsx_choice.after
   else ok (parser.driver.Step.Done reply1)
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::leaf]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 37:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 38:0-43:1 -/
 def parser.driver.jsx_choice.leaf
   (state : parser.full.Parser) (q : parser.full.Request) (t : token.Token)
   (kind : parser.full.Kind) :
@@ -189502,7 +189491,7 @@ def parser.driver.jsx_choice.leaf
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::value]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 44:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 45:0-61:1 -/
 def parser.driver.jsx_choice.value
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -189528,7 +189517,7 @@ def parser.driver.jsx_choice.value
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 62:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 63:0-77:1 -/
 def parser.driver.jsx_choice.child
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -189584,7 +189573,7 @@ def parser.driver.jsx_choice.child
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::root]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 78:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 79:0-85:1 -/
 def parser.driver.jsx_choice.root
   (q : parser.full.Request) (update : Bool) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -189592,7 +189581,7 @@ def parser.driver.jsx_choice.root
     (parser.driver.JsxFrame.Root q update)))
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 86:0-100:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 87:0-101:1 -/
 def parser.driver.jsx_choice.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (update : Bool)
@@ -189639,7 +189628,7 @@ def parser.driver.jsx_choice.finish
       ok (parser.driver.Step.Done reply)
 
 /-- [seedbed_typescript::parser::driver::jsx_choice::root_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 102:0-117:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_choice.rs', lines 103:0-118:1 -/
 def parser.driver.jsx_choice.root_result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (phase : (Bool × Bool))
@@ -190179,7 +190168,7 @@ def parser.driver.jsx_key.equal
   parser.driver.jsx_key.equal_loop src s a b
 
 /-- [seedbed_typescript::parser::driver::jsx_list::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_list::Part}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 9:9-9:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 10:9-10:14
     Visibility: public -/
 def parser.driver.jsx_list.Part.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_list.Part) :
@@ -190188,7 +190177,7 @@ def parser.driver.jsx_list.Part.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_list::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_list::Part}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 9:9-9:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 10:9-10:14 -/
 @[reducible]
 def parser.driver.jsx_list.Part.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_list.Part := {
@@ -190196,7 +190185,7 @@ def parser.driver.jsx_list.Part.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_list::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_list::Part}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 9:16-9:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 10:16-10:20 -/
 @[reducible]
 def parser.driver.jsx_list.Part.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_list.Part := {
@@ -190204,43 +190193,24 @@ def parser.driver.jsx_list.Part.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_list::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 16:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 17:0-33:1 -/
 def parser.driver.jsx_list.request
   (head : parser.driver.list.Head) (part : parser.driver.jsx_list.Part)
   (first : Option Std.Usize) :
   Result parser.driver.Step
   := do
-  match part with
-  | parser.driver.jsx_list.Part.Child =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.JsxChild)
-      {
-        pos := head.items.span.stop,
-        depth := head.depth,
-        context := head.context
-      } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.List head
-      parser.driver.jsx_list.Part.Child first)))
-  | parser.driver.jsx_list.Part.Spread =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.JsxSpreadAttribute)
-      {
-        pos := head.items.span.stop,
-        depth := head.depth,
-        context := head.context
-      } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.List head
-      parser.driver.jsx_list.Part.Spread first)))
-  | parser.driver.jsx_list.Part.Name =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.JsxAttribute)
-      {
-        pos := head.items.span.stop,
-        depth := head.depth,
-        context := head.context
-      } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.List head
-      parser.driver.jsx_list.Part.Name first)))
+  let rule ←
+    match part with
+    | parser.driver.jsx_list.Part.Child => ok parser.rule.NodeRule.JsxChild
+    | parser.driver.jsx_list.Part.Spread =>
+      ok parser.rule.NodeRule.JsxSpreadAttribute
+    | parser.driver.jsx_list.Part.Name => ok parser.rule.NodeRule.JsxAttribute
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node rule)
+    { pos := head.items.span.stop, depth := head.depth, context := head.context
+    } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.List head part first)))
 
 /-- [seedbed_typescript::parser::driver::jsx_list::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 34:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 35:0-41:1 -/
 def parser.driver.jsx_list.start
   (state : parser.full.Parser) (q : parser.full.Request)
   (part : parser.driver.jsx_list.Part) :
@@ -190251,7 +190221,7 @@ def parser.driver.jsx_list.start
   parser.driver.jsx_list.request h part none
 
 /-- [seedbed_typescript::parser::driver::jsx_list::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 42:0-61:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 43:0-62:1 -/
 def parser.driver.jsx_list.finish
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (part : parser.driver.jsx_list.Part) (first : Option Std.Usize) :
@@ -190284,7 +190254,7 @@ def parser.driver.jsx_list.finish
         }
 
 /-- [seedbed_typescript::parser::driver::jsx_list::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 63:0-90:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_list.rs', lines 64:0-91:1 -/
 def parser.driver.jsx_list.after_item
   (state : parser.full.Parser) (head : parser.driver.list.Head)
   (part : parser.driver.jsx_list.Part) (first : Option Std.Usize)
@@ -190337,7 +190307,7 @@ def parser.driver.jsx_list.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_open::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_open::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.jsx_open.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_open.Lead) :
@@ -190346,7 +190316,7 @@ def parser.driver.jsx_open.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_open::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_open::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.jsx_open.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_open.Lead := {
@@ -190354,7 +190324,7 @@ def parser.driver.jsx_open.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_open::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_open::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.jsx_open.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_open.Lead := {
@@ -190362,7 +190332,7 @@ def parser.driver.jsx_open.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_open::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 25:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 26:0-50:1 -/
 def parser.driver.jsx_open.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -190395,7 +190365,7 @@ def parser.driver.jsx_open.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsx_open::attrs]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 51:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 52:0-58:1 -/
 def parser.driver.jsx_open.attrs
   (lead : parser.driver.jsx_open.Lead) («name» : parser.full.NodeId)
   (types : Option parser.full.Items) (pos : Std.Usize) :
@@ -190407,7 +190377,7 @@ def parser.driver.jsx_open.attrs
     { lead, «name», types })))
 
 /-- [seedbed_typescript::parser::driver::jsx_open::decline]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 59:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 60:0-63:1 -/
 def parser.driver.jsx_open.decline
   (state : parser.full.Parser) (saved : Std.Usize) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -190417,7 +190387,7 @@ def parser.driver.jsx_open.decline
   ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::jsx_open::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 64:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 65:0-83:1 -/
 def parser.driver.jsx_open.after_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.jsx_open.Lead)
@@ -190476,7 +190446,7 @@ def parser.driver.jsx_open.after_name
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_open::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 84:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 85:0-97:1 -/
 def parser.driver.jsx_open.after_types
   (state : parser.full.Parser) (lead : parser.driver.jsx_open.Lead)
   («name» : parser.full.Parsed)
@@ -190518,7 +190488,7 @@ def parser.driver.jsx_open.after_types
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_open::end]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 98:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 99:0-122:1 -/
 def parser.driver.jsx_open.end
   (src : parser.reader.Input) (state : parser.full.Parser) (pos : Std.Usize) :
   Result ((core.result.Result (Bool × Std.Usize) error.ParseError) ×
@@ -190588,7 +190558,7 @@ def parser.driver.jsx_open.end
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::jsx_open::after_attributes]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 123:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_open.rs', lines 124:0-156:1 -/
 def parser.driver.jsx_open.after_attributes
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.jsx_open.Head)
@@ -190653,7 +190623,7 @@ def parser.driver.jsx_open.after_attributes
       parser.driver.pending state head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Target}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.jsx_pair.Target.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_pair.Target) :
@@ -190662,7 +190632,7 @@ def parser.driver.jsx_pair.Target.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Target}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.jsx_pair.Target.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_pair.Target := {
@@ -190670,7 +190640,7 @@ def parser.driver.jsx_pair.Target.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_pair::Target}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.jsx_pair.Target.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_pair.Target := {
@@ -190678,7 +190648,7 @@ def parser.driver.jsx_pair.Target.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 17:9-17:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 18:9-18:14
     Visibility: public -/
 def parser.driver.jsx_pair.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_pair.Lead) :
@@ -190687,7 +190657,7 @@ def parser.driver.jsx_pair.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 17:9-17:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 18:9-18:14 -/
 @[reducible]
 def parser.driver.jsx_pair.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_pair.Lead := {
@@ -190695,7 +190665,7 @@ def parser.driver.jsx_pair.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_pair::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 17:16-17:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 18:16-18:20 -/
 @[reducible]
 def parser.driver.jsx_pair.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_pair.Lead := {
@@ -190703,7 +190673,7 @@ def parser.driver.jsx_pair.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Open}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 23:9-23:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 24:9-24:14
     Visibility: public -/
 def parser.driver.jsx_pair.Open.Insts.CoreCloneClone.clone
   (self : parser.driver.jsx_pair.Open) :
@@ -190712,7 +190682,7 @@ def parser.driver.jsx_pair.Open.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsx_pair::Open}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 23:9-23:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 24:9-24:14 -/
 @[reducible]
 def parser.driver.jsx_pair.Open.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.jsx_pair.Open := {
@@ -190720,7 +190690,7 @@ def parser.driver.jsx_pair.Open.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::jsx_pair::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsx_pair::Open}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 23:16-23:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 24:16-24:20 -/
 @[reducible]
 def parser.driver.jsx_pair.Open.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.jsx_pair.Open := {
@@ -190728,7 +190698,7 @@ def parser.driver.jsx_pair.Open.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 44:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 45:0-59:1 -/
 def parser.driver.jsx_pair.start
   (s : parser.full.Parser) (q : parser.full.Request)
   (target : parser.driver.jsx_pair.Target) :
@@ -190749,38 +190719,25 @@ def parser.driver.jsx_pair.start
     target)))
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::children]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 60:0-79:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 61:0-80:1 -/
 def parser.driver.jsx_pair.children
   (head : parser.driver.jsx_pair.Open) : Result parser.driver.Step := do
-  match head.name with
-  | none =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Items
-      parser.rule.ItemsRule.JsxChildren)
-      {
-        head.lead.q
-          with
-          pos := head.tag.span.stop,
-          context :=
-            { head.lead.q.context with jsx_entry := parser.full.JsxEntry.Child
-            }
-      } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Children head)))
-  | some id =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Items
-      parser.rule.ItemsRule.JsxChildren)
-      {
-        head.lead.q
-          with
-          pos := head.tag.span.stop,
-          context :=
-            {
-              head.lead.q.context
-                with
-                jsx_entry := (parser.full.JsxEntry.Parent id)
-            }
-      } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Children head)))
+  let (o, jsx_entry) ←
+    match head.name with
+    | none => ok (none, parser.full.JsxEntry.Child)
+    | some id => ok (head.name, parser.full.JsxEntry.Parent id)
+  ok (parser.driver.Step.Call (parser.rule.Rule.Items
+    parser.rule.ItemsRule.JsxChildren)
+    {
+      head.lead.q
+        with
+        pos := head.tag.span.stop,
+        context := { head.lead.q.context with jsx_entry }
+    } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Children
+    { head with «name» := o })))
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::after_open]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 81:0-109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 82:0-110:1 -/
 def parser.driver.jsx_pair.after_open
   (s : parser.full.Parser) (lead : parser.driver.jsx_pair.Lead)
   (target : parser.driver.jsx_pair.Target)
@@ -191886,7 +191843,7 @@ def parser.driver.jsx_pair.after_open
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, s)
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::after_children]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 111:0-139:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 112:0-144:1 -/
 def parser.driver.jsx_pair.after_children
   (s : parser.full.Parser) (head : parser.driver.jsx_pair.Open)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -191898,27 +191855,19 @@ def parser.driver.jsx_pair.after_children
     match v with
     | parser.dispatch.Value.Node _ => ok (parser.driver.Step.Done reply, s)
     | parser.dispatch.Value.Items xs =>
-      match head.name with
-      | none =>
-        ok (parser.driver.Step.Call (parser.rule.Rule.Node
-          parser.rule.NodeRule.JsxClosingFragment)
-          { head.lead.q with pos := xs.span.stop } (parser.driver.Frame.Jsx
-          (parser.driver.JsxFrame.Close head xs)), s)
-      | some _ =>
-        ok (parser.driver.Step.Call (parser.rule.Rule.Node
-          parser.rule.NodeRule.JsxClosingElement)
-          {
-            head.lead.q
-              with
-              pos := xs.span.stop,
-              context :=
-                {
-                  head.lead.q.context
-                    with
-                    jsx_entry := parser.full.JsxEntry.Child
-                }
-          } (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Close head xs)),
-          s)
+      let (o, rule, context) ←
+        match head.name with
+        | none =>
+          ok (none, parser.rule.NodeRule.JsxClosingFragment,
+            head.lead.q.context)
+        | some _ =>
+          ok (head.name, parser.rule.NodeRule.JsxClosingElement,
+            { head.lead.q.context with jsx_entry := parser.full.JsxEntry.Child
+            })
+      ok (parser.driver.Step.Call (parser.rule.Rule.Node rule)
+        { head.lead.q with pos := xs.span.stop, context }
+        (parser.driver.Frame.Jsx (parser.driver.JsxFrame.Close
+        { head with «name» := o } xs)), s)
     | parser.dispatch.Value.Delimited _ _ =>
       ok (parser.driver.Step.Done reply, s)
     | parser.dispatch.Value.At _ _ => ok (parser.driver.Step.Done reply, s)
@@ -191942,7 +191891,7 @@ def parser.driver.jsx_pair.after_children
       parser.driver.pending s head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::absent]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 141:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 146:0-155:1 -/
 def parser.driver.jsx_pair.absent
   (s : parser.full.Parser) (head : parser.driver.jsx_pair.Open) :
   Result parser.driver.Step
@@ -191959,7 +191908,7 @@ def parser.driver.jsx_pair.absent
   parser.driver.failed (error.ParseError.SyntaxError offset)
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::parent_match]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 152:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 157:0-163:1 -/
 def parser.driver.jsx_pair.parent_match
   (src : parser.reader.Input) (s : parser.full.Parser)
   (head : parser.driver.jsx_pair.Open) (other : parser.full.NodeId) :
@@ -191974,7 +191923,7 @@ def parser.driver.jsx_pair.parent_match
     parser.driver.jsx_key.equal src.src s parent other
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::mismatch]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 160:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 165:0-177:1 -/
 def parser.driver.jsx_pair.mismatch
   (src : parser.reader.Input) (s : parser.full.Parser)
   (head : parser.driver.jsx_pair.Open) («name» : parser.full.NodeId)
@@ -192579,7 +192528,7 @@ def parser.driver.jsx_pair.mismatch
       ok (some i)
 
 /-- [seedbed_typescript::parser::driver::jsx_pair::after_close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 174:0-207:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsx_pair.rs', lines 179:0-212:1 -/
 def parser.driver.jsx_pair.after_close
   (src : parser.reader.Input) (s : parser.full.Parser)
   (head : parser.driver.jsx_pair.Open) (xs : parser.full.Items)
@@ -193182,7 +193131,7 @@ def parser.driver.loops.resume
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped::check]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 11:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 12:0-17:1 -/
 def parser.driver.mapped.check
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize)
   (kind : token.TokenKind) :
@@ -193195,7 +193144,7 @@ def parser.driver.mapped.check
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::mapped::name_in]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 18:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 19:0-24:1 -/
 def parser.driver.mapped.name_in
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (pos : Std.Usize) :
@@ -193211,7 +193160,7 @@ def parser.driver.mapped.name_in
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::mapped::bracket_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 25:0-30:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 26:0-31:1 -/
 def parser.driver.mapped.bracket_ahead
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (pos : Std.Usize) :
@@ -193229,7 +193178,7 @@ def parser.driver.mapped.bracket_ahead
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::mapped::lead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 32:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 33:0-44:1 -/
 def parser.driver.mapped.lead
   (src : parser.reader.Input) (mode : token.Mode) (ctx : parser.full.Context)
   (pos : Std.Usize) :
@@ -193269,7 +193218,7 @@ def parser.driver.mapped.lead
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::mapped::opening]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 45:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 46:0-55:1 -/
 def parser.driver.mapped.opening
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request) :
   Result (Option token.Token)
@@ -193290,7 +193239,7 @@ def parser.driver.mapped.opening
   | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::parser::driver::mapped::{impl core::clone::Clone for seedbed_typescript::parser::driver::mapped::Opening}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 56:9-56:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 57:9-57:14
     Visibility: public -/
 def parser.driver.mapped.Opening.Insts.CoreCloneClone.clone
   (self : parser.driver.mapped.Opening) :
@@ -193299,7 +193248,7 @@ def parser.driver.mapped.Opening.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::mapped::{impl core::clone::Clone for seedbed_typescript::parser::driver::mapped::Opening}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 56:9-56:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 57:9-57:14 -/
 @[reducible]
 def parser.driver.mapped.Opening.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.mapped.Opening := {
@@ -193307,7 +193256,7 @@ def parser.driver.mapped.Opening.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::mapped::{impl core::marker::Copy for seedbed_typescript::parser::driver::mapped::Opening}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 56:16-56:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 57:16-57:20 -/
 @[reducible]
 def parser.driver.mapped.Opening.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.mapped.Opening := {
@@ -193315,7 +193264,7 @@ def parser.driver.mapped.Opening.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::mapped::binder]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 64:0-83:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 65:0-84:1 -/
 def parser.driver.mapped.binder
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.mapped.Opening) (pos : Std.Usize) :
@@ -193350,7 +193299,7 @@ def parser.driver.mapped.binder
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::mapped::front]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 85:0-103:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 86:0-104:1 -/
 def parser.driver.mapped.front
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.mapped.Opening) :
@@ -193382,7 +193331,7 @@ def parser.driver.mapped.front
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped::start_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 105:0-116:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 106:0-117:1 -/
 def parser.driver.mapped.start_body
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (left : token.Token) :
@@ -193399,7 +193348,7 @@ def parser.driver.mapped.start_body
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::mapped::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 118:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 119:0-124:1 -/
 def parser.driver.mapped.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -193412,7 +193361,7 @@ def parser.driver.mapped.start
   | some left => parser.driver.mapped.start_body src state q left
 
 /-- [seedbed_typescript::parser::driver::mapped_body::remap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 30:0-41:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 31:0-42:1 -/
 def parser.driver.mapped_body.remap
   (lead : parser.driver.mapped.Opening) (n : parser.full.Parsed) :
   Result parser.driver.Step
@@ -193423,7 +193372,7 @@ def parser.driver.mapped_body.remap
     { lead, parameter := n.id } n.span.stop)))
 
 /-- [seedbed_typescript::parser::driver::mapped::after_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 125:0-132:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped.rs', lines 126:0-133:1 -/
 def parser.driver.mapped.after_parameter
   (state : parser.full.Parser) (lead : parser.driver.mapped.Opening)
   (pos : Std.Usize)
@@ -193464,7 +193413,7 @@ def parser.driver.mapped.after_parameter
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped_body::{impl core::clone::Clone for seedbed_typescript::parser::driver::mapped_body::Key}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.mapped_body.Key.Insts.CoreCloneClone.clone
   (self : parser.driver.mapped_body.Key) :
@@ -193473,7 +193422,7 @@ def parser.driver.mapped_body.Key.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::mapped_body::{impl core::clone::Clone for seedbed_typescript::parser::driver::mapped_body::Key}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.mapped_body.Key.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.mapped_body.Key := {
@@ -193481,7 +193430,7 @@ def parser.driver.mapped_body.Key.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::mapped_body::{impl core::marker::Copy for seedbed_typescript::parser::driver::mapped_body::Key}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.mapped_body.Key.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.mapped_body.Key := {
@@ -193489,7 +193438,7 @@ def parser.driver.mapped_body.Key.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::mapped_body::annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 43:0-52:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 44:0-53:1 -/
 def parser.driver.mapped_body.annotation
   (body : parser.driver.mapped_body.Body) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -193500,7 +193449,7 @@ def parser.driver.mapped_body.annotation
     pos)))
 
 /-- [seedbed_typescript::parser::driver::mapped_body::marker]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 54:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 55:0-71:1 -/
 def parser.driver.mapped_body.marker
   (src : parser.reader.Input) (state : parser.full.Parser)
   (body : parser.driver.mapped_body.Body) (pos : Std.Usize) :
@@ -193534,7 +193483,7 @@ def parser.driver.mapped_body.marker
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped_body::bracket]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 72:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 73:0-85:1 -/
 def parser.driver.mapped_body.bracket
   (src : parser.reader.Input) (state : parser.full.Parser)
   (key : parser.driver.mapped_body.Key) («name» : Option parser.full.NodeId)
@@ -193552,7 +193501,7 @@ def parser.driver.mapped_body.bracket
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped_body::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 86:0-102:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 87:0-103:1 -/
 def parser.driver.mapped_body.after_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (key : parser.driver.mapped_body.Key) (pos : Std.Usize)
@@ -193583,7 +193532,7 @@ def parser.driver.mapped_body.after_name
       parser.driver.pending state key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped_body::ending]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 104:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 105:0-116:1 -/
 def parser.driver.mapped_body.ending
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.mapped_body.Tail) (pos : Std.Usize) :
@@ -193601,7 +193550,7 @@ def parser.driver.mapped_body.ending
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped_body::after_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 117:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 118:0-144:1 -/
 def parser.driver.mapped_body.after_annotation
   (src : parser.reader.Input) (state : parser.full.Parser)
   (body : parser.driver.mapped_body.Body) (pos : Std.Usize)
@@ -193632,7 +193581,7 @@ def parser.driver.mapped_body.after_annotation
       parser.driver.pending state body.key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped_body::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 145:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 146:0-178:1 -/
 def parser.driver.mapped_body.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.mapped_body.Tail) (members : parser.full.Items) :
@@ -193660,7 +193609,7 @@ def parser.driver.mapped_body.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped_body::after_members]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 179:0-188:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_body.rs', lines 180:0-189:1 -/
 def parser.driver.mapped_body.after_members
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.mapped_body.Tail)
@@ -193701,7 +193650,7 @@ def parser.driver.mapped_body.after_members
       parser.driver.pending state tail.body.key.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped_parameter::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 18:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 19:0-50:1 -/
 def parser.driver.mapped_parameter.finish
   (state : parser.full.Parser) (head : parser.driver.mapped_parameter.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -193745,7 +193694,7 @@ def parser.driver.mapped_parameter.finish
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::mapped_parameter::keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 51:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 52:0-78:1 -/
 def parser.driver.mapped_parameter.keyword
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) («name» : parser.full.Parsed)
@@ -193790,7 +193739,7 @@ def parser.driver.mapped_parameter.keyword
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::mapped_parameter::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 75:0-81:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 80:0-86:1 -/
 def parser.driver.mapped_parameter.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -193805,7 +193754,7 @@ def parser.driver.mapped_parameter.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::mapped_parameter::remap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 83:0-106:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/mapped_parameter.rs', lines 88:0-111:1 -/
 def parser.driver.mapped_parameter.remap
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -193845,14 +193794,14 @@ def parser.driver.mapped_parameter.remap
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Owner}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.member.Owner.Insts.CoreCloneClone.clone
   (self : parser.driver.member.Owner) : Result parser.driver.member.Owner := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Owner}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.member.Owner.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.member.Owner := {
@@ -193860,7 +193809,7 @@ def parser.driver.member.Owner.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::marker::Copy for seedbed_typescript::parser::driver::member::Owner}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.member.Owner.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.member.Owner := {
@@ -193868,14 +193817,14 @@ def parser.driver.member.Owner.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 18:9-18:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 19:9-19:14
     Visibility: public -/
 def parser.driver.member.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.member.Head) : Result parser.driver.member.Head := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 18:9-18:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 19:9-19:14 -/
 @[reducible]
 def parser.driver.member.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.member.Head := {
@@ -193883,7 +193832,7 @@ def parser.driver.member.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::marker::Copy for seedbed_typescript::parser::driver::member::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 18:16-18:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 19:16-19:20 -/
 @[reducible]
 def parser.driver.member.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.member.Head := {
@@ -193891,7 +193840,7 @@ def parser.driver.member.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Choice}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 25:9-25:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 26:9-26:14
     Visibility: public -/
 def parser.driver.member.Choice.Insts.CoreCloneClone.clone
   (self : parser.driver.member.Choice) :
@@ -193900,7 +193849,7 @@ def parser.driver.member.Choice.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Choice}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 25:9-25:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 26:9-26:14 -/
 @[reducible]
 def parser.driver.member.Choice.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.member.Choice := {
@@ -193908,7 +193857,7 @@ def parser.driver.member.Choice.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::marker::Copy for seedbed_typescript::parser::driver::member::Choice}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 25:16-25:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 26:16-26:20 -/
 @[reducible]
 def parser.driver.member.Choice.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.member.Choice := {
@@ -193916,7 +193865,7 @@ def parser.driver.member.Choice.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Prefix}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 33:9-33:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 34:9-34:14
     Visibility: public -/
 def parser.driver.member.Prefix.Insts.CoreCloneClone.clone
   (self : parser.driver.member.Prefix) :
@@ -193925,7 +193874,7 @@ def parser.driver.member.Prefix.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::clone::Clone for seedbed_typescript::parser::driver::member::Prefix}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 33:9-33:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 34:9-34:14 -/
 @[reducible]
 def parser.driver.member.Prefix.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.member.Prefix := {
@@ -193933,7 +193882,7 @@ def parser.driver.member.Prefix.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::member::{impl core::marker::Copy for seedbed_typescript::parser::driver::member::Prefix}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 33:16-33:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 34:16-34:20 -/
 @[reducible]
 def parser.driver.member.Prefix.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.member.Prefix := {
@@ -193941,7 +193890,7 @@ def parser.driver.member.Prefix.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::member::candidate]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 39:0-51:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 40:0-52:1 -/
 def parser.driver.member.candidate
   (head : parser.driver.member.Head) (choice : parser.driver.member.Choice) :
   Result parser.driver.Step
@@ -193969,7 +193918,7 @@ def parser.driver.member.candidate
       parser.driver.member.Choice.Primary)))
 
 /-- [seedbed_typescript::parser::driver::member::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 53:0-63:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 54:0-64:1 -/
 def parser.driver.member.start
   (state : parser.full.Parser) (inner : parser.full.Request)
   (owner : parser.driver.member.Owner) :
@@ -193985,7 +193934,7 @@ def parser.driver.member.start
       parser.driver.member.Choice.Super
 
 /-- [seedbed_typescript::parser::driver::member::retry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 65:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 66:0-83:1 -/
 def parser.driver.member.retry
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.member.Head) (choice : parser.driver.member.Choice) :
@@ -194013,13 +193962,13 @@ def parser.driver.member.retry
     parser.driver.failed error.ParseError.Miss
 
 /-- [seedbed_typescript::parser::driver::member::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 84:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 85:0-90:1 -/
 def parser.driver.member.request
   («prefix» : parser.driver.member.Prefix) : Result parser.full.Request := do
   ok { «prefix».head.inner with pos := «prefix».left.span.stop }
 
 /-- [seedbed_typescript::parser::driver::member::tag]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 91:0-97:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 92:0-98:1 -/
 def parser.driver.member.tag
   («prefix» : parser.driver.member.Prefix) : Result parser.driver.Step := do
   let r ← parser.driver.member.request «prefix»
@@ -194028,7 +193977,7 @@ def parser.driver.member.tag
     (parser.driver.MemberFrame.Tag «prefix»)))
 
 /-- [seedbed_typescript::parser::driver::member::property]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 99:0-117:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 100:0-118:1 -/
 def parser.driver.member.property
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) (pos : Std.Usize) :
@@ -194049,7 +193998,7 @@ def parser.driver.member.property
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::member::common]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 119:0-139:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 120:0-140:1 -/
 def parser.driver.member.common
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) :
@@ -194089,7 +194038,7 @@ def parser.driver.member.common
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::member::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 141:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 142:0-151:1 -/
 def parser.driver.member.tail
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) :
@@ -194118,7 +194067,7 @@ def trace.Trace.left (self : trace.Trace) : Result trace.Trace := do
   else ok self
 
 /-- [seedbed_typescript::parser::driver::member::entered]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 152:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 153:0-158:1 -/
 def parser.driver.member.entered
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) :
@@ -194140,7 +194089,7 @@ def parser.driver.member.entered
     { «prefix» with head := { «prefix».head with owner := o } }
 
 /-- [seedbed_typescript::parser::driver::member::after_head]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 159:0-171:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 160:0-172:1 -/
 def parser.driver.member.after_head
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.member.Head) (choice : parser.driver.member.Choice)
@@ -194180,7 +194129,7 @@ def parser.driver.member.after_head
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::member::append]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 173:0-186:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 174:0-187:1 -/
 def parser.driver.member.append
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) (stop : Std.Usize)
@@ -194201,7 +194150,7 @@ def parser.driver.member.append
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::member::after_call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 188:0-201:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 189:0-202:1 -/
 def parser.driver.member.after_call
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -194240,7 +194189,7 @@ def parser.driver.member.after_call
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_property]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 203:0-225:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 204:0-226:1 -/
 def parser.driver.member.after_property
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) (offset : Std.Usize)
@@ -194282,7 +194231,7 @@ def parser.driver.member.after_property
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_element]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 227:0-240:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 228:0-241:1 -/
 def parser.driver.member.after_element
   (src : parser.reader.Input) (state : parser.full.Parser)
   (p : parser.driver.member.Prefix)
@@ -194323,7 +194272,7 @@ def parser.driver.member.after_element
       parser.driver.pending state p.head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::non_null]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 242:0-265:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 243:0-266:1 -/
 def parser.driver.member.non_null
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix) :
@@ -194368,7 +194317,7 @@ def parser.driver.member.non_null
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::member::after_tag]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 267:0-280:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 268:0-281:1 -/
 def parser.driver.member.after_tag
   (src : parser.reader.Input) (state : parser.full.Parser)
   (p : parser.driver.member.Prefix)
@@ -194407,7 +194356,7 @@ def parser.driver.member.after_tag
       parser.driver.pending state p.head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::property_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 288:0-319:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 289:0-320:1 -/
 def parser.driver.member.property_ahead
   (src : parser.reader.Input) (mode : token.Mode) (depth : Std.Usize)
   (pos : Std.Usize) (question : Bool) :
@@ -194474,7 +194423,7 @@ def parser.driver.member.property_ahead
     | core.result.Result.Err _ => ok parser.driver.member.Following.Absent
 
 /-- [seedbed_typescript::parser::driver::member::following]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 321:0-332:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 322:0-333:1 -/
 def parser.driver.member.following
   (src : parser.reader.Input) (mode : token.Mode) (depth : Std.Usize)
   (owner : parser.driver.member.Owner) (pos : Std.Usize) :
@@ -194506,7 +194455,7 @@ def parser.driver.member.following
   | core.result.Result.Err _ => ok parser.driver.member.Following.Absent
 
 /-- [seedbed_typescript::parser::driver::member::suffix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 334:0-343:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 335:0-344:1 -/
 def parser.driver.member.suffix
   («prefix» : parser.driver.member.Prefix) : Result parser.driver.Step := do
   match «prefix».head.owner with
@@ -194520,7 +194469,7 @@ def parser.driver.member.suffix
       (parser.driver.MemberFrame.Chain «prefix»)))
 
 /-- [seedbed_typescript::parser::driver::member::preview]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 345:0-356:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 346:0-360:1 -/
 def parser.driver.member.preview
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix) :
   Result parser.driver.Step
@@ -194537,7 +194486,7 @@ def parser.driver.member.preview
       «prefix» i)))
 
 /-- [seedbed_typescript::parser::driver::member::after_preview]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 358:0-382:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 362:0-386:1 -/
 def parser.driver.member.after_preview
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix)
   (saved : Std.Usize)
@@ -194587,7 +194536,7 @@ def parser.driver.member.after_preview
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_strict]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 384:0-393:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 388:0-397:1 -/
 def parser.driver.member.after_strict
   (state : parser.full.Parser) («prefix» : parser.driver.member.Prefix)
   (saved : Std.Usize)
@@ -194629,7 +194578,7 @@ def parser.driver.member.after_strict
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_angle]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 395:0-426:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 399:0-430:1 -/
 def parser.driver.member.after_angle
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -194682,7 +194631,7 @@ def parser.driver.member.after_angle
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::member::after_chain]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 428:0-445:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/member.rs', lines 432:0-449:1 -/
 def parser.driver.member.after_chain
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.member.Prefix)
@@ -195145,6 +195094,711 @@ def parser.driver.member_look.ahead
   Result Bool
   := do
   parser.driver.member_look.ahead_loop mode src.src src.entry pos false
+
+/-- [seedbed_typescript::parser::driver::memory::LEVELS]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 12:0-12:25 -/
+@[global_simps, irreducible]
+def parser.driver.memory.LEVELS : Std.Usize := 26#usize
+
+/-- [seedbed_typescript::parser::driver::memory::ROOM]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 13:0-13:23 -/
+@[global_simps, irreducible]
+def parser.driver.memory.ROOM : Std.Usize := 52#usize
+
+/-- [seedbed_typescript::parser::driver::memory::SPREAD]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 14:0-14:27 -/
+@[global_simps, irreducible]
+def parser.driver.memory.SPREAD : Std.Usize := 8192#usize
+
+/-- [seedbed_typescript::parser::driver::memory::WAYS]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 15:0-15:22 -/
+@[global_simps, irreducible]
+def parser.driver.memory.WAYS : Std.Usize := 8#usize
+
+/-- [seedbed_typescript::parser::driver::memory::STRIDE]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 16:0-16:27 -/
+@[global_simps, irreducible]
+def parser.driver.memory.STRIDE : Std.Usize := 1031#usize
+
+/-- [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Guess}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 18:9-18:14
+    Visibility: public -/
+def parser.driver.memory.Guess.Insts.CoreCloneClone.clone
+  (self : parser.driver.memory.Guess) : Result parser.driver.memory.Guess := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Guess}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 18:9-18:14 -/
+@[reducible]
+def parser.driver.memory.Guess.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.memory.Guess := {
+  clone := parser.driver.memory.Guess.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::marker::Copy for seedbed_typescript::parser::driver::memory::Guess}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 18:16-18:20 -/
+@[reducible]
+def parser.driver.memory.Guess.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.memory.Guess := {
+  cloneInst := parser.driver.memory.Guess.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Missed}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 26:9-26:14
+    Visibility: public -/
+def parser.driver.memory.Missed.Insts.CoreCloneClone.clone
+  (self : parser.driver.memory.Missed) :
+  Result parser.driver.memory.Missed
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Missed}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 26:9-26:14 -/
+@[reducible]
+def parser.driver.memory.Missed.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.memory.Missed := {
+  clone := parser.driver.memory.Missed.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::marker::Copy for seedbed_typescript::parser::driver::memory::Missed}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 26:16-26:20 -/
+@[reducible]
+def parser.driver.memory.Missed.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.memory.Missed := {
+  cloneInst := parser.driver.memory.Missed.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Attempt}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 34:9-34:14
+    Visibility: public -/
+def parser.driver.memory.Attempt.Insts.CoreCloneClone.clone
+  (self : parser.driver.memory.Attempt) :
+  Result parser.driver.memory.Attempt
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Attempt}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 34:9-34:14 -/
+@[reducible]
+def parser.driver.memory.Attempt.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.memory.Attempt := {
+  clone := parser.driver.memory.Attempt.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::marker::Copy for seedbed_typescript::parser::driver::memory::Attempt}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 34:16-34:20 -/
+@[reducible]
+def parser.driver.memory.Attempt.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.memory.Attempt := {
+  cloneInst := parser.driver.memory.Attempt.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::memory::guess]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 46:0-59:1 -/
+def parser.driver.memory.guess
+  (rule : parser.rule.Rule) : Result (Option parser.driver.memory.Guess) := do
+  match rule with
+  | parser.rule.Rule.Node nr =>
+    match nr with
+    | parser.rule.NodeRule.AccessorSignature => ok none
+    | parser.rule.NodeRule.Additive => ok none
+    | parser.rule.NodeRule.AmbientModule => ok none
+    | parser.rule.NodeRule.Annotation => ok none
+    | parser.rule.NodeRule.Argument => ok none
+    | parser.rule.NodeRule.ArrayBindingPattern => ok none
+    | parser.rule.NodeRule.ArrayElement => ok none
+    | parser.rule.NodeRule.ArrayLiteral => ok none
+    | parser.rule.NodeRule.ArrowFunction =>
+      ok (some parser.driver.memory.Guess.Arrow)
+    | parser.rule.NodeRule.AssertClause => ok none
+    | parser.rule.NodeRule.AssertsPredicate => ok none
+    | parser.rule.NodeRule.AssignmentExpression => ok none
+    | parser.rule.NodeRule.AssignmentOperator => ok none
+    | parser.rule.NodeRule.AsyncArrowHead => ok none
+    | parser.rule.NodeRule.AttributeEntry => ok none
+    | parser.rule.NodeRule.AutoAccessor => ok none
+    | parser.rule.NodeRule.AwaitExpression => ok none
+    | parser.rule.NodeRule.AwaitUsingDeclaration => ok none
+    | parser.rule.NodeRule.BindingElement => ok none
+    | parser.rule.NodeRule.BindingIdentifier => ok none
+    | parser.rule.NodeRule.BindingName => ok none
+    | parser.rule.NodeRule.BindingProperty => ok none
+    | parser.rule.NodeRule.BitwiseAnd => ok none
+    | parser.rule.NodeRule.BitwiseOr => ok none
+    | parser.rule.NodeRule.BitwiseXor => ok none
+    | parser.rule.NodeRule.Block => ok none
+    | parser.rule.NodeRule.BreakStatement => ok none
+    | parser.rule.NodeRule.CallSignature => ok none
+    | parser.rule.NodeRule.CaseBlock => ok none
+    | parser.rule.NodeRule.CaseClause => ok none
+    | parser.rule.NodeRule.CatchClause => ok none
+    | parser.rule.NodeRule.ClassDeclaration => ok none
+    | parser.rule.NodeRule.ClassElement => ok none
+    | parser.rule.NodeRule.ClassExpression => ok none
+    | parser.rule.NodeRule.ComputedName => ok none
+    | parser.rule.NodeRule.ConciseBody => ok none
+    | parser.rule.NodeRule.ConditionalExpression => ok none
+    | parser.rule.NodeRule.ConditionalType => ok none
+    | parser.rule.NodeRule.ConstructorDeclaration => ok none
+    | parser.rule.NodeRule.ConstructorType => ok none
+    | parser.rule.NodeRule.ContinueStatement => ok none
+    | parser.rule.NodeRule.DebuggerStatement => ok none
+    | parser.rule.NodeRule.Declaration => ok none
+    | parser.rule.NodeRule.DeclarationList => ok none
+    | parser.rule.NodeRule.Decorator => ok none
+    | parser.rule.NodeRule.DecoratorExpression => ok none
+    | parser.rule.NodeRule.DefaultClause => ok none
+    | parser.rule.NodeRule.DefiniteAssignment => ok none
+    | parser.rule.NodeRule.DoStatement => ok none
+    | parser.rule.NodeRule.ElementAccess => ok none
+    | parser.rule.NodeRule.EmptyStatement => ok none
+    | parser.rule.NodeRule.EntityName => ok none
+    | parser.rule.NodeRule.EnumDeclaration => ok none
+    | parser.rule.NodeRule.EnumMember => ok none
+    | parser.rule.NodeRule.Equality => ok none
+    | parser.rule.NodeRule.ExponentiationExpression => ok none
+    | parser.rule.NodeRule.ExportAssignment => ok none
+    | parser.rule.NodeRule.ExportClause => ok none
+    | parser.rule.NodeRule.ExportDeclaration => ok none
+    | parser.rule.NodeRule.ExportDefault => ok none
+    | parser.rule.NodeRule.ExportSpecifier => ok none
+    | parser.rule.NodeRule.ExportedDeclaration => ok none
+    | parser.rule.NodeRule.Expression => ok none
+    | parser.rule.NodeRule.ExpressionStatement => ok none
+    | parser.rule.NodeRule.ExternalModuleReference => ok none
+    | parser.rule.NodeRule.FinallyClause => ok none
+    | parser.rule.NodeRule.ForBinding => ok none
+    | parser.rule.NodeRule.ForInit => ok none
+    | parser.rule.NodeRule.ForStatement => ok none
+    | parser.rule.NodeRule.FunctionBody => ok none
+    | parser.rule.NodeRule.FunctionDeclaration => ok none
+    | parser.rule.NodeRule.FunctionExpression => ok none
+    | parser.rule.NodeRule.FunctionType => ok none
+    | parser.rule.NodeRule.GetAccessor => ok none
+    | parser.rule.NodeRule.GlobalAugmentation => ok none
+    | parser.rule.NodeRule.HeritageClause => ok none
+    | parser.rule.NodeRule.HeritageElement => ok none
+    | parser.rule.NodeRule.IdentifierOrKeyword => ok none
+    | parser.rule.NodeRule.IdentifierReference => ok none
+    | parser.rule.NodeRule.IfStatement => ok none
+    | parser.rule.NodeRule.ImportAttributes => ok none
+    | parser.rule.NodeRule.ImportClause => ok none
+    | parser.rule.NodeRule.ImportDeclaration => ok none
+    | parser.rule.NodeRule.ImportEqualsDeclaration => ok none
+    | parser.rule.NodeRule.ImportHead => ok none
+    | parser.rule.NodeRule.ImportSpecifier => ok none
+    | parser.rule.NodeRule.ImportType => ok none
+    | parser.rule.NodeRule.ImportTypeAttributes => ok none
+    | parser.rule.NodeRule.ImportTypeBody => ok none
+    | parser.rule.NodeRule.IndexSignature => ok none
+    | parser.rule.NodeRule.InferType => ok none
+    | parser.rule.NodeRule.Initializer => ok none
+    | parser.rule.NodeRule.InterfaceDeclaration => ok none
+    | parser.rule.NodeRule.IntersectionType => ok none
+    | parser.rule.NodeRule.IterationStatement => ok none
+    | parser.rule.NodeRule.JsdocAllType => ok none
+    | parser.rule.NodeRule.JsdocFunctionType => ok none
+    | parser.rule.NodeRule.JsdocNamepathType => ok none
+    | parser.rule.NodeRule.JsdocNonNullableType => ok none
+    | parser.rule.NodeRule.JsdocParameter => ok none
+    | parser.rule.NodeRule.JsdocParameterType => ok none
+    | parser.rule.NodeRule.JsdocQuestionType => ok none
+    | parser.rule.NodeRule.JsxAttribute => ok none
+    | parser.rule.NodeRule.JsxAttributeName => ok none
+    | parser.rule.NodeRule.JsxAttributeValue => ok none
+    | parser.rule.NodeRule.JsxAttributes => ok none
+    | parser.rule.NodeRule.JsxChild => ok none
+    | parser.rule.NodeRule.JsxClosingElement => ok none
+    | parser.rule.NodeRule.JsxClosingFragment => ok none
+    | parser.rule.NodeRule.JsxElement => ok none
+    | parser.rule.NodeRule.JsxExpression => ok none
+    | parser.rule.NodeRule.JsxFragment => ok none
+    | parser.rule.NodeRule.JsxMemberName => ok none
+    | parser.rule.NodeRule.JsxNamespacedName => ok none
+    | parser.rule.NodeRule.JsxOpeningElement => ok none
+    | parser.rule.NodeRule.JsxOpeningFragment => ok none
+    | parser.rule.NodeRule.JsxSelfClosingElement => ok none
+    | parser.rule.NodeRule.JsxSpreadAttribute => ok none
+    | parser.rule.NodeRule.JsxSpreadChild => ok none
+    | parser.rule.NodeRule.JsxTagName => ok none
+    | parser.rule.NodeRule.KeywordType => ok none
+    | parser.rule.NodeRule.LabelIdentifier => ok none
+    | parser.rule.NodeRule.LabelledStatement => ok none
+    | parser.rule.NodeRule.LeftHandSide => ok none
+    | parser.rule.NodeRule.Literal => ok none
+    | parser.rule.NodeRule.LiteralType => ok none
+    | parser.rule.NodeRule.LogicalAnd => ok none
+    | parser.rule.NodeRule.LogicalOr => ok none
+    | parser.rule.NodeRule.MappedType =>
+      ok (some parser.driver.memory.Guess.Mapped)
+    | parser.rule.NodeRule.MappedTypeParameter => ok none
+    | parser.rule.NodeRule.MemberExpression => ok none
+    | parser.rule.NodeRule.MetaProperty => ok none
+    | parser.rule.NodeRule.MethodDeclaration =>
+      ok (some parser.driver.memory.Guess.Method)
+    | parser.rule.NodeRule.Modifier => ok none
+    | parser.rule.NodeRule.ModuleAttributes => ok none
+    | parser.rule.NodeRule.ModuleBlock => ok none
+    | parser.rule.NodeRule.ModuleDeclaration => ok none
+    | parser.rule.NodeRule.ModuleExportName => ok none
+    | parser.rule.NodeRule.ModuleReference => ok none
+    | parser.rule.NodeRule.ModuleSpecifier => ok none
+    | parser.rule.NodeRule.Multiplicative => ok none
+    | parser.rule.NodeRule.NamedBindings => ok none
+    | parser.rule.NodeRule.NamedExports => ok none
+    | parser.rule.NodeRule.NamedImports => ok none
+    | parser.rule.NodeRule.NamedSignature => ok none
+    | parser.rule.NodeRule.NamedTupleMember => ok none
+    | parser.rule.NodeRule.NamespaceBody => ok none
+    | parser.rule.NodeRule.NamespaceExport => ok none
+    | parser.rule.NodeRule.NamespaceExportDeclaration => ok none
+    | parser.rule.NodeRule.NamespaceImport => ok none
+    | parser.rule.NodeRule.NamespaceSegment => ok none
+    | parser.rule.NodeRule.NewExpression => ok none
+    | parser.rule.NodeRule.ObjectBindingPattern => ok none
+    | parser.rule.NodeRule.ObjectLiteral => ok none
+    | parser.rule.NodeRule.OptionalModifier => ok none
+    | parser.rule.NodeRule.OptionalType => ok none
+    | parser.rule.NodeRule.Parameter => ok none
+    | parser.rule.NodeRule.ParenthesizedType => ok none
+    | parser.rule.NodeRule.PostfixType => ok none
+    | parser.rule.NodeRule.PrimaryExpression => ok none
+    | parser.rule.NodeRule.PrimaryType => ok none
+    | parser.rule.NodeRule.PrivateName => ok none
+    | parser.rule.NodeRule.Property => ok none
+    | parser.rule.NodeRule.PropertyAccess => ok none
+    | parser.rule.NodeRule.PropertyDeclaration => ok none
+    | parser.rule.NodeRule.PropertyIdentifier => ok none
+    | parser.rule.NodeRule.PropertyName => ok none
+    | parser.rule.NodeRule.QualifiedName => ok none
+    | parser.rule.NodeRule.ReadonlyModifier => ok none
+    | parser.rule.NodeRule.Relational => ok none
+    | parser.rule.NodeRule.Remap => ok none
+    | parser.rule.NodeRule.RestBinding => ok none
+    | parser.rule.NodeRule.RestParameter => ok none
+    | parser.rule.NodeRule.RestType => ok none
+    | parser.rule.NodeRule.ReturnAnnotation => ok none
+    | parser.rule.NodeRule.ReturnStatement => ok none
+    | parser.rule.NodeRule.SemicolonElement => ok none
+    | parser.rule.NodeRule.SetAccessor => ok none
+    | parser.rule.NodeRule.Shift => ok none
+    | parser.rule.NodeRule.SignatureReturn => ok none
+    | parser.rule.NodeRule.SingleParameter => ok none
+    | parser.rule.NodeRule.SpreadElement => ok none
+    | parser.rule.NodeRule.Statement => ok none
+    | parser.rule.NodeRule.StatementListItem => ok none
+    | parser.rule.NodeRule.StaticBlock => ok none
+    | parser.rule.NodeRule.SuperExpression => ok none
+    | parser.rule.NodeRule.SuperKeyword => ok none
+    | parser.rule.NodeRule.SwitchStatement => ok none
+    | parser.rule.NodeRule.TaggedTemplate => ok none
+    | parser.rule.NodeRule.TaggedTemplateSpan => ok none
+    | parser.rule.NodeRule.TemplateExpression => ok none
+    | parser.rule.NodeRule.TemplateLiteralType => ok none
+    | parser.rule.NodeRule.TemplateSpan => ok none
+    | parser.rule.NodeRule.TemplateTypeSpan => ok none
+    | parser.rule.NodeRule.ThisExpression => ok none
+    | parser.rule.NodeRule.ThisParameter => ok none
+    | parser.rule.NodeRule.ThisType => ok none
+    | parser.rule.NodeRule.ThrowStatement => ok none
+    | parser.rule.NodeRule.TryStatement => ok none
+    | parser.rule.NodeRule.TupleElement => ok none
+    | parser.rule.NodeRule.TupleElementType => ok none
+    | parser.rule.NodeRule.TupleType => ok none
+    | parser.rule.NodeRule.Type => ok none
+    | parser.rule.NodeRule.TypeAliasBody => ok none
+    | parser.rule.NodeRule.TypeAliasDeclaration => ok none
+    | parser.rule.NodeRule.TypeArgument => ok none
+    | parser.rule.NodeRule.TypeAssertion => ok none
+    | parser.rule.NodeRule.TypeLiteral => ok none
+    | parser.rule.NodeRule.TypeMember => ok none
+    | parser.rule.NodeRule.TypeOperator => ok none
+    | parser.rule.NodeRule.TypeOrPredicate => ok none
+    | parser.rule.NodeRule.TypeParameter => ok none
+    | parser.rule.NodeRule.TypePredicate => ok none
+    | parser.rule.NodeRule.TypeQuery => ok none
+    | parser.rule.NodeRule.TypeReference => ok none
+    | parser.rule.NodeRule.UnaryExpression => ok none
+    | parser.rule.NodeRule.UnionType => ok none
+    | parser.rule.NodeRule.UpdateExpression => ok none
+    | parser.rule.NodeRule.UsingDeclaration => ok none
+    | parser.rule.NodeRule.VariableDeclaration => ok none
+    | parser.rule.NodeRule.VariableStatement => ok none
+    | parser.rule.NodeRule.WhileStatement => ok none
+    | parser.rule.NodeRule.WithStatement => ok none
+    | parser.rule.NodeRule.YieldExpression => ok none
+  | parser.rule.Rule.Items _ => ok none
+  | parser.rule.Rule.Delimited dr =>
+    match dr with
+    | parser.rule.DelimitedRule.Arguments => ok none
+    | parser.rule.DelimitedRule.ClassBody => ok none
+    | parser.rule.DelimitedRule.GenericArrowHead => ok none
+    | parser.rule.DelimitedRule.IndexParameters => ok none
+    | parser.rule.DelimitedRule.JsdocParameters => ok none
+    | parser.rule.DelimitedRule.ParameterList => ok none
+    | parser.rule.DelimitedRule.ParenthesizedHead => ok none
+    | parser.rule.DelimitedRule.TypeArguments => ok none
+    | parser.rule.DelimitedRule.TypeArgumentsInExpression =>
+      ok (some parser.driver.memory.Guess.Arguments)
+    | parser.rule.DelimitedRule.TypeParameters => ok none
+  | parser.rule.Rule.Terminator _ => ok none
+  | parser.rule.Rule.Access _ => ok none
+  | parser.rule.Rule.Chain _ => ok none
+
+/-- [seedbed_typescript::parser::driver::memory::code]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 61:0-68:1 -/
+def parser.driver.memory.code
+  (guess : parser.driver.memory.Guess) : Result Std.Usize := do
+  match guess with
+  | parser.driver.memory.Guess.Arrow => ok 0#usize
+  | parser.driver.memory.Guess.Method => ok 1#usize
+  | parser.driver.memory.Guess.Mapped => ok 2#usize
+  | parser.driver.memory.Guess.Arguments => ok 3#usize
+
+/-- [seedbed_typescript::parser::driver::memory::is_tsx]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 70:0-72:1 -/
+def parser.driver.memory.is_tsx (mode : token.Mode) : Result Bool := do
+  match mode with
+  | token.Mode.Ts => ok false
+  | token.Mode.Tsx => ok true
+
+/-- [seedbed_typescript::parser::driver::memory::plain]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 74:0-76:1 -/
+def parser.driver.memory.plain
+  (context : parser.full.Context) : Result Bool := do
+  let b ←
+    match context.jsx_entry with
+    | parser.full.JsxEntry.Expression => ok true
+    | parser.full.JsxEntry.Unary => ok false
+    | parser.full.JsxEntry.Attribute => ok false
+    | parser.full.JsxEntry.Child => ok false
+    | parser.full.JsxEntry.Parent _ => ok false
+  if b
+  then ok (core.option.Option.is_none context.declaration_export)
+  else ok false
+
+/-- [seedbed_typescript::parser::driver::memory::same_member]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 78:0-86:1 -/
+def parser.driver.memory.same_member
+  (a : Option parser.full.ClassMemberFlags)
+  (b : Option parser.full.ClassMemberFlags) :
+  Result Bool
+  := do
+  match a with
+  | none => match b with
+            | none => ok true
+            | some _ => ok false
+  | some x =>
+    match b with
+    | none => ok false
+    | some y =>
+      if x.is_async = y.is_async
+      then
+        if x.declared = y.declared
+        then ok (x.accessor = y.accessor)
+        else ok false
+      else ok false
+
+/-- [seedbed_typescript::parser::driver::memory::same_scope]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 88:0-97:1 -/
+def parser.driver.memory.same_scope
+  (a : parser.full.Context) (b : parser.full.Context) : Result Bool := do
+  if a.ambient = b.ambient
+  then
+    if a.allow_in = b.allow_in
+    then
+      if a.yield_context = b.yield_context
+      then
+        if a.await_context = b.await_context
+        then
+          if a.parameter_outer_await = b.parameter_outer_await
+          then
+            if a.allow_arrow_return = b.allow_arrow_return
+            then
+              if a.decorator = b.decorator
+              then ok (a.allow_conditional_type = b.allow_conditional_type)
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::parser::driver::memory::same_context]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 99:0-108:1 -/
+def parser.driver.memory.same_context
+  (a : parser.full.Context) (b : parser.full.Context) : Result Bool := do
+  let b1 ← parser.driver.memory.same_scope a b
+  if b1
+  then
+    if a.in_with_statement = b.in_with_statement
+    then
+      if a.type_probe = b.type_probe
+      then
+        if a.in_jsdoc = b.in_jsdoc
+        then
+          if a.permit_const_modifier = b.permit_const_modifier
+          then
+            if a.stop_at_static_block = b.stop_at_static_block
+            then
+              if a.async_modifier = b.async_modifier
+              then
+                parser.driver.memory.same_member a.class_member b.class_member
+              else ok false
+            else ok false
+          else ok false
+        else ok false
+      else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::parser::driver::memory::same]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 110:0-115:1 -/
+def parser.driver.memory.same
+  (a : parser.driver.memory.Missed) (b : parser.driver.memory.Missed) :
+  Result Bool
+  := do
+  if a.pos = b.pos
+  then
+    let i ← parser.driver.memory.code a.guess
+    let i1 ← parser.driver.memory.code b.guess
+    if i = i1
+    then
+      let b1 ← parser.driver.memory.is_tsx a.mode
+      let b2 ← parser.driver.memory.is_tsx b.mode
+      if b1 = b2
+      then parser.driver.memory.same_context a.context b.context
+      else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::parser::driver::memory::flags]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 117:0-132:1 -/
+def parser.driver.memory.flags
+  (context : parser.full.Context) : Result Std.Usize := do
+  let bits ← if context.await_context
+               then 0#usize + 4#usize
+               else ok 0#usize
+  let bits1 ←
+    if context.parameter_outer_await
+    then bits + 8#usize
+    else ok bits
+  let bits2 ← if context.type_probe
+                then bits1 + 16#usize
+                else ok bits1
+  if context.allow_arrow_return
+  then bits2 + 32#usize
+  else ok bits2
+
+/-- [seedbed_typescript::parser::driver::memory::index]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 134:0-136:1 -/
+def parser.driver.memory.index
+  (missed : parser.driver.memory.Missed) : Result Std.Usize := do
+  let i ← missed.pos % parser.driver.memory.SPREAD
+  let i1 ← i * parser.driver.memory.WAYS
+  let i2 ← parser.driver.memory.flags missed.context
+  let i3 ← parser.driver.memory.code missed.guess
+  let i4 ← i2 + i3
+  let i5 ← i4 * parser.driver.memory.STRIDE
+  i1 + i5
+
+/-- [seedbed_typescript::parser::driver::memory::size]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 138:0-143:1 -/
+def parser.driver.memory.size (length : Std.Usize) : Result Std.Usize := do
+  if length < parser.driver.memory.SPREAD
+  then let i ← length + 1#usize
+       i * parser.driver.memory.WAYS
+  else parser.driver.memory.SPREAD * parser.driver.memory.WAYS
+
+/-- [seedbed_typescript::parser::driver::memory::blank]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 147:4-149:5 -/
+@[rust_loop]
+def parser.driver.memory.blank_loop
+  (rows : Std.Usize)
+  (slots : alloc.vec.Vec (Option parser.driver.memory.Missed)) :
+  Result (alloc.vec.Vec (Option parser.driver.memory.Missed))
+  := do
+  let i := alloc.vec.Vec.len slots
+  if i < rows
+  then
+    let slots1 ← alloc.vec.Vec.push slots none
+    parser.driver.memory.blank_loop rows slots1
+  else ok slots
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::driver::memory::blank]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 145:0-151:1 -/
+@[reducible]
+def parser.driver.memory.blank
+  (rows : Std.Usize) :
+  Result (alloc.vec.Vec (Option parser.driver.memory.Missed))
+  := do
+  parser.driver.memory.blank_loop rows (alloc.vec.Vec.new (Option
+    parser.driver.memory.Missed))
+
+/-- [seedbed_typescript::parser::driver::memory::sufficient_depth]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 154:0-159:1
+    Visibility: public -/
+def parser.driver.memory.sufficient_depth
+  (length : Std.Usize) : Result (Option Std.Usize) := do
+  let i ← core.num.Usize.MAX / parser.driver.memory.ROOM
+  if length < i
+  then
+    let i1 ← length + 1#usize
+    let i2 ← i1 * parser.driver.memory.ROOM
+    ok (some i2)
+  else ok none
+
+/-- [seedbed_typescript::parser::driver::memory::ample]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 161:0-166:1 -/
+def parser.driver.memory.ample
+  (length : Std.Usize) : Result (Option Std.Usize) := do
+  let i ← core.num.Usize.MAX / parser.driver.memory.LEVELS
+  if length < i
+  then
+    let i1 ← length + 1#usize
+    let i2 ← i1 * parser.driver.memory.LEVELS
+    ok (some i2)
+  else ok none
+
+/-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::new]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 169:4-175:5 -/
+def parser.driver.memory.Memory.new
+  (length : Std.Usize) : Result parser.driver.memory.Memory := do
+  let o ← parser.driver.memory.ample length
+  let i ← parser.driver.memory.size length
+  ok
+    {
+      limit := o,
+      size := i,
+      rows := (alloc.vec.Vec.new (Option parser.driver.memory.Missed))
+    }
+
+/-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node_count]:
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 579:4-581:5 -/
+def parser.full.Parser.node_count
+  (self : parser.full.Parser) : Result Std.Usize := do
+  ok (alloc.vec.Vec.len self.nodes)
+
+/-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::attempt]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 177:4-202:5 -/
+def parser.driver.memory.Memory.attempt
+  (self : parser.driver.memory.Memory) (src : parser.reader.Input)
+  (state : parser.full.Parser) (rule : parser.rule.Rule)
+  (q : parser.full.Request) :
+  Result (Option parser.driver.memory.Attempt)
+  := do
+  let o ← parser.driver.memory.guess rule
+  match o with
+  | none => ok none
+  | some guess =>
+    match self.limit with
+    | none => ok none
+    | some limit =>
+      let b := core.option.Option.is_none src.entry
+      if b
+      then
+        if limit <= q.depth
+        then
+          let i := Slice.len src.src
+          if q.pos <= i
+          then
+            let b1 ← parser.driver.memory.plain q.context
+            if b1
+            then
+              let i1 ← parser.full.Parser.node_count state
+              ok (some
+                {
+                  missed :=
+                    {
+                      guess,
+                      mode := state.mode,
+                      pos := q.pos,
+                      context := q.context
+                    },
+                  nodes := i1
+                })
+            else ok none
+          else ok none
+        else ok none
+      else ok none
+
+/-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::knows]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 204:4-212:5 -/
+def parser.driver.memory.Memory.knows
+  (self : parser.driver.memory.Memory) (attempt : parser.driver.memory.Attempt)
+  :
+  Result Bool
+  := do
+  let b ← alloc.vec.Vec.is_empty self.rows
+  if b
+  then ok false
+  else
+    let i ← parser.driver.memory.index attempt.missed
+    let i1 := alloc.vec.Vec.len self.rows
+    let i2 ← i % i1
+    let o ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
+        parser.driver.memory.Missed)) self.rows i2
+    match o with
+    | none => ok false
+    | some old => parser.driver.memory.same old attempt.missed
+
+/-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::insert]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 214:4-222:5 -/
+def parser.driver.memory.Memory.insert
+  (self : parser.driver.memory.Memory) (missed : parser.driver.memory.Missed) :
+  Result parser.driver.memory.Memory
+  := do
+  let b ← alloc.vec.Vec.is_empty self.rows
+  let v ← if b
+            then parser.driver.memory.blank self.size
+            else ok self.rows
+  let b1 ← alloc.vec.Vec.is_empty v
+  if b1
+  then ok { self with rows := v }
+  else
+    let i ← parser.driver.memory.index missed
+    let i1 := alloc.vec.Vec.len v
+    let i2 ← i % i1
+    let (_, index_mut_back) ←
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
+        parser.driver.memory.Missed)) v i2
+    let v1 := index_mut_back (some missed)
+    ok { self with rows := v1 }
+
+/-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::settle]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 224:4-231:5 -/
+def parser.driver.memory.Memory.settle
+  (self : parser.driver.memory.Memory)
+  (attempt : Option parser.driver.memory.Attempt) (nodes : Std.Usize)
+  (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+  :
+  Result parser.driver.memory.Memory
+  := do
+  match attempt with
+  | none => ok self
+  | some attempt1 =>
+    if attempt1.nodes < nodes
+    then
+      let b ←
+        match reply with
+        | core.result.Result.Ok _ => ok false
+        | core.result.Result.Err se =>
+          match se with
+          | parser.dispatch.StageError.Parse pe =>
+            match pe with
+            | error.ParseError.Miss => ok true
+            | error.ParseError.Lexical _ => ok false
+            | error.ParseError.SyntaxError _ => ok false
+            | error.ParseError.Exhausted => ok false
+            | error.ParseError.TooLarge => ok false
+          | parser.dispatch.StageError.Pending _ => ok false
+      if b
+      then parser.driver.memory.Memory.insert self attempt1.missed
+      else ok self
+    else ok self
 
 /-- [seedbed_typescript::parser::driver::module_attributes::block]:
     Source: 'crates/seedbed_typescript/src/parser/driver/module_attributes.rs', lines 12:0-34:1 -/
@@ -196168,7 +196822,7 @@ def parser.driver.module_statement.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::named_signature::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 24:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 25:0-47:1 -/
 def parser.driver.named_signature.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.named_signature.Head) (ty : Option parser.full.NodeId)
@@ -196193,7 +196847,7 @@ def parser.driver.named_signature.finish
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::named_signature::after_init]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 48:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 49:0-68:1 -/
 def parser.driver.named_signature.after_init
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.named_signature.Head) (ty : Option parser.full.NodeId)
@@ -196225,7 +196879,7 @@ def parser.driver.named_signature.after_init
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::named_signature::initializer]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 69:0-75:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 70:0-78:1 -/
 def parser.driver.named_signature.initializer
   (head : parser.driver.named_signature.Head) (ty : Option parser.full.NodeId)
   :
@@ -196237,7 +196891,7 @@ def parser.driver.named_signature.initializer
     (parser.driver.named_signature.Phase.Initializer head ty))))
 
 /-- [seedbed_typescript::parser::driver::named_signature::after_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 77:0-90:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 80:0-93:1 -/
 def parser.driver.named_signature.after_annotation
   (state : parser.full.Parser) (head : parser.driver.named_signature.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -196271,7 +196925,7 @@ def parser.driver.named_signature.after_annotation
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::signature::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 235:0-247:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 236:0-248:1 -/
 def parser.driver.signature.tail
   (_state : parser.full.Parser) (q : parser.full.Request)
   (owner : parser.driver.signature.Owner) (start : Std.Usize)
@@ -196284,7 +196938,7 @@ def parser.driver.signature.tail
     (parser.driver.signature.Phase.Types { q, owner, start, saved }))))
 
 /-- [seedbed_typescript::parser::driver::signature::ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 45:0-47:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 46:0-48:1 -/
 def parser.driver.signature.ahead (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -196296,7 +196950,7 @@ def parser.driver.signature.ahead (kind : token.TokenKind) : Result Bool := do
       token.TokenKind.Less
 
 /-- [seedbed_typescript::parser::driver::named_signature::select]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 92:0-103:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 95:0-106:1 -/
 def parser.driver.named_signature.select
   (state : parser.full.Parser) (head : parser.driver.named_signature.Head)
   (kind : token.TokenKind) :
@@ -196315,7 +196969,7 @@ def parser.driver.named_signature.select
       (parser.driver.named_signature.Phase.Annotation head))))
 
 /-- [seedbed_typescript::parser::driver::named_signature::question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 105:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 108:0-126:1 -/
 def parser.driver.named_signature.question
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.named_signature.Head) :
@@ -196362,7 +197016,7 @@ def parser.driver.named_signature.question
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::named_signature::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 125:0-131:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 128:0-137:1 -/
 def parser.driver.named_signature.start
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -196374,7 +197028,7 @@ def parser.driver.named_signature.start
     (parser.driver.named_signature.Phase.Key q i))))
 
 /-- [seedbed_typescript::parser::driver::named_signature::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 133:0-153:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/named_signature.rs', lines 139:0-159:1 -/
 def parser.driver.named_signature.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.named_signature.Phase)
@@ -196773,7 +197427,7 @@ def parser.driver.object_binding.after_property
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::object_data::named]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 50:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 51:0-58:1 -/
 def parser.driver.object_data.named
   (state : parser.full.Parser) (lead : parser.driver.object_data.Lead) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -196785,7 +197439,7 @@ def parser.driver.object_data.named
     { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::object_data::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 59:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 60:0-90:1 -/
 def parser.driver.object_data.operand
   (state : parser.full.Parser) (lead : parser.driver.object_data.Lead)
   (field : parser.full.ObjectField) (marker : token.Token)
@@ -196855,7 +197509,7 @@ def parser.driver.object_marks.read
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::object_data::finish_key]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 91:0-129:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 92:0-130:1 -/
 def parser.driver.object_data.finish_key
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.object_data.Lead) (short : Bool)
@@ -196977,7 +197631,7 @@ def parser.driver.object_data.finish_key
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::object_data::after_key]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 131:0-150:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 132:0-151:1 -/
 def parser.driver.object_data.after_key
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.object_data.Lead) (short : Bool)
@@ -197018,7 +197672,7 @@ def parser.driver.object_data.after_key
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::object_data::build]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 152:0-176:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 153:0-177:1 -/
 def parser.driver.object_data.build
   (state : parser.full.Parser) (head : parser.driver.object_data.Head)
   (value : parser.driver.cursor.Read) :
@@ -197037,7 +197691,7 @@ def parser.driver.object_data.build
     value.stop
 
 /-- [seedbed_typescript::parser::driver::object_data::after_value]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 178:0-190:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_data.rs', lines 179:0-191:1 -/
 def parser.driver.object_data.after_value
   (state : parser.full.Parser) (head : parser.driver.object_data.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -197067,7 +197721,7 @@ def parser.driver.object_data.after_value
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::object_entry::begin]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 47:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 48:0-61:1 -/
 def parser.driver.object_entry.begin
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (origin : parser.driver.object_entry.Origin) :
@@ -197099,7 +197753,7 @@ def parser.driver.object_entry.begin
     parser.driver.object_entry.after_groups src state q1 { saved, origin } none
 
 /-- [seedbed_typescript::parser::driver::object_entry::accessor]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 62:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 63:0-65:1 -/
 def parser.driver.object_entry.accessor
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (getter : Bool) :
@@ -197109,7 +197763,7 @@ def parser.driver.object_entry.accessor
     (parser.driver.object_entry.Origin.Accessor getter)
 
 /-- [seedbed_typescript::parser::driver::object_entry::method]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 66:0-71:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 67:0-72:1 -/
 def parser.driver.object_entry.method
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -197125,7 +197779,7 @@ def parser.driver.object_entry.method
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::object_entry::data]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 73:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 74:0-79:1 -/
 def parser.driver.object_entry.data
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -197141,7 +197795,7 @@ def parser.driver.object_entry.data
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::object_entry::after_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 99:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_entry.rs', lines 100:0-115:1 -/
 def parser.driver.object_entry.after_member
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (candidate : parser.driver.object_entry.Candidate)
@@ -197186,7 +197840,7 @@ def parser.driver.object_entry.after_member
   else ok (parser.driver.Step.Done reply1, state)
 
 /-- [seedbed_typescript::parser::driver::object_function::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 134:0-178:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 135:0-179:1 -/
 def parser.driver.object_function.after_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.object_function.Lead) (key : parser.full.Parsed) :
@@ -197274,7 +197928,7 @@ def parser.driver.object_function.after_name
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::object_function::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 180:0-193:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/object_function.rs', lines 181:0-194:1 -/
 def parser.driver.object_function.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.object_function.Lead)
@@ -197325,7 +197979,7 @@ def parser.driver.object_function.resume
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::optional::element]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 45:0-51:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 46:0-52:1 -/
 def parser.driver.optional.element
   (work : parser.driver.chain.Work) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -197333,7 +197987,7 @@ def parser.driver.optional.element
     work parser.driver.optional.Branch.Element))
 
 /-- [seedbed_typescript::parser::driver::optional::angle]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 53:0-59:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 54:0-60:1 -/
 def parser.driver.optional.angle
   (state : parser.full.Parser) (work : parser.driver.chain.Work) :
   Result parser.driver.Step
@@ -197345,7 +197999,7 @@ def parser.driver.optional.angle
     i)))
 
 /-- [seedbed_typescript::parser::driver::optional::name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 61:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 62:0-90:1 -/
 def parser.driver.optional.name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (continuation : parser.driver.chain.Work) (pos : Std.Usize) (first : Bool) :
@@ -197402,7 +198056,7 @@ def parser.driver.optional.name
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::optional::property]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 91:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 92:0-105:1 -/
 def parser.driver.optional.property
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) :
@@ -197431,7 +198085,7 @@ def parser.driver.optional.property
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::optional::fallback]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 106:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 107:0-122:1 -/
 def parser.driver.optional.fallback
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) :
@@ -197449,7 +198103,7 @@ def parser.driver.optional.fallback
          ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::optional::probe]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 123:0-134:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 124:0-135:1 -/
 def parser.driver.optional.probe
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (saved : Std.Usize) :
@@ -197465,7 +198119,7 @@ def parser.driver.optional.probe
       saved)), state)
 
 /-- [seedbed_typescript::parser::driver::optional::after_probe]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 136:0-154:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 137:0-155:1 -/
 def parser.driver.optional.after_probe
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (saved : Std.Usize)
@@ -197515,7 +198169,7 @@ def parser.driver.optional.after_probe
       parser.driver.chain.reject state work reply
 
 /-- [seedbed_typescript::parser::driver::optional::after_strict]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 156:0-170:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 157:0-171:1 -/
 def parser.driver.optional.after_strict
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (saved : Std.Usize)
@@ -197560,7 +198214,7 @@ def parser.driver.optional.after_strict
       parser.driver.chain.reject state work reply
 
 /-- [seedbed_typescript::parser::driver::optional::typed_call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 172:0-181:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 173:0-182:1 -/
 def parser.driver.optional.typed_call
   (work : parser.driver.chain.Work) (typed : parser.driver.optional.Typed) :
   Result parser.driver.Step
@@ -197571,7 +198225,7 @@ def parser.driver.optional.typed_call
     typed)))
 
 /-- [seedbed_typescript::parser::driver::optional::required]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 183:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 184:0-195:1 -/
 def parser.driver.optional.required
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (typed : parser.driver.optional.Typed) :
@@ -197591,7 +198245,7 @@ def parser.driver.optional.required
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::optional::after_angle]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 196:0-213:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 197:0-214:1 -/
 def parser.driver.optional.after_angle
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (saved : Std.Usize)
@@ -197651,7 +198305,7 @@ def parser.driver.optional.after_angle
       parser.driver.chain.reject state work reply
 
 /-- [seedbed_typescript::parser::driver::optional::after_typed_tag]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 215:0-236:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 216:0-237:1 -/
 def parser.driver.optional.after_typed_tag
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (typed : parser.driver.optional.Typed)
@@ -197712,7 +198366,7 @@ def parser.driver.optional.after_typed_tag
       parser.driver.chain.reject state work reply
 
 /-- [seedbed_typescript::parser::driver::optional::after_typed_call]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 238:0-259:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 239:0-260:1 -/
 def parser.driver.optional.after_typed_call
   (src : parser.reader.Input) (state : parser.full.Parser)
   (work : parser.driver.chain.Work) (typed : parser.driver.optional.Typed)
@@ -197772,7 +198426,7 @@ def parser.driver.optional.after_typed_call
       parser.driver.chain.reject state work reply
 
 /-- [seedbed_typescript::parser::driver::optional::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 261:0-308:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 262:0-309:1 -/
 def parser.driver.optional.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (continuation : parser.driver.chain.Work)
@@ -197938,7 +198592,7 @@ def parser.driver.optional.resume
     parser.driver.optional.after_typed_call src state continuation typed reply
 
 /-- [seedbed_typescript::parser::driver::optional::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 310:0-316:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/optional.rs', lines 311:0-317:1 -/
 def parser.driver.optional.start
   (state : parser.full.Parser) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -197948,7 +198602,7 @@ def parser.driver.optional.start
     { q, saved := i, phase := parser.driver.chain.Phase.First }
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 27:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 28:0-34:1 -/
 def parser.driver.parameter_binding.start
   (q : parser.full.Request) (front : parser.driver.parameter.Front) :
   Result parser.driver.Step
@@ -197958,7 +198612,7 @@ def parser.driver.parameter_binding.start
     (parser.driver.ParameterFrame.ParameterRest q front)))
 
 /-- [seedbed_typescript::parser::driver::parameter::after_this]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 84:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter.rs', lines 85:0-114:1 -/
 def parser.driver.parameter.after_this
   (state : parser.full.Parser) (q : parser.full.Request)
   (front : parser.driver.parameter.Front)
@@ -198013,7 +198667,7 @@ def parser.driver.parameter.after_this
       parser.driver.pending state front.saved target
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::lead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 35:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 36:0-43:1 -/
 def parser.driver.parameter_binding.lead
   (probe : Bool) (kind : token.TokenKind) : Result Bool := do
   if probe
@@ -198185,7 +198839,7 @@ def parser.driver.parameter_binding.lead
       | token.TokenKind.Eof => ok true
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::binding_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 44:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 45:0-51:1 -/
 def parser.driver.parameter_binding.binding_name
   (head : parser.driver.parameter_binding.Prefix) :
   Result parser.driver.Step
@@ -198195,7 +198849,7 @@ def parser.driver.parameter_binding.binding_name
     (parser.driver.ParameterFrame.ParameterName head)))
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::after_rest]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 52:0-86:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 53:0-87:1 -/
 def parser.driver.parameter_binding.after_rest
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (front : parser.driver.parameter.Front)
@@ -198259,7 +198913,7 @@ def parser.driver.parameter_binding.after_rest
       parser.driver.pending state front.saved target
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 102:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 103:0-109:1 -/
 def parser.driver.parameter_binding.annotation
   (head : parser.driver.parameter_binding.Head) :
   Result parser.driver.Step
@@ -198269,7 +198923,7 @@ def parser.driver.parameter_binding.annotation
     (parser.driver.ParameterFrame.ParameterAnnotation head)))
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 110:0-135:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 111:0-136:1 -/
 def parser.driver.parameter_binding.question
   (src : parser.reader.Input) (state : parser.full.Parser)
   (base : parser.driver.parameter_binding.Prefix)
@@ -198320,7 +198974,7 @@ def parser.driver.parameter_binding.question
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::missing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 137:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 138:0-159:1 -/
 def parser.driver.parameter_binding.missing
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.parameter_binding.Prefix) :
@@ -198353,7 +199007,7 @@ def parser.driver.parameter_binding.missing
       ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::after_private]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 160:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 161:0-173:1 -/
 def parser.driver.parameter_binding.after_private
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.parameter_binding.Prefix)
@@ -198392,7 +199046,7 @@ def parser.driver.parameter_binding.after_private
       parser.driver.pending state head.front.saved target
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 88:0-100:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 89:0-101:1 -/
 def parser.driver.parameter_binding.after_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.parameter_binding.Prefix)
@@ -198427,7 +199081,7 @@ def parser.driver.parameter_binding.after_name
   else parser.driver.parameter_binding.after_private src state head reply
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::after_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 174:0-192:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 175:0-193:1 -/
 def parser.driver.parameter_binding.after_annotation
   (state : parser.full.Parser) (head : parser.driver.parameter_binding.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -198464,7 +199118,7 @@ def parser.driver.parameter_binding.after_annotation
       parser.driver.pending state head.front.saved target
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 195:0-200:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 196:0-201:1 -/
 def parser.driver.parameter_binding.child
   (value : Option parser.full.Parsed) :
   Result (Option parser.full.NodeId)
@@ -198474,7 +199128,7 @@ def parser.driver.parameter_binding.child
   | some item => ok (some item.id)
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::wrap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 202:0-229:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 203:0-230:1 -/
 def parser.driver.parameter_binding.wrap
   (state : parser.full.Parser) (head : parser.driver.parameter_binding.Head)
   (ty : Option parser.full.Parsed) (init : Option parser.full.Parsed)
@@ -198503,7 +199157,7 @@ def parser.driver.parameter_binding.wrap
     }
 
 /-- [seedbed_typescript::parser::driver::parameter_binding::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 231:0-244:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_binding.rs', lines 232:0-245:1 -/
 def parser.driver.parameter_binding.finish
   (state : parser.full.Parser) (head : parser.driver.parameter_binding.Head)
   (ty : Option parser.full.Parsed)
@@ -198534,7 +199188,7 @@ def parser.driver.parameter_binding.finish
       parser.driver.pending state head.front.saved target
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::{impl core::clone::Clone for seedbed_typescript::parser::driver::parameter_probe::Action}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.parameter_probe.Action.Insts.CoreCloneClone.clone
   (self : parser.driver.parameter_probe.Action) :
@@ -198543,7 +199197,7 @@ def parser.driver.parameter_probe.Action.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::parameter_probe::{impl core::clone::Clone for seedbed_typescript::parser::driver::parameter_probe::Action}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.parameter_probe.Action.Insts.CoreCloneClone :
   core.clone.Clone parser.driver.parameter_probe.Action := {
@@ -198551,7 +199205,7 @@ def parser.driver.parameter_probe.Action.Insts.CoreCloneClone :
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::parameter_probe::{impl core::marker::Copy for seedbed_typescript::parser::driver::parameter_probe::Action}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.parameter_probe.Action.Insts.CoreMarkerCopy :
   core.marker.Copy parser.driver.parameter_probe.Action := {
@@ -198559,7 +199213,7 @@ def parser.driver.parameter_probe.Action.Insts.CoreMarkerCopy :
 }
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 36:0-52:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 40:0-56:1 -/
 def parser.driver.parameter_probe.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -198594,7 +199248,7 @@ def parser.driver.parameter_probe.start
   else parser.driver.comma.parameters src state q
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::separator]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 76:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 80:0-86:1 -/
 def parser.driver.parameter_probe.separator
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) (pos : Std.Usize) :
@@ -198624,7 +199278,7 @@ def parser.driver.parameter_probe.separator
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::initializer]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 84:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 88:0-97:1 -/
 def parser.driver.parameter_probe.initializer
   (head : parser.driver.list.Head) (pos : Std.Usize) :
   Result parser.driver.Step
@@ -198636,7 +199290,7 @@ def parser.driver.parameter_probe.initializer
     (parser.driver.parameter_probe.Action.Initializer pos) head)))
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::missing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 180:0-198:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 184:0-202:1 -/
 def parser.driver.parameter_probe.missing
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head) :
@@ -198674,7 +199328,7 @@ def parser.driver.parameter_probe.missing
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 200:0-227:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 204:0-231:1 -/
 def parser.driver.parameter_probe.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (action : parser.driver.parameter_probe.Action)
@@ -198726,7 +199380,7 @@ def parser.driver.parameter_probe.resume
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::{impl core::clone::Clone for seedbed_typescript::parser::driver::paren_arrow::Lead}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 13:9-13:14
     Visibility: public -/
 def parser.driver.paren_arrow.Lead.Insts.CoreCloneClone.clone
   (self : parser.driver.paren_arrow.Lead) :
@@ -198735,7 +199389,7 @@ def parser.driver.paren_arrow.Lead.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::paren_arrow::{impl core::clone::Clone for seedbed_typescript::parser::driver::paren_arrow::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 13:9-13:14 -/
 @[reducible]
 def parser.driver.paren_arrow.Lead.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.paren_arrow.Lead := {
@@ -198743,7 +199397,7 @@ def parser.driver.paren_arrow.Lead.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::paren_arrow::{impl core::marker::Copy for seedbed_typescript::parser::driver::paren_arrow::Lead}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 13:16-13:20 -/
 @[reducible]
 def parser.driver.paren_arrow.Lead.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.paren_arrow.Lead := {
@@ -198751,7 +199405,7 @@ def parser.driver.paren_arrow.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 98:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 99:0-120:1 -/
 def parser.driver.paren_arrow.after_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.paren_arrow.Head) (items : parser.full.Items)
@@ -198780,7 +199434,7 @@ def parser.driver.paren_arrow.after_types
       (parser.dispatch.StageError.Parse (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 165:0-171:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 166:0-172:1 -/
 def parser.driver.paren_arrow.annotation
   (head : parser.driver.paren_arrow.Head) (parameters : parser.full.Items)
   (pos : Std.Usize) :
@@ -198792,46 +199446,32 @@ def parser.driver.paren_arrow.annotation
     head parameters pos)))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 173:0-190:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 174:0-191:1 -/
 def parser.driver.paren_arrow.body
   (input : parser.driver.paren_arrow.Body) : Result parser.driver.Step := do
-  if input.head.lead.definite
-  then
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.ConciseBody)
-      {
-        input.head.lead.q
-          with
-          pos := input.stop,
-          context :=
-            {
-              input.head.lead.q.context
-                with
-                yield_context := false,
-                await_context := input.head.lead.is_async,
-                allow_arrow_return := true
-            }
-      } (parser.driver.Frame.ParenArrow (parser.driver.paren_arrow.Phase.Body
-      input)))
-  else
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.ConciseBody)
-      {
-        input.head.lead.q
-          with
-          pos := input.stop,
-          context :=
-            {
-              input.head.lead.q.context
-                with
-                yield_context := false,
-                await_context := input.head.lead.is_async
-            }
-      } (parser.driver.Frame.ParenArrow (parser.driver.paren_arrow.Phase.Body
-      input)))
+  let (r, b) ←
+    if input.head.lead.definite
+    then ok (input.head.lead.q, true)
+    else ok (input.head.lead.q, input.head.lead.q.context.allow_arrow_return)
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConciseBody)
+    {
+      r
+        with
+        pos := input.stop,
+        context :=
+          {
+            r.context
+              with
+              yield_context := false,
+              await_context := input.head.lead.is_async,
+              allow_arrow_return := b
+          }
+    } (parser.driver.Frame.ParenArrow (parser.driver.paren_arrow.Phase.Body
+    input)))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::marker]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 192:0-228:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 193:0-229:1 -/
 def parser.driver.paren_arrow.marker
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.paren_arrow.Head) (parameters : parser.full.Items)
@@ -198869,7 +199509,7 @@ def parser.driver.paren_arrow.marker
       (parser.dispatch.StageError.Parse (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::needs_colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 237:0-240:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 238:0-241:1 -/
 def parser.driver.paren_arrow.needs_colon
   (input : parser.driver.paren_arrow.Body) : Result Bool := do
   if input.head.lead.definite
@@ -198880,7 +199520,7 @@ def parser.driver.paren_arrow.needs_colon
     else ok (core.option.Option.is_some input.result)
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 242:0-278:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 243:0-279:1 -/
 def parser.driver.paren_arrow.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (input : parser.driver.paren_arrow.Body)
@@ -198946,7 +199586,7 @@ def parser.driver.paren_arrow.finish
       parser.driver.pending state input.head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 280:0-302:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 281:0-303:1 -/
 def parser.driver.paren_arrow.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.paren_arrow.Phase)
@@ -199680,7 +200320,7 @@ def parser.driver.scoped.after_test
     parser.driver.scoped.reject src state lead err
 
 /-- [seedbed_typescript::parser::driver::signature::complete]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 70:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 71:0-90:1 -/
 def parser.driver.signature.complete
   (state : parser.full.Parser) (tail : parser.driver.signature.Tail)
   (ty : Option parser.full.NodeId) («end» : Std.Usize) :
@@ -199704,7 +200344,7 @@ def parser.driver.signature.complete
     }
 
 /-- [seedbed_typescript::parser::driver::signature::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 91:0-100:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 92:0-101:1 -/
 def parser.driver.signature.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.signature.Tail) (ty : Option parser.full.NodeId)
@@ -199720,7 +200360,7 @@ def parser.driver.signature.finish
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::signature::after_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 102:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 103:0-116:1 -/
 def parser.driver.signature.after_result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.signature.Tail)
@@ -199751,7 +200391,7 @@ def parser.driver.signature.after_result
       parser.driver.pending state tail.head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::signature::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 117:0-133:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 118:0-134:1 -/
 def parser.driver.signature.result
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.signature.Tail) :
@@ -199784,7 +200424,7 @@ def parser.driver.signature.result
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::signature::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 135:0-160:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 136:0-161:1 -/
 def parser.driver.signature.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.signature.Head)
@@ -199848,7 +200488,7 @@ def parser.driver.signature.after_parameters
       parser.driver.pending state head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::signature::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 162:0-187:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 163:0-188:1 -/
 def parser.driver.signature.parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.signature.Head) (pos : Std.Usize) :
@@ -199888,7 +200528,7 @@ def parser.driver.signature.parameters
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::signature::after_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 189:0-225:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 190:0-226:1 -/
 def parser.driver.signature.after_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.signature.Lead)
@@ -199944,7 +200584,7 @@ def parser.driver.signature.after_types
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::signature::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 227:0-233:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 228:0-234:1 -/
 def parser.driver.signature.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.signature.Phase)
@@ -199961,7 +200601,7 @@ def parser.driver.signature.resume
     parser.driver.signature.after_result src state tail reply
 
 /-- [seedbed_typescript::parser::driver::signature::construct]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 249:0-271:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 250:0-272:1 -/
 def parser.driver.signature.construct
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (kw : token.Token) :
@@ -199999,7 +200639,7 @@ def parser.driver.signature.construct
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::signature::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 273:0-285:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/signature.rs', lines 274:0-286:1 -/
 def parser.driver.signature.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -201085,7 +201725,7 @@ def parser.driver.template.after_span
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::this_parameter::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 16:0-41:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 17:0-42:1 -/
 def parser.driver.this_parameter.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -201120,7 +201760,7 @@ def parser.driver.this_parameter.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::this_parameter::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 43:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 44:0-68:1 -/
 def parser.driver.this_parameter.finish
   (state : parser.full.Parser) (head : parser.driver.this_parameter.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -201160,14 +201800,14 @@ def parser.driver.this_parameter.finish
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::tuple::{impl core::clone::Clone for seedbed_typescript::parser::driver::tuple::Shape}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.tuple.Shape.Insts.CoreCloneClone.clone
   (self : parser.driver.tuple.Shape) : Result parser.driver.tuple.Shape := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::tuple::{impl core::clone::Clone for seedbed_typescript::parser::driver::tuple::Shape}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.tuple.Shape.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.tuple.Shape := {
@@ -201175,7 +201815,7 @@ def parser.driver.tuple.Shape.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::tuple::{impl core::marker::Copy for seedbed_typescript::parser::driver::tuple::Shape}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.tuple.Shape.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.tuple.Shape := {
@@ -201183,14 +201823,14 @@ def parser.driver.tuple.Shape.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::tuple::{impl core::clone::Clone for seedbed_typescript::parser::driver::tuple::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 16:9-16:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 17:9-17:14
     Visibility: public -/
 def parser.driver.tuple.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.tuple.Head) : Result parser.driver.tuple.Head := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::tuple::{impl core::clone::Clone for seedbed_typescript::parser::driver::tuple::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 16:9-16:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 17:9-17:14 -/
 @[reducible]
 def parser.driver.tuple.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.tuple.Head := {
@@ -201198,7 +201838,7 @@ def parser.driver.tuple.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::tuple::{impl core::marker::Copy for seedbed_typescript::parser::driver::tuple::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 16:16-16:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 17:16-17:20 -/
 @[reducible]
 def parser.driver.tuple.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.tuple.Head := {
@@ -201206,7 +201846,7 @@ def parser.driver.tuple.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::tuple::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 24:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 25:0-46:1 -/
 def parser.driver.tuple.finish
   (state : parser.full.Parser) (head : parser.driver.tuple.Head)
   (value : parser.full.Parsed) :
@@ -201225,7 +201865,7 @@ def parser.driver.tuple.finish
     }
 
 /-- [seedbed_typescript::parser::driver::tuple::after_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 47:0-59:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 48:0-60:1 -/
 def parser.driver.tuple.after_operand
   (state : parser.full.Parser) (head : parser.driver.tuple.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -201258,7 +201898,7 @@ def parser.driver.tuple.after_operand
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::tuple::missing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 61:0-75:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 62:0-76:1 -/
 def parser.driver.tuple.missing
   (state : parser.full.Parser) (head : parser.driver.tuple.Head) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -201276,21 +201916,21 @@ def parser.driver.tuple.missing
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::tuple::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 77:0-87:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 78:0-88:1 -/
 def parser.driver.tuple.request
   (head : parser.driver.tuple.Head) : Result parser.driver.Step := do
-  match head.shape with
-  | parser.driver.tuple.Shape.Rest =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.Type) head.inner (parser.driver.Frame.Types
-      (parser.driver.TypeFrame.TupleOperand head)))
-  | parser.driver.tuple.Shape.Named _ _ _ =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.TupleElementType) head.inner
-      (parser.driver.Frame.Types (parser.driver.TypeFrame.TupleOperand head)))
+  let (s, child) ←
+    match head.shape with
+    | parser.driver.tuple.Shape.Rest =>
+      ok (parser.driver.tuple.Shape.Rest, parser.rule.NodeRule.Type)
+    | parser.driver.tuple.Shape.Named _ _ _ =>
+      ok (head.shape, parser.rule.NodeRule.TupleElementType)
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node child) head.inner
+    (parser.driver.Frame.Types (parser.driver.TypeFrame.TupleOperand
+    { head with shape := s })))
 
 /-- [seedbed_typescript::parser::driver::tuple::boundary]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 89:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 90:0-92:1 -/
 def parser.driver.tuple.boundary (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -201302,7 +201942,7 @@ def parser.driver.tuple.boundary (kind : token.TokenKind) : Result Bool := do
       token.TokenKind.Comma
 
 /-- [seedbed_typescript::parser::driver::tuple::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 93:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 94:0-105:1 -/
 def parser.driver.tuple.operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.tuple.Head) :
@@ -201326,7 +201966,7 @@ def parser.driver.tuple.operand
        ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::tuple::rest]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 106:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 107:0-128:1 -/
 def parser.driver.tuple.rest
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -201362,7 +202002,7 @@ def parser.driver.tuple.rest
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::tuple::optional_node]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 129:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 130:0-144:1 -/
 def parser.driver.tuple.optional_node
   (state : parser.full.Parser) (id : parser.full.NodeId) :
   Result (Option parser.full.Node)
@@ -201571,7 +202211,7 @@ def parser.driver.tuple.optional_node
     | parser.full.Kind.TypeParameter _ _ _ _ _ => ok none
 
 /-- [seedbed_typescript::parser::driver::tuple::after_optional]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 145:0-160:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 146:0-161:1 -/
 def parser.driver.tuple.after_optional
   (src : parser.reader.Input) (state : parser.full.Parser)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -201599,7 +202239,7 @@ def parser.driver.tuple.after_optional
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::tuple::optional]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 162:0-168:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/tuple.rs', lines 163:0-169:1 -/
 def parser.driver.tuple.optional
   (inner : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node parser.rule.NodeRule.Type)
@@ -201856,7 +202496,7 @@ def parser.driver.type_ahead.constraint_route
     else ok (core.result.Result.Err e)
 
 /-- [seedbed_typescript::parser::driver::type_alias::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 23:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 24:0-41:1 -/
 def parser.driver.type_alias.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.type_alias.Tail) (body : parser.full.NodeId)
@@ -201881,7 +202521,7 @@ def parser.driver.type_alias.finish
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_alias::after_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 42:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 43:0-55:1 -/
 def parser.driver.type_alias.after_body
   (src : parser.reader.Input) (state : parser.full.Parser)
   (tail : parser.driver.type_alias.Tail)
@@ -201912,7 +202552,7 @@ def parser.driver.type_alias.after_body
       parser.driver.pending state tail.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::type_alias::equal]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 56:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 57:0-77:1 -/
 def parser.driver.type_alias.equal
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.type_declaration.Lead)
@@ -201932,7 +202572,7 @@ def parser.driver.type_alias.equal
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_alias::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 78:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 79:0-89:1 -/
 def parser.driver.type_alias.after_parameters
   (src : parser.reader.Input) (state : parser.full.Parser)
   (lead : parser.driver.type_declaration.Lead)
@@ -201970,7 +202610,7 @@ def parser.driver.type_alias.after_parameters
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::type_alias::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 90:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 91:0-96:1 -/
 def parser.driver.type_alias.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (phase : parser.driver.type_alias.Phase)
@@ -201985,7 +202625,7 @@ def parser.driver.type_alias.resume
     parser.driver.type_alias.after_body src state tail reply
 
 /-- [seedbed_typescript::parser::driver::type_alias::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 97:0-106:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_alias.rs', lines 98:0-107:1 -/
 def parser.driver.type_alias.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -202088,7 +202728,7 @@ def parser.driver.type_declaration.Lead.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_doc::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_doc::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.type_doc.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_doc.Head) :
@@ -202097,7 +202737,7 @@ def parser.driver.type_doc.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_doc::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_doc::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.type_doc.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_doc.Head := {
@@ -202105,7 +202745,7 @@ def parser.driver.type_doc.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_doc::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_doc::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.type_doc.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_doc.Head := {
@@ -202113,7 +202753,7 @@ def parser.driver.type_doc.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_doc::unknown]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 18:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 19:0-29:1 -/
 def parser.driver.type_doc.unknown (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok false
@@ -202277,7 +202917,7 @@ def parser.driver.type_doc.unknown (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::type_doc::question_hole]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 30:0-32:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 31:0-33:1 -/
 def parser.driver.type_doc.question_hole
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -202442,7 +203082,7 @@ def parser.driver.type_doc.question_hole
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::type_doc::reference]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 34:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 35:0-44:1 -/
 def parser.driver.type_doc.reference
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -202607,7 +203247,7 @@ def parser.driver.type_doc.reference
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::type_doc::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 45:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 46:0-63:1 -/
 def parser.driver.type_doc.finish
   (state : parser.full.Parser) (head : parser.driver.type_doc.Head)
   (n : parser.full.Parsed) :
@@ -202625,7 +203265,7 @@ def parser.driver.type_doc.finish
     }
 
 /-- [seedbed_typescript::parser::driver::type_doc::finish_at]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 64:0-69:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 65:0-70:1 -/
 def parser.driver.type_doc.finish_at
   (state : parser.full.Parser) (head : parser.driver.type_doc.Head)
   (n : parser.full.Parsed) (cursor : Std.Usize) :
@@ -202651,7 +203291,7 @@ def parser.driver.type_doc.finish_at
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_doc::missing]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 71:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 72:0-77:1 -/
 def parser.driver.type_doc.missing
   (state : parser.full.Parser) (head : parser.driver.type_doc.Head) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -202675,7 +203315,7 @@ def parser.driver.type_doc.missing
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_doc::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 78:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 79:0-85:1 -/
 def parser.driver.type_doc.request
   (head : parser.driver.type_doc.Head) (kind : parser.rule.NodeRule)
   (retry : Bool) :
@@ -202686,7 +203326,7 @@ def parser.driver.type_doc.request
     retry)))
 
 /-- [seedbed_typescript::parser::driver::type_doc::after_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 86:0-102:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 87:0-103:1 -/
 def parser.driver.type_doc.after_operand
   (state : parser.full.Parser) (head : parser.driver.type_doc.Head)
   (retry : Bool)
@@ -202735,7 +203375,7 @@ def parser.driver.type_doc.after_operand
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_doc::nullable_child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 104:0-116:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 105:0-117:1 -/
 def parser.driver.type_doc.nullable_child
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_doc.Head) :
@@ -202763,7 +203403,7 @@ def parser.driver.type_doc.nullable_child
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_doc::question]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 118:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 119:0-139:1 -/
 def parser.driver.type_doc.question
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_doc.Head) :
@@ -202788,7 +203428,7 @@ def parser.driver.type_doc.question
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_doc::bang_child]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 140:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 141:0-152:1 -/
 def parser.driver.type_doc.bang_child
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.type_doc.Head) :
@@ -202809,7 +203449,7 @@ def parser.driver.type_doc.bang_child
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::type_operator::boundary]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 31:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 32:0-36:1 -/
 def parser.driver.type_operator.boundary
   (kind : token.TokenKind) (intersection : Bool) : Result Bool := do
   let b ← parser.driver.annotation.boundary kind
@@ -202829,7 +203469,7 @@ def parser.driver.type_operator.boundary
       else ok false
 
 /-- [seedbed_typescript::parser::driver::type_doc::bang]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 153:0-165:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 154:0-166:1 -/
 def parser.driver.type_doc.bang
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_doc.Head) :
@@ -202855,7 +203495,7 @@ def parser.driver.type_doc.bang
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_doc::opener]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 167:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 168:0-174:1 -/
 def parser.driver.type_doc.opener
   (question : Bool) : Result (token.Goal × token.TokenKind) := do
   if question
@@ -202863,7 +203503,7 @@ def parser.driver.type_doc.opener
   else ok (token.Goal.Normal, token.TokenKind.Bang)
 
 /-- [seedbed_typescript::parser::driver::type_doc::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 175:0-201:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_doc.rs', lines 176:0-202:1 -/
 def parser.driver.type_doc.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (nullable : Bool) :
@@ -202909,7 +203549,7 @@ def parser.driver.type_doc.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_fallback::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.type_fallback.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_fallback.Head) :
@@ -202918,7 +203558,7 @@ def parser.driver.type_fallback.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_fallback::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_fallback::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.type_fallback.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_fallback.Head := {
@@ -202926,7 +203566,7 @@ def parser.driver.type_fallback.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_fallback::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_fallback::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.type_fallback.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_fallback.Head := {
@@ -202934,7 +203574,7 @@ def parser.driver.type_fallback.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_fallback::valid]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 19:0-25:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 20:0-26:1 -/
 def parser.driver.type_fallback.valid
   (kind : token.TokenKind) : Result Bool := do
   let b ← name_role.NameRole.accepts name_role.NameRole.GenericType kind
@@ -202970,7 +203610,7 @@ def parser.driver.type_fallback.valid
             token.TokenKind.Eof
 
 /-- [seedbed_typescript::parser::driver::type_fallback::ordinary]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 27:0-42:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 28:0-43:1 -/
 def parser.driver.type_fallback.ordinary
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request)
   (saved : Std.Usize) :
@@ -202990,7 +203630,7 @@ def parser.driver.type_fallback.ordinary
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::opener]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 44:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 45:0-47:1 -/
 def parser.driver.type_fallback.opener
   (kind : token.TokenKind) : Result Bool := do
   match kind with
@@ -203155,7 +203795,7 @@ def parser.driver.type_fallback.opener
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::parser::driver::type_fallback::absent]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 48:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 49:0-54:1 -/
 def parser.driver.type_fallback.absent
   (state : parser.full.Parser) (root : parser.full.Request)
   (cursor : Std.Usize) :
@@ -203181,7 +203821,7 @@ def parser.driver.type_fallback.absent
     | core.result.Result.Err _ => ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 55:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 56:0-65:1 -/
 def parser.driver.type_fallback.arguments
   (head : parser.driver.type_fallback.Head) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Delimited
@@ -203189,7 +203829,7 @@ def parser.driver.type_fallback.arguments
     (parser.driver.Frame.Types (parser.driver.TypeFrame.AbsentArgs head)))
 
 /-- [seedbed_typescript::parser::driver::type_fallback::after_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 66:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 67:0-85:1 -/
 def parser.driver.type_fallback.after_arguments
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_fallback.Head)
@@ -203233,7 +203873,7 @@ def parser.driver.type_fallback.after_arguments
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_fallback::after_dot]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 86:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 87:0-96:1 -/
 def parser.driver.type_fallback.after_dot
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_fallback.Head) :
@@ -203252,7 +203892,7 @@ def parser.driver.type_fallback.after_dot
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::after_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 97:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 98:0-105:1 -/
 def parser.driver.type_fallback.after_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_fallback.Head)
@@ -203291,7 +203931,7 @@ def parser.driver.type_fallback.after_name
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_fallback::recover]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 106:0-137:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 107:0-138:1 -/
 def parser.driver.type_fallback.recover
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (saved : Std.Usize) :
@@ -203333,7 +203973,7 @@ def parser.driver.type_fallback.recover
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 139:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 140:0-152:1 -/
 def parser.driver.type_fallback.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -203359,7 +203999,7 @@ def parser.driver.type_fallback.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_fallback::after_function]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 153:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_fallback.rs', lines 154:0-159:1 -/
 def parser.driver.type_fallback.after_function
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request)
@@ -203383,7 +204023,7 @@ def parser.driver.type_fallback.after_function
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::type_group::group]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 16:0-34:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 17:0-35:1 -/
 def parser.driver.type_group.group
   (state : parser.full.Parser) (inner : parser.full.Request)
   (left : token.Token) :
@@ -203403,7 +204043,7 @@ def parser.driver.type_group.group
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::type_group::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 36:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 37:0-47:1 -/
 def parser.driver.type_group.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -203424,7 +204064,7 @@ def parser.driver.type_group.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_group::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 48:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 49:0-71:1 -/
 def parser.driver.type_group.close
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_group.Head) (child : parser.driver.cursor.Read) :
@@ -203445,7 +204085,7 @@ def parser.driver.type_group.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_group::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 72:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_group.rs', lines 73:0-85:1 -/
 def parser.driver.type_group.finish
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_group.Head)
@@ -203476,7 +204116,7 @@ def parser.driver.type_group.finish
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_member::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_member::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.type_member.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.type_member.Phase) :
@@ -203485,7 +204125,7 @@ def parser.driver.type_member.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_member::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_member::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.type_member.Phase.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_member.Phase := {
@@ -203493,7 +204133,7 @@ def parser.driver.type_member.Phase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_member::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_member::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.type_member.Phase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_member.Phase := {
@@ -203501,7 +204141,7 @@ def parser.driver.type_member.Phase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_member::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 18:0-24:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 19:0-25:1 -/
 def parser.driver.type_member.start
   (q : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -203509,31 +204149,26 @@ def parser.driver.type_member.start
     (parser.driver.SignatureFrame.MemberSignature q)))
 
 /-- [seedbed_typescript::parser::driver::type_member::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 26:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 27:0-38:1 -/
 def parser.driver.type_member.request
   (q : parser.full.Request) (front : parser.driver.parameter.Front)
   (phase : parser.driver.type_member.Phase) :
   Result parser.driver.Step
   := do
-  match phase with
-  | parser.driver.type_member.Phase.Accessor =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.AccessorSignature) q (parser.driver.Frame.Signatures
-      (parser.driver.SignatureFrame.MemberBody q front
-      parser.driver.type_member.Phase.Accessor)))
-  | parser.driver.type_member.Phase.Index =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.IndexSignature) q (parser.driver.Frame.Signatures
-      (parser.driver.SignatureFrame.MemberBody q front
-      parser.driver.type_member.Phase.Index)))
-  | parser.driver.type_member.Phase.Named =>
-    ok (parser.driver.Step.Call (parser.rule.Rule.Node
-      parser.rule.NodeRule.NamedSignature) q (parser.driver.Frame.Signatures
-      (parser.driver.SignatureFrame.MemberBody q front
-      parser.driver.type_member.Phase.Named)))
+  let target ←
+    match phase with
+    | parser.driver.type_member.Phase.Accessor =>
+      ok parser.rule.NodeRule.AccessorSignature
+    | parser.driver.type_member.Phase.Index =>
+      ok parser.rule.NodeRule.IndexSignature
+    | parser.driver.type_member.Phase.Named =>
+      ok parser.rule.NodeRule.NamedSignature
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node target) q
+    (parser.driver.Frame.Signatures (parser.driver.SignatureFrame.MemberBody q
+    front phase)))
 
 /-- [seedbed_typescript::parser::driver::type_member::modifiers]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 39:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 40:0-66:1 -/
 def parser.driver.type_member.modifiers
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -203571,7 +204206,7 @@ def parser.driver.type_member.modifiers
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_member::after_signature]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 67:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 68:0-78:1 -/
 def parser.driver.type_member.after_signature
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request)
@@ -203596,7 +204231,7 @@ def parser.driver.type_member.after_signature
       ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::type_member::wrap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 79:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 80:0-95:1 -/
 def parser.driver.type_member.wrap
   (state : parser.full.Parser) (q : parser.full.Request)
   (front : parser.driver.parameter.Front) (item : parser.full.Parsed) :
@@ -203615,7 +204250,7 @@ def parser.driver.type_member.wrap
       }
 
 /-- [seedbed_typescript::parser::driver::type_member::after_body]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 96:0-116:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_member.rs', lines 97:0-117:1 -/
 def parser.driver.type_member.after_body
   (state : parser.full.Parser) (q : parser.full.Request)
   (front : parser.driver.parameter.Front)
@@ -203669,7 +204304,7 @@ def parser.driver.type_member.after_body
       parser.driver.pending state front.saved target
 
 /-- [seedbed_typescript::parser::driver::type_members::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 11:0-27:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 12:0-28:1 -/
 def parser.driver.type_members.request
   (src : parser.reader.Input) (mode : token.Mode)
   (head : parser.driver.list.Head) :
@@ -203691,7 +204326,7 @@ def parser.driver.type_members.request
       (parser.dispatch.Value.Items head.items)))
 
 /-- [seedbed_typescript::parser::driver::type_members::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 29:0-39:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 30:0-40:1 -/
 def parser.driver.type_members.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -203703,7 +204338,7 @@ def parser.driver.type_members.start
   parser.driver.type_members.request src state.mode h
 
 /-- [seedbed_typescript::parser::driver::type_members::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 41:0-52:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_members.rs', lines 42:0-53:1 -/
 def parser.driver.type_members.after_item
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.list.Head)
@@ -203745,7 +204380,7 @@ def parser.driver.type_members.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_operator::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_operator::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.type_operator.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_operator.Head) :
@@ -203754,7 +204389,7 @@ def parser.driver.type_operator.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_operator::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_operator::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.type_operator.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_operator.Head := {
@@ -203762,7 +204397,7 @@ def parser.driver.type_operator.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_operator::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_operator::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.type_operator.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_operator.Head := {
@@ -203770,7 +204405,7 @@ def parser.driver.type_operator.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_operator::select]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 19:0-29:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 20:0-30:1 -/
 def parser.driver.type_operator.select
   (kind : token.TokenKind) : Result (Option parser.full.TypeOperator) := do
   let b ←
@@ -203793,7 +204428,7 @@ def parser.driver.type_operator.select
       else ok none
 
 /-- [seedbed_typescript::parser::driver::type_operator::postfix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 37:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 38:0-50:1 -/
 def parser.driver.type_operator.postfix
   (q : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
@@ -203812,7 +204447,7 @@ def parser.driver.type_operator.postfix
     } parser.driver.Frame.Forward)
 
 /-- [seedbed_typescript::parser::driver::type_operator::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 51:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 52:0-65:1 -/
 def parser.driver.type_operator.finish
   (state : parser.full.Parser) (head : parser.driver.type_operator.Head)
   (operand : parser.driver.cursor.Read) :
@@ -203826,7 +204461,7 @@ def parser.driver.type_operator.finish
     } operand.stop
 
 /-- [seedbed_typescript::parser::driver::type_operator::after_operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 66:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 67:0-79:1 -/
 def parser.driver.type_operator.after_operand
   (state : parser.full.Parser) (head : parser.driver.type_operator.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -203856,7 +204491,7 @@ def parser.driver.type_operator.after_operand
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_operator::operand]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 80:0-105:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 81:0-106:1 -/
 def parser.driver.type_operator.operand
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_operator.Head) (child : parser.full.Request) :
@@ -203902,7 +204537,7 @@ def parser.driver.type_operator.operand
       (parser.driver.TypeFrame.Operand head)), state)
 
 /-- [seedbed_typescript::parser::driver::type_operator::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 107:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_operator.rs', lines 108:0-139:1 -/
 def parser.driver.type_operator.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -203940,7 +204575,7 @@ def parser.driver.type_operator.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_parameter::typed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 33:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 34:0-45:1 -/
 def parser.driver.type_parameter.typed
   (state : parser.full.Parser) (head : parser.driver.type_parameter.Head)
   (phase : parser.driver.type_parameter.Phase) (marker : token.Token) :
@@ -203958,7 +204593,7 @@ def parser.driver.type_parameter.typed
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::type_parameter::emit]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 46:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 47:0-71:1 -/
 def parser.driver.type_parameter.emit
   (state : parser.full.Parser) (head : parser.driver.type_parameter.Head)
   (bound : ((Option parser.full.NodeId) × (Option parser.full.NodeId)))
@@ -203980,7 +204615,7 @@ def parser.driver.type_parameter.emit
     }
 
 /-- [seedbed_typescript::parser::driver::type_parameter::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 72:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 73:0-85:1 -/
 def parser.driver.type_parameter.tail
   (state : parser.full.Parser) (head : parser.driver.type_parameter.Head)
   (bound : ((Option parser.full.NodeId) × (Option parser.full.NodeId)))
@@ -203998,7 +204633,7 @@ def parser.driver.type_parameter.tail
   else parser.driver.type_parameter.emit state head bound none stop
 
 /-- [seedbed_typescript::parser::driver::type_parameter::accept]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 86:0-107:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 87:0-108:1 -/
 def parser.driver.type_parameter.accept
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_parameter.Head)
@@ -204021,7 +204656,7 @@ def parser.driver.type_parameter.accept
       value.node.id) value.stop
 
 /-- [seedbed_typescript::parser::driver::type_parameter::finish_type]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 109:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 110:0-128:1 -/
 def parser.driver.type_parameter.finish_type
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_parameter.Head)
@@ -204055,7 +204690,7 @@ def parser.driver.type_parameter.finish_type
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_parameter::constraint]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 129:0-156:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 130:0-157:1 -/
 def parser.driver.type_parameter.constraint
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_parameter.Head) (keyword : token.Token) :
@@ -204099,7 +204734,7 @@ def parser.driver.type_parameter.constraint
       ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_parameter::bound]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 158:0-169:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 159:0-170:1 -/
 def parser.driver.type_parameter.bound
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_parameter.Head) :
@@ -204230,7 +204865,7 @@ def parser.driver.type_parameter_name.read
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::type_parameter::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 171:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 172:0-178:1 -/
 def parser.driver.type_parameter.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -204245,7 +204880,7 @@ def parser.driver.type_parameter.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_parameter::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 179:0-196:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_parameter.rs', lines 180:0-197:1 -/
 def parser.driver.type_parameter.finish
   (src : parser.reader.Input) (s : parser.full.Parser)
   (op : parser.driver.type_parameter.Operand)
@@ -204303,7 +204938,7 @@ def parser.driver.type_parameter.finish
       parser.driver.pending s op.head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_postfix::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_postfix::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.driver.type_postfix.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_postfix.Head) :
@@ -204312,7 +204947,7 @@ def parser.driver.type_postfix.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_postfix::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_postfix::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.driver.type_postfix.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_postfix.Head := {
@@ -204320,7 +204955,7 @@ def parser.driver.type_postfix.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_postfix::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_postfix::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.driver.type_postfix.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_postfix.Head := {
@@ -204328,7 +204963,7 @@ def parser.driver.type_postfix.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_postfix::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_postfix::Prefix}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 16:9-16:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 17:9-17:14
     Visibility: public -/
 def parser.driver.type_postfix.Prefix.Insts.CoreCloneClone.clone
   (self : parser.driver.type_postfix.Prefix) :
@@ -204337,7 +204972,7 @@ def parser.driver.type_postfix.Prefix.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_postfix::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_postfix::Prefix}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 16:9-16:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 17:9-17:14 -/
 @[reducible]
 def parser.driver.type_postfix.Prefix.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_postfix.Prefix := {
@@ -204345,7 +204980,7 @@ def parser.driver.type_postfix.Prefix.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_postfix::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_postfix::Prefix}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 16:16-16:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 17:16-17:20 -/
 @[reducible]
 def parser.driver.type_postfix.Prefix.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_postfix.Prefix := {
@@ -204353,7 +204988,7 @@ def parser.driver.type_postfix.Prefix.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_postfix::follows]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 29:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 30:0-47:1 -/
 def parser.driver.type_postfix.follows
   (src : parser.reader.Input) (mode : token.Mode)
   (context : parser.full.Context) (pos : Std.Usize) (question : Bool) :
@@ -204372,7 +205007,7 @@ def parser.driver.type_postfix.follows
     else ok (core.result.Result.Err e)
 
 /-- [seedbed_typescript::parser::driver::type_postfix::route]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 48:0-75:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 49:0-76:1 -/
 def parser.driver.type_postfix.route
   (src : parser.reader.Input) (mode : token.Mode)
   (context : parser.full.Context) (item : token.Token) :
@@ -204429,7 +205064,7 @@ def parser.driver.type_postfix.route
         else ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::parser::driver::type_postfix::append]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 77:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 78:0-92:1 -/
 def parser.driver.type_postfix.append
   (state : parser.full.Parser) («prefix» : parser.driver.type_postfix.Prefix)
   (stop : Std.Usize) (kind : parser.full.Kind) :
@@ -204444,7 +205079,7 @@ def parser.driver.type_postfix.append
     }
 
 /-- [seedbed_typescript::parser::driver::type_postfix::bracket]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 93:0-107:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 94:0-108:1 -/
 def parser.driver.type_postfix.bracket
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.type_postfix.Prefix) (pos : Std.Usize)
@@ -204471,7 +205106,7 @@ def parser.driver.type_postfix.bracket
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::driver::type_postfix::tail]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 110:4-153:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 111:4-154:1 -/
 @[rust_loop]
 def parser.driver.type_postfix.tail_loop
   (s : Slice Std.U8) (o : Option Std.Usize) (state : parser.full.Parser)
@@ -204550,7 +205185,7 @@ def parser.driver.type_postfix.tail_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::type_postfix::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 109:0-153:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 110:0-154:1 -/
 @[reducible]
 def parser.driver.type_postfix.tail
   (src : parser.reader.Input) (state : parser.full.Parser)
@@ -204560,7 +205195,7 @@ def parser.driver.type_postfix.tail
   parser.driver.type_postfix.tail_loop src.src src.entry state head read
 
 /-- [seedbed_typescript::parser::driver::type_postfix::after_index]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 155:0-184:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 156:0-185:1 -/
 def parser.driver.type_postfix.after_index
   (src : parser.reader.Input) (state : parser.full.Parser)
   («prefix» : parser.driver.type_postfix.Prefix) (pos : Std.Usize)
@@ -204600,7 +205235,7 @@ def parser.driver.type_postfix.after_index
       parser.driver.pending state «prefix».head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_postfix::after_head]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 186:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 187:0-195:1 -/
 def parser.driver.type_postfix.after_head
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_postfix.Head)
@@ -204617,7 +205252,7 @@ def parser.driver.type_postfix.after_head
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::driver::type_postfix::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 196:0-206:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_postfix.rs', lines 197:0-207:1 -/
 def parser.driver.type_postfix.start
   (state : parser.full.Parser) (inner : parser.full.Request) :
   Result parser.driver.Step
@@ -204628,7 +205263,7 @@ def parser.driver.type_postfix.start
     (parser.driver.TypeFrame.Postfix { inner, saved := i })))
 
 /-- [seedbed_typescript::parser::driver::type_predicate::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_predicate::Seed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 17:9-17:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 18:9-18:14
     Visibility: public -/
 def parser.driver.type_predicate.Seed.Insts.CoreCloneClone.clone
   (self : parser.driver.type_predicate.Seed) :
@@ -204637,7 +205272,7 @@ def parser.driver.type_predicate.Seed.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_predicate::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_predicate::Seed}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 17:9-17:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 18:9-18:14 -/
 @[reducible]
 def parser.driver.type_predicate.Seed.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_predicate.Seed := {
@@ -204645,7 +205280,7 @@ def parser.driver.type_predicate.Seed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_predicate::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_predicate::Seed}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 17:16-17:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 18:16-18:20 -/
 @[reducible]
 def parser.driver.type_predicate.Seed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_predicate.Seed := {
@@ -204653,7 +205288,7 @@ def parser.driver.type_predicate.Seed.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_predicate::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_predicate::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 24:9-24:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 25:9-25:14
     Visibility: public -/
 def parser.driver.type_predicate.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_predicate.Head) :
@@ -204662,7 +205297,7 @@ def parser.driver.type_predicate.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_predicate::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_predicate::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 24:9-24:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 25:9-25:14 -/
 @[reducible]
 def parser.driver.type_predicate.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_predicate.Head := {
@@ -204670,7 +205305,7 @@ def parser.driver.type_predicate.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_predicate::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_predicate::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 24:16-24:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 25:16-25:20 -/
 @[reducible]
 def parser.driver.type_predicate.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_predicate.Head := {
@@ -204678,7 +205313,7 @@ def parser.driver.type_predicate.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_predicate::ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 30:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 31:0-46:1 -/
 def parser.driver.type_predicate.ahead
   (src : parser.reader.Input) (mode : token.Mode) (pos : Std.Usize) :
   Result (Option token.Token)
@@ -204708,7 +205343,7 @@ def parser.driver.type_predicate.ahead
   | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::parser::driver::type_predicate::allowed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 47:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 48:0-50:1 -/
 def parser.driver.type_predicate.allowed
   (context : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
   let b ← parser.driver.arrow_probe.name context kind
@@ -204722,7 +205357,7 @@ def parser.driver.type_predicate.allowed
     else ok false
 
 /-- [seedbed_typescript::parser::driver::type_predicate::assertion_name]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 51:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 52:0-66:1 -/
 def parser.driver.type_predicate.assertion_name
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -204753,7 +205388,7 @@ def parser.driver.type_predicate.assertion_name
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::driver::type_predicate::subject]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 67:0-83:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 68:0-84:1 -/
 def parser.driver.type_predicate.subject
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (assertion : Bool) :
@@ -204775,7 +205410,7 @@ def parser.driver.type_predicate.subject
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::parser::driver::type_predicate::miss]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 85:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 86:0-89:1 -/
 def parser.driver.type_predicate.miss
   (state : parser.full.Parser) (saved : Std.Usize) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -204785,7 +205420,7 @@ def parser.driver.type_predicate.miss
   ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::type_predicate::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 90:0-111:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 91:0-112:1 -/
 def parser.driver.type_predicate.finish
   (state : parser.full.Parser) (head : parser.driver.type_predicate.Head)
   (ty : Option parser.full.Parsed) :
@@ -204807,7 +205442,7 @@ def parser.driver.type_predicate.finish
     }
 
 /-- [seedbed_typescript::parser::driver::type_predicate::after_type]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 113:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 114:0-124:1 -/
 def parser.driver.type_predicate.after_type
   (state : parser.full.Parser) (head : parser.driver.type_predicate.Head)
   (pos : Std.Usize)
@@ -204841,7 +205476,7 @@ def parser.driver.type_predicate.after_type
       parser.driver.pending state head.seed.saved target
 
 /-- [seedbed_typescript::parser::driver::type_predicate::target]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 125:0-144:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 126:0-145:1 -/
 def parser.driver.type_predicate.target
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_predicate.Head) (pos : Std.Usize) :
@@ -204888,7 +205523,7 @@ def parser.driver.type_predicate.target
       state)
 
 /-- [seedbed_typescript::parser::driver::type_predicate::follows]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 146:0-148:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 147:0-149:1 -/
 def parser.driver.type_predicate.follows
   (assertion : Bool) (kw : token.Token) : Result Bool := do
   let b ←
@@ -204903,7 +205538,7 @@ def parser.driver.type_predicate.follows
   else ok false
 
 /-- [seedbed_typescript::parser::driver::type_predicate::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 150:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 151:0-174:1 -/
 def parser.driver.type_predicate.tail
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_predicate.Head) :
@@ -204941,7 +205576,7 @@ def parser.driver.type_predicate.tail
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_predicate::read]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 175:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 176:0-183:1 -/
 def parser.driver.type_predicate.read
   (src : parser.reader.Input) (state : parser.full.Parser)
   (seed : parser.driver.type_predicate.Seed) (pos : Std.Usize) :
@@ -204971,7 +205606,7 @@ def parser.driver.type_predicate.read
       ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_predicate::simple]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 184:0-191:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 185:0-192:1 -/
 def parser.driver.type_predicate.simple
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -204982,7 +205617,7 @@ def parser.driver.type_predicate.simple
     { saved := i, q, modifier := none } q.pos
 
 /-- [seedbed_typescript::parser::driver::type_predicate::assertion]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 193:0-209:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_predicate.rs', lines 194:0-210:1 -/
 def parser.driver.type_predicate.assertion
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) :
@@ -205013,7 +205648,7 @@ def parser.driver.type_predicate.assertion
         ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_primary::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_primary::Alternative}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 9:9-9:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 10:9-10:14
     Visibility: public -/
 def parser.driver.type_primary.Alternative.Insts.CoreCloneClone.clone
   (self : parser.driver.type_primary.Alternative) :
@@ -205022,7 +205657,7 @@ def parser.driver.type_primary.Alternative.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_primary::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_primary::Alternative}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 9:9-9:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 10:9-10:14 -/
 @[reducible]
 def parser.driver.type_primary.Alternative.Insts.CoreCloneClone :
   core.clone.Clone parser.driver.type_primary.Alternative := {
@@ -205030,7 +205665,7 @@ def parser.driver.type_primary.Alternative.Insts.CoreCloneClone :
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_primary::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_primary::Alternative}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 9:16-9:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 10:16-10:20 -/
 @[reducible]
 def parser.driver.type_primary.Alternative.Insts.CoreMarkerCopy :
   core.marker.Copy parser.driver.type_primary.Alternative := {
@@ -205038,7 +205673,7 @@ def parser.driver.type_primary.Alternative.Insts.CoreMarkerCopy :
 }
 
 /-- [seedbed_typescript::parser::driver::type_primary::candidate]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 27:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 28:0-34:1 -/
 def parser.driver.type_primary.candidate
   (q : parser.full.Request) (target : parser.rule.NodeRule)
   (next : parser.driver.type_primary.Alternative) :
@@ -205048,14 +205683,14 @@ def parser.driver.type_primary.candidate
     (parser.driver.Frame.Retry q (parser.driver.Next.TypePrimary next)))
 
 /-- [seedbed_typescript::parser::driver::type_primary::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 35:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 36:0-38:1 -/
 def parser.driver.type_primary.start
   (q : parser.full.Request) : Result parser.driver.Step := do
   parser.driver.type_primary.candidate q parser.rule.NodeRule.ParenthesizedType
     parser.driver.type_primary.Alternative.Tuple
 
 /-- [seedbed_typescript::parser::driver::type_primary::retry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 39:0-64:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 40:0-65:1 -/
 def parser.driver.type_primary.retry
   (q : parser.full.Request) (alt : parser.driver.type_primary.Alternative) :
   Result parser.driver.Step
@@ -205111,7 +205746,7 @@ def parser.driver.type_primary.retry
       (parser.driver.TypeFrame.PrimaryReference q)))
 
 /-- [seedbed_typescript::parser::driver::type_primary::predicate]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 66:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 67:0-77:1 -/
 def parser.driver.type_primary.predicate
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -205133,7 +205768,7 @@ def parser.driver.type_primary.predicate
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::type_primary::after_keyword]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 78:0-83:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_primary.rs', lines 79:0-84:1 -/
 def parser.driver.type_primary.after_keyword
   (src : parser.reader.Input) (mode : token.Mode) (q : parser.full.Request)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -205283,7 +205918,7 @@ def parser.driver.type_query.subject
       else parser.driver.type_query.required src state q
 
 /-- [seedbed_typescript::parser::driver::type_reference::attach]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 48:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 49:0-51:1 -/
 def parser.driver.type_reference.attach
   (query : Bool) (item : token.Token) : Result Bool := do
   let b ← token.Token.preceding_line_break item
@@ -205297,7 +205932,7 @@ def parser.driver.type_reference.attach
     else ok true
 
 /-- [seedbed_typescript::parser::driver::type_reference::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 20:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 21:0-38:1 -/
 def parser.driver.type_reference.finish
   (state : parser.full.Parser) (head : parser.driver.type_reference.Head)
   (stop : Std.Usize) (args : Option parser.full.Items) :
@@ -205315,7 +205950,7 @@ def parser.driver.type_reference.finish
     }
 
 /-- [seedbed_typescript::parser::driver::type_reference::tail]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 52:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 53:0-66:1 -/
 def parser.driver.type_reference.tail
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_reference.Head) :
@@ -205405,7 +206040,7 @@ def parser.driver.type_query.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_reference::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_reference::Head}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 12:9-12:14
     Visibility: public -/
 def parser.driver.type_reference.Head.Insts.CoreCloneClone.clone
   (self : parser.driver.type_reference.Head) :
@@ -205414,7 +206049,7 @@ def parser.driver.type_reference.Head.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_reference::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_reference::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 12:9-12:14 -/
 @[reducible]
 def parser.driver.type_reference.Head.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_reference.Head := {
@@ -205422,7 +206057,7 @@ def parser.driver.type_reference.Head.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_reference::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_reference::Head}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 12:16-12:20 -/
 @[reducible]
 def parser.driver.type_reference.Head.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_reference.Head := {
@@ -205430,7 +206065,7 @@ def parser.driver.type_reference.Head.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_reference::after_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 39:0-46:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 40:0-47:1 -/
 def parser.driver.type_reference.after_arguments
   (state : parser.full.Parser) (head : parser.driver.type_reference.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -205467,7 +206102,7 @@ def parser.driver.type_reference.after_arguments
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::type_reference::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 67:0-81:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_reference.rs', lines 68:0-82:1 -/
 def parser.driver.type_reference.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -205490,7 +206125,7 @@ def parser.driver.type_reference.start
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::type_series::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_series::Level}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 14:9-14:14
     Visibility: public -/
 def parser.driver.type_series.Level.Insts.CoreCloneClone.clone
   (self : parser.driver.type_series.Level) :
@@ -205499,7 +206134,7 @@ def parser.driver.type_series.Level.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_series::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_series::Level}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 14:9-14:14 -/
 @[reducible]
 def parser.driver.type_series.Level.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_series.Level := {
@@ -205507,7 +206142,7 @@ def parser.driver.type_series.Level.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_series::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_series::Level}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 14:16-14:20 -/
 @[reducible]
 def parser.driver.type_series.Level.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_series.Level := {
@@ -205515,7 +206150,7 @@ def parser.driver.type_series.Level.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_series::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_series::Phase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 25:9-25:14
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 26:9-26:14
     Visibility: public -/
 def parser.driver.type_series.Phase.Insts.CoreCloneClone.clone
   (self : parser.driver.type_series.Phase) :
@@ -205524,7 +206159,7 @@ def parser.driver.type_series.Phase.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_series::{impl core::clone::Clone for seedbed_typescript::parser::driver::type_series::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 25:9-25:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 26:9-26:14 -/
 @[reducible]
 def parser.driver.type_series.Phase.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.type_series.Phase := {
@@ -205532,7 +206167,7 @@ def parser.driver.type_series.Phase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::type_series::{impl core::marker::Copy for seedbed_typescript::parser::driver::type_series::Phase}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 25:16-25:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 26:16-26:20 -/
 @[reducible]
 def parser.driver.type_series.Phase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.type_series.Phase := {
@@ -205540,7 +206175,7 @@ def parser.driver.type_series.Phase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::type_series::separator]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 33:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 34:0-39:1 -/
 def parser.driver.type_series.separator
   (level : parser.driver.type_series.Level) : Result token.TokenKind := do
   match level with
@@ -205549,7 +206184,7 @@ def parser.driver.type_series.separator
   | parser.driver.type_series.Level.Union => ok token.TokenKind.Bar
 
 /-- [seedbed_typescript::parser::driver::type_series::member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 40:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 41:0-46:1 -/
 def parser.driver.type_series.member
   (level : parser.driver.type_series.Level) : Result parser.rule.NodeRule := do
   match level with
@@ -205559,7 +206194,7 @@ def parser.driver.type_series.member
     ok parser.rule.NodeRule.IntersectionType
 
 /-- [seedbed_typescript::parser::driver::type_series::request]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 47:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 48:0-59:1 -/
 def parser.driver.type_series.request
   (head : parser.driver.type_series.Head) (pos : Std.Usize)
   (target : parser.rule.NodeRule) (phase : parser.driver.type_series.Phase) :
@@ -205570,7 +206205,7 @@ def parser.driver.type_series.request
     (parser.driver.Frame.Types (parser.driver.TypeFrame.Series head phase)))
 
 /-- [seedbed_typescript::parser::driver::type_series::separate]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 60:0-66:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 61:0-67:1 -/
 def parser.driver.type_series.separate
   (state : parser.full.Parser) (head : parser.driver.type_series.Head)
   (op : token.Token) :
@@ -205589,7 +206224,7 @@ def parser.driver.type_series.separate
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::type_series::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 68:0-89:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 69:0-90:1 -/
 def parser.driver.type_series.start
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) (level : parser.driver.type_series.Level) :
@@ -205619,7 +206254,7 @@ def parser.driver.type_series.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_series::wrap]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 91:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 92:0-105:1 -/
 def parser.driver.type_series.wrap
   (state : parser.full.Parser) (level : parser.driver.type_series.Level)
   (list : parser.driver.list.Head) (span : text.Span) :
@@ -205634,7 +206269,7 @@ def parser.driver.type_series.wrap
   parser.driver.publish state { span, context := list.context, kind }
 
 /-- [seedbed_typescript::parser::driver::type_series::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 106:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 107:0-114:1 -/
 def parser.driver.type_series.finish
   (state : parser.full.Parser) (head : parser.driver.type_series.Head)
   (item : parser.driver.cursor.Read) :
@@ -205649,7 +206284,7 @@ def parser.driver.type_series.finish
       { start, stop := item.stop }
 
 /-- [seedbed_typescript::parser::driver::type_series::another]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 115:0-130:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 116:0-131:1 -/
 def parser.driver.type_series.another
   (state : parser.full.Parser) (head : parser.driver.type_series.Head)
   (item : parser.driver.cursor.Read) (op : token.Token) :
@@ -205664,7 +206299,7 @@ def parser.driver.type_series.another
     { head with list, start := (some start) } op
 
 /-- [seedbed_typescript::parser::driver::type_series::advance]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 132:0-142:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 133:0-143:1 -/
 def parser.driver.type_series.advance
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_series.Head) (item : parser.driver.cursor.Read) :
@@ -205683,7 +206318,7 @@ def parser.driver.type_series.advance
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_series::intersection]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 144:0-146:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 145:0-147:1 -/
 def parser.driver.type_series.intersection
   (level : parser.driver.type_series.Level) : Result Bool := do
   match level with
@@ -205691,7 +206326,7 @@ def parser.driver.type_series.intersection
   | parser.driver.type_series.Level.Union => ok false
 
 /-- [seedbed_typescript::parser::driver::type_series::fallback]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 148:0-176:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 149:0-177:1 -/
 def parser.driver.type_series.fallback
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_series.Head) (pos : Std.Usize) :
@@ -205743,7 +206378,7 @@ def parser.driver.type_series.fallback
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_series::retry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 178:0-190:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 179:0-191:1 -/
 def parser.driver.type_series.retry
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_series.Head)
@@ -205767,7 +206402,7 @@ def parser.driver.type_series.retry
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::type_series::accept]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 192:0-208:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 193:0-209:1 -/
 def parser.driver.type_series.accept
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_series.Head)
@@ -205791,7 +206426,7 @@ def parser.driver.type_series.accept
       parser.driver.type_series.advance src state head item
 
 /-- [seedbed_typescript::parser::driver::type_series::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 210:0-226:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/type_series.rs', lines 211:0-227:1 -/
 def parser.driver.type_series.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (head : parser.driver.type_series.Head)
@@ -207089,14 +207724,14 @@ def parser.driver.yield_expression.finish
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 234:9-234:14
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 238:9-238:14
     Visibility: public -/
 def parser.driver.Next.Insts.CoreCloneClone.clone
   (self : parser.driver.Next) : Result parser.driver.Next := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 234:9-234:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 238:9-238:14 -/
 @[reducible]
 def parser.driver.Next.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.Next := {
@@ -207104,7 +207739,7 @@ def parser.driver.Next.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 234:16-234:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 238:16-238:20 -/
 @[reducible]
 def parser.driver.Next.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.Next := {
@@ -207112,14 +207747,14 @@ def parser.driver.Next.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::MemberFrame}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 393:9-393:14
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 397:9-397:14
     Visibility: public -/
 def parser.driver.MemberFrame.Insts.CoreCloneClone.clone
   (self : parser.driver.MemberFrame) : Result parser.driver.MemberFrame := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::MemberFrame}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 393:9-393:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 397:9-397:14 -/
 @[reducible]
 def parser.driver.MemberFrame.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.MemberFrame := {
@@ -207127,7 +207762,7 @@ def parser.driver.MemberFrame.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::MemberFrame}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 393:16-393:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 397:16-397:20 -/
 @[reducible]
 def parser.driver.MemberFrame.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.MemberFrame := {
@@ -207135,14 +207770,14 @@ def parser.driver.MemberFrame.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::JsxRule}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 404:9-404:14
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 408:9-408:14
     Visibility: public -/
 def parser.driver.JsxRule.Insts.CoreCloneClone.clone
   (self : parser.driver.JsxRule) : Result parser.driver.JsxRule := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::JsxRule}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 404:9-404:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 408:9-408:14 -/
 @[reducible]
 def parser.driver.JsxRule.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.JsxRule := {
@@ -207150,7 +207785,7 @@ def parser.driver.JsxRule.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::JsxRule}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 404:16-404:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 408:16-408:20 -/
 @[reducible]
 def parser.driver.JsxRule.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.JsxRule := {
@@ -207158,7 +207793,7 @@ def parser.driver.JsxRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::begin_jsx]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 436:0-458:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 440:0-462:1 -/
 def parser.driver.begin_jsx
   (src : parser.reader.Input) (state : parser.full.Parser)
   (q : parser.full.Request) (rule : parser.driver.JsxRule) :
@@ -207221,7 +207856,7 @@ def parser.driver.begin_jsx
         parser.driver.jsx_box.Form.Child
 
 /-- [seedbed_typescript::parser::driver::resume_jsx]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 460:0-476:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 464:0-480:1 -/
 def parser.driver.resume_jsx
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.JsxFrame)
@@ -207263,10 +207898,11 @@ def parser.driver.resume_jsx
     parser.driver.jsx_pair.after_close src state head items reply
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 554:4-561:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 560:4-567:5 -/
 def parser.driver.Stack.push
   (self : parser.driver.Stack)
-  (frame : (parser.driver.Frame × (Option Std.Usize))) :
+  (frame : (parser.driver.Frame × (Option Std.Usize) × (Option
+  parser.driver.memory.Attempt))) :
   Result parser.driver.Stack
   := do
   let i := alloc.vec.Vec.len self.slots
@@ -207276,32 +207912,35 @@ def parser.driver.Stack.push
       do
       let (_, index_mut_back) ←
         alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-          (parser.driver.Frame × (Option Std.Usize))) self.slots self.live
+          (parser.driver.Frame × (Option Std.Usize) × (Option
+          parser.driver.memory.Attempt))) self.slots self.live
       ok (index_mut_back frame)
     else alloc.vec.Vec.push self.slots frame
   let i1 ← self.live + 1#usize
   ok { slots := v, live := i1 }
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::pop]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 563:4-572:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 569:4-578:5 -/
 def parser.driver.Stack.pop
   (self : parser.driver.Stack) :
-  Result ((Option (parser.driver.Frame × (Option Std.Usize))) ×
-    parser.driver.Stack)
+  Result ((Option (parser.driver.Frame × (Option Std.Usize) × (Option
+    parser.driver.memory.Attempt))) × parser.driver.Stack)
   := do
   if self.live = 0#usize
   then ok (none, self)
   else
     let i ← self.live - 1#usize
-    let (p, index_mut_back) ←
+    let (t, index_mut_back) ←
       alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-        (parser.driver.Frame × (Option Std.Usize))) self.slots i
-    let (p1, p2) := core.mem.replace p (parser.driver.Frame.Forward, none)
-    let v := index_mut_back p2
-    ok (some p1, { slots := v, live := i })
+        (parser.driver.Frame × (Option Std.Usize) × (Option
+        parser.driver.memory.Attempt))) self.slots i
+    let (t1, t2) :=
+      core.mem.replace t (parser.driver.Frame.Forward, none, none)
+    let v := index_mut_back t2
+    ok (some t1, { slots := v, live := i })
 
 /-- [seedbed_typescript::parser::driver::initializer_target]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 629:0-661:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 635:0-667:1 -/
 def parser.driver.initializer_target
   (src : parser.reader.Input) (state : parser.full.Parser)
   (child : parser.full.Request) (saved : Std.Usize) :
@@ -207502,7 +208141,7 @@ def parser.driver.initializer_target
       (parser.driver.Frame.InitializerValue saved child.pos), state)
 
 /-- [seedbed_typescript::parser::driver::initializer]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 663:0-677:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 669:0-683:1 -/
 def parser.driver.initializer
   (src : parser.reader.Input) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -207533,7 +208172,7 @@ def parser.driver.initializer
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::retry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 679:0-761:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 685:0-767:1 -/
 def parser.driver.retry
   (q : parser.full.Request) (next : parser.driver.Next) :
   Result parser.driver.Step
@@ -207652,7 +208291,7 @@ def parser.driver.retry
       parser.rule.NodeRule.OptionalType) q parser.driver.Frame.Forward)
 
 /-- [seedbed_typescript::parser::driver::enter_statements]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 852:0-919:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 858:0-925:1 -/
 def parser.driver.enter_statements
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (inner : parser.full.Request)
@@ -208359,7 +208998,7 @@ def parser.driver.enter_statements
     ok (parser.driver.Step.Done r, state1)
 
 /-- [seedbed_typescript::parser::driver::enter_types]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 921:0-1003:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 927:0-1009:1 -/
 def parser.driver.enter_types
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (inner : parser.full.Request)
@@ -208866,7 +209505,7 @@ def parser.driver.enter_types
     parser.driver.enter_statements src state request inner rule
 
 /-- [seedbed_typescript::parser::driver::enter_secondary]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 763:0-850:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 769:0-856:1 -/
 def parser.driver.enter_secondary
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (inner : parser.full.Request)
@@ -209381,7 +210020,7 @@ def parser.driver.enter_secondary
     parser.driver.enter_types src state request inner rule
 
 /-- [seedbed_typescript::parser::driver::enter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1005:0-1101:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1011:0-1107:1 -/
 def parser.driver.enter
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
@@ -210160,7 +210799,7 @@ def parser.driver.enter
       parser.driver.chain.start src state { request with depth := i }
 
 /-- [seedbed_typescript::parser::driver::resume_cut]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1103:0-1109:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1109:0-1115:1 -/
 def parser.driver.resume_cut
   (state : parser.full.Parser) (saved : Std.Usize) (pos : Std.Usize)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -210185,7 +210824,7 @@ def parser.driver.resume_cut
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::initializer_value]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1111:0-1123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1117:0-1129:1 -/
 def parser.driver.initializer_value
   (src : parser.reader.Input) (state : parser.full.Parser) (saved : Std.Usize)
   (pos : Std.Usize)
@@ -210211,7 +210850,7 @@ def parser.driver.initializer_value
       parser.driver.pending state saved target
 
 /-- [seedbed_typescript::parser::driver::after_yield]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1125:0-1134:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1131:0-1140:1 -/
 def parser.driver.after_yield
   (child : parser.full.Request)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -210236,7 +210875,7 @@ def parser.driver.after_yield
       ok (parser.driver.Step.Done reply)
 
 /-- [seedbed_typescript::parser::driver::after_arrow]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1136:0-1141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1142:0-1147:1 -/
 def parser.driver.after_arrow
   (state : parser.full.Parser) (child : parser.full.Request)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -210258,7 +210897,7 @@ def parser.driver.after_arrow
       ok (parser.driver.Step.Done reply)
 
 /-- [seedbed_typescript::parser::driver::after_spread_choice]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1143:0-1152:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1149:0-1158:1 -/
 def parser.driver.after_spread_choice
   (inner : parser.full.Request)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -210283,7 +210922,7 @@ def parser.driver.after_spread_choice
       ok (parser.driver.Step.Done reply)
 
 /-- [seedbed_typescript::parser::driver::resume_class]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1154:0-1166:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1160:0-1172:1 -/
 def parser.driver.resume_class
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.ClassFrame)
@@ -210309,7 +210948,7 @@ def parser.driver.resume_class
     parser.driver.class_field.after_field src state head phase reply
 
 /-- [seedbed_typescript::parser::driver::resume_signature]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1168:0-1200:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1174:0-1206:1 -/
 def parser.driver.resume_signature
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.SignatureFrame)
@@ -210348,7 +210987,7 @@ def parser.driver.resume_signature
     parser.driver.signature.resume src state phase reply
 
 /-- [seedbed_typescript::parser::driver::resume_type]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1202:0-1271:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1208:0-1277:1 -/
 def parser.driver.resume_type
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.TypeFrame)
@@ -210452,7 +211091,7 @@ def parser.driver.resume_type
     parser.driver.type_postfix.after_index src state «prefix» pos reply
 
 /-- [seedbed_typescript::parser::driver::resume_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1273:0-1301:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1279:0-1307:1 -/
 def parser.driver.resume_parameter
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.ParameterFrame)
@@ -210479,7 +211118,7 @@ def parser.driver.resume_parameter
     parser.driver.parameter_binding.finish state head ty reply
 
 /-- [seedbed_typescript::parser::driver::resume_statement]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1303:0-1336:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1309:0-1342:1 -/
 def parser.driver.resume_statement
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.StatementFrame)
@@ -210529,7 +211168,7 @@ def parser.driver.resume_statement
     parser.driver.variable_statement.finish src state q reply
 
 /-- [seedbed_typescript::parser::driver::resume_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1338:0-1348:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1344:0-1354:1 -/
 def parser.driver.resume_member
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.MemberFrame)
@@ -210554,7 +211193,7 @@ def parser.driver.resume_member
     parser.driver.member.after_chain src state «prefix» reply
 
 /-- [seedbed_typescript::parser::driver::resume_module]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1350:0-1365:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1356:0-1371:1 -/
 def parser.driver.resume_module
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.ModuleFrame)
@@ -210585,7 +211224,7 @@ def parser.driver.resume_module
     parser.driver.export_value.resume src state lead (equals, pos) reply
 
 /-- [seedbed_typescript::parser::driver::resume_binding]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1367:0-1391:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1373:0-1397:1 -/
 def parser.driver.resume_binding
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.BindingFrame)
@@ -210617,7 +211256,7 @@ def parser.driver.resume_binding
     parser.driver.binding_property.target state head key pos reply
 
 /-- [seedbed_typescript::parser::driver::resume_binary]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1393:0-1400:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1399:0-1406:1 -/
 def parser.driver.resume_binary
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.BinaryFrame)
@@ -210636,7 +211275,7 @@ def parser.driver.resume_binary
     parser.driver.binary.right src state «prefix» reply true
 
 /-- [seedbed_typescript::parser::driver::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1402:0-1468:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1408:0-1474:1 -/
 def parser.driver.resume
   (src : parser.reader.Input) (state : parser.full.Parser)
   (frame : parser.driver.Frame)
@@ -210765,57 +211404,86 @@ def parser.driver.resume
     parser.driver.yield_expression.finish state head reply
 
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1482:8-1500:13 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1489:8-1518:13 -/
 @[rust_loop]
 def parser.driver.probe_incremental_input_loop
   (step : parser.driver.Step) (s : Slice Std.U8) (o : Option Std.Usize)
-  (state : parser.full.Parser) (stack : parser.driver.Stack) :
+  (state : parser.full.Parser) (stack : parser.driver.Stack)
+  (seen : parser.driver.memory.Memory) :
   Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
     × parser.full.Parser)
   := do
   match step with
   | parser.driver.Step.Call target child frame =>
-    let stack1 ← parser.driver.Stack.push stack (frame, o)
-    let (step1, state1) ←
-      parser.driver.enter { src := s, entry := o } state child target
-    parser.driver.probe_incremental_input_loop step1 s o state1 stack1
+    let attempt ←
+      parser.driver.memory.Memory.attempt seen { src := s, entry := o } state
+        target child
+    let known ←
+      match attempt with
+      | none => ok false
+      | some attempt1 => parser.driver.memory.Memory.knows seen attempt1
+    if known
+    then
+      let (step1, state1) ←
+        parser.driver.resume { src := s, entry := o } state frame
+          (core.result.Result.Err (parser.dispatch.StageError.Parse
+          error.ParseError.Miss))
+      parser.driver.probe_incremental_input_loop step1 s o state1 stack seen
+    else
+      let stack1 ← parser.driver.Stack.push stack (frame, o, attempt)
+      let (step1, state1) ←
+        parser.driver.enter { src := s, entry := o } state child target
+      parser.driver.probe_incremental_input_loop step1 s o state1 stack1 seen
   | parser.driver.Step.Doc target child frame «at» =>
-    let stack1 ← parser.driver.Stack.push stack (frame, o)
+    let stack1 ← parser.driver.Stack.push stack (frame, o, none)
     let b := core.option.Option.is_none o
     let o1 ← if b
                then ok (some «at»)
                else ok o
     let (step1, state1) ←
       parser.driver.enter { src := s, entry := o1 } state child target
-    parser.driver.probe_incremental_input_loop step1 s o1 state1 stack1
+    parser.driver.probe_incremental_input_loop step1 s o1 state1 stack1 seen
   | parser.driver.Step.Done reply =>
     let (o1, stack1) ← parser.driver.Stack.pop stack
     match o1 with
     | none => ok (reply, state)
-    | some p =>
-      let (frame, previous) := p
+    | some t =>
+      let (frame, previous, attempt) := t
+      let i ← parser.full.Parser.node_count state
+      let seen1 ← parser.driver.memory.Memory.settle seen attempt i reply
       let (step1, state1) ←
         parser.driver.resume { src := s, entry := previous } state frame reply
       parser.driver.probe_incremental_input_loop step1 s previous state1 stack1
+        seen1
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1470:0-1503:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1476:0-1521:1 -/
 def parser.driver.probe_incremental_input
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
   Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
     × parser.full.Parser)
   := do
+  let i := Slice.len src.src
+  let seen ← parser.driver.memory.Memory.new i
   let (step, state1) ← parser.driver.enter src state request rule
   parser.driver.probe_incremental_input_loop step src.src src.entry state1
     {
-      slots := (alloc.vec.Vec.new (parser.driver.Frame × (Option Std.Usize))),
+      slots :=
+        (alloc.vec.Vec.new
+          (parser.driver.Frame
+          ×
+          (Option
+          Std.Usize)
+          ×
+          (Option
+          parser.driver.memory.Attempt))),
       live := 0#usize
-    }
+    } seen
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1515:0-1517:1
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1533:0-1535:1
     Visibility: public -/
 def parser.driver.probe_incremental
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -218268,7 +218936,7 @@ def parser.full.file_hints.candidates
     false)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 580:4-586:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 584:4-590:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do

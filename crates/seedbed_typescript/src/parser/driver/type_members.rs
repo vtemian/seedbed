@@ -7,6 +7,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::Mode;
+use alloc::boxed::Box;
 
 fn request(src: Input<'_>, mode: Mode, head: Head) -> Step {
     let pos = head.items.span.stop;
@@ -19,7 +20,7 @@ fn request(src: Input<'_>, mode: Mode, head: Head) -> Step {
         Step::Call(
             Rule::Node(NodeRule::TypeMember),
             child,
-            Frame::Signatures(SignatureFrame::TypeMembers(head)),
+            Frame::Signatures(Box::new(SignatureFrame::TypeMembers(head))),
         )
     } else {
         Step::Done(Ok(Value::Items(head.items)))

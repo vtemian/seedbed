@@ -46,7 +46,7 @@ private theorem choose (src : reader.Input) (s : full.Parser) (q : full.Request)
     try_member q c ⦃ k => Data src s q q.pos.val
       (Initial.choiceReply (c.answer src q ctx) next) k s ⦄ := by
   have eq : try_member q c = ok (.Call (.Node c.rule) (memberChild q)
-      (.Signatures (.Candidate q c))) := by cases c <;> rfl
+      (.Signatures (.Candidate q c))) := by cases c <;> exact Std.bind_ok _ _
   rw [eq, WP.spec_ok]
   have scope : (memberChild q).context = full.project (ctx.enter .objectMember) := by
     simp only [hc]

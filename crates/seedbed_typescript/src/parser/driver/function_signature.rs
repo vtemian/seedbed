@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) enum Owner {
     Declaration(Option<Span>, Option<NodeId>),
@@ -204,7 +205,9 @@ fn body(tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
             context,
             ..tail.head.key.q
         },
-        Frame::Signatures(SignatureFrame::Function(Phase::Body(tail, ty, pos))),
+        Frame::Signatures(Box::new(SignatureFrame::Function(Phase::Body(
+            tail, ty, pos,
+        )))),
     )
 }
 
@@ -240,7 +243,7 @@ fn result(src: Input<'_>, state: &mut Parser, tail: Tail) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SignatureReturn),
         child,
-        Frame::Signatures(SignatureFrame::Function(Phase::Result(tail))),
+        Frame::Signatures(Box::new(SignatureFrame::Function(Phase::Result(tail)))),
     )
 }
 
@@ -286,7 +289,7 @@ fn parameters(src: Input<'_>, mode: Mode, head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::ParameterList),
         Request { pos, context, ..q },
-        Frame::Signatures(SignatureFrame::Function(Phase::Parameters(head))),
+        Frame::Signatures(Box::new(SignatureFrame::Function(Phase::Parameters(head)))),
     )
 }
 
@@ -343,7 +346,7 @@ pub(super) fn types(key: Key) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeParameters),
         q,
-        Frame::Signatures(SignatureFrame::Function(Phase::Types(key))),
+        Frame::Signatures(Box::new(SignatureFrame::Function(Phase::Types(key)))),
     )
 }
 

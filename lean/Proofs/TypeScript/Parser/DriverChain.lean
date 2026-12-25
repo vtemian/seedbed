@@ -26,13 +26,11 @@ variable {src : reader.Input} {q : full.Request} {s : full.Parser} {ctx : Initia
 theorem Children.node (ih : Children src q.depth.val) (k : rule.NodeRule)
     (plain : plainNode k = true) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) :
-    enter src s q (.Node k) ⦃ next t => Delivers src q.depth.val (nodePost src s
-      (nodeRun src.spec q.depth.val k ctx q.pos.val)) next t ⦄ := by
+    Launch src s q (.Node k) (nodePost src s
+      (nodeRun src.spec q.depth.val k ctx q.pos.val)) := by
   have eligible : EntryContext src.spec s (rule.decode (.Node k)) q.context ctx := by
     cases k <;> first | exact hc | contradiction
-  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm eligible h)
-  rintro ⟨next, t⟩ go
-  exact go.mono fun _ _ post => (post_node k plain).mp post
+  exact (ih s q (.Node k) ctx rfl hm eligible h).mono fun _ _ post => (post_node k plain).mp post
 
 private theorem final_choice (a : Initial.Reply Full.Node) :
     Initial.choiceReply a (.fail .miss) = a := by

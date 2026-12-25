@@ -58,6 +58,8 @@ theorem probe_closed_entry (closed : Initial.Graph.closed Full.grammar
   rw [probe_incremental]
   apply WP.spec_mono (Delivers.run (enter_spec ⟨src, none⟩ h32 q.depth.val s q k ctx rfl hm hc h))
   rintro ⟨r, out⟩ post
+  change Answer ⟨src, none⟩ s q k ctx r out at post
+  unfold Answer at post
   rw [reader.Input.run_plain, Initial.run, Full.runFrom_incremental_closed closed active] at post
   exact post.complete (Full.grammar_never_pending (rule.decode_present k))
 

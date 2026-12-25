@@ -6,6 +6,7 @@ use crate::parser::reader::{self, Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -27,7 +28,7 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
     Step::Doc(
         Rule::Node(NodeRule::JsdocNamepathType),
         head.q,
-        Frame::Types(TypeFrame::DocPath(head)),
+        Frame::Types(Box::new(TypeFrame::DocPath(head))),
         head.q.pos,
     )
 }
@@ -67,7 +68,7 @@ fn typed(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     Step::Doc(
         Rule::Node(NodeRule::TypeOrPredicate),
         Request { pos, ..head.q },
-        Frame::Types(TypeFrame::DocTyped(head, dots)),
+        Frame::Types(Box::new(TypeFrame::DocTyped(head, dots))),
         head.q.pos,
     )
 }

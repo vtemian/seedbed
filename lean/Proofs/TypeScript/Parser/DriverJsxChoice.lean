@@ -12,8 +12,7 @@ variable {src : reader.Input} {s : full.Parser} {q : full.Request} {ctx : Initia
 
 private theorem choose (owner : Rule) (label : String)
     (link : Linked src.spec s q.context ctx)
-    (start : enter src s { q with context := full.project ctx } (.Node k) ⦃ next t =>
-      Delivers src q.depth.val (nodePost src s a) next t ⦄)
+    (start : Launch src s { q with context := full.project ctx } (.Node k) (nodePost src s a))
     (rest : ∀ t, full.Extends s t → after q alt (.Err (.Parse .Miss)) ⦃ next =>
       jsx.Goal src t q.depth.val b next t ⦄)
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :

@@ -7,6 +7,7 @@ use crate::parser::modifier_list::read_modifier_list;
 use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Phase {
@@ -19,7 +20,7 @@ pub(super) fn start(q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::CallSignature),
         q,
-        Frame::Signatures(SignatureFrame::MemberSignature(q)),
+        Frame::Signatures(Box::new(SignatureFrame::MemberSignature(q))),
     )
 }
 
@@ -32,7 +33,7 @@ fn request(q: Request, front: Front, phase: Phase) -> Step {
     Step::Call(
         Rule::Node(target),
         q,
-        Frame::Signatures(SignatureFrame::MemberBody(q, front, phase)),
+        Frame::Signatures(Box::new(SignatureFrame::MemberBody(q, front, phase))),
     )
 }
 

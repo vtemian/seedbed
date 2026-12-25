@@ -7,6 +7,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 pub(super) struct Header {
     saved: usize,
@@ -77,11 +78,11 @@ fn members(
             depth: header.depth,
             context: header.context,
         },
-        Frame::Types(TypeFrame::Interface(Phase::Members(Tail {
+        Frame::Types(Box::new(TypeFrame::Interface(Phase::Members(Tail {
             header,
             clauses,
             pos,
-        }))),
+        })))),
     )
 }
 
@@ -94,7 +95,9 @@ fn request(header: Header, list: list::Head, empty: bool) -> Step {
             depth: header.depth,
             context: header.context,
         },
-        Frame::Types(TypeFrame::Interface(Phase::Clause(header, list, empty))),
+        Frame::Types(Box::new(TypeFrame::Interface(Phase::Clause(
+            header, list, empty,
+        )))),
     )
 }
 
@@ -167,7 +170,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
         Ok(lead) => Step::Call(
             Rule::Delimited(DelimitedRule::TypeParameters),
             Request { pos: lead.pos, ..q },
-            Frame::Types(TypeFrame::Interface(Phase::Parameters(lead))),
+            Frame::Types(Box::new(TypeFrame::Interface(Phase::Parameters(lead)))),
         ),
         Err(e) => failed(e),
     }

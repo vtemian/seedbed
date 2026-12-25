@@ -7,6 +7,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -100,7 +101,7 @@ fn operand(src: Input<'_>, state: &mut Parser, head: Head, child: Request) -> St
     Step::Call(
         Rule::Node(NodeRule::TypeOperator),
         child,
-        Frame::Types(TypeFrame::Operand(head)),
+        Frame::Types(Box::new(TypeFrame::Operand(head))),
     )
 }
 

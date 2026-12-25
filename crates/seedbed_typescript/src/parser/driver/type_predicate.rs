@@ -13,6 +13,7 @@ use crate::parser::type_word::invalid_escape;
 use crate::parser::type_word::read_this_type;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 struct Seed {
@@ -139,7 +140,7 @@ fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         q,
-        Frame::Types(TypeFrame::Predicate(head, pos)),
+        Frame::Types(Box::new(TypeFrame::Predicate(head, pos))),
     )
 }
 

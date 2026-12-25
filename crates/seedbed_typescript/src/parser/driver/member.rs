@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ChainRule, DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Owner {
@@ -351,7 +352,10 @@ fn preview(state: &Parser, prefix: Prefix) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
         child,
-        Frame::Types(TypeFrame::MemberPreview(prefix, state.log.checkpoint())),
+        Frame::Types(Box::new(TypeFrame::MemberPreview(
+            prefix,
+            state.log.checkpoint(),
+        ))),
     )
 }
 
@@ -367,7 +371,7 @@ pub(super) fn after_preview(
             Step::Call(
                 Rule::Delimited(DelimitedRule::TypeArguments),
                 request(prefix),
-                Frame::Types(TypeFrame::MemberStrict(prefix, saved)),
+                Frame::Types(Box::new(TypeFrame::MemberStrict(prefix, saved))),
             )
         }
         Err(StageError::Parse(

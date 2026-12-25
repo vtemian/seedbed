@@ -9,6 +9,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Key {
@@ -27,10 +28,10 @@ pub(super) fn named(state: &Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         q,
-        Frame::Types(TypeFrame::Enumeration(Phase::Key(
+        Frame::Types(Box::new(TypeFrame::Enumeration(Phase::Key(
             q,
             state.log.checkpoint(),
-        ))),
+        )))),
     )
 }
 
@@ -54,7 +55,7 @@ fn after_key(q: Request, saved: usize, reply: Reply) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         child,
-        Frame::Types(TypeFrame::Enumeration(Phase::Value(key))),
+        Frame::Types(Box::new(TypeFrame::Enumeration(Phase::Value(key)))),
     )
 }
 
@@ -100,7 +101,7 @@ fn next(ident: NodeId, head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::EnumMember),
         child,
-        Frame::Types(TypeFrame::Enumeration(Phase::Member(ident, head))),
+        Frame::Types(Box::new(TypeFrame::Enumeration(Phase::Member(ident, head)))),
     )
 }
 

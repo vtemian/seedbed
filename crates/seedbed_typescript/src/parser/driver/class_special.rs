@@ -8,6 +8,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Static {
     q: Request,
@@ -45,7 +46,7 @@ pub(super) fn block(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Block),
         child,
-        Frame::Classes(ClassFrame::Static(Static { q, saved, span })),
+        Frame::Classes(Box::new(ClassFrame::Static(Static { q, saved, span }))),
     )
 }
 

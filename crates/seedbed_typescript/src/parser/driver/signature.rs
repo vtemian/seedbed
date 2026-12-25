@@ -9,6 +9,7 @@ use crate::parser::terminator::{Terminator, read_type_member_terminator};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) enum Owner {
     Call,
@@ -128,7 +129,7 @@ fn result(src: Input<'_>, state: &Parser, tail: Tail) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SignatureReturn),
         Request { pos: tail.pos, ..q },
-        Frame::Signatures(SignatureFrame::Signature(Phase::Result(tail))),
+        Frame::Signatures(Box::new(SignatureFrame::Signature(Phase::Result(tail)))),
     )
 }
 
@@ -182,7 +183,7 @@ fn parameters(src: Input<'_>, state: &Parser, head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::ParameterList),
         Request { pos, context, ..q },
-        Frame::Signatures(SignatureFrame::Signature(Phase::Parameters(head))),
+        Frame::Signatures(Box::new(SignatureFrame::Signature(Phase::Parameters(head)))),
     )
 }
 
@@ -242,7 +243,7 @@ pub(super) fn tail(_state: &Parser, q: Request, owner: Owner, start: usize, save
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeParameters),
         q,
-        Frame::Signatures(SignatureFrame::Signature(Phase::Types(lead))),
+        Frame::Signatures(Box::new(SignatureFrame::Signature(Phase::Types(lead)))),
     )
 }
 

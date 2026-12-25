@@ -7,6 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -33,7 +34,7 @@ fn typed(lead: Lead, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::JsdocParameterType),
         Request { pos, ..lead.q },
-        Frame::Types(TypeFrame::DocParameter(lead)),
+        Frame::Types(Box::new(TypeFrame::DocParameter(lead))),
     )
 }
 
@@ -124,7 +125,7 @@ fn request(head: list::Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::JsdocParameter),
         entry,
-        Frame::Types(TypeFrame::DocList(head)),
+        Frame::Types(Box::new(TypeFrame::DocList(head))),
     )
 }
 

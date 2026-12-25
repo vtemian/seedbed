@@ -8,6 +8,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 fn member(head: Head) -> Step {
     let child = Request {
@@ -18,7 +19,7 @@ fn member(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ClassElement),
         child,
-        Frame::Classes(ClassFrame::Body(head)),
+        Frame::Classes(Box::new(ClassFrame::Body(head))),
     )
 }
 

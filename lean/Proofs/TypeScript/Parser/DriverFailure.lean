@@ -38,6 +38,7 @@ theorem Delivers.forward_failure {B : Type} {src : reader.Input} {s : full.Parse
     Delivers src (q.depth.val + 1) (relatedPost rel s (.fail why)) (.Call k q .Forward) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih s q k ctx rfl hm hc h)
   intro r t answer
+  unfold Answer at answer
   rw [eq] at answer
   rw [resume, WP.spec_ok]
   exact Delivers.done (dispatch.StagePost.cast_failure answer)

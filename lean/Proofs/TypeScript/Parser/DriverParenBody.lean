@@ -72,8 +72,17 @@ private theorem body_eq (input : Body) (ctx : Initial.Context)
       ⟨input.stop, input.head.lead.q.depth,
         full.project (Full.parenBodyScope ctx input.head.lead.is_async input.head.lead.definite)⟩
       (.ParenArrow (.Body input))) := by
+  have shape (arrow : Bool) := congrArg (fun c : full.Context =>
+    (ok (.Call (.Node .ConciseBody) ⟨input.stop, input.head.lead.q.depth,
+      { c with
+        yield_context := false
+        await_context := input.head.lead.is_async
+        allow_arrow_return := arrow }⟩ (.ParenArrow (.Body input))) : Result Step)) hc
   simp only [body, hc]
-  cases input.head.lead.definite <;> rfl
+  cases input.head.lead.definite <;>
+    simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+  · exact shape _
+  · exact shape _
 
 theorem body_spec (src : reader.Input) (s t : full.Parser) (input : Body) (ctx : Initial.Context)
     (a : Full.ArrowHead) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)

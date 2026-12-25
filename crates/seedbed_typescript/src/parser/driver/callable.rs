@@ -1,4 +1,5 @@
 use crate::parser::reader::{Input, scan};
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use super::{Frame, Reply, Step, annotation, cursor, failed, pending, publish};
@@ -103,7 +104,7 @@ fn probe_operand(
     Step::Call(
         Rule::Node(NodeRule::TypeOrPredicate),
         child,
-        Frame::Callable(Phase::Result(tail, anchor)),
+        Frame::Callable(Box::new(Phase::Result(tail, anchor))),
     )
 }
 
@@ -132,7 +133,7 @@ fn result(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SignatureReturn),
         Request { pos, ..q },
-        Frame::Callable(Phase::Result(tail, anchor)),
+        Frame::Callable(Box::new(Phase::Result(tail, anchor))),
     )
 }
 
@@ -150,7 +151,7 @@ fn parameters(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::ParameterList),
         Request { pos, context, ..q },
-        Frame::Callable(Phase::Parameters(head)),
+        Frame::Callable(Box::new(Phase::Parameters(head))),
     )
 }
 
@@ -242,7 +243,7 @@ fn name(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingName),
         Request { pos, ..lead.q },
-        Frame::Callable(Phase::Binding(lead, base)),
+        Frame::Callable(Box::new(Phase::Binding(lead, base))),
     )
 }
 
@@ -268,7 +269,7 @@ fn look(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     Step::Call(
         Rule::Items(ItemsRule::ModifierList),
         Request { pos, context, ..q },
-        Frame::Callable(Phase::Modifiers(lead, pos)),
+        Frame::Callable(Box::new(Phase::Modifiers(lead, pos))),
     )
 }
 
@@ -279,7 +280,7 @@ fn types(head: Head) -> Step {
             pos: head.anchor,
             ..head.lead.q
         },
-        Frame::Callable(Phase::Types(head)),
+        Frame::Callable(Box::new(Phase::Types(head))),
     )
 }
 

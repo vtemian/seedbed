@@ -43,11 +43,13 @@ private theorem close_eq {src : reader.Input} {t : full.Parser} {head : Open} {c
   | none =>
     rw [e] at kind
     have hc : head.lead.q.context = full.project ctx := kind
-    simp only [closing, after_children, e, hc]
+    simp only [closing, after_children, e, hc, Std.bind_ok]
+    rw [← e]
+    rfl
   | some i =>
     rw [e] at kind
     obtain ⟨link, _⟩ := kind
-    cases link <;> simp only [closing, after_children, *] <;> rfl
+    cases link <;> simp only [closing, after_children, *, Std.bind_ok] <;> rw [← e] <;> rfl
 
 private theorem children_spec (src : reader.Input) (s t : full.Parser) (head : Open)
     (ctx : Initial.Context) (v : Full.Node) (tr : Initial.Derivation)
@@ -63,7 +65,8 @@ private theorem children_spec (src : reader.Input) (s t : full.Parser) (head : O
         finish src head ctx v xs pos (nodeRun src.spec q.depth.val c.1 c.2 pos))) next t ⦄ := by
   intro q childCtx c read
   have eq : children head = ok (.Call (.Items .JsxChildren) q (.Jsx (.Children head))) := by
-    cases e : head.name <;> simp [children, q, childRequest, e]
+    cases e : head.name <;> simp only [children, q, childRequest, e, Std.bind_ok] <;>
+      rw [← e] <;> rfl
   rw [eq, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t q (.Items .JsxChildren) childCtx rfl hm (child_link (src := src) valid) ext.2.1)

@@ -80,6 +80,7 @@ import Proofs.TypeScript.Parser.FullFileReadSelected
 import Proofs.TypeScript.Parser.FullFileChoices
 import Proofs.TypeScript.Parser.FullPragmaEntry
 import Proofs.TypeScript.Parser.FullSourceFile
+import Proofs.TypeScript.Parser.FullSourceDepth
 import Proofs.TypeScript.Parser.FullKeyView
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
@@ -809,6 +810,13 @@ theorem coverage.parse_source_file : ∀ (src : Slice U8) (kind : parser.full.fi
     parser.full.source_file.parse_source_file src kind depth ⦃ r =>
       parser.full.source_file.SourcePost (specSource src) kind depth.val r ⦄ :=
   @parser.full.source_file.parse_source_file_spec
+
+theorem coverage.sufficient_depth_source : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (_ : U32.max < Usize.max) {n : Usize}
+    (_ : parser.driver.memory.sufficient_depth (Slice.len src) = ok (some n)),
+    parser.full.source_file.parse_source_file src kind n ⦃ r =>
+      r ≠ .Err (.Parse (.Parse .Exhausted)) ⦄ :=
+  @parser.driver.memory.sufficient_depth_source
 
 open Spec.TypeScript parser.full in
 theorem coverage.read : ∀ (src : Slice U8) (s : text.Span) (how : check_keys.Spelling),

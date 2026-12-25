@@ -18,7 +18,8 @@ def ask (head : Head) (part : Part) (first : Option Usize) : Step :=
     (.Jsx (.List head part first))
 
 theorem request_eq (head : Head) (part : Part) (first : Option Usize) :
-    request head part first = ok (ask head part first) := by cases part <;> rfl
+    request head part first = ok (ask head part first) := by
+  cases part <;> exact Std.bind_ok _ _
 
 def initial (attr : Bool) : Part := if attr then .Spread else .Child
 def last (attr : Bool) : Part := if attr then .Name else .Child

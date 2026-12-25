@@ -7,6 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -60,7 +61,7 @@ pub(super) fn tail(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeArguments),
         head.inner,
-        Frame::Types(TypeFrame::Attached(head)),
+        Frame::Types(Box::new(TypeFrame::Attached(head))),
     )
 }
 
