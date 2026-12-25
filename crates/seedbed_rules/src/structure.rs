@@ -5,6 +5,7 @@ mod function;
 pub(crate) mod guarded_awaits;
 pub(crate) mod import_contracts;
 pub(crate) mod indirection;
+mod inlined;
 pub(crate) mod one_liners;
 pub(crate) mod owned_literals;
 pub(crate) mod route_modules;
