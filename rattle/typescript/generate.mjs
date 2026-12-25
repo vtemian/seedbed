@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, tokenPredicate } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, tokenPredicate, nodePositions, contextReaders } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -315,8 +315,15 @@ const tokenHelpers = [
   'canFollowGetOrSetKeyword', 'canParseModuleExportName', 'isImportAttributeName2',
   'isBindingIdentifierOrPrivateIdentifierOrPattern', 'isHeritageClause2', 'nextTokenCanFollowModifier',
   'isIndexSignature', 'isTupleElementName', 'isValidHeritageClauseObjectLiteral',
-  'nextTokenIsNumericOrBigIntLiteral', 'canFollowTypeArgumentsInExpression'
+  'nextTokenIsNumericOrBigIntLiteral', 'canFollowTypeArgumentsInExpression',
+  'nextTokenIsIdentifier', 'canFollowContextualOfKeyword', 'isImplementsClause', 'nextTokenIsStringLiteral',
+  'nextTokenIsFromKeywordOrEqualsToken', 'tokenAfterImportDefinitelyProducesImportDeclaration',
+  'nextTokenIsOpenBrace', 'nextTokenIsIdentifierOnSameLine', 'nextTokenIsIdentifierOrStringLiteralOnSameLine',
+  'nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine', 'nextTokenIsOpenParenOrLessThan',
+  'nextTokenIsEqualsOrSemicolonOrColonToken'
 ]
+nodePositions(parser)
+contextReaders(parser)
 output('specs/CompilerTokens.antt', [
   'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌',
   'from Rattle.seedbed_typescript.specs.CompilerLookahead use Name',

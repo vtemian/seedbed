@@ -302,6 +302,10 @@ const methods = {
   split_less: ['(&mut self)', {
     transition: 'Grammar.Split self.old self.new',
     decision: 'ArgumentDecision.Rescan self.old self.new'
+  }],
+  mark: ['(&self) -> Mark', { transition: 'result ≡ Grammar.mark self.now' }],
+  finish: ['(&mut self, mark: Mark, kind: usize)', {
+    transition: 'self.new ≡ Grammar.close mark kind self.old'
   }]
 }
 
@@ -449,7 +453,41 @@ const tokenEvidence = {
   isStartOfLeftHandSideExpression: ['declaration', 'base_start', 'Prediction.BaseStart p.now result', 'decision except at a brace or implements'],
   isStartOfExpression: ['expression', 'item_start', 'Atoms.ItemStart close p.now result', 'argument start apart from a spread'],
   canFollowTypeArgumentsInExpression: ['expression', 'follows_instantiation', 'Prediction.Instantiation p.now result', 'decision unless the angle was split from a longer operator'],
-  nextTokenIsNumericOrBigIntLiteral: ['types', 'starts_argument', 'Prediction.Argument p.now result', 'decision after a minus sign']
+  nextTokenIsNumericOrBigIntLiteral: ['types', 'starts_argument', 'Prediction.Argument p.now result', 'decision after a minus sign'],
+  nextTokenIsOpenParenOrLessThan: ['types', 'starts_signature', yes + '((k ≡ 21) ⊎ (k ≡ 30))', 'decision after new in a type member'],
+  nextTokenIsEqualsOrSemicolonOrColonToken: ['statement', 'starts_resource', 'Prediction.Binding plain_for p.now result', 'decision after of in a plain for header'],
+  nextTokenIsIdentifierOrKeyword: ['declaration', 'class_name', 'Classes.ClassName p.now result', 'negated decision after implements'],
+  isImplementsClause: ['declaration', 'class_name', 'Classes.ClassName p.now result', 'negated decision at implements'],
+  canFollowContextualOfKeyword: ['statement', 'missing_list', 'Declarations.Omitted p.now result', 'decision at of'],
+  nextTokenIsIdentifier: ['statement', 'missing_list', 'Declarations.Omitted p.now result', 'decision after of when one token and a closing parenthesis follow'],
+  nextTokenIsStringLiteral: ['statement', 'import_phase', 'Prediction.ImportPhase p.now result', 'negated decision after defer from'],
+  nextTokenIsFromKeywordOrEqualsToken: ['statement', 'import_phase', 'Prediction.ImportPhase p.now result', 'decision after type from'],
+  tokenAfterImportDefinitelyProducesImportDeclaration: ['statement', 'import_phase', 'Prediction.ImportPhase p.now result', 'decision after type, together with a name'],
+  nextTokenIsOpenBrace: ['declaration', 'modifier_in', 'Signatures.InMode member p.now result', 'rejection of static before a block'],
+  nextTokenIsIdentifierOnSameLine: ['statement', 'declaration_step', 'Prediction.DeclAction p.old result', 'decision after interface, type or defer'],
+  nextTokenIsIdentifierOrStringLiteralOnSameLine: ['statement', 'declaration_step', 'Prediction.DeclAction p.old result', 'decision after module or namespace'],
+  nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine: ['expression', 'contextual_operand', 'Prediction.Operand p.old result', 'decision outside an await reparse']
+}
+
+const siteDefinitions = [
+  `abbrev pub FullStart : Parser → ℕ → Type 0
+    FullStart p i = i ≤ p.token.start × ((stop k : ℕ) × Seen p.source.now i p.doc_token p.token.start stop k)`,
+  `abbrev pub Finished : Mark → ℕ → Parser → Parser → Type 0
+    Finished m k a b = (stop : ℕ) × FullStart a stop × stop ≡ a.end ×
+      b ≡ record a { nodes = a.nodes ++ [ record { kind = k; start = m.start; end = stop; first = m.first } ] }`
+]
+
+const siteEvidence = {
+  getNodePos: ['Parser.mark', 'scan from the end offset to the first significant byte at a valid cursor',
+    '{p : Parser} → Valid (point p) → FullStart p p.end × (mark p).start ≡ p.token.start'],
+  finishNode: ['Parser.finish', 'kind, children and end position at a valid cursor',
+    '{m : Mark} {k : ℕ} {a b : Parser} → Valid (point a) → (b ≡ close m k a ↔ Finished m k a b)'],
+  inYieldContext: ['context_name', 'yield case of the shared ContextName rule',
+    '{p : Parser} → (ContextName p 127 ↔ ¬ (p.generator ≡ true))'],
+  inAwaitContext: ['context_name', 'await case of the shared ContextName rule',
+    '{p : Parser} → (ContextName p 135 ↔ ¬ (p.in_async ≡ true))'],
+  inDisallowInContext: ['item_start', 'effect on in at the start of an argument',
+    '{p : Parser} {answer : Bool} → ItemStart 22 p answer → p.token.kind ≡ 103 → (answer ≡ true ↔ ¬ (p.no_in ≡ true))']
 }
 
 export function terminalInventory(graph, load = read) {
@@ -489,10 +527,21 @@ export function terminalInventory(graph, load = read) {
     const predicate = tokenPredicate(name)
     if (!decisions.includes('\nabbrev pub ' + predicate + ' :')) throw Error('Missing token decision ' + name)
     const signature = theorems.split('\npub ' + name + ' :')[1]?.split('\n' + name + ' ')[0]
-    if (!signature?.includes('ts.' + predicate + ' ')) throw Error('Missing terminal proof ' + name)
+    if (!new RegExp('ts\\.' + predicate + '\\s').test(signature ?? '')) throw Error('Missing terminal proof ' + name)
     requireClause(target, load('src/parser/' + file + '.rt').split('#[cfg(test)]')[0], prediction)
     result.set(name, [target, scope])
   }
+  if (!/^pub mod SiteEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing site evidence')
+  const spaced = text => text.replace(/\s+/g, ' ')
+  const sites = spaced(load('specs/SiteEvidence.antt'))
+  for (const [name, [target, scope, statement]] of Object.entries(siteEvidence)) {
+    if (!graph.has(name)) throw Error('Unreachable terminal ' + name)
+    const start = ' pub ' + name + ' :'
+    if (!sites.includes(start)) throw Error('Missing site proof ' + name)
+    if (!sites.includes(start + ' ' + statement + ' ' + name + ' ')) throw Error('Changed site proof ' + name)
+    result.set(name, [target, scope])
+  }
+  if (!siteDefinitions.every(text => sites.includes(spaced(text) + ' pub '))) throw Error('Changed site definition')
   return result
 }
 

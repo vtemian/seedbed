@@ -2525,3 +2525,23 @@ export function tokenDecisions(parser, names, globals = bundleFunctions(
   for (const name of names) result(name)
   return results
 }
+
+export function nodePositions(parser) {
+  checkCompilerCode('node position', parser.get('getNodePos').body.statements, 'return scanner2.getTokenFullStart();')
+  checkCompilerCode('finished node', parser.get('finishNode').body.statements, `
+    setTextRangePosEnd(node, pos, end ?? scanner2.getTokenFullStart());
+    if (contextFlags) { node.flags |= contextFlags; }
+    if (parseErrorBeforeNextFinishedNode) {
+      parseErrorBeforeNextFinishedNode = false;
+      node.flags |= ${ts.NodeFlags.ThisNodeHasError};
+    }
+    return node;`)
+}
+
+export function contextReaders(parser) {
+  checkCompilerCode('context test', parser.get('inContext').body.statements, 'return (contextFlags & flags) !== 0;')
+  for (const [name, flag] of [['inYieldContext', 'YieldContext'], ['inAwaitContext', 'AwaitContext'],
+    ['inDisallowInContext', 'DisallowInContext']]) {
+    checkCompilerCode(name, parser.get(name).body.statements, `return inContext(${ts.NodeFlags[flag]});`)
+  }
+}
