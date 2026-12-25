@@ -5,6 +5,7 @@ use seedbed_python::{Alias, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Position;
 
 use super::markdown::{lines, spans};
+use super::standard_library::STANDARD_LIBRARY;
 use super::{WHOLE_FILE, files_within, is_child_of, name_of, text_of};
 use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -97,15 +98,21 @@ fn check_imports(
     found: &mut ProjectDiagnostics,
     scripts: &BTreeSet<String>,
 ) {
+    let outside = || {
+        context
+            .files
+            .iter()
+            .filter(|file| !Path::new(file.place.path).starts_with(SCRIPTS))
+    };
+    let elsewhere: BTreeSet<&str> = outside()
+        .filter_map(|file| file.module?.name.split('.').next())
+        .collect();
     let stems: BTreeSet<&str> = scripts
         .iter()
         .filter_map(|name| name.strip_suffix(".py"))
+        .filter(|stem| !STANDARD_LIBRARY.contains(stem) && !elsewhere.contains(stem))
         .collect();
-    let outside = context
-        .files
-        .iter()
-        .filter(|file| !Path::new(file.place.path).starts_with(SCRIPTS));
-    for file in outside {
+    for file in outside() {
         for node in file.ast.nodes() {
             for module in imported(file, node, &stems) {
                 found.push(file, node, format!("imports {module} from scripts/"));

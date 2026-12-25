@@ -12,7 +12,7 @@ use crate::run::FileContext;
 
 const ANY: &str = "Any";
 const TYPE_CALLS: [&str; 5] = ["cast", "ForwardRef", "TypeAdapter", "TypeVar", "NewType"];
-const MESSAGE: &str = "Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through";
+const MESSAGE: &str = "Any switches the type checker off for this value. Name the record (a model or dataclass) or write `dict[str, object]` for unparsed JSON";
 
 pub(crate) const NO_ANY: Rule = Rule {
     name: "no-any",

@@ -1,0 +1,7 @@
+src/pkg/__init__.py:3:9: settings.name: settings read at import time; read it inside the function that needs it
+src/pkg/a.py:5:9: settings.name: settings read at import time; read it inside the function that needs it
+src/pkg/a.py:6:10: config.settings.name: settings read at import time; read it inside the function that needs it
+src/pkg/a.py:7:9: near(): settings() called at import time; call it inside a function body
+src/pkg/a.py:8:10: getattr(settings, "name"): settings read at import time; read it inside the function that needs it
+src/pkg/sub/deep.py:4:9: settings.name: settings read at import time; read it inside the function that needs it
+src/pkg/sub/deep.py:7:15: config.settings.name: settings read at import time; read it inside the function that needs it

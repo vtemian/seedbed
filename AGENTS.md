@@ -973,7 +973,7 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - `settings` is the dotted name of the accessor of the project's settings, such as
   `django.conf.settings` or `backend.kernel.settings.settings`. It is optional, and without it
   `import-time-config` finds nothing. An attribute read or a `getattr` of the accessor and a call of
-  it are each told by the use.
+  it are each told by the use. A relative import of it is resolved against the file's module name.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
 - `guides` lists Markdown files, as paths without `*` or `?`, that `doc-paths` reads besides every
@@ -988,13 +988,16 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 folder fixtures under `resources/docs/`. They read Markdown through `docs/markdown.rs`, which knows
 lines, fences, `## ` headings, backtick spans and link targets, and nothing else. They find files with
 `seedbed_project::listed_files`, which walks the project, or one folder of it, honouring `.gitignore`
-and `exclude` and skipping hidden names.
+and `exclude` and skipping hidden names. A folder it cannot read is a finding on that folder, and
+the rest is still listed.
 
 - `doc-paths` checks spans inside fenced blocks too. A span is a path when it holds a `/`, only
   letters, digits and `_.-/`, and starts with a folder at the project root. A symbol after `::` is
   looked up in the Python file: a definition, or a name bound outside every function.
 - `scripts-index` reads only the direct `.py` and `.sh` files of `scripts/`, and flags imports of
-  `scripts` or of one of those files by name, outside `scripts/`.
+  `scripts` or of one of those files by name, outside `scripts/`. A name that the standard library or
+  a module of the project outside `scripts/` also has is left alone. A third-party package of the
+  same name (`scripts/requests.py`) cannot be told apart and is reported.
 - A backtick span may cross a line end but not a blank line, a fence, a heading, a table row or the
   start of a list item. A run of N backticks closes at the next run of N, else it is text, and an
   escaped backtick opens nothing. A heading of `docs/architecture.md` is judged by the paths in its

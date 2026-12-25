@@ -1,1 +1,1 @@
-app.py:8:29: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `object` for JSON that is only passed through
+app.py:8:29: Any switches the type checker off for this value. Name the record (a model or dataclass) or write `dict[str, object]` for unparsed JSON

@@ -309,6 +309,10 @@ def hidden_alias(difference: Difference) -> bool:
 
 
 RENAMED: dict[str, tuple[str, str]] = {
+    "no-any": (
+        "or write `object` for JSON that is only passed through",
+        "or write `dict[str, object]` for unparsed JSON",
+    ),
     "process-starts": ("the modules in SPAWNERS", "the modules in owners.processes"),
 }
 

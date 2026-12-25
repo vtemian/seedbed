@@ -19,6 +19,25 @@ pub struct SourceFile {
     pub role: Role,
 }
 
+pub struct Listing {
+    pub files: Vec<String>,
+    pub unreadable: Vec<(String, String)>,
+}
+
+struct Reached {
+    found: Vec<(PathBuf, bool)>,
+    unreadable: Vec<(PathBuf, ProjectError)>,
+}
+
+impl Reached {
+    fn complete(self) -> Result<Vec<(PathBuf, bool)>, ProjectError> {
+        match self.unreadable.into_iter().next() {
+            Some((_, error)) => Err(error),
+            None => Ok(self.found),
+        }
+    }
+}
+
 enum Scope<'config> {
     Roots(Vec<&'config PathPattern>),
     Shown(&'config Path),
@@ -79,19 +98,34 @@ pub fn listed_files(
     project: &Path,
     config: &Config,
     within: &str,
-) -> Result<Vec<String>, ProjectError> {
+) -> Result<Listing, ProjectError> {
     let project = &canonical(project)?;
     let selection = Selection {
         scope: Scope::Shown(Path::new(within)),
         exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
     };
-    let mut files: Vec<String> = reached(project, &selection, Ignores::default())?
+    let reached = reached(project, &selection, Ignores::default())?;
+    let mut files: Vec<String> = reached
+        .found
         .into_iter()
         .filter(|(path, is_folder)| !is_folder && path.to_str().is_some())
         .map(|(path, _)| slashed(&path))
         .collect();
     files.sort_unstable();
-    Ok(files)
+    let mut unreadable: Vec<(String, String)> = reached
+        .unreadable
+        .into_iter()
+        .map(|(folder, error)| (slashed(&folder), reason_of(error)))
+        .collect();
+    unreadable.sort_unstable();
+    Ok(Listing { files, unreadable })
+}
+
+fn reason_of(error: ProjectError) -> String {
+    if let ProjectError::Unreadable { reason, .. } = error {
+        return reason;
+    }
+    error.to_string()
 }
 
 pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
@@ -120,7 +154,7 @@ fn walk(
     let mut unreached: BTreeSet<&str> = plain_roots(config).collect();
     unreached.remove(".");
     let mut files = Vec::new();
-    for (path, is_folder) in reached(project, &selection, ignores)? {
+    for (path, is_folder) in reached(project, &selection, ignores)?.complete()? {
         unreached.retain(|root| Path::new(root) != path);
         if !is_folder && is_python(&path) {
             files.extend(source_file(config, &path)?);
@@ -143,7 +177,7 @@ pub fn templates(project: &Path, config: &Config) -> Result<Vec<String>, Project
         roots.extend(at_the_top.as_ref());
     }
     let mut found = Vec::new();
-    for (path, is_folder) in reached(project, &selection, Ignores::default())? {
+    for (path, is_folder) in reached(project, &selection, Ignores::default())?.complete()? {
         if !is_folder && is_template(&path) {
             found.push(written(&path)?);
         }
@@ -160,13 +194,23 @@ fn reached(
     project: &Path,
     selection: &Selection<'_>,
     mut ignores: Ignores,
-) -> Result<Vec<(PathBuf, bool)>, ProjectError> {
+) -> Result<Reached, ProjectError> {
     let above = ignores.above(project)?;
     let mut waiting = vec![(project.to_path_buf(), above)];
     let mut found = Vec::new();
+    let mut unreadable = Vec::new();
     while let Some((folder, above)) = waiting.pop() {
-        let layer = ignores.enter(&folder, above)?;
-        for (full, kind) in entries(&folder)? {
+        let opened =
+            entries(&folder).and_then(|listed| Ok((ignores.enter(&folder, above)?, listed)));
+        let (layer, listed) = match opened {
+            Ok(opened) => opened,
+            Err(error) if folder != project => {
+                unreadable.push((relative(project, &folder).to_path_buf(), error));
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        for (full, kind) in listed {
             let path = relative(project, &full);
             let is_folder = kind.is_dir();
             let skipped = !(is_folder || kind.is_file())
@@ -181,7 +225,7 @@ fn reached(
             }
         }
     }
-    Ok(found)
+    Ok(Reached { found, unreadable })
 }
 
 fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {
