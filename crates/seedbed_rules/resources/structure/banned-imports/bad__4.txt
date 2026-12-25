@@ -1,0 +1,1 @@
+pyproject.toml:0:0: `project.requires-python` is missing or sets no lowest version, so this rule cannot decide whether annotations are deferred

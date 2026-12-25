@@ -1,0 +1,1 @@
+app/a.py:1:20: `typing.TYPE_CHECKING` is banned: an import is a plain import, with no TYPE_CHECKING block

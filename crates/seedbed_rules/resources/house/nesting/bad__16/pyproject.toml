@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["apps"]
+tests = ["**/test_*.py"]
+
+[tool.seedbed.allow.nesting]
+"apps/gone.py" = "the file was deleted"
+"apps/views.py::handle" = ""

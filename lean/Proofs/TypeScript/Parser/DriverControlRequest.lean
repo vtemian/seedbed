@@ -31,9 +31,8 @@ private def Rel (src : Source) (pos : Nat) (k : rule.NodeRule) (u : full.Parser)
 
 private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k : rule.NodeRule)
     (good : nodeLike k = true) :
-    enter src t (child lead phase) (.Node k) ⦃ next u => Delivers src lead.q.depth.val
-      (relatedPost (Rel src.spec lead.q.pos.val k) t
-        (nodeRun src.spec lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)) next u ⦄ := by
+    Launch src t (child lead phase) (.Node k) (relatedPost (Rel src.spec lead.q.pos.val k) t
+        (nodeRun src.spec lead.q.depth.val k (phase.contextFor ctx) lead.q.pos.val)) := by
   have hm : (phase.contextFor ctx).mode = specMode t.mode := by
     unfold Phase.contextFor
     split <;> exact h.mode
@@ -42,9 +41,7 @@ private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k
     split <;> simp only [h.context]; rfl
   have ih : Children src (child lead phase).depth.val := h.children
   by_cases plain : plainNode k = true
-  · apply WP.spec_mono (ih.node (q := child lead phase) k plain hm hc h.ext.2.1)
-    rintro ⟨step, u⟩ go
-    apply go.mono
+  · apply (ih.node (q := child lead phase) k plain hm hc h.ext.2.1).mono
     rintro r out ⟨ext, post⟩
     refine ⟨ext, ?_⟩
     cases r with
@@ -53,9 +50,7 @@ private theorem child_spec (h : Ready src s t lead ctx first) (phase : Phase) (k
       obtain ⟨v, _, tr, hit, ⟨item, rfl, rfl, span, means⟩, seen⟩ := post
       exact ⟨v, _, tr, hit, ⟨Or.inl ⟨item, rfl, rfl, span, means⟩,
         fun _ => congrArg Span.stop span⟩, seen⟩
-  apply WP.spec_mono (ih.cursorNode (q := child lead phase) k good hm hc h.ext.2.1)
-  rintro ⟨step, u⟩ go
-  apply go.mono
+  apply (ih.cursorNode (q := child lead phase) k good hm hc h.ext.2.1).mono
   rintro r out ⟨ext, post⟩
   refine ⟨ext, ?_⟩
   cases r with

@@ -143,7 +143,33 @@ profile. Times include tokenization, parsing and the check pass.
 The order reversed between runs. This workload shows no clear overall
 speed advantage for either compiler. Rattle tokenized faster in both runs.
 
-### Matched builds at Python 3.14.10
+### Matched builds after the port
+
+Both libraries come from the same revision and trained on the same
+`tools/*.py` files. The Rattle build uses call hints covering 98% of the
+observed transfers and block counts. The machine is the same Ryzen 5 3600,
+pinned to one logical CPU per run. The table gives medians for `tokenize`
+plus `parse_checked` over six alternating rounds, best of seven in each.
+The installed library has 655 files. The full library is `Lib/` from the
+CPython 3.14.10 source release, where both accept 1,866 of 1,873 files
+(36,995,931 bytes and 6,495,459 tokens).
+
+| Files | CPU | Rust | Rattle | Rattle / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Installed | 2 | 70.57 ms | 72.92 ms | 1.033 |
+| Installed | 4 | 70.32 ms | 72.71 ms | 1.034 |
+| Installed | 5 | 70.41 ms | 73.00 ms | 1.037 |
+| Full | 2 | 266.45 ms | 276.55 ms | 1.038 |
+| Full | 4 | 266.30 ms | 276.08 ms | 1.037 |
+| Full | 5 | 266.98 ms | 276.29 ms | 1.035 |
+
+On the full library Rattle took 1.084 to 1.092 times as long to tokenize,
+1.006 to 1.010 times as long to parse and 0.926 to 0.939 times as long to
+check. The profiled token and tree dumpers also matched Rust on the fixtures
+and on all 1,873 files. The profiled builds follow the same verified source.
+The byte comparison with the linked proofs covers the default O3 `bench`.
+
+### Matched builds before the port
 
 These runs trained both implementations on the same `tools/*.py` files.
 The machine was the same Ryzen 5 3600, pinned to one logical CPU per run.
@@ -353,11 +379,16 @@ helper and array-bound mappings. The comparison of 264 required statements
 and imports also passed.
 
 On x86-64 Linux the full native build accepted every contract below. The
-quoted MIR of all 147 files and the O3 benchmark executable are byte-identical
-with and without the proof annotations. The token and tree dumpers gave the
-same output and exit codes as Rust on all 1,873 Python files under `Lib/` in
-the CPython 3.14.10 source release. Seven of those files are refused by both.
-The timings under [Performance](#performance) predate this port.
+quoted MIR of all 147 files and the O3 benchmark executable are
+byte-identical with and without the proof annotations. The 23 contracts
+against the [Rust
+reference](#checking-the-rattle-implementation-against-rust) also passed on
+this source, and so did both shared proof modules `TextEq` and `Transport`.
+Erasing the specifications for extraction left the MIR and O3 code of all
+three programs unchanged. The token and tree dumpers gave the same output
+and exit codes as Rust on all 1,873 Python files under `Lib/` in the CPython
+3.14.10 source release. Seven of those files are refused by both. See
+[Matched builds after the port](#matched-builds-after-the-port) for timings.
 
 ### Python 3.14.10 proof comparison
 

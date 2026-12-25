@@ -1,0 +1,4 @@
+src/app/features/shop/schemas.py:20:1: schemas.py holds no function
+src/app/features/shop/schemas.py:27:1: schemas.py holds no function
+src/app/features/shop/schemas.py:32:5: schemas.py holds no function
+src/app/features/shop/schemas.py:35:9: schemas.py holds no function

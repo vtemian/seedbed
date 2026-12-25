@@ -1,0 +1,4 @@
+5:5: blank line needed before `pass`
+9:1: blank line needed before `@wraps(g)`
+12:1: blank line needed before `x = 1; y = 2`
+15:5: blank line needed before `n = 2`

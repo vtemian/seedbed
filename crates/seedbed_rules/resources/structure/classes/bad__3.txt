@@ -1,0 +1,17 @@
+15:5: class Order declares behavior, move it to a module function
+18:5: class Order declares behavior, move it to a module function
+22:5: class Order declares behavior, move it to a module function
+28:5: class Colour declares behavior, move it to a module function
+37:5: class Payload declares behavior, move it to a module function
+42:5: class Wide declares behavior, move it to a module function
+45:5: class Wide declares behavior, move it to a module function
+48:5: class Wide declares behavior, move it to a module function
+49:5: class Wide declares behavior, move it to a module function
+50:5: class Wide declares behavior, move it to a module function
+51:5: class Wide declares behavior, move it to a module function
+52:5: class Wide declares behavior, move it to a module function
+56:5: class Assigned declares behavior, move it to a module function
+57:5: class Assigned declares behavior, move it to a module function
+58:5: class Assigned declares behavior, move it to a module function
+59:5: class Assigned declares behavior, move it to a module function
+60:5: class Assigned declares behavior, move it to a module function

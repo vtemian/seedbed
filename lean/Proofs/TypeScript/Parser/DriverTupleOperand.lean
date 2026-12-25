@@ -12,7 +12,8 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
 
 private theorem request_eq : request head =
     ok (.Call (.Node head.shape.rule) head.inner (.Types (.TupleOperand head))) := by
-  cases shape : head.shape <;> simp only [request, shape, Shape.rule]
+  cases shape : head.shape <;> simp only [request, shape, Shape.rule, Std.bind_ok] <;>
+    rw [← shape] <;> rfl
 
 private theorem boundary_eq (k : token.TokenKind) : boundary k =
     ok (specTokenKind k == .rightBracket || specTokenKind k == .comma) := by

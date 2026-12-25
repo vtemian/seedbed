@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["app"]
+
+[tool.seedbed.owners]
+processes = ["app/shell.py", "app/gone.py", "app/*/media.py"]

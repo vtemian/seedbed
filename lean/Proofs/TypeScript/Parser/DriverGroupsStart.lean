@@ -56,7 +56,7 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
     rintro _ rfl
     cases lead with
     | absent =>
-      rw [WP.spec_ok]
+      simp only [Std.bind_ok, WP.spec_ok]
       exact trailing_spec ready grow trace chunk eq
     | present left =>
       apply WP.spec_bind ((left.grow more).join right room)

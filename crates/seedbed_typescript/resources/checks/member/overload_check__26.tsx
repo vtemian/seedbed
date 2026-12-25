@@ -1,0 +1,1 @@
+declare namespace M { function f(); export function f(); function f(); }

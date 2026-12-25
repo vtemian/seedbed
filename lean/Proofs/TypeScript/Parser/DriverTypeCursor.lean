@@ -37,17 +37,13 @@ theorem Children.cursorNode {src : reader.Input} {q : full.Request} {s : full.Pa
     {ctx : Initial.Context} (ih : Children src q.depth.val) (k : rule.NodeRule)
     (okKind : nodeLike k = true) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) :
-    enter src s q (.Node k) ⦃ next t => Delivers src q.depth.val (cursorPost src q.pos.val s
-      (nodeRun src.spec q.depth.val k ctx q.pos.val)) next t ⦄ := by
+    Launch src s q (.Node k) (cursorPost src q.pos.val s
+      (nodeRun src.spec q.depth.val k ctx q.pos.val)) := by
   by_cases plain : plainNode k = true
-  · apply WP.spec_mono (ih.node k plain hm hc h)
-    rintro ⟨next, t⟩ go
-    exact go.cursor _
+  · exact (ih.node k plain hm hc h).mono fun _ _ post => dispatch.StagePost.cursor post _
   have eligible : EntryContext src.spec s (rule.decode (.Node k)) q.context ctx := by
     cases k <;> first | exact hc | contradiction
-  apply WP.spec_mono (ih s q (.Node k) ctx rfl hm eligible h)
-  rintro ⟨next, t⟩ go
-  apply go.mono
+  apply (ih s q (.Node k) ctx rfl hm eligible h).mono
   intro r out post
   cases k <;> first | contradiction | exact post
 

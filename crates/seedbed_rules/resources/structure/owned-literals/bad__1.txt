@@ -1,0 +1,3 @@
+app/features/jobs.py:2:9: a dict sets the key `status` outside its owners
+app/features/jobs.py:3:9: a dict sets the key `status` outside its owners
+app/features/jobs.py:7:12: a dict sets the key `status` outside its owners

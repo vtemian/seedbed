@@ -1,0 +1,8 @@
+1:1: generic class name UserManager; name what it is
+5:1: generic class name MailService; name what it is
+9:1: generic class name TextHelper; name what it is
+13:1: generic class name PathUtils; name what it is
+17:1: generic class name ErrorHandler; name what it is
+21:1: generic class name JobProcessor; name what it is
+26:1: generic class name UserData; name what it is
+31:5: generic class name Data; name what it is

@@ -1,0 +1,3 @@
+src/two.py:13:15: comment: # é stop
+src/two.py:16:15: comment: # é outer
+src/two.py:21:11: comment: # é between

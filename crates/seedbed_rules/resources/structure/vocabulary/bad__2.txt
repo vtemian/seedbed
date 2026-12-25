@@ -1,0 +1,9 @@
+app/use.py:2:8: `text` is a word of `Kind`; name the member
+app/use.py:4:8: `image` is a word of `Kind`; name the member
+app/use.py:4:27: `VIDEO` is a word of `Kind`; name the member
+app/use.py:7:14: `text` is a word of `Kind`; name the member
+app/use.py:7:23: `image` is a word of `Kind`; name the member
+app/use.py:9:25: `text` is a word of `Kind`; name the member
+app/use.py:10:25: `image` is a word of `Kind`; name the member
+app/use.py:11:26: `VIDEO` is a word of `Kind`; name the member
+app/use.py:12:12: `text` is a word of `Kind`; name the member

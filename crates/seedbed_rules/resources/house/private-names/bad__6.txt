@@ -1,0 +1,2 @@
+2:10: name _rest starts with an underscore
+4:11: name _inner starts with an underscore

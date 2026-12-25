@@ -1,0 +1,7 @@
+5:4: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+6:4: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+7:4: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+8:4: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+9:5: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+10:4: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass
+13:10: a tuple type is a type argument, or a list sits in a list or tuple; use a NamedTuple or dataclass

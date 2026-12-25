@@ -9,6 +9,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Action {
@@ -29,7 +30,10 @@ fn next(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Parameter),
         child(&head, head.items.span.stop),
-        Frame::Parameters(ParameterFrame::ParameterProbe(Action::Parameter, head)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterProbe(
+            Action::Parameter,
+            head,
+        ))),
     )
 }
 
@@ -85,10 +89,10 @@ fn initializer(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         child(&head, pos),
-        Frame::Parameters(ParameterFrame::ParameterProbe(
+        Frame::Parameters(Box::new(ParameterFrame::ParameterProbe(
             Action::Initializer(pos),
             head,
-        )),
+        ))),
     )
 }
 
@@ -96,10 +100,10 @@ fn annotation(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         child(&head, pos),
-        Frame::Parameters(ParameterFrame::ParameterProbe(
+        Frame::Parameters(Box::new(ParameterFrame::ParameterProbe(
             Action::Annotation(pos),
             head,
-        )),
+        ))),
     )
 }
 

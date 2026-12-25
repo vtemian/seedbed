@@ -1,0 +1,8 @@
+1:1: private 'total' has 2 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:11
+7:5: nested 'label' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:12
+22:1: private 'fetch' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:37
+32:1: private 'index' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:38
+36:1: private 'serve' has 2 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:42
+48:9: nested 'step' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:51
+56:1: private 'configure' has 2 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:61
+67:5: private 'guarded' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__1.py:74

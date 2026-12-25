@@ -1,0 +1,2 @@
+src/pkg/features/a/views.py:2:1: Features: pkg.features.a must not import pkg.features.b: pkg.features.a.views -> pkg.features.b.model
+src/pkg/features/c/x.py:1:1: Features: pkg.features.c must not import pkg.features.a: pkg.features.c.x -> pkg.helper -> pkg.features.a

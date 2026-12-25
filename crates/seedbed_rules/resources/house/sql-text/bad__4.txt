@@ -1,0 +1,2 @@
+1:5: SQL text 'SELECT a\n  FROM t'
+3:5: SQL text 'DROP TABLE t'

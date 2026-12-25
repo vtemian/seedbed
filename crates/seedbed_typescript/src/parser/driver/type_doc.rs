@@ -6,6 +6,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -79,7 +80,7 @@ fn request(head: Head, kind: NodeRule, retry: bool) -> Step {
     Step::Call(
         Rule::Node(kind),
         head.child,
-        Frame::Types(TypeFrame::DocOperand(head, retry)),
+        Frame::Types(Box::new(TypeFrame::DocOperand(head, retry))),
     )
 }
 

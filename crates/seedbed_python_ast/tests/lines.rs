@@ -47,6 +47,22 @@ mod tests {
     }
 
     #[test]
+    fn a_column_far_along_a_line_counts_every_character_before_it() {
+        let source = format!("\u{feff}{}\r\n{}", "é日𝒳a".repeat(100), "b𝒳".repeat(100));
+        let index = LineIndex::new(source.as_bytes());
+        let mut expected = (1, 1);
+        for (offset, character) in source.char_indices().skip(1) {
+            let position = index.position(offset);
+            assert_eq!((position.line, position.column), expected, "{offset}");
+            expected = match character {
+                '\n' => (expected.0 + 1, 1),
+                _ => (expected.0, expected.1 + 1),
+            };
+        }
+        assert_eq!(index.position(source.len() + 1).column, 1);
+    }
+
+    #[test]
     fn an_empty_source_has_one_line() {
         assert_eq!(at(b"", 0), (1, 1));
         assert_eq!(at(b"\n", 1), (2, 1));

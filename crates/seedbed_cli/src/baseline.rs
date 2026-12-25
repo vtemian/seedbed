@@ -70,11 +70,25 @@ fn unseen<'run>(analysis: &'run Analysis, rule: &str) -> impl Fn(&str) -> bool +
     move |key: &str| match rule.map(|rule| rule.check) {
         None => true,
         Some(Check::Project(_)) => analysis.partial || !refused.is_empty(),
-        Some(Check::File(_) | Check::Refused(_)) => match analysis.path_of(key) {
-            Some(path) => analysis.partial && !looked_at.contains(path) || refused.contains(path),
-            None => analysis.partial && !analysis.removed(key),
-        },
+        Some(check @ (Check::File(_) | Check::Refused(_) | Check::FileAndProject { .. })) => {
+            match analysis.path_of(key) {
+                Some(path) => {
+                    analysis.partial && !looked_at.contains(path) || refused.contains(path)
+                }
+                None => {
+                    analysis.partial && !analysis.removed(key)
+                        || check.reads_every_file() && !refused.is_empty() && !names_python(key)
+                }
+            }
+        }
     }
+}
+
+fn names_python(key: &str) -> bool {
+    let path = key.split_once("::").map_or(key, |(path, _)| path);
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "py" || extension == "pyi")
 }
 
 impl Baseline {

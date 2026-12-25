@@ -1,0 +1,4 @@
+4:1: 'plain' is one statement
+9:5: 'guarded' is one statement
+15:9: 'method' is one statement
+28:9: 'inside' is one statement

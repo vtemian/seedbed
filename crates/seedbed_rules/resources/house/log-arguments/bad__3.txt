@@ -1,0 +1,8 @@
+5:9: a logged traceback prints the exception message raw
+6:9: a logged traceback prints the exception message raw
+7:9: log argument 'error_body.strip()' is raw external text
+8:9: a logged traceback prints the exception message raw
+8:9: log argument '", ".join(parts_text)' is raw external text
+9:5: log argument '*parts_text' is raw external text
+10:5: log argument 'context_text' is raw external text
+12:9: log argument 'format(error_body)' is raw external text

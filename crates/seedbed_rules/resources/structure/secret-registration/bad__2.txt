@@ -1,0 +1,2 @@
+pyproject.toml:0:0: [tool.seedbed] config_class `app.config.load` names no class in the project
+pyproject.toml:0:0: [tool.seedbed] stripped_env `app.config.MISSING` names no constant in the project

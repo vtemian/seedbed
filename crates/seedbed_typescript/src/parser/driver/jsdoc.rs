@@ -7,6 +7,7 @@ use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -67,7 +68,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
             pos: lead.keyword.stop,
             ..q
         },
-        Frame::Types(TypeFrame::DocSignature(lead)),
+        Frame::Types(Box::new(TypeFrame::DocSignature(lead))),
     )
 }
 
@@ -120,7 +121,7 @@ fn result(src: Input<'_>, state: &mut Parser, lead: Lead, items: Items, pos: usi
     Step::Call(
         Rule::Node(NodeRule::SignatureReturn),
         Request { pos, ..lead.q },
-        Frame::Types(TypeFrame::DocResult(lead, items, pos)),
+        Frame::Types(Box::new(TypeFrame::DocResult(lead, items, pos))),
     )
 }
 

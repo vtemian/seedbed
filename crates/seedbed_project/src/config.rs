@@ -1,26 +1,34 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::ErrorKind;
 use std::path::Path;
 
 use toml::de::DeTable;
 
+use crate::contract::{IgnoredImport, Layer, ModuleExpression};
 use crate::discover::{excludes, excludes_something};
 use crate::error::ProjectError;
 use crate::files::read_text;
+use crate::pattern::PathPattern;
 
+mod guarded;
+mod owned;
 mod table;
 mod version;
 
+use guarded::guarded;
+use owned::owned;
 use table::{Table, line_of};
 use version::{Specifier, specifier};
 
+pub use guarded::Guarded;
+pub use owned::{Owned, OwnedKind};
 pub use version::PythonVersion;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Owners {
-    pub sql: Vec<String>,
-    pub processes: Vec<String>,
-    pub shared: Vec<String>,
+    pub sql: Vec<PathPattern>,
+    pub processes: Vec<PathPattern>,
+    pub shared: Vec<PathPattern>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,15 +56,39 @@ pub struct Contract {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
-    pub source: Vec<String>,
-    pub tests: Vec<String>,
-    pub scripts: Vec<String>,
+    pub source: Vec<PathPattern>,
+    pub tests: Vec<PathPattern>,
+    pub scripts: Vec<PathPattern>,
     pub exclude: Vec<String>,
     pub owners: Owners,
+    pub settings: Option<String>,
     pub contracts: Vec<Contract>,
+    pub guarded: Vec<Guarded>,
+    pub owned: Vec<Owned>,
     pub allow: BTreeMap<String, BTreeMap<String, String>>,
+    pub guides: Vec<String>,
+    pub records: Vec<String>,
+    pub config_class: Option<String>,
+    pub stripped_env: Option<String>,
     pub target: Option<PythonVersion>,
 }
+
+const KEYS: [&str; 14] = [
+    "source",
+    "tests",
+    "scripts",
+    "exclude",
+    "settings",
+    "owners",
+    "imports",
+    "allow",
+    "guides",
+    "guarded",
+    "owned",
+    "records",
+    "config_class",
+    "stripped_env",
+];
 
 impl Config {
     pub fn load(project: &Path) -> Result<Self, ProjectError> {
@@ -90,29 +122,39 @@ impl Config {
         let Some(seedbed) = tool.table("seedbed")? else {
             return Err(ProjectError::MissingTable);
         };
-        seedbed.allow_only(&[
-            "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
-        ])?;
-        let config = Self {
-            source: roots(&seedbed, "source")?,
-            tests: roots(&seedbed, "tests")?,
-            scripts: roots(&seedbed, "scripts")?,
-            exclude: exclude(&seedbed)?,
-            owners: owners(&seedbed)?,
-            contracts: contracts(&seedbed)?,
-            allow: allow(&seedbed)?,
-            target: target(&document)?,
-        };
+        seedbed.allow_only(&KEYS)?;
+        let config = Self::read(&seedbed, target(&document)?)?;
         config.check_roots()?;
         Ok(config)
     }
 
+    fn read(seedbed: &Table<'_>, target: Option<PythonVersion>) -> Result<Self, ProjectError> {
+        Ok(Self {
+            source: paths(seedbed, "source")?,
+            tests: paths(seedbed, "tests")?,
+            scripts: paths(seedbed, "scripts")?,
+            exclude: exclude(seedbed)?,
+            owners: owners(seedbed)?,
+            settings: dotted(seedbed, "settings")?,
+            contracts: contracts(seedbed)?,
+            guarded: guarded(seedbed)?,
+            owned: owned(seedbed)?,
+            allow: allow(seedbed)?,
+            guides: guides(seedbed)?,
+            records: records(seedbed)?,
+            config_class: dotted(seedbed, "config_class")?,
+            stripped_env: dotted(seedbed, "stripped_env")?,
+            target,
+        })
+    }
+
     fn check_roots(&self) -> Result<(), ProjectError> {
-        let mut roots: Vec<&String> = self
+        let mut roots: Vec<&str> = self
             .source
             .iter()
             .chain(&self.tests)
             .chain(&self.scripts)
+            .map(PathPattern::as_str)
             .collect();
         if roots.is_empty() {
             return Err(ProjectError::NoRoots);
@@ -124,39 +166,41 @@ impl Config {
             .find(|(root, next)| root == next);
         match repeated {
             Some((root, _)) => Err(ProjectError::RepeatedRoot {
-                root: (*root).clone(),
+                root: (*root).to_owned(),
             }),
             None => Ok(()),
         }
     }
 }
 
-fn roots(seedbed: &Table<'_>, key: &str) -> Result<Vec<String>, ProjectError> {
-    let listed = seedbed.strings(key)?.unwrap_or_default();
+fn paths(table: &Table<'_>, key: &str) -> Result<Vec<PathPattern>, ProjectError> {
+    let listed = table.strings(key)?.unwrap_or_default();
     listed
         .iter()
-        .map(|root| {
-            normalised(root)
-                .ok_or_else(|| seedbed.invalid(key, root, "is not a path inside the project"))
+        .map(|entry| {
+            PathPattern::new(entry).ok_or_else(|| table.invalid(key, entry, refusal(entry)))
         })
         .collect()
 }
 
-fn normalised(root: &str) -> Option<String> {
-    if root.is_empty() || root.starts_with('/') {
-        return None;
+fn guides(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = paths(seedbed, "guides")?;
+    listed
+        .iter()
+        .map(|guide| {
+            if guide.is_pattern() {
+                return Err(seedbed.invalid("guides", guide.as_str(), "is not the path of a file"));
+            }
+            Ok(guide.as_str().to_owned())
+        })
+        .collect()
+}
+
+fn refusal(entry: &str) -> &'static str {
+    if entry.contains(['*', '?']) {
+        return "is not a pattern of paths inside the project";
     }
-    let parts: Vec<&str> = root
-        .split('/')
-        .filter(|part| !part.is_empty() && *part != ".")
-        .collect();
-    if parts.contains(&"..") {
-        return None;
-    }
-    if parts.is_empty() {
-        return Some(".".to_owned());
-    }
-    Some(parts.join("/"))
+    "is not a path inside the project"
 }
 
 fn exclude(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
@@ -194,9 +238,9 @@ fn owners(seedbed: &Table<'_>) -> Result<Owners, ProjectError> {
     };
     table.allow_only(&["sql", "processes", "shared"])?;
     Ok(Owners {
-        sql: table.strings("sql")?.unwrap_or_default(),
-        processes: table.strings("processes")?.unwrap_or_default(),
-        shared: table.strings("shared")?.unwrap_or_default(),
+        sql: paths(&table, "sql")?,
+        processes: paths(&table, "processes")?,
+        shared: paths(&table, "shared")?,
     })
 }
 
@@ -226,22 +270,69 @@ fn contract(table: &Table<'_>) -> Result<Contract, ProjectError> {
     Ok(Contract {
         name,
         kind,
-        ignore_imports: table.strings("ignore_imports")?.unwrap_or_default(),
+        ignore_imports: ignored(table)?,
     })
+}
+
+fn ignored(table: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = table.strings("ignore_imports")?.unwrap_or_default();
+    for entry in &listed {
+        if IgnoredImport::parse(entry).is_none() {
+            let reason = "is not `importer -> imported`";
+            return Err(table.invalid("ignore_imports", entry, reason));
+        }
+    }
+    Ok(listed)
+}
+
+fn required_expressions(table: &Table<'_>, key: &'static str) -> Result<Vec<String>, ProjectError> {
+    let listed = table.required(key, table.strings(key)?)?;
+    expressions(table, key, listed)
+}
+
+fn expressions(
+    table: &Table<'_>,
+    key: &str,
+    listed: Vec<String>,
+) -> Result<Vec<String>, ProjectError> {
+    for entry in &listed {
+        if ModuleExpression::parse(entry).is_none() {
+            return Err(table.invalid(key, entry, "is not a module expression"));
+        }
+    }
+    Ok(listed)
+}
+
+fn layer_list(table: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = table.required("layers", table.strings("layers")?)?;
+    let mut seen = HashSet::new();
+    for entry in &listed {
+        let Some(layer) = Layer::parse(entry) else {
+            return Err(table.invalid("layers", entry, "is not a layer"));
+        };
+        if !layer.modules.into_iter().all(|one| seen.insert(one.name)) {
+            return Err(table.invalid("layers", entry, "repeats a module of the layers"));
+        }
+    }
+    Ok(listed)
 }
 
 fn layers(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
     table.allow_only(&["name", "type", "ignore_imports", "layers", "containers"])?;
     Ok(ContractKind::Layers {
-        layers: table.required("layers", table.strings("layers")?)?,
-        containers: table.strings("containers")?.unwrap_or_default(),
+        layers: layer_list(table)?,
+        containers: expressions(
+            table,
+            "containers",
+            table.strings("containers")?.unwrap_or_default(),
+        )?,
     })
 }
 
 fn independence(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
     table.allow_only(&["name", "type", "ignore_imports", "modules"])?;
     Ok(ContractKind::Independence {
-        modules: table.required("modules", table.strings("modules")?)?,
+        modules: required_expressions(table, "modules")?,
     })
 }
 
@@ -255,11 +346,36 @@ fn forbidden(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
         "allow_indirect_imports",
     ])?;
     Ok(ContractKind::Forbidden {
-        source_modules: table.required("source_modules", table.strings("source_modules")?)?,
-        forbidden_modules: table
-            .required("forbidden_modules", table.strings("forbidden_modules")?)?,
+        source_modules: required_expressions(table, "source_modules")?,
+        forbidden_modules: required_expressions(table, "forbidden_modules")?,
         allow_indirect_imports: table.boolean("allow_indirect_imports")?.unwrap_or(false),
     })
+}
+
+fn records(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = seedbed.strings("records")?.unwrap_or_default();
+    match listed.iter().find(|name| !is_identifier(name)) {
+        Some(name) => Err(seedbed.invalid("records", name, "is not a Python name")),
+        None => Ok(listed),
+    }
+}
+
+fn dotted(seedbed: &Table<'_>, key: &str) -> Result<Option<String>, ProjectError> {
+    let Some(name) = seedbed.string(key)? else {
+        return Ok(None);
+    };
+    if name.split('.').all(is_identifier) {
+        return Ok(Some(name));
+    }
+    Err(seedbed.invalid(key, &name, "is not a dotted Python name"))
+}
+
+fn is_identifier(name: &str) -> bool {
+    let mut characters = name.chars();
+    let starts = characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_');
+    starts && characters.all(|next| next.is_alphanumeric() || next == '_')
 }
 
 fn allow(seedbed: &Table<'_>) -> Result<BTreeMap<String, BTreeMap<String, String>>, ProjectError> {

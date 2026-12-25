@@ -8,6 +8,7 @@ use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::read_async_arrow_head;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -78,7 +79,7 @@ fn parameters(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::ParenthesizedHead),
         Request { pos, context, ..q },
-        Frame::ParenArrow(Phase::Parameters(head)),
+        Frame::ParenArrow(Box::new(Phase::Parameters(head))),
     )
 }
 
@@ -88,7 +89,7 @@ fn before_types(head: Head, pos: usize, generic: bool) -> Step {
         Step::Call(
             Rule::Delimited(DelimitedRule::GenericArrowHead),
             q,
-            Frame::ParenArrow(Phase::Types(head)),
+            Frame::ParenArrow(Box::new(Phase::Types(head))),
         )
     } else {
         parameters(head, pos)
@@ -166,7 +167,7 @@ fn annotation(head: Head, parameters: Items, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ReturnAnnotation),
         Request { pos, ..head.lead.q },
-        Frame::ParenArrow(Phase::Annotation(head, parameters, pos)),
+        Frame::ParenArrow(Box::new(Phase::Annotation(head, parameters, pos))),
     )
 }
 
@@ -185,7 +186,7 @@ fn body(input: Body) -> Step {
             context,
             ..lead.q
         },
-        Frame::ParenArrow(Phase::Body(input)),
+        Frame::ParenArrow(Box::new(Phase::Body(input))),
     )
 }
 

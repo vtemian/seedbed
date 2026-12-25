@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["app"]
+
+[tool.seedbed.allow.sync-in-async]
+"app/jobs.py::os.replace" = "file work has no async form"
+"app/jobs.py::gone" = "no longer there"

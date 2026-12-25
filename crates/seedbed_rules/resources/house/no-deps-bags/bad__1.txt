@@ -1,0 +1,9 @@
+5:9: parameter deps: Deps is a deps bag
+9:15: parameter b: AppDependencies is a deps bag
+9:36: parameter c: ToolRuntime is a deps bag
+9:52: parameter d: app.RunDeps is a deps bag
+9:77: parameter e: 'Deps' is a deps bag
+14:5: parameter held: list['app.Dependencies'] is a deps bag
+15:5: parameter other: Optional[Deps] | None is a deps bag
+16:5: parameter marked: "Annotated['Deps', 1]" is a deps bag
+17:5: parameter tagged: Annotated[int, Depends(app.ToolRuntime)] is a deps bag

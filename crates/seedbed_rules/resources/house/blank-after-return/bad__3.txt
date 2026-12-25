@@ -1,0 +1,5 @@
+6:5: blank line needed before `a = 1`
+13:5: blank line needed before `a = 2`
+19:5: blank line needed before `a = 3`
+26:5: blank line needed before `a = 4`
+33:5: blank line needed before `a = 5`

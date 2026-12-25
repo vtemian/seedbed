@@ -1,0 +1,4 @@
+2:5: int() or float() under except ValueError/TypeError converts with a fallback; parse the value once where it enters (decision 0022) and take the typed result
+9:5: int() or float() under except ValueError/TypeError converts with a fallback; parse the value once where it enters (decision 0022) and take the typed result
+17:5: int() or float() under except ValueError/TypeError converts with a fallback; parse the value once where it enters (decision 0022) and take the typed result
+23:1: int() or float() under except ValueError/TypeError converts with a fallback; parse the value once where it enters (decision 0022) and take the typed result

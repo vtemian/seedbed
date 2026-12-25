@@ -1,0 +1,6 @@
+src/app/shapes.pyi:1:1: unused function 'area'
+src/app/tools.py:0:0: allow entry `src/app/tools.py::gone` matches no finding; delete it
+src/app/tools.py:1:1: unused import 'missing'
+src/app/tools.py:4:1: unused function 'helper'
+src/app/tools.py:8:1: unused function 'test_nothing'
+src/app/tools.py:14:5: unused variable 'other'

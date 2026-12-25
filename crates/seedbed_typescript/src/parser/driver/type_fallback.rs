@@ -7,6 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::primitive_kind;
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -59,7 +60,7 @@ fn arguments(head: Head) -> Step {
             pos: head.pos,
             ..head.root
         },
-        Frame::Types(TypeFrame::AbsentArgs(head)),
+        Frame::Types(Box::new(TypeFrame::AbsentArgs(head))),
     )
 }
 
@@ -132,7 +133,7 @@ fn recover(src: Input<'_>, state: &mut Parser, q: Request, saved: usize) -> Step
     Step::Call(
         Rule::Node(NodeRule::TypeReference),
         Request { pos, ..q },
-        Frame::Types(TypeFrame::AbsentName(head)),
+        Frame::Types(Box::new(TypeFrame::AbsentName(head))),
     )
 }
 

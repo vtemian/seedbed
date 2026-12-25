@@ -6,6 +6,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Shape {
@@ -82,7 +83,7 @@ fn request(head: Head) -> Step {
     Step::Call(
         Rule::Node(child),
         head.inner,
-        Frame::Types(TypeFrame::TupleOperand(head)),
+        Frame::Types(Box::new(TypeFrame::TupleOperand(head))),
     )
 }
 
@@ -163,7 +164,7 @@ pub(super) fn optional(inner: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         inner,
-        Frame::Types(TypeFrame::TupleOptional),
+        Frame::Types(Box::new(TypeFrame::TupleOptional)),
     )
 }
 

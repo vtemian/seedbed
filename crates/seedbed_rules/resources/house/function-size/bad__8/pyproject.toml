@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.function-size]
+"src/two.py::A.go" = "big"

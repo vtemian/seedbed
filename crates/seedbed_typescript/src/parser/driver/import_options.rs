@@ -6,6 +6,7 @@ use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 fn allowed(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::KwWith | TokenKind::KwAssert)
@@ -24,7 +25,11 @@ fn request(src: Input<'_>, state: &Parser, q: Request, saved: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ImportAttributes),
         q,
-        Frame::Types(TypeFrame::Options(saved, q.pos, q.context.type_probe)),
+        Frame::Types(Box::new(TypeFrame::Options(
+            saved,
+            q.pos,
+            q.context.type_probe,
+        ))),
     )
 }
 

@@ -741,13 +741,17 @@ private theorem beginRule_spec (src : reader.Input) (s : full.Parser) (q : full.
 theorem enter_spec (src : reader.Input) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
   induction d generalizing src with
   | zero =>
-    intro s q k ctx hd _ _ h
+    intro s q k ctx hd hm hc h
+    refine ⟨ctx, hm, hc, h, ?_, fun _ _ => id⟩
+    unfold Answer
     have hz : q.depth = 0#usize := UScalar.eq_of_val_eq hd
     rw [enter_eq, ite_eq_left hz, failed, Std.bind_ok, WP.spec_ok, hd]
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | succ d ih =>
     intro s q k ctx hd hm hc h
+    refine ⟨ctx, hm, hc, h, ?_, fun _ _ => id⟩
+    unfold Answer
     have hn : q.depth ≠ 0#usize := by scalar_tac
     rw [enter_eq, ite_eq_right hn]
     step as ⟨i, hi⟩

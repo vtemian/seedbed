@@ -1,0 +1,6 @@
+1:5: SQL text 'SELECT *, now() FROM users'
+2:5: SQL text 'SELECT DISTINCT name FROM users'
+3:5: SQL text 'select distinct * from users'
+4:5: SQL text 'SELECT *;'
+5:5: SQL text 'LISTEN jobs'
+6:5: SQL text 'LISTEN jobs ;'

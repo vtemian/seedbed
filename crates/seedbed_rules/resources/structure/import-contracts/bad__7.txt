@@ -1,0 +1,4 @@
+src/backend/api/x.py:1:1: The api process never imports the runtime: backend.api must not import backend.runtime: backend.api.x -> backend.runtime.sandbox
+src/backend/features/jobs/stream.py:1:1: The api process never runs ffmpeg: backend.features.jobs.stream must not import backend.kernel.tools.ffmpeg: backend.features.jobs.stream -> backend.kernel.tools.ffmpeg
+src/backend/kernel/data/models.py:1:1: Kernel data layers: backend.kernel.data.models must not import backend.kernel.data.db: backend.kernel.data.models -> backend.kernel.data.db
+src/backend/pipeline/steps/probe/media.py:1:1: Tool modules never import config: backend.pipeline.steps.probe.media must not import backend.kernel.config: backend.pipeline.steps.probe.media -> backend.kernel.config

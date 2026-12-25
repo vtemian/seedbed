@@ -1,0 +1,27 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Features"
+type = "independence"
+modules = ["pkg.features.*"]
+ignore_imports = ["pkg.features.a.** -> pkg.features.b"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Unused external"
+type = "forbidden"
+source_modules = ["pkg.features"]
+forbidden_modules = ["django", "pkg.features.a"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Star"
+type = "forbidden"
+source_modules = ["pkg.star"]
+forbidden_modules = ["pkg.shapes.circle"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Direct"
+type = "forbidden"
+source_modules = ["pkg.star"]
+forbidden_modules = ["pkg.features"]
+allow_indirect_imports = true

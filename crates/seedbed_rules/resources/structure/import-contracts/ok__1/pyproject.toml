@@ -1,0 +1,8 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Layers"
+type = "layers"
+containers = ["pkg.*"]
+layers = ["(gone)", "high", "one : two", "low"]

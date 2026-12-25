@@ -41,8 +41,7 @@ theorem Delivers.weaken_cursor (le : pos ≤ start)
 theorem Delivers.cursor_cut (le : pos ≤ q.pos.val) (first : Initial.Derivation)
     (h : s.log.Valid) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
-    (started : enter src t q k ⦃ next u => Delivers src q.depth.val
-      (cursorPost src q.pos.val t a) next u ⦄) :
+    (started : Launch src t q k (cursorPost src q.pos.val t a)) :
     Delivers src (q.depth.val + 1)
       (cursorPost src pos s (Initial.prependReply first (Initial.cutReply q.pos.val a)))
       (.Call k q (.Cut s.log.live q.pos)) t :=

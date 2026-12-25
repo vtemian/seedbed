@@ -65,24 +65,16 @@ variable {src : reader.Input} {s : full.Parser} {depth : Nat} {step : Step}
   {q : full.Request} {k : rule.Rule} {owner : Rule} {label : String}
   {B : Type} {a b : Initial.Reply B} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
 
-theorem Delivers.mono {Q R : Post} (h : Delivers src depth Q step s)
-    (weaken : ∀ r out, Q r out → R r out) : Delivers src depth R step s := by
-  intro limit xs stack P bounded room finish
-  exact h limit xs stack P bounded room fun r out rest result =>
-    finish r out rest (weaken r out result)
-
 theorem Children.value (ih : Children src depth) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hd : q.depth.val = depth)
     (hm : ctx.mode = specMode s.mode) (hc : EntryContext src.spec s (rule.decode k) q.context ctx) (h : s.log.Valid) :
-    enter src s q k ⦃ next t => Delivers src q.depth.val (valuePost src s
+    Launch src s q k (valuePost src s
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
-        (rule.decode k) ctx q.pos.val)) next t ⦄ := by
-  apply WP.spec_mono (ih s q k ctx hd hm hc h)
-  rintro ⟨next, t⟩ start
-  exact start.mono fun _ _ post => dispatch.StagePost.value (owner := rule.decode k) post
+        (rule.decode k) ctx q.pos.val)) := by
+  exact (ih s q k ctx hd hm hc h).mono fun _ _ post => dispatch.StagePost.value (owner := rule.decode k) post
 
 theorem Delivers.forward
-    (start : enter src s q k ⦃ next t => Delivers src q.depth.val (relatedPost rel s a) next t ⦄)
+    (start : Launch src s q k (relatedPost rel s a))
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1)
       (relatedPost rel s (Initial.markReply owner label q.pos.val a)) (.Call k q .Forward) s := by
@@ -101,7 +93,7 @@ private theorem resume_keep {r : Reply} (next : Next) (hne : r ≠ .Err (.Parse 
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
 theorem Delivers.choice {next : Next}
-    (start : enter src s q k ⦃ step t => Delivers src q.depth.val (relatedPost rel s a) step t ⦄)
+    (start : Launch src s q k (relatedPost rel s a))
     (rest : ∀ t : full.Parser, full.Extends s t → t.log.entries = s.log.entries →
       retry q next ⦃ step => Delivers src (q.depth.val + 1) (relatedPost rel t b) step t ⦄)
     (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :

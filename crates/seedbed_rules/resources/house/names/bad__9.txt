@@ -1,0 +1,4 @@
+4:1: find_user never returns None; name it get_* or return | None
+8:1: find_row never returns None; name it get_* or return | None
+12:1: _find_item never returns None; name it get_* or return | None
+16:1: find_word never returns None; name it get_* or return | None

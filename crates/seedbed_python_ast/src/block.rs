@@ -1,4 +1,4 @@
-use seedbed_python::{ExceptHandler, Mod, NodeId, NodeKind, NodeList, Stmt};
+use seedbed_python::{ExceptHandler, Mod, NodeId, NodeKind, NodeList, Stmt, TokenKind};
 
 use crate::Ast;
 
@@ -61,6 +61,33 @@ pub(crate) fn blocks(ast: &Ast, id: NodeId) -> Vec<Block<'_>> {
         | NodeKind::TypeParam(_) => {}
     }
     blocks.found
+}
+
+pub(crate) fn statement_start(ast: &Ast, id: NodeId) -> usize {
+    let start = ast.range(id).start;
+    let Some(decorator) = first_decorator(ast, id) else {
+        return start;
+    };
+    let decorated = ast.range(decorator).start;
+    let tokens = ast.tokens();
+    let before = tokens.partition_point(|token| token.range.start < decorated);
+    tokens[..before]
+        .iter()
+        .rev()
+        .find(|token| token.kind == TokenKind::At)
+        .map_or(start, |token| token.range.start)
+}
+
+fn first_decorator(ast: &Ast, id: NodeId) -> Option<NodeId> {
+    let NodeKind::Stmt(
+        Stmt::FunctionDef { decorator_list, .. }
+        | Stmt::AsyncFunctionDef { decorator_list, .. }
+        | Stmt::ClassDef { decorator_list, .. },
+    ) = ast.kind(id)
+    else {
+        return None;
+    };
+    ast.list(*decorator_list).first().copied()
 }
 
 impl Blocks<'_> {

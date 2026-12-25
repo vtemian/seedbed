@@ -6,6 +6,7 @@ use crate::parser::full::{NodeId, Parser, Request};
 use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -38,7 +39,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         lead.q,
-        Frame::Types(TypeFrame::ImportOperand(lead)),
+        Frame::Types(Box::new(TypeFrame::ImportOperand(lead))),
     )
 }
 
@@ -51,7 +52,7 @@ pub(super) fn after_operand(state: &mut Parser, lead: Lead, reply: Reply) -> Ste
                     pos: arg.stop,
                     ..lead.q
                 },
-                Frame::Types(TypeFrame::ImportOptions(lead, arg)),
+                Frame::Types(Box::new(TypeFrame::ImportOptions(lead, arg))),
             ),
             None => Step::Done(Ok(x)),
         },

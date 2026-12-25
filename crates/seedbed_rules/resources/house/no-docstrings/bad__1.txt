@@ -1,0 +1,6 @@
+1:1: module docstring
+5:5: docstring on C
+8:5: attribute docstring: a string under a constant or a field is still a docstring
+11:9: docstring on m
+14:9: docstring on a
+20:5: attribute docstring: a string under a constant or a field is still a docstring

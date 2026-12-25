@@ -1,0 +1,9 @@
+8:1: class Failure is not a dataclass, exception, shape or framework subclass
+12:1: class Shape is not a dataclass, exception, shape or framework subclass
+16:1: class Loud is not a dataclass, exception, shape or framework subclass
+20:1: class LouderStill is not a dataclass, exception, shape or framework subclass
+24:1: class Mixin is not a dataclass, exception, shape or framework subclass
+28:1: class Mixed is not a dataclass, exception, shape or framework subclass
+32:1: class Unknown is not a dataclass, exception, shape or framework subclass
+36:1: class First is not a dataclass, exception, shape or framework subclass
+40:1: class Second is not a dataclass, exception, shape or framework subclass

@@ -6,6 +6,7 @@ use crate::parser::full::{Items, Parser, Request};
 use crate::parser::modifier_list::{read_modifier_list, read_modifier_rest};
 use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, Rule};
+use alloc::boxed::Box;
 
 pub(super) enum Target {
     Parameter,
@@ -57,7 +58,7 @@ pub(super) fn begin(head: Head) -> Step {
     Step::Call(
         Rule::Items(ItemsRule::DecoratorList),
         head.at(head.inner.pos),
-        Frame::GroupFirst(head),
+        Frame::GroupFirst(Box::new(head)),
     )
 }
 
@@ -97,7 +98,7 @@ fn keywords(
     Step::Call(
         Rule::Items(ItemsRule::DecoratorList),
         child,
-        Frame::GroupTrailing(Middle { head, items, seen }),
+        Frame::GroupTrailing(Box::new(Middle { head, items, seen })),
     )
 }
 

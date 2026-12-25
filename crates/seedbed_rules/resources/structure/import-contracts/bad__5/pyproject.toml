@@ -1,0 +1,9 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Direct"
+type = "forbidden"
+source_modules = ["pkg.api"]
+forbidden_modules = ["pkg.db", "django"]
+allow_indirect_imports = true

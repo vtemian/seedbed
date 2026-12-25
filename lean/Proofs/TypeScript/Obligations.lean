@@ -721,6 +721,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.FullSourceFile, `seedbed_typescript.coverage.source_hints⟩,
    ⟨some (.whole .source_file), `seedbed_typescript.parser.full.source_file.parse_source_file_spec,
     `Proofs.TypeScript.Parser.FullSourceFile, `seedbed_typescript.coverage.parse_source_file⟩,
+   ⟨none, `seedbed_typescript.parser.driver.memory.sufficient_depth_source,
+    `Proofs.TypeScript.Parser.FullSourceDepth, `seedbed_typescript.coverage.sufficient_depth_source⟩,
    ⟨none, `seedbed_typescript.parser.full.check_keys.read_spec,
     `Proofs.TypeScript.Parser.FullKeyRead, `seedbed_typescript.coverage.read⟩,
    ⟨none, `seedbed_typescript.parser.full.check_keys.take_spec,

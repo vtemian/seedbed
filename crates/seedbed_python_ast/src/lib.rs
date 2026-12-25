@@ -2,6 +2,7 @@ mod annotation;
 mod block;
 mod children;
 mod comment;
+mod definitions;
 mod index;
 mod literal;
 mod number;
@@ -12,14 +13,15 @@ use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, ParseError, Stmt, TextRange,
-    Token, Tree, parse_checked, tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, OptionalNodeList, ParseError,
+    Stmt, TextRange, Token, Tree, parse_checked, tokenize,
 };
 
 pub use annotation::Annotation;
 pub use block::{Block, BlockName};
 pub use children::Field;
 pub use comment::{Comment, Placement};
+pub use definitions::Definitions;
 pub use literal::Constant;
 pub use number::Integer;
 pub use text::{LineIndex, Position};
@@ -132,6 +134,12 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn optional_list(&self, list: OptionalNodeList) -> &[Option<NodeId>] {
+        let start = position(list.start);
+        &self.tree.optional_lists[start..start + position(list.len)]
+    }
+
+    #[must_use]
     pub fn text(&self, range: TextRange) -> &str {
         self.source.get(range.start..range.end).unwrap_or_default()
     }
@@ -163,8 +171,18 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn definitions(&self) -> Definitions {
+        Definitions::new(self)
+    }
+
+    #[must_use]
     pub fn blocks(&self, id: NodeId) -> Vec<Block<'_>> {
         block::blocks(self, id)
+    }
+
+    #[must_use]
+    pub fn statement_start(&self, id: NodeId) -> usize {
+        block::statement_start(self, id)
     }
 
     fn is_interpolated_piece(&self, id: NodeId) -> bool {
@@ -248,6 +266,37 @@ impl Ast {
             return Some(self.text(*name));
         }
         None
+    }
+
+    #[must_use]
+    pub fn dotted_name(&self, definition: NodeId) -> Option<String> {
+        let mut names = vec![self.definition_name(definition)?];
+        let mut current = definition;
+        while let Some(outer) = self.enclosing_definition(current) {
+            names.extend(self.definition_name(outer));
+            current = outer;
+        }
+        names.reverse();
+        Some(names.join("."))
+    }
+
+    #[must_use]
+    pub fn enclosing_dotted_name(&self, id: NodeId) -> Option<String> {
+        self.dotted_name(self.enclosing_definition(id)?)
+    }
+
+    fn enclosing_definition(&self, id: NodeId) -> Option<NodeId> {
+        [self.enclosing_function(id), self.enclosing_class(id)]
+            .into_iter()
+            .flatten()
+            .max_by_key(|definition| self.position(*definition))
+    }
+
+    fn definition_name(&self, id: NodeId) -> Option<&str> {
+        if let NodeKind::Stmt(Stmt::ClassDef { name, .. }) = self.kind(id) {
+            return Some(self.text(*name));
+        }
+        self.function_name(id)
     }
 
     #[must_use]

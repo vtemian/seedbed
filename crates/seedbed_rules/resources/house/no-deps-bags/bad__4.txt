@@ -1,0 +1,7 @@
+2:5: parameter a: dict[str, RunDeps] is a deps bag
+6:5: parameter b: Deps | None is a deps bag
+10:5: parameter c: 'RunDeps' is a deps bag
+11:5: parameter d: 'app.Deps' is a deps bag
+12:5: parameter e: tuple[Deps,] is a deps bag
+13:5: parameter f: Callable[[int], ToolRuntime] is a deps bag
+14:5: parameter g: 'Deps\n' is a deps bag

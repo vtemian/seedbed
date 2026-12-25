@@ -5,6 +5,7 @@ use crate::parser::full::Request;
 use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, Mode, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Alternative {
@@ -46,7 +47,7 @@ pub(super) fn retry(q: Request, alt: Alternative) -> Step {
         Alternative::Keyword => Step::Call(
             Rule::Node(NodeRule::KeywordType),
             q,
-            Frame::Types(TypeFrame::Keyword(q)),
+            Frame::Types(Box::new(TypeFrame::Keyword(q))),
         ),
         Alternative::Asserts => candidate(q, NodeRule::AssertsPredicate, Alternative::This),
         Alternative::This => candidate(q, NodeRule::ThisType, Alternative::Query),
@@ -58,7 +59,7 @@ pub(super) fn retry(q: Request, alt: Alternative) -> Step {
         Alternative::Function => Step::Call(
             Rule::Node(NodeRule::JsdocFunctionType),
             q,
-            Frame::Types(TypeFrame::PrimaryReference(q)),
+            Frame::Types(Box::new(TypeFrame::PrimaryReference(q))),
         ),
     }
 }

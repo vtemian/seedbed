@@ -1,0 +1,10 @@
+AGENTS.md:2:11: src/app/wrapped.py does not exist
+AGENTS.md:4:22: src/app/escaped.py does not exist
+AGENTS.md:8:1: src/app/blank.py does not exist
+AGENTS.md:10:3: src/app/item.py does not exist
+AGENTS.md:12:1: src/app/heading.py does not exist
+AGENTS.md:14:3: src/app/row.py does not exist
+AGENTS.md:15:16: src/app/double.py does not exist
+AGENTS.md:16:16: src/app/unpaired.py does not exist
+AGENTS.md:17:1: src/app/models.py::hidden does not exist
+AGENTS.md:17:29: src/app/models.py::held does not exist

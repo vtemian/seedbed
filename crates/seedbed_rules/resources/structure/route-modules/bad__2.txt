@@ -1,0 +1,10 @@
+src/app/features/other/routes.py:4:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:5:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:6:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:7:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:8:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:9:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:10:1: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:11:23: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:11:53: routes.py holds only imports and route registration
+src/app/features/shop/routes.py:14:1: routes.py holds only imports and route registration

@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Site {
@@ -54,7 +55,7 @@ fn request(site: Site, head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::TypeArgument),
         child,
-        Frame::Types(TypeFrame::Angle(site, head)),
+        Frame::Types(Box::new(TypeFrame::Angle(site, head))),
     )
 }
 

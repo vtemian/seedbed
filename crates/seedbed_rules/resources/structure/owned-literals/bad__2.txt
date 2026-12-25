@@ -1,0 +1,4 @@
+app/features/run.py:2:5: a string starts with `/tmp/` outside its owners
+app/features/run.py:3:12: a string starts with `/tmp/` outside its owners
+app/features/run.py:4:15: a string starts with `/tmp/` outside its owners
+app/features/run.py:5:25: a string starts with `/tmp/` outside its owners

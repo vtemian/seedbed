@@ -1,0 +1,4 @@
+src/backend/api/x.py:1:1: The api process never loads the worker side: backend.api must not import backend.runtime.gateway: backend.api.x -> backend.runtime.gateway
+src/backend/features/agent/routes.py:1:1: Features never import each other: backend.features.agent must not import backend.features.scoring: backend.features.agent.routes -> backend.features.scoring
+src/backend/features/agent/routes.py:1:1: Roots, features, runtime, kernel: backend.features.agent must not import backend.features.scoring: backend.features.agent.routes -> backend.features.scoring
+src/backend/kernel/web/y.py:1:1: Only the data layer touches the database: backend.kernel.web must not import sqlalchemy: backend.kernel.web.y -> sqlalchemy

@@ -11,6 +11,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Head {
     saved: usize,
@@ -39,7 +40,7 @@ fn typed(state: &mut Parser, head: Head, phase: Phase, marker: Token) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         child,
-        Frame::Types(TypeFrame::ParameterType(head, phase, pos)),
+        Frame::Types(Box::new(TypeFrame::ParameterType(head, phase, pos))),
     )
 }
 
@@ -151,7 +152,7 @@ fn constraint(src: Input<'_>, state: &mut Parser, head: Head, keyword: Token) ->
     Step::Call(
         Rule::Node(NodeRule::UnaryExpression),
         child,
-        Frame::Types(TypeFrame::TypeBound(operand)),
+        Frame::Types(Box::new(TypeFrame::TypeBound(operand))),
     )
 }
 

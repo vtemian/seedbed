@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.cognitive-complexity]
+"src/two.py::A.go" = "big"

@@ -1,0 +1,2 @@
+first.py:1:1: private 'build' has 1 statement(s) (need >= 3); inline it at first.py:5
+second.py:1:1: private 'build' has 1 statement(s) (need >= 3); inline it at second.py:5

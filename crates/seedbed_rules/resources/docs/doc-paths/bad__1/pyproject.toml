@@ -1,0 +1,3 @@
+[tool.seedbed]
+source = ["src"]
+guides = ["docs/guide.md", "docs/missing.md"]

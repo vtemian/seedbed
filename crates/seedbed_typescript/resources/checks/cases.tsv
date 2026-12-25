@@ -1160,6 +1160,10 @@ member/overload_check__23.ts	ts	function_declaration.ordinary	overload_check.amb
 member/overload_check__24.ts	ts	function_declaration.ordinary	overload_check.ambient	pass
 member/overload_check__23.tsx	tsx	function_declaration.ordinary	overload_check.ambient	17:18
 member/overload_check__24.tsx	tsx	function_declaration.ordinary	overload_check.ambient	pass
+member/overload_check__25.ts	ts	function_declaration.ordinary	overload_check.export	52:53
+member/overload_check__26.ts	ts	function_declaration.ordinary	overload_check.export	pass
+member/overload_check__25.tsx	tsx	function_declaration.ordinary	overload_check.export	52:53
+member/overload_check__26.tsx	tsx	function_declaration.ordinary	overload_check.export	pass
 regex/regex_pattern__1.ts	ts	literal.regex	regex_pattern.order	3:6
 regex/regex_pattern__2.ts	ts	literal.regex	regex_pattern.order	pass
 regex/regex_pattern__1.tsx	tsx	literal.regex	regex_pattern.order	3:6

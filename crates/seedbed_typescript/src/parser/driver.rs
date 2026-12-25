@@ -1,4 +1,7 @@
+pub use self::memory::sufficient_depth;
+use self::memory::{Attempt, Memory};
 use crate::parser::reader::{Input, scan};
+use alloc::boxed::Box;
 mod accessor_signature;
 #[cfg(test)]
 #[path = "../../tests/unit/parser/driver/accessor_signature_tests.rs"]
@@ -140,6 +143,7 @@ mod mapped_body;
 mod mapped_parameter;
 mod member;
 mod member_look;
+mod memory;
 mod module_attributes;
 mod module_block;
 mod module_export;
@@ -447,7 +451,7 @@ fn begin_jsx(src: Input<'_>, state: &mut Parser, q: Request, rule: JsxRule) -> S
         JsxRule::Attribute => Step::Call(
             Rule::Node(NodeRule::JsxAttributeName),
             q,
-            Frame::Jsx(JsxFrame::AttributeName(state.log.checkpoint(), q)),
+            Frame::Jsx(Box::new(JsxFrame::AttributeName(state.log.checkpoint(), q))),
         ),
         JsxRule::Attributes => jsx_list::start(state, q, jsx_list::Part::Spread),
         JsxRule::Value => jsx_choice::value(src, state, q),
@@ -496,14 +500,14 @@ enum BinaryFrame {
 
 enum Frame {
     Bindings(BindingFrame),
-    Jsx(JsxFrame),
+    Jsx(Box<JsxFrame>),
     Members(MemberFrame),
-    Classes(ClassFrame),
-    Parameters(ParameterFrame),
+    Classes(Box<ClassFrame>),
+    Parameters(Box<ParameterFrame>),
     Statements(StatementFrame),
-    Signatures(SignatureFrame),
+    Signatures(Box<SignatureFrame>),
     Modules(ModuleFrame),
-    Types(TypeFrame),
+    Types(Box<TypeFrame>),
     Forward,
     Cut(usize, usize),
     Retry(Request, Next),
@@ -518,7 +522,7 @@ enum Frame {
     AssertionOperand(unary::Assertion, NodeId),
     UpdateOperand(Context),
     ChainStart(Request, usize, NodeId),
-    Optional(chain::Work, optional::Branch),
+    Optional(Box<chain::Work>, optional::Branch),
     ConstructorMember(constructor::Head),
     ConstructorArguments(constructor::Head, Parsed),
     ArrayElements(list::Head),
@@ -534,24 +538,26 @@ enum Frame {
     AfterYield(Request),
     AfterArrow(Request),
     ArrowBody(arrow::Head),
-    ParenArrow(paren_arrow::Phase),
-    Callable(callable::Phase),
+    ParenArrow(Box<paren_arrow::Phase>),
+    Callable(Box<callable::Phase>),
     Decorator(decorator::Head),
-    GroupFirst(groups::Head),
-    GroupTrailing(groups::Middle),
+    GroupFirst(Box<groups::Head>),
+    GroupTrailing(Box<groups::Middle>),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
 }
 
+type Slot = (Frame, Option<usize>, Option<Box<Attempt>>);
+
 struct Stack {
-    slots: Vec<(Frame, Option<usize>)>,
+    slots: Vec<Slot>,
     live: usize,
 }
 
 impl Stack {
-    fn push(&mut self, frame: (Frame, Option<usize>)) {
+    fn push(&mut self, frame: Slot) {
         if self.live < self.slots.len() {
             self.slots[self.live] = frame;
         } else {
@@ -560,14 +566,14 @@ impl Stack {
         self.live += 1;
     }
 
-    fn pop(&mut self) -> Option<(Frame, Option<usize>)> {
+    fn pop(&mut self) -> Option<Slot> {
         if self.live == 0 {
             return None;
         }
         self.live -= 1;
         Some(core::mem::replace(
             &mut self.slots[self.live],
-            (Frame::Forward, None),
+            (Frame::Forward, None, None),
         ))
     }
 }
@@ -1402,21 +1408,21 @@ fn resume_binary(src: Input<'_>, state: &mut Parser, frame: BinaryFrame, reply: 
 fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Bindings(kind) => resume_binding(src, state, kind, reply),
-        Frame::Classes(kind) => resume_class(src, state, kind, reply),
-        Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
-        Frame::Jsx(kind) => resume_jsx(src, state, kind, reply),
-        Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
+        Frame::Classes(kind) => resume_class(src, state, *kind, reply),
+        Frame::Parameters(kind) => resume_parameter(src, state, *kind, reply),
+        Frame::Jsx(kind) => resume_jsx(src, state, *kind, reply),
+        Frame::Signatures(kind) => resume_signature(src, state, *kind, reply),
         Frame::Modules(kind) => resume_module(src, state, kind, reply),
-        Frame::Types(kind) => resume_type(src, state, kind, reply),
+        Frame::Types(kind) => resume_type(src, state, *kind, reply),
         Frame::Statements(kind) => resume_statement(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
-        Frame::ParenArrow(p) => paren_arrow::resume(src, state, p, reply),
-        Frame::Callable(p) => callable::resume(src, state, p, reply),
+        Frame::ParenArrow(p) => paren_arrow::resume(src, state, *p, reply),
+        Frame::Callable(p) => callable::resume(src, state, *p, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
-        Frame::GroupFirst(head) => groups::first(src, state, head, reply),
-        Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),
+        Frame::GroupFirst(head) => groups::first(src, state, *head, reply),
+        Frame::GroupTrailing(middle) => groups::trailing(src, state, *middle, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
@@ -1437,7 +1443,7 @@ fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Ste
         Frame::ChainStart(q, saved, question) => {
             chain::after_first(state, q, saved, question, reply)
         }
-        Frame::Optional(work, branch) => optional::resume(src, state, work, branch, reply),
+        Frame::Optional(work, branch) => optional::resume(src, state, *work, branch, reply),
         Frame::ConstructorMember(head) => constructor::after_member(src, state, head, reply),
         Frame::ConstructorArguments(head, ctor) => {
             constructor::after_arguments(state, head, ctor, reply)
@@ -1477,25 +1483,37 @@ fn probe_incremental_input(
         slots: Vec::new(),
         live: 0,
     };
+    let mut seen = Memory::new(src.src.len());
     let mut step = enter(src, state, request, rule);
     loop {
         match step {
             Step::Call(target, child, frame) => {
-                stack.push((frame, src.entry));
-                step = enter(src, state, child, target);
+                let attempt = seen.attempt(src, state, target, child);
+                let known = match &attempt {
+                    Some(attempt) => seen.knows(attempt),
+                    None => false,
+                };
+                if known {
+                    let missed = Err(StageError::Parse(ParseError::Miss));
+                    step = resume(src, state, frame, missed);
+                } else {
+                    stack.push((frame, src.entry, attempt));
+                    step = enter(src, state, child, target);
+                }
             }
             Step::Doc(target, child, frame, at) => {
-                stack.push((frame, src.entry));
+                stack.push((frame, src.entry, None));
                 if src.entry.is_none() {
                     src.entry = Some(at);
                 }
                 step = enter(src, state, child, target);
             }
             Step::Done(reply) => {
-                let Some((frame, previous)) = stack.pop() else {
+                let Some((frame, previous, attempt)) = stack.pop() else {
                     return reply;
                 };
                 src.entry = previous;
+                seen.settle(attempt, state.node_count(), &reply);
                 step = resume(src, state, frame, reply);
             }
         }
@@ -2057,16 +2075,25 @@ mod tests {
             slots: Vec::new(),
             live: 0,
         };
-        stack.push((Frame::InitializerValue(5, 0), None));
-        stack.push((Frame::AfterYield(request(2)), Some(7)));
-        assert!(matches!(stack.pop(), Some((Frame::AfterYield(_), Some(7)))));
-        assert!(matches!(stack.slots.get(1), Some((Frame::Forward, None))));
-        stack.push((Frame::Forward, Some(11)));
-        assert_eq!(stack.slots.len(), 2);
-        assert!(matches!(stack.pop(), Some((Frame::Forward, Some(11)))));
+        stack.push((Frame::InitializerValue(5, 0), None, None));
+        stack.push((Frame::AfterYield(request(2)), Some(7), None));
         assert!(matches!(
             stack.pop(),
-            Some((Frame::InitializerValue(5, 0), None))
+            Some((Frame::AfterYield(_), Some(7), None))
+        ));
+        assert!(matches!(
+            stack.slots.get(1),
+            Some((Frame::Forward, None, None))
+        ));
+        stack.push((Frame::Forward, Some(11), None));
+        assert_eq!(stack.slots.len(), 2);
+        assert!(matches!(
+            stack.pop(),
+            Some((Frame::Forward, Some(11), None))
+        ));
+        assert!(matches!(
+            stack.pop(),
+            Some((Frame::InitializerValue(5, 0), None, None))
         ));
         assert!(stack.pop().is_none());
     }

@@ -9,6 +9,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Level {
@@ -53,7 +54,7 @@ fn request(head: Head, pos: usize, target: NodeRule, phase: Phase) -> Step {
     Step::Call(
         Rule::Node(target),
         child,
-        Frame::Types(TypeFrame::Series(head, phase)),
+        Frame::Types(Box::new(TypeFrame::Series(head, phase))),
     )
 }
 

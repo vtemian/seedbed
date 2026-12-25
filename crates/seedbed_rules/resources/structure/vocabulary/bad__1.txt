@@ -1,0 +1,6 @@
+app/use.py:1:8: literal repeats words of `JobState`; read them from the class
+app/use.py:2:8: literal repeats words of `JobState`; read them from the class
+app/use.py:3:8: literal repeats words of `JobState`; read them from the class
+app/use.py:4:10: literal repeats words of `JobState`; read them from the class
+app/use.py:5:8: literal repeats words of `JobState`; read them from the class
+app/use.py:12:17: literal repeats words of `JobState`; read them from the class

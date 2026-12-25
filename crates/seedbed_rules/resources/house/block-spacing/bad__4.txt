@@ -1,0 +1,7 @@
+4:5: this needs a blank line above it, the block ended
+9:9: this block needs a blank line above it
+11:9: this needs a blank line above it, the block ended
+12:9: this block needs a blank line above it
+16:9: this block needs a blank line above it
+21:9: this block needs a blank line above it
+21:9: this needs a blank line above it, the block ended

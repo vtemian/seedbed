@@ -1,0 +1,3 @@
+11:5: free_entry -> free_middle -> free_leaf: inline free_leaf into free_middle
+25:5: again_entry -> again_middle -> again_leaf: inline again_leaf into again_middle
+40:5: outside_entry -> outside_middle -> outside_leaf: inline outside_leaf into outside_middle

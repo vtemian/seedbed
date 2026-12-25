@@ -1,0 +1,8 @@
+1:5: a tuple is a dict key or value; use a NamedTuple or dataclass
+2:5: a tuple is a dict key or value; use a NamedTuple or dataclass
+3:5: a tuple is a dict key or value; use a NamedTuple or dataclass
+4:5: a tuple is a dict key or value; use a NamedTuple or dataclass
+5:5: a nested sequence is read by position; use a NamedTuple or dataclass and read its field
+6:5: a nested sequence is read by position; use a NamedTuple or dataclass and read its field
+7:5: a nested sequence is read by position; use a NamedTuple or dataclass and read its field
+8:1: a nested sequence is read by position; use a NamedTuple or dataclass and read its field

@@ -1,0 +1,3 @@
+from shop import stock
+
+def send(text: str) -> str: ...

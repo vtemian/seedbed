@@ -8,6 +8,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Head {
     saved: usize,
@@ -68,7 +69,11 @@ fn keyword(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, name: P
     Step::Call(
         Rule::Node(NodeRule::Type),
         child,
-        Frame::Types(TypeFrame::MappedConstraint(Head { saved, child, name })),
+        Frame::Types(Box::new(TypeFrame::MappedConstraint(Head {
+            saved,
+            child,
+            name,
+        }))),
     )
 }
 

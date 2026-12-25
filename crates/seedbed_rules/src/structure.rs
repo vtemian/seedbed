@@ -1,0 +1,16 @@
+pub(crate) mod banned_imports;
+mod bases;
+pub(crate) mod classes;
+mod function;
+pub(crate) mod guarded_awaits;
+pub(crate) mod import_contracts;
+pub(crate) mod indirection;
+mod inlined;
+pub(crate) mod one_liners;
+pub(crate) mod owned_literals;
+pub(crate) mod route_modules;
+pub(crate) mod secret_registration;
+pub(crate) mod shared_fan_in;
+pub(crate) mod short_functions;
+pub(crate) mod unused;
+pub(crate) mod vocabulary;

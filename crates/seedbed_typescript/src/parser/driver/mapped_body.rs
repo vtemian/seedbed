@@ -9,6 +9,7 @@ use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::parser::signed::read_optional_modifier;
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Key {
@@ -36,7 +37,7 @@ pub(super) fn remap(lead: Opening, n: Parsed) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Remap),
         Request { pos, ..lead.q },
-        Frame::Types(TypeFrame::MappedName(key, pos)),
+        Frame::Types(Box::new(TypeFrame::MappedName(key, pos))),
     )
 }
 
@@ -47,7 +48,7 @@ fn annotation(body: Body, pos: usize) -> Step {
             pos,
             ..body.key.lead.q
         },
-        Frame::Types(TypeFrame::MappedAnnotation(body, pos)),
+        Frame::Types(Box::new(TypeFrame::MappedAnnotation(body, pos))),
     )
 }
 
@@ -110,7 +111,7 @@ fn ending(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
     Step::Call(
         Rule::Items(ItemsRule::TypeMemberList),
         Request { pos: stop, ..q },
-        Frame::Types(TypeFrame::MappedMembers(tail)),
+        Frame::Types(Box::new(TypeFrame::MappedMembers(tail))),
     )
 }
 

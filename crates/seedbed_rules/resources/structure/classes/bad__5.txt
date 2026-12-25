@@ -1,0 +1,9 @@
+10:5: class Status declares behavior, move it to a module function
+17:5: class Level declares behavior, move it to a module function
+25:9: class Meta declares behavior, move it to a module function
+28:5: class Config is not a dataclass, exception, shape or framework subclass
+32:9: class Meta is not a dataclass, exception, shape or framework subclass
+36:1: class Meta is not a dataclass, exception, shape or framework subclass
+41:5: class Meta is not a dataclass, exception, shape or framework subclass
+46:5: class Meta is not a dataclass, exception, shape or framework subclass
+51:5: class Meta is not a dataclass, exception, shape or framework subclass

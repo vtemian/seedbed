@@ -7,6 +7,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Head {
     q: Request,
@@ -70,7 +71,9 @@ fn initializer(head: Head, ty: Option<NodeId>) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         head.q,
-        Frame::Signatures(SignatureFrame::Named(Phase::Initializer(head, ty))),
+        Frame::Signatures(Box::new(SignatureFrame::Named(Phase::Initializer(
+            head, ty,
+        )))),
     )
 }
 
@@ -97,7 +100,7 @@ fn select(state: &Parser, head: Head, kind: TokenKind) -> Step {
         Step::Call(
             Rule::Node(NodeRule::Annotation),
             head.q,
-            Frame::Signatures(SignatureFrame::Named(Phase::Annotation(head))),
+            Frame::Signatures(Box::new(SignatureFrame::Named(Phase::Annotation(head)))),
         )
     }
 }
@@ -126,7 +129,10 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         q,
-        Frame::Signatures(SignatureFrame::Named(Phase::Key(q, state.log.checkpoint()))),
+        Frame::Signatures(Box::new(SignatureFrame::Named(Phase::Key(
+            q,
+            state.log.checkpoint(),
+        )))),
     )
 }
 

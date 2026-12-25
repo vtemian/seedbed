@@ -1,0 +1,2 @@
+6:5: class Names declares behavior, move it to a module function
+11:1: class Point is not a dataclass, exception, shape or framework subclass

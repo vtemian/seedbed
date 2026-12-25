@@ -1,0 +1,12 @@
+4:1: os.system starts a process outside the modules in owners.processes
+5:1: os.popen starts a process outside the modules in owners.processes
+6:1: os.execv starts a process outside the modules in owners.processes
+7:1: os.execlpe starts a process outside the modules in owners.processes
+8:1: os.spawnlp starts a process outside the modules in owners.processes
+9:1: os.posix_spawnp starts a process outside the modules in owners.processes
+10:1: os.fork starts a process outside the modules in owners.processes
+11:1: os.forkpty starts a process outside the modules in owners.processes
+12:1: os.system starts a process outside the modules in owners.processes
+13:10: os.execvp starts a process outside the modules in owners.processes
+14:10: os.system starts a process outside the modules in owners.processes
+16:1: os.fork starts a process outside the modules in owners.processes

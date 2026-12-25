@@ -351,8 +351,8 @@ def Flags.ofContext (ctx : Initial.Context) : Flags :=
     disallowConditionalTypes := !ctx.flags.allowConditionalType
     inWithStatement := ctx.flags.inWithStatement }
 
-theorem Flags.ofContext_file (kind : FileKind) (externalModule : Bool) :
-    ofContext (.forFile kind externalModule) = { ambient := kind.ambient } := rfl
+theorem Flags.ofContext_file (kind : FileKind) :
+    ofContext (.forFile kind) = { ambient := kind.ambient } := rfl
 
 theorem Flags.ofContext_type (ctx : Initial.Context) :
     ofContext (ctx.enter .type) =

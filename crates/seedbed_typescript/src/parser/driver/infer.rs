@@ -10,6 +10,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -115,7 +116,7 @@ fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         operand(q),
-        Frame::Types(TypeFrame::Infer(head, Phase::Constraint(pos))),
+        Frame::Types(Box::new(TypeFrame::Infer(head, Phase::Constraint(pos)))),
     )
 }
 
@@ -169,7 +170,7 @@ fn review(src: Input<'_>, state: &mut Parser, head: Head, kw: Token) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         operand(q),
-        Frame::Types(TypeFrame::Infer(head, Phase::Review(kw))),
+        Frame::Types(Box::new(TypeFrame::Infer(head, Phase::Review(kw)))),
     )
 }
 

@@ -1,0 +1,7 @@
+app/config.py:11:5: credential api_keys is not read in secrets(), so redaction never sees it
+app/config.py:12:5: credential db_password reads DB_PASSWORD, which app.shell.STRIPPED_ENV does not name
+app/config.py:13:5: credential private_key_path reads KEY_PATH, which app.shell.STRIPPED_ENV does not name
+app/config.py:14:5: credential apikey is not read from an env var in from_env; the checker cannot see it
+app/config.py:14:5: credential apikey is not read in secrets(), so redaction never sees it
+app/config.py:15:5: credential code_pepper is not read in secrets(), so redaction never sees it
+app/config.py:15:5: credential code_pepper reads CODE_PEPPER, which app.shell.STRIPPED_ENV does not name
