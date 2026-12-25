@@ -185,8 +185,29 @@ Parser = rt.parser-Parser
 abbrev pub Domain : Type 1
 Domain = List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 
-abbrev pub Free : Domain
-Free _ _ _ _ _ _ = Unit {0}
+abbrev pub arguments_code : Coded (Vec Word × Vec Word)
+arguments_code = product ids_code ids_code
+
+abbrev pub arguments_view : Vec Word × Vec Word → Ids × Ids
+arguments_view = pair ids ids
+
+abbrev pub comparison_code : Coded (model.CmpOperator × Word)
+comparison_code = product model.CmpOperator-coded word_code
+
+abbrev pub comparison_view : model.CmpOperator × Word → rt.tree-CmpOperator × rt.tree-NodeId
+comparison_view = pair project.tree-CmpOperator project.tree-NodeId
+
+abbrev pub pair_code : Coded (Maybe Word × Word)
+pair_code = product key_code word_code
+
+abbrev pub pair_view : Maybe Word × Word → Option rt.tree-NodeId × rt.tree-NodeId
+pair_view = pair key project.tree-NodeId
+
+abbrev pub pairs_code : Coded (Vec (Maybe Word) × Vec Word)
+pairs_code = product (Vec-coded ⦃cα = key_code⦄) ids_code
+
+abbrev pub pairs_view : Vec (Maybe Word) × Vec Word → List (Option rt.tree-NodeId) × Ids
+pairs_view = pair (vector key_code key) ids
 
 abbrev pub Call : PairFnT model.RuleValue ⦃cT = model.RuleValue-coded⦄ → Domain
 Call = Model model.RuleValue-coded project.parser-RuleValue

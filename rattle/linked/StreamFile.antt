@@ -31,7 +31,7 @@ Statements xs old new i d v = (k : ℕ) → Read (compound k) xs old new i d v
 abbrev Rest : Domain
 Rest xs old i d = (k : ℕ) × Remaining (compound k) xs old i d
 
-abbrev Need : Domain
+abbrev pub Need : Domain
 Need xs old i d = (n : ℕ) → n + 1 ≡ d → (k : ℕ) × lines k xs old i n
 
 abbrev pub File : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0

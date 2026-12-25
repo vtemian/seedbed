@@ -154,7 +154,7 @@ parameters_body_model xs old new i d r h ready src s p b bytes same pos budget =
               (Run match_code) c slow quick ∙ z.1, z.2)
     ]
 
-abbrev parameters : Node
+abbrev pub parameters : Node
 parameters = depth word_code node (leaf word_code node parameters-body Input)
 
 abbrev params : Node
