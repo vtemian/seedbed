@@ -9,6 +9,7 @@ use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Lead {
     q: Request,
@@ -105,7 +106,9 @@ fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, po
         return Step::Call(
             Rule::Node(NodeRule::FunctionBody),
             Request { context, ..q },
-            Frame::Signatures(SignatureFrame::Accessor(Phase::Body(tail, ty, pos))),
+            Frame::Signatures(Box::new(SignatureFrame::Accessor(Phase::Body(
+                tail, ty, pos,
+            )))),
         );
     }
     match signature::stop(src, state, q) {
@@ -145,7 +148,7 @@ fn result(src: Input<'_>, state: &mut Parser, tail: Tail) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SignatureReturn),
         child,
-        Frame::Signatures(SignatureFrame::Accessor(Phase::Result(tail))),
+        Frame::Signatures(Box::new(SignatureFrame::Accessor(Phase::Result(tail)))),
     )
 }
 
@@ -191,7 +194,7 @@ fn parameters(src: Input<'_>, mode: Mode, head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::ParameterList),
         Request { pos, context, ..q },
-        Frame::Signatures(SignatureFrame::Accessor(Phase::Parameters(head))),
+        Frame::Signatures(Box::new(SignatureFrame::Accessor(Phase::Parameters(head)))),
     )
 }
 
@@ -231,7 +234,7 @@ fn after_name(state: &mut Parser, lead: Lead, reply: Reply) -> Step {
             Step::Call(
                 Rule::Delimited(DelimitedRule::TypeParameters),
                 q,
-                Frame::Signatures(SignatureFrame::Accessor(Phase::Types(key))),
+                Frame::Signatures(Box::new(SignatureFrame::Accessor(Phase::Types(key)))),
             )
         }
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
@@ -284,7 +287,7 @@ fn keyword(src: Input<'_>, state: &mut Parser, q: Request, kw: Token, getter: bo
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         child,
-        Frame::Signatures(SignatureFrame::Accessor(Phase::Name(lead))),
+        Frame::Signatures(Box::new(SignatureFrame::Accessor(Phase::Name(lead)))),
     )
 }
 

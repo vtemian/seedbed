@@ -18,7 +18,7 @@ theorem Delivers.tagged (owner : Rule) (label : String) (pos : Nat)
 
 theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.Extends s t)
     (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
-    (start : enter src t q k ⦃ next u => Delivers src q.depth.val (relatedPost rel t a) next u ⦄) :
+    (start : Launch src t q k (relatedPost rel t a)) :
     Delivers src (q.depth.val + 1)
       (relatedPost rel s (Initial.prependReply first (Initial.cutReply q.pos.val a)))
       (.Call k q (.Cut s.log.live q.pos)) t := by
@@ -52,7 +52,7 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
       by simp [tokens, ht]⟩
 
 theorem Delivers.cut_here (h : s.log.Valid)
-    (start : enter src s q k ⦃ next u => Delivers src q.depth.val (relatedPost rel s a) next u ⦄) :
+    (start : Launch src s q k (relatedPost rel s a)) :
     Delivers src (q.depth.val + 1) (relatedPost rel s (Initial.cutReply q.pos.val a))
       (.Call k q (.Cut s.log.live q.pos)) s := by
   have empty (answer : Initial.Reply B) : Initial.prependReply {} answer = answer := by

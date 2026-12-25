@@ -62,7 +62,7 @@ theorem Phase.step (phase : Phase) (p : Plan) :
 private theorem request_eq (phase : Phase) (p : Plan) :
     request p.q p.front phase =
       ok (.Call (.Node phase.target) p.q (.Signatures (.MemberBody p.q p.front phase))) := by
-  cases phase <;> rfl
+  cases phase <;> exact Std.bind_ok _ _
 
 private theorem request_spec (p : Plan) (phase : Phase) (fuel : Nat)
     (bound : phase.weight < fuel) {t : full.Parser} (h : p.Ready t) :

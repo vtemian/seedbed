@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -44,7 +45,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
             pos: span.stop,
             ..q
         },
-        Frame::Jsx(JsxFrame::TagName(lead)),
+        Frame::Jsx(Box::new(JsxFrame::TagName(lead))),
     )
 }
 
@@ -52,7 +53,7 @@ fn attrs(lead: Lead, name: NodeId, types: Option<Items>, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::JsxAttributes),
         Request { pos, ..lead.q },
-        Frame::Jsx(JsxFrame::Attributes(Head { lead, name, types })),
+        Frame::Jsx(Box::new(JsxFrame::Attributes(Head { lead, name, types }))),
     )
 }
 
@@ -70,7 +71,7 @@ pub(super) fn after_name(src: Input<'_>, state: &mut Parser, lead: Lead, reply: 
                 Ok(t) if t.kind == TokenKind::Less => Step::Call(
                     Rule::Delimited(DelimitedRule::TypeArguments),
                     Request { pos, ..lead.q },
-                    Frame::Jsx(JsxFrame::TypeArguments(lead, name)),
+                    Frame::Jsx(Box::new(JsxFrame::TypeArguments(lead, name))),
                 ),
                 Ok(_) => attrs(lead, name.id, None, pos),
             }

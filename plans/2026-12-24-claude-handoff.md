@@ -38,9 +38,10 @@ Measured on 2026-12-25 on Spark (ARM64, 20 cores) against `tests/cases` and `src
 - One valid program was refused: `declare namespace M { function f(); export function f(); }`. `exportContext` in `CheckOverload.lean` now treats ambient declarations as exported when their container has no export declaration or assignment.
 - 334 checks do not cover every source-local restriction. Missing: TS1042 on object accessors, TS1120, TS1156 on type aliases and interfaces, TS1164, TS1183 on accessors in types, TS1191, TS1196, TS1197, TS1200, TS1211, TS1300, TS1313, TS18016 on type members and outer decorators, and parts of TS1066, TS1166, TS1169, TS1170 and TS1355 that need no types.
 - Two checks report where the compiler reports an earlier modifier error instead: `import_clause_check.declare` on `declare export import` and `variable_context.unblocked` on `if (x) export const y = 1`. Inside `with`, which the compiler does not check, Rust still reports.
-- Nested `a ? (b = c) : d` takes exponential time and memory. Ten levels take 40 ms and twenty exceed 5 s. The compiler remembers failed arrow heads by position. Rust and the specification do not. `tests/cases/compiler/parsingDeepParenthensizedExpression.ts` (9 KB) triggers it.
+- Nested `a ? (b = c) : d` used to take exponential time and memory. The driver now remembers failed arrow functions, methods, mapped types and type argument lists, with proofs. `tests/cases/compiler/parsingDeepParenthensizedExpression.ts` (9 KB) went from 438 s to 0.25 s. The table needs the depth from `full::sufficient_depth`.
+- Of 3,005 nested shapes compared at 12 and 24 levels, 508 grew more than twelvefold before the table and 28 do now. Most of them put `({b = ...}) => 1` or `({[...]: 1})` inside a type or type argument, for example `f<({b = f<...>(1)}) => 1>(1)`. There a successful lookahead is parsed again, which the table does not remember. They grow by about 1.4 times a level.
 - `a < a < ...` grows quadratically: 320 operands take 0.3 s. The other 17 nesting shapes tried grow about linearly.
-- Release build without PGO on `src` (21.27 MB, best of 7): parsing 3458 ms, checks 3693 ms, both 7157 ms. `ts.createSourceFile` takes 405 ms, so parsing alone is about 8.5 times slower than the compiler's parser.
+- Release build without PGO on `src` (21.27 MB, best of 7): parsing 3527 ms, checks 3705 ms, both 7243 ms. `ts.createSourceFile` takes 414 ms, so parsing alone is about 8.5 times slower than the compiler's parser.
 
 ## Resume
 

@@ -7,12 +7,13 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 pub(super) fn start(q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ImportTypeBody),
         q,
-        Frame::Types(TypeFrame::ImportPlain(q)),
+        Frame::Types(Box::new(TypeFrame::ImportPlain(q))),
     )
 }
 
@@ -31,7 +32,7 @@ fn prefixed(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ImportTypeBody),
         Request { pos: kw.stop, ..q },
-        Frame::Types(TypeFrame::ImportOf(saved, kw.start, q.context)),
+        Frame::Types(Box::new(TypeFrame::ImportOf(saved, kw.start, q.context))),
     )
 }
 

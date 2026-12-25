@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Front {
     pub(super) saved: usize,
@@ -35,7 +36,7 @@ fn request(q: Request, front: Front) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ThisParameter),
         q,
-        Frame::Parameters(ParameterFrame::ParameterThis(q, front)),
+        Frame::Parameters(Box::new(ParameterFrame::ParameterThis(q, front))),
     )
 }
 

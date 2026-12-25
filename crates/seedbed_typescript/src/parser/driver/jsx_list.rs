@@ -5,6 +5,7 @@ use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Part {
@@ -27,7 +28,7 @@ fn request(head: Head, part: Part, first: Option<usize>) -> Step {
     Step::Call(
         Rule::Node(rule),
         q,
-        Frame::Jsx(JsxFrame::List(head, part, first)),
+        Frame::Jsx(Box::new(JsxFrame::List(head, part, first))),
     )
 }
 

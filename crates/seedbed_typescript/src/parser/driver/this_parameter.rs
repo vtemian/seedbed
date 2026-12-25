@@ -6,6 +6,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Head {
     saved: usize,
@@ -36,7 +37,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step 
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         child,
-        Frame::Parameters(ParameterFrame::ThisType(head)),
+        Frame::Parameters(Box::new(ParameterFrame::ThisType(head))),
     )
 }
 

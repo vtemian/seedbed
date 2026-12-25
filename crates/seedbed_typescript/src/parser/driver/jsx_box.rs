@@ -9,6 +9,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Form {
@@ -121,7 +122,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, form: Fo
             context,
             ..inner
         },
-        Frame::Jsx(JsxFrame::Container(head)),
+        Frame::Jsx(Box::new(JsxFrame::Container(head))),
     )
 }
 

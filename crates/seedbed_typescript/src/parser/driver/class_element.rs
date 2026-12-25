@@ -7,6 +7,7 @@ use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{ClassMemberFlags, Items, Kind, Node, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Phase {
@@ -24,7 +25,7 @@ pub(super) fn start(q: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SemicolonElement),
         q,
-        Frame::Classes(ClassFrame::Empty(q)),
+        Frame::Classes(Box::new(ClassFrame::Empty(q))),
     )
 }
 
@@ -63,7 +64,7 @@ fn request(q: Request, front: Front, phase: Phase) -> Step {
     Step::Call(
         Rule::Node(target),
         child(q, phase),
-        Frame::Classes(ClassFrame::Member(q, front, phase)),
+        Frame::Classes(Box::new(ClassFrame::Member(q, front, phase))),
     )
 }
 

@@ -7,6 +7,7 @@ use crate::parser::primary::record;
 use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Next {
@@ -19,7 +20,7 @@ fn request(q: Request, rule: NodeRule, next: Next) -> Step {
     Step::Call(
         Rule::Node(rule),
         strip(q),
-        Frame::Jsx(JsxFrame::Next(q, next)),
+        Frame::Jsx(Box::new(JsxFrame::Next(q, next))),
     )
 }
 
@@ -79,7 +80,7 @@ pub(super) fn root(q: Request, update: bool) -> Step {
     Step::Call(
         Rule::Node(NodeRule::JsxFragment),
         q,
-        Frame::Jsx(JsxFrame::Root(q, update)),
+        Frame::Jsx(Box::new(JsxFrame::Root(q, update))),
     )
 }
 
@@ -110,7 +111,7 @@ pub(super) fn root_result(
         return Step::Call(
             Rule::Node(NodeRule::JsxElement),
             q,
-            Frame::Jsx(JsxFrame::Tag(q, phase.1)),
+            Frame::Jsx(Box::new(JsxFrame::Tag(q, phase.1))),
         );
     }
     finish(src, state, q, phase.1, reply)

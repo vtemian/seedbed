@@ -45,7 +45,7 @@ private theorem assignment_fallback (src : reader.Input) (s : full.Parser) (q : 
 private theorem assignment_choice {src : reader.Input} {s : full.Parser} {q : full.Request}
     {k : rule.Rule} {frame : Frame} {label : String} {a b : Initial.Reply Full.Node}
     (which : frame = .AfterYield q ∨ frame = .AfterArrow q)
-    (start : enter src s q k ⦃ next t => Delivers src q.depth.val (cursorPost src q.pos.val s a) next t ⦄)
+    (start : Launch src s q k (cursorPost src q.pos.val s a))
     (rest : ∀ t : full.Parser, full.Extends s t →
       resume src t frame (.Err (.Parse .Miss)) ⦃ next u =>
         Delivers src (q.depth.val + 1) (cursorPost src q.pos.val t b) next u ⦄) :

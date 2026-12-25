@@ -11,6 +11,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 enum Form {
     Accessor(bool),
@@ -29,7 +30,7 @@ fn name_call(lead: Lead) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PropertyName),
         lead.q,
-        Frame::Signatures(SignatureFrame::ObjectName(lead)),
+        Frame::Signatures(Box::new(SignatureFrame::ObjectName(lead))),
     )
 }
 

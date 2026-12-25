@@ -7,6 +7,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::signed::read_readonly_modifier;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 fn check(src: Input<'_>, mode: Mode, pos: usize, kind: TokenKind) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
@@ -78,7 +79,7 @@ fn binder(src: Input<'_>, state: &mut Parser, lead: Opening, pos: usize) -> Step
     Step::Call(
         Rule::Node(NodeRule::MappedTypeParameter),
         Request { pos, ..lead.q },
-        Frame::Types(TypeFrame::MappedKey(lead, pos)),
+        Frame::Types(Box::new(TypeFrame::MappedKey(lead, pos))),
     )
 }
 

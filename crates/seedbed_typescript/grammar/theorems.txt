@@ -108,6 +108,7 @@ reference_directive	seedbed_typescript.parser.full.pragma.entry.parse_reference_
 amd_directive	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive_spec	Proofs.TypeScript.Parser.FullPragmaEntry	seedbed_typescript.coverage.parse_amd_directive
 -	seedbed_typescript.parser.full.file_hints.source_hints_spec	Proofs.TypeScript.Parser.FullSourceFile	seedbed_typescript.coverage.source_hints
 source_file	seedbed_typescript.parser.full.source_file.parse_source_file_spec	Proofs.TypeScript.Parser.FullSourceFile	seedbed_typescript.coverage.parse_source_file
+-	seedbed_typescript.parser.driver.memory.sufficient_depth_source	Proofs.TypeScript.Parser.FullSourceDepth	seedbed_typescript.coverage.sufficient_depth_source
 -	seedbed_typescript.parser.full.check_keys.read_spec	Proofs.TypeScript.Parser.FullKeyRead	seedbed_typescript.coverage.read
 -	seedbed_typescript.parser.full.check_keys.take_spec	Proofs.TypeScript.Parser.FullKeyTake	seedbed_typescript.coverage.take
 -	seedbed_typescript.parser.full.check_keys.equal_spec	Proofs.TypeScript.Parser.FullKeyEqual	seedbed_typescript.coverage.equal

@@ -6,6 +6,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Phase {
@@ -20,7 +21,10 @@ pub(super) fn element(src: Input<'_>, state: &Parser, q: Request) -> Step {
         Ok(true) => Step::Call(
             Rule::Node(NodeRule::LeftHandSide),
             q,
-            Frame::Types(TypeFrame::Heritage(Phase::Head(q, state.log.checkpoint()))),
+            Frame::Types(Box::new(TypeFrame::Heritage(Phase::Head(
+                q,
+                state.log.checkpoint(),
+            )))),
         ),
     }
 }
@@ -74,7 +78,7 @@ fn suffix(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, left: Pa
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeArguments),
         Request { pos, ..q },
-        Frame::Types(TypeFrame::Heritage(Phase::Types(q, saved, left))),
+        Frame::Types(Box::new(TypeFrame::Heritage(Phase::Types(q, saved, left)))),
     )
 }
 

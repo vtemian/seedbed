@@ -8,6 +8,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Lead {
     q: Request,
@@ -73,7 +74,7 @@ pub(super) fn start(src: Input<'_>, state: &Parser, q: Request) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::IndexParameters),
         q,
-        Frame::Signatures(SignatureFrame::IndexParameters(lead)),
+        Frame::Signatures(Box::new(SignatureFrame::IndexParameters(lead))),
     )
 }
 
@@ -92,7 +93,7 @@ pub(super) fn after_parameters(state: &mut Parser, lead: Lead, reply: Reply) -> 
             Step::Call(
                 Rule::Node(NodeRule::Annotation),
                 child,
-                Frame::Signatures(SignatureFrame::IndexAnnotation(tail)),
+                Frame::Signatures(Box::new(SignatureFrame::IndexAnnotation(tail))),
             )
         }
         Err(StageError::Parse(ParseError::Miss)) => {

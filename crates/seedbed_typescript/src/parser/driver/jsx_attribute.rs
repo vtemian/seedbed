@@ -6,6 +6,7 @@ use crate::parser::full::{Context, JsxEntry, Kind, Node, NodeId, Parsed, Parser,
 use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 use crate::token::TokenKind;
 
@@ -73,7 +74,7 @@ pub(super) fn after_name(
             },
             ..q
         },
-        Frame::Jsx(JsxFrame::AttributeValue(head)),
+        Frame::Jsx(Box::new(JsxFrame::AttributeValue(head))),
     )
 }
 

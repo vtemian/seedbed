@@ -9,6 +9,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -32,7 +33,7 @@ fn colon(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, key: Pars
     Step::Call(
         Rule::Node(NodeRule::AssignmentExpression),
         q.fresh_assignment(pos),
-        Frame::Types(TypeFrame::Attribute(head)),
+        Frame::Types(Box::new(TypeFrame::Attribute(head))),
     )
 }
 

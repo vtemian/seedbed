@@ -16,12 +16,25 @@ struct Source {
 }
 
 struct Limits {
-    depth: usize,
+    depth: Option<usize>,
     nesting: usize,
 }
 
+impl Limits {
+    fn depth(&self, source: &Source) -> usize {
+        self.depth
+            .or_else(|| full::sufficient_depth(source.bytes.len()))
+            .unwrap_or(usize::MAX)
+    }
+}
+
 fn verdict(source: &Source, limits: &Limits) -> String {
-    match checked::read(&source.bytes, source.kind, limits.depth, limits.nesting) {
+    match checked::read(
+        &source.bytes,
+        source.kind,
+        limits.depth(source),
+        limits.nesting,
+    ) {
         Ok(_) => String::from("ok"),
         Err(Error::Violation(issue)) => {
             let span = issue.span;
@@ -44,7 +57,7 @@ fn time_parse(sources: &[Source], limits: &Limits) -> Duration {
     let mut total = Duration::ZERO;
     for source in sources {
         let started = Instant::now();
-        let file = full::parse_source_file(&source.bytes, source.kind, limits.depth);
+        let file = full::parse_source_file(&source.bytes, source.kind, limits.depth(source));
         drop(black_box(file));
         total += started.elapsed();
     }
@@ -54,7 +67,8 @@ fn time_parse(sources: &[Source], limits: &Limits) -> Duration {
 fn time_checks(sources: &[Source], limits: &Limits) -> Duration {
     let mut total = Duration::ZERO;
     for source in sources {
-        let Ok(file) = full::parse_source_file(&source.bytes, source.kind, limits.depth) else {
+        let Ok(file) = full::parse_source_file(&source.bytes, source.kind, limits.depth(source))
+        else {
             continue;
         };
         let started = Instant::now();
@@ -69,7 +83,12 @@ fn time_whole(sources: &[Source], limits: &Limits) -> Duration {
     let mut total = Duration::ZERO;
     for source in sources {
         let started = Instant::now();
-        let file = checked::read(&source.bytes, source.kind, limits.depth, limits.nesting);
+        let file = checked::read(
+            &source.bytes,
+            source.kind,
+            limits.depth(source),
+            limits.nesting,
+        );
         drop(black_box(file));
         total += started.elapsed();
     }
@@ -85,16 +104,11 @@ fn load(path: String) -> Option<Source> {
 #[expect(clippy::print_stdout, reason = "this example exists to print results")]
 fn main() {
     let mut arguments = env::args().skip(1);
-    let mut number = |fallback: usize| {
-        arguments
-            .next()
-            .and_then(|text| text.parse().ok())
-            .unwrap_or(fallback)
-    };
-    let repetitions = number(0);
+    let mut number = || arguments.next().and_then(|text| text.parse().ok());
+    let repetitions: usize = number().unwrap_or(0);
     let limits = Limits {
-        depth: number(4096),
-        nesting: number(4096),
+        depth: number(),
+        nesting: number().unwrap_or(usize::MAX),
     };
     let lines = io::stdin().lock().lines().map_while(Result::ok);
     let sources: Vec<Source> = lines.filter_map(load).collect();

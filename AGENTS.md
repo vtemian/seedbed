@@ -178,9 +178,20 @@ give the same answer each time, so Rust runs them once per node. `visit_split` i
 lines and compares Rust with the compiler. It lists files that only one side rejects,
 grammar errors only the compiler reports, and checks the compiler does not report at
 that range. `semantic` in `corpus.mjs` names the codes that need types, symbols, flow
-analysis or compiler options. Each Rust batch runs with a memory cap and a timeout,
-because nested `a ? (b = c) : d` takes exponential time in the full parser.
+analysis or compiler options. Each Rust batch runs with a memory cap and a timeout.
 See [the handoff](plans/2026-12-24-claude-handoff.md) for the open differences.
+
+`driver/memory.rs` remembers up to 65,536 failed arrow functions, methods, mapped types
+and expression type arguments by rule, position and context. Without it nested
+`a ? (b = c) : d` takes exponential time. An entry is stored or used only outside
+JSDoc parameter types and when the remaining depth is at least the Lean fuel bound,
+so every deeper attempt would fail in the same way. `Memory.Sound` in `DriverMemory.lean`
+states this, and `Delivers` in `DriverLoop.lean` carries it through the driver.
+A smaller depth gives the same answers without the table. Pass
+`full::sufficient_depth(length)` as the depth to `parse_source_file` or `checked::read`.
+It is twice the fuel bound, and `sufficient_depth_source` proves that no parse then runs
+out of depth. Large driver frames are boxed. Aeneas erases the box in the Lean translation.
+`tests/nesting.rs` holds shapes that used to explode.
 
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of

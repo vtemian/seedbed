@@ -10,6 +10,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Lead {
     saved: usize,
@@ -91,7 +92,9 @@ fn members(
     Step::Call(
         Rule::Delimited(DelimitedRule::ClassBody),
         child,
-        Frame::Classes(ClassFrame::Definition(Phase::Body(header, clauses))),
+        Frame::Classes(Box::new(ClassFrame::Definition(Phase::Body(
+            header, clauses,
+        )))),
     )
 }
 
@@ -104,7 +107,9 @@ fn request(header: Header, head: list::Head, empty: bool) -> Step {
     Step::Call(
         Rule::Node(NodeRule::HeritageClause),
         child,
-        Frame::Classes(ClassFrame::Definition(Phase::Clause(header, head, empty))),
+        Frame::Classes(Box::new(ClassFrame::Definition(Phase::Clause(
+            header, head, empty,
+        )))),
     )
 }
 
@@ -158,7 +163,9 @@ fn parameters(lead: Lead, name: Option<NodeId>, pos: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeParameters),
         Request { pos, ..lead.q },
-        Frame::Classes(ClassFrame::Definition(Phase::Parameters(lead, name, pos))),
+        Frame::Classes(Box::new(ClassFrame::Definition(Phase::Parameters(
+            lead, name, pos,
+        )))),
     )
 }
 
@@ -206,7 +213,7 @@ fn name(src: Input<'_>, state: &Parser, lead: Lead) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingIdentifier),
         lead.q,
-        Frame::Classes(ClassFrame::Definition(Phase::Name(lead))),
+        Frame::Classes(Box::new(ClassFrame::Definition(Phase::Name(lead)))),
     )
 }
 

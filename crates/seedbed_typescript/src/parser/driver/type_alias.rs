@@ -8,6 +8,7 @@ use crate::parser::reader::Input;
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
+use alloc::boxed::Box;
 
 pub(super) struct Tail {
     lead: Lead,
@@ -67,11 +68,11 @@ fn equal(
     Step::Call(
         Rule::Node(NodeRule::TypeAliasBody),
         Request { pos: end, ..lead.q },
-        Frame::Types(TypeFrame::Alias(Phase::Body(Tail {
+        Frame::Types(Box::new(TypeFrame::Alias(Phase::Body(Tail {
             lead,
             params,
             pos: end,
-        }))),
+        })))),
     )
 }
 
@@ -99,7 +100,7 @@ pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
         Ok(lead) => Step::Call(
             Rule::Delimited(DelimitedRule::TypeParameters),
             Request { pos: lead.pos, ..q },
-            Frame::Types(TypeFrame::Alias(Phase::Parameters(lead))),
+            Frame::Types(Box::new(TypeFrame::Alias(Phase::Parameters(lead)))),
         ),
         Err(e) => failed(e),
     }

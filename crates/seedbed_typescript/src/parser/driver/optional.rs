@@ -8,6 +8,7 @@ use crate::parser::named::{property_word, read_property_access};
 use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 
 pub(super) struct Typed {
     saved: usize,
@@ -30,7 +31,7 @@ pub(super) fn call(work: Work) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::Arguments),
         work.q,
-        Frame::Optional(work, Branch::Call),
+        Frame::Optional(Box::new(work), Branch::Call),
     )
 }
 
@@ -38,7 +39,7 @@ pub(super) fn tag(work: Work) -> Step {
     Step::Call(
         Rule::Node(NodeRule::TaggedTemplate),
         work.q,
-        Frame::Optional(work, Branch::Tag),
+        Frame::Optional(Box::new(work), Branch::Tag),
     )
 }
 
@@ -46,7 +47,7 @@ fn element(work: Work) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ElementAccess),
         work.q,
-        Frame::Optional(work, Branch::Element),
+        Frame::Optional(Box::new(work), Branch::Element),
     )
 }
 
@@ -54,7 +55,7 @@ fn angle(state: &Parser, work: Work) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
         work.q,
-        Frame::Optional(work, Branch::Angle(state.log.checkpoint())),
+        Frame::Optional(Box::new(work), Branch::Angle(state.log.checkpoint())),
     )
 }
 
@@ -129,7 +130,7 @@ fn probe(src: Input<'_>, state: &mut Parser, work: Work, saved: usize) -> Step {
     Step::Call(
         Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
         child,
-        Frame::Optional(work, Branch::Probe(saved)),
+        Frame::Optional(Box::new(work), Branch::Probe(saved)),
     )
 }
 
@@ -140,7 +141,7 @@ fn after_probe(src: Input<'_>, state: &mut Parser, work: Work, saved: usize, rep
             Step::Call(
                 Rule::Delimited(DelimitedRule::TypeArguments),
                 work.q,
-                Frame::Optional(work, Branch::Strict(saved)),
+                Frame::Optional(Box::new(work), Branch::Strict(saved)),
             )
         }
         Err(StageError::Parse(
@@ -176,7 +177,7 @@ fn typed_call(work: Work, typed: Typed) -> Step {
             pos: typed.pos,
             ..work.q
         },
-        Frame::Optional(work, Branch::TypedCall(typed)),
+        Frame::Optional(Box::new(work), Branch::TypedCall(typed)),
     )
 }
 
@@ -204,7 +205,7 @@ fn after_angle(src: Input<'_>, state: &mut Parser, work: Work, saved: usize, rep
             Step::Call(
                 Rule::Node(NodeRule::TaggedTemplate),
                 Request { pos, ..work.q },
-                Frame::Optional(work, Branch::TypedTag(head)),
+                Frame::Optional(Box::new(work), Branch::TypedTag(head)),
             )
         }
         Err(StageError::Parse(ParseError::Miss)) => probe(src, state, work, saved),

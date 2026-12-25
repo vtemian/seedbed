@@ -6,6 +6,7 @@ use crate::parser::full::{Items, Parser, Request};
 use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::Goal;
+use alloc::boxed::Box;
 
 pub(super) enum Candidate {
     Getter,
@@ -88,7 +89,7 @@ fn try_member(q: Request, candidate: Candidate) -> Step {
     Step::Call(
         Rule::Node(rule),
         child,
-        Frame::Signatures(SignatureFrame::Candidate(q, candidate)),
+        Frame::Signatures(Box::new(SignatureFrame::Candidate(q, candidate))),
     )
 }
 

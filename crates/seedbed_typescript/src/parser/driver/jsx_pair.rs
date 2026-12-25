@@ -6,6 +6,7 @@ use crate::parser::full::{Context, Items, JsxEntry, Kind, Node, NodeId, Parsed, 
 use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) enum Target {
@@ -53,7 +54,7 @@ pub(super) fn start(s: &Parser, q: Request, target: Target) -> Step {
     Step::Call(
         Rule::Node(rule),
         strip(q),
-        Frame::Jsx(JsxFrame::Pair(lead, target)),
+        Frame::Jsx(Box::new(JsxFrame::Pair(lead, target))),
     )
 }
 
@@ -74,7 +75,7 @@ fn children(head: Open) -> Step {
     Step::Call(
         Rule::Items(ItemsRule::JsxChildren),
         q,
-        Frame::Jsx(JsxFrame::Children(head)),
+        Frame::Jsx(Box::new(JsxFrame::Children(head))),
     )
 }
 
@@ -127,7 +128,11 @@ pub(super) fn after_children(s: &mut Parser, head: Open, reply: Reply) -> Step {
                 context,
                 ..outer
             };
-            Step::Call(Rule::Node(rule), q, Frame::Jsx(JsxFrame::Close(head, xs)))
+            Step::Call(
+                Rule::Node(rule),
+                q,
+                Frame::Jsx(Box::new(JsxFrame::Close(head, xs))),
+            )
         }
         Err(StageError::Parse(ParseError::Miss)) => {
             s.log.rewind(head.lead.saved);

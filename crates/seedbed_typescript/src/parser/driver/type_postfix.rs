@@ -6,6 +6,7 @@ use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+use alloc::boxed::Box;
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
@@ -128,7 +129,7 @@ fn tail(src: Input<'_>, state: &mut Parser, head: Head, mut read: cursor::Read) 
                 return Step::Call(
                     Rule::Node(NodeRule::Type),
                     Request { pos, ..head.inner },
-                    Frame::Types(TypeFrame::Index(prefix, pos)),
+                    Frame::Types(Box::new(TypeFrame::Index(prefix, pos))),
                 );
             }
             Form::Array => bracket(src, state, prefix, pos, None),
@@ -201,7 +202,7 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::PrimaryType),
         inner,
-        Frame::Types(TypeFrame::Postfix(head)),
+        Frame::Types(Box::new(TypeFrame::Postfix(head))),
     )
 }
 
