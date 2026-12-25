@@ -1,0 +1,8 @@
+app/features/score.py:1:31: `Telemetry` is named outside its owners
+app/features/score.py:2:40: `Telemetry` is named outside its owners
+app/features/score.py:3:12: `Telemetry` is named outside its owners
+app/features/score.py:6:25: `Telemetry` is named outside its owners
+app/features/score.py:7:19: `Telemetry` is named outside its owners
+app/features/score.py:10:19: `Telemetry` is named outside its owners
+app/features/score.py:12:14: `Telemetry` is named outside its owners
+app/features/score.py:13:16: `Telemetry` is named outside its owners

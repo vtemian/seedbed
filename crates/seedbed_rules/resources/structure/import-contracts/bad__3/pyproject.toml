@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Features"
+type = "independence"
+modules = ["pkg.features.*"]

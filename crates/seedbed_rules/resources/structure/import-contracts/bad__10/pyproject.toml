@@ -1,0 +1,24 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "One"
+type = "forbidden"
+source_modules = ["app.one"]
+forbidden_modules = ["app.z"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Pack"
+type = "forbidden"
+source_modules = ["app.a"]
+forbidden_modules = ["app.z", "requests"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Layers"
+type = "layers"
+layers = ["app.z", "app.one"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Apart"
+type = "independence"
+modules = ["app.one", "app.z"]

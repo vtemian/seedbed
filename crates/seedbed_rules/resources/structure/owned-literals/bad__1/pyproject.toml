@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["app"]
+
+[[tool.seedbed.owned]]
+kind = "dict-key"
+value = "status"
+owners = ["app/kernel", "**/migrations"]

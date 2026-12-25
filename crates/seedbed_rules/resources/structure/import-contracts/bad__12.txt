@@ -1,0 +1,2 @@
+src/app/one.py:2:1: Cloud: app.one must not import google.cloud: app.one -> google.cloud
+src/app/one.py:3:1: Cloud: app.one must not import google.cloud: app.one -> app.two -> google.cloud

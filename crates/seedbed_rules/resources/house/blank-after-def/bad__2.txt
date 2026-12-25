@@ -1,0 +1,1 @@
+7:1: 'go' opens on a blank line; the body starts at the signature

@@ -1,0 +1,1 @@
+app/views.py:1:9: SQL text 'SELECT a FROM t'

@@ -3,7 +3,10 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use seedbed_project::{Config, ProjectError, Role, SourceFile, discover};
+    use seedbed_project::{
+        Config, ProjectError, Role, SourceFile, discover, listed_files, templates,
+        unmatched_pattern,
+    };
 
     fn resource(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -411,5 +414,253 @@ mod tests {
             ],
         );
         assert_eq!(paths(&folder, "source = [\".\"]\n"), ["three.py"]);
+    }
+
+    fn roles(folder: &Path, body: &str) -> Vec<(String, Role)> {
+        found(folder, body)
+            .expect("the project is readable")
+            .into_iter()
+            .map(|file| (file.path, file.role))
+            .collect()
+    }
+
+    #[test]
+    fn a_pattern_finds_the_files_it_covers_and_gives_their_role() {
+        let folder = project(
+            "patterns",
+            &[
+                ("apps/users/views.py", ""),
+                ("apps/users/test_views.py", ""),
+                ("apps/users/tests/helper.py", ""),
+                ("apps/users/tests/data.txt", ""),
+                ("other/test_top.py", ""),
+                ("other/plain.py", ""),
+            ],
+        );
+        let body = "source = [\"apps\"]\ntests = [\"apps/*/tests\", \"**/test_*.py\"]\n";
+        let expected = [
+            ("apps/users/test_views.py", Role::Test),
+            ("apps/users/tests/helper.py", Role::Test),
+            ("apps/users/views.py", Role::Production),
+            ("other/test_top.py", Role::Test),
+        ];
+        let expected: Vec<(String, Role)> = expected
+            .into_iter()
+            .map(|(path, role)| (path.to_owned(), role))
+            .collect();
+        assert_eq!(roles(&folder, body), expected);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_lead_to_a_pattern_is_not_walked() {
+        let folder = project(
+            "pattern_pruned",
+            &[("packages/a/src/x.py", ""), ("packages/a/docs/x.py", "")],
+        );
+        fs::create_dir_all(folder.join("unrelated/.gitignore")).expect("made");
+        fs::create_dir_all(folder.join("packages/a/docs/.gitignore")).expect("made");
+        assert_eq!(
+            paths(&folder, "source = [\"packages/*/src\"]\n"),
+            ["packages/a/src/x.py"]
+        );
+    }
+
+    #[test]
+    fn a_hidden_folder_is_entered_only_when_a_plain_segment_names_it() {
+        let folder = project(
+            "pattern_hidden",
+            &[
+                (".venv/lib/test_a.py", ""),
+                (".github/scripts/test_b.py", ""),
+                (".github/other/test_c.py", ""),
+                ("apps/.cache/test_d.py", ""),
+                ("apps/.test_e.py", ""),
+                ("apps/test_f.py", ""),
+                (".gen/a/tests/x.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(&folder, "tests = [\"**/test_*.py\"]\n"),
+            ["apps/test_f.py"]
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "tests = [\"**/test_*.py\"]\nscripts = [\".github/scripts\", \".gen/*/tests\"]\n"
+            ),
+            [
+                ".gen/a/tests/x.py",
+                ".github/scripts/test_b.py",
+                "apps/test_f.py"
+            ]
+        );
+        assert!(found(&folder, "tests = [\"*/lib\"]\n").is_ok_and(|files| files.is_empty()));
+    }
+
+    #[test]
+    fn a_pattern_respects_gitignore_and_exclude() {
+        let folder = project(
+            "pattern_ignored",
+            &[
+                (".gitignore", "build/\n"),
+                ("build/test_a.py", ""),
+                ("vendor/test_b.py", ""),
+                ("apps/test_c.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "tests = [\"**/test_*.py\"]\nexclude = [\"vendor\"]\n"
+            ),
+            ["apps/test_c.py"]
+        );
+    }
+
+    #[test]
+    fn a_pattern_that_covers_no_python_file_is_named() {
+        let folder = project(
+            "pattern_unmatched",
+            &[("apps/x.py", ""), ("apps/web/tests/notes.txt", "")],
+        );
+        let body = "[tool.seedbed]\nsource = [\"apps\"]\ntests = [\"apps/*/tests\"]\n";
+        let config = Config::parse(body).expect("valid");
+        let files = discover(&folder, &config).expect("the walk itself succeeds");
+        assert_eq!(
+            unmatched_pattern(&config, &files),
+            Err(ProjectError::UnmatchedPattern {
+                pattern: "apps/*/tests".into()
+            })
+        );
+        fs::write(folder.join("apps/web/tests/a.py"), "").expect("written");
+        let files = discover(&folder, &config).expect("readable");
+        assert_eq!(unmatched_pattern(&config, &files), Ok(()));
+    }
+
+    #[test]
+    fn an_owner_or_within_entry_that_covers_no_python_file_is_an_error() {
+        let folder = project("owner_entries", &[("apps/a.py", "")]);
+        let row = |owners: &str, within: &str| {
+            format!(
+                "[tool.seedbed]\nsource = [\"apps\"]\n[[tool.seedbed.owned]]\nkind = \"identifier\"\nvalue = \"v\"\nowners = [\"{owners}\"]\n{within}"
+            )
+        };
+        let checked = |body: &str| {
+            let config = Config::parse(body).expect("valid");
+            let files = discover(&folder, &config).expect("readable");
+            unmatched_pattern(&config, &files)
+        };
+        assert_eq!(checked(&row("apps/a.py", "within = [\"apps\"]\n")), Ok(()));
+        assert_eq!(
+            checked(&row("apps/b.py", "")),
+            Err(ProjectError::UncoveredEntry {
+                key: "owners",
+                path: "apps/b.py".into()
+            })
+        );
+        assert_eq!(
+            checked(&row("apps/a.py", "within = [\"**/features\"]\n")),
+            Err(ProjectError::UncoveredEntry {
+                key: "within",
+                path: "**/features".into()
+            })
+        );
+    }
+
+    #[test]
+    fn exclude_reads_the_patterns_as_gitignore_does() {
+        let folder = project(
+            "exclude_patterns",
+            &[
+                ("apps/a/tests/x.py", ""),
+                ("b/apps/a/tests/x.py", ""),
+                ("apps/a/test_y.py", ""),
+                ("apps/a/keep.py", ""),
+                ("test_z.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "source = [\".\"]\nexclude = [\"apps/*/tests\", \"**/test_*.py\"]\n"
+            ),
+            ["apps/a/keep.py", "b/apps/a/tests/x.py"]
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "source = [\".\"]\nexclude = [\"tests\", \"test_*.py\"]\n"
+            ),
+            ["apps/a/keep.py"]
+        );
+        assert_eq!(
+            paths(&folder, "source = [\".\"]\nexclude = [\"**/tests/**\"]\n"),
+            ["apps/a/keep.py", "apps/a/test_y.py", "test_z.py"]
+        );
+    }
+
+    #[test]
+    fn lists_every_file_that_is_not_ignored_excluded_or_hidden() {
+        let folder = project(
+            "documents",
+            &[
+                ("AGENTS.md", ""),
+                (".gitignore", "built/\n"),
+                ("built/AGENTS.md", ""),
+                ("vendor/AGENTS.md", ""),
+                (".hidden/AGENTS.md", ""),
+                ("apps/x/CLAUDE.md", ""),
+                ("apps/x/a.py", ""),
+            ],
+        );
+        let config = Config::parse("[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"vendor\"]\n")
+            .expect("valid");
+        assert_eq!(
+            listed_files(&folder, &config, "").expect("readable").files,
+            ["AGENTS.md", "apps/x/CLAUDE.md", "apps/x/a.py"]
+        );
+        assert_eq!(
+            listed_files(&folder, &config, "apps")
+                .expect("readable")
+                .files,
+            ["apps/x/CLAUDE.md", "apps/x/a.py"]
+        );
+        assert!(
+            listed_files(&folder, &config, "absent")
+                .expect("readable")
+                .files
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn templates_are_the_html_files_of_a_templates_folder_under_the_roots() {
+        let folder = project(
+            "templates_layout",
+            &[
+                (".gitignore", "built/\n"),
+                ("apps/web/views.py", ""),
+                ("apps/web/templates/web/b.html", ""),
+                ("apps/web/templates/web/notes.txt", ""),
+                ("apps/web/pages/c.html", ""),
+                ("apps/web/templates.html", ""),
+                ("apps/web/built/templates/d.html", ""),
+                ("apps/legacy/templates/e.html", ""),
+                ("apps/.cache/templates/f.html", ""),
+                ("templates/a.html", ""),
+                ("templates/deep/er/g.html", ""),
+                ("other/templates/h.html", ""),
+            ],
+        );
+        let body = "[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"legacy\"]\n";
+        let config = Config::parse(body).expect("valid");
+        assert_eq!(
+            templates(&folder, &config).expect("readable"),
+            [
+                "apps/web/templates/web/b.html",
+                "templates/a.html",
+                "templates/deep/er/g.html",
+            ]
+        );
     }
 }

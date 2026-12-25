@@ -1,0 +1,8 @@
+1:1: name f is a single letter; say what it holds
+1:7: name a is a single letter; say what it holds
+1:10: name b_ is a single letter; say what it holds
+1:17: name c is a single letter; say what it holds
+1:21: name d is a single letter; say what it holds
+1:24: name e is a single letter; say what it holds
+1:29: name g is a single letter; say what it holds
+5:1: name h is a single letter; say what it holds

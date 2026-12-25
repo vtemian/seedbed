@@ -23,7 +23,7 @@ GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tr
 	crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean rattle/src/lexer/xid.rt rattle/src/tree.rt \
 	rattle/src/parser/dispatch.rt rattle/examples/tree/fields.rt
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus bench-rules fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph rules-contracts bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan
 .PHONY: ts-corpus ts-bench ts-file-kinds ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
@@ -110,7 +110,15 @@ rules-tools:
 	$(PYTHON) -m venv --clear .tools/rules-venv
 	.tools/rules-venv/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: --requirement tools/rules/requirements.txt
 
-rules-corpus:
+rules-graph:
+	cargo build --quiet --locked --package seedbed_project --example imports
+	$(PYTHON) tools/rules/diff_graph.py
+
+rules-contracts:
+	cargo build --quiet --locked --package seedbed_cli --bin seedbed
+	$(PYTHON) tools/rules/diff_contracts.py
+
+rules-corpus: $(if $(ONLY),,rules-graph) $(if $(filter-out import-contracts,$(ONLY)),,rules-contracts)
 	cargo build --quiet --locked --package seedbed_cli --bin seedbed --example corpus
 	$(PYTHON) tools/rules/diff_house.py $(if $(ONLY),--only $(ONLY))
 	cargo test --quiet --locked --package seedbed_python_ast --test reachable -- --ignored

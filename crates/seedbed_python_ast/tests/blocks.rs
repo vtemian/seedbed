@@ -35,6 +35,16 @@ mod tests {
     }
 
     #[test]
+    fn a_decorated_statement_starts_at_its_first_at_sign() {
+        let ast = read("x @ y\n@ (\n  a @ b\n)\n@c\ndef f(): pass\n@d\nclass C: pass\n");
+        let starts: Vec<usize> = ast
+            .children(ast.root())
+            .map(|id| ast.statement_start(id))
+            .collect();
+        assert_eq!(starts, [0, 6, 37]);
+    }
+
+    #[test]
     fn a_try_gives_every_list_in_source_order() {
         for star in ["", "*"] {
             let source = format!(

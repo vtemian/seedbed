@@ -7,9 +7,11 @@ use std::path::Path;
 use std::slice::Iter;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, ScopedJoinHandle, available_parallelism};
+use std::time::Duration;
 
 use seedbed_project::{
-    AllowEntry, Allowances, Config, ProjectError, PythonVersion, Role, SourceFile, read_file,
+    AllowEntry, Allowances, Config, FileFacts, Module, ModuleRoots, ProjectError, ProjectIndex,
+    PythonVersion, Role, SourceFile, read_file,
 };
 use seedbed_python::TextRange;
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
@@ -19,7 +21,7 @@ use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::rule::{Check, Rule};
 use crate::timings::{Stopwatch, Timings};
 
-const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
+pub(crate) const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
     major: 3,
     minor: 14,
 };
@@ -36,6 +38,7 @@ pub struct FileContext<'run> {
     pub ast: &'run Ast,
     pub semantic: &'run Semantic,
     pub config: &'run Config,
+    pub module: Option<&'run Module>,
 }
 
 pub struct RefusedFile<'run> {
@@ -47,6 +50,7 @@ pub struct RefusedFile<'run> {
 pub struct ProjectContext<'run> {
     pub root: &'run Path,
     pub files: Vec<FileContext<'run>>,
+    pub index: &'run ProjectIndex,
     pub config: &'run Config,
 }
 
@@ -168,10 +172,12 @@ type Queue<'run> = Mutex<Enumerate<Iter<'run, SourceFile>>>;
 struct Parsed {
     ast: Ast,
     semantic: Semantic,
+    module: Option<Module>,
 }
 
 struct Analysed {
     parsed: Result<Parsed, SyntaxFailure>,
+    facts: Option<FileFacts>,
     diagnostics: Vec<Diagnostic>,
     spent: Timings,
 }
@@ -190,7 +196,7 @@ impl Runner<'_> {
         let allowances = Allowances::new(self.config, &names)?;
         files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
         let workers = workers(files.len());
-        let mut analysed = self.analyse_all(&files, workers)?;
+        let mut analysed = self.analyse_all(&files, workers, scope)?;
         let mut timings = Timings {
             workers,
             ..Timings::default()
@@ -209,7 +215,10 @@ impl Runner<'_> {
             .collect();
         if scope == Scope::Whole && refused.is_empty() {
             let mut watch = Stopwatch::start();
-            diagnostics.extend(self.check_project(&files, &analysed));
+            let facts = analysed.iter_mut().filter_map(|file| file.facts.take());
+            let index = ProjectIndex::new(facts.collect());
+            timings.index += watch.lap();
+            diagnostics.extend(self.check_project(&files, &analysed, &index));
             timings.rules += watch.lap();
         }
         let mut report = Report {
@@ -240,23 +249,21 @@ impl Runner<'_> {
         }
         for entry in allowances.unused() {
             if let Some(fault) = self.left_unused(report, scope, entry) {
-                self.fault(report, entry, fault);
+                self.fault(report, entry, &fault);
             }
         }
     }
 
-    fn left_unused(
-        &self,
-        report: &Report,
-        scope: Scope,
-        entry: AllowEntry<'_>,
-    ) -> Option<&'static str> {
+    fn left_unused(&self, report: &Report, scope: Scope, entry: AllowEntry<'_>) -> Option<String> {
         if self.refuses(entry.rule) {
             return looked_at(report, scope, entry)
-                .then_some("excuses nothing: a refused file cannot be allowed");
+                .then(|| "excuses nothing: a refused file cannot be allowed".to_owned());
         }
         let stale = scope == Scope::Whole && self.could_match(report, entry);
-        stale.then_some("matches no finding; delete it")
+        stale.then(|| {
+            named_instead(report, entry)
+                .unwrap_or_else(|| "matches no finding; delete it".to_owned())
+        })
     }
 
     fn refuses(&self, name: &str) -> bool {
@@ -266,17 +273,21 @@ impl Runner<'_> {
     }
 
     fn could_match(&self, report: &Report, entry: AllowEntry<'_>) -> bool {
-        let needs_every_file = self
-            .rules
-            .iter()
-            .any(|rule| rule.name == entry.rule && matches!(rule.check, Check::Project(_)));
-        if needs_every_file {
-            return report.refused.is_empty();
-        }
-        !report
+        let refused = report
             .refused
             .iter()
-            .any(|id| entry.is_about(report.path(*id)))
+            .any(|id| entry.is_about(report.path(*id)));
+        let looked_at = || report.files.iter().any(|file| entry.is_about(&file.path));
+        match self.rules.iter().find(|rule| rule.name == entry.rule) {
+            Some(rule) => match rule.check {
+                Check::Project(_) => report.refused.is_empty(),
+                Check::FileAndProject { .. } => {
+                    report.refused.is_empty() || !refused && looked_at()
+                }
+                Check::File(_) | Check::Refused(_) => !refused,
+            },
+            None => !refused,
+        }
     }
 
     fn fault(&self, report: &mut Report, entry: AllowEntry<'_>, fault: &str) {
@@ -300,11 +311,13 @@ impl Runner<'_> {
         &self,
         files: &[SourceFile],
         workers: usize,
+        scope: Scope,
     ) -> Result<Vec<Analysed>, ProjectError> {
+        let roots = &ModuleRoots::new(self.root, self.config);
         let queue = Mutex::new(files.iter().enumerate());
-        let mut done = thread::scope(|scope| {
+        let mut done = thread::scope(|threads| {
             let running: Vec<_> = (0..workers)
-                .map(|_| scope.spawn(|| self.work(&queue)))
+                .map(|_| threads.spawn(|| self.work(&queue, roots, scope)))
                 .collect();
             running.into_iter().flat_map(finished).collect::<Vec<_>>()
         });
@@ -312,15 +325,26 @@ impl Runner<'_> {
         done.into_iter().map(|(_, analysed)| analysed).collect()
     }
 
-    fn work(&self, queue: &Queue<'_>) -> Vec<(usize, Result<Analysed, ProjectError>)> {
+    fn work(
+        &self,
+        queue: &Queue<'_>,
+        roots: &ModuleRoots,
+        scope: Scope,
+    ) -> Vec<(usize, Result<Analysed, ProjectError>)> {
         let mut done = Vec::new();
         while let Some((at, file)) = next(queue) {
-            done.push((at, self.analyse(at, file)));
+            done.push((at, self.analyse(at, file, roots, scope)));
         }
         done
     }
 
-    fn analyse(&self, at: usize, file: &SourceFile) -> Result<Analysed, ProjectError> {
+    fn analyse(
+        &self,
+        at: usize,
+        file: &SourceFile,
+        roots: &ModuleRoots,
+        scope: Scope,
+    ) -> Result<Analysed, ProjectError> {
         let mut watch = Stopwatch::start();
         let path = self.root.join(&file.path);
         let source = read_file(&path).map_err(|error| ProjectError::Unreadable {
@@ -332,9 +356,19 @@ impl Runner<'_> {
         let parse = watch.lap();
         let parsed = parsed.map(|ast| {
             let semantic = Semantic::new(&ast, annotations(self.config));
-            Parsed { ast, semantic }
+            let module = roots.module_of(&file.path);
+            Parsed {
+                ast,
+                semantic,
+                module,
+            }
         });
         let analyse = watch.lap();
+        let indexed = parsed.as_ref().ok().filter(|_| scope == Scope::Whole);
+        let facts = indexed.map(|parsed| {
+            FileFacts::new(file, parsed.module.clone(), &parsed.ast, &parsed.semantic)
+        });
+        let index = facts.as_ref().map_or(Duration::ZERO, |_| watch.lap());
         let diagnostics = match &parsed {
             Ok(parsed) => self.check_file(&self.context(at, file, parsed)),
             Err(failure) => self.check_refused(&RefusedFile {
@@ -348,10 +382,12 @@ impl Runner<'_> {
             read,
             parse,
             analyse,
+            index,
             rules: watch.lap(),
         };
         Ok(Analysed {
             parsed,
+            facts,
             diagnostics,
             spent,
         })
@@ -368,12 +404,13 @@ impl Runner<'_> {
             ast: &parsed.ast,
             semantic: &parsed.semantic,
             config: self.config,
+            module: parsed.module.as_ref(),
         }
     }
 
     fn check_file(&self, file: &FileContext<'_>) -> Vec<Diagnostic> {
         self.collect(|check, found| {
-            if let Check::File(check) = check {
+            if let Check::File(check) | Check::FileAndProject { file: check, .. } = check {
                 check(file, found);
             }
         })
@@ -387,7 +424,12 @@ impl Runner<'_> {
         })
     }
 
-    fn check_project(&self, files: &[SourceFile], analysed: &[Analysed]) -> Vec<Diagnostic> {
+    fn check_project(
+        &self,
+        files: &[SourceFile],
+        analysed: &[Analysed],
+        index: &ProjectIndex,
+    ) -> Vec<Diagnostic> {
         let parsed = files.iter().zip(analysed).enumerate();
         let project = ProjectContext {
             root: self.root,
@@ -397,10 +439,11 @@ impl Runner<'_> {
                     Some(self.context(at, file, parsed))
                 })
                 .collect(),
+            index,
             config: self.config,
         };
         self.collect(|check, found| {
-            if let Check::Project(check) = check {
+            if let Check::Project(check) | Check::FileAndProject { project: check, .. } = check {
                 found.as_project(|found| check(&project, found));
             }
         })
@@ -412,6 +455,19 @@ impl Runner<'_> {
             .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
             .collect()
     }
+}
+
+fn named_instead(report: &Report, entry: AllowEntry<'_>) -> Option<String> {
+    let subject = report
+        .diagnostics
+        .iter()
+        .filter(|found| found.rule == entry.rule && report.path(found.path) == entry.key)
+        .filter_map(|found| found.subject.as_deref())
+        .min()?;
+    Some(format!(
+        "matches only findings that have a name; write \"{}::{subject}\"",
+        entry.key
+    ))
 }
 
 fn looked_at(report: &Report, scope: Scope, entry: AllowEntry<'_>) -> bool {

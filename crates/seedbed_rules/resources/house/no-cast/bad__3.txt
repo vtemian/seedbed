@@ -1,0 +1,1 @@
+app.py:9:16: cast() tells the type checker something nobody checked; narrow with a test that fails loudly (`if value is None: raise ...`, `isinstance`) or fix the type where the value is made

@@ -56,6 +56,13 @@ pub enum ProjectError {
     SkippedRoot {
         root: String,
     },
+    UnmatchedPattern {
+        pattern: String,
+    },
+    UncoveredEntry {
+        key: &'static str,
+        path: String,
+    },
     Walk {
         reason: String,
     },
@@ -131,6 +138,13 @@ impl fmt::Display for ProjectError {
             Self::SkippedRoot { root } => write!(
                 formatter,
                 "the root `{root}` is never reached: it is git-ignored, excluded, a symbolic link or spelled in another case"
+            ),
+            Self::UnmatchedPattern { pattern } => {
+                write!(formatter, "the pattern `{pattern}` covers no Python file")
+            }
+            Self::UncoveredEntry { key, path } => write!(
+                formatter,
+                "pyproject.toml: [tool.seedbed.owned]: the `{key}` entry `{path}` covers no Python file"
             ),
             Self::Walk { reason } => write!(formatter, "{reason}"),
             Self::PathNotUtf8 { path } => {

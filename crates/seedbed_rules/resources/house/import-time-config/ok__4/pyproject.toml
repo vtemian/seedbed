@@ -1,0 +1,3 @@
+[tool.seedbed]
+source = ["src"]
+settings = "pkg.config.settings"

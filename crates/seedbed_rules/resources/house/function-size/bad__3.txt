@@ -1,0 +1,1 @@
+1:1: stores holds 9 local names (at most 8)

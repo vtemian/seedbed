@@ -1,4 +1,5 @@
 use crate::config::Config;
+use crate::pattern::PathPattern;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Role {
@@ -12,16 +13,28 @@ impl Role {
     #[must_use]
     pub fn of(config: &Config, path: &str) -> Option<Self> {
         let (_, role) = roots(config)
-            .filter(|(root, _)| contains(root, path))
-            .max_by_key(|(root, _)| depth(root))?;
+            .filter_map(|(root, role)| {
+                let depth = root.deepest_named_depth(path)?;
+                Some(((depth, !root.is_pattern(), role.precedence()), role))
+            })
+            .max_by_key(|(rank, _)| *rank)?;
         if in_migrations(path) {
             return Some(Self::Migration);
         }
         Some(role)
     }
+
+    fn precedence(self) -> u8 {
+        match self {
+            Self::Production => 0,
+            Self::Script => 1,
+            Self::Test => 2,
+            Self::Migration => 3,
+        }
+    }
 }
 
-pub(crate) fn roots(config: &Config) -> impl Iterator<Item = (&str, Role)> {
+pub(crate) fn roots(config: &Config) -> impl Iterator<Item = (&PathPattern, Role)> {
     let listed = [
         (&config.source, Role::Production),
         (&config.tests, Role::Test),
@@ -29,7 +42,7 @@ pub(crate) fn roots(config: &Config) -> impl Iterator<Item = (&str, Role)> {
     ];
     listed
         .into_iter()
-        .flat_map(|(roots, role)| roots.iter().map(move |root| (root.as_str(), role)))
+        .flat_map(|(roots, role)| roots.iter().map(move |root| (root, role)))
 }
 
 #[must_use]
@@ -39,13 +52,6 @@ pub fn contains(root: &str, path: &str) -> bool {
         || path
             .strip_prefix(root)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-}
-
-pub(crate) fn depth(root: &str) -> usize {
-    if root == "." {
-        return 0;
-    }
-    root.split('/').count()
 }
 
 fn in_migrations(path: &str) -> bool {

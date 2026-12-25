@@ -1,0 +1,8 @@
+[tool.seedbed]
+source = ["app"]
+tests = ["tests"]
+
+[[tool.seedbed.guarded]]
+first = ["store.update", "time.save"]
+second = ["events.publish"]
+decorator = "db.uninterrupted"

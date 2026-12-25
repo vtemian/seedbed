@@ -1,0 +1,5 @@
+docs/decisions:0:0: number 0004 is missing
+docs/decisions:0:0: number 0005 is used twice
+docs/decisions/0002-order.md:1:1: headings must be exactly ## Context, ## Decision, ## Consequences, ## Enforced by; found ['## Decision', '## Context', '## Consequences', '## Enforced by']
+docs/decisions/0003-title.md:1:1: first line must be '# NNNN. Title'
+docs/decisions/0005-again.md:1:1: headings must be exactly ## Context, ## Decision, ## Consequences, ## Enforced by; found ['## Context', '## Decision', '## Consequences', '## Enforced by', '## Extra']

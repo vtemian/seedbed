@@ -1,0 +1,4 @@
+1:1: unused variable 'count'
+2:1: unused variable 'count'
+6:1: unused variable 'end_of'
+7:15: unused variable 'value'

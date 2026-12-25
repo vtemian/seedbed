@@ -1,0 +1,14 @@
+8:1: parameter a of one is a bare dict
+8:1: parameter b of one is a bare list
+12:1: two returns a bare dict
+16:1: parameter args of three is a bare list
+16:1: parameter kwargs of three is a bare dict
+16:1: three returns a bare list
+21:5: four returns a bare dict
+21:5: parameter a of four is a bare Dict
+21:5: parameter b of four is a bare List
+26:1: five returns a bare dict
+26:1: parameter a of five is a bare Dict
+26:1: parameter b of five is a bare List
+26:1: parameter c of five is a bare Table
+30:1: parameter a of six is a bare list

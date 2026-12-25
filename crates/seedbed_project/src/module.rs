@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::config::Config;
-use crate::role::{Role, contains, depth, roots};
+use crate::pattern::PathPattern;
+use crate::role::{Role, roots};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Module {
@@ -38,34 +39,55 @@ impl Module {
 
 #[derive(Clone, Debug)]
 struct ModuleRoot {
-    path: String,
+    path: PathPattern,
     import_folder: String,
     is_source: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct ModuleRoots {
+    project: PathBuf,
     roots: Vec<ModuleRoot>,
+    patterns: Vec<(PathPattern, bool)>,
+}
+
+struct Candidate<'run> {
+    depth: usize,
+    is_source: bool,
+    import_folder: Option<&'run str>,
 }
 
 impl ModuleRoots {
     #[must_use]
     pub fn new(project: &Path, config: &Config) -> Self {
-        let mut roots: Vec<ModuleRoot> = roots(config)
-            .map(|(root, role)| ModuleRoot {
-                path: root.to_owned(),
-                import_folder: import_folder(project, root).to_owned(),
-                is_source: role == Role::Production,
-            })
-            .collect();
-        roots.sort_by_key(|root| depth(&root.path));
-        Self { roots }
+        let mut found = Self {
+            project: project.to_path_buf(),
+            roots: Vec::new(),
+            patterns: Vec::new(),
+        };
+        for (root, role) in roots(config) {
+            let is_source = role == Role::Production;
+            let path = root.without_trailing_double_stars();
+            if path.is_pattern() {
+                found.patterns.push((path, is_source));
+                continue;
+            }
+            found.roots.push(ModuleRoot {
+                import_folder: import_folder(project, path.as_str()).to_owned(),
+                path,
+                is_source,
+            });
+        }
+        found
     }
 
     #[must_use]
     pub fn module_of(&self, path: &str) -> Option<Module> {
         let root = self.naming_root(path)?;
-        let inside = match root.import_folder.as_str() {
+        let folder = root
+            .import_folder
+            .unwrap_or_else(|| import_folder(&self.project, prefix(path, root.depth)));
+        let inside = match folder {
             "." => path,
             folder => path.strip_prefix(folder)?.strip_prefix('/')?,
         };
@@ -86,13 +108,34 @@ impl ModuleRoots {
         })
     }
 
-    fn naming_root(&self, path: &str) -> Option<&ModuleRoot> {
-        let mut containing = self.roots.iter().filter(|root| contains(&root.path, path));
-        containing
-            .clone()
-            .rfind(|root| root.is_source)
-            .or_else(|| containing.next())
+    fn naming_root<'run>(&'run self, path: &'run str) -> Option<Candidate<'run>> {
+        let plain = self.roots.iter().filter_map(|root| {
+            Some(Candidate {
+                depth: root.path.matched_depths(path).next()?,
+                is_source: root.is_source,
+                import_folder: Some(&root.import_folder),
+            })
+        });
+        let matched = self.patterns.iter().flat_map(|(pattern, is_source)| {
+            pattern.matched_depths(path).map(|depth| Candidate {
+                depth,
+                is_source: *is_source,
+                import_folder: None,
+            })
+        });
+        let mut candidates: Vec<Candidate<'run>> = plain.chain(matched).collect();
+        candidates.sort_by_key(|candidate| candidate.depth);
+        let source = candidates.iter().rposition(|candidate| candidate.is_source);
+        candidates.into_iter().nth(source.unwrap_or(0))
     }
+}
+
+fn prefix(path: &str, depth: usize) -> &str {
+    if depth == 0 {
+        return ".";
+    }
+    let end = path.match_indices('/').nth(depth - 1);
+    end.and_then(|(end, _)| path.get(..end)).unwrap_or(path)
 }
 
 fn import_folder<'root>(project: &Path, root: &'root str) -> &'root str {

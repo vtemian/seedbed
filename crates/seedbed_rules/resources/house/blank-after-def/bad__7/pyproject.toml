@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.blank-after-def]
+"src/two.py::A.go" = "kept"
+"src/two.py::outer.inner" = "kept"

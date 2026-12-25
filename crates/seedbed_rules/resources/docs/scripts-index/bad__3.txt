@@ -1,0 +1,2 @@
+scripts/README.md:0:0: one.py is in scripts/ and not in the index
+scripts/README.md:0:0: two.sh is in scripts/ and not in the index

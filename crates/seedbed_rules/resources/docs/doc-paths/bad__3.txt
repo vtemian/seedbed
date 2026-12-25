@@ -1,0 +1,3 @@
+docs/architecture.md:4:4: src/app/gone does not exist; fix or delete the section
+docs/architecture.md:4:30: docs/nothing does not exist; fix or delete the section
+docs/architecture.md:5:5: src/app/lost does not exist; fix or delete the section

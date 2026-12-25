@@ -1,0 +1,8 @@
+10:12: main -> loaded -> read: inline read into loaded
+11:12: main -> loaded -> decoded: inline decoded into loaded
+25:13: loaded -> decoded -> parsed: inline parsed into decoded
+46:12: walk -> step -> maker: inline maker into step
+81:12: outer -> middle -> inner: inline inner into middle
+86:12: middle -> inner -> innermost: inline innermost into inner
+105:12: digging -> digger -> again: inline again into digger
+126:5: pack -> packing -> packed: inline packed into packing

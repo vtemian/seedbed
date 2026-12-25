@@ -1,0 +1,8 @@
+pyproject.toml:0:0: A: `pkg.nope` matches no module
+pyproject.toml:0:0: B: `pkg.ghost` matches no module
+pyproject.toml:0:0: C: `pkg.none.*` matches no module
+pyproject.toml:0:0: D: `pkg.gone` matches no module
+pyproject.toml:0:0: D: ignored import `pkg.one -> pkg.two` matches no import
+pyproject.toml:0:0: E: `pkg.three` and `pkg.three.inner` overlap
+pyproject.toml:0:0: F: `pkg.nowhere` matches no module
+pyproject.toml:0:0: G: `pkg.absent` matches no module

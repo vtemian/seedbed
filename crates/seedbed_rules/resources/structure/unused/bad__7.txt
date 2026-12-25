@@ -1,0 +1,5 @@
+1:1: unused variable '__secret'
+4:1: unused function '_helper'
+8:1: unused class '_Row'
+9:5: unused method '__half'
+12:5: unused method 'whole__'

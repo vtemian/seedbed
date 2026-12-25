@@ -93,9 +93,9 @@ def check_history(names: list[str], waiting: list[str]) -> list[str]:
 def check_fixtures(row: Row) -> list[str]:
     folder = RULES / "resources" / row.group / row.name
     return [
-        f"{shown(folder)}: `{row.name}` is registered and has no {kind}__<n>.py fixture"
+        f"{shown(folder)}: `{row.name}` is registered and has no {kind}__<n> fixture, file or folder"
         for kind in ("bad", "ok")
-        if not any(folder.glob(f"{kind}__*.py"))
+        if not any(path.suffix == ".py" or path.is_dir() for path in folder.glob(f"{kind}__*"))
     ]
 
 

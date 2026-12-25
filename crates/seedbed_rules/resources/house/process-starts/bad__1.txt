@@ -1,0 +1,11 @@
+1:1: subprocess starts a process outside the modules in owners.processes
+2:1: multiprocessing starts a process outside the modules in owners.processes
+2:1: pty starts a process outside the modules in owners.processes
+3:1: multiprocessing.pool starts a process outside the modules in owners.processes
+4:1: asyncio.subprocess starts a process outside the modules in owners.processes
+5:1: subprocess starts a process outside the modules in owners.processes
+6:1: asyncio.subprocess starts a process outside the modules in owners.processes
+7:1: multiprocessing.pool starts a process outside the modules in owners.processes
+9:5: subprocess starts a process outside the modules in owners.processes
+10:1: os.system starts a process outside the modules in owners.processes
+11:1: os.* starts a process outside the modules in owners.processes

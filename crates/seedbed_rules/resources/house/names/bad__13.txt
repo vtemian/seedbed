@@ -1,0 +1,1 @@
+apps/seeds/2_load.py:1:1: numbered module must define a Django migration under migrations/

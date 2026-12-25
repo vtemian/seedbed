@@ -27,8 +27,19 @@ process-starts	sisif	.	scripts.check.check_tool_calls
 shared-fan-in	sisif	.	scripts.check.check_shared_fan_in
 short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
+template-markup	sisif	.	scripts.check.check_template_markup
 untyped-collections	helmut	.	tools.check_untyped_records
+unused	venv	.	vulture
 banned-imports	none	.	it replaces ruff TID251, which is not a house script
-import-contracts	none	.	it replaces import-linter, which is not a house script
+decision-records	none	.	it reads Markdown, and the run gives its reference only Python files
+doc-paths	none	.	it reads Markdown, and the run gives its reference only Python files
+guarded-awaits	none	.	it unifies kos's check_uninterrupted.py into rows of the config, so no script reads the same definition
+import-contracts	none	.	it replaces import-linter, and make rules-contracts compares it with that
+owned-literals	none	.	it unifies three scripts of kos and helmut into rows of the config, so no script reads the same definition
+record-shapes	none	.	kos check_untyped_records names the record class Job and a deleted alias, so no script matches the unified definition
+route-modules	none	.	it unifies three scripts of kos and helmut, and none of them matches the definition
+scripts-index	none	.	it reads Markdown, and the run gives its reference only Python files
+secret-registration	none	.	kos and helmut check_secret_registration hard-code paths and differ in the credential pattern
+sync-in-async	none	.	kos check_async_io bans calls anywhere in the backend and keeps its allowances in the script
 syntax-error	none	.	it replaces no script, and the run lists every file seedbed refuses
-unused	none	.	it replaces vulture, which is not a house script
+vocabulary	none	.	it takes its words from every StrEnum and TextChoices class, which check_vocabulary.py of sisif does not

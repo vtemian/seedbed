@@ -1,0 +1,2 @@
+app.py:10:9: parameter deps: Optional[Deps] is a deps bag
+app.py:17:1: class OuterDeps is a deps bag

@@ -1,0 +1,42 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "A"
+type = "layers"
+layers = ["pkg.one", "pkg.nope"]
+
+[[tool.seedbed.imports.contracts]]
+name = "B"
+type = "forbidden"
+source_modules = ["pkg.ghost"]
+forbidden_modules = ["pkg.one"]
+
+[[tool.seedbed.imports.contracts]]
+name = "C"
+type = "independence"
+modules = ["pkg.none.*"]
+
+[[tool.seedbed.imports.contracts]]
+name = "D"
+type = "forbidden"
+source_modules = ["pkg.one"]
+forbidden_modules = ["pkg.gone"]
+ignore_imports = ["pkg.one -> pkg.two"]
+
+[[tool.seedbed.imports.contracts]]
+name = "E"
+type = "independence"
+modules = ["pkg.three", "pkg.three.inner"]
+
+[[tool.seedbed.imports.contracts]]
+name = "F"
+type = "layers"
+containers = ["pkg.nowhere"]
+layers = ["x"]
+
+[[tool.seedbed.imports.contracts]]
+name = "G"
+type = "layers"
+containers = ["pkg"]
+layers = ["one", "absent"]

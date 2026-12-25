@@ -1,0 +1,2 @@
+1:7: parameter x is annotated object or Any, so the function works out its type; parse the value once where it enters (decision 0022) and take the typed result
+2:12: str(), int() or float() of `x or <constant>` converts with a default; parse the value once where it enters (decision 0022) and take the typed result

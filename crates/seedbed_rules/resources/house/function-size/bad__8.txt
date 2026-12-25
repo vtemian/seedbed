@@ -1,0 +1,1 @@
+src/two.py:7:5: go holds 9 local names (at most 8)

@@ -1,0 +1,7 @@
+[project]
+name = "x"
+version = "0"
+requires-python = "<4"
+
+[tool.seedbed]
+source = ["."]

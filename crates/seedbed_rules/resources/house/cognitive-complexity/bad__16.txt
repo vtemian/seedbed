@@ -1,0 +1,4 @@
+1:1: countdown has a cognitive complexity of 16 (at most 15)
+36:5: walk has a cognitive complexity of 16 (at most 15)
+72:9: method has a cognitive complexity of 16 (at most 15)
+108:5: conditional_definition has a cognitive complexity of 16 (at most 15)

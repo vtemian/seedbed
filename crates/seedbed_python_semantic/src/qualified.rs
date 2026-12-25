@@ -69,6 +69,32 @@ pub(crate) fn distinct(candidates: Candidates) -> Vec<QualifiedName> {
     found
 }
 
+pub(crate) fn may_name(model: &Semantic, ast: &Ast, place: Place, paths: &[&str]) -> bool {
+    let found = candidates(model, ast, place);
+    if found
+        .iter()
+        .flatten()
+        .any(|name| paths.iter().any(|path| name.is(path)))
+    {
+        return true;
+    }
+    let tree = model.tree(ast, place);
+    let NodeKind::Expr(Expr::Name { id, .. }) = tree.kind(place.node) else {
+        return false;
+    };
+    let unbound = model.reference_at(place).is_some_and(|reference| {
+        matches!(
+            model.reference(reference).resolution,
+            Resolution::BuiltinOrStar | Resolution::StarImport | Resolution::Unresolved
+        )
+    });
+    let written = tree.identifier(*id);
+    unbound
+        && paths
+            .iter()
+            .any(|path| path.rsplit('.').next() == Some(&*written))
+}
+
 pub(crate) fn candidates(model: &Semantic, ast: &Ast, place: Place) -> Candidates {
     let tree = model.tree(ast, place);
     let mut attributes = Vec::new();

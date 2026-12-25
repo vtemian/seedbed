@@ -1,0 +1,15 @@
+a = [1, 2]
+b = [{1: 2}, {3}]
+c = [x for x in y]
+(d, e), f = g
+[(h, i), j] = k
+m = {1: [2]}
+n = {**o, 1: 2}
+p = rows["a"][0]
+q = rows[1:][0]
+r = rows[0]["a"]
+s = rows[0][i]
+t = rows[0][1:]
+u = rows[b"a"].x[0]
+v = x[(1, 2), 3]
+w = [a for a in (b, c)]

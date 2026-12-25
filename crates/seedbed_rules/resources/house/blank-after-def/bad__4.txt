@@ -1,0 +1,2 @@
+2:1: 'f' opens on a blank line; the body starts at the signature
+9:1: 'g' opens on a blank line; the body starts at the signature

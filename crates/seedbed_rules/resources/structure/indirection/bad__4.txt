@@ -1,0 +1,2 @@
+tests/helpers.py:8:5: entry -> middle -> leaf: inline leaf into middle
+work.py:8:5: entry -> middle -> leaf: inline leaf into middle

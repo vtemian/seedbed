@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["app"]
+config_class = "app.config.Config"
+stripped_env = "app.shell.STRIPPED_ENV"

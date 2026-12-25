@@ -4,9 +4,12 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output, Stdio};
 
-    const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
-    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
-    const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
+    use seedbed_rules::all;
+
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
+    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
+    const CONFIG: &str =
+        "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\n";
 
     fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("commands_{name}"));
@@ -70,16 +73,44 @@ mod tests {
         ROW.replace("a.py", path)
     }
 
+    fn counted(name: &str, counts: &str) -> String {
+        let width = all()
+            .iter()
+            .map(|rule| rule.name.len())
+            .max()
+            .unwrap_or_default();
+        format!("{name:width$}  {counts}")
+    }
+
+    fn survey() -> Vec<String> {
+        let mut quiet: Vec<&str> = all()
+            .iter()
+            .map(|rule| rule.name)
+            .filter(|name| *name != "nesting")
+            .collect();
+        quiet.sort_unstable();
+        let mut rows: Vec<String> = quiet
+            .iter()
+            .map(|name| counted(name, "0 findings in 0 files"))
+            .collect();
+        rows.push(counted("nesting", "2 findings in 2 files"));
+        rows
+    }
+
     #[test]
     fn list_names_every_rule_with_origin_and_summary() {
         let output = seedbed(&project("list", &[]), &["list"]);
         assert_eq!(output.status.code(), Some(0));
         let rows = out(&output);
-        assert_eq!(rows.len(), 2);
-        assert!(rows[0].starts_with("nesting "));
-        assert!(rows[0].contains(" house "));
-        assert!(rows[0].ends_with("control flow nested more than one level inside a function"));
-        assert!(rows[1].starts_with("syntax-error "));
+        assert_eq!(rows.len(), all().len());
+        for rule in all() {
+            let named = format!("{} ", rule.name);
+            let row = rows.iter().find(|row| row.starts_with(&named));
+            assert!(
+                row.is_some_and(|row| row.contains(" house ") && row.ends_with(rule.summary)),
+                "{named}: {rows:?}"
+            );
+        }
     }
 
     #[test]
@@ -249,7 +280,7 @@ mod tests {
             &[
                 (
                     "pyproject.toml",
-                    "[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
                 ),
                 ("src/app/a.py", ONE),
                 ("tests/t.py", ONE),
@@ -293,31 +324,20 @@ mod tests {
         assert_eq!(seedbed(&folder, &["baseline"]).status.code(), Some(0));
         let output = seedbed(&folder, &["survey"]);
         assert_eq!(output.status.code(), Some(0));
-        assert_eq!(
-            out(&output),
-            [
-                "syntax-error  0 findings in 0 files",
-                "nesting       2 findings in 2 files",
-            ]
-        );
+        assert_eq!(out(&output), survey());
         let output = seedbed(&folder, &["survey", "--rows"]);
-        assert_eq!(
-            out(&output),
-            [
-                "syntax-error  0 findings in 0 files".to_owned(),
-                "nesting       2 findings in 2 files".to_owned(),
-                format!("    {}", row("apps/a.py")),
-                format!("    {}", row("apps/web/b.py")),
-            ]
-        );
+        let mut listed = survey();
+        listed.push(format!("    {}", row("apps/a.py")));
+        listed.push(format!("    {}", row("apps/web/b.py")));
+        assert_eq!(out(&output), listed);
     }
 
     #[test]
     fn json_is_one_object_per_finding() {
         let folder = apps("json");
         let expected = [
-            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
-            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
         ];
         for arguments in [
             ["check", "--format", "json"],
@@ -354,11 +374,13 @@ mod tests {
         let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
         assert_eq!(
             stages,
-            ["discover", "read", "parse", "analyse", "rules", "total"]
+            [
+                "discover", "read", "parse", "analyse", "index", "rules", "total"
+            ]
         );
         let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
-        assert_eq!((labels[0], labels[5]), ("wall", "wall"));
-        for label in &labels[1..5] {
+        assert_eq!((labels[0], labels[6]), ("wall", "wall"));
+        for label in &labels[1..6] {
             let workers = label
                 .strip_prefix("summed over ")
                 .and_then(|rest| rest.split_once(' '))
@@ -368,9 +390,10 @@ mod tests {
                 "{label}"
             );
         }
-        assert!(rows[5].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[6].1 >= rows[0].1, "{rows:?}");
         assert!(rows[2].1 > 0, "{rows:?}");
         assert!(rows[3].1 > 0, "{rows:?}");
+        assert!(rows[4].1 > 0, "{rows:?}");
         refused(
             &folder,
             &["survey", "--timings"],
@@ -383,7 +406,7 @@ mod tests {
     #[test]
     fn a_closed_pipe_is_not_a_failure() {
         let many: String = (0..3000)
-            .map(|number| ONE.replace("def f", &format!("def f{number}")))
+            .map(|number| ONE.replace("def load", &format!("def load{number}")))
             .collect();
         let folder = project("pipe", &[("pyproject.toml", CONFIG), ("apps/a.py", &many)]);
         for (arguments, expected) in [(&["list"][..], 0), (&["check"], 1)] {
@@ -447,7 +470,10 @@ mod tests {
             &[
                 (".git/HEAD", ""),
                 (".gitignore", "*\n"),
-                ("proj/pyproject.toml", "[tool.seedbed]\nsource = [\".\"]\n"),
+                (
+                    "proj/pyproject.toml",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n",
+                ),
                 ("proj/apps/a.py", ONE),
             ],
         );
@@ -477,5 +503,57 @@ mod tests {
         let output = seedbed(&folder, &["check"]);
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(err(&output), "seedbed: no Python file found\n");
+    }
+
+    fn patterned(name: &str, tests: &str) -> PathBuf {
+        let config = format!(
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n"
+        );
+        project(
+            name,
+            &[
+                ("pyproject.toml", config.as_str()),
+                ("apps/a.py", ONE),
+                ("other/test_b.py", ONE),
+                ("other/c.py", ONE),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_pattern_that_covers_nothing_fails_a_full_run_only() {
+        let folder = patterned("unmatched", "\"**/conftest.py\"");
+        for arguments in [&["check"][..], &["check", "."], &["survey"], &["baseline"]] {
+            refused(
+                &folder,
+                arguments,
+                "the pattern `**/conftest.py` covers no Python file",
+            );
+        }
+        let output = seedbed(&folder, &["check", "apps/a.py"]);
+        assert_eq!(out(&output), [row("apps/a.py")], "{}", err(&output));
+    }
+
+    #[test]
+    fn explicit_paths_take_their_role_from_patterns() {
+        let folder = patterned("patterned", "\"**/test_*.py\"");
+        let output = seedbed(&folder, &["check", "other/test_b.py"]);
+        assert_eq!(out(&output), [row("other/test_b.py")], "{}", err(&output));
+        let output = seedbed(&folder, &["check", "other"]);
+        assert_eq!(out(&output), [row("other/test_b.py")], "{}", err(&output));
+        assert!(err(&output).contains("only the named paths"));
+        skipped(
+            &folder,
+            &["check", "other/c.py"],
+            "seedbed: skipped `other/c.py`: outside the source, tests and scripts roots",
+        );
+        for arguments in [&["check"][..], &["check", "apps", "other"]] {
+            let output = seedbed(&folder, arguments);
+            assert_eq!(out(&output), [row("apps/a.py"), row("other/test_b.py")]);
+            assert!(
+                !err(&output).contains("only the named paths"),
+                "{arguments:?}"
+            );
+        }
     }
 }

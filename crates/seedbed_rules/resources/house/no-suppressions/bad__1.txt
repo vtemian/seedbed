@@ -1,0 +1,6 @@
+1:12: lint or type suppression # noqa
+2:12: lint or type suppression #NOQA:F401
+3:8: lint or type suppression # type: ignore[assignment]
+4:8: lint or type suppression # type:ignore
+5:1: lint or type suppression # ruff: noqa
+6:1: lint or type suppression # flake8: noqa

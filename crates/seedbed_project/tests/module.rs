@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use seedbed_project::{Config, Module, ModuleRoots};
 
@@ -215,5 +215,55 @@ mod tests {
         assert_eq!(module("backend.main", false).resolve(2, None), None);
         assert_eq!(module("backend", true).resolve(2, Some("x")), None);
         assert_eq!(module("backend", true).resolve(u32::MAX, None), None);
+    }
+
+    fn made(name: &str, files: &[&str]) -> PathBuf {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        for path in files {
+            let path = folder.join(path);
+            std::fs::create_dir_all(path.parent().expect("a parent")).expect("made");
+            std::fs::write(path, "").expect("written");
+        }
+        folder
+    }
+
+    fn made_roots(folder: &Path, body: &str) -> ModuleRoots {
+        let config = Config::parse(&format!("[tool.seedbed]\n{body}")).expect("valid");
+        ModuleRoots::new(folder, &config)
+    }
+
+    #[test]
+    fn each_folder_a_source_pattern_matches_is_a_root() {
+        let folder = made(
+            "module_pattern",
+            &["packages/a/src/one/m.py", "packages/b/src/two/__init__.py"],
+        );
+        let roots = made_roots(&folder, "source = [\"packages/*/src\"]\n");
+        assert_eq!(
+            name(&roots, "packages/a/src/one/m.py").as_deref(),
+            Some("one.m")
+        );
+        assert_eq!(
+            name(&roots, "packages/b/src/two/__init__.py").as_deref(),
+            Some("two")
+        );
+        assert_eq!(name(&roots, "packages/a/other.py"), None);
+    }
+
+    #[test]
+    fn a_test_pattern_inside_a_source_root_keeps_the_source_name() {
+        let folder = made(
+            "module_test_pattern",
+            &["src/pkg/tests/test_a.py", "src/pkg/m.py", "extra/test_b.py"],
+        );
+        let roots = made_roots(
+            &folder,
+            "source = [\"src\"]\ntests = [\"src/*/tests\", \"**/test_*.py\"]\n",
+        );
+        assert_eq!(
+            name(&roots, "src/pkg/tests/test_a.py").as_deref(),
+            Some("pkg.tests.test_a")
+        );
+        assert_eq!(name(&roots, "extra/test_b.py").as_deref(), Some("test_b"));
     }
 }

@@ -5,6 +5,7 @@ import { join, relative, resolve, sep } from 'node:path'
 import { scannerDiagnostics, scannerGoals } from './scanner.mjs'
 
 const root = resolve(import.meta.dirname, '../../crates/seedbed_typescript')
+const { GIT_DIR: _folder, GIT_WORK_TREE: _tree, ...checkout } = process.env
 const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
 
 export function selected(path, only) {
@@ -53,7 +54,11 @@ function suitePaths(directory) {
     const path = relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/')
     paths.push(path)
   }
-  const tracked = execFileSync('git', ['ls-files', '-z', '--', '.'], { cwd: directory, encoding: 'utf8' })
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', '.'], {
+    cwd: directory,
+    encoding: 'utf8',
+    env: checkout,
+  })
   assert.deepEqual(paths.sort(), tracked.split('\0').filter(Boolean).sort(), 'Untracked or missing fixtures')
   return paths
 }
@@ -138,7 +143,7 @@ export function treeCases(table, sources, alternatives, only = '') {
 
 export function treeFixtures(only) {
   const directory = join(root, 'resources')
-  execFileSync('git', ['ls-files', '--error-unmatch', '--', 'trees.tsv'], { cwd: directory })
+  execFileSync('git', ['ls-files', '--error-unmatch', '--', 'trees.tsv'], { cwd: directory, env: checkout })
   const sources = new Map()
   for (const suite of ['ast', 'reject']) {
     const folder = join(directory, suite)
