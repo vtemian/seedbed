@@ -28,7 +28,7 @@ structure text.Span where
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::full::check_stack::Issue]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 75:0-78:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 93:0-96:1
     Visibility: public -/
 structure parser.full.check_stack.Issue where
   priority : Std.Usize
@@ -575,7 +575,7 @@ inductive token.Mode where
 def parser.full.NodeId := Std.Usize
 
 /-- [seedbed_typescript::parser::full::Items]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 168:0-172:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:0-176:1
     Visibility: public -/
 structure parser.full.Items where
   span : text.Span
@@ -583,7 +583,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::ObjectBody]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 231:0-236:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 235:0-240:1
     Visibility: public -/
 structure parser.full.ObjectBody where
   types : Option parser.full.Items
@@ -592,7 +592,7 @@ structure parser.full.ObjectBody where
   body : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::ObjectField]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 225:0-229:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 229:0-233:1
     Visibility: public -/
 structure parser.full.ObjectField where
   «name» : parser.full.NodeId
@@ -600,7 +600,7 @@ structure parser.full.ObjectField where
   bang : Option text.Span
 
 /-- [seedbed_typescript::parser::full::FunctionFields]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 217:0-223:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 221:0-227:1
     Visibility: public -/
 structure parser.full.FunctionFields where
   star : Option text.Span
@@ -610,7 +610,7 @@ structure parser.full.FunctionFields where
   result : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::DeclarationKind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 209:0-215:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:0-219:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.DeclarationKind where
@@ -621,7 +621,7 @@ inductive parser.full.DeclarationKind where
 | AwaitUsing : parser.full.DeclarationKind
 
 /-- [seedbed_typescript::parser::full::Access]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 188:0-194:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:0-198:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Access where
@@ -635,7 +635,7 @@ inductive parser.full.Access where
 | NonNull : parser.full.Access
 
 /-- [seedbed_typescript::parser::full::TypeOperator]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 182:0-186:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:0-190:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.TypeOperator where
@@ -644,7 +644,7 @@ inductive parser.full.TypeOperator where
 | Readonly : parser.full.TypeOperator
 
 /-- [seedbed_typescript::parser::full::ImportPhase]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 175:0-179:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:0-183:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.ImportPhase where
@@ -653,7 +653,7 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 238:0-558:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 242:0-562:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -1254,7 +1254,7 @@ structure parser.full.Context where
   class_member : Option parser.full.ClassMemberFlags
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 560:0-564:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:0-568:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1262,7 +1262,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 572:0-576:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 576:0-580:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -1348,7 +1348,7 @@ inductive parser.full.check_view.Value where
 | Derived : parser.full.check_view.Value
 
 /-- [seedbed_typescript::parser::full::check_stack::Role]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 15:0-15:27
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 33:0-33:27
     Visibility: public -/
 @[reducible]
 def parser.full.check_stack.Role := Std.Usize
@@ -1445,14 +1445,14 @@ structure check.accessor_check.Member where
   key : text.Span
 
 /-- [seedbed_typescript::parser::full::check_stack::Cursor]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 18:0-21:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 36:0-39:1
     Visibility: public -/
 structure parser.full.check_stack.Cursor where
   slot : Std.Usize
   item : Std.Usize
 
 /-- [seedbed_typescript::parser::full::check_stack::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 31:0-35:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 49:0-53:1
     Visibility: public -/
 structure parser.full.check_stack.Frame where
   parent : parser.full.check_stack.Handle
@@ -1460,7 +1460,7 @@ structure parser.full.check_stack.Frame where
   rest : parser.full.check_stack.Cursor
 
 /-- [seedbed_typescript::parser::full::check_stack::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 37:0-40:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 55:0-58:1
     Visibility: public -/
 structure parser.full.check_stack.Stack where
   slots : alloc.vec.Vec parser.full.check_stack.Frame
@@ -2376,7 +2376,7 @@ structure check.operator.Slots where
   delete_private : Option text.Span
 
 /-- [seedbed_typescript::check::overload_check::Sort]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 16:0-21:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 17:0-22:1 -/
 @[discriminant isize]
 inductive check.overload_check.Sort where
 | Function : check.overload_check.Sort
@@ -2385,7 +2385,7 @@ inductive check.overload_check.Sort where
 | Constructor : check.overload_check.Sort
 
 /-- [seedbed_typescript::check::overload_check::Subject]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 56:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 57:0-63:1 -/
 structure check.overload_check.Subject where
   node : parser.full.check_stack.Handle
   info : parser.full.check_view.Header
@@ -2394,7 +2394,7 @@ structure check.overload_check.Subject where
   seen : check.modifiers.Seen
 
 /-- [seedbed_typescript::check::overload_check::Group]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 95:0-101:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 96:0-102:1 -/
 structure check.overload_check.Group where
   first : Option parser.full.check_stack.Handle
   body : Option parser.full.check_stack.Handle
@@ -2402,8 +2402,23 @@ structure check.overload_check.Group where
   next : Option parser.full.check_stack.Handle
   later : Bool
 
+/-- [seedbed_typescript::parser::full::check_stack::Sibling]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 121:0-124:1
+    Visibility: public -/
+structure parser.full.check_stack.Sibling where
+  start : Std.Usize
+  print : Std.U64
+
+/-- [seedbed_typescript::parser::full::check_stack::Siblings]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 126:0-130:1
+    Visibility: public -/
+structure parser.full.check_stack.Siblings where
+  owner : Option parser.full.check_stack.Handle
+  slot : Std.Usize
+  list : alloc.vec.Vec parser.full.check_stack.Sibling
+
 /-- [seedbed_typescript::check::overload_check::Fault]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 183:0-196:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 294:0-307:1 -/
 @[discriminant isize]
 inductive check.overload_check.Fault where
 | Visibility : check.overload_check.Fault
@@ -2420,7 +2435,7 @@ inductive check.overload_check.Fault where
 | Ambient : check.overload_check.Fault
 
 /-- [seedbed_typescript::check::overload_check::Neighbour]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 255:0-259:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 366:0-370:1 -/
 @[discriminant isize]
 inductive check.overload_check.Neighbour where
 | Settled : check.overload_check.Neighbour
@@ -2515,7 +2530,7 @@ inductive check.tuple.Work where
   check.tuple.Work
 
 /-- [seedbed_typescript::parser::full::check_stack::Edge]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 42:0-46:1
     Visibility: public -/
 structure parser.full.check_stack.Edge where
   child : parser.full.check_stack.Handle
@@ -3282,7 +3297,7 @@ structure parser.reader.Reader where
   entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 567:0-570:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 571:0-574:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
@@ -3639,14 +3654,14 @@ inductive parser.terminator.Terminator where
   parser.terminator.Terminator
 
 /-- [seedbed_typescript::parser::full::Suffix]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 196:0-199:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 200:0-203:1
     Visibility: public -/
 structure parser.full.Suffix where
   action : parser.full.Access
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::full::Chain]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 201:0-206:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 205:0-210:1
     Visibility: public -/
 structure parser.full.Chain where
   question : parser.full.NodeId
@@ -5923,26 +5938,33 @@ structure parser.driver.Stack where
     parser.driver.memory.Attempt) × Std.Usize)
   live : Std.Usize
 
+/-- [seedbed_typescript::parser::full::check_stack::Progress]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 132:0-135:1
+    Visibility: public -/
+structure parser.full.check_stack.Progress where
+  best : Option parser.full.check_stack.Issue
+  memo : alloc.vec.Vec parser.full.check_stack.Siblings
+
 /-- Trait declaration: [seedbed_typescript::parser::full::check_stack::View]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 102:0-105:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 137:0-140:1
     Visibility: public -/
 structure parser.full.check_stack.View (Self : Type _) where
   next : Self → parser.full.check_stack.Handle →
     parser.full.check_stack.Cursor → Result (Option
     parser.full.check_stack.Edge)
   visit : Self → parser.full.check_stack.Handle →
-    parser.full.check_stack.Stack → Option parser.full.check_stack.Issue →
-    Result (Option parser.full.check_stack.Issue)
+    parser.full.check_stack.Stack → parser.full.check_stack.Progress →
+    Result parser.full.check_stack.Progress
 
 /-- [seedbed_typescript::parser::full::check_stack::Limit]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 107:0-109:1
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 142:0-144:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.check_stack.Limit where
 | Capacity : parser.full.check_stack.Limit
 
 /-- [seedbed_typescript::parser::full::check_stack::Task]
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 111:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 146:0-149:1 -/
 @[discriminant isize]
 inductive parser.full.check_stack.Task where
 | Enter : parser.full.check_stack.Handle → parser.full.check_stack.Task
@@ -5952,14 +5974,14 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::checked::Pair]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 174:0-177:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 177:0-180:1
     Visibility: public -/
 structure parser.full.checked.Pair where
   first : Option parser.full.check_stack.Issue
   second : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Abrupt]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 179:0-184:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 182:0-187:1
     Visibility: public -/
 structure parser.full.checked.Abrupt where
   duplicate : Option text.Span
@@ -5968,16 +5990,15 @@ structure parser.full.checked.Abrupt where
   labels : check.flow.Labels
 
 /-- [seedbed_typescript::parser::full::checked::Members]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 186:0-191:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 189:0-193:1
     Visibility: public -/
 structure parser.full.checked.Members where
   modifiers : Option parser.full.check_stack.Issue
   member_modifier : Option parser.full.check_stack.Issue
   class_member : Option parser.full.check_stack.Issue
-  overload : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Leaves]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 193:0-199:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 195:0-201:1
     Visibility: public -/
 structure parser.full.checked.Leaves where
   jsdoc : Option parser.full.check_stack.Issue
@@ -5987,7 +6008,7 @@ structure parser.full.checked.Leaves where
   regex : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Candidates]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 201:0-250:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 203:0-253:1
     Visibility: public -/
 structure parser.full.checked.Candidates where
   directives : check.directives.Hits
@@ -6020,6 +6041,7 @@ structure parser.full.checked.Candidates where
   fields : check.field_check.Hits
   decorator : Option parser.full.check_stack.Issue
   members : parser.full.checked.Members
+  overload : Option parser.full.check_stack.Issue
   generic_parameter : Option parser.full.check_stack.Issue
   reserved_name : Option parser.full.check_stack.Issue
   angles : Option parser.full.check_stack.Issue
@@ -6040,7 +6062,7 @@ structure parser.full.checked.Candidates where
   leaves : parser.full.checked.Leaves
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 252:0-255:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 255:0-258:1
     Visibility: public -/
 structure parser.full.checked.Suite where
   src : Slice Std.U8
@@ -6066,7 +6088,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 723:0-727:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 750:0-754:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where

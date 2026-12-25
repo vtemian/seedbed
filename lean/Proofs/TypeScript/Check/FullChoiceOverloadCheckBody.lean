@@ -1,7 +1,7 @@
 import Proofs.TypeScript.Check.FullChoiceOverloadCheckMarks
 import Proofs.TypeScript.Check.FullMethodObject
 import Proofs.TypeScript.Check.FullOperandScan
-import Proofs.TypeScript.Check.FullOverloadGroup
+import Proofs.TypeScript.Check.FullOverloadMemo
 import Proofs.TypeScript.Check.FullSite
 open Aeneas Aeneas.Std Result
 
@@ -615,33 +615,13 @@ private theorem issue_eq (env : Full.CheckEnv) (n : Full.Node) (P : List Full.An
       | false => rfl
       | true => exact settle_eq env n _ _
 
-private theorem listed_spec {f : Frame} {role : String} (code : RoleRel f.role role) :
-    listed f ⦃ r => match r with
-      | none => (role == "statements" || role == "members") = false
-      | some key => Full.CheckView.roleKey key.val = some role ∧
-          (role == "statements" || role == "members") = true ⦄ := by
-  rw [listed, site.role_eq code 0#usize "statements" rfl, Std.bind_ok]
-  cases first : role == "statements" with
-  | true =>
-    refine (WP.spec_ok _).mpr ⟨?_, rfl⟩
-    rw [beq_iff_eq.mp first]
-    rfl
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [site.role_eq code 8#usize "members" rfl, Std.bind_ok]
-    cases second : role == "members" with
-    | true =>
-      refine (WP.spec_ok _).mpr ⟨?_, rfl⟩
-      rw [beq_iff_eq.mp second]
-      rfl
-    | false => exact (WP.spec_ok _).mpr rfl
-
 theorem check_overload_check_ready (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
-    (kind : x.source_kind.spec = env.kind) :
-    check_overload_check src x h s ⦃ r => Found r
+    (kind : x.source_kind.spec = env.kind) (entry : Option Siblings)
+    (valid : ∀ e, entry = some e → e.Valid src x) :
+    check_overload_check src x h s entry ⦃ r => Found r
       (Full.ChoiceOverloadCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.overloadIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   have made : subject src x h ⦃ r => match r with
@@ -663,13 +643,13 @@ theorem check_overload_check_ready (all : Complete (specSource src) x)
       exact (WP.spec_ok _).mpr ⟨⟨incoming, hdr, beq_iff_eq.mp known, owned, facts⟩, rfl⟩
   rw [check_overload_check, issue_eq, body]
   apply WP.spec_bind made
-  intro got valid
+  intro got chosen
   cases got with
   | none =>
-    rw [valid]
+    rw [chosen]
     exact (WP.spec_ok _).mpr .none
   | some a =>
-    obtain ⟨own, yes⟩ := valid
+    obtain ⟨own, yes⟩ := chosen
     rw [yes, ite_eq_left rfl]
     apply WP.spec_bind (path.ancestor 0#usize)
     intro got up
@@ -708,7 +688,7 @@ theorem check_overload_check_ready (all : Complete (specSource src) x)
           rw [(Full.CheckView.absence _ _ absent).1]
           exact (WP.spec_ok _).mpr .none
         | some position =>
-          apply WP.spec_bind (gather_spec all own above position)
+          apply WP.spec_bind (collected_spec all own above position valid)
           intro g rel
           apply WP.spec_bind (open_ position)
           rintro _ rfl
@@ -716,10 +696,11 @@ theorem check_overload_check_ready (all : Complete (specSource src) x)
 
 theorem check_overload_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_overload_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (entry : Option Siblings) (known : ∀ e, entry = some e → e.Valid src x) :
+    check_overload_check src x h s entry ⦃ r => Found r
       (Full.ChoiceOverloadCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
   check_overload_check_ready (complete_file valid) incoming path f.env rfl
-    (congrArg parser.full.file.FileKind.spec valid.fileKind)
+    (congrArg parser.full.file.FileKind.spec valid.fileKind) entry known
 
 end seedbed_typescript.check.overload_check

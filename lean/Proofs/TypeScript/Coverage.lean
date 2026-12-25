@@ -2393,8 +2393,9 @@ theorem coverage.check_overload_check : ∀ {src : Slice U8} {x : source_file.So
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
     (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
-    (_ : (check_view.projection (specSource src) x).Path s fs),
-    check.overload_check.check_overload_check src x h s ⦃ r =>
+    (_ : (check_view.projection (specSource src) x).Path s fs)
+    (entry : Option check_stack.Siblings) (_ : ∀ e, entry = some e → e.Valid src x),
+    check.overload_check.check_overload_check src x h s entry ⦃ r =>
       check_stack.AllHits r (Full.ChoiceOverloadCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
   @check.overload_check.check_overload_check_spec
@@ -2493,8 +2494,9 @@ theorem coverage.full_check_candidates : ∀ (src : Slice U8) {x : source_file.S
     (_ : check_view.At (specSource src) x h n)
     {info : check_view.Header} (_ : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
-    (_ : (check_view.projection (specSource src) x).Path s fs),
-    checked.Suite.candidates ⟨src, x⟩ h info s ⦃ r =>
+    (_ : (check_view.projection (specSource src) x).Path s fs)
+    (entry : Option check_stack.Siblings) (_ : ∀ e, entry = some e → e.Valid src x),
+    checked.Suite.candidates ⟨src, x⟩ h info s entry ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
       ∃ tail, check_stack.Winner r.leaves.dialect tail ∧ tail.toList =
         (Full.rankedChecks Full.DialectCheck.active).filterMap

@@ -500,6 +500,12 @@ and UTF-8 byte range. Success returns the same source file.
 
 Use the original source bytes with `full::checked::run` and `Suite::new`.
 The file stores spans into that input. The `read` entry keeps them together.
+At each node `Suite::survey` reads the header once and passes it to `Suite::candidates`
+and the checks that take it. A few checks still read their own. For a function, method
+or constructor in a statement or member list, `recall` also keeps the start and name
+fingerprint of each sibling. It holds one such list per level and reuses it for the
+later siblings under the same owner. The overload check compares in full only the
+siblings with the same fingerprint and the first one that starts after the node.
 `Suite::candidates` collects operator, tuple and index signature issues,
 one possible issue for each of the six signature and method groups and
 at most one enum, JSX or angle issue at each node. `merge_local` compares
@@ -2468,8 +2474,12 @@ equal names have equal fingerprints, so skipping a pair is sound.
 
 After an overload signature, a neighbour with a body and a name that needs type
 information settles the check without an issue. `class C{f();[x](){}}` passes
-here, while the compiler resolves `x` and reports TS2389. The object, class and
-overload checks scan siblings for each member and can take quadratic time.
+here, while the compiler resolves `x` and reports TS2389. The object and class
+checks scan siblings for each member and can take quadratic time. The overload
+check still passes over the whole sibling list for each member, at a much lower
+cost per sibling. A member without a readable name, such as `[x](){}`, has no
+fingerprint and is compared with every sibling that has none. For an ambient function
+at file or module level, `reexports` scans all siblings. Both cases are quadratic.
 
 `dynamic_name` refuses a computed name that is not a literal, a signed number or
 a dotted name in the places where the compiler reports TS1164 to TS1170.

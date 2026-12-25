@@ -53,6 +53,8 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
   methods : MethodHits env v hits.ctor hits.method hits.generator
   classes : ClassHits env v hits.heritage hits.class_private hits.fields hits.decorator
   members : MemberHits env v hits.members
+  overload : AllHits hits.overload
+    (Full.ChoiceOverloadCheck.group.entries.filterMap (Full.SyntaxCheck.issue env v))
   generics : GenericHits env v hits.generic_parameter hits.reserved_name hits.angles
   tuples : hits.tuples.Rel env v
   types : TypeHits env v hits.type_context hits.predicate hits.type_operator
@@ -135,6 +137,8 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     rw [classes]
     exact rel.classes.apply previous
   have memberGroup := @MemberHits.apply env v _ rel.members
+  have overloaded : Implements env v Full.ChoiceOverloadCheck.group.entries
+      (fun best => earlier best hits.overload) := AllHits.apply rel.overload
   have moduleGroup : Implements env v Full.FlowCheck.modules.entries (modules hits) := by
     intro b a previous
     rw [modules]
@@ -159,7 +163,7 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     exact (@Ending.after env v _ _ _ _ _ t1 js) previous
   have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
       (fun best => earlier best hits.type_operator) := rel.types.post
-  rw [Full.FlowCheck.ranked, Full.FlowCheck.tail_entries]
+  rw [Full.FlowCheck.ranked, Full.FlowCheck.tail_entries, member_entries]
   intro b a previous
   rw [merge_local]
   have s0 := @Ending.after env v _ _ _ _ _ finish declared
@@ -169,7 +173,8 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   have s4 := @Ending.after env v _ _ _ _ _ s3 positions
   have s5 := @Ending.after env v _ _ _ _ _ s4 tuple
   have s6 := @Ending.after env v _ _ _ _ _ s5 generic
-  have s7 := @Ending.after env v _ _ _ _ _ s6 memberGroup
+  have between := @Ending.after env v _ _ _ _ _ s6 overloaded
+  have s7 := @Ending.after env v _ _ _ _ _ between memberGroup
   have s8 := @Ending.after env v _ _ _ _ _ s7 classGroup
   have s9 := @Ending.after env v _ _ _ _ _ s8 methodGroup
   have s10 := @Ending.after env v _ _ _ _ _ s9 signatureGroup
@@ -194,8 +199,9 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
     (path : (check_view.projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
-    (external : x.external.isSome = env.externalModule) :
-    Suite.candidates ⟨src, x⟩ h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    (external : x.external.isSome = env.externalModule) (entry : Option Siblings)
+    (known : ∀ e, entry = some e → e.Valid src x) :
+    Suite.candidates ⟨src, x⟩ h info s entry ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [Suite.candidates]
   apply WP.spec_bind (check.directives.check_directives_using all node hdr path env bytes)
   intro directives directiveHit
@@ -291,16 +297,15 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
     apply WP.spec_bind (check.class_member_check.check_class_member_check_ready all node hdr path env
       bytes)
     intro pair hPair
-    apply WP.spec_bind (check.overload_check.check_overload_check_ready all node path env bytes
-      kind)
-    intro overload hOverload
     exact (WP.spec_ok _).mpr
       ⟨Reports.exact_hits Full.ChoiceModifierCheck.registered hModifier,
        Reports.exact_hits Full.ChoiceMemberModifier.registered hMember,
-       Reports.exact_hits Full.ChoiceClassMemberCheck.registered hPair,
-       Reports.exact_hits Full.ChoiceOverloadCheck.registered hOverload⟩
+       Reports.exact_hits Full.ChoiceClassMemberCheck.registered hPair⟩
   apply WP.spec_bind gathered
   intro grouped_ memberHits
+  apply WP.spec_bind (check.overload_check.check_overload_check_ready all node path env bytes kind
+    entry known)
+  intro overload hOverload
   apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node hdr path env
     bytes kind)
   intro generic hpGeneric
@@ -394,8 +399,23 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   exact (WP.spec_ok _).mpr
     ⟨directiveHit, nameHit, abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
      superHit, signatures, restHit, spreadHit, objectHit, resourceHit, waitHit, yieldHit, defaultHit,
-     variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
-     moduleHits, hjsdoc, lastHit, lateName, lateForm, regexHit⟩
+     variableHit, bindingHit, methods, classes, memberHits,
+     Reports.exact_hits Full.ChoiceOverloadCheck.registered hOverload, generics, tupleHit, types,
+     idxHit, moduleHits, hjsdoc, lastHit, lateName, lateForm, regexHit⟩
+
+theorem latest_spec (memo : Slice Siblings) (depth : Usize) :
+    latest memo depth ⦃ r => ∀ e, r = some e → e ∈ memo.val ⦄ := by
+  rw [latest]
+  split
+  · dsimp only
+    split
+    · step as ⟨i, before⟩
+      step as ⟨e, found⟩
+      rintro _ ⟨⟩
+      rw [found]
+      exact List.getElem_mem _
+    · exact (WP.spec_ok _).mpr fun _ no => nomatch no
+  · exact (WP.spec_ok _).mpr fun _ no => nomatch no
 
 theorem survey_spec (all : check_view.Complete (specSource src) x)
     {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
@@ -403,36 +423,51 @@ theorem survey_spec (all : check_view.Complete (specSource src) x)
     (path : (check_view.projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
-    (external : x.external.isSome = env.externalModule) :
-    Suite.survey ⟨src, x⟩ h s ⦃ r => ∃ hits, r = some hits ∧
-      hits.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    (external : x.external.isSome = env.externalModule) {memo : alloc.vec.Vec Siblings}
+    (known : check.overload_check.Known src x memo) :
+    Suite.survey ⟨src, x⟩ h s memo ⦃ r => (∃ hits, r.1 = some hits ∧
+      hits.Rel env ⟨n, Full.CheckCursor.path fs⟩) ∧ check.overload_check.Known src x r.2 ⦄ := by
   rw [Suite.survey]
   apply WP.spec_bind (all.header node)
   rintro _ ⟨info, rfl, hdr⟩
-  apply WP.spec_bind (candidates_spec all node hdr path env bytes kind external)
+  apply WP.spec_bind (check.overload_check.recall_spec all path info known)
+  intro memo1 known1
+  apply WP.spec_bind path.depth
+  intro depth _
+  apply WP.spec_bind (latest_spec _ depth)
+  intro entry among
+  apply WP.spec_bind (candidates_spec all node hdr path env bytes kind external entry
+    fun e same => known1 e (by simpa only [alloc.vec.Vec.deref, Slice.from_val] using among e same))
   intro hits rel
-  exact (WP.spec_ok _).mpr ⟨hits, rfl, rel⟩
+  exact (WP.spec_ok _).mpr ⟨⟨hits, rfl, rel⟩, known1⟩
+
+theorem known_empty (src : Slice U8) (x : SourceFile) :
+    check.overload_check.Known src x (alloc.vec.Vec.new Siblings) :=
+  fun _ no => absurd no List.not_mem_nil
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
-  ⟨check_view.next x, fun h s best => do
-    let found ← Suite.survey ⟨src, x⟩ h s
+  ⟨check_view.next x, fun h s progress => do
+    let (found, memo) ← Suite.survey ⟨src, x⟩ h s progress.memo
     match found with
-    | none => ok best
-    | some hits => merge_local hits best⟩
+    | none => ok { progress with memo }
+    | some hits =>
+      let best ← merge_local hits progress.best
+      ok { best, memo }⟩
 
 theorem group_sound (all : check_view.Complete (specSource src) x)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
     (external : x.external.isSome = env.externalModule) (fresh : env.regexIssue = none) :
     Sound (grouped src x) (check_view.projection (specSource src) x)
-      (Full.visitBest Full.syntaxChecks.zipIdx env) := by
+      (Full.visitBest Full.syntaxChecks.zipIdx env) (check.overload_check.Known src x) := by
   refine ⟨?_, ?_⟩
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
-  · intro h n s fs b a node path previous
+  · intro h n s fs b a node path previous known
     rw [check.regex.log.visit_split env _ fresh]
-    apply WP.spec_bind (survey_spec all node path env bytes kind external)
-    rintro _ ⟨hits, rfl, valid⟩
-    exact merge_local_spec valid previous
+    apply WP.spec_bind (survey_spec all node path env bytes kind external known)
+    rintro ⟨_, memo⟩ ⟨⟨hits, rfl, valid⟩, known1⟩
+    apply WP.spec_bind (merge_local_spec valid previous)
+    exact fun _ got => (WP.spec_ok _).mpr ⟨got, known1⟩
 
 end seedbed_typescript.parser.full.checked

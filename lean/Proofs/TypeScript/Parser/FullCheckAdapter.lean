@@ -52,7 +52,7 @@ theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
   rw [eq]
   exact complete_spec unroll (group_sound all f.env rfl (congrArg file.FileKind.spec valid.fileKind)
     valid.external_eq rfl)
-    parsed (check_view.root valid)
+    (known_empty src x) parsed (check_view.root valid)
 
 end checked
 

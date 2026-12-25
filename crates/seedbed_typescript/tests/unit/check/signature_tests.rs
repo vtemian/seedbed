@@ -3,7 +3,7 @@ extern crate std;
 use crate::check::accessor_check::marks as accessor;
 use crate::check::parameter_check::marks as param;
 use crate::check::receiver_check::marks as receiver;
-use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Progress, Stack, View, walk};
 use crate::full::checked::{Error, Suite, merge_local, read};
 use crate::full::{FileKind, parse_source_file};
 use alloc::vec::Vec;
@@ -154,14 +154,21 @@ impl View for Recording<'_> {
         self.suite.next(parent, cursor)
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let Some(hits) = self.suite.survey(node, path) else {
-            return best;
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
+        let (hits, memo) = self.suite.survey(node, path, progress.memo);
+        let Some(hits) = hits else {
+            return Progress {
+                best: progress.best,
+                memo,
+            };
         };
         if let (Some(p), Some(a)) = (hits.parameters, hits.accessor) {
             self.seen.lock().unwrap().push((p, a));
         }
-        merge_local(&hits, best)
+        Progress {
+            best: merge_local(&hits, progress.best),
+            memo,
+        }
     }
 }
 

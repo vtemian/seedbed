@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use super::marks as method;
 use crate::check::generator_check::marks as generator;
-use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Progress, Stack, View, walk};
 use crate::full::checked::{Error, Suite, merge_local, read};
 use crate::full::{FileKind, parse_source_file};
 use crate::text::Span;
@@ -86,9 +86,13 @@ impl View for Recording<'_> {
         self.suite.next(parent, cursor)
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let Some(hits) = self.suite.survey(node, path) else {
-            return best;
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
+        let (hits, memo) = self.suite.survey(node, path, progress.memo);
+        let Some(hits) = hits else {
+            return Progress {
+                best: progress.best,
+                memo,
+            };
         };
         if hits.method.is_some() || hits.generator.is_some() {
             self.groups
@@ -96,7 +100,10 @@ impl View for Recording<'_> {
                 .unwrap()
                 .push((hits.method, hits.generator));
         }
-        merge_local(&hits, best)
+        Progress {
+            best: merge_local(&hits, progress.best),
+            memo,
+        }
     }
 }
 

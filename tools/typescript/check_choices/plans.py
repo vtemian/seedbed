@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 OWN_HEADER = {"object_check", "field_check", "overload_check"}
+WITH_SIBLINGS = {"overload_check"}
 
 
 def lower(group, plan):
@@ -49,13 +50,21 @@ def contextual_read(group):
         return ("(do let method ← check.method_check.check_method_check src file h info s; "
                 "check.generator_check.check_generator_check file h info s method)")
     info = "" if group.rule in OWN_HEADER else " info"
-    return f"check.{group.rule}.{group.fun} src file h{info} s"
+    entry = " entry" if group.rule in WITH_SIBLINGS else ""
+    return f"check.{group.rule}.{group.fun} src file h{info} s{entry}"
 
 
 def header_binder(group, name="_"):
     if group.rule in OWN_HEADER:
         return ""
     return f"\n    {{info : check_view.Header}} ({name} : check_view.HeaderRel info n)"
+
+
+def siblings_binder(group, name="_"):
+    if group.rule not in WITH_SIBLINGS:
+        return ""
+    return (f"\n    (entry : Option check_stack.Siblings)"
+            f" ({name} : ∀ e, entry = some e → e.Valid src file)")
 
 
 def contract(group, contextual=False):
@@ -65,7 +74,7 @@ def contract(group, contextual=False):
     (_ : file.Valid (specSource src) kind f) {{h : check_stack.Handle}} {{n : Full.Node}}
     (_ : check_view.At (specSource src) file h n){header_binder(group)}
     {{s : check_stack.Stack}} {{fs : List Full.CheckCursor.Frame}}
-    (_ : (check_view.projection (specSource src) file).Path s fs),
+    (_ : (check_view.projection (specSource src) file).Path s fs){siblings_binder(group)},
     {contextual_read(group)} ⦃ r => check_stack.AllHits r
       (Full.{group.scope}.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄"""
@@ -145,6 +154,7 @@ def context_bridge(group):
     scope = "Full." + group.scope
     own = group.rule in OWN_HEADER
     names, passed, gap = ("", "", " ") if own else (" info hdr", " hdr", "\n    ")
+    siblings = " entry known" if group.rule in WITH_SIBLINGS else ""
     return f"""import Proofs.TypeScript.Check.Full{group.scope}Body
 open Aeneas Aeneas.Std Result
 
@@ -153,8 +163,8 @@ namespace {ns}
 open Spec.TypeScript parser.full parser.full.check_stack parser.full.check_view
 
 theorem {fun}_spec : {contract(group, True)} := by
-  intro src file kind f valid h n incoming{names} s fs path
-  apply WP.spec_mono ({fun}_using valid incoming{passed} path)
+  intro src file kind f valid h n incoming{names} s fs path{siblings}
+  apply WP.spec_mono ({fun}_using valid incoming{passed} path{siblings})
   exact fun _ report => Reports.exact_hits {scope}.registered report
 
 theorem fold_spec
@@ -162,12 +172,12 @@ theorem fold_spec
     {{kind : parser.full.file.FileKind}} {{f : Full.SourceFile (specSource src) kind.spec}}
     (valid : file.Valid (specSource src) kind f) {{h : Handle}} {{n : Full.Node}}
     (incoming : At (specSource src) file h n){header_binder(group, "hdr")}{gap}{{s : Stack}} {{fs : List Full.CheckCursor.Frame}}
-    (path : (projection (specSource src) file).Path s fs) :
+    (path : (projection (specSource src) file).Path s fs){siblings_binder(group, "known")} :
     Implements f.env ⟨n, Full.CheckCursor.path fs⟩ {scope}.group.entries (fun best => do
       let hit ← {contextual_read(group)}
       check_stack.earlier best hit) := by
   intro best answer prior
-  exact Reports.implements {scope}.registered ({fun}_using valid incoming{passed} path) prior
+  exact Reports.implements {scope}.registered ({fun}_using valid incoming{passed} path{siblings}) prior
 
 end {ns}
 """

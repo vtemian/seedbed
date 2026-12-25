@@ -3,7 +3,7 @@ extern crate std;
 use alloc::vec::Vec;
 use std::sync::Mutex;
 
-use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use crate::full::check_stack::{Cursor, Edge, Handle, Issue, Progress, Stack, View, walk};
 use crate::full::checked::{Error, Suite, merge_local, read};
 use crate::full::{FileKind, parse_source_file};
 
@@ -89,9 +89,13 @@ impl View for Observed<'_> {
         self.suite.next(parent, cursor)
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let Some(hits) = self.suite.survey(node, path) else {
-            return best;
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
+        let (hits, memo) = self.suite.survey(node, path, progress.memo);
+        let Some(hits) = hits else {
+            return Progress {
+                best: progress.best,
+                memo,
+            };
         };
         let head = &hits.loop_head;
         for (priority, span) in [
@@ -109,7 +113,10 @@ impl View for Observed<'_> {
                 self.seen.lock().unwrap().push(Issue { priority, span });
             }
         }
-        merge_local(&hits, best)
+        Progress {
+            best: merge_local(&hits, progress.best),
+            memo,
+        }
     }
 }
 

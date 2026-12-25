@@ -35,11 +35,13 @@ theorem arrow_priority : ANGLE_ARROW.val = 333 := by
   rfl
 
 def ops (src : Slice U8) (x : SourceFile) : Operations :=
-  ⟨check_view.next x, fun h _ best => do
+  ⟨check_view.next x, fun h _ progress => do
     let found ← check_view.header x h
     match found with
-    | none => ok best
-    | some info => evaluate src x h info best⟩
+    | none => ok progress
+    | some info =>
+      let best ← evaluate src x h info progress.best
+      ok { progress with best }⟩
 
 def apply_check (p : Usize) (readSpan : Result (Option text.Span)) : Evaluator :=
   fun best => do
@@ -118,13 +120,14 @@ theorem sound (all : check_view.Complete (specSource src) x) (env : Full.CheckEn
     (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
     Sound (ops src x) (check_view.projection (specSource src) x)
-      (Full.visitBest (Full.rankedChecks Full.DialectCheck.active) env) := by
+      (Full.visitBest (Full.rankedChecks Full.DialectCheck.active) env) (fun _ => True) := by
   refine Sound.independent ?_ Full.DialectCheck.independent ?_
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
-  · intro h n s fs node _ b a previous
+  · intro h n s fs b a node _ previous
     apply WP.spec_bind (all.header node)
     rintro _ ⟨info, rfl, hdr⟩
-    exact evaluate_spec all node hdr env bytes kind (Full.CheckCursor.path fs) previous
+    apply WP.spec_bind (evaluate_spec all node hdr env bytes kind (Full.CheckCursor.path fs) previous)
+    exact fun _ got => (WP.spec_ok _).mpr got
 
 end seedbed_typescript.parser.full.checked

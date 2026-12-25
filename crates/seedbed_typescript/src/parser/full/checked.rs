@@ -1,4 +1,6 @@
-use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
+use super::check_stack::{
+    Cursor, Edge, Handle, Issue, Limit, Progress, Siblings, Stack, View, earlier, walk,
+};
 use super::check_view::Header;
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::accessor_check::check_accessor_check;
@@ -41,7 +43,7 @@ pub use crate::check::object_check::Hits as ObjectHits;
 use crate::check::object_check::check_objects;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
-use crate::check::overload_check::check_overload_check;
+use crate::check::overload_check::{check_overload_check, recall};
 use crate::check::parameter_check::check_parameter_check;
 use crate::check::parameter_property::check_parameter_property;
 pub use crate::check::pattern::{RestHits, SpreadHits};
@@ -71,6 +73,7 @@ use crate::check::variable_context::check_variable_context;
 pub use crate::check::variable_list::Hits as ListHits;
 use crate::check::variable_list::check_variable_list;
 use crate::text::Span;
+use alloc::vec::Vec;
 
 pub const DIRECTIVE_PARAMETER: usize = 0;
 pub const DIRECTIVE_STATEMENT: usize = 1;
@@ -187,7 +190,6 @@ pub struct Members {
     pub modifiers: Option<Issue>,
     pub member_modifier: Option<Issue>,
     pub class_member: Option<Issue>,
-    pub overload: Option<Issue>,
 }
 
 pub struct Leaves {
@@ -229,6 +231,7 @@ pub struct Candidates {
     pub fields: FieldHits,
     pub decorator: Option<Issue>,
     pub members: Members,
+    pub overload: Option<Issue>,
     pub generic_parameter: Option<Issue>,
     pub reserved_name: Option<Issue>,
     pub angles: Option<Issue>,
@@ -261,15 +264,29 @@ impl<'a> Suite<'a> {
     }
 
     #[must_use]
-    pub fn survey(&self, node: Handle, path: &Stack) -> Option<Candidates> {
-        if let Some(info) = check_view::header(self.file, node) {
-            return Some(self.candidates(node, &info, path));
+    pub fn survey(
+        &self,
+        node: Handle,
+        path: &Stack,
+        memo: Vec<Siblings>,
+    ) -> (Option<Candidates>, Vec<Siblings>) {
+        match check_view::header(self.file, node) {
+            Some(info) => {
+                let memo = recall(self.src, self.file, &info, path, memo);
+                let entry = latest(&memo, path.depth());
+                (Some(self.candidates(node, &info, path, entry)), memo)
+            }
+            None => (None, memo),
         }
-        None
     }
 
-    #[must_use]
-    pub fn candidates(&self, node: Handle, info: &Header, path: &Stack) -> Candidates {
+    fn candidates(
+        &self,
+        node: Handle,
+        info: &Header,
+        path: &Stack,
+        entry: Option<&Siblings>,
+    ) -> Candidates {
         let directives = check_directives(self.src, self.file, node, info, path);
         let names = check_strict_names(self.src, self.file, node, info, path);
         let abrupt = abrupt_candidates(self.src, self.file, node, info, path);
@@ -300,6 +317,7 @@ impl<'a> Suite<'a> {
         let fields = check_fields(self.src, self.file, node, path);
         let decorator = check_decorator_check(self.src, self.file, node, info, path);
         let members = member_candidates(self.src, self.file, node, info, path);
+        let overload = check_overload_check(self.src, self.file, node, path, entry);
         let generic_parameter = check_generic_parameter(self.src, self.file, node, info, path);
         let reserved_name = check_reserved_type_name(self.src, self.file, node, info, path);
         let angles = check_angle_list(self.src, self.file, node, info, path);
@@ -349,6 +367,7 @@ impl<'a> Suite<'a> {
             fields,
             decorator,
             members,
+            overload,
             generic_parameter,
             reserved_name,
             angles,
@@ -454,7 +473,6 @@ fn member_candidates(
         modifiers: check_modifier_check(src, file, node, info, path),
         member_modifier: check_member_modifier(src, file, node, info, path),
         class_member: check_class_member_check(src, file, node, info, path),
-        overload: check_overload_check(src, file, node, path),
     }
 }
 
@@ -551,8 +569,7 @@ fn classes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
 fn members(hits: &Members, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.modifiers);
     let best = earlier(best, hits.member_modifier);
-    let best = earlier(best, hits.class_member);
-    earlier(best, hits.overload)
+    earlier(best, hits.class_member)
 }
 
 fn modules(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
@@ -692,6 +709,7 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = methods(hits, best);
     let best = classes(hits, best);
     let best = members(&hits.members, best);
+    let best = earlier(best, hits.overload);
     let best = generics(hits, best);
     let best = tuples(&hits.tuples, best);
     let best = type_positions(hits, best);
@@ -707,12 +725,21 @@ impl View for Suite<'_> {
         check_view::next(self.file, parent, cursor)
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        match self.survey(node, path) {
-            Some(hits) => merge_local(&hits, best),
-            None => best,
-        }
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
+        let (hits, memo) = self.survey(node, path, progress.memo);
+        let best = match hits {
+            Some(hits) => merge_local(&hits, progress.best),
+            None => progress.best,
+        };
+        Progress { best, memo }
     }
+}
+
+fn latest(memo: &[Siblings], depth: usize) -> Option<&Siblings> {
+    if depth > 0 && depth <= memo.len() {
+        return Some(&memo[depth - 1]);
+    }
+    None
 }
 
 pub fn run(src: &[u8], file: &SourceFile, limit: usize) -> Result<Option<Issue>, Limit> {

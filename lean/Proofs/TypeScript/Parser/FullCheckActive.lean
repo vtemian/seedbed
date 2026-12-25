@@ -346,14 +346,15 @@ theorem parser.full.checked.full_check_candidates_spec (src : Slice U8)
     {h : check_stack.Handle} {n : Full.Node} (incoming : check_view.At (specSource src) x h n)
     {info : check_view.Header} (hdr : check_view.HeaderRel info n)
     {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
-    (path : (check_view.projection (specSource src) x).Path s fs) :
-    checked.Suite.candidates ⟨src, x⟩ h info s ⦃ r =>
+    (path : (check_view.projection (specSource src) x).Path s fs)
+    (entry : Option check_stack.Siblings) (known : ∀ e, entry = some e → e.Valid src x) :
+    checked.Suite.candidates ⟨src, x⟩ h info s entry ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
       ∃ tail, check_stack.Winner r.leaves.dialect tail ∧ tail.toList =
         (Full.rankedChecks Full.DialectCheck.active).filterMap
           (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   apply WP.spec_mono (checked.candidates_spec (check_view.complete_file valid) incoming hdr path f.env
-    rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq)
+    rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq entry known)
   exact fun _ rel => ⟨rel, rel.suffix⟩
 
 theorem check.regex.check_regex_spec (src : Slice U8) {x : source_file.SourceFile}
@@ -385,7 +386,8 @@ theorem parser.full.checked.full_check_limit (src : Slice U8) (x : source_file.S
   have sound := checked.group_sound (check_view.complete_file valid) f.env rfl
     (congrArg file.FileKind.spec valid.fileKind) valid.external_eq rfl
   rw [← Full.rankedChecks_all] at sound
-  have result := check_stack.walk_spec unroll sound (check_view.root valid)
+  have result := check_stack.walk_spec unroll sound (checked.known_empty src x)
+    (check_view.root valid)
   rw [Full.checkActive_all] at result
   exact WP.spec_mono result fun _ post => post.bounded
 

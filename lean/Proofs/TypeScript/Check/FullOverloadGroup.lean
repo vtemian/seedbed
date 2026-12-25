@@ -116,7 +116,7 @@ structure Group.Rel (src : Slice U8) (x : SourceFile) (n : Full.Node) (g : Group
   next : ChildView (specSource src) x g.next (after n xs).head?
   later : g.later = (after n xs).any (paired (specSource src) n)
 
-private theorem after_step (n m : Full.Node) (xs : List Full.Node) :
+theorem after_step (n m : Full.Node) (xs : List Full.Node) :
     (after n (xs ++ [m])).head? =
       (after n xs).head?.or (if before n m then none else some m) := by
   rw [after, after, List.dropWhile_append]
@@ -224,7 +224,26 @@ private theorem joined_spec {g : Group} {xs : List Full.Node} {m : Full.Node} {m
     · rw [last]
       exact (Bool.or_true _).symm
 
-private theorem step_spec (all : Complete (specSource src) x) {a : Subject}
+theorem skipped {g : Group} {xs : List Full.Node} {m : Full.Node} {next : Option Handle}
+    (rel : g.Rel src x n xs) (off : paired (specSource src) n m = false)
+    (head : ChildView (specSource src) x next (after n (xs ++ [m])).head?) :
+    Group.Rel src x n { g with next } (xs ++ [m]) := by
+  have grown : matching (specSource src) n (xs ++ [m]) = matching (specSource src) n xs := by
+    rw [matching, List.filter_append, List.filter_cons, off]
+    exact List.append_nil _
+  have more : bodies (specSource src) n (xs ++ [m]) = bodies (specSource src) n xs := by
+    rw [bodies, grown, bodies]
+  refine ⟨?_, ?_, ?_, head, ?_⟩
+  · rw [grown]
+    exact rel.first
+  · rw [more]
+    exact rel.body
+  · rw [more]
+    exact rel.several
+  · rw [later_step, off, Bool.and_false, Bool.or_false]
+    exact rel.later
+
+theorem step_spec (all : Complete (specSource src) x) {a : Subject}
     (own : a.Rel src x n) {g : Group} {xs : List Full.Node} (rel : g.Rel src x n xs)
     {member : Handle} {m : Full.Node} (there : At (specSource src) x member m) :
     step src x a g member ⦃ r => r.Rel src x n (xs ++ [m]) ⦄ := by
@@ -261,28 +280,12 @@ private theorem step_spec (all : Complete (specSource src) x) {a : Subject}
   rintro ⟨a1, o1, info1⟩ ⟨eq, eq1, next⟩
   dsimp only at eq eq1 next
   subst eq eq1
-  have skipped (off : paired (specSource src) n m = false) :
-      Group.Rel src x n { g with next := o1 } (xs ++ [m]) := by
-    have grown : matching (specSource src) n (xs ++ [m]) = matching (specSource src) n xs := by
-      rw [matching, List.filter_append, List.filter_cons, off]
-      exact List.append_nil _
-    have more : bodies (specSource src) n (xs ++ [m]) = bodies (specSource src) n xs := by
-      rw [bodies, grown, bodies]
-    refine ⟨?_, ?_, ?_, next, ?_⟩
-    · rw [grown]
-      exact rel.first
-    · rw [more]
-      exact rel.body
-    · rw [more]
-      exact rel.several
-    · rw [later_step, off, Bool.and_false, Bool.or_false]
-      exact rel.later
   apply WP.spec_bind (alike_spec all own there hdr.tag)
   intro same named
   rw [named]
   cases yes : Full.sameName (specSource src) n m with
   | false =>
-    refine (WP.spec_ok _).mpr (skipped ?_)
+    refine (WP.spec_ok _).mpr (skipped rel ?_ next)
     rw [paired, yes, Bool.false_and]
   | true =>
     simp only [↓reduceIte]
@@ -297,7 +300,7 @@ private theorem step_spec (all : Complete (specSource src) x) {a : Subject}
       rw [paired, yes, beq_iff_eq.mpr fixed]
       rfl
     · rw [ite_eq_right fixed]
-      refine (WP.spec_ok _).mpr (skipped ?_)
+      refine (WP.spec_ok _).mpr (skipped rel ?_ next)
       rw [paired, beq_eq_false_iff_ne.mpr fixed, Bool.and_false]
 
 private theorem gather_loop_spec (all : Complete (specSource src) x) {a : Subject}
@@ -331,14 +334,16 @@ private theorem gather_loop_spec (all : Complete (specSource src) x) {a : Subjec
 termination_by (p.childrenAt role).length - i.val
 decreasing_by scalar_decr_tac
 
+theorem empty_spec : empty ⦃ g => g.Rel src x n [] ⦄ :=
+  (WP.spec_ok _).mpr ⟨.none, .none, rfl, .none, rfl⟩
+
 theorem gather_spec (all : Complete (specSource src) x) {a : Subject}
     (own : a.Rel src x n) {owner : Handle} {p : Full.Node}
     (above : At (specSource src) x owner p) {slot : Usize} {role : String}
     (position : (p.kind.layout.map Full.Slot.name)[slot.val]? = some role) :
     gather src x a owner slot ⦃ r => r.Rel src x n (p.childrenAt role) ⦄ := by
   rw [gather]
-  apply WP.spec_bind (Pₘ := fun g => g.Rel src x n [])
-    ((WP.spec_ok _).mpr ⟨.none, .none, rfl, .none, rfl⟩)
+  apply WP.spec_bind empty_spec
   intro g rel
   exact gather_loop_spec all own above position 0#usize g rel
 
