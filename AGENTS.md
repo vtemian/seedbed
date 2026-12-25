@@ -157,10 +157,10 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs all 334 checks. `Full.FlowCheck.active` lists the 291 that do
+The full Rust parser runs all 352 checks. `Full.FlowCheck.active` lists the 309 that do
 not depend on a regex diagnostic. The other 43 come from `check::regex::check_regex`. Use `make ts-checks ONLY=parameter` to
 select the parameter fixtures. The other
-full groups include `object`, `member`, `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
+full groups include `object`, `member`, `module`, `attribute`, `computed`, `form`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
 `enum`, `operator`, `tuple`, `index`, `angle`, `regex` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
@@ -170,7 +170,7 @@ and against the list registered in Rust. The two lists are now the same. For exa
 Compare all candidates at each visit before choosing a winner. For
 `type X={[k,]:T}` the trailing comma has the lower priority number, but the
 untyped parameter wins because it starts earlier. The specification
-runs every check once for each diagnostic of a regex literal. The 291 other checks
+runs every check once for each diagnostic of a regex literal. The 309 other checks
 give the same answer each time, so Rust runs them once per node. `visit_split` in
 `Check/RegexSplit.lean` proves that adding the first regex issue gives the same minimum.
 
@@ -233,8 +233,8 @@ exports, module attributes, import-equals declarations, export assignments,
 angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
 and fragments. Twenty-six alternatives have both initial and full bodies.
 The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 1250 alternatives across 372 rules, including lexical and file operations
-and 334 later syntax checks.
+tracks 1268 alternatives across 374 rules, including lexical and file operations
+and 352 later syntax checks.
 See the [specification coverage report](plans/2026-12-23-typescript-specification.md)
 for counts by group, phase boundaries and the grammar certificates.
 The operator inventory names both the operand and
@@ -2462,6 +2462,12 @@ After an overload signature, a neighbour with a body and a name that needs type
 information settles the check without an issue. `class C{f();[x](){}}` passes
 here, while the compiler resolves `x` and reports TS2389. The object, class and
 overload checks scan siblings for each member and can take quadratic time.
+
+`dynamic_name` refuses a computed name that is not a literal, a signed number or
+a dotted name in the places where the compiler reports TS1164 to TS1170.
+`form_check` covers twelve small restrictions, such as `if (x);`, a line break
+before `=>` and `x as const`. For a property or element access before `as const`
+the compiler needs symbols, so this check accepts it.
 
 ## Python architecture
 

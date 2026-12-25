@@ -10,6 +10,8 @@ import Proofs.TypeScript.Check.FullChoiceMemberModifier
 import Proofs.TypeScript.Check.FullChoiceModulePlacement
 import Proofs.TypeScript.Check.FullChoiceAmbientCheck
 import Proofs.TypeScript.Check.FullChoiceNamespaceCheck
+import Proofs.TypeScript.Check.FullChoiceDynamicName
+import Proofs.TypeScript.Check.FullChoiceFormCheck
 import Proofs.TypeScript.Check.FullChoiceImportClauseCheck
 import Proofs.TypeScript.Check.FullChoiceImportArgument
 import Proofs.TypeScript.Check.FullChoiceClassPrivate
@@ -2231,6 +2233,30 @@ theorem coverage.check_import_clause_check : ∀ {src : Slice U8} {file : source
       (Full.ChoiceImportClauseCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
   @check.import_clause_check.check_import_clause_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_dynamic_name : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.dynamic_name.check_dynamic_name src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceDynamicName.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.dynamic_name.check_dynamic_name_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_form_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.form_check.check_form_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceFormCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.form_check.check_form_check_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_import_argument : ∀ {src : Slice U8} {file : source_file.SourceFile}

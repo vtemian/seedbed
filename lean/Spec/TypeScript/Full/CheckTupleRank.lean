@@ -7,7 +7,7 @@ private def following : List SyntaxCheck :=
   typeContextChecks ++ predicateChecks ++ indexChecks ++ typeOperatorChecks ++ placementChecks ++
     ambientChecks ++ ambientModuleChecks ++ namespaceChecks ++ importClauseChecks ++
     importArgumentChecks ++ attributeChecks ++ regexChecks ++ variableChecks ++
-    localChecks ++ dialectChecks
+    localChecks ++ dialectChecks ++ dynamicNameChecks ++ formChecks
 
 private theorem suffix : syntaxChecks.drop 187 = tupleChecks ++ following := by
   have tail : tupleChecks ++ following <:+ syntaxChecks := by
@@ -15,7 +15,7 @@ private theorem suffix : syntaxChecks.drop 187 = tupleChecks ++ following := by
     simp only [← List.append_assoc, List.suffix_append_self_iff]
     exact List.suffix_append _ _
   rw [List.suffix_iff_eq_drop, checkAlternatives_size,
-    show (tupleChecks ++ following).length = 147 from by decide +kernel] at tail
+    show (tupleChecks ++ following).length = 165 from by decide +kernel] at tail
   exact tail.symm
 
 theorem required_index : syntaxChecks[187]? = some required := by

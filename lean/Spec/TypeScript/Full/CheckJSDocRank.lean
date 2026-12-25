@@ -9,9 +9,13 @@ def dot := localChecks[3]'(by decide)
 
 def entries : RankedChecks := [(docs, 324), (pre, 325), (post, 326), (dot, 327)]
 
-theorem suffix : syntaxChecks.drop 324 = localChecks ++ dialectChecks := by
-  have tail : localChecks ++ dialectChecks <:+ syntaxChecks := by
+theorem suffix : syntaxChecks.drop 324 =
+    localChecks ++ dialectChecks ++ dynamicNameChecks ++ formChecks := by
+  have tail : localChecks ++ dialectChecks ++ dynamicNameChecks ++ formChecks <:+
+      syntaxChecks := by
     unfold syntaxChecks
+    apply List.suffix_append_self_iff.mpr
+    apply List.suffix_append_self_iff.mpr
     apply List.suffix_append_self_iff.mpr
     exact List.suffix_append _ _
   rw [List.suffix_iff_eq_drop, checkAlternatives_size] at tail

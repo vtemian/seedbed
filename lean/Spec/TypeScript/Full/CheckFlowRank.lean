@@ -13,6 +13,8 @@ import Spec.TypeScript.Full.CheckChoiceImportClauseCheck
 import Spec.TypeScript.Full.CheckChoiceImportArgument
 import Spec.TypeScript.Full.CheckChoiceAmbientModuleCheck
 import Spec.TypeScript.Full.CheckChoiceAttributeCheck
+import Spec.TypeScript.Full.CheckChoiceDynamicName
+import Spec.TypeScript.Full.CheckChoiceFormCheck
 import Spec.TypeScript.Full.CheckChoiceClassPrivate
 import Spec.TypeScript.Full.CheckChoiceFieldCheck
 import Spec.TypeScript.Full.CheckChoiceClassMemberCheck
@@ -39,6 +41,7 @@ def active : CheckMask
   | .directives, _ | .strict_names, _ | .class_private, _ | .field_check, _ => true
   | .object_check, _ | .class_member_check, _ | .overload_check, _ => true
   | .ambient_module_check, _ | .attribute_check, _ => true
+  | .dynamic_name, _ | .form_check, _ => true
   | r, label => TypeCheck.active r label
 
 def openings : CheckSegment := DirectiveCheck.segment.append StrictCheck.segment
@@ -101,18 +104,25 @@ def modules : CheckSegment :=
               (CheckSegment.ofGroup ChoiceAttributeCheck.group ChoiceAttributeCheck.registered
     ChoiceAttributeCheck.independent))))))
 
+def late : CheckSegment :=
+  (CheckSegment.ofGroup ChoiceDynamicName.group ChoiceDynamicName.registered
+    ChoiceDynamicName.independent).append
+    (CheckSegment.ofGroup ChoiceFormCheck.group ChoiceFormCheck.registered
+      ChoiceFormCheck.independent)
+
 def tail : CheckSegment :=
   TypeCheck.context.append ((SignatureCheck.part _ _ IndexCheck.ranked
     IndexCheck.independent).append
       ((CheckSegment.ofGroup ChoiceTypeOperatorCheck.group ChoiceTypeOperatorCheck.registered
         ChoiceTypeOperatorCheck.independent).append
         (modules.append (VariableCheck.segment.append
-          (JSDocCheck.segment.append (.ofMask DialectCheck.active DialectCheck.independent))))))
+          (JSDocCheck.segment.append
+            ((CheckSegment.ofMask DialectCheck.active DialectCheck.independent).append late))))))
 
 theorem tail_entries : tail.entries =
     TypeCheck.context.entries ++ (IndexCheck.ranks ++
       (ChoiceTypeOperatorCheck.group.entries ++ (modules.entries ++ (VariableCheck.entries ++
-        (JSDocCheck.entries ++ rankedChecks DialectCheck.active))))) := by
+        (JSDocCheck.entries ++ (rankedChecks DialectCheck.active ++ late.entries)))))) := by
   simp only [tail, CheckSegment.append, SignatureCheck.part, CheckSegment.ofGroup,
     VariableCheck.segment, JSDocCheck.segment, CheckSegment.ofMask]
 

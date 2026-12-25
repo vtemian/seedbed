@@ -31,6 +31,6 @@ theorem checkAlternatives_witness (r : Rule) (a : Alternative r)
   obtain ⟨c, hc, eq⟩ := List.mem_map.mp (checkAlternatives_complete r a h)
   exact ⟨c, hc, congrArg Prod.fst eq, congrArg Prod.snd eq⟩
 
-theorem checkAlternatives_size : syntaxChecks.length = 334 := by decide +kernel
+theorem checkAlternatives_size : syntaxChecks.length = 352 := by decide +kernel
 
 end Spec.TypeScript.Full

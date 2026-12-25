@@ -31,9 +31,12 @@ def comma := dialectChecks[2]'(by decide)
 def assertion := dialectChecks[3]'(by decide)
 def arrow := dialectChecks[4]'(by decide)
 
-theorem suffix : syntaxChecks.drop 329 = dialectChecks := by
-  have tail : dialectChecks <:+ syntaxChecks := by
+theorem suffix : syntaxChecks.drop 329 =
+    dialectChecks ++ dynamicNameChecks ++ formChecks := by
+  have tail : dialectChecks ++ dynamicNameChecks ++ formChecks <:+ syntaxChecks := by
     unfold syntaxChecks
+    apply List.suffix_append_self_iff.mpr
+    apply List.suffix_append_self_iff.mpr
     exact List.suffix_append _ _
   rw [List.suffix_iff_eq_drop, checkAlternatives_size] at tail
   exact tail.symm

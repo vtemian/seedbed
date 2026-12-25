@@ -13,10 +13,12 @@ use crate::check::decorator_check::check_decorator_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
 pub use crate::check::directives::Hits as DirectiveHits;
 use crate::check::directives::check_directives;
+use crate::check::dynamic_name::check_dynamic_name;
 pub use crate::check::field_check::Hits as FieldHits;
 use crate::check::field_check::check_fields;
 pub use crate::check::flow::{Control, Labels, Returns};
 use crate::check::flow::{check_control_flow, check_labels, check_switch, check_throw};
+use crate::check::form_check::check_form_check;
 use crate::check::generator_check::check_generator_check;
 use crate::check::generic_parameter::check_generic_parameter;
 use crate::check::heritage_check::check_heritage_check;
@@ -190,6 +192,8 @@ pub struct Members {
 pub struct Leaves {
     pub jsdoc: Option<Issue>,
     pub dialect: Option<Issue>,
+    pub dynamic_name: Option<Issue>,
+    pub form: Option<Issue>,
     pub regex: Option<Issue>,
 }
 
@@ -304,7 +308,7 @@ impl<'a> Suite<'a> {
         let attributes = check_attribute_check(self.src, self.file, node, path);
         let variables = check_variable_list(self.file, node, path);
         let binding = check_variable_binding(self.src, self.file, node, path);
-        let leaves = leaf_candidates(self.src, self.file, node);
+        let leaves = leaf_candidates(self.src, self.file, node, path);
         Candidates {
             directives,
             names,
@@ -427,10 +431,12 @@ fn member_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) 
     }
 }
 
-fn leaf_candidates(src: &[u8], file: &SourceFile, node: Handle) -> Leaves {
+fn leaf_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Leaves {
     Leaves {
         jsdoc: check_jsdoc_type_check(src, file, node),
         dialect: evaluate(src, file, node, None),
+        dynamic_name: check_dynamic_name(src, file, node, path),
+        form: check_form_check(src, file, node, path),
         regex: check_regex(src, file, node),
     }
 }
@@ -438,6 +444,8 @@ fn leaf_candidates(src: &[u8], file: &SourceFile, node: Handle) -> Leaves {
 fn leaves(hits: &Leaves, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.jsdoc);
     let best = earlier(best, hits.dialect);
+    let best = earlier(best, hits.dynamic_name);
+    let best = earlier(best, hits.form);
     earlier(best, hits.regex)
 }
 

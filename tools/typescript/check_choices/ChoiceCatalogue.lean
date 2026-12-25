@@ -36,6 +36,8 @@ private def groups : List Family :=
    ⟨.field_check, "fieldProblem", "fieldChecks", ["abstract_initializer"]⟩,
    ⟨.ambient_module_check, "ambientModuleIssue", "ambientModuleChecks", []⟩,
    ⟨.attribute_check, "attributeIssue", "attributeChecks", []⟩,
+   ⟨.dynamic_name, "dynamicNameIssue", "dynamicNameChecks", []⟩,
+   ⟨.form_check, "formIssue", "formChecks", []⟩,
    ⟨.object_check, "duplicateIssue", "objectChecks",
      ["cover_default", "optional", "definite", "private_name", "bigint_name", "computed_comma"]⟩,
    ⟨.class_member_check, "classPairIssue", "classPairChecks", []⟩,
@@ -58,7 +60,8 @@ private def blocks : List (String × List SyntaxCheck) :=
    ("importClauseChecks", importClauseChecks), ("importArgumentChecks", importArgumentChecks),
    ("attributeChecks", attributeChecks), ("regexChecks", regexChecks),
    ("variableChecks", variableChecks), ("localChecks", localChecks),
-   ("dialectChecks", dialectChecks)]
+   ("dialectChecks", dialectChecks), ("dynamicNameChecks", dynamicNameChecks),
+   ("formChecks", formChecks)]
 
 private def armJson {r : Rule} (plan : ChoicePlan.Plan r) (arm : ChoicePlan.Arm r) : Json :=
   let slots := plan.owner.layout.zipIdx

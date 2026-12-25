@@ -85,28 +85,28 @@ fn jsx_comma_looks_at_the_immediate_expression() {
 fn angle_checks_distinguish_constraint_from_default_and_trailing_separator() {
     for kind in [FileKind::Mts, FileKind::Cts, FileKind::Dmts, FileKind::Dcts] {
         violation(
-            "type X = { [<number>1]: Y };",
+            "declare enum E { x = <number>1 }",
             kind,
             ANGLE_ASSERTION,
             "<number>1",
         );
-        violation("type X = { [<T>(x:T)=>x]: Y };", kind, ANGLE_ARROW, "T");
+        violation("declare enum E { x = <T>(x:T)=>x }", kind, ANGLE_ARROW, "T");
         violation(
-            "type X = { [<T = number>(x:T)=>x]: Y };",
+            "declare enum E { x = <T = number>(x:T)=>x }",
             kind,
             ANGLE_ARROW,
             "T = number",
         );
         for text in [
-            "type X = { [<T,>(x:T)=>x]: Y };",
-            "type X = { [<T,U>(x:T)=>x]: Y };",
-            "type X = { [<T extends number = number>(x:T)=>x]: Y };",
+            "declare enum E { x = <T,>(x:T)=>x }",
+            "declare enum E { x = <T,U>(x:T)=>x }",
+            "declare enum E { x = <T extends number = number>(x:T)=>x }",
         ] {
             assert!(read(text.as_bytes(), kind, 256, 64).is_ok());
         }
     }
     for kind in [FileKind::Ts, FileKind::Dts] {
-        assert!(read(b"type X = { [<T>(x:T)=>x]: Y };", kind, 256, 64).is_ok());
-        assert!(read(b"type X = { [<number>1]: Y };", kind, 256, 64).is_ok());
+        assert!(read(b"declare enum E { x = <T>(x:T)=>x }", kind, 256, 64).is_ok());
+        assert!(read(b"declare enum E { x = <number>1 }", kind, 256, 64).is_ok());
     }
 }

@@ -37,7 +37,7 @@ fn branch(tag: Tag) -> bool {
     matches!(tag, Tag::IfStatement | Tag::WithStatement)
 }
 
-fn single(file: &SourceFile, path: &Stack) -> bool {
+pub(super) fn single(file: &SourceFile, path: &Stack) -> bool {
     let mut i = 0;
     while i < path.depth() {
         if let Some(owner) = parent(path, i)

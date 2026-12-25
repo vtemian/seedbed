@@ -6,14 +6,15 @@ namespace Spec.TypeScript.Full.IndexCheck
 private def following : List SyntaxCheck :=
   typeOperatorChecks ++ placementChecks ++ ambientChecks ++ ambientModuleChecks ++
     namespaceChecks ++ importClauseChecks ++ importArgumentChecks ++ attributeChecks ++
-    regexChecks ++ variableChecks ++ localChecks ++ dialectChecks
+    regexChecks ++ variableChecks ++ localChecks ++ dialectChecks ++
+    dynamicNameChecks ++ formChecks
 
 theorem suffix : syntaxChecks.drop 200 = indexChecks ++ following := by
   have tail : indexChecks ++ following <:+ syntaxChecks := by
     simp only [syntaxChecks, following, List.append_assoc]
     repeat' first | exact ⟨[], rfl⟩ | apply List.suffix_append_of_suffix
   rw [List.suffix_iff_eq_drop, checkAlternatives_size] at tail
-  have base : 334 - (indexChecks ++ following).length = 200 := by decide +kernel
+  have base : 352 - (indexChecks ++ following).length = 200 := by decide +kernel
   rw [base] at tail
   exact tail.symm
 

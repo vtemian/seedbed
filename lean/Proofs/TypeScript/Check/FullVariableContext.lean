@@ -76,6 +76,10 @@ private theorem single_loop_spec (all : Complete src x) (path : (projection src 
 termination_by (Full.CheckCursor.path fs).length - i.val
 decreasing_by scalar_decr_tac
 
+theorem single_spec (all : Complete src x) (path : (projection src x).Path s fs) :
+    single x s ⦃ r => r = Full.ResourceCheck.single (Full.CheckCursor.path fs) ⦄ :=
+  single_loop_spec all path 0#usize
+
 private def scanLoop (x : SourceFile) (h : Handle) : ListLoop Unit (Option text.Span) where
   run i _ := modifier_loop i x h
   done _ _ := ok none
