@@ -855,39 +855,6 @@ def chain(difference: Difference) -> Chain | None:
     return found if is_there and found.second in called_names(found.functions[found.first]) else None
 
 
-@cache
-def reference_complexity() -> ModuleType:
-    sys.path.append(str(CORPUS / "sisif"))
-    return importlib.import_module("scripts.check.check_cognitive_complexity")
-
-
-@cache
-def callers(source: Path) -> dict[str, str]:
-    functions = module_functions(source)
-    calls = [(name, caller) for caller, node in functions.items() for name in called_names(node) if name in functions]
-    names = [name for name, _ in calls]
-    return {name: caller for name, caller in calls if names.count(name) == 1}
-
-
-def entry_point(name: str, above: dict[str, str]) -> str:
-    seen: set[str] = set()
-    while name in above and name not in seen:
-        seen.add(name)
-        name = above[name]
-    return name
-
-
-def complexity_of_the_whole_chain(difference: Difference) -> bool:
-    found = chain(difference)
-    if difference.only_in != "seedbed" or found is None:
-        return False
-    score_of = reference_complexity().score_of
-    above = callers(difference.source)
-    entry = entry_point(found.third, above)
-    group = [node for name, node in found.functions.items() if entry_point(name, above) == entry]
-    return sum(map(score_of, found.pair())) <= 15 < sum(map(score_of, group))
-
-
 def own_statements(function: Function) -> list[ast.AST]:
     nodes: list[ast.AST] = []
     waiting: list[ast.AST] = [*function.body]
@@ -1086,7 +1053,6 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
     "indirection": {
-        "complexity-of-the-whole-chain": complexity_of_the_whole_chain,
         "names-of-a-nested-definition": names_of_a_nested_definition,
         "statements-ruff-leaves-out": statements_ruff_leaves_out,
         "use-outside-the-import-root": use_outside_the_import_root,

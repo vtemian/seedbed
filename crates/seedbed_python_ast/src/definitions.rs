@@ -1,7 +1,6 @@
 use seedbed_python::NodeId;
 
-use crate::Ast;
-use crate::index::{is_class, is_function};
+use crate::{Ast, NodeType};
 
 pub struct Definitions {
     marks: Vec<(usize, Option<NodeId>)>,
@@ -16,8 +15,11 @@ struct Span {
 impl Definitions {
     pub(crate) fn new(ast: &Ast) -> Self {
         let mut spans: Vec<Span> = ast
-            .nodes()
-            .filter(|id| is_function(ast.kind(*id)) || is_class(ast.kind(*id)))
+            .of_kinds(&[
+                NodeType::FunctionDef,
+                NodeType::AsyncFunctionDef,
+                NodeType::ClassDef,
+            ])
             .map(|id| span(ast, id))
             .collect();
         spans.sort_unstable_by_key(|span| span.start);

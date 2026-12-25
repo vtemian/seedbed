@@ -1,8 +1,8 @@
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Annotation, Ast, Constant, Field};
+use seedbed_python_ast::{Annotation, Ast, Constant, Field, NodeType};
 use seedbed_python_semantic::{Place, Quoted, QuotedId, Semantic};
 
 use crate::run::FileContext;
@@ -66,6 +66,18 @@ pub(crate) fn text_holds(ast: &Ast, node: NodeId, parts: &[&str]) -> bool {
     )
 }
 
+pub(crate) struct TypePositions(Vec<bool>);
+
+impl TypePositions {
+    pub(crate) fn contains(&self, node: NodeId) -> bool {
+        self.0.get(place(node)) == Some(&true)
+    }
+}
+
+fn place(node: NodeId) -> usize {
+    usize::try_from(node.0).unwrap_or(usize::MAX)
+}
+
 pub(crate) struct Typing<'run> {
     ast: &'run Ast,
     semantic: &'run Semantic,
@@ -88,17 +100,17 @@ impl<'run> Typing<'run> {
         ast: &Ast,
         model: Model,
         opens: F,
-    ) -> HashSet<u32> {
-        let mut found = HashSet::new();
+    ) -> TypePositions {
+        let mut found = TypePositions(vec![false; ast.tree().nodes.len()]);
         for node in ast.nodes() {
             if self.is_value(ast, model, node) {
                 continue;
             }
             let inherited = ast
                 .parent(node)
-                .is_some_and(|parent| found.contains(&parent.0));
+                .is_some_and(|parent| found.contains(parent));
             if inherited || opens(node) {
-                found.insert(node.0);
+                found.0[place(node)] = true;
             }
         }
         found
@@ -118,8 +130,8 @@ impl<'run> Typing<'run> {
             let types = self.type_positions(ast, model, |node| node.0 == root.0);
             ast.nodes().for_each(|node| visit(ast, node));
             let held = ast
-                .nodes()
-                .filter(|node| types.contains(&node.0) && text_holds(ast, *node, parts));
+                .of_kind(NodeType::Constant)
+                .filter(|node| types.contains(*node) && text_holds(ast, *node, parts));
             waiting.extend(held.filter_map(|node| self.open(ast, model, node)));
         }
     }
@@ -183,7 +195,7 @@ impl<'run> Typing<'run> {
 
 fn renamed_forms(ast: &Ast) -> HashMap<String, String> {
     let mut found = HashMap::new();
-    for node in ast.nodes() {
+    for node in ast.of_kind(NodeType::Alias) {
         let NodeKind::Alias(alias) = ast.kind(node) else {
             continue;
         };

@@ -11,6 +11,7 @@ SOURCE = ROOT / "crates" / "seedbed_python" / "grammar" / "Python.asdl"
 TARGET = ROOT / "crates" / "seedbed_python" / "src" / "tree.rs"
 FIELDS = ROOT / "crates" / "seedbed_python" / "examples" / "tree" / "fields.rs"
 CHILDREN = ROOT / "crates" / "seedbed_python_ast" / "src" / "children.rs"
+NODE_TYPES = ROOT / "crates" / "seedbed_python_ast" / "src" / "node_type.rs"
 
 TYPE_NAMES = {
     "mod": "Mod",
@@ -573,6 +574,61 @@ class ChildrenRenderer:
         return "\n\n".join([header, self.field_enum(), collector, SPAN]) + "\n"
 
 
+class NodeTypeRenderer:
+    def __init__(self, definitions: list[Definition]) -> None:
+        self.definitions = [item for item in definitions if not is_simple(item)]
+
+    def names(self) -> list[str]:
+        names = [
+            name
+            for item in self.definitions
+            for name in ([type_name(item.name)] if item.product is not None else [entry.name for entry in item.constructors])
+        ]
+        if len(set(names)) < len(names):
+            raise SystemExit("tools/gen_tree.py found two node kinds with one name")
+        return names
+
+    def of_sum(self, definition: Definition) -> str:
+        name = type_name(definition.name)
+        lines = [f"fn of_{snake(name)}(node: &{name}) -> NodeType {{", "match node {"]
+        for item in definition.constructors:
+            pattern = f"{name}::{item.name}" + (" { .. }" if item.fields else "")
+            lines.append(f"{pattern} => NodeType::{item.name},")
+        return "\n".join([*lines, "}", "}"])
+
+    def of_node(self) -> str:
+        lines = ["#[must_use]", "pub fn of(kind: &NodeKind) -> Self {", "match kind {"]
+        for definition in self.definitions:
+            name = type_name(definition.name)
+            if definition.product is None:
+                lines.append(f"NodeKind::{name}(node) => of_{snake(name)}(node),")
+            else:
+                lines.append(f"NodeKind::{name}(_) => Self::{name},")
+        return "\n".join([*lines, "}", "}"])
+
+    def slot(self) -> str:
+        lines = ["pub(crate) fn slot(self) -> usize {", "match self {"]
+        lines += [f"Self::{name} => {at}," for at, name in enumerate(self.names())]
+        return "\n".join([*lines, "}", "}"])
+
+    def render(self) -> str:
+        names = self.names()
+        sums = [item for item in self.definitions if item.product is None]
+        imported = sorted([*(type_name(item.name) for item in sums), "NodeKind"])
+        variants = "\n".join(f"{name}," for name in names)
+        listed = "\n".join(f"Self::{name}," for name in names)
+        methods = "\n\n".join(
+            [f"pub const ALL: [Self; {len(names)}] = [\n{listed}\n];", self.of_node(), self.slot()]
+        )
+        parts = [
+            f"use seedbed_python::{{{', '.join(imported)}}};",
+            f"#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub enum NodeType {{\n{variants}\n}}",
+            f"impl NodeType {{\n{methods}\n}}",
+            *(self.of_sum(item) for item in sums),
+        ]
+        return "\n\n".join(parts) + "\n"
+
+
 def mark_long(part: str, long: set[str]) -> str:
     match = re.search(r"fn (\w+)\(", part)
     if match is None or match.group(1) not in long:
@@ -619,6 +675,7 @@ def main() -> int:
     FIELDS.parent.mkdir(parents=True, exist_ok=True)
     FIELDS.write_text(render_marked(FieldsRenderer(definitions)))
     CHILDREN.write_text(render_marked(ChildrenRenderer(definitions)))
+    NODE_TYPES.write_text(format_rust(NodeTypeRenderer(definitions).render()))
     return 0
 
 

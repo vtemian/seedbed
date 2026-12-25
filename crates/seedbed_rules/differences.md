@@ -101,17 +101,10 @@ def outer():
 ## indirection
 
 The definition asks that the merged function keeps every limit, so the rule measures the two bodies
-with the counts the limits are enforced with: those of `function-size`, `cognitive-complexity` and
-`nesting`, and ruff's for statements, branches, returns and cyclomatic complexity. The reference has
-its own counts and no cyclomatic one.
-
-### complexity-of-the-whole-chain
-
-The reference adds up the cognitive complexity of the entry point and of every helper below it, and
-reports nothing when that is above 15. Moving one helper into its caller changes one function, and the
-definition asks whether that one keeps the limit.
-`add_headers_and_files -> attachment_row -> mime_attachment`, where the last two score 4 together and
-the whole chain from its entry point 29.
+with the counts the limits are enforced with: those of `function-size` and `nesting`, and ruff's for
+statements, branches, returns and cyclomatic complexity. The reference has its own counts and no
+cyclomatic one. Cognitive complexity is the exception, in both: the entry point and every single-use
+helper below it must score at most 15 together, by the count of `cognitive-complexity` here.
 
 ### names-of-a-nested-definition
 

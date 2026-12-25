@@ -1,5 +1,5 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt};
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::Place;
 
 use super::Module;
@@ -95,7 +95,7 @@ impl Arguments<'_> {
 pub(super) fn literals(module: &Module<'_, '_>, calls: &Calls) -> Vec<NodeId> {
     let ast = module.file.ast;
     let mut found = Vec::new();
-    for node in ast.nodes() {
+    for node in ast.of_kind(NodeType::Call) {
         let Some(arguments) = arguments(ast, node) else {
             continue;
         };

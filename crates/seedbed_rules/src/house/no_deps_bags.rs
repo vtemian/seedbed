@@ -1,11 +1,11 @@
-use std::collections::HashSet;
-
 use seedbed_project::Role;
 use seedbed_python::{NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, Field};
+use seedbed_python_ast::{Ast, Field, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::{Model, Typing, child_in, last_name, parameters, text_holds};
+use crate::house::annotation::{
+    Model, TypePositions, Typing, child_in, last_name, parameters, text_holds,
+};
 use crate::house::written::written;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -31,7 +31,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for function in ast.functions() {
         check_parameters(file, &typing, &types, function, found);
     }
-    for node in ast.nodes() {
+    for node in ast.of_kind(NodeType::ClassDef) {
         check_class(file, node, found);
     }
 }
@@ -46,7 +46,7 @@ fn is_parameter_annotation(ast: &Ast, node: NodeId) -> bool {
 fn check_parameters(
     file: &FileContext<'_>,
     typing: &Typing<'_>,
-    types: &HashSet<u32>,
+    types: &TypePositions,
     function: NodeId,
     found: &mut Diagnostics,
 ) {
@@ -68,10 +68,10 @@ fn check_parameters(
     }
 }
 
-fn mentions_bag(ast: &Ast, typing: &Typing<'_>, types: &HashSet<u32>, annotation: NodeId) -> bool {
+fn mentions_bag(ast: &Ast, typing: &Typing<'_>, types: &TypePositions, annotation: NodeId) -> bool {
     let mut waiting = vec![annotation];
     while let Some(node) = waiting.pop() {
-        if is_bag(ast, node) || types.contains(&node.0) && quotes_bag(ast, typing, node) {
+        if is_bag(ast, node) || types.contains(node) && quotes_bag(ast, typing, node) {
             return true;
         }
         waiting.extend(ast.children(node));

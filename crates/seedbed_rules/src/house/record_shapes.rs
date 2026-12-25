@@ -3,7 +3,7 @@ use std::collections::HashMap;
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt};
-use seedbed_python_ast::{Annotation, Ast, Constant, Field};
+use seedbed_python_ast::{Annotation, Ast, Constant, Field, NodeType};
 use seedbed_python_semantic::{Place, Resolution, SymbolId};
 
 use crate::diagnostic::Diagnostics;
@@ -51,7 +51,12 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         return;
     }
     let mut constants = HashMap::new();
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kinds(&[
+        NodeType::Arg,
+        NodeType::AnnAssign,
+        NodeType::Subscript,
+        NodeType::Call,
+    ]) {
         check_declared(file, node, found);
         if let Some(value) = read_value(file, node, &mut constants) {
             check_read(file, node, value, found);
