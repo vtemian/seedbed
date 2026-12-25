@@ -2386,7 +2386,7 @@ inductive check.overload_check.Fault where
 | Ambient : check.overload_check.Fault
 
 /-- [seedbed_typescript::check::overload_check::Neighbour]
-    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 246:0-250:1 -/
+    Source: 'crates/seedbed_typescript/src/check/overload_check.rs', lines 255:0-259:1 -/
 @[discriminant isize]
 inductive check.overload_check.Neighbour where
 | Settled : check.overload_check.Neighbour

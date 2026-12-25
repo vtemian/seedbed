@@ -34,6 +34,8 @@ export const overloadCases = [
     'class C { m() {} static m() {} }'],
   ['overload_check.export', 2383, 'export function f(); function f() {}', [16, 17],
     'export function f(); export function f() {}'],
+  ['overload_check.export', 2383, 'declare namespace M { function f(); export function f(); export {}; }', [52, 53],
+    'declare namespace M { function f(); export function f(); function f(); }'],
   ['overload_check.ambient', 2384, 'declare function f(); function f() {}', [17, 18],
     'declare function f(); declare function f(x: number);'],
 ]

@@ -14,6 +14,7 @@ structure Seen.Facts (s : Seen) (n : Full.Node) : Prop where
   guarded : s.protected = n.hasModifier .protectedKeyword
   exported : s.export = n.hasModifier .exportKeyword
   «abstract» : s.is_abstract = n.hasModifier .abstractKeyword
+  declared : s.declare = n.hasModifier .declareKeyword
   fixed : core.option.Option.is_some s.in_static = n.hasModifier .staticKeyword
 
 theorem facts_spec (all : Complete src x) (node : At src x h n) :
@@ -29,7 +30,8 @@ theorem facts_spec (all : Complete src x) (node : At src x h n) :
   refine ⟨flag (p := Full.Modifiers.Seen.isPrivate) .privateKeyword rfl,
     flag (p := Full.Modifiers.Seen.isProtected) .protectedKeyword rfl,
     flag (p := Full.Modifiers.Seen.exported) .exportKeyword rfl,
-    flag (p := Full.Modifiers.Seen.isAbstract) .abstractKeyword rfl, ?_⟩
+    flag (p := Full.Modifiers.Seen.isAbstract) .abstractKeyword rfl,
+    flag (p := Full.Modifiers.Seen.declared) .declareKeyword rfl, ?_⟩
   change s.in_static.isSome = _
   have spot := congrArg Full.Modifiers.Seen.inStatic eq
   change s.in_static.map specSpan = _ at spot
