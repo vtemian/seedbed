@@ -7,11 +7,13 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 
 use crate::config::Config;
 use crate::error::ProjectError;
-use crate::ignores::{Ignores, literal_braces};
+use crate::ignores::{IGNORE_FILE, Ignores, Layer, literal_braces};
+use crate::parallel::{in_parallel, worker_count};
 use crate::pattern::PathPattern;
 use crate::role::{Role, roots};
 
 const TEMPLATES: &str = "templates";
+const FOLDERS_PER_WORKER: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
@@ -36,6 +38,11 @@ impl Reached {
             None => Ok(self.found),
         }
     }
+}
+
+struct Opened {
+    layer: Option<Layer>,
+    kept: Vec<(PathBuf, bool)>,
 }
 
 enum Scope<'config> {
@@ -212,36 +219,64 @@ fn reached(
     mut ignores: Ignores,
 ) -> Result<Reached, ProjectError> {
     let above = ignores.above(project)?;
-    let mut waiting = vec![(project.to_path_buf(), above)];
+    let mut level = vec![(project.to_path_buf(), above)];
     let mut found = Vec::new();
     let mut unreadable = Vec::new();
-    while let Some((folder, above)) = waiting.pop() {
-        let opened =
-            entries(&folder).and_then(|listed| Ok((ignores.enter(&folder, above)?, listed)));
-        let (layer, listed) = match opened {
-            Ok(opened) => opened,
-            Err(error) if folder != project => {
-                unreadable.push((relative(project, &folder).to_path_buf(), error));
-                continue;
-            }
-            Err(error) => return Err(error),
-        };
-        for (full, kind) in listed {
-            let path = relative(project, &full);
-            let is_folder = kind.is_dir();
-            let skipped = !(is_folder || kind.is_file())
-                || !selection.keeps(path, is_folder)
-                || ignores.ignores(layer, &full, is_folder);
-            if skipped {
-                continue;
-            }
-            found.push((path.to_path_buf(), is_folder));
-            if is_folder {
-                waiting.push((full, layer));
-            }
+    while !level.is_empty() {
+        let workers = worker_count(level.len() / FOLDERS_PER_WORKER);
+        let opened = in_parallel(&level, workers, |_, (folder, above)| {
+            open(project, folder, selection, (&ignores, *above))
+        });
+        let mut below = Vec::new();
+        for ((folder, above), opened) in level.into_iter().zip(opened) {
+            let opened = match opened {
+                Ok(opened) => opened,
+                Err(error) if folder != project => {
+                    unreadable.push((relative(project, &folder).to_path_buf(), error));
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
+            let above = ignores.add(opened.layer).or(above);
+            let folders = opened.kept.iter().filter(|(_, is_folder)| *is_folder);
+            below.extend(folders.map(|(path, _)| (project.join(path), above)));
+            found.extend(opened.kept);
+        }
+        level = below;
+    }
+    unreadable.sort_by(|(left, _), (right, _)| left.cmp(right));
+    Ok(Reached { found, unreadable })
+}
+
+fn open(
+    project: &Path,
+    folder: &Path,
+    selection: &Selection<'_>,
+    (ignores, above): (&Ignores, Option<usize>),
+) -> Result<Opened, ProjectError> {
+    let listed = entries(folder)?;
+    let layer = if listed.iter().any(|(path, _)| is_ignore_file(path)) {
+        ignores.read(folder, above)?
+    } else {
+        None
+    };
+    let mut kept = Vec::new();
+    for (full, kind) in listed {
+        let path = relative(project, &full);
+        let is_folder = kind.is_dir();
+        if (is_folder || kind.is_file())
+            && selection.keeps(path, is_folder)
+            && !ignores.ignores(layer.as_ref(), above, &full, is_folder)
+        {
+            kept.push((path.to_path_buf(), is_folder));
         }
     }
-    Ok(Reached { found, unreadable })
+    Ok(Opened { layer, kept })
+}
+
+fn is_ignore_file(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.eq_ignore_ascii_case(IGNORE_FILE))
 }
 
 fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {

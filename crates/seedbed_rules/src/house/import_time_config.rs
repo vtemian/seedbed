@@ -1,6 +1,6 @@
 use seedbed_project::Role;
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt};
-use seedbed_python_ast::Constant;
+use seedbed_python_ast::{Constant, NodeType};
 use seedbed_python_semantic::{Place, QualifiedName, Root};
 
 use crate::diagnostic::Diagnostics;
@@ -25,7 +25,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let Some(accessor) = &file.config.settings else {
         return;
     };
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kinds(&[NodeType::Attribute, NodeType::Call]) {
         let Some(message) = read(file, accessor, node) else {
             continue;
         };

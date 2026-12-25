@@ -49,9 +49,26 @@ struct Search {
 }
 
 #[derive(Default)]
-pub(crate) struct Settled {
+pub(crate) struct Settled<'before> {
+    before: Option<&'before Settled<'before>>,
     members: HashMap<Member, usize>,
     groups: Vec<Vec<End>>,
+}
+
+impl<'before> Settled<'before> {
+    pub(crate) fn after(before: &'before Self) -> Self {
+        Self {
+            before: Some(before),
+            ..Self::default()
+        }
+    }
+
+    fn ends(&self, member: Member) -> Option<&[End]> {
+        match self.members.get(&member) {
+            Some(group) => self.groups.get(*group).map(Vec::as_slice),
+            None => self.before?.ends(member),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -61,7 +78,7 @@ pub(crate) struct Names {
 }
 
 impl Names {
-    pub(crate) fn new(files: &mut [FileFacts], settled: &mut Settled) -> Self {
+    pub(crate) fn new(files: &mut [FileFacts], settled: &mut Settled<'_>) -> Self {
         let mut names = Self {
             spaces: Spaces::new(files),
             denoting: HashMap::new(),
@@ -93,7 +110,7 @@ impl Names {
             .star_importers(members.map_or(&[], Vec::as_slice))
     }
 
-    pub(crate) fn denoted(&self, target: &Target, settled: &mut Settled) -> Vec<String> {
+    pub(crate) fn denoted(&self, target: &Target, settled: &mut Settled<'_>) -> Vec<String> {
         let Some(module) = &target.module else {
             return self.resolve(target.path.clone(), settled);
         };
@@ -130,7 +147,7 @@ impl Names {
         found
     }
 
-    pub(crate) fn resolve(&self, path: String, settled: &mut Settled) -> Vec<String> {
+    pub(crate) fn resolve(&self, path: String, settled: &mut Settled<'_>) -> Vec<String> {
         if path.starts_with('.') {
             return vec![path];
         }
@@ -203,7 +220,7 @@ impl Names {
         })
     }
 
-    fn search(&self, first: Lead, settled: &mut Settled) -> Vec<End> {
+    fn search(&self, first: Lead, settled: &mut Settled<'_>) -> Vec<End> {
         let mut search = Search::default();
         let mut frame = Frame {
             index: 0,
@@ -232,7 +249,7 @@ impl Names {
         &self,
         frame: Frame,
         mut outer: Frame,
-        (search, settled): (&mut Search, &mut Settled),
+        (search, settled): (&mut Search, &mut Settled<'_>),
     ) -> Frame {
         search.unsettled[frame.index].1 = frame.ends;
         if frame.low == frame.index {
@@ -275,7 +292,7 @@ impl Names {
         &self,
         work: Work,
         frame: &mut Frame,
-        (open, settled): (&HashMap<Member, usize>, &Settled),
+        (open, settled): (&HashMap<Member, usize>, &Settled<'_>),
     ) -> Option<Member> {
         let lead = match work {
             Work::Lead(lead) => lead,
@@ -288,8 +305,8 @@ impl Names {
             },
         };
         let inner = lead.path.get(lead.inner..).unwrap_or_default();
-        if let Some(group) = settled.members.get(&lead.member) {
-            frame.follow(&settled.groups[*group], inner);
+        if let Some(ends) = settled.ends(lead.member) {
+            frame.follow(ends, inner);
             return None;
         }
         let member = lead.member;
@@ -304,7 +321,7 @@ impl Names {
         None
     }
 
-    fn settle(&self, search: &mut Search, from: usize, settled: &mut Settled) {
+    fn settle(&self, search: &mut Search, from: usize, settled: &mut Settled<'_>) {
         let mut members = Vec::new();
         let mut ends = Vec::new();
         for (member, found) in search.unsettled.drain(from..) {

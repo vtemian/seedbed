@@ -1,6 +1,6 @@
 use seedbed_project::Role;
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Operator, Stmt, TextRange};
-use seedbed_python_ast::Ast;
+use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::house::bound_names::{Form, first_bindings, is_dunder, report};
@@ -36,7 +36,11 @@ enum Returns {
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     check_module(file, found);
     check_shapes(file, found);
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kinds(&[
+        NodeType::FunctionDef,
+        NodeType::AsyncFunctionDef,
+        NodeType::ClassDef,
+    ]) {
         check_return(file, node, found);
         check_class(file, node, found);
     }

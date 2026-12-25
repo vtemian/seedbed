@@ -6,3 +6,6 @@
 29:1: unused function 'sixth'
 34:1: unused class 'Seventh'
 39:1: unused function 'eighth'
+44:1: unused function 'ninth'
+49:1: unused function 'tenth'
+54:1: unused function 'eleventh'

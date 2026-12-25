@@ -1,5 +1,12 @@
-from app import app, validator
-from pydantic import field_validator, model_serializer
+from app import app, attribute, validator
+import pydantic
+from pydantic import (
+    field_serializer,
+    field_validator,
+    model_serializer,
+    model_validator,
+    root_validator,
+)
 from pytest import fixture
 
 
@@ -124,3 +131,28 @@ class Checks:
 
 
 print(Checks)
+
+
+class Models:
+    @root_validator
+    def five(cls):
+        return cls
+
+    @model_validator(mode="after")
+    def six(self):
+        return self
+
+    @pydantic.field_validator("b")
+    def seven(cls):
+        return cls
+
+    @field_serializer("a")
+    def eight(self):
+        return 1
+
+    @attribute.validator
+    def nine(self):
+        return 1
+
+
+print(Models)

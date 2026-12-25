@@ -77,9 +77,7 @@ fn owners_of<'run>(project: &ProjectContext<'run>, shared: FileId) -> BTreeSet<O
             if reader.module == module {
                 return None;
             }
-            let owner = owner_of(project.config, &reader.path);
-            let is_shared_test = owner == Owner::Shared && reader.role == Role::Test;
-            (!is_shared_test).then_some(owner)
+            (reader.role != Role::Test).then(|| owner_of(project.config, &reader.path))
         })
         .collect()
 }

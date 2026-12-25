@@ -5,7 +5,7 @@ use seedbed_project::{
     Definition, DefinitionId, FileId, ProjectIndex, Resolved, Unread, UnreadKind,
 };
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::run::{FileContext, ProjectContext};
 use crate::structure::bases::{
@@ -55,7 +55,15 @@ const REGISTERING_METHODS: &[&str] = &[
     "websocket",
 ];
 const FIXTURE: &str = "fixture";
-const REGISTERING_SUFFIXES: &[&str] = &["serializer", "validator"];
+const REGISTERING_NAMES: &[&str] = &[
+    "field_serializer",
+    "field_validator",
+    "model_serializer",
+    "model_validator",
+    "root_validator",
+    "serializer",
+    "validator",
+];
 const INSTALLED_APPS: &str = "INSTALLED_APPS";
 const META: &str = "Meta";
 const MODEL_CONFIG: &str = "model_config";
@@ -242,14 +250,12 @@ fn is_protocol(definition: &Definition) -> bool {
 }
 
 fn registers(decorator: &str) -> bool {
-    let is_method = decorator
-        .rsplit_once('.')
-        .is_some_and(|(_, method)| REGISTERING_METHODS.contains(&method));
-    is_method
-        || decorator == FIXTURE
-        || REGISTERING_SUFFIXES
-            .iter()
-            .any(|suffix| decorator.ends_with(suffix))
+    let (owner, name) = match decorator.rsplit_once('.') {
+        Some((owner, name)) => (Some(owner), name),
+        None => (None, decorator),
+    };
+    let is_method = owner.is_some() && REGISTERING_METHODS.contains(&name);
+    is_method || decorator == FIXTURE || REGISTERING_NAMES.contains(&name)
 }
 
 fn class_around(ast: &Ast, node: NodeId) -> Option<NodeId> {
@@ -317,7 +323,7 @@ fn configured(project: &ProjectContext<'_>) -> HashSet<String> {
     let mut found = HashSet::new();
     for file in settings_files(project.index) {
         let ast = project.files[file.at()].ast;
-        for node in ast.nodes() {
+        for node in ast.of_kind(NodeType::Constant) {
             if let Some(Constant::Text(text)) = ast.constant(node)
                 && is_dotted_name(&text)
                 && let Resolved::Names(names) = project.index.resolve(&text)

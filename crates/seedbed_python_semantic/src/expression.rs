@@ -154,7 +154,7 @@ fn subscript(walker: &mut Walker<'_>, (value, slice): (NodeId, NodeId), context:
         None
     };
     match special {
-        None => walker.visit(slice, context),
+        None | Some(Special::TypeAlias) => walker.visit(slice, context),
         Some(Special::Literal) => walker.visit(slice, context.names_types(false)),
         Some(Special::Annotated) => annotated(walker, slice, context),
     }

@@ -69,7 +69,7 @@ mod tests {
             ),
             (
                 "ok__11.py",
-                "function 'on_get', function 'on_post', function 'on_put', function 'on_patch', function 'on_delete', function 'on_head', function 'on_options', function 'on_route', function 'on_websocket', function 'on_middleware', function 'on_exception_handler', function 'on_on_event', function 'on_task', function 'on_command', function 'on_callback', function 'on_fixture', function 'on_listens_for', function 'nested', function 'bare', function 'scoped', method 'one', method 'two', method 'three', property 'four'",
+                "function 'on_get', function 'on_post', function 'on_put', function 'on_patch', function 'on_delete', function 'on_head', function 'on_options', function 'on_route', function 'on_websocket', function 'on_middleware', function 'on_exception_handler', function 'on_on_event', function 'on_task', function 'on_command', function 'on_callback', function 'on_fixture', function 'on_listens_for', function 'nested', function 'bare', function 'scoped', method 'one', method 'two', method 'three', property 'four', function 'five', method 'six', function 'seven', method 'eight', method 'nine'",
             ),
             ("ok__13.py", ""),
             (
