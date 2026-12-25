@@ -24,11 +24,23 @@ This is a work-in-progress integration checkpoint, not a release or a claim of f
 - `d281b0a06` added 55 checks (231 of 334): modifiers, member modifiers, module placement, ambient declarations, namespace contents, import clauses and import arguments. The full hook passed on the branch commit. Merged to main as `fbe293e0e`.
 - `0289dad13` added 35 checks (266 of 334): `directives`, `strict_names`, `class_private`, `field_check`, `ambient_module_check` and `attribute_check`. The full hook passed on the branch commit. Merged to main as `005e4e09d`; the merge itself was not rechecked.
 - `bd3ee1fce` added 25 checks (291 of 334): 10 object, 3 class member and 12 overload checks, with numeric property keys in Rust. The proof found a disagreement on `class C{f();[x](){}}`, where Rust reported a missing implementation and Lean abstained. Rust was corrected. The full hook passed on the branch commit. Merged to main as `1feac6870`; the merge itself was not rechecked.
-- The next batch adds the last 43 checks (334 of 334), all for regular expressions. `full_check_read_spec` now states agreement with `Full.parseChecked` instead of a filtered list. All three pending ledgers are empty.
+- `18102b89d` added the last 43 checks (334 of 334), all for regular expressions. The full hook passed on the branch commit. Merged to main as `9e177b1b8`; the merge itself was not rechecked. `full_check_read_spec` now states agreement with `Full.parseChecked` instead of a filtered list. All three pending ledgers are empty.
 - `Full.parseChecked` is reached through `full::checked::read`. The crate's `parse` and `parse_checked` still use the initial grammar.
 - The proofs assume `U32.max < Usize.max`. Depth, traversal, arena and token limits still produce explicit resource errors.
 - The proofs relate Rust to the Lean specification. Agreement of that specification with the TypeScript compiler is tested on fixtures and probes, not proved.
-- Corpus runs, stress tests and release benchmarks for TypeScript have not been done.
+
+## TypeScript corpus, stress and speed results
+
+Measured on 2026-12-25 on Spark (ARM64, 20 cores) against `tests/cases` and `src` of TypeScript v6.0.3 (`050880ce59e30b356b686bd3144efe24f875ebc8`).
+
+- All 709 files in `src` are accepted.
+- `tests/cases` gives 23,388 files after splitting. Rust and the compiler agree on syntax acceptance in all of them. 72 files differ in the later checks. The comparison looks at the first Rust check and at grammar errors in files Rust accepts, so a file Rust refuses can hide another missing check.
+- One valid program is refused: `overload_check.export` fires on `declare namespace M { function f(); export function f(); }`, where the compiler treats both as exported. The specification has the same mistake.
+- 334 checks do not cover every source-local restriction. Missing: TS1042 on object accessors, TS1120, TS1156 on type aliases and interfaces, TS1164, TS1183 on accessors in types, TS1191, TS1196, TS1197, TS1200, TS1211, TS1300, TS1313, TS18016 on type members and outer decorators, and parts of TS1066, TS1166, TS1169, TS1170 and TS1355 that need no types.
+- Two checks report where the compiler reports an earlier modifier error instead: `import_clause_check.declare` on `declare export import` and `variable_context.unblocked` on `if (x) export const y = 1`. Inside `with`, which the compiler does not check, Rust still reports.
+- Nested `a ? (b = c) : d` takes exponential time and memory. Ten levels take 40 ms and twenty exceed 5 s. The compiler remembers failed arrow heads by position. Rust and the specification do not. `tests/cases/compiler/parsingDeepParenthensizedExpression.ts` (9 KB) triggers it.
+- `a < a < ...` grows quadratically: 320 operands take 0.3 s. The other 17 nesting shapes tried grow about linearly.
+- Release build without PGO on `src` (21.27 MB, best of 7): parsing 3458 ms, checks 3693 ms, both 7157 ms. `ts.createSourceFile` takes 405 ms, so parsing alone is about 8.5 times slower than the compiler's parser.
 
 ## Resume
 
