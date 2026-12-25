@@ -329,8 +329,9 @@ prints the name as it is written.
 
 ### noqa-comment
 
-The reference is silent about a line that ends in `# noqa`. seedbed has no inline suppressions: an
-exception is an entry of the allow table.
+The reference is silent about a line with a bare `# noqa`, or with one that lists its own code for the
+kind of name, F401 for an import or F841 for a variable. Any other code leaves the finding. seedbed has
+no inline suppressions: an exception is an entry of the allow table.
 `import java.lang  # noqa: F401`
 
 ### quoted-type

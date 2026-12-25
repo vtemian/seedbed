@@ -1,10 +1,13 @@
+model_config = {}
+
+
 class Row:
     width: int
-    model_config = {}
+    model_fields_set = {}
+
+    def area(self):
+        model_config = {}
+        return self["width"]
 
 
-def area(row: Row):
-    return row["width"]
-
-
-print(area)
+print(Row.area)

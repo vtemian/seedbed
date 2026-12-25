@@ -96,7 +96,7 @@ fn helper<'run>(
     let ast = function.file.ast;
     if !function.definition.decorators.is_empty()
         || function.is_dunder()
-        || is_stub(ast, function.body)
+        || is_stub(function.file, function.body)
         || is_exported(index, &function)
     {
         return None;

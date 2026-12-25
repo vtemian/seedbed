@@ -38,7 +38,7 @@ mod tests {
 
     #[test]
     fn each_exemption_is_what_keeps_its_fixture_clean() {
-        let cases: [(&str, &str); 9] = [
+        let cases: [(&str, &str); 11] = [
             (
                 "ok__3.py",
                 "function '__getattr__', function '__new__', attribute '__dict__'",
@@ -53,7 +53,7 @@ mod tests {
             ),
             (
                 "ok__6.py",
-                "variable 'size', variable 'places', variable 'whence', variable 'extra', variable 'offset', variable 'force', variable 'path', variable 'path'",
+                "variable 'size', variable 'places', variable 'whence', variable 'extra', variable 'offset', variable 'force', variable 'mode', variable 'hard', variable 'path', variable 'path'",
             ),
             (
                 "ok__8.py",
@@ -72,6 +72,14 @@ mod tests {
                 "function 'on_get', function 'on_post', function 'on_put', function 'on_patch', function 'on_delete', function 'on_head', function 'on_options', function 'on_route', function 'on_websocket', function 'on_middleware', function 'on_exception_handler', function 'on_on_event', function 'on_task', function 'on_command', function 'on_callback', function 'on_fixture', function 'on_listens_for', function 'nested', function 'bare', function 'scoped', method 'one', method 'two', method 'three', property 'four'",
             ),
             ("ok__13.py", ""),
+            (
+                "ok__14.py",
+                "variable 'first', variable 'second', variable 'third', variable 'fourth', variable 'fifth', variable 'sixth', variable 'seventh', variable 'eighth', variable 'ninth', variable 'tenth', variable 'eleventh', variable 'twelfth', variable 'thirteenth', variable 'fourteenth'",
+            ),
+            (
+                "ok__15.py",
+                "class 'Meta', variable 'model', variable 'first', class 'Meta', variable 'second', variable 'third', class 'Inner', variable 'fourth', method 'fifth', variable 'sixth', variable 'model_config'",
+            ),
         ];
         for (path, expected) in cases {
             assert_eq!(without_exemptions(".", &[path]).join(", "), expected);

@@ -36,7 +36,7 @@ fn is_one_statement(function: &Function<'_>) -> bool {
     function.definition.decorators.is_empty()
         && !function.is_dunder()
         && !is_compound(ast.kind(*statement))
-        && !is_placeholder(ast, *statement)
+        && !is_placeholder(function.file, *statement)
         && constant_of(ast, *statement).is_none()
 }
 

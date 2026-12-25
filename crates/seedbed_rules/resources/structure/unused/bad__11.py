@@ -34,3 +34,15 @@ def later(first):
 
 
 print(Reader.read, Reader.seek, File, stub, load, later)
+
+
+class Raiser(Protocol):
+    def fail(self, reason):
+        raise ValueError
+
+    def leave(self, code):
+        print(1)
+        raise NotImplementedError
+
+
+print(Raiser.fail, Raiser.leave)

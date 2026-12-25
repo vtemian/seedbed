@@ -382,18 +382,27 @@ def written_otherwise(difference: Difference, name: str | None) -> bool:
     return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
 
 
-UNUSED = re.compile(r"unused (?:attribute|class|function|import|method|property|variable) '(.+)'")
+UNUSED = re.compile(r"unused (attribute|class|function|import|method|property|variable) '(.+)'")
 UNREACHABLE = re.compile(
     r"unreachable code after '\w+'|unreachable 'else' (?:block|expression)"
     r"|unsatisfiable '\w+' condition|redundant if-condition"
 )
-NOQA = re.compile(r"# noqa\b", re.IGNORECASE)
+NOQA = re.compile(r"# noqa(?::\s?(?P<codes>(?:[A-Z]+[0-9]+(?:[,\s]+)?)+))?", re.IGNORECASE)
+NOQA_CODES = {
+    "attribute": {"V101"},
+    "class": {"V102"},
+    "function": {"V103"},
+    "import": {"V104", "F401"},
+    "method": {"V105"},
+    "property": {"V106"},
+    "variable": {"V107", "F841"},
+}
 TYPING_CALLS = {"ForwardRef", "NewType", "ParamSpec", "TypeAliasType", "TypeVar", "TypeVarTuple", "cast"}
 
 
 def unused_name(difference: Difference) -> str | None:
     found = UNUSED.fullmatch(difference.message)
-    return None if found is None else found[1]
+    return None if found is None else found[2]
 
 
 def unused_name_as_written(difference: Difference) -> bool:
@@ -405,8 +414,12 @@ def unreachable_code(difference: Difference) -> bool:
 
 
 def noqa_comment(difference: Difference) -> bool:
-    is_name = unused_name(difference) is not None
-    return difference.only_in == "seedbed" and is_name and NOQA.search(source_line(difference)) is not None
+    kind = UNUSED.fullmatch(difference.message)
+    comment = NOQA.search(source_line(difference))
+    if difference.only_in != "seedbed" or kind is None or comment is None:
+        return False
+    codes = {code.strip() for code in (comment["codes"] or "all").split(",")}
+    return bool(codes & {"all", *NOQA_CODES[kind[1]]})
 
 
 def is_all(node: ast.AST) -> bool:
@@ -447,6 +460,8 @@ def quoted_types(node: ast.AST) -> set[str]:
     if not isinstance(node, ast.Call):
         return set()
     called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+    if called == "cast":
+        return {text for argument in node.args[:1] for text in texts(argument)}
     return texts(node) if called in TYPING_CALLS else set()
 
 

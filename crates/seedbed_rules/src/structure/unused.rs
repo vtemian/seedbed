@@ -1,9 +1,8 @@
-mod declarative;
 mod exemptions;
 
 use std::collections::HashSet;
 
-use seedbed_project::{Unread, UnreadKind};
+use seedbed_project::{Role, Unread, UnreadKind};
 use seedbed_python::{NodeId, TextRange};
 use seedbed_python_ast::Ast;
 
@@ -18,7 +17,7 @@ pub(crate) const UNUSED: Rule = Rule {
     summary: "a name that is bound and read nowhere in the project",
     advice: "delete it, or allow it with what reads it as the reason",
     origin: Origin::House,
-    exempt_roles: &[],
+    exempt_roles: &[Role::Test],
     check: Check::Project(check),
 };
 

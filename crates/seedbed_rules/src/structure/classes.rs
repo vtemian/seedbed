@@ -2,20 +2,18 @@ use std::collections::HashMap;
 
 use seedbed_project::{Base, Definition, DefinitionId, DefinitionKind, FileId, ProjectIndex};
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, Constant};
-use seedbed_python_semantic::Place;
 
 use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::{FileContext, ProjectContext};
 use crate::structure::bases::{BaseKind, Kind, listed, makes_a_record};
+use crate::structure::function::{denotes, is_stub};
 
 const DESCRIPTORS: [&str; 3] = [
     "builtins.classmethod",
     "builtins.property",
     "builtins.staticmethod",
 ];
-const NOT_IMPLEMENTED: &str = "builtins.NotImplementedError";
 const META: &str = ".Meta";
 
 pub(crate) const CLASSES: Rule = Rule {
@@ -187,20 +185,23 @@ impl<'index> Kinds<'index> {
         meanings.all(|kind| kind == Some(first)).then_some(first)
     }
 
-    fn meanings(&self, name: &str, heir: Option<DefinitionId>) -> Vec<Option<BaseKind>> {
-        if let Some(kind) = self.listed.get(name) {
-            return vec![Some(*kind)];
-        }
-        if self.index.definitions_of(name).next().is_some() {
-            let classes = self.classes_named(name, heir);
-            return classes
-                .map(|class| self.settled(class).map(BaseKind::Only))
-                .collect();
-        }
-        if !self.index.variables_of(name).is_empty() {
-            return Vec::new();
-        }
-        vec![None]
+    fn meanings(
+        &self,
+        name: &str,
+        heir: Option<DefinitionId>,
+    ) -> impl Iterator<Item = Option<BaseKind>> {
+        let listed = self.listed.get(name).copied();
+        let is_unknown = listed.is_none()
+            && self.index.definitions_of(name).next().is_none()
+            && self.index.variables_of(name).is_empty();
+        let classes = listed
+            .is_none()
+            .then(|| self.classes_named(name, heir))
+            .into_iter()
+            .flatten()
+            .map(|class| self.settled(class).map(BaseKind::Only));
+        let listed = listed.map(Some).into_iter();
+        listed.chain(classes).chain(is_unknown.then_some(None))
     }
 
     fn is_meta(&self, class: &Definition) -> bool {
@@ -271,37 +272,4 @@ fn holds_behavior(file: &FileContext<'_>, value: NodeId) -> bool {
         return DESCRIPTORS.iter().any(|name| denotes(file, *func, name));
     }
     matches!(value, Expr::Lambda { .. })
-}
-
-fn denotes(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
-    let names = file.semantic.qualified_names(file.ast, Place::file(node));
-    names.iter().any(|one| one.is(name))
-}
-
-fn is_stub(file: &FileContext<'_>, body: &[NodeId]) -> bool {
-    let written = body.iter().filter(|node| !is_text(file.ast, **node));
-    let written: Vec<NodeId> = written.copied().collect();
-    let [only] = written.as_slice() else {
-        return written.is_empty();
-    };
-    let NodeKind::Stmt(only) = file.ast.kind(*only) else {
-        return false;
-    };
-    if let Stmt::Expr { value } = only {
-        return matches!(file.ast.constant(*value), Some(Constant::Ellipsis));
-    }
-    if let Stmt::Raise { exc: Some(exc), .. } = only {
-        let raised = if let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(*exc) {
-            *func
-        } else {
-            *exc
-        };
-        return denotes(file, raised, NOT_IMPLEMENTED);
-    }
-    matches!(only, Stmt::Pass)
-}
-
-fn is_text(ast: &Ast, statement: NodeId) -> bool {
-    matches!(ast.kind(statement), NodeKind::Stmt(Stmt::Expr { value })
-        if matches!(ast.constant(*value), Some(Constant::Text(_))))
 }

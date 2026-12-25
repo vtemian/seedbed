@@ -18,8 +18,10 @@ pub(crate) enum BaseKind {
 }
 
 pub(crate) fn listed() -> HashMap<&'static str, BaseKind> {
-    let tables: [(&[&str], BaseKind); 7] = [
-        (RECORDS, BaseKind::Only(Kind::Record)),
+    let tables: [(&[&str], BaseKind); 9] = [
+        (ANNOTATED, BaseKind::Only(Kind::Record)),
+        (ENUMS, BaseKind::Only(Kind::Record)),
+        (SCHEMAS, BaseKind::Only(Kind::Record)),
         (MODELS, BaseKind::Only(Kind::Model)),
         (CHOICES, BaseKind::Only(Kind::Choices)),
         (FRAMEWORKS, BaseKind::Only(Kind::Framework)),
@@ -38,36 +40,49 @@ pub(crate) fn makes_a_record(decorator: &str) -> bool {
     DATACLASSES.contains(&decorator)
 }
 
-const RECORDS: &[&str] = &[
+const ENUMS: &[&str] = &[
     "enum.Enum",
     "enum.Flag",
     "enum.IntEnum",
     "enum.IntFlag",
     "enum.StrEnum",
+];
+
+pub(crate) const SCHEMAS: &[&str] = &[
     "pydantic.BaseModel",
     "pydantic.BaseSettings",
+    "pydantic.RootModel",
     "pydantic_settings.BaseSettings",
     "sqlalchemy.orm.DeclarativeBase",
     "sqlalchemy.orm.MappedAsDataclass",
     "sqlmodel.SQLModel",
+];
+
+pub(crate) const ANNOTATED: &[&str] = &[
     "typing.NamedTuple",
     "typing.TypedDict",
     "typing_extensions.NamedTuple",
     "typing_extensions.TypedDict",
 ];
 
-const MODELS: &[&str] = &[
+pub(crate) const MODELS: &[&str] = &[
     "django.contrib.auth.base_user.AbstractBaseUser",
     "django.contrib.auth.forms.UserChangeForm",
+    "django.contrib.auth.models.AbstractBaseUser",
     "django.contrib.auth.models.AbstractUser",
+    "django.contrib.gis.db.models.Model",
     "django.db.models.Model",
     "django.db.models.base.Model",
     "django.forms.ModelForm",
     "django.forms.models.ModelForm",
+    "rest_framework.serializers.BaseSerializer",
+    "rest_framework.serializers.HyperlinkedModelSerializer",
+    "rest_framework.serializers.ListSerializer",
     "rest_framework.serializers.ModelSerializer",
+    "rest_framework.serializers.Serializer",
 ];
 
-const CHOICES: &[&str] = &[
+pub(crate) const CHOICES: &[&str] = &[
     "django.db.models.Choices",
     "django.db.models.IntegerChoices",
     "django.db.models.TextChoices",
@@ -76,7 +91,7 @@ const CHOICES: &[&str] = &[
     "django.db.models.enums.TextChoices",
 ];
 
-const FRAMEWORKS: &[&str] = &[
+pub(crate) const FRAMEWORKS: &[&str] = &[
     "allauth.account.adapter.DefaultAccountAdapter",
     "allauth.account.forms.RequestLoginCodeForm",
     "allauth.account.forms.SignupForm",
@@ -219,7 +234,7 @@ const EXCEPTIONS: &[&str] = &[
     "subprocess.CalledProcessError",
 ];
 
-const PROTOCOLS: &[&str] = &["typing.Protocol", "typing_extensions.Protocol"];
+pub(crate) const PROTOCOLS: &[&str] = &["typing.Protocol", "typing_extensions.Protocol"];
 
 const MIXINS: &[&str] = &[
     "_typing.Generic",
@@ -230,4 +245,13 @@ const MIXINS: &[&str] = &[
     "typing_extensions.Generic",
 ];
 
-const DATACLASSES: &[&str] = &["dataclasses.dataclass", "pydantic.dataclasses.dataclass"];
+pub(crate) const DATACLASSES: &[&str] =
+    &["dataclasses.dataclass", "pydantic.dataclasses.dataclass"];
+
+pub(crate) const ATTRS_CLASSES: &[&str] = &[
+    "attr.attrs",
+    "attr.define",
+    "attr.s",
+    "attrs.define",
+    "attrs.frozen",
+];

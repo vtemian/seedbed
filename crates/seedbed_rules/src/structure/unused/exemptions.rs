@@ -4,20 +4,15 @@ use std::path::Path;
 use seedbed_project::{
     Definition, DefinitionId, FileId, ProjectIndex, Resolved, Unread, UnreadKind,
 };
-use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Stmt};
+use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant};
 
-use super::declarative::{CHOICES, FRAMEWORKS, MODELS, SCHEMAS};
 use crate::run::{FileContext, ProjectContext};
+use crate::structure::bases::{
+    ANNOTATED, ATTRS_CLASSES, CHOICES, DATACLASSES, FRAMEWORKS, MODELS, PROTOCOLS, SCHEMAS,
+};
+use crate::structure::function::is_stub;
 
-const ANNOTATED: &[&str] = &[
-    "typing.NamedTuple",
-    "typing.TypedDict",
-    "typing_extensions.NamedTuple",
-    "typing_extensions.TypedDict",
-];
-const DATACLASSES: &[&str] = &["dataclasses.dataclass", "pydantic.dataclasses.dataclass"];
-const PROTOCOLS: &[&str] = &["typing.Protocol", "typing_extensions.Protocol"];
 const OVERLOADS: &[&str] = &["typing.overload", "typing_extensions.overload"];
 const TYPE_DECORATORS: &[&str] = &[
     "sqlalchemy.TypeDecorator",
@@ -63,13 +58,13 @@ const FIXTURE: &str = "fixture";
 const REGISTERING_SUFFIXES: &[&str] = &["serializer", "validator"];
 const INSTALLED_APPS: &str = "INSTALLED_APPS";
 const META: &str = "Meta";
+const MODEL_CONFIG: &str = "model_config";
 
 pub(super) struct Exemptions<'run> {
     project: &'run ProjectContext<'run>,
     definitions: HashMap<(FileId, u32), DefinitionId>,
     annotated: HashSet<DefinitionId>,
     declarative: HashSet<DefinitionId>,
-    models: HashSet<DefinitionId>,
     type_decorators: HashSet<DefinitionId>,
     configured: HashSet<String>,
 }
@@ -82,6 +77,11 @@ impl<'run> Exemptions<'run> {
             .definitions()
             .filter(|(_, one)| is_decorated(one, DATACLASSES) || is_protocol(one));
         annotated.extend(records.map(|(id, _)| id));
+        let mut declarative = index.descendants(&[SCHEMAS, MODELS, CHOICES, FRAMEWORKS].concat());
+        let attrs = index
+            .definitions()
+            .filter(|(_, one)| is_decorated(one, ATTRS_CLASSES));
+        declarative.extend(attrs.map(|(id, _)| id));
         Self {
             project,
             definitions: index
@@ -89,8 +89,7 @@ impl<'run> Exemptions<'run> {
                 .map(|(id, one)| ((one.file, one.node.0), id))
                 .collect(),
             annotated,
-            declarative: index.descendants(&[SCHEMAS, MODELS, CHOICES, FRAMEWORKS].concat()),
-            models: index.descendants(MODELS),
+            declarative,
             type_decorators: index.descendants(TYPE_DECORATORS),
             configured: configured(project),
         }
@@ -100,11 +99,12 @@ impl<'run> Exemptions<'run> {
         if unread.name.starts_with("__") && unread.name.ends_with("__") {
             return true;
         }
+        if is_in_meta(self.file(unread.file).ast, unread.node) {
+            return true;
+        }
         match unread.kind {
             UnreadKind::Attribute => self.is_session_option(unread),
-            UnreadKind::Class => {
-                self.is_configured(unread) || self.is_model_meta(unread.file, unread.node)
-            }
+            UnreadKind::Class => self.is_configured(unread),
             UnreadKind::Function | UnreadKind::Method | UnreadKind::Property => {
                 self.is_configured(unread)
                     || self.is_registered(unread)
@@ -149,21 +149,10 @@ impl<'run> Exemptions<'run> {
             return false;
         };
         let is_annotated = matches!(ast.kind(statement), NodeKind::Stmt(Stmt::AnnAssign { .. }));
-        let is_in_meta = class_around(ast, unread.node)
-            .is_some_and(|class| self.is_model_meta(unread.file, class));
-        is_in_meta
+        let is_config = unread.name == MODEL_CONFIG && class_around(ast, unread.node).is_some();
+        is_config
             || self.is_in(unread, &self.declarative)
             || (is_annotated && self.is_in(unread, &self.annotated))
-    }
-
-    fn is_model_meta(&self, file: FileId, class: NodeId) -> bool {
-        let is_meta = matches!(
-            self.file(file).ast.kind(class),
-            NodeKind::Stmt(Stmt::ClassDef { name, .. })
-                if self.file(file).ast.identifier(*name) == META
-        );
-        let model = self.owner(file, class).filter(|_| is_meta);
-        model.is_some_and(|model| self.models.contains(&model))
     }
 
     fn is_stub_parameter(&self, unread: &Unread) -> bool {
@@ -183,8 +172,10 @@ impl<'run> Exemptions<'run> {
             let owner = self.owner(unread.file, function);
             owner.is_some_and(|owner| is_protocol(self.project.index.definition(owner)))
         };
-        has_no_body(ast, function)
-            && (is_stub(file.place.path) || is_decorated(definition, OVERLOADS) || is_in_protocol())
+        has_no_body(file, function)
+            && (is_stub_file(file.place.path)
+                || is_decorated(definition, OVERLOADS)
+                || is_in_protocol())
     }
 
     fn is_registered(&self, unread: &Unread) -> bool {
@@ -234,7 +225,7 @@ impl<'run> Exemptions<'run> {
     }
 }
 
-fn is_stub(path: &str) -> bool {
+fn is_stub_file(path: &str) -> bool {
     Path::new(path)
         .extension()
         .is_some_and(|extension| extension == "pyi")
@@ -268,6 +259,23 @@ fn class_around(ast: &Ast, node: NodeId) -> Option<NodeId> {
     is_nearest.then_some(class)
 }
 
+fn is_in_meta(ast: &Ast, node: NodeId) -> bool {
+    let mut next = Some(node);
+    while let Some(node) = next {
+        if is_nested_meta(ast, node) {
+            return true;
+        }
+        next = ast.enclosing_class(node);
+    }
+    false
+}
+
+fn is_nested_meta(ast: &Ast, node: NodeId) -> bool {
+    matches!(ast.kind(node), NodeKind::Stmt(Stmt::ClassDef { name, .. })
+        if ast.identifier(*name) == META)
+        && class_around(ast, node).is_some()
+}
+
 fn is_at_module_level(ast: &Ast, node: NodeId) -> bool {
     ast.enclosing_class(node).is_none() && ast.enclosing_function(node).is_none()
 }
@@ -290,25 +298,13 @@ fn assignment_to(ast: &Ast, target: NodeId) -> Option<NodeId> {
     }
 }
 
-fn has_no_body(ast: &Ast, function: NodeId) -> bool {
+fn has_no_body(file: &FileContext<'_>, function: NodeId) -> bool {
     let NodeKind::Stmt(Stmt::FunctionDef { body, .. } | Stmt::AsyncFunctionDef { body, .. }) =
-        ast.kind(function)
+        file.ast.kind(function)
     else {
         return false;
     };
-    holds_nothing(ast, *body)
-}
-
-fn holds_nothing(ast: &Ast, body: NodeList) -> bool {
-    ast.list(body).iter().all(|statement| {
-        if let NodeKind::Stmt(Stmt::Expr { value }) = ast.kind(*statement) {
-            return matches!(
-                ast.constant(*value),
-                Some(Constant::Text(_) | Constant::Ellipsis)
-            );
-        }
-        matches!(ast.kind(*statement), NodeKind::Stmt(Stmt::Pass))
-    })
+    is_stub(file, file.ast.list(*body))
 }
 
 fn binds(index: &ProjectIndex, file: FileId, name: &str) -> bool {

@@ -67,7 +67,7 @@ fn is_short(function: &Function<'_>) -> bool {
             .body
             .iter()
             .any(|statement| is_compound(ast.kind(*statement)))
-        && !is_stub(ast, function.body)
+        && !is_stub(function.file, function.body)
         && !is_exempt_by_decorator(ast, function.definition)
 }
 

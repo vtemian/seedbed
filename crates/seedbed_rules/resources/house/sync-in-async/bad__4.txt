@@ -1,4 +1,1 @@
-tests/test_jobs.py:6:5: time.sleep is synchronous; use asyncio.sleep
-tests/test_jobs.py:7:5: open is synchronous; use asyncio.to_thread
-tests/test_jobs.py:8:11: run_in_executor is a thread bridge; use asyncio.to_thread and list the function in the allow table
-tests/test_jobs.py:9:11: work runs on a thread and is not in the allow table
+tests/test_jobs.py:4:1: TestClient runs the app on a second event loop; use httpx.AsyncClient

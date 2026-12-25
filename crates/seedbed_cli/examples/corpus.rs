@@ -25,7 +25,8 @@ fn listing(project: &Path) -> Result<String, ProjectError> {
 }
 
 fn found_without_exemptions(project: &Path) -> Result<String, ProjectError> {
-    let config = Config::load(project)?;
+    let mut config = Config::load(project)?;
+    config.allow.clear();
     let files = discover(project, &config)?;
     let runner = Runner {
         root: project,

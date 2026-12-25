@@ -10,12 +10,12 @@ app/jobs.py:14:5: requests.get is synchronous; use httpx.AsyncClient
 app/jobs.py:15:5: requests.Session is synchronous; use httpx.AsyncClient
 app/jobs.py:16:5: subprocess.run is synchronous; use asyncio.create_subprocess_exec
 app/jobs.py:17:5: subprocess.check_output is synchronous; use asyncio.create_subprocess_exec
-app/jobs.py:18:5: open is synchronous; use asyncio.to_thread
-app/jobs.py:19:5: io.open is synchronous; use asyncio.to_thread
+app/jobs.py:18:5: open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/jobs.py:19:5: io.open is synchronous; use asyncio.to_thread and list the function in the allow table
 app/jobs.py:20:11: run_in_executor is a thread bridge; use asyncio.to_thread and list the function in the allow table
 app/jobs.py:22:11: os.remove runs on a thread and is not in the allow table
 app/jobs.py:23:11: to_thread runs an unnamed callable on a thread; pass a named function
-app/jobs.py:29:17: open is synchronous; use asyncio.to_thread
+app/jobs.py:29:17: open is synchronous; use asyncio.to_thread and list the function in the allow table
 app/jobs.py:36:17: time.sleep is synchronous; use asyncio.sleep
 app/jobs.py:43:17: time.sleep is synchronous; use asyncio.sleep
 app/jobs.py:49:12: path.read_text runs on a thread and is not in the allow table

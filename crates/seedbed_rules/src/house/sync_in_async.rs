@@ -69,7 +69,7 @@ const BLOCKING: [(&str, &str); 34] = [
 
 pub(crate) const SYNC_IN_ASYNC: Rule = Rule {
     name: "sync-in-async",
-    summary: "a blocking call in async code, a thread bridge or TestClient in a test",
+    summary: "a blocking call in async code or a thread bridge outside tests, or TestClient in a test",
     advice: "await an async driver; a thread is only for work with no async form, listed in the allow table",
     origin: Origin::House,
     exempt_roles: &[],
@@ -78,7 +78,7 @@ pub(crate) const SYNC_IN_ASYNC: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     if file.place.role == Role::Test {
-        check_test_clients(file, found);
+        return check_test_clients(file, found);
     }
     let mut attributes = None;
     let blocked = async_nodes(file.ast);
@@ -143,9 +143,16 @@ fn check_blocking(file: &FileContext<'_>, call: NodeId, names: &[String], found:
         .find(|(blocking, _)| names.iter().any(|name| name == blocking));
     if let Some((blocking, replacement)) = listed {
         let shown = blocking.strip_prefix("builtins.").unwrap_or(blocking);
-        let message = format!("{shown} is synchronous; use {replacement}");
+        let message = format!("{shown} is synchronous; use {}", advised(replacement));
         found.push(file, call, message);
     }
+}
+
+fn advised(replacement: &str) -> Cow<'_, str> {
+    if replacement == THREAD {
+        return format!("{THREAD} and list the function in the allow table").into();
+    }
+    replacement.into()
 }
 
 type PathAttributes<'ast> = HashSet<(u32, Cow<'ast, str>)>;
@@ -165,7 +172,7 @@ fn check_path_open<'ast>(
     }
     let attributes = attributes.get_or_insert_with(|| path_attributes(file));
     if is_path(file, *value, attributes) {
-        let message = format!("Path.open is synchronous; use {THREAD}");
+        let message = format!("Path.open is synchronous; use {}", advised(THREAD));
         found.push(file, call, message);
     }
 }
@@ -337,9 +344,7 @@ fn check_bridge(
         .iter()
         .find(|bridge| is_named(file.ast, func, names, bridge));
     if let Some(bridge) = bridge {
-        let message = format!(
-            "{bridge} is a thread bridge; use {THREAD} and list the function in the allow table"
-        );
+        let message = format!("{bridge} is a thread bridge; use {}", advised(THREAD));
         found.push(file, call, message);
     }
 }

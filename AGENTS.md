@@ -1045,11 +1045,14 @@ The rules under `crates/seedbed_rules/src/structure/` have their fixtures under
   string that starts with `value`, or the first piece of an f-string that does. An `identifier` is
   any name token or name in a quoted annotation, one finding per line. Its findings carry no
   subject: an allow entry names the file.
+- `sync-in-async` (`src/house/`) reports only `TestClient` in tests. Everywhere else it reports blocking
+  calls in async code, the thread bridges and every `asyncio.to_thread` without an allow entry.
 - `guarded-awaits` looks at what each function awaits itself, not at its nested functions, and
   exempts tests and migrations.
 - `classes` gives every class definition one kind from its bases and `@dataclass`. The listed bases
   are in `crates/seedbed_rules/src/structure/bases.rs`, by qualified name, and there is no setting for
-  more. A listed name wins over a project definition of it, such as a stub under `typings`. `Generic` and the
+  more. `unused` reads its framework bases from the same file. A listed name wins over a project
+  definition of it, such as a stub under `typings`. `Generic` and the
   JSON classes are listed also under `_typing`, `json.encoder` and `json.decoder`, which define them. A base
   that has no kind leaves the class without one, whatever its other bases are. When a base name has
   several definitions in the project, they must agree. A class with the name of its base inherits from
@@ -1146,15 +1149,18 @@ reports that on `pyproject.toml` and checks nothing else. No version is assumed.
 
 `unused` reports what `project.index.unread()` lists, except the names that something outside the
 project reads (`structure/unused/exemptions.rs`). The subject of a finding is its dotted name with the
-name itself, such as `Ledger.total` or `LIMIT`, so that an allow entry covers one name.
+name itself, such as `Ledger.total` or `LIMIT`, so that an allow entry covers one name. Tests are exempt:
+a test file counts only for the names it reads. Outside tests these are exempt:
 
 - A dunder of any kind. `__all__` and quoted types are reads, not exemptions.
 - An annotated field of a dataclass, a `NamedTuple`, a `TypedDict` or a class with `Protocol` among its
-  own bases. Every class attribute of a Pydantic, SQLModel, SQLAlchemy or Django class and of the
-  framework classes in `declarative.rs`. A member of an `Enum` is a name like any other.
-- `Meta` in the body of a Django model, form or serializer, and its attributes.
-- A parameter of a function without a body (`...`, `pass`, a string) in a protocol, under `@overload` or
-  in a `.pyi`.
+  own bases. Every class attribute of a Pydantic, SQLModel, SQLAlchemy, Django or Django REST framework
+  class, of a framework class in `structure/bases.rs` and of a class under a decorator of `attrs`, where
+  `x = attr.ib()` is a field too. A member of an `Enum` is a name like any other.
+- A class `Meta` in the body of any class, with everything in it, and `model_config` in any class body.
+- A parameter of a stub in a protocol, under `@overload` or in a `.pyi`. A stub is the same thing for
+  every structure rule (`is_stub` in `structure/function.rs`): a docstring, `...`, `pass` or
+  `raise NotImplementedError`.
 - A definition or a module-level variable named by a dotted string in a Django settings module: one that
   binds `INSTALLED_APPS`, or that a star import joins to one.
 - `revision`, `upgrade` and the other Alembic names at the top of a module that binds `revision` and

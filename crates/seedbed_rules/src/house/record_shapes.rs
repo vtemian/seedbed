@@ -1,9 +1,10 @@
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt};
 use seedbed_python_ast::{Annotation, Ast, Constant, Field};
-use seedbed_python_semantic::{Place, Resolution};
+use seedbed_python_semantic::{Place, Resolution, SymbolId};
 
 use crate::diagnostic::Diagnostics;
 use crate::house::annotation::{assigned_value, child_in, last_name};
@@ -49,9 +50,10 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     if file.config.records.is_empty() {
         return;
     }
+    let mut constants = HashMap::new();
     for node in file.ast.nodes() {
         check_declared(file, node, found);
-        if let Some(value) = read_value(file, node) {
+        if let Some(value) = read_value(file, node, &mut constants) {
             check_read(file, node, value, found);
         }
     }
@@ -81,10 +83,16 @@ fn check_declared(file: &FileContext<'_>, node: NodeId, found: &mut Diagnostics)
     }
 }
 
-fn read_value(file: &FileContext<'_>, node: NodeId) -> Option<NodeId> {
+type StringConstants = HashMap<SymbolId, bool>;
+
+fn read_value(
+    file: &FileContext<'_>,
+    node: NodeId,
+    constants: &mut StringConstants,
+) -> Option<NodeId> {
     let ast = file.ast;
     if let NodeKind::Expr(Expr::Subscript { value, slice, .. }) = ast.kind(node) {
-        return is_string_key(file, *slice).then_some(*value);
+        return is_string_key(file, *slice, constants).then_some(*value);
     }
     if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node)
         && let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(*func)
@@ -95,8 +103,8 @@ fn read_value(file: &FileContext<'_>, node: NodeId) -> Option<NodeId> {
     None
 }
 
-fn is_string_key(file: &FileContext<'_>, key: NodeId) -> bool {
-    is_string(file.ast, key) || is_string_constant(file, key)
+fn is_string_key(file: &FileContext<'_>, key: NodeId, constants: &mut StringConstants) -> bool {
+    is_string(file.ast, key) || names_a_string(file, key, constants)
 }
 
 fn is_string(ast: &Ast, node: NodeId) -> bool {
@@ -104,7 +112,7 @@ fn is_string(ast: &Ast, node: NodeId) -> bool {
         || matches!(ast.kind(node), NodeKind::Expr(Expr::JoinedStr { .. }))
 }
 
-fn is_string_constant(file: &FileContext<'_>, name: NodeId) -> bool {
+fn names_a_string(file: &FileContext<'_>, name: NodeId, constants: &mut StringConstants) -> bool {
     let semantic = file.semantic;
     let Some(reference) = semantic.reference_at(Place::file(name)) else {
         return false;
@@ -112,6 +120,13 @@ fn is_string_constant(file: &FileContext<'_>, name: NodeId) -> bool {
     let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
         return false;
     };
+    *constants
+        .entry(symbol)
+        .or_insert_with(|| is_string_constant(file, symbol))
+}
+
+fn is_string_constant(file: &FileContext<'_>, symbol: SymbolId) -> bool {
+    let semantic = file.semantic;
     let bindings = &semantic.symbol(symbol).bindings;
     !bindings.is_empty()
         && bindings.iter().all(|binding| {

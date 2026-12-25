@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use seedbed_project::{CallSite, Definition, DefinitionId, DefinitionKind, ProjectIndex};
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant};
-use seedbed_python_semantic::{Binding, BindingKind, Symbol};
+use seedbed_python_semantic::{Binding, BindingKind, Place, Symbol};
 
 use crate::run::{FileContext, ProjectContext};
 
@@ -160,25 +160,30 @@ pub(super) fn constant_of(ast: &Ast, statement: NodeId) -> Option<Constant<'_>> 
     ast.constant(*value)
 }
 
-pub(super) fn is_placeholder(ast: &Ast, statement: NodeId) -> bool {
-    let kind = ast.kind(statement);
+pub(super) fn is_placeholder(file: &FileContext<'_>, statement: NodeId) -> bool {
+    let kind = file.ast.kind(statement);
     if let NodeKind::Stmt(Stmt::Raise { exc: Some(exc), .. }) = kind {
-        return is_not_implemented(ast, *exc);
+        return is_not_implemented(file, *exc);
     }
     matches!(kind, NodeKind::Stmt(Stmt::Pass))
 }
 
-fn is_not_implemented(ast: &Ast, raised: NodeId) -> bool {
-    let class = if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(raised) {
+fn is_not_implemented(file: &FileContext<'_>, raised: NodeId) -> bool {
+    let class = if let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(raised) {
         *func
     } else {
         raised
     };
-    matches!(ast.kind(class), NodeKind::Expr(Expr::Name { id, .. })
-        if ast.identifier(*id) == "NotImplementedError")
+    denotes(file, class, "builtins.NotImplementedError")
 }
 
-pub(super) fn is_stub(ast: &Ast, body: &[NodeId]) -> bool {
+pub(super) fn denotes(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
+    let names = file.semantic.qualified_names(file.ast, Place::file(node));
+    names.iter().any(|one| one.is(name))
+}
+
+pub(super) fn is_stub(file: &FileContext<'_>, body: &[NodeId]) -> bool {
+    let ast = file.ast;
     let is_docstring =
         |statement: &NodeId| matches!(constant_of(ast, *statement), Some(Constant::Text(_)));
     let mut actions = body.iter().filter(|statement| !is_docstring(statement));
@@ -186,7 +191,7 @@ pub(super) fn is_stub(ast: &Ast, body: &[NodeId]) -> bool {
         return true;
     };
     actions.next().is_none()
-        && (is_placeholder(ast, *first)
+        && (is_placeholder(file, *first)
             || matches!(constant_of(ast, *first), Some(Constant::Ellipsis)))
 }
 

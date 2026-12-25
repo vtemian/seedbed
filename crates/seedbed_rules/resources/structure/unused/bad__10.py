@@ -15,4 +15,9 @@ class Entry(models.Model):
         abstract = 3
 
 
-print(Plain, Entry)
+def make():
+    class Meta:
+        local = 4
+
+
+print(Plain, Entry, make)

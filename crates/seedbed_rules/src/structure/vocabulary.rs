@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use seedbed_project::{DefinitionKind, ProjectIndex};
+use seedbed_project::{DefinitionId, DefinitionKind, ProjectIndex};
 use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Pattern, Stmt, TextRange};
 use seedbed_python_ast::{Ast, Constant, Field};
 use seedbed_python_semantic::Place;
@@ -59,11 +59,12 @@ fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
 
 fn words(project: &ProjectContext<'_>) -> HashMap<String, Word> {
     let mut words: HashMap<String, Word> = HashMap::new();
+    let heirs = WORD_CLASSES.map(|base| (base, heirs(project.index, base)));
     for (id, definition) in project.index.definitions() {
         if definition.kind != DefinitionKind::Class {
             continue;
         }
-        let Some(base) = word_base(project.index, id) else {
+        let Some((base, _)) = heirs.iter().find(|(_, heirs)| heirs.contains(&id)) else {
             continue;
         };
         let at = definition.file.at();
@@ -84,13 +85,16 @@ fn words(project: &ProjectContext<'_>) -> HashMap<String, Word> {
     words
 }
 
-fn word_base(index: &ProjectIndex, id: seedbed_project::DefinitionId) -> Option<&'static str> {
-    let kinds = index.kinds_of(id);
-    WORD_CLASSES.into_iter().find(|wanted| {
-        kinds
-            .iter()
-            .any(|kind| kind.rsplit('.').next() == Some(wanted))
-    })
+fn heirs(index: &ProjectIndex, wanted: &str) -> HashSet<DefinitionId> {
+    let bases = index.definitions().flat_map(|(_, one)| &one.bases);
+    let mut names: Vec<&str> = bases
+        .flat_map(|base| &base.names)
+        .map(String::as_str)
+        .filter(|name| name.rsplit('.').next() == Some(wanted))
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    index.descendants(&names)
 }
 
 fn members(file: &FileContext<'_>, class: NodeId, base: &str) -> Vec<String> {

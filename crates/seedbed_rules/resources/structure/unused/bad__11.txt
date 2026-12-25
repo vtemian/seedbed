@@ -5,3 +5,5 @@
 26:10: unused variable 'path'
 30:11: unused variable 'first'
 31:15: unused variable 'second'
+40:20: unused variable 'reason'
+43:21: unused variable 'code'

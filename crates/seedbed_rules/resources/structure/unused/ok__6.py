@@ -12,6 +12,13 @@ class Reader(Protocol):
     def close(self, force):
         pass
 
+    def open(self, mode):
+        raise NotImplementedError
+
+    async def shut(self, hard):
+        """Shut."""
+        raise NotImplementedError("shut")
+
 
 @t.overload
 def load(path: int): ...
@@ -25,4 +32,4 @@ def load(*given):
     return given
 
 
-print(Reader.read, Reader.seek, Reader.close, load)
+print(Reader.read, Reader.seek, Reader.close, Reader.open, Reader.shut, load)
