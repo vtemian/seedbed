@@ -58,6 +58,8 @@ make ts-tree-probes # exercise tree projection and committed token traces
 make ts-ast       # compare trees and parse errors across Rust, Lean and TypeScript
 make ts-checks    # compare checked files, near misses and diagnostic suppression
 make ts-limits    # compare valid files at and just beyond the Rust depth limit
+make ts-corpus TS_CORPUS=<folder>  # compare acceptance and first checks with TypeScript (not part of make check)
+make ts-bench TS_CORPUS=<folder>   # time the full parser and checks beside createSourceFile (not part of make check)
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -169,6 +171,14 @@ untyped parameter wins because it starts earlier. The specification
 runs every check once for each diagnostic of a regex literal. The 291 other checks
 give the same answer each time, so Rust runs them once per node. `visit_split` in
 `Check/RegexSplit.lean` proves that adding the first regex issue gives the same minimum.
+
+`make ts-corpus` reads a folder of TypeScript files, splits test files at `@filename`
+lines and compares Rust with the compiler. It lists files that only one side rejects,
+grammar errors only the compiler reports, and checks the compiler does not report at
+that range. `semantic` in `corpus.mjs` names the codes that need types, symbols, flow
+analysis or compiler options. Each Rust batch runs with a memory cap and a timeout,
+because nested `a ? (b = c) : d` takes exponential time in the full parser.
+See [the handoff](plans/2026-12-24-claude-handoff.md) for the open differences.
 
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
