@@ -8,9 +8,9 @@ from ml.Base.Data use Bool, true, false
 from ml.Init.Prelude use Option-none-con as none
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
 from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as code, TokenKind-comma-con as comma
-use ml.SeedbedPython.FunsPart022 as early
-use ml.SeedbedPython.FunsPart023 as late
-use ml.SeedbedPython.FunsPart024 as later
+use ml.SeedbedPython.FunsPart021 as early
+use ml.SeedbedPython.FunsPart022 as late
+use ml.SeedbedPython.FunsPart023 as later
 use ml.Proofs.Parser.TargetTotal as TargetTotal
 use ml.Proofs.Parser.StarTargetTotal as StarTargetTotal
 use ml.Proofs.Parser.TotalA as TotalA

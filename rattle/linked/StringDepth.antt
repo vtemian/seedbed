@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
 from ml.Base.Data use Bool, true, false
-from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
-from ml.SeedbedPython.FunsPart024 use parse-tstring_full_format_spec
+from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart023 use parse-tstring_full_format_spec
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Arena use word_code
@@ -57,6 +57,6 @@ mod _ (xs : List ℕ) (d : ℕ) (below : (s : Parser) (i b : ℕ) → b < d → 
           (fields d m (grind only (bound, eq)) (grind only (bound, eq))).2 s (i + 1))
 
   pub cover : (s : Parser) (i : ℕ) → Enabled xs s i d
-  cover s i b eq fresh blocked =
-      inr (every parts Formatted xs b (ordinary b (grind only eq)) s i,
-        λ mid q done stop. every templates Template xs b (template b (grind only eq)) mid i)
+  cover s i b eq =
+      ((λ _. tt), λ _ fresh blocked. inr (every parts Formatted xs b (ordinary b (grind only eq)) s i,
+        λ mid q done stop. every templates Template xs b (template b (grind only eq)) mid i))

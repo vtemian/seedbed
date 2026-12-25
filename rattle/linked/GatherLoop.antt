@@ -6,7 +6,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.LoopTryHelpers use repeat-except-block-eq_def, repeat-except-star-block-eq_def
 from ml.SeedbedPython.FunsPart001 use singleton_seq, seq_extend
-from ml.SeedbedPython.FunsPart024 use parse-except-block, repeat-except-block, repeat-except-block-loop,
+from ml.SeedbedPython.FunsPart023 use parse-except-block, repeat-except-block, repeat-except-block-loop,
     repeat-except-block-loop-eq_def, parse-except-star-block, repeat-except-star-block, repeat-except-star-block-loop,
     repeat-except-star-block-loop-eq_def
 from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as run_code

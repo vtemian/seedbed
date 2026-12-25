@@ -7,7 +7,7 @@ from ml.Base.Data use Prod-coded
 from ml.Base.Iter use Coded
 from ml.SeedbedPython.FunsPart001 use repeat-name, repeat-name-loop, node-range, closed-07836c1086ad as one,
     closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart024 use repeat-name-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use repeat-name-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

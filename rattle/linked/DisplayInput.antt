@@ -1,19 +1,19 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart022 use parse-star-named-expression as child, parse-star-expression as first
-from ml.SeedbedPython.FunsPart024 use starred, parse-tuple, parse-group, parse-list, parse-dict, parse-set,
+from ml.SeedbedPython.FunsPart021 use parse-star-named-expression as child, parse-star-expression as first
+from ml.SeedbedPython.FunsPart023 use starred, parse-tuple, parse-group, parse-list, parse-dict, parse-set,
     parse-dictcomp, parse_yield_expr, yield_from
 from ml.SeedbedPython.Types use TokenKind-comma-con as comma, Memoized-star_expression-con as key,
     Separated-comma_star_expression-con as tag, Memoized-bitwise_or-con as bits
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.AtomGate use Supported
 use Rattle.seedbed_python.specs.CallInput as call
 from Rattle.seedbed_python.specs.ChildNode use Rule, Hit, Exact
 use Rattle.seedbed_python.specs.Comprehension as comp
 use Rattle.seedbed_python.specs.DictDisplay as dictionary
 from Rattle.seedbed_python.specs.Edges use prefix
-from Rattle.seedbed_python.specs.FreshMemo use Enabled as Memo
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.OperandMemo use Enabled as Operand
 from Rattle.seedbed_python.specs.OperandCursor use Rest
 from Rattle.seedbed_python.specs.Guarded use Domain, leaf
@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.NodeCalls use starred-plan
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PrimaryRaw use Later as Progress
 from Rattle.seedbed_python.specs.SliceInput use Named, Slices, choice, descent, open_at as opened
-from RattleGenerated.Prelude use Ok, Some, ◌⊎◌
+from RattleGenerated.Prelude use Ok, Some
 from std.Path use ◌≡◌
 
 abbrev Parser : Type 0
@@ -32,6 +32,13 @@ before = choice
 
 abbrev pub descend : Domain → Domain
 descend = descent
+
+abbrev plain : Parser → ℕ → ℕ → Type 0
+plain old i d = (32 < d) × (¬ Has old.tokens i rt.Star)
+
+abbrev routed : Domain → Domain → Domain
+routed P Q xs old i d = (plain old i d → Q xs old i d) ×
+    (¬ plain old i d → Get old i (memo.tag key P) rt.Unknown → P xs old i d)
 
 abbrev after : Domain → Domain → Domain
 after P Q xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
@@ -63,7 +70,7 @@ mod _ (F : Domain) where
 
   mod _ (n : ℕ) where
     abbrev pub value : Domain
-    value = Memo key (before starred (open_at rt.Star (Operand bits n)) F)
+    value = descend (routed (before starred (open_at rt.Star (Operand bits n)) F) F)
 
     abbrev pub values : Domain
     values xs old i d = value xs old i d × ((mid : Parser) (h : Hit) →
@@ -94,7 +101,7 @@ mod _ (P : Domain × Domain) (n : ℕ) where
           (before parse-dictcomp (comp.dict P).1 (comp.set P).1)) xs old i d
 
   abbrev pub Strings : Domain
-  Strings xs old i d = Supported old i d ⊎ ((s : Parser) (j b : ℕ) → b < d → rhs P.0 n xs s j b)
+  Strings xs old i d = (s : Parser) (j b : ℕ) → b < d → rhs P.0 n xs s j b
 
   abbrev pub Allowed : Domain
   Allowed xs old i d = (m : ℕ) → m + 1 ≡ d → Strings xs old i m ×

@@ -6,7 +6,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Init.Prelude use Option-none-con
 from ml.Proofs.Parser.AssignmentTotal use annotation-value-eq_def, parenthesized_single-target-eq_def
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use annotation-value, parenthesized_single-target, parse_annotated_rhs
+from ml.SeedbedPython.FunsPart023 use annotation-value, parenthesized_single-target, parse_annotated_rhs
 from ml.SeedbedPython.Types use TokenKind-equal-con as equal
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

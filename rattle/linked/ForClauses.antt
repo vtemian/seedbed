@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.CompForIfClauses use parse_for_if_clauses_eq
 from ml.Proofs.Parser.TotalB use repeat_for_if_clause-eq_def
-from ml.SeedbedPython.FunsPart023 use repeat_for_if_clause_loop
-from ml.SeedbedPython.FunsPart024 use parse_for_if_clause, repeat_for_if_clause, repeat_for_if_clause_loop-eq_def,
+from ml.SeedbedPython.FunsPart022 use repeat_for_if_clause_loop
+from ml.SeedbedPython.FunsPart023 use parse_for_if_clause, repeat_for_if_clause, repeat_for_if_clause_loop-eq_def,
     parse_for_if_clauses
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.specs.Projection as project

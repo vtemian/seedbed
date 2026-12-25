@@ -1,8 +1,8 @@
 from ml.Aeneas.Std.Scalar.Core use U8-of_nat, Usize-of_nat
 from ml.Init.Prelude use List as LeanList, List-cons-con as cons, List-nil-con as nil
 use ml.SeedbedPython.FunsPart001 as base
-use ml.SeedbedPython.FunsPart022 as statements
-use ml.SeedbedPython.FunsPart023 as checks
+use ml.SeedbedPython.FunsPart021 as statements
+use ml.SeedbedPython.FunsPart022 as checks
 from Rattle.seedbed_python.specs.ByteTests use Byte
 from Rattle.seedbed_python.specs.Storage use Count
 

@@ -7,8 +7,8 @@ from ml.Proofs.Parser.TstringFieldBody use parse-tstring_replacement_field-eq
 from ml.Proofs.Parser.TstringFmtFieldBody use parse-tstring-format_spec_replacement_field-eq
 from ml.SeedbedPython.FunsPart001 use build-field, build-interpolation, interpolation-text, seedbed_python-parser-at as at,
     optional as skip, parse-fstring-conversion
-from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
-from ml.SeedbedPython.FunsPart024 use parse_annotated_rhs, parse-tstring_full_format_spec,
+from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart023 use parse_annotated_rhs, parse-tstring_full_format_spec,
     parse-fstring_replacement_field as field, parse-tstring_replacement_field as interpolation,
     parse-tstring-format_spec_replacement_field as nested
 from ml.SeedbedPython.Types use TokenKind-lbrace-con as left, TokenKind-rbrace-con as right, TokenKind-equal-con as equal

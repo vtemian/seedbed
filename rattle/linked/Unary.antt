@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Proofs.Parser.Factor use unary-eq_def, factor-raw-eq_def, parse-factor-eq_def
 from ml.Proofs.Parser.Inversion use inversion-raw-eq_def, parse-inversion-eq_def
 from ml.SeedbedPython.FunsPart001 use unary_token, unary-operator, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use factor-raw, parse-factor, inversion-raw, parse-inversion, parse-comparison
+from ml.SeedbedPython.FunsPart023 use factor-raw, parse-factor, inversion-raw, parse-inversion, parse-comparison
 from ml.SeedbedPython.Types use Unary, Unary-Not-con as neg, Unary-plus-con as plus, Unary-minus-con as minus,
     Unary-invert-con as inv
 use ml.SeedbedPython.Types as model

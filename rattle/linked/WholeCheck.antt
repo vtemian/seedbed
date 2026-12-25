@@ -3,10 +3,15 @@ from ml.Aeneas.Std.Core.Convert use Result-branch
 from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, true, false
+from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
-from ml.SeedbedPython.FunsPart023 use check-complex_parts
-from ml.SeedbedPython.FunsPart024 use check, check_future_imports, check-tokens, parse, parse_checked
+from ml.Init.Prelude use Unit-unit, ite, inst_decidable_eq_bool
+from ml.SeedbedPython.FunsPart022 use check-complex_parts
+from ml.SeedbedPython.FunsPart023 use check, check_parsed, check_future_imports, check-tokens, parse_tracked,
+    parse_checked
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -16,14 +21,15 @@ from Rattle.seedbed_python.specs.CheckChain use Checked, Gives, chain, chain_bad
 from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean
 from Rattle.seedbed_python.specs.ComplexParts use Complex
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Early use Tokens, Tree, Native, Residual, code, flow, propagate, residual, tree
+from Rattle.seedbed_python.specs.Early use Tokens, Tree, Tracked, Native, Residual, code, flow, propagate, residual,
+    seen, tracked, tree
 from Rattle.seedbed_python.specs.FutureScan use Future
 from Rattle.seedbed_python.specs.Inputs use view, source
 from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.Stopped use Bytes
-from Rattle.seedbed_python.specs.WholeFile use Parse
+from Rattle.seedbed_python.specs.WholeFile use Marks
 from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
-from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev Stream : Type 0
 Stream = List rt.token-Token
@@ -31,29 +37,56 @@ Stream = List rt.token-Token
 abbrev Shown : Type 0
 Shown = rt.tree-Tree
 
-abbrev pub Whole : List ℕ → Stream → Shown → Verdict → Type 0
-Whole xs ts arena out = (src : Bytes) (input : Tokens) (t : Tree) → xs ≡ raw src → ts ≡ view (source input) →
+abbrev pub Whole : List ℕ → Stream → Shown → Bool → Verdict → Type 0
+Whole xs ts arena scan out = (src : Bytes) (input : Tokens) (t : Tree) → xs ≡ raw src → ts ≡ view (source input) →
+    arena ≡ project.tree-Tree t → Gives (check_parsed src input t scan) out
+
+abbrev pub Alone : List ℕ → Stream → Shown → Verdict → Type 0
+Alone xs ts arena out = (src : Bytes) (input : Tokens) (t : Tree) → xs ≡ raw src → ts ≡ view (source input) →
     arena ≡ project.tree-Tree t → Gives (check src input t) out
 
-abbrev pub Steps : List ℕ → Stream → Shown → Verdict → Type 0
-Steps xs ts arena out = ((e : rt.error-ParseError) × Checked xs ts (Err e) × (out ≡ Err e)) ⊎
-    (Checked xs ts (Ok tt) × (((e : rt.error-ParseError) × Future xs arena (Err e) × (out ≡ Err e)) ⊎
-        (Future xs arena (Ok tt) × Complex xs arena out)))
+pub check_alone : (xs : List ℕ) (ts : Stream) (arena : Shown) (out : Verdict) → Whole xs ts arena true out →
+    Alone xs ts arena out
+check_alone xs ts arena out h = h
 
-pub whole_check : (xs : List ℕ) (ts : Stream) (arena : Shown) (out : Verdict) → Steps xs ts arena out →
-    Whole xs ts arena out
-whole_check xs ts arena out (inl (e, bad, eq)) src input t text same at =
-    let r = chain_bad (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) e
+abbrev pub Last : List ℕ → Shown → Bool → Verdict → Type 0
+Last xs arena true out = Complex xs arena out
+Last xs arena false out = out ≡ Ok tt
+
+pub last : (xs : List ℕ) (arena : Shown) (scan : Bool) (out : Verdict) →
+    ((scan ≡ true) × Complex xs arena out) ⊎ ((scan ≡ false) × (out ≡ Ok tt)) → Last xs arena scan out
+last xs arena scan out (inl h) = subst (λ s. Last xs arena s out) (sym h.0) h.1
+last xs arena scan out (inr h) = subst (λ s. Last xs arena s out) (sym h.0) h.1
+
+abbrev pub Steps : List ℕ → Stream → Shown → Bool → Verdict → Type 0
+Steps xs ts arena scan out = ((e : rt.error-ParseError) × Checked xs ts (Err e) × (out ≡ Err e)) ⊎
+    (Checked xs ts (Ok tt) × (((e : rt.error-ParseError) × Future xs arena (Err e) × (out ≡ Err e)) ⊎
+        (Future xs arena (Ok tt) × Last xs arena scan out)))
+
+abbrev final : Bytes → Tree → Bool → Check
+final src t scan = ite (Eqᵖ Bool scan true) ⦃h = inst_decidable_eq_bool scan true⦄ (check-complex_parts src t)
+    (returned ⦃cα = code unit⦄ (success Unit-unit))
+
+scanned : (xs : List ℕ) (arena : Shown) (scan : Bool) (out : Verdict) → Last xs arena scan out →
+    (src : Bytes) (t : Tree) → xs ≡ raw src → arena ≡ project.tree-Tree t → Gives (final src t scan) out
+scanned xs arena true out h src t text at = h src t text at
+scanned xs arena false out h src t text at = (success Unit-unit, refl, h)
+
+pub whole_check : (xs : List ℕ) (ts : Stream) (arena : Shown) (scan : Bool) (out : Verdict) →
+    Steps xs ts arena scan out → Whole xs ts arena scan out
+whole_check xs ts arena scan out (inl (e, bad, eq)) src input t text same at =
+    let r = chain_bad (check-tokens src input) (chain (check_future_imports src t) (final src t scan)) e
         (bad src input text same) in
     (r.0, r.1, eq ∙ r.2)
-whole_check xs ts arena out (inr (one, inl (e, bad, eq))) src input t text same at =
-    let r = chain_bad (check_future_imports src t) (check-complex_parts src t) e (bad src t text at) in
-    chain_ok (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) out
+whole_check xs ts arena scan out (inr (one, inl (e, bad, eq))) src input t text same at =
+    let r = chain_bad (check_future_imports src t) (final src t scan) e (bad src t text at) in
+    chain_ok (check-tokens src input) (chain (check_future_imports src t) (final src t scan)) out
         (one src input text same) (r.0, r.1, eq ∙ r.2)
-whole_check xs ts arena out (inr (one, inr (two, three))) src input t text same at =
-    chain_ok (check-tokens src input) (chain (check_future_imports src t) (check-complex_parts src t)) out
+whole_check xs ts arena scan out (inr (one, inr (two, three))) src input t text same at =
+    chain_ok (check-tokens src input) (chain (check_future_imports src t) (final src t scan)) out
         (one src input text same)
-        (chain_ok (check_future_imports src t) (check-complex_parts src t) out (two src t text at) (three src t text at))
+        (chain_ok (check_future_imports src t) (final src t scan) out (two src t text at)
+            (scanned xs arena scan out three src t text at))
 
 abbrev Run : {A : Type 0} → Coded A → Type 0
 Run {A} a = Computation (Returned A model.ParseError) ⦃cα = code a⦄
@@ -75,30 +108,38 @@ Outcome xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡
     Returns (code tree) shown (parse_checked src input) out
 
 abbrev pub Course : List ℕ → Stream → Native → Type 0
-Course xs ts out = ((e : rt.error-ParseError) × Parse xs ts (Err e) × (out ≡ Err e)) ⊎
-    ((arena : Shown) × Parse xs ts (Ok arena) ×
-        (((e : rt.error-ParseError) × Whole xs ts arena (Err e) × (out ≡ Err e)) ⊎
-            (Whole xs ts arena (Ok tt) × (out ≡ Ok arena))))
+Course xs ts out = ((e : rt.error-ParseError) × Marks xs ts (Err e) × (out ≡ Err e)) ⊎
+    ((x : Shown × Bool) × Marks xs ts (Ok x) ×
+        (((e : rt.error-ParseError) × Whole xs ts x.0 x.1 (Err e) × (out ≡ Err e)) ⊎
+            (Whole xs ts x.0 x.1 (Ok tt) × (out ≡ Ok x.0))))
+
+at_scan : (xs : List ℕ) (ts : Stream) (x : Shown × Bool) (out : Verdict) → Whole xs ts x.0 x.1 out →
+    (t : Tracked) → x ≡ seen t → Whole xs ts x.0 t.1 out
+at_scan xs ts x out h t eq = subst (λ (b : Bool). Whole xs ts x.0 b out) (ap (λ (y : Shown × Bool). y.1) eq) h
 
 pub whole_outcome : (xs : List ℕ) (ts : Stream) (out : Native) → Course xs ts out → Outcome xs ts out
 whole_outcome xs ts out (inl (e, bad, eq)) src input text same =
     let r = bad src input text same in
-    let x = walk.denied tree project.tree-Tree r.0 e r.2 in
-    (failure x.0, propagate tree tree (parse src input) x.0 _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) x.1) (residual x.0),
-        eq ∙ ap Err x.2)
-whole_outcome xs ts out (inr (arena, fine, inl (e, bad, eq))) src input text same =
+    let x = walk.denied tracked seen r.0 e r.2 in
+    (failure x.0, propagate tracked tree (parse_tracked src input) x.0 _
+        (r.1 ∙ ap (returned ⦃cα = code tracked⦄) x.1) (residual tree x.0), eq ∙ ap Err x.2)
+whole_outcome xs ts out (inr (x, fine, inl (e, bad, eq))) src input text same =
     let r = fine src input text same in
-    let t = walk.accepted tree project.tree-Tree r.0 arena r.2 in
-    let c = bad src input t.0 text same t.2 in
-    let x = walk.denied unit clean c.0 e c.2 in
-    (failure x.0, proceed tree tree (parse src input) t.0 _ _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) t.1)
-        (propagate unit tree (check src input t.0) x.0 _ (c.1 ∙ ap (returned ⦃cα = code unit⦄) x.1) (residual x.0)),
-        eq ∙ ap Err x.2)
-whole_outcome xs ts out (inr (arena, fine, inr (good, eq))) src input text same =
+    let t = walk.accepted tracked seen r.0 x r.2 in
+    let c = at_scan xs ts x (Err e) bad t.0 t.2 src input t.0.0 text same (ap (λ (y : Shown × Bool). y.0) t.2) in
+    let z = walk.denied unit clean c.0 e c.2 in
+    (failure z.0, proceed tracked tree (parse_tracked src input) t.0 _ _
+        (r.1 ∙ ap (returned ⦃cα = code tracked⦄) t.1)
+        (propagate unit tree (check_parsed src input t.0.0 t.0.1) z.0 _
+            (c.1 ∙ ap (returned ⦃cα = code unit⦄) z.1) (residual tree z.0)),
+        eq ∙ ap Err z.2)
+whole_outcome xs ts out (inr (x, fine, inr (good, eq))) src input text same =
     let r = fine src input text same in
-    let t = walk.accepted tree project.tree-Tree r.0 arena r.2 in
-    let c = good src input t.0 text same t.2 in
-    let x = walk.accepted unit clean c.0 tt c.2 in
-    (success t.0, proceed tree tree (parse src input) t.0 _ _ (r.1 ∙ ap (returned ⦃cα = code tree⦄) t.1)
-        (proceed unit tree (check src input t.0) x.0 _ _ (c.1 ∙ ap (returned ⦃cα = code unit⦄) x.1) refl),
-        eq ∙ ap Ok t.2)
+    let t = walk.accepted tracked seen r.0 x r.2 in
+    let c = at_scan xs ts x (Ok tt) good t.0 t.2 src input t.0.0 text same (ap (λ (y : Shown × Bool). y.0) t.2) in
+    let z = walk.accepted unit clean c.0 tt c.2 in
+    (success t.0.0, proceed tracked tree (parse_tracked src input) t.0 _ _
+        (r.1 ∙ ap (returned ⦃cα = code tracked⦄) t.1)
+        (proceed unit tree (check_parsed src input t.0.0 t.0.1) z.0 _ _
+            (c.1 ∙ ap (returned ⦃cα = code unit⦄) z.1) refl),
+        eq ∙ (λ i. Ok (t.2 i).0))

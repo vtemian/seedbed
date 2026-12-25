@@ -11,8 +11,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, inst_decidable_eq_bool,
     Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use memo_put, stop_growth, remember-match_1
-from ml.SeedbedPython.FunsPart023 use grow-loop
-from ml.SeedbedPython.FunsPart024 use grow-loop-eq_def, first_round, memo_dispatch
+from ml.SeedbedPython.FunsPart022 use grow-loop
+from ml.SeedbedPython.FunsPart023 use grow-loop-eq_def, first_round, memo_dispatch
 from ml.SeedbedPython.Types use Memoized, Parser, Parser-coded, seedbed_python-parser-Memo as Memo,
     Memo-matched-con as matched, ParseError, ParseError-coded
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, Match, Step, follow

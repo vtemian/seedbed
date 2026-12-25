@@ -11,7 +11,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-some-con as some, Option-none-con as none, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use node_item, shape_of, nodes-items, nodes-items-loop,
     closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use nodes-items-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use nodes-items-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -6,7 +6,7 @@ from ml.Proofs.Parser.CachedArgument use positional_arguments-eq_def, parse-args
 from ml.Proofs.Parser.KvBase use PairFnT
 from ml.SeedbedPython.FunsPart001 use first_item, seq_extend
 from ml.SeedbedPython.FunsPart023 use parse-args, parse-kwargs
-from ml.SeedbedPython.FunsPart024 use positional_arguments, argument_item, trailing_keywords
+from ml.SeedbedPython.FunsPart023 use positional_arguments, argument_item, trailing_keywords
 from ml.SeedbedPython.Types use Separated-comma_argument-con as tag
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

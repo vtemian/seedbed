@@ -9,7 +9,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le,
     decide-eq_true, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use text_is_empty, text_is_empty-loop as loop, continuation_width, closed-4008483fc0ee as zero
-from ml.SeedbedPython.FunsPart023 use text_is_empty-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use text_is_empty-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

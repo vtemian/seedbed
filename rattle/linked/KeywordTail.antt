@@ -8,7 +8,7 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.TotalB use double_starred-after-eq_def
 from ml.SeedbedPython.FunsPart001 use seq_extend, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use double_starred-after
+from ml.SeedbedPython.FunsPart022 use double_starred-after
 from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq, TokenKind-comma-con as comma,
     KeywordItem-or_double_starred-con as double
 use ml.SeedbedPython.Types as model

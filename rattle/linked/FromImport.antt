@@ -7,8 +7,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite
 from ml.Proofs.Parser.ImportFromDefs use from_finish, from_mod_fn-proof_2, import_from_module-eq, import_from_dots_eq
 from ml.SeedbedPython.FunsPart001 use add-list, node-text-range, skip_dots
-from ml.SeedbedPython.FunsPart023 use parse-dotted-name
-from ml.SeedbedPython.FunsPart024 use import_from_module, import_from_dots, parse_import_from_targets
+from ml.SeedbedPython.FunsPart022 use parse-dotted-name
+from ml.SeedbedPython.FunsPart023 use import_from_module, import_from_dots, parse_import_from_targets
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

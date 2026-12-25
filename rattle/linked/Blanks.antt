@@ -17,7 +17,7 @@ from ml.Proofs.Lexical.LineBlanks use between_step, between_past, joining_at, wh
 from ml.Proofs.Lexical.MiddleText use longest_pos
 from ml.Proofs.Lexical.StringRe use newline-nullable
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan_blanks
+from ml.SeedbedPython.FunsPart022 use scan_blanks
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
     Spec-LexError-unexpected_byte-con as unexpected

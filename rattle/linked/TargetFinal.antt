@@ -2,9 +2,9 @@ from Prim.Native.Nat use ℕ, zero, suc
 from ml.Proofs.Parser.StarTargetTotal use target_with_star-atom-raw-eq_def, parse-star-atom-eq_def, parenthesized_target-eq_def
 from ml.Proofs.Parser.TargetTotal use del_target-raw-eq_def, parse-single-subscript-attribute-target-eq_def,
     parse_del_t_atom-eq_def, del_parenthesized-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-single-subscript-attribute-target
-from ml.SeedbedPython.FunsPart023 use parenthesized_target, parse_del_t_atom, target_with_star-atom-raw
-from ml.SeedbedPython.FunsPart024 use del_parenthesized, parse-star-atom, del_target-raw,
+from ml.SeedbedPython.FunsPart021 use parse-single-subscript-attribute-target
+from ml.SeedbedPython.FunsPart022 use parenthesized_target, parse_del_t_atom, target_with_star-atom-raw
+from ml.SeedbedPython.FunsPart023 use del_parenthesized, parse-star-atom, del_target-raw,
     parse-target_with_star-atom, starred-target
 from ml.SeedbedPython.Types use ExprContext, ExprContext-store-con as store, ExprContext-del-con as del
 use Rattle.seedbed_python.types as rt
@@ -12,6 +12,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BareName use unnamed
 from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.ExpressionEntry use layers
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, alt, depth, leaf
@@ -30,8 +31,8 @@ Node = Plan word_code project.tree-NodeId
 
 abbrev pub single : ℕ → Node
 single n = depth word_code project.tree-NodeId
-    (alt word_code project.tree-NodeId (attribute store) (Input n)
-      (leaf word_code project.tree-NodeId (subscript store) (Required n)))
+    (unnamed (alt word_code project.tree-NodeId (attribute store) (Input n)
+      (leaf word_code project.tree-NodeId (subscript store) (Required n))))
 
 abbrev pub members : ExprContext → Rule → Domain → ℕ → Node
 members ctx f F n = alt word_code project.tree-NodeId (attribute ctx) (Input n)

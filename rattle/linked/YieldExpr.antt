@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.SimpleTotal use parse_yield_stmt-eq_def
 from ml.Proofs.Parser.TotalA use yield_from-eq_def, seedbed_python-parser-expression-group_inner-eq_def as inner-eq_def
 from ml.Proofs.Parser.TotalB use parse_yield_expr-eq_def, parse_annotated_rhs-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-star-expressions, parse-named-expression
-from ml.SeedbedPython.FunsPart024 use yield_from, yield_value, parse_yield_expr, parse_yield_stmt, parse_annotated_rhs,
+from ml.SeedbedPython.FunsPart021 use parse-star-expressions, parse-named-expression
+from ml.SeedbedPython.FunsPart023 use yield_from, yield_value, parse_yield_expr, parse_yield_stmt, parse_annotated_rhs,
     seedbed_python-parser-expression-group_inner as inner
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

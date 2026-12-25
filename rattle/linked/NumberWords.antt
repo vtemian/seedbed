@@ -16,7 +16,7 @@ from ml.Proofs.Lexical.NumberModel use end_m, to_spec
 from ml.Proofs.Lexical.NumberScan use word-test, any_pic, keyword-after_number_eq, starts_with_eq,
     word_at_eq, keyword-follows-eq, end_of_number_eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use starts_with, word_at, keyword-follows, end_of_number
+from ml.SeedbedPython.FunsPart022 use starts_with, word_at, keyword-follows, end_of_number
 from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code
 from ml.Spec.Lexical.Numbers use Spec-ascii-name_character, Spec-potential_identifier_character, Spec-keyword-after_number
 from Rattle.core.specs.Text.Char use is_ascii_alphanumeric

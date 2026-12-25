@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, suc
 from ml.Proofs.Parser.StarTargetTotal use starred-target-eq_def, star-target-raw-eq_def
-from ml.SeedbedPython.FunsPart023 use parse-star-target
-from ml.SeedbedPython.FunsPart024 use starred-target, star-target-raw
+from ml.SeedbedPython.FunsPart022 use parse-star-target
+from ml.SeedbedPython.FunsPart023 use starred-target, star-target-raw
 from ml.SeedbedPython.Types use TokenKind-star-con as op
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

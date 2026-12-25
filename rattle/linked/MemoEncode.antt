@@ -1,26 +1,32 @@
-from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
     Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use Aeneas-Std-core-num-U32-max as sentinel, UScalarTy-U32-con, U32-max-eq, Aeneas-Std-U32-max
 from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add, U32-add_spec
+from ml.Base.Data use ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Init.Core use ite-eq_left, ite-eq_right
-from ml.Init.Prelude use Unit-unit, ite, Nat-Ltᵖ, Nat-dec_lt
-from ml.Proofs.Parser.MemoRow use no_match-end
-from ml.SeedbedPython.FunsPart001 use encode_memo, empty_slot, closed-3a1e5d14a36f as zero,
-    seedbed_python-parser-no_match as reserved
+from ml.Base.Nat use Nat-add
+from ml.Base.NatLaws use ble_of_le, Nat-add_native
+from ml.Init.Prelude use Nat-le_of_ble-eq_true, Unit-unit, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.MemoRow use memo-end_limit
+from ml.SeedbedPython.FunsPart001 use encode_memo, empty_slot, end_limit as reserved, closed-02e46e2c8082 as zero,
+    closed-cf795d138a65 as one
 from ml.SeedbedPython.Types use seedbed_python-parser-Memo as Memo, MemoSlot as Slot, MemoSlot-coded as slot_code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.Arena use word_code, Conversion, conversion, limit, max32, cast, fits, over
-from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Computation use advance, complete
 from Rattle.seedbed_python.specs.Memo use encode, empty_slot as blank
 from Rattle.seedbed_python.specs.Results use Agrees, Returns, Word, word, transport
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Storage use Count, count
 from native.Decide use dec_lt
-from std.Path use refl, ◌∙◌, ◌≡◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
 
 abbrev Run : Type 0
 Run = Computation Slot ⦃cα = slot_code⦄
@@ -36,11 +42,30 @@ unfolding empty_slot
 unused = refl
 
 marker : Returns word_code word reserved 4294967294
-marker = (_, no_match-end, refl)
+marker = (_, memo-end_limit, refl)
+
+abbrev put : Word → Word → Run
+put node end = done (record { node = node; end = end })
+
+abbrev next : Word → Word → Run
+next node end = bind ⦃cα = word_code⦄ ⦃cβ = slot_code⦄ (UScalar-add {ty = UScalarTy-U32-con} end one) (put node)
 
 abbrev test : Word → Word → Word → Run
 test node end mark = ite (Nat-Ltᵖ (word end) (word mark)) ⦃h = Nat-dec_lt (word end) (word mark)⦄
-    (done (record { node = node; end = end })) empty
+    (next node end) empty
+
+raised : (n : ℕ) → Nat-add n 1 ≡ n + 1
+raised n = grind only (Nat-add_native n 1)
+
+above : (end : Word) → word end < 4294967294 → Returns word_code word (UScalar-add {ty = UScalarTy-U32-con} end one) (word end + 1)
+above end small =
+    let n = Nat-add (word end) (word one) in
+    let bound : n ≤ Aeneas-Std-U32-max =
+        grind only (small, U32-max-eq, Nat-add_native (word end) (word one)) in
+    let a = complete word_code (UScalar-add {ty = UScalarTy-U32-con} end one) (λ v. Eqᵖ ℕ (word v) n)
+        (U32-add_spec end one (Nat-le_of_ble-eq_true n Aeneas-Std-U32-max (ble_of_le bound))) in
+    let same : word a.0 ≡ n = ≡ᵖ_elim ℕ ℕ_coded (word a.0) n a.2 in
+    (a.0, a.1, sym (same ∙ raised (word end)))
 
 abbrev check : Word → Conversion → Run
 check node r = elim r [
@@ -63,22 +88,22 @@ matched node pos small =
     let p = Nat-Ltᵖ i m in
     let d = Nat-dec_lt i m in
     let c = Aeneas-Std-Result-coded ⦃cα = slot_code⦄ in
-    let slot : Slot = record { node = node; end = end } in
     elim (dec_lt i m) [
       | yes room ↦
-          (slot, eq ∙ ite-eq_left p d (to_lt i m room) Run c (done slot) empty,
-            grind only (room, a.1, marker.2))
+          let up = above end (grind only (room, marker.2)) in
+          (record { node = node; end = up.0 },
+            eq ∙ ite-eq_left p d (to_lt i m room) Run c (next node end) empty ∙
+              advance word_code slot_code _ up.0 (put node) up.1,
+            grind only (room, a.1, marker.2, up.2))
       | no bad ↦
-          (empty_slot, eq ∙ ite-eq_right p d (λ h. bad (from_lt i m h)) Run c (done slot) empty,
+          (empty_slot, eq ∙ ite-eq_right p d (λ h. bad (from_lt i m h)) Run c (next node end) empty,
             (grind only (bad, a.1, marker.2)) ∙ unused)
     ]
 
 pub exact : (e : Memo) → Encoded e
 exact model.Memo-unknown-con = (empty_slot, refl, unused)
 exact model.Memo-no_match-con =
-    let slot : Slot = record { node = zero; end = marker.0 } in
-    (slot, follow word_code slot_code reserved marker.0 _ slot marker.1 refl,
-        λ i. record { node = project.tree-NodeId zero; end = marker.2 i })
+    (record { node = zero; end = sentinel }, refl, refl)
 exact (model.Memo-matched-con node pos) = elim (dec_lt limit (count pos)) [
   | yes big ↦
       (empty_slot, advance conversion slot_code (try_from pos) (failure Unit-unit) (check node) (over pos big),

@@ -8,7 +8,11 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
+from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
+from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
+    parser-parse-returns-clause-root-goal, parser-parse-returns-clause-span-goal,
+    check-parse_checked-returns-clause-root-goal, check-parse_checked-returns-clause-span-goal,
     lexer-open-returns-clause-nesting-goal,
     lexer-string-scan_prefix-loop-pos-init-goal, lexer-string-scan_prefix-loop-pos-preserved-goal,
     lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal,
@@ -25,14 +29,15 @@ from Rattle.seedbed_python.crate.needs use
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
     check-scan_marked-returns-clause-grows-goal,
-    parser-memo_put-returns-clause-frame-goal,
-    parser-parse-returns-clause-span-goal,
+    parser-memo_put-returns-goal, parser-memo_put-returns-clause-frame-goal,
+    parser-parse_tracked-returns-clause-span-goal,
     parser-last_solid_end-loop-index-preserved-goal, parser-last_solid_end-returns-goal,
     parser-significant_tokens-loop-index-init-goal, parser-significant_tokens-loop-index-preserved-goal,
     parser-significant_tokens-returns-goal,
     parser-empty_memo-returns-goal,
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
+    check-int_digits_step-returns-then-sub-le4300-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
@@ -43,16 +48,16 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.Strings use mask
-from Rattle.seedbed_python.specs.IntDigits use count
+from Rattle.seedbed_python.specs.IntDigits use count, short_span
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
-from Rattle.seedbed_python.specs.Memo use initial_valid, no_panic, write_preserves
+from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use completed_end, completed_ready, start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr, Ok, Err
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le
 from std.List use append-nil, append_assoc
-from std.Path use subst
+from std.Path use subst, ◌≡◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
@@ -78,15 +83,70 @@ pub parser-memo_put-extra_index-allowed {𝓁} : parser-memo_put-extra_index-all
 parser-memo_put-extra_index-allowed known = λ overflow.
     (inr overflow, λ valid. no_panic known.args.state.old.memo known.args.pos valid (inr overflow))
 
+pub parser-memo_put-returns {𝓁} : parser-memo_put-returns-goal {𝓁}
+parser-memo_put-returns known =
+    elim known.if-index-lt2.branch [
+      | inl way ↦ write_row known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new _ known.memo_index-index.result _ way.element-value.value
+            known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+            known.memo_index-index.ensures.slot known.encode_memo-slot.ensures.exact way.if-index-lt2.is
+            (grind only (with_elements, way.deref_mut.ensures.before, way.element-value.is))
+            (grind only (with_elements, way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.end-value))
+            way.end-memo
+      | inr way ↦ elim way.after-match-extra_index.branch [
+          | inl hit ↦ write_extra known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new way.borrow-extra_index.new _ known.memo_index-index.result
+                hit.in-Some.field-0 _ hit.element-value.value way.extra_index.result
+                known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+                known.memo_index-index.ensures.slot known.encode_memo-slot.ensures.exact way.if-index-lt2.is way.extra_index.ensures.value
+                hit.in-Some.is (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.check_bound-in-Some.ensures.value))
+                (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.element-value.is))
+                (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.deref_mut-in-Some.ensures.after, hit.end-value))
+                hit.end-memo
+          | inr miss ↦ write_none known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new way.borrow-extra_index.new known.memo_index-index.result
+                way.extra_index.result known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+                known.memo_index-index.ensures.slot way.if-index-lt2.is way.extra_index.ensures.value
+                (grind only (miss, way.extra_index.ensures.value)) miss.end-memo
+        ]
+    ]
+
 pub parser-memo_put-returns-clause-frame {𝓁} : parser-memo_put-returns-clause-frame-goal {𝓁}
 parser-memo_put-returns-clause-frame known =
     let keeps = write_preserves known.args.state.old known.args.state.new known.args.pos
         known.args.rule known.args.entry in
-    (grind, grind with_elements, λ valid. (keeps valid (grind with_elements)).2,
+    let wrote : Writes known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry =
+      elim known.if-index-lt2.branch [
+      | inl way ↦ write_row known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new _ known.memo_index-index.result _ way.element-value.value
+            known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+            known.memo_index-index.ensures.slot known.encode_memo-slot.ensures.exact way.if-index-lt2.is
+            (grind only (with_elements, way.deref_mut.ensures.before, way.element-value.is))
+            (grind only (with_elements, way.deref_mut.ensures.before, way.deref_mut.ensures.after, way.end-value))
+            way.end-memo
+      | inr way ↦ elim way.after-match-extra_index.branch [
+          | inl hit ↦ write_extra known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new way.borrow-extra_index.new _ known.memo_index-index.result
+                hit.in-Some.field-0 _ hit.element-value.value way.extra_index.result
+                known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+                known.memo_index-index.ensures.slot known.encode_memo-slot.ensures.exact way.if-index-lt2.is way.extra_index.ensures.value
+                hit.in-Some.is (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.check_bound-in-Some.ensures.value))
+                (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.element-value.is))
+                (grind only (with_elements, hit.deref_mut-in-Some.ensures.before, hit.deref_mut-in-Some.ensures.after, hit.end-value))
+                hit.end-memo
+          | inr miss ↦ write_none known.args.state.old known.args.state.new known.args.pos known.args.rule known.args.entry
+            known.borrow-memo.new way.borrow-extra_index.new known.memo_index-index.result
+                way.extra_index.result known.end-state (grind only (known.len.ensures.value, known.if-pos-len.is))
+                known.memo_index-index.ensures.slot way.if-index-lt2.is way.extra_index.ensures.value
+                (grind only (miss, way.extra_index.ensures.value)) miss.end-memo
+        ]
+    ] in
+    (grind, rows_kept known.args.state.old known.args.state.new known.args.pos
+        known.args.rule known.args.entry wrote, λ valid. (keeps valid wrote).2,
      grind, grind, grind, grind, grind)
 
-pub parser-parse-returns-clause-span {𝓁} : parser-parse-returns-clause-span-goal {𝓁}
-parser-parse-returns-clause-span known = λ arena ok.
+pub parser-parse_tracked-returns-clause-span {𝓁} : parser-parse_tracked-returns-clause-span-goal {𝓁}
+parser-parse_tracked-returns-clause-span known = λ arena ok.
     elim known.match-found.branch [
       | inl way ↦
           let hit = way.in-Some.field-0 in
@@ -148,6 +208,11 @@ check-scan_marked-returns-in_err-visit_marked-clause-grows known =
 pub check-scan_marked-returns-clause-grows {𝓁} : check-scan_marked-returns-clause-grows-goal {𝓁}
 check-scan_marked-returns-clause-grows known =
     grows_marks known.args.marks.old known.args.marks.new (grind)
+
+pub check-int_digits_step-returns-then-sub-le4300 {𝓁} :
+    check-int_digits_step-returns-then-sub-le4300-goal {𝓁}
+check-int_digits_step-returns-then-sub-le4300 known =
+    short_span known.args.source.now known.args.tok (grind)
 
 pub check-scan_digits-loop-pos-init {𝓁} : check-scan_digits-loop-pos-init-goal {𝓁}
 unfolding count
@@ -300,5 +365,25 @@ lexer-ascii-ascii_block-returns known =
 pub parser-empty_memo-returns {𝓁} : parser-empty_memo-returns-goal {𝓁}
 parser-empty_memo-returns known =
     let rows = exact_copies _ _ _ known.vec!from_elem.ensures.elements
-          λ _ _ cloned. cloned.1 tt in
+          λ _ _ cloned. grind only cloned in
     (grind only (rows, known.vec!empty_row.ensures.value), known.with_capacity.ensures.value)
+
+pub parser-parse-returns-clause-root {𝓁} : parser-parse-returns-clause-root-goal {𝓁}
+parser-parse-returns-clause-root known = λ arena ok.
+    let same : known.in_ok-tree.field-0.0 ≡ arena = grind only ok in
+    subst (λ (a : Tree). ModuleRoot a a.root) same (known.parse_tracked-tree.ensures.root known.in_ok-tree.field-0 known.in_ok-tree.is)
+
+pub parser-parse-returns-clause-span {𝓁} : parser-parse-returns-clause-span-goal {𝓁}
+parser-parse-returns-clause-span known = λ arena ok.
+    let same : known.in_ok-tree.field-0.0 ≡ arena = grind only ok in
+    subst (FileSpan known.args.tokens.now) same (known.parse_tracked-tree.ensures.span known.in_ok-tree.field-0 known.in_ok-tree.is)
+
+pub check-parse_checked-returns-clause-root {𝓁} : check-parse_checked-returns-clause-root-goal {𝓁}
+check-parse_checked-returns-clause-root known = λ arena ok.
+    let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
+    subst (λ (a : Tree). ModuleRoot a a.root) same (known.parse_tracked-arena.ensures.root known.in_ok-arena.field-0 known.in_ok-arena.is)
+
+pub check-parse_checked-returns-clause-span {𝓁} : check-parse_checked-returns-clause-span-goal {𝓁}
+check-parse_checked-returns-clause-span known = λ arena ok.
+    let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
+    subst (FileSpan known.args.tokens.now) same (known.parse_tracked-arena.ensures.span known.in_ok-arena.field-0 known.in_ok-arena.is)

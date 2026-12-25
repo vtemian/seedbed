@@ -8,7 +8,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-R
     Aeneas-Std-bind as bind, bind_tc_ok, Never, Never-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use PUnit, PUnit-coded
-from ml.SeedbedPython.FunsPart024 use check-text, tokenize
+from ml.SeedbedPython.FunsPart023 use check-text, tokenize
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

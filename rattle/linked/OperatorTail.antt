@@ -7,7 +7,7 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-some-con
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
     closed-e44edb300cb7 as three, closed-957d96e3a304 as dot
-from ml.SeedbedPython.FunsPart023 use with_equal, at_coding-proof_1, greater-proof_1, minus, seedbed_python-lexer-dot
+from ml.SeedbedPython.FunsPart022 use with_equal, at_coding-proof_1, greater-proof_1, minus, seedbed_python-lexer-dot
 from ml.SeedbedPython.Types use TokenKind as Kind, TokenKind-coded, TokenKind-minus-con, TokenKind-min_equal-con,
     TokenKind-rarrow-con, TokenKind-dot-con, TokenKind-ellipsis-con
 use Rattle.seedbed_python.types as rt

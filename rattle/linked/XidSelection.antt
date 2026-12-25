@@ -5,7 +5,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-R
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use List as LeanList, ite, Nat-Ltᵖ, Nat-dec_lt
 use ml.Proofs.Lexical.Xid as certificate
-use ml.SeedbedPython.FunsPart023 as program
+use ml.SeedbedPython.FunsPart022 as program
 from ml.Spec.Lexical.Names use Spec-table_ranges
 from Rattle.seedbed_python.specs.Names use Rows
 from Rattle.seedbed_python.specs.RangeSearch use code, words, view, rows

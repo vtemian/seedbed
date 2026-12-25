@@ -10,7 +10,7 @@ from ml.Base.Iter use Coded
 from ml.Base.Nat use Nat-add, Nat-ble
 from ml.Base.Prop use El
 from ml.Init.Prelude use dite', inst_decidable_eq_bool, Bool-or, List-length
-from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-push as push
+from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-push as push
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

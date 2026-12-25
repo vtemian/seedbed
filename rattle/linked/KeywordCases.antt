@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.TotalA use keyword-statements-eq_def
-from ml.SeedbedPython.FunsPart024 use keyword-statements
+from ml.SeedbedPython.FunsPart023 use keyword-statements
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

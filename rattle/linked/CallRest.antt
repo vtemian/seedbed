@@ -9,8 +9,8 @@ from ml.Proofs.Parser.PrimaryCalls use add_two
 from ml.Proofs.Parser.TPrimaryBase use parse_tprimary_eq
 from ml.Proofs.Parser.TPrimaryCall use tp_call-eq, call_tail_p, call_rest_p
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart022 use parse-arguments
-from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-call
+from ml.SeedbedPython.FunsPart021 use parse-arguments
+from ml.SeedbedPython.FunsPart023 use parse_t_primary, t_primary-call
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key, TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

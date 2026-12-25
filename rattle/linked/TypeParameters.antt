@@ -4,8 +4,8 @@ from ml.Base.Iter use Coded
 from ml.Base.Data use true, false
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.TotalB use parse_type_param-seq-eq_def, parse_type_params-eq_def
-from ml.SeedbedPython.FunsPart022 use parse_type_params
-from ml.SeedbedPython.FunsPart023 use parse_type_param, parse_type_param-seq
+from ml.SeedbedPython.FunsPart021 use parse_type_params
+from ml.SeedbedPython.FunsPart022 use parse_type_param, parse_type_param-seq
 from ml.SeedbedPython.Types use Separated-comma_type_param-con as tag, TokenKind-lsqb-con as left, TokenKind-rsqb-con as right
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

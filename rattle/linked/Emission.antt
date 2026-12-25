@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-len
 from ml.Aeneas.Std.Scalar.Core use Usize-max
-from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-push as push, seedbed_python-lexer-emit as emit
+from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-push as push, seedbed_python-lexer-emit as emit
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

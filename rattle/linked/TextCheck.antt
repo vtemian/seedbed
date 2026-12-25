@@ -6,7 +6,7 @@ from ml.Proofs.Lexical.Bridge use spec_err
 from ml.Proofs.Lexical.LineMap use spec_check
 from ml.Proofs.Lexical.SourceText use check-text-eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart024 use check-text
+from ml.SeedbedPython.FunsPart023 use check-text
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-LexError-coded
 from ml.Spec.Lexical.Encoding use Spec-lexical_source_character as inspect

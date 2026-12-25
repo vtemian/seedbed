@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart024 use statement_batch, parse-statements
+from ml.SeedbedPython.FunsPart023 use statement_batch, parse-statements
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.BatchEntry use Input as Required, Under

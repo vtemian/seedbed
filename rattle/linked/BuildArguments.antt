@@ -8,7 +8,7 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
 from ml.SeedbedPython.FunsPart001 use make-arguments, empty-arguments, pair_names, pair-optional-defaults, add-list,
     seedbed_python-parser-lambda-finish-parameters as finish_lambda
-from ml.SeedbedPython.FunsPart022 use seedbed_python-parser-parameter-finish-parameters as finish_parameters
+from ml.SeedbedPython.FunsPart021 use seedbed_python-parser-parameter-finish-parameters as finish_parameters
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

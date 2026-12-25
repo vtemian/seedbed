@@ -1,0 +1,24 @@
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.SeedbedPython.FunsPart001 use track_pattern
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Conditions use branch
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub mark : rt.tree-NodeKind → Bool → Bool
+mark (rt.tree-NodeKind.Pattern _) old = true
+mark _ old = old
+
+pub marked : (old : Bool) (k : model.NodeKind) → track_pattern old k ≡ done (mark (project.tree-NodeKind k) old)
+marked old (model.NodeKind-Pattern-con _) = advance Bool-coded Bool-coded _ true (branch true (done old)) refl
+marked old _ = advance Bool-coded Bool-coded _ false (branch true (done old)) refl
+
+abbrev pub Marked : Bool → rt.tree-NodeKind → Bool → Type 0
+Marked old kind out = (out ≡ mark kind old) × ((k : model.NodeKind) → kind ≡ project.tree-NodeKind k →
+    track_pattern old k ≡ done out)
+
+pub tracked_model : (old : Bool) (kind : rt.tree-NodeKind) (out : Bool) → out ≡ mark kind old → Marked old kind out
+tracked_model old kind out h = (h, λ k tag. marked old k ∙ ap done (sym (h ∙ (λ i. mark (tag i) old))))

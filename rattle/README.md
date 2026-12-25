@@ -150,7 +150,7 @@ The machine was the same Ryzen 5 3600, pinned to one logical CPU per run.
 Each run accepted all 655 files of the installed standard library
 (11,834,967 bytes and 1,625,004 tokens). The table gives medians for
 `tokenize` plus `parse_checked`. The matched Rust is the parser at
-`288fa986`, which the Rattle library follows.
+`288fa986`, which the Rattle library followed at the time.
 
 | CPU | Matched Rust | Rattle | Rattle / Rust |
 | --- | ---: | ---: | ---: |
@@ -161,7 +161,8 @@ Each run accepted all 655 files of the installed standard library
 By stage, Rattle took 1.077 to 1.086 times as long to tokenize and 1.048
 to 1.052 times as long to parse. Its check pass took 0.856 to 0.860
 times as long. A second set of runs used the Rust parser with the eleven
-[later optimizations](#rust-changes-missing-from-rattle).
+[later optimizations](#rust-and-rattle-at-the-same-revision), which the
+Rattle library did not have yet.
 
 | CPU | Current Rust | Rattle | Rattle / Rust |
 | --- | ---: | ---: | ---: |
@@ -339,15 +340,24 @@ Each kernel checked 188,584 items on the Rattle side. The 6,384 statement
 checks still passed. For each of the three drivers, erasing the proof
 annotations preserved the quoted MIR and the O3 executable byte for byte.
 
-### Rust changes missing from Rattle
+### Rust and Rattle at the same revision
 
-The Rattle library follows the Rust parser at `288fa986`. The next section
-compares those two versions. Eleven later Rust optimizations have no Rattle
-counterpart, including zero-initialized memo rows, shared simple statements,
-bounded digit scans, 16-byte string scans and four-space indentation steps.
-Their Lean proofs unfold the new Rust helpers. A fresh `make -C rattle verify`
-needs the same changes in `rattle/src` before those proofs can be replayed.
-The fixture comparison still requires equal output from both implementations.
+The Rattle library follows the current Rust sources. The eleven optimizations
+that came after `288fa986` are included, such as zero-initialized memo rows,
+shared simple statements, bounded digit scans, 16-byte string scans and
+four-space indentation steps. The two AnTT kernels on Linux ARM64 accepted
+all 89,074 declarations of the Rust reference and all 95,628 declarations of
+the extracted Rattle implementation with its statement checks. The proofs of
+6,404 theorems and examples type-check against the Rust statements under the
+helper and array-bound mappings. The comparison of 264 required statements
+and imports also passed.
+
+On x86-64 Linux the full native build accepted every contract below. The
+quoted MIR of all 147 files and the O3 benchmark executable are byte-identical
+with and without the proof annotations. The token and tree dumpers gave the
+same output and exit codes as Rust on all 1,873 Python files under `Lib/` in
+the CPython 3.14.10 source release. Seven of those files are refused by both.
+The timings under [Performance](#performance) predate this port.
 
 ### Python 3.14.10 proof comparison
 
@@ -894,25 +904,25 @@ must end at a closing parenthesis, and the token after the start
 must not be `:=`. The bound for advancing to that token comes from
 the memo row, even if the token vector is shorter.
 
-`linked/ColdMemo.antt` covers an `Unknown` entry for `SimpleStmt`
-when `SimpleKeyword.Covered` holds. An initial table satisfies the
-lookup condition at every position. The proof follows the native
-dispatch into `simple_stmt_raw`. An error returns the child's state
-immediately. A match or miss passes through `remember`. Both paths
-compare the entire final state with the extracted result.
-`Cached.resolve` gives this comparison for any initial memo entry.
-For a fresh `pass`,
-the proof retains the node append and the subsequent memo write as
-separate steps so callers can recover the node's range and ID.
+`linked/ColdMemo.antt` covers an `Unknown` entry. The proof follows the
+dispatch into the rule. An error returns the child's state immediately.
+A match or miss passes through `remember`. Both paths compare the entire
+final state with the extracted result. `Cached.resolve` gives this
+comparison for any initial memo entry.
 
-The generated `MemoCalls` proofs compare the eleven other memoized
-rule entries in expressions, patterns, strings and targets. They prove
-depth exhaustion with no table condition. At positive depth, `Ready`
-requires a saved match or miss, or a rule in `Growth.Supported`.
-The two primary rules use `left_recursive`, and the other nine use
-`memoized`. Both expose the same pair of guarantees. For a supported
-fresh call, `resolve_call` also follows dispatch errors, matches and
-misses through the ordinary cache protocol.
+The generated `MemoCalls` proofs compare eight memoized rule entries in
+expressions, patterns and targets. They prove depth exhaustion with no
+table condition. At positive depth, `Ready` requires a saved match or miss,
+or a rule in `Growth.Supported`. The two primary rules use `left_recursive`,
+and the other six use `memoized`. Both expose the same pair of guarantees.
+For a supported fresh call, `resolve_call` also follows dispatch errors,
+matches and misses through the ordinary cache protocol.
+
+`linked/Bypass.antt` covers `parse_simple_stmt`, `parse_star_expression`,
+`parse_strings` and `parse_star_target`, which skip the memo table on a
+fast path. The native test and the extracted one agree on every parser
+state. The fast path compares the direct call. The other path uses the
+saved or fresh result of the memo table.
 
 `linked/OperandMemo.antt` additionally covers fresh entries for
 `parse_bitwise_or` and `parse_star_expression`. An unknown entry
@@ -1748,10 +1758,15 @@ the token. An unescaped line break or EOF reports the opening byte,
 and character errors retain the exact error returned by the reader.
 
 `linked/TripleQuote.antt` uses the same loop invariant with a start
-three bytes past the opening position. It checks both lookahead
-bytes against the original quote. If either differs, the character
-reader starts at the first byte of the attempted match. A match
-returns the offset after all three bytes.
+three bytes past the opening position and adds the scan window. While the
+cursor is at or past the window, `linked/TripleBlock.antt` compares the test
+for a block of 16 plain bytes with the extracted one. A plain block moves
+the cursor by 16. A failed test moves only the window, so the bytes of that
+block are read one character at a time. `linked/PlainBlock.antt` follows the
+loop that tests the block. Outside a plain block the proof checks both
+lookahead bytes against the original quote. If either differs, the character
+reader starts at the first byte of the attempted match. A match returns the
+offset after all three bytes.
 
 `linked/StringRead.antt` connects `lex_string` to both loops. An
 invalid prefix reports the start of the token, which can precede
@@ -1953,8 +1968,7 @@ and the EOF error for `{`.
 It proves the keyword covers bytes 0 through 3, the newline covers
 byte 4 and EOF is at 5. All three tokens survive filtering and match
 the vector returned by the extracted tokenizer.
-`Whole.pass_checked` follows this vector through the public checked
-parser. `Whole.pass_implicit` checks `pass` without a final newline,
+`Whole.pass_implicit` checks `pass` without a final newline,
 where the newline has zero width at byte 4. `Whole.pass_comment`
 checks `pass #x\r\n`, where the tokenizer retains the comment and
 the parser sees a two-byte newline after filtering.
@@ -2063,6 +2077,9 @@ The step proof shows that running the specification from that scan
 still gives the original answer. On a scan error, a nonblank byte
 or EOF, `scan_indentation_eq` gives the corresponding extracted
 return. This comparison also covers starting positions beyond EOF.
+The loop starts after a run of spaces that `space_prefix` reads four at a
+time. `lead_spaces` shows that the specification reaches the same cursor
+and columns one space at a time.
 
 `linked/Indent.antt` follows every return from `lex_indent`. At
 99 levels it reports `TooManyIndentLevels`. Below that limit the
@@ -2266,14 +2283,6 @@ These cases compare the result and final parser state with the
 extracted call, including depth and allocation errors. The three
 single-keyword statements also retain their node append contracts.
 
-`linked/KeywordOrder.antt` follows all eleven attempts in
-`keyword_statements`. It covers a missing token, any token for which
-all guards fail, and the seven spellings `import`, `from`, `pass`,
-`break`, `continue`, `global` and `nonlocal`. At each miss the next rule
-receives the parser state returned by the previous call. Its token list still
-matches the original one. The first hit or error ends the search.
-The source and token list need not agree.
-
 `linked/ExpressionStart.antt` compares `cannot_start_expression`
 on every parser state, token index and depth. The expression shortcut
 is disabled at depth 32 or below and at or beyond the end of the token
@@ -2282,14 +2291,6 @@ list. Otherwise the proof identifies the token read by both programs.
 The 19 possible expression starts keep the ordinary parser path.
 The other 80 allow the parser to skip the expression alternatives.
 
-`linked/SimpleKeyword.antt` follows that shortcut in `simple_stmt_raw`.
-When the current token allows it and the keyword search covers the
-position, the proof compares the complete returned step and state.
-`SimpleKeyword.on_keyword` proves that a budget greater than 32
-suffices at all seven spellings listed in `SimpleKeyword.Starts`.
-For `KwPass` the native contract also preserves the keyword rule's
-token range, next position, arena append and allocation error.
-
 `linked/StatementEntry.antt` follows both paths through `simple_stmt_raw`.
 The shortcut goes straight to the eleven keyword alternatives. The
 other path tries an assignment, a type alias, an expression statement
@@ -2297,74 +2298,26 @@ and finally the keyword alternatives. Only the exact spelling `type`
 enters the alias parser. Each miss passes its state to the next rule
 at the original position. A hit or error stops the search.
 
-The proof continues through `memo_dispatch`, `memoized`, `parse_simple_stmt`
-and the single statement line ending. Only a fresh call needs the
-conditions of the alternatives it reaches, including those for
-assignment targets and expressions. A cache hit reuses the stored
-hit or miss. Errors preserve the parser state at the failure.
+The proof continues through `memo_dispatch`, `memoized` and
+`parse_simple_stmt`. With more than 32 units of depth left after descending,
+the rule calls `simple_stmt_raw` directly. Otherwise it reads the memo
+table. Only a fresh call needs the conditions of the alternatives it
+reaches, including those for assignment targets and expressions. A cache
+hit reuses the stored hit or miss. Errors preserve the parser state at
+the failure.
 
-`linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
-Depth zero needs no memo hypothesis. With depth left the comparison
-covers any cached result, or any position covered by the keyword shortcut
-after descent. For all seven spellings, `PassNode.ready` proves that
-depth greater than 33 suffices regardless of the initial memo entry
-or the following tokens. This includes malformed declarations.
-At a `KwPass` token with a fresh entry and depth greater than 33,
-the new node takes the token's range and the next free ID.
-The memo write follows the append. If the ID
-cannot fit, the parser returns `TooLarge` and leaves the state intact.
-For `pass`, `break` and `continue` at that depth, `parse_simple_stmt`
-preserves a flat arena for every initial cache entry. A cache hit or
-cached miss leaves the state unchanged. A fresh call can append only
-the selected statement, and recording the result preserves the arena.
-
-`linked/SingleLine.antt` compares `simple_stmts_single` whenever
-`PassNode.Ready` holds. The rule propagates a child error or miss.
-After a match it consumes exactly one newline, otherwise it reports
-a miss and retains the child's state. For a fresh `pass` with room
-for one node and a following newline, the memo entry ends just after
-the keyword and the returned match ends one token later.
-
-`linked/StatementItems.antt` follows a first simple statement and the
-semicolon loop with the same entry condition as `StatementEntry`.
+`linked/StatementItems.antt` follows the semicolon loop after a first
+simple statement, with the same entry condition as `StatementEntry`.
 Each advancing hit moves the condition to the new end and parser state.
 A miss or a nonadvancing hit stops the loop. The grouped statement
 then consumes an optional semicolon and requires a newline. A parser
 error skips both steps.
 
-`linked/Gathered.antt` compares `simple_stmts_gathered` at depth
-greater than 33 when the first token and the tokens after every
-semicolon start one of the seven supported keyword statements.
-It follows the first node, the separated loop, the optional semicolon
-and the final newline test. The result includes the whole node list
-and parser state on a hit, and the final state on a miss or error.
-When the initial keyword and each keyword after a semicolon are
-`pass`, `break` or `continue`, the complete call also preserves
-a flat arena. This includes the final attempt that stops the loop.
-The same property holds across fallback from a single statement to a
-group and through every iteration of `repeat_statement` when each
-supported statement start is one of these three keywords. The loop
-proof carries the arena left by each attempt, even on an early exit.
-
-`linked/OneBatch.antt` follows a fresh `pass` and newline through
-`simple_batch` with room for one node and depth greater than 34.
-The result is `Statements::One` with the same node ID and end as
-`simple_stmts_single`. The proof checks that the parser keeps the
-child's entire state and cannot reach the multi-statement fallback
-under these conditions.
-
-The `keywords` result for `simple_batch` also handles a missed
-single statement. It restarts at the original position in the
-parser returned by that attempt and carries every gathered node
-through `Statements::Many`. With the same token conditions as
-`Gathered`, this proves exact agreement for `parse_simple_stmts`
-above depth 34. Above depth 35 the compound alternatives miss at
-these starts, extending the result to `statement_batch` and
-`parse_statement`. Both readers include errors and misses.
-The `Ended` proof records the index of the actual newline in
-the returned parser and proves that a successful batch ends
-exactly one token later. The loop can therefore use a condition
-on the token after each newline, even for variable-length imports.
+`simple_batch` parses the first simple statement once. A newline after it
+returns `Statements::One`. Otherwise `simple_stmts_gathered` continues
+from that statement and the parser it returned. `linked/BatchEntry.antt`
+compares both outcomes, including errors and misses, and carries the
+result through `statement_batch`, `parse_statement` and `parse_simple_stmts`.
 
 `linked/CompoundGuard.antt` checks the opening token tests for
 function and class definitions and the `if`, `with`, `for`, `try` and
@@ -2535,13 +2488,6 @@ returns the recursion error. At depth one, seven failed guards
 reach `parse_match_stmt` with no depth left. Above one, a failed
 soft keyword test after the seven misses returns a miss and the
 original parser. The proof covers `KwPass` at every depth.
-
-`linked/BatchChoice.antt` connects `statement_batch` to both
-parsers. For a fresh `pass` and newline with room for one node
-and depth greater than 35, the compound parser misses and the
-simple parser starts at the same token in the unchanged state.
-The comparison covers the complete batch result and parser state,
-including the new node and the memo write.
 
 `linked/BinaryOperator.antt` proves `next_operator` at every token
 position for all six binary precedence levels. Each table reduces to
@@ -3586,23 +3532,8 @@ budget, `repeat_statement` returns the input sequence and leaves the
 entire parser unchanged. The caller `parse_statements` spends one unit
 on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
 
-`linked/PassStep.antt` follows a batch containing one node through
-the extracted loop's progress check, vector append and next boundary.
-`linked/BatchStream.antt` follows `repeat_statement` and
-`parse_statements` at every depth. Its input condition requires
-`BatchEntry.Input` at each attempted batch. Only a hit that advances
-can require another batch, from the returned parser at the new end.
-The proof carries each appended ID or vector through the loop.
-A miss or a nonadvancing hit keeps the current sequence and the
-parser returned by that attempt. At depth 65 or greater the loop
-also stops before a dedent or EOF without attempting a batch.
-
-`linked/BatchStep.antt` and `linked/BatchLoop.antt` compare
-`repeat_statement` at depth 65 or greater. The starting position and
-every position after a newline must have a supported keyword, dedent
-or EOF. Every semicolon must be followed by a supported keyword.
-The invariant composes each iteration with the rest of the loop.
-It preserves the original sequence prefix, appends one node or the
+`linked/BatchStep.antt` composes each iteration with the rest of the
+loop. It preserves the original sequence prefix, appends one node or the
 entire group in order, and keeps the parser returned by a failed,
 missing or nonadvancing batch. There is no limit on the number of
 lines in the proof.
@@ -3611,9 +3542,7 @@ lines in the proof.
 a miss if its cursor did not move, and otherwise returns the
 whole vector at the final cursor. `linked/BatchFile.antt` follows
 both outcomes through the EOF test and both list allocations
-before constructing the module. At depth 67 or greater the file
-comparison covers all three outcomes, including the final parser
-state on a miss or error, under the same token conditions.
+before constructing the module.
 
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
@@ -3635,174 +3564,24 @@ offset or propagates a parser error. The comparison covers the entire
 returned tree or error. `CompoundReady.total_input` proves both loop
 conditions for every source and token stream.
 
-`linked/BatchParse.antt` lifts the keyword result to public `parse` with
-the conditions applied to the filtered token stream at position
-zero. The comparison includes startup failure, the returned tree
-with its assigned root, and the diagnostic retry on a file miss.
-The retry uses the parser left by `parse_file`, repeats the statement
-list at full depth and looks up the byte offset at its final cursor,
-or at position zero on a miss.
-For files whose supported starts are limited to `pass`, `break` and
-`continue`, every returned tree satisfies `Quiet.Flat`. The two list
-allocations leave the nodes unchanged. Finishing the file retains
-their entire prefix, appends the module and assigns its ID as root.
+`linked/BatchParse.antt` covers the rest of public `parse`: startup
+failure, the root assignment on a match and the diagnostic retry on a
+file miss. The retry uses the parser left by `parse_file`, repeats the
+statement list at full depth and looks up the byte offset at its final
+cursor, or at position zero on a miss. The internal `parse_tracked` also
+returns whether the parser created a pattern node. `parse_checked` passes
+that flag to `check_parsed`, which skips the complex number check when no
+pattern exists. `linked/WholeCheck.antt` compares both paths with the
+extracted `check_parsed`. The ported Rust theorems show that the skipped
+check would have succeeded.
 
-`Whole.results` starts with a successful native tokenization and
-`2 * length source + 4 ≤ Usize-max`. It obtains both extracted results
-from the Rust correctness proofs using `Computation.complete`.
-Each result includes its return equation and its grammar agreement
-proof, even when the native parser comparison still needs a premise.
-The two extracted results may differ when a later check fails.
-The comparisons identify each native result with the projection
-of its own extracted result under the conditions below.
-
-`Whole.stream_file` connects the public tokenizer, parser and checked
-parser on the same bytes and token vector. It needs the source length
-bound, a successful specified tokenization and `StreamFile.Input`.
-The parser's frame proof preserves the token stream across any retry.
-`Whole.empty_stream` discharges both loop conditions at EOF.
-`Whole.whole_file` needs only the source length bound and a successful
-specified tokenization.
-The raw result satisfies `FileAgrees`. A parser error transfers
-directly to `CheckedAgrees`. A successful parse still requires
-`Quiet` tokens and a `Flat` tree for this checker proof.
-
-`Whole.keyword_file` composes the public tokenizer and parser
-on the same bytes. It transfers the Rust `FileAgrees` theorem to
-the native result using the translated token-count bound, with
-`2 * length source + 4 ≤ Usize-max` and the token conditions above.
-The examples `two_lines` and `two_statements` derive the tokens
-directly from `pass\npass\n` and `pass;pass\n`. The grammar theorem
-relates a returned tree to a module derivation and classifies
-parser errors. It allows resource failure and concerns `parse`.
-The later source checks are part of `parse_checked`.
-
-`Whole.checked_keyword_file` transfers the checked-file theorem to
-the public `parse_checked` result. Every parse error passes through
-unchanged. For a successful parse, the theorem requires plain tokens
-and a flat tree as defined in `linked/Quiet.antt`. Under those conditions
-the native and extracted checkers both accept and return the original
-tree. The conditions apply to the intermediate parse result, before
-the checker runs.
-
-`Whole.basic_file` derives both conditions from the source and its
-specified tokens. In addition to the line and semicolon conditions,
-the significant tokens must be plain and every occurrence of one
-of the seven supported keywords must be `pass`, `break` or `continue`.
-No assumption about the returned tree is needed. The theorem relates
-the public checked result to the same extracted result as `parse` and
-transfers both `FileAgrees` and `CheckedAgrees`. It allows resource
-failure on the same terms as the Rust proofs.
-
-The examples `checked_lines`, `checked_group`, `checked_mixed` and
-`checked_adjacent` start with the bytes of `pass\npass\n`, `pass;pass\n`,
-`break;continue\n` and `pass pass\n`. They prove agreement for these
-inputs. They do not assert a particular success or diagnostic.
-
-`linked/PassLoop.antt` checks the native loop for a fresh `pass` and
-newline followed by a dedent or end marker, with budget at least 65
-and room for one more node and one more sequence item. The invariant
-keeps the original sequence until the batch succeeds, then records
-the exact extended sequence and parser state. Its existing items
-remain in order. The loop appends the new ID once and the cursor
-advances two tokens. With at least 66 units of budget on entry,
-`linked/PassStatements.antt` starts this loop with an empty vector.
-It proves that `parse_statements` returns the singleton list containing
-the new ID, along with the same cursor and memo write as the loop.
-The proof uses the cursor advance to rule out the no-match branch.
-
-`linked/EmptyFile.antt` connects `parse_file` to the extracted parser
-when the current token is an end marker and the budget is at least 67.
-The source bytes, position, memo table and initial arena are arbitrary.
-The proof uses the returned state of each of the two empty list insertions
-and then the node insertion. It also follows allocation errors back to
-the caller. An end marker at the current position says nothing about
-tokens that follow it or the result of the later check pass.
-
-`linked/PassFile.antt` covers the nonempty branch of `parse_file` for
-the fresh `pass` line followed by an end marker, with budget at least
-67 and space for the statement node. It takes both the body vector
-and the end position from the statement match. The end marker test and
-the two list insertions use the state that contains the new statement.
-The result and parser state agree with the extracted code even if a
-list insertion or the module allocation fails.
-
-`linked/PassTree.antt` proves that when the initial node and list
-vectors are empty these allocations succeed. The file match ends
-just past the end marker. The returned ID is 1, the module's body
-contains only ID 0, and the node at ID 0 is still the original
-`Pass` statement. Setting the root to the returned ID gives the
-tree shape used by `linked/CheckPass.antt`.
-
-`linked/EmptyParse.antt` follows the empty case through public `parse` whenever
-the first significant token is an end marker. It connects the actual
-initialization, `parse_file` call and root assignment to the extracted
-return value. The source bytes are arbitrary. This includes malformed
-token streams with an initial end marker and later tokens. The separate
-startup rejection proof in `linked/Early.antt` also applies when the
-first token is absent or has a different kind.
-
-`linked/PassParse.antt` proves that public `parse` succeeds when filtering
-the tokens leaves exactly `KwPass`, `Newline` and `EndOfFile`. The proof
-gets a fresh memo slot and empty arena from `start_parser`. It follows
-the file result through the root assignment and compares the entire
-tree with the extracted parser on the same source bytes and tokens.
-This statement permits arbitrary token ranges and does not assume the
-token stream came from the lexer.
-
-`linked/Quiet.antt` proves native checker success for arbitrary source
-bytes when the token stream has no string tokens (including parts of
-f-strings and t-strings), numbers or exclamation marks, and the arena
-contains no pattern or `ImportFrom` nodes. The stream loop keeps both
-string flags and the pending conversion flag clear. For any statement
-ID the future-import scan either finds no item or stops at its first
-probe. The pattern scan reaches the end without a match. The proof
-allows nonempty modules and requires no bound on the body length
-beyond the native type. A single empty module satisfies the arena
-condition as a special case.
-
-`linked/QuietTokens.antt` compares the native and extracted token
-checks on every such stream, including tokens removed by filtering.
-The proof uses the token kind at each index to show that the extracted
-stream loop leaves all flags clear and reaches the end. Both token
-checks then return success without consulting the source bytes.
-
-`linked/QuietParts.antt` proves that the extracted pattern scan
-visits every node of such an arena and returns false. Both complex
-number checks succeed before allocating marks. The proof covers
-unreachable nodes and does not assume a valid module root.
-
-`linked/QuietFuture.antt` compares the future-import checks under
-the same arena condition. The extracted reader tests the root,
-skips a possible docstring, and stops at the first missing item
-or statement other than a from-import. The proof covers missing
-nodes and lists whose declared range extends beyond the arena.
-
-`linked/CheckEmpty.antt` links this success to the extracted `check`
-when filtering the token stream leaves exactly one end marker. The
-proof recovers the meaning of the empty module from its concrete arena,
-transfers token filtering to the specification and uses `check_correct`
-with the modeled 64-bit index width. It checks all three return paths
-of the native function, including the two early exits.
-
-`linked/CheckPass.antt` proves that both checkers accept a module
-whose only statement is `pass`. The filtered stream must consist of
-`KwPass`, `Newline` and EOF. The arena must contain the pass node and
-the module in that order, with the module as root and its one-element
-body pointing to node zero. The proof recovers the meaning of that
-tree and checks it against the specification. It works for arbitrary
-source bytes and spans. `PassParse.checked_pass` takes the tree from
-the public parser proof, uses its shape to discharge the checker
-conditions and proves that `parse_checked` returns that same tree.
-Its comparison uses the same source bytes and tokens at both calls.
-
-`linked/CheckedEmpty.antt` proves that public `parse_checked` succeeds
-whenever filtering leaves exactly one end marker. The tokens can include
-arbitrary comments, byte order marks and nonlogical newlines. The proof
-derives the checker preconditions from this one test and the concrete
-parser result. It rules out allocation failure for the two empty lists
-and the first node, then identifies the returned tree with the projection
-of the extracted result. This theorem takes a supplied token stream.
+`Whole.whole_file` connects the public tokenizer, parser and checked
+parser on the same bytes and token vector. It needs only the source length
+bound and a successful specified tokenization. The raw result satisfies
+`FileAgrees` and the checked result satisfies `CheckedAgrees`.
+`Whole.empty_stream`, `Whole.two_lines`, `Whole.two_statements` and
+`Whole.adjacent` apply it to an empty file, `pass\npass\n`, `pass;pass\n`
+and `pass pass\n`.
 
 `linked/Whole.antt` constructs an extracted input slice for every
 native call to `tokenize`. It uses the byte and length bounds that
@@ -3810,42 +3589,13 @@ Rattle supplies at all four returns. The new `Public` contract
 therefore needs no caller-supplied slice to compare a text or encoding
 failure with `Spec.Lexical.tokens` under the lexical size bound.
 
-On an empty file the tokenizer returns just EOF at byte zero. On a
-BOM-only file it returns the mark spanning bytes zero through three
-and EOF at byte three. The proof derives these streams from the
-lexical specification, then applies the public `parse_checked`
-contract to that same stream. The extracted parser reads the vector
-returned by the extracted tokenizer. The native result is the projection
-of its successful tree, with a single module node and empty lists.
-The same proof covers three one-byte files that enter the loop.
-CR and LF each produce a nonlogical newline and EOF. A single
-`#` produces a comment, a zero-width nonlogical newline and EOF.
-The proof checks those exact streams against the lexical specification
-and shows that filtering leaves just EOF. None of these five file
-proofs assumes either call succeeded.
+On an empty file the tokenizer returns just EOF at byte zero.
+`Whole.empty_stream` derives that stream from the lexical specification
+and applies the whole-file proof to it.
 
-`Whole.pass_file` connects the public tokenizer and checked parser for
-sources whose lexical specification yields exactly `KwPass`,
-`Newline` and EOF after filtering. Twice the byte count plus four must
-fit in `usize`. It proves the exact native token stream before filtering
-and uses that stream for the parser call. The extracted parser reads
-a slice of the very same vector returned by the extracted tokenizer.
-The native tree equals the projection of the successful result, with
-a `Module` rooted at ID 1 and a single `Pass` statement at ID 0.
-`Agreement.file` supplies the specification's token equality and
-`CheckedAgrees` for that result. The three concrete source proofs
-above discharge size and the lexical specification directly.
-
-The `CommentFile` result covers all sources satisfying
-`CommentLines.Lines` when twice the byte count plus four fits in
-`usize`. It compares the tokenizer result with the specification on
-every path. If the text and encoding checks pass, the loop invariant
-rules out a failed step, and `finish` supplies the single filtered
-EOF. The same token vector then gives a successful `parse_checked`
-and an empty module. Otherwise the proof identifies a lexical error
-and rules out the conjunction of valid text and an accepted encoding.
-The theorem needs no assumption about either call's result or the
-contents of the token vector.
+`Whole.pass_file` applies the same proof to `pass\n`. The extracted parser
+reads a slice of the very same vector returned by the extracted tokenizer.
+The size bound and the token stream follow from the source bytes alone.
 
 `linked/Agreement.antt` applies the ported
 `tokenize_then_parse_checked_correct` theorem to those two extracted
@@ -3855,14 +3605,9 @@ for the very tree projected to the native result. On success this
 includes the specification parse for all sufficiently large fuel,
 the meaning of the root, consumption through EOF and acceptance by
 the specification checks. The proof uses the 64-bit target and requires
-twice the byte count plus four to fit in `usize`. The five file cases
-above discharge that bound directly. For any source within
-that bound, the public contract also gives the whole-file proof if
-the native tokenizer succeeds and filtering leaves just EOF.
-The transfer lemma works for
+twice the byte count plus four to fit in `usize`. The transfer lemma works for
 arbitrary extracted returns after successful tokenization, including
-parse errors. Applying it to other native paths requires their own
-return equalities.
+parse errors.
 
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module

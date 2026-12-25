@@ -11,7 +11,7 @@ from ml.Init.Prelude use Bool-and, List-length, List-nil-con as nil, List-cons-c
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.NumberScan use radix_pred, scan_radix_eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan_radix
+from ml.SeedbedPython.FunsPart022 use scan_radix
 from ml.SeedbedPython.Types use Radix, Radix-binary-con, Radix-octal-con, Radix-decimal-con, Radix-hex-con
 from Rattle.seedbed_python.types use lexer-number-Radix as Tag
 from Rattle.seedbed_python.specs.Arena use size

@@ -1,15 +1,17 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
 from ml.Proofs.Parser.TotalA use starred-eq_def, star-expression-raw-eq_def, parse-star-expression-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-star-expression, parse-expression
-from ml.SeedbedPython.FunsPart024 use parse-bitwise_or, starred, star-expression-raw
+from ml.SeedbedPython.FunsPart021 use parse-star-expression, parse-expression
+from ml.SeedbedPython.FunsPart023 use memoized, parse-bitwise_or, starred, star-expression-raw
 from ml.SeedbedPython.Types use Memoized-star_expression-con as key, Memoized-bitwise_or-con as bits, TokenKind-star-con
 use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Bypass as bypass
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.FreshMemo as memo
-from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Actions use NativeStep, state_code, step_code
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BuildNode use prefix, star
+from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, alt, leaf
@@ -17,10 +19,13 @@ from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.OperandMemo use Enabled as Operand
 from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
 from Rattle.seedbed_python.specs.Steps use Passed
-from RattleGenerated.Prelude use List, Ok, ◌⊎◌
-from std.Path use ◌≡◌
+from Rattle.seedbed_python.specs.Storage use count
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected
+from RattleGenerated.Prelude use List, Ok, ◌⊎◌, inl, inr
+from std.Path use ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
@@ -71,14 +76,43 @@ lookup_star xs old new i d name r e read saved h n =
     memo.lookup key (raw n).1 xs old new i d name r e read saved (λ fresh.
         let a = h fresh in (a.0, a.1, a.2 n, a.3))
 
+abbrev plain : bypass.Switch
+plain old i d = (32 < d) × (¬ Has old.tokens i rt.Star)
+
+abbrev test : Rule
+test src s p b = choose (state_code step_code) s p TokenKind-star-con (memoized src s p b key) (parse-expression src s p b)
+
+abbrev entered : Rule
+entered src s p b = bypass.gate b (test src s p b) (memoized src s p b key)
+
+pub route : (n : ℕ) → bypass.Routes key (raw n).1 entered parse-expression plain
+route n src s p b =
+    let c = state_code step_code in
+    let yes = memoized src s p b key in
+    let no = parse-expression src s p b in
+    let gate = bypass.wide b (test src s p b) yes in
+    let high : (32 < count b) ⊎ (¬ (32 < count b)) = grind in
+    let seen : Has (project.parser-Parser s).tokens (count p) rt.Star ⊎
+        ¬ Has (project.parser-Parser s).tokens (count p) rt.Star = grind in
+    (λ ok. gate.0 ok.0 ∙ rejected c s p TokenKind-star-con yes no ok.1,
+     λ bad. elim high [
+       | inr low ↦ gate.1 low
+       | inl big ↦ elim seen [
+           | inl hit ↦ gate.0 big ∙ chosen c s p TokenKind-star-con yes no hit
+           | inr away ↦ absurd (bad (big, away))
+         ]
+     ])
+
 abbrev pub Enabled : ℕ → Domain
-Enabled n = memo.Enabled key (raw n).1
+Enabled n = bypass.Enabled key (raw n).1 entered parse-expression plain (roll n) (route n)
 
 abbrev pub Entry : Evidence
-Entry xs old new i d r = (n : ℕ) → memo.Parse key (raw n).1 parse-star-expression xs old new i d r
+Entry xs old new i d r = (n : ℕ) → bypass.Parse key (raw n).1 entered parse-expression plain (roll n) (route n)
+    parse-star-expression xs old new i d r
 
 pub parse_star : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    ((n : ℕ) → (memo.entry key (raw n).1).2 xs old new i d r) → Entry xs old new i d r
+    ((n : ℕ) → (bypass.entry key (raw n).1 entered parse-expression plain (roll n) (route n)).2 xs old new i d r) →
+    Entry xs old new i d r
 parse_star xs old new i d r h n =
-    memo.parse key (raw n).1 parse-star-expression (λ j src s p b. parse-star-expression-eq_def src s p b j)
-        xs old new i d r (h n)
+    bypass.parse key (raw n).1 entered parse-expression plain (roll n) (route n) parse-star-expression
+        (λ j src s p b. parse-star-expression-eq_def src s p b j) xs old new i d r (h n)

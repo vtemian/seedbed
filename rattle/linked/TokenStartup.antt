@@ -4,7 +4,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-R
 from ml.Init.Core use ite-eq_right
 from ml.Init.Prelude use PUnit, PUnit-coded, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-finish as finish
-from ml.SeedbedPython.FunsPart024 use check-text, seedbed_python-lexer-start_state as start, tokenize, tokenize-loop,
+from ml.SeedbedPython.FunsPart023 use check-text, seedbed_python-lexer-start_state as start, tokenize, tokenize-loop,
     tokenize-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

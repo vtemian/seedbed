@@ -11,8 +11,8 @@ from ml.Base.Data use Bool, Bool-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, PUnit, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use escape_token
-from ml.SeedbedPython.FunsPart024 use check_escapes_loop, check_escapes_loop-eq_def
+from ml.SeedbedPython.FunsPart022 use escape_token
+from ml.SeedbedPython.FunsPart023 use check_escapes_loop, check_escapes_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

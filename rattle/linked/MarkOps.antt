@@ -12,7 +12,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, ite,
     List-length, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use list_item, mark-list, mark-list-loop, mark-list-loop-eq_def, mark-optional,
+from ml.SeedbedPython.FunsPart022 use list_item, mark-list, mark-list-loop, mark-list-loop-eq_def, mark-optional,
     seedbed_python-check-mark as mark
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -22,7 +22,7 @@ from Rattle.seedbed_python.specs.Arena use size, word_code, max32, max64
 from Rattle.seedbed_python.specs.Computation use advance, complete
 from Rattle.seedbed_python.specs.Early use Tree
 from Rattle.seedbed_python.specs.Items use slice, slice_size
-from Rattle.seedbed_python.specs.QuietFuture use bound
+from Rattle.seedbed_python.specs.TreeReads use bound
 from Rattle.seedbed_python.specs.Results use Returns, Word, word, widen
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stack use increment, set_path

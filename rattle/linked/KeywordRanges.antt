@@ -11,7 +11,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use keyword_ranges, keyword_ranges_loop as loop, node-text-range,
     closed-4008483fc0ee as origin, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use keyword_ranges_loop-eq_def
+from ml.SeedbedPython.FunsPart023 use keyword_ranges_loop-eq_def
 from ml.SeedbedPython.Types use Parser, TextRange, TextRange-coded as span
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

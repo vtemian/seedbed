@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
 from ml.Init.Prelude use Option-none-con, Option-some-con
 from ml.Proofs.Parser.TotalB use parse_import_name-eq_def
 from ml.SeedbedPython.FunsPart001 use add-list, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse_import_name, parse-dotted_as_names
+from ml.SeedbedPython.FunsPart023 use parse_import_name, parse-dotted_as_names
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

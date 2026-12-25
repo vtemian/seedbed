@@ -11,7 +11,7 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
 from ml.Proofs.Parser.Basic use is_layout_spec
 from ml.Proofs.Parser.FileRust use seedbed_python-parser-is_significant_eq
-from ml.SeedbedPython.FunsPart023 use is_significant
+from ml.SeedbedPython.FunsPart022 use is_significant
 from ml.Spec.Actions use Spec-is_layout_kind, Spec-is_significant
 use ml.SeedbedPython.Types as model
 use ml.SeedbedPython.FunsPart001 as impl

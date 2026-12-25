@@ -114,6 +114,10 @@ valid_block_iff bytes = (forward, backward)
 abbrev pub BlockAt : List ℕ → ℕ → Type 0
 BlockAt source pos = pos + 32 ≤ length source × ValidBlock (between source pos (pos + 32))
 
+abbrev pub SpacesAt : List ℕ → ℕ → ℕ → Type 0
+SpacesAt source start stop =
+    (i : ℕ) → start ≤ i → i < stop → get_or source i 0 ≡ 32
+
 abbrev pub AsciiSpan : List ℕ → ℕ → Type 0
 AsciiSpan source pos =
     (i : ℕ) → i < 32 → 0 < get_or source (pos + i) 0 × get_or source (pos + i) 0 < 128

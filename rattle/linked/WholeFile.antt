@@ -1,32 +1,50 @@
 from Prim.Native.Nat use ℕ
-from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
-from ml.SeedbedPython.FunsPart024 use parse
-use ml.SeedbedPython.Types as model
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.SeedbedPython.FunsPart023 use parse, parse_tracked
 use Rattle.seedbed_python.types as rt
-from Rattle.seedbed_python.specs.BatchChecked use Agrees, CheckedStream
+use Rattle.seedbed_python.specs.CheckLoop as walk
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.BatchParse use Exact
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.CompoundReady use total_input
-from Rattle.seedbed_python.specs.Early use Tokens, Tree, Native, code, tree
+from Rattle.seedbed_python.specs.Early use Tokens, Native, Marked, code, flow, propagate, residual, seen, tracked, tree
 from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.Stopped use Bytes
 use Rattle.seedbed_python.specs.StreamFile as stream
-from RattleGenerated.Prelude use List
-from std.Path use ◌≡◌
+from RattleGenerated.Prelude use Bool, List, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
 abbrev Stream : Type 0
 Stream = List rt.token-Token
 
+abbrev pub Marks : List ℕ → Stream → Marked → Type 0
+Marks xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) → Exact src input out
+
+pub marks_whole : (xs : List ℕ) (ts : Stream) (out : Marked) → stream.Parse xs ts out → Marks xs ts out
+marks_whole xs ts out h = h (total_input xs ts)
+
 abbrev pub Parse : List ℕ → Stream → Native → Type 0
-Parse xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) → Exact src input out
+Parse xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Returns (code tree) (result project.tree-Tree project.error-ParseError) (parse src input) out
 
-pub parse_whole : (xs : List ℕ) (ts : Stream) (out : Native) → stream.Parse xs ts out → Parse xs ts out
-parse_whole xs ts out h = h (total_input xs ts)
+abbrev pub Course : List ℕ → Stream → Native → Type 0
+Course xs ts out = ((e : rt.error-ParseError) × Marks xs ts (Err e) × (out ≡ Err e)) ⊎
+    ((x : rt.tree-Tree × Bool) × Marks xs ts (Ok x) × (out ≡ Ok x.0))
 
-abbrev pub Checked : List ℕ → Stream → Native → Type 0
-Checked xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
-    (v : Returned Tree model.ParseError) × (parse src input ≡ returned ⦃cα = code tree⦄ v) × Agrees ts out src input v
-
-pub checked_whole : (xs : List ℕ) (ts : Stream) (out : Native) → CheckedStream xs ts out → Checked xs ts out
-checked_whole xs ts out h = h (total_input xs ts)
+pub parse_whole : (xs : List ℕ) (ts : Stream) (out : Native) → Course xs ts out → Parse xs ts out
+parse_whole xs ts out (inl (e, bad, eq)) src input text same =
+    let r = bad src input text same in
+    let x = walk.denied tracked seen r.0 e r.2 in
+    (failure x.0, propagate tracked tree (parse_tracked src input) x.0 _
+        (r.1 ∙ ap (returned ⦃cα = code tracked⦄) x.1) (residual tree x.0), eq ∙ ap Err x.2)
+parse_whole xs ts out (inr (x, fine, eq)) src input text same =
+    let r = fine src input text same in
+    let t = walk.accepted tracked seen r.0 x r.2 in
+    let c = code tree in
+    (success t.0.0, follow (code tracked) c _ (success t.0) _ _ (r.1 ∙ ap (returned ⦃cα = code tracked⦄) t.1)
+        (follow (flow tracked) c _ (ControlFlow-continue-con t.0) _ _ refl refl),
+        eq ∙ (λ i. Ok (t.2 i).0))

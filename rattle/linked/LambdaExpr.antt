@@ -6,8 +6,8 @@ from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none,
 from ml.Proofs.Parser.Expression use expression_full-eq_def
 from ml.Proofs.Parser.LambdaTotal use parse-lambdef-eq_def
 from ml.SeedbedPython.FunsPart001 use empty-arguments, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart024 use parse-lambda-params, parse-lambdef, conditional, expression_full
+from ml.SeedbedPython.FunsPart021 use parse-expression
+from ml.SeedbedPython.FunsPart023 use parse-lambda-params, parse-lambdef, conditional, expression_full
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

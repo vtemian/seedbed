@@ -20,6 +20,7 @@ from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Lookahead use consume
 from Rattle.seedbed_python.specs.ParserInput use begin
+from Rattle.seedbed_python.specs.PatternMark use mark
 from Rattle.seedbed_python.specs.Spans use range_model
 from Rattle.seedbed_python.specs.Statements use Append, Keyword
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, resume, branch
@@ -83,10 +84,13 @@ pub gate : (s : model.Parser) (p d : Count) (body : Run match_code) (r : NativeS
 gate s p d body r new exhausted next =
     with_depth match_code hit s p d (λ _. body) r new exhausted (λ _ h. next (grind only h))
 
-append : (old new : Parser) (kind : rt.tree-NodeKind) (i : ℕ) (t : rt.token-Token) (r : NativeStep) →
+append : (old new : Parser) (stmt : Statement) (i : ℕ) (t : rt.token-Token) (r : NativeStep) →
     get_elem? old.tokens i ≡ Some t →
+    let kind = project.tree-NodeKind (model.NodeKind-Stmt-con stmt) in
     Append old new (record { kind = kind; range = t.range }) (i + 1) r → Finish old new kind i (i + 1) r
-append old new kind i t r found h =
+append old new stmt i t r found h =
+    let kind = project.tree-NodeKind (model.NodeKind-Stmt-con stmt) in
+    let quiet : mark kind old.patterns ≡ old.patterns = refl in
     let inside : i < length old.tokens = grind only (get_elem?-eq-none, found) in
     let span = range_model old i (i + 1) t.range (grind only found,
         ((λ _. grind only found), λ bad. absurd (bad (grind only inside)))) in
@@ -98,13 +102,13 @@ append old new kind i t r found h =
           let id : rt.tree-NodeId = record { field-0 = n } in
           let push = push_model old.arena new.arena node (Ok id) (refl, room, grind only a.1) in
           finish_model old new kind i (i + 1) r (Ok id)
-              (add_model old new kind i (i + 1) _ t.range new.arena span push (grind only a.1)) a.0
+              (add_model old new kind i (i + 1) _ t.range new.arena span push (grind only (a.1, quiet))) a.0
       | no full ↦
           let a = h.1 (grind only full) in
           let err = Err rt.error-ParseError.TooLarge in
           let push = push_model old.arena old.arena node err (refl, grind only full, refl) in
           finish_model old new kind i (i + 1) r err
-              (add_model old new kind i (i + 1) _ t.range old.arena span push a.1) a.0
+              (add_model old new kind i (i + 1) _ t.range old.arena span push (grind only (a.1, quiet))) a.0
     ]
 
 abbrev accept : model.Parser → Count → Statement → Run match_code
@@ -136,7 +140,7 @@ apply k stmt s p d new r h =
               let inside : i < length old.tokens = grind only (get_elem?-eq-none, seen) in
               let t = get_or old.tokens i (record { kind = rt.EndOfFile; range = record { start = 0; end = 0 } }) in
               let found : get_elem? old.tokens i ≡ Some t = get_elem?-eq-get_or old.tokens _ inside in
-              let a = append old new (project.tree-NodeKind kind) i t r found (grind only (h.1 more, found, seen)) in
+              let a = append old new stmt i t r found (grind only (h.1 more, found, seen)) in
               let j = consume s p k seen in
               let q = a s kind p j.0 refl refl refl j.2 in
               (q.0, follow index_code c _ j.0 (finish s kind p) q.0 j.1 q.1, q.2))

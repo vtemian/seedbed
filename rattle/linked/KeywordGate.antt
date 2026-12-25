@@ -1,0 +1,34 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Base.Data use Bool, true
+from ml.SeedbedPython.FunsPart001 use keyword_argument, seedbed_python-parser-at as at
+from ml.SeedbedPython.Types use TokenKind-name-con as name, TokenKind-equal-con as equal
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Skip as skip
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Conditions use above
+from Rattle.seedbed_python.specs.Guarded use Plan
+from Rattle.seedbed_python.specs.Lookahead use Test, probe
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Storage use Count, count
+from std.Logic use ◌↔◌
+from std.Path use ◌≡◌
+
+abbrev pub Keyword : rt.parser-Parser → ℕ → ℕ → Type 0
+Keyword old i d = 32 < d ×
+    (Has old.tokens i rt.token-TokenKind.Name × Has old.tokens (i + 1) rt.token-TokenKind.Equal)
+
+pub keyword : (s : model.Parser) (p b : Count) →
+    Test (keyword_argument s p b) (Keyword (project.parser-Parser s) (count p) (count b))
+keyword s p b = above 32 (count b) (skip.paired s p name (λ q. at s q equal)
+    (λ n. Has (project.parser-Parser s).tokens n rt.token-TokenKind.Equal) (λ q. probe s q equal))
+
+abbrev pub Check : rt.parser-Parser → ℕ → ℕ → Bool → Type 0
+Check = skip.Check keyword_argument Keyword keyword
+
+pub keyword_gate_model : (old : rt.parser-Parser) (i d : ℕ) (r : Bool) → ((r ≡ true) ↔ Keyword old i d) → Check old i d r
+keyword_gate_model = skip.check keyword_argument Keyword keyword
+
+abbrev pub unkeyed : Plan word_code project.tree-NodeId → Plan word_code project.tree-NodeId
+unkeyed = skip.unless keyword_argument Keyword keyword

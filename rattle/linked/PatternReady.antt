@@ -39,7 +39,7 @@ mod _ (xs : List ℕ) where
 
   pub constant_ready : Always literal.ExprInput xs
   constant_ready s i d m eq =
-      (tt, λ _ _. (tt, λ s2 _. (inr (λ _. strings_ready s2 i m), λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
+      (tt, λ _ _. (tt, λ s2 _. ((λ _. strings_ready s2 i m), λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
 
   mod _ (n : ℕ) (C : Domain) (c : Everywhere C xs n) where
     abbrev Good : Domain → Type 0

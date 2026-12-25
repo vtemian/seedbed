@@ -12,7 +12,7 @@ from ml.Init.Prelude use Bool-not, Bool-or, List as LeanList, List-length, List-
     List-map
 from ml.Proofs.Lexical.LineTokens use scan-comment-loop-eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan-comment, lex-comment
+from ml.SeedbedPython.FunsPart022 use scan-comment, lex-comment
 from ml.Spec.Lexical.Strings use Spec-line-end
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

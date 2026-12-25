@@ -5,7 +5,7 @@ from ml.Init.Prelude use Option-some-con as some
 from ml.Proofs.Parser.KvBase use PairFnT
 from ml.Proofs.Parser.TotalB use keyword-gather-eq_def, keywords_only-eq_def
 from ml.SeedbedPython.FunsPart001 use add-keyword_item as add
-from ml.SeedbedPython.FunsPart024 use keyword-gather, repeat-keywords, keywords_only
+from ml.SeedbedPython.FunsPart023 use keyword-gather, repeat-keywords, keywords_only
 from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

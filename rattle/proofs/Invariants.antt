@@ -21,7 +21,7 @@ from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
-from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves
+from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
 from native.List use length, take
 from std.Bool use cond
 from std.List use List, ◌++◌
@@ -329,6 +329,20 @@ abbrev pub lexer-encoding-check_text {𝓁} : lexer-encoding-check_text-given {�
 lexer-encoding-check_text = record {
   loop-pos = λ now. Valid now.source.now 0 now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-indentation-space_prefix {𝓁} : parser_frames.lexer-indentation-space_prefix-given {𝓁, _}
+lexer-indentation-space_prefix = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × now.pos - now.args.start ≤ 2147483647 ×
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now) ×
+      SpacesAt now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-string-plain_block {𝓁} : parser_frames.lexer-string-plain_block-given {𝓁, _}
+lexer-string-plain_block = record {
+  loop-i = λ now. now.i ≤ 16;
+  loop-i-measure = λ now. 16 - now.i;
 }
 
 abbrev pub lexer-ascii-ascii_block {𝓁} : lexer-ascii-ascii_block-given {𝓁, _}

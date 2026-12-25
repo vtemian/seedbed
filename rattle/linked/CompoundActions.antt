@@ -5,7 +5,7 @@ from ml.Base.Data use Bool, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-none-con, ite, inst_decidable_eq_bool
-from ml.SeedbedPython.FunsPart022 use finish_solid, finish_for, finish_try
+from ml.SeedbedPython.FunsPart021 use finish_solid, finish_for, finish_try
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

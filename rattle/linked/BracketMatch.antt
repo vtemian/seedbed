@@ -8,7 +8,7 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, decide-eq_true, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use closes-last-open
+from ml.SeedbedPython.FunsPart022 use closes-last-open
 from ml.SeedbedPython.Types use Lexer
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Arena use vector_size

@@ -7,7 +7,7 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, end_offset
 from ml.SeedbedPython.FunsPart023 use start_parser
-from ml.SeedbedPython.FunsPart024 use Rule-parse, parse-rule, max_depth
+from ml.SeedbedPython.FunsPart023 use Rule-parse, parse-rule, max_depth
 from ml.SeedbedPython.Types use closed-52e6e0567938 as Answer, closed-c5df1833842a as found_code,
     closed-9138fac4a1f8 as answer_code, seedbed_python-parser-dispatch-Rule as Key
 use ml.SeedbedPython.Types as model
@@ -16,7 +16,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, follow
 from Rattle.seedbed_python.specs.ByteTests use source as bytes
 from Rattle.seedbed_python.specs.Early use code, flow, Tokens, error
-from Rattle.seedbed_python.specs.EmptyParse use initial
+from Rattle.seedbed_python.specs.BatchParse use initial
 from Rattle.seedbed_python.specs.Inputs use view, source
 from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.RuleCalls use Rule, resolve

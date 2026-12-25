@@ -12,7 +12,7 @@ from ml.Proofs.Lexical.DeclarationLists use normal_utf_8_accepts, utf8_alias_acc
 from ml.Proofs.Lexical.DeclarationName use declared, declared-get_d, low_u, low_t, low_f, dash_eq, eight_eq, low_8
 from ml.Proofs.Lexical.LineMap use name_pair, spec_check
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart024 use check_declaration
+from ml.SeedbedPython.FunsPart023 use check_declaration
 from ml.Spec.Lexical.Basic use Spec-LexError-coded, Spec-LexError-unsupported_encoding-con as unsupported
 from ml.Spec.Lexical.Encoding use Spec-text-start, Spec-declaration_at, Spec-utf_8_declared, Spec-encodings
 use ml.SeedbedPython.Types as model

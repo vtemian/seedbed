@@ -20,7 +20,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Unit-unit, Option-coded
 from ml.SeedbedPython.FunsPart001 use extra-index-match_1, closed-07836c1086ad as one, closed-4008483fc0ee as first
 use ml.SeedbedPython.FunsPart001 as impl
-use ml.SeedbedPython.FunsPart024 as equations
+use ml.SeedbedPython.FunsPart023 as equations
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

@@ -21,7 +21,7 @@ OPENERS = {
 def render():
     header = """from Prim.Native.Nat use ℕ
 use ml.SeedbedPython.Types as model
-use ml.SeedbedPython.FunsPart024 as impl
+use ml.SeedbedPython.FunsPart023 as impl
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
 from Rattle.seedbed_python.specs.ChildNode use Depth

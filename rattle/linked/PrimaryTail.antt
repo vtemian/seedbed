@@ -2,7 +2,7 @@ from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.Binary use parse_lr
 from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
 from ml.Proofs.Parser.SeedAlt use seed_then
-from ml.SeedbedPython.FunsPart024 use parse-primary
+from ml.SeedbedPython.FunsPart023 use parse-primary
 from ml.SeedbedPython.Types use Memoized-primary-con as primary
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

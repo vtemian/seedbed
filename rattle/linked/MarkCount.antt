@@ -9,7 +9,7 @@ from ml.Base.NatLaws use le_of_ble
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use List-length, Nat-Ltᵖ, Nat-dec_lt, Nat-ble-eq_true_of_le
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use count_marked, count_marked_loop as loop, count_marked_loop-eq_def
+from ml.SeedbedPython.FunsPart022 use count_marked, count_marked_loop as loop, count_marked_loop-eq_def
 from Rattle.seedbed_python.specs.Arena use size
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Items use item

@@ -1,0 +1,34 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Base.Data use Bool, true
+from ml.SeedbedPython.FunsPart001 use bare_name, stop_growth
+from ml.SeedbedPython.Types use Memoized-primary-con as primary, TokenKind-name-con as name
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Skip as skip
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Conditions use above
+from Rattle.seedbed_python.specs.Guarded use Plan
+from Rattle.seedbed_python.specs.Lookahead use Test
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.StopGrowth use Halt, test
+from Rattle.seedbed_python.specs.Storage use Count, count
+from std.Logic use ◌↔◌
+from std.Path use ◌≡◌
+
+abbrev pub Bare : rt.parser-Parser → ℕ → ℕ → Type 0
+Bare old i d = 32 < d × (Has old.tokens i rt.token-TokenKind.Name × Halt old rt.parser-Memoized.Primary i (i + 1))
+
+pub bare : (s : model.Parser) (p b : Count) →
+    Test (bare_name s p b) (Bare (project.parser-Parser s) (count p) (count b))
+bare s p b = above 32 (count b) (skip.paired s p name (stop_growth s primary p)
+    (Halt (project.parser-Parser s) rt.parser-Memoized.Primary (count p)) (test s primary p))
+
+abbrev pub Check : rt.parser-Parser → ℕ → ℕ → Bool → Type 0
+Check = skip.Check bare_name Bare bare
+
+pub bare_model : (old : rt.parser-Parser) (i d : ℕ) (r : Bool) → ((r ≡ true) ↔ Bare old i d) → Check old i d r
+bare_model = skip.check bare_name Bare bare
+
+abbrev pub unnamed : Plan word_code project.tree-NodeId → Plan word_code project.tree-NodeId
+unnamed = skip.unless bare_name Bare bare

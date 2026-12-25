@@ -68,7 +68,7 @@ def limits(rules):
 def declarations(draft, rules):
     names = {n for name, (_, children) in rules.items() for n in [name, *children]}
     result = {}
-    files = [draft / f"SeedbedPython.FunsPart{i:03d}.jsonl" for i in (1, 22, 23, 24)]
+    files = sorted(draft.glob("SeedbedPython.FunsPart*.jsonl"))
     files.extend(sorted(draft.glob("Proofs.Parser.*.jsonl")))
     for file in files:
         for row in port_chunks.rows(file):
@@ -152,9 +152,8 @@ def evidence(children, bounds, choice):
 
 
 MEMO = {
-    "expression": ("star_expression", "expression", "disjunction", "bitwise_or", "primary"),
-    "target": ("star_target", "target_with_star_atom", "t_primary", "del_target"),
-    "string": ("strings",),
+    "expression": ("expression", "disjunction", "bitwise_or", "primary"),
+    "target": ("target_with_star_atom", "t_primary", "del_target"),
     "pattern": ("closed_pattern",),
 }
 
@@ -198,7 +197,7 @@ pub {name}_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r :
 """)
     header = """from Prim.Native.Nat use ℕ
 use ml.SeedbedPython.Types as model
-from ml.SeedbedPython.FunsPart024 use memoized, left_recursive
+from ml.SeedbedPython.FunsPart023 use memoized, left_recursive
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep

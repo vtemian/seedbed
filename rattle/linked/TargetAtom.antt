@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ
-from ml.SeedbedPython.FunsPart023 use parenthesized_target, parse_del_target
-from ml.SeedbedPython.FunsPart024 use parse-target_with_star-atom, tuple-target, list-target, del_parenthesized,
+from ml.SeedbedPython.FunsPart022 use parenthesized_target, parse_del_target
+from ml.SeedbedPython.FunsPart023 use parse-target_with_star-atom, tuple-target, list-target, del_parenthesized,
     del_tuple, del_list
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

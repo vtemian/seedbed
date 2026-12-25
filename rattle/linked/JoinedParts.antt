@@ -7,7 +7,7 @@ from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.SeedbedPython.FunsPart001 use any-joined, any-joined-loop, shape_of, concatenate_strings,
     concatenate_constants, flatten_parts, closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use any-joined-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use any-joined-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

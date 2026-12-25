@@ -2,9 +2,9 @@ from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.LoopTryHelpers use handler_body-eq_def, type_clause-eq_def, except_type-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart023 use parse-block
-from ml.SeedbedPython.FunsPart024 use handler_body, type_clause, except_type
+from ml.SeedbedPython.FunsPart021 use parse-expression
+from ml.SeedbedPython.FunsPart022 use parse-block
+from ml.SeedbedPython.FunsPart023 use handler_body, type_clause, except_type
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

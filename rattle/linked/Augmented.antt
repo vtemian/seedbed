@@ -2,7 +2,7 @@ from Prim.Native.Nat use ℕ
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.AssignmentTotal use augmented_assignment-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, parse-augassign
-from ml.SeedbedPython.FunsPart024 use augmented_assignment, parse-single-target, parse_annotated_rhs
+from ml.SeedbedPython.FunsPart023 use augmented_assignment, parse-single-target, parse_annotated_rhs
 from ml.SeedbedPython.Types use closed-f3986a4442e7 as Operators, closed-b289ecea1e8e as operators
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

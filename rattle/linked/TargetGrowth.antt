@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ, suc
 from ml.Proofs.Parser.FirstRound use parse_t_primary-eq_def
-from ml.SeedbedPython.FunsPart024 use parse_t_primary
+from ml.SeedbedPython.FunsPart023 use parse_t_primary
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

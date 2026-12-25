@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Proofs.Parser.FirstRound use left_recursive-eq_def, parse-primary-eq_def
-from ml.SeedbedPython.FunsPart024 use left_recursive, parse-primary, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.FunsPart023 use left_recursive, parse-primary, seedbed_python-parser-grow as grow
 from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary, Memo-unknown-con as unknown,
     seedbed_python-parser-Memo-coded as memo_code
 use Rattle.seedbed_python.types as rt
@@ -15,8 +15,6 @@ from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Dotted use Left, empty
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, leaf, prove
 from Rattle.seedbed_python.specs.GuardedGrowth use Start, Grow
-from Rattle.seedbed_python.specs.PrimaryRaw use Need
-from Rattle.seedbed_python.specs.Atom use Allowed
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -89,18 +87,6 @@ Starting = StartingAt primary
 
 abbrev pub From : Domain → Domain → Evidence
 From A P = Claim word_code project.tree-NodeId parse-primary (Starting A P)
-
-abbrev pub Using : Domain → Domain
-Using = Starting Allowed
-
-abbrev pub With : Domain → Evidence
-With = From Allowed
-
-abbrev pub Available : Domain
-Available = Using Need
-
-abbrev pub Parse : Evidence
-Parse = With Need
 
 pub primary_entry : (A P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Depth old new i d r (λ n. Left xs old new i n rt.Primary r × LookupAt primary A P xs old new i n rt.Primary r) →

@@ -2,7 +2,7 @@ from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.KvBase use PairFnT
-from ml.SeedbedPython.FunsPart024 use comma_pair, parse_for_if_clause
+from ml.SeedbedPython.FunsPart023 use comma_pair, parse_for_if_clause
 from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary, Memoized-t_primary-con as target_key,
     Memoized-expression-con as expression_key, Memoized-star_expression-con as star_key, Memoized-bitwise_or-con as bits,
     Memoized-disjunction-con as either_key, Separated, Separated-and_inversion-con as ands,
@@ -248,9 +248,9 @@ mod _ (xs : List ℕ) (n : ℕ) where
         (star s (i + 1) m small, λ mid h _ _. names mid (h.end + 1) m small)
 
     value : Good (nested.value F n)
-    value s i b less m eq _ =
+    value s i b less m eq =
         let small : m < n = grind only (eq, less) in
-        ((λ _. operand_ready s (i + 1) m small), λ mid _. f mid i m small)
+        ((λ _. f s i m small), λ _ _. ((λ _. operand_ready s (i + 1) m small), λ mid _. f mid i m small))
 
     values : Good (nested.values F n)
     values s i b less = (value s i b less, λ mid h _ _. rest star_item (nested.value F n) value mid h.end b less)
@@ -358,7 +358,7 @@ mod _ (xs : List ℕ) (n : ℕ) where
       allowed : Good (nested.Allowed P n)
       allowed s i b less m eq =
           let small : m < n = grind only (eq, less) in
-          (inr (λ t j c down. rhs t j c (grind only (small, down))), λ mid _. parens mid i m small,
+          ((λ t j c down. rhs t j c (grind only (small, down))), λ mid _. parens mid i m small,
             λ mid _. brackets mid i m small, λ mid _. braces mid i m small)
 
       later : Good (nested.Later P n)
@@ -451,9 +451,10 @@ layers xs (suc n) =
      (λ s i b less m eq _.
         let small : m < n = grind only (eq, less) in
         (place s i m small, λ mid _. ((place mid i m small, λ last z _. sub last z.end m small), λ last _. remove last i m small))),
-     λ s i b less m eq _.
+     λ s i b less m eq.
         let small : m < n = grind only (eq, less) in
-        ((λ _ _. h.3 s (i + 1) m small), λ mid _. w mid i m (grind only small)))
+        ((λ _. write s i m small),
+          λ _ _. ((λ _ _. h.3 s (i + 1) m small), λ mid _. w mid i m (grind only small))))
 
 mod _ (xs : List ℕ) where
   pub expression_ready : (n : ℕ) → Everywhere (expr.roll n) xs n

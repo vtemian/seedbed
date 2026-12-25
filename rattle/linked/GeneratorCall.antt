@@ -10,7 +10,7 @@ from ml.Proofs.Parser.SeedAlt use seed_then
 from ml.Proofs.Parser.TPrimaryBase use parse_tprimary_eq
 from ml.Proofs.Parser.TPrimaryGen use tp_generator_eq
 from ml.SeedbedPython.FunsPart001 use singleton_seq, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse-primary, parse_t_primary, parse-genexp, call_with_generator, t_primary_generator
+from ml.SeedbedPython.FunsPart023 use parse-primary, parse_t_primary, parse-genexp, call_with_generator, t_primary_generator
 from ml.SeedbedPython.Types use Memoized-primary-con as primary, Memoized-t_primary-con as key, TokenKind-lpar-con as lpar
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

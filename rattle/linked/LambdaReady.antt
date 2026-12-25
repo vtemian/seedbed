@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart024 use parse-lambda-param_with_default, parse-lambda-param_maybe_default
+from ml.SeedbedPython.FunsPart023 use parse-lambda-param_with_default, parse-lambda-param_maybe_default
 from ml.SeedbedPython.Types use NameDefaultPair-coded as pair
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Projection use parser-NameDefaultPair as entry

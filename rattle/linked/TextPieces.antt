@@ -7,7 +7,7 @@ from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Data use Bool
 from ml.SeedbedPython.FunsPart001 use text_pieces, text_pieces_loop as loop, shape_of, piece_count, pieces_added,
     node-values-match_1, closed-07836c1086ad as one, closed-4008483fc0ee as zero
-from ml.SeedbedPython.FunsPart024 use text_pieces_loop-eq_def as unroll
+from ml.SeedbedPython.FunsPart023 use text_pieces_loop-eq_def as unroll
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

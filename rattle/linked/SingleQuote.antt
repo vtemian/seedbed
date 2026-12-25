@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from ml.Base.Data use Bool, true, false
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use scan-single-loop as loop, is_line-end, skip_character
-from ml.SeedbedPython.FunsPart024 use scan-single-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use scan-single-loop as loop, is_line-end, skip_character
+from ml.SeedbedPython.FunsPart023 use scan-single-loop-eq_def
 use Rattle.seedbed_python.types as rt
 from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal
 from Rattle.seedbed_python.specs.Blanks use Native

@@ -16,7 +16,7 @@ from ml.Proofs.Parser.PrimaryCallDef use call_rest
 from ml.Proofs.Parser.PrimaryCalls use add_two
 from ml.SeedbedPython.FunsPart001 use cached_argument, closed-07836c1086ad as one,
     seedbed_python-parser-expression-call-proof_1 as width, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse-primary, seedbed_python-parser-expression-call as invoke
+from ml.SeedbedPython.FunsPart023 use parse-primary, seedbed_python-parser-expression-call as invoke
 from ml.SeedbedPython.Types use TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

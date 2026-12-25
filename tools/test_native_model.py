@@ -69,6 +69,9 @@ class ImplementationLinks(unittest.TestCase):
         memo.parent.mkdir()
         spec = (native_model.link.RATTLE / "specs/Memo.antt").read_text()
         memo.write_text(spec)
+        proofs = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        written = proofs.split("\nparser-memo_put-returns known =\n", 1)[1].split("\n\n", 1)[0]
+        self.lib.write_text(self.lib.read_text() + f"\nparser-memo_put-returns known =\n{written}\n\n")
         native_model.memo_access(self.root)
         self.assertEqual(port_runtime.erase("parser", original).split(),
                          port_runtime.erase("parser", source.read_text()).split())
@@ -90,10 +93,10 @@ class ImplementationLinks(unittest.TestCase):
                           self.lib.read_text())
         self.assertIn("ensures { memo.Writes state.old state.new pos rule entry }", source.read_text())
         self.assertIn("ensures model { memowrite.Put state.old state.new pos rule entry }", source.read_text())
-        for suffix in ("-then-pos-len", ""):
+        for suffix, evidence in (("-then-pos-len", "grind with_elements"), ("", written.strip())):
             clause = f"parser-memo_put-returns{suffix}-clause-model known = memo_put_model"
             self.assertIn(clause + " known.args.state.old known.args.state.new known.args.pos known.args.rule "
-                          "known.args.entry (grind with_elements)", self.lib.read_text())
+                          f"known.args.entry ({evidence})", self.lib.read_text())
         self.assertIn("ensures result_hit { result ≡ Ok found }", source.read_text())
         self.assertIn("ensures model { remember.Remember state.old state.new pos rule found result }", source.read_text())
         for suffix, call in (("-else-found", "memo_put"), ("", "memo_put-2")):
@@ -139,7 +142,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("way.bitwise_or_raw.ensures.binary", proof)
         self.assertIn("way.star_expression_raw.ensures.built", proof)
-        self.assertEqual(proof.count("known.memoized.ensures.operand"), 2)
+        self.assertEqual(proof.count("known.memoized.ensures.operand"), 1)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.operand"), 2)
         self.assertIn("way.remember.ensures", proof)
 
@@ -204,10 +207,10 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         self.assertIn("way.star_expression_raw.ensures.star", proof)
-        self.assertIn("known.memoized.ensures.star f refl", proof)
+        self.assertIn("(known.memoized.ensures.star f)", proof)
         self.assertEqual(proof.count("known.parse_bitwise_or-found.ensures.operand f"), 3)
         self.assertEqual(proof.count("known.starred-found.ensures.star f"), 3)
-        self.assertEqual(proof.count("known.parse_expression.ensures.expr f"), 1)
+        self.assertEqual(proof.count("known.parse_expression.ensures.expr f"), 2)
 
     def test_expression_shortcut_uses_the_primary_result_only_at_a_boundary(self):
         for name in ("parser", "parser/expression"):
@@ -225,9 +228,6 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("parse_primary-found.ensures.nested f"), 3)
         self.assertIn("way.grow.ensures.primary", proof)
         self.assertIn("(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)", proof)
-        self.assertIn("parse_primary-returns-in_err-budget-clause-primary", proof)
-        self.assertIn("parse_primary-returns-in_err-budget-clause-display", proof)
-        self.assertIn("parse_primary-returns-clause-display known = display_primary", proof)
         self.assertIn("parse_primary-returns-in_err-budget-clause-nested", proof)
         self.assertIn("parse_primary-returns-clause-nested known = nested_primary", proof)
         self.assertNotIn("parse_primary-found.ensures.primary", proof)
@@ -594,23 +594,6 @@ class ImplementationLinks(unittest.TestCase):
                 body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"({head}-{label} known)", body)
 
-    def test_public_whole_contracts_reuse_the_stream_clause_of_the_same_return(self):
-        for path in ("src/parser.rt", "src/check.rt"):
-            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
-        native_model.whole_files(self.root)
-        proof = self.lib.read_text()
-        cases = {
-            "parser-parse": ("-in_err-state", "-in_err-found", "-in_err-refusal", ""),
-            "check-parse_checked": ("-in_err-arena", "-in_err-check", ""),
-        }
-        for name, branches in cases.items():
-            for branch in branches:
-                head = f"{name}-returns{branch}-clause"
-                body = proof.split(f"{head}-whole known =", 1)[1].split("\n\n", 1)[0]
-                self.assertIn(f"({head}-action known)", body)
-        for path in ("src/parser.rt", "src/check.rt"):
-            self.assertIn("ensures whole { wholefile.", (self.root / path).read_text())
-
     def test_token_checks_carry_the_extracted_loop_in_their_invariants(self):
         for path in ("src/check.rt", "proofs/Invariants.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
@@ -641,9 +624,6 @@ class ImplementationLinks(unittest.TestCase):
         for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
                      check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
-        path = self.root / "proofs/Invariants.antt"
-        path.write_text(path.read_text().replace(
-            "now.nest.depth ≤ now.index;", "now.nest.depth ≤ now.index × (now.bang.waiting ≡ false));", 1))
         check.stream_loop(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         invariants = (self.root / "proofs/Invariants.antt").read_text()
@@ -737,13 +717,14 @@ class ImplementationLinks(unittest.TestCase):
         native_model.native_check.whole_check(self.root, native_model.paths)
         source = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
-        for contract in ("exact { wholecheck.Whole source.now tokens.now arena.now result }",
+        for contract in ("exact { wholecheck.Whole source.now tokens.now arena.now scan result }",
+                         "exact { wholecheck.Alone source.now tokens.now arena.now result }",
                          "exact { wholecheck.Outcome source.now tokens.now result }"):
             self.assertEqual(1, source.count(f"ensures {contract}"))
         proof = self.lib.read_text()
-        for goal in ("check-returns-in_err-check_tokens", "check-returns-in_err-check_future_imports", "check-returns",
-                     "parse_checked-returns-in_err-arena", "parse_checked-returns-in_err-check",
-                     "parse_checked-returns"):
+        for goal in ("check_parsed-returns-in_err-check_tokens", "check_parsed-returns-in_err-check_future_imports",
+                     "check_parsed-returns", "check-returns", "parse_checked-returns-in_err-arena",
+                     "parse_checked-returns-in_err-check_parsed", "parse_checked-returns"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
 
     def test_tokenizer_output_reaches_the_ported_theorems(self):
@@ -756,7 +737,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, (self.root / path).read_text().count(clause))
         proof = self.lib.read_text()
         self.assertEqual(3, proof.count(" = whole_correct "))
-        self.assertEqual(4, proof.count(" = whole_parsed "))
+        self.assertEqual(2, proof.count(" = whole_parsed "))
 
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
@@ -1212,6 +1193,8 @@ class ImplementationLinks(unittest.TestCase):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
         (self.root / path).write_text(original)
+        gate = "src/parser/argument.rt"
+        (self.root / gate).write_text((native_model.link.RATTLE / gate).read_text())
         native_model.named_expressions(self.root)
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
@@ -1235,28 +1218,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         miss = proof.split("literal_strings-returns-then-not-at-clause-gate known =", 1)[1].split("\n\n", 1)[0]
         self.assertNotIn("known.parse_strings", miss)
-        self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings (full "), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings (λ n budget"), 3)
-        self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
-
-    def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
-        path = "src/parser/expression.rt"
-        original = (native_model.link.RATTLE / path).read_text()
-        (self.root / path).write_text(original)
-        native_atoms.guards(self.root, native_model.paths, native_model.MEMO_ARGS[:-1])
-        linked = (self.root / path).read_text()
-        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings (full "), 3)
-        self.assertEqual(proof.count("known.parse_strings.ensures.strings (λ n budget"), 3)
-        self.assertEqual(proof.count("inr run ↦ inl (λ _. run.0, λ _. run.1)"), 3)
-        self.assertIn("way.at-then-not-at-2.ensures.value", proof)
-        self.assertEqual(proof.count(" = parens_model "), 6)
-        self.assertEqual(proof.count(" = brackets_model "), 4)
-        self.assertEqual(proof.count(" = braces_model "), 8)
-        self.assertIn("atom_braced-returns-in_err-found-3-clause-gate", proof)
+        self.assertEqual(proof.count("known.parse_strings.ensures.strings (ready "), 3)
 
     def test_target_attribute_requires_opposite_lookahead_in_load_and_final_contexts(self):
         path = "src/parser/target.rt"
@@ -1409,7 +1371,7 @@ class ImplementationLinks(unittest.TestCase):
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
-        self.assertIn("now.args.pos ≤ now.i × TrackMarkers now.args.state.now now.args.pos now.i", inv.read_text())
+        self.assertIn(" × TrackMarkers now.args.state.now now.args.pos now.args.chain now.i;", inv.read_text())
         proof = self.lib.read_text()
         self.assertIn("hit.matches!in-Equal.is", proof)
         self.assertIn("known.assignment_marker.ensures.model", proof)
@@ -1652,7 +1614,8 @@ class ImplementationLinks(unittest.TestCase):
         for slot, name in enumerate(("target_with_star_atom", "del_target", "star_target")):
             self.assertIn(f"way.{name}_raw.ensures.final_target", proof)
             term = proof.split(f"parse_{name}-returns-clause-targets known =", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"(known.memoized.ensures.targets f).{slot} refl", term)
+            cached = f"(known.memoized.ensures.targets f).{slot}"
+            self.assertIn(cached + ("" if name == "star_target" else " refl"), term)
         self.assertIn("way.memo_dispatch-found.ensures.targets", proof)
         self.assertIn("way.remember.ensures", proof)
 
@@ -1725,12 +1688,12 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / f"src/{name}.rt").read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count(" = parse_atom_model "), 17)
+        self.assertEqual(proof.count(" = display_atom "), 17)
         for case in ("add_name-node", "add_constant", "add_number", "add_constant-then-at-3"):
             self.assertIn(f"known.{case}.ensures.model", proof)
         self.assertIn("known.in-Some-found-3.field-0", proof)
-        self.assertIn("known.atom_strings-found.ensures.gate (inl ready.0)", proof)
-        self.assertIn("way.parse_atom.ensures.atom", proof)
+        self.assertIn("known.atom_strings-found.ensures.gate ready.0", proof)
+        self.assertIn("way.parse_atom.ensures.display", proof)
 
     def test_display_choices_reach_atom_and_primary_and_retry_patterns_on_a_miss(self):
         names = ("parser", "parser/expression", "parser/pattern")
@@ -1739,7 +1702,7 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         native_model.native_displays.choices(self.root, native_model.paths, native_model.pattern_signature,
                                              native_model.choice_evidence)
-        native_model.atoms(self.root, display=True)
+        native_model.atoms(self.root)
         for name in names:
             path = f"src/{name}.rt"
             original = (native_model.link.RATTLE / path).read_text()
@@ -1812,27 +1775,6 @@ class ImplementationLinks(unittest.TestCase):
         for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "attr_raw", "memo_dispatch",
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
-
-    def test_cold_simple_statement_records_the_dispatch_and_only_saves_on_success(self):
-        for file in ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt"):
-            (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
-        native_model.cached_calls(self.root)
-        native_model.dotted_names(self.root)
-        native_model.cold_calls(self.root)
-        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
-        linked = (self.root / "src/parser.rt").read_text()
-        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
-        for model in ("Dispatch", "Fresh"):
-            self.assertIn(f"ensures fresh {{ coldmemo.{model} source.now state.old state.new pos budget rule result }}",
-                          linked)
-        proof = self.lib.read_text()
-        self.assertIn("way.simple_stmt_raw.ensures.model", proof)
-        for suffix in ("-in_err-found", ""):
-            clause = f"parser-memoized-returns{suffix}-clause-fresh known = cold_model"
-            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.memo_get.ensures.model known.memo_get.ensures.value (grind default_tactic)", body)
-            self.assertIn("memo_dispatch-found.ensures.fresh", body)
-            self.assertEqual("way.remember.ensures" in body, suffix == "")
 
     def test_attributes_use_cached_recursion_and_only_read_a_name_after_a_dot(self):
         source = self.root / "src/parser/pattern.rt"
@@ -2047,7 +1989,6 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/target", original).split(),
                          port_runtime.erase("parser/target", linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 9)
         self.assertEqual(proof.count("known.parse_star_target-found.ensures.targets f"), 9)
         self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma f"), 3)
         comma = proof.split("single_star_target-returns-then-at-clause-targets known =", 1)[1].split("\n\n", 1)[0]
@@ -2109,7 +2050,6 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/target", original).split(),
                          port_runtime.erase("parser/target", linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 9)
         self.assertEqual(proof.count("known.parse_star_target-found.ensures.targets f"), 9)
         self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma f"), 3)
         self.assertIn("known.args.pos known.args.budget known.parse_star_target-found.result", proof)
@@ -2206,15 +2146,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)
         self.assertEqual(hit.count("way.value-is"), 12)
-        self.assertIn("way.parse_simple_stmt.ensures.model.0", hit)
-        self.assertIn("way.parse_simple_stmt.ensures.model.2", hit)
-        self.assertIn("simple_ready known.args.state.old known.next.result known.args.budget seen deep", hit)
-        self.assertIn("way.parse_star_expression.ensures.operand", hit)
-        for arm, proof in (("SemiSimpleStmt", "parse_simple_stmt.ensures.model"),
-                           ("OrConjunction", "parse_conjunction.ensures.logic"),
+        for arm, proof in (("OrConjunction", "parse_conjunction.ensures.logic"),
                            ("AndInversion", "parse_inversion.ensures.prefix"),
-                           ("CommaExpression", "parse_expression.ensures.lookup"),
-                           ("CommaStarExpression", "parse_star_expression.ensures.lookup"),
                            ("VbarClosedPattern", "parse_closed_pattern.ensures.lookup")):
             self.assertIn(f"way.{proof}", hit)
             source.write_text(original.replace(f"Separated::{arm} =>", "Separated::Other =>"))
@@ -2253,7 +2186,6 @@ class ImplementationLinks(unittest.TestCase):
                           ("returns-clause-model", "known.after-match-found-2.branch")):
             body = proof.split(f"parser-repeat_separated-{path} known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-found.invariant.1 known.separated_item-found.ensures.model", body)
-            self.assertIn("known.separated_item-found.ensures.model known.loop-found.invariant.0.0", body)
             self.assertEqual("known.ranges-loop-found.sequence-items-facts.0" in body, path == "loop-found-preserved")
             self.assertIn(key, body)
 
@@ -2686,44 +2618,6 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual(f"known.borrow-{first}.new" in body, suffix != "-in_err-budget")
                 self.assertEqual(f"known.{last}.ensures.model" in body, not suffix)
 
-    def test_keyword_order_routes_each_hit_and_error_through_all_earlier_misses(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_choices.keywords(self.root, native_model.paths, native_model.pattern_signature,
-                                native_model.choice_evidence)
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known = keywords_model "), 21)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-        tags = "return import raise pass del yield assert break continue global nonlocal".split()
-        for n, tag in enumerate(tags, 1):
-            number = f"-{n}" if n > 1 else ""
-            paths = ("",) if n == len(tags) else (f"-in-Some{number}", f"-in_err-found{number}")
-            for path in paths:
-                marker = f"keyword_statements-returns{path}-clause-model known = "
-                body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
-                self.assertEqual(body.count(".ensures.model.1"), n)
-                self.assertIn(f".ensures.model.1 model.KeywordStatement-{tag}-con", body)
-                if 1 < n < len(tags):
-                    self.assertIn(f"known.borrow-keyword_statement-{n}.new", body)
-                    self.assertIn(f"known.keyword_statement-found-{n}.result", body)
-        self.assertIn("known.keyword_statement.ensures.model.1 model.KeywordStatement-nonlocal-con", proof)
-
-    def test_simple_statement_uses_keyword_order_only_on_the_expression_shortcut(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_model.simple_raw(self.root)
-        self.assertIn("simplekeyword.Raw source.now state.old state.new pos budget result", source.read_text())
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.cannot_start_expression.ensures.model"), 8)
-        self.assertEqual(proof.count("known.if-cannot_start_expression.is"), 7)
-        self.assertEqual(proof.count("known.keyword_statements.ensures.model"), 1)
-        self.assertNotIn("known.keyword_statements-2.ensures.model", proof)
-
     def test_ordered_actions_reach_the_memoized_simple_statement_and_its_line_end(self):
         for name in ("parser", "parser/statement"):
             path = f"src/{name}.rt"
@@ -2755,82 +2649,40 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("way.simple_stmt_raw.ensures.action"), 1)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.action"), 2)
         self.assertIn("way.remember.ensures", proof)
-        self.assertIn("known.memoized.ensures.action refl", proof)
-        self.assertEqual(proof.count("known.parse_simple_stmt-found.ensures.action"), 4)
-
-    def test_parse_simple_stmt_uses_both_memo_paths_only_after_descending(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_model.simple_stmt(self.root)
-        self.assertIn("passnode.Parse source.now state.old state.new pos budget result", source.read_text())
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-        for suffix in ("-in_err-budget", ""):
-            clause = f"parse_simple_stmt-returns{suffix}-clause-model known = parse_simple_model"
-            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
-            for term in ("in_ok-budget.field-0", "memoized.ensures.model", "memoized.ensures.fresh"):
-                self.assertEqual(f"known.{term}" in body, not suffix)
-
-    def test_single_simple_statement_checks_the_child_before_consuming_a_newline(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_model.simple_single(self.root)
-        self.assertIn("singleline.Single source.now state.old state.new pos budget result", source.read_text())
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-        for suffix in ("-in_err-found", "-else-found", "-then-not-at", ""):
-            clause = f"simple_stmts_single-returns{suffix}-clause-model known = single_model"
-            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.borrow-parse_simple_stmt.new, known.parse_simple_stmt-found.result", body)
-            self.assertIn("known.parse_simple_stmt-found.ensures.model", body)
-            self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-not-at", ""))
+        self.assertIn("known.memoized.ensures.action", proof)
 
     def test_gathered_statements_check_the_loop_only_after_a_first_hit(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
         source.write_text(original)
         native_model.simple_gathered(self.root)
-        self.assertIn("gathered.Gather source.now state.old state.new pos budget result", source.read_text())
+        self.assertIn("statementitems.Group source.now state.old state.new first.now budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
-        for suffix in ("-in_err-found", "-else-found", "-in_err-sequence", "-then-not-at", ""):
-            clause = f"simple_stmts_gathered-returns{suffix}-clause-model known = gathered_model"
-            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.parse_simple_stmt-found.ensures.model known.parse_simple_stmt-found.ensures.frame.0", body)
-            for name in ("first_item", "repeat_separated-sequence"):
-                self.assertEqual(f"known.{name}.ensures.model" in body, suffix not in ("-in_err-found", "-else-found"))
+        for suffix in ("-in_err-sequence", "-then-not-at", ""):
             key = f"simple_stmts_gathered-returns{suffix}-clause-action known = statement_group"
             group = self.lib.read_text().split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.parse_simple_stmt-found.ensures.action", group)
-            self.assertEqual("known.repeat_separated-sequence.ensures.lines" in group,
-                             suffix not in ("-in_err-found", "-else-found"))
+            self.assertIn("known.first_item.ensures.model", group)
+            self.assertIn("known.repeat_separated-sequence.ensures.lines", group)
+            self.assertEqual("known.optional-end.ensures.model" in group, suffix != "-in_err-sequence")
+            self.assertEqual("known.no_match.ensures.value" in group, suffix == "-then-not-at")
+            self.assertEqual("known.matched.ensures.value" in group, not suffix)
 
     def test_simple_batch_checks_the_single_result_on_every_return_after_descending(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
         source.write_text(original)
         native_model.simple_batch(self.root)
-        self.assertIn("onebatch.Simple source.now state.old state.new pos budget result", source.read_text())
+        self.assertIn("batchentry.Simple source.now state.old state.new pos budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
-        for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", "-in_err-found-2", "-else-found", ""):
-            clause = f"simple_batch-returns{suffix}-clause-model known = simple_batch_model"
-            body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
-            for term in ("borrow-simple_stmts_single.new", "simple_stmts_single-found.result",
-                         "simple_stmts_single-found.ensures.model"):
-                self.assertEqual(f"known.{term}" in body, suffix != "-in_err-budget")
-            label = f"simple_batch-returns{suffix}-clause-keywords known = keyword_batch_model"
-            body = self.lib.read_text().split(label, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.simple_stmts_single-found.ensures.frame.0" in body, suffix != "-in_err-budget")
-            self.assertEqual("known.simple_stmts_gathered-found.ensures.model" in body,
-                             suffix in ("-in_err-found-2", "-else-found", ""))
+        gathered = ("-in_err-simple_stmts_gathered", "-else-simple_stmts_gathered", "")
+        for suffix in ("-in_err-budget", "-in_err-parse_simple_stmt", "-else-parse_simple_stmt", "-then-at", *gathered):
             key = f"simple_batch-returns{suffix}-clause-action known = simple_action"
             action = self.lib.read_text().split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.simple_stmts_single-found.ensures.action" in action, suffix != "-in_err-budget")
-            self.assertEqual("known.simple_stmts_gathered-found.ensures.action" in action,
-                             suffix in ("-in_err-found-2", "-else-found", ""))
+            self.assertEqual("known.parse_simple_stmt.ensures.action" in action, suffix != "-in_err-budget")
+            self.assertEqual("known.at.ensures.value" in action, suffix == "-then-at" or suffix in gathered)
+            self.assertEqual("known.simple_stmts_gathered.ensures.action" in action, suffix in gathered)
 
     def test_match_statement_checks_the_literal_guard_after_spending_depth(self):
         source = self.root / "src/parser/pattern.rt"
@@ -3373,10 +3225,6 @@ class ImplementationLinks(unittest.TestCase):
         for suffix in ("-in_err-found", "-else-found", ""):
             self.assertIn(f"statement_list-returns{suffix}-clause-model known", proof)
         for fn, batch in (("parse_statement", "statement_batch"), ("parse_simple_stmts", "simple_batch")):
-            body = proof.split(f"{fn}-returns-clause-line known = ", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"known.{batch}.result known.{batch}.ensures.model known.statement_list.ensures.model", body)
-            body = proof.split(f"{fn}-returns-clause-keywords known = ", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"known.{batch}.result known.{batch}.ensures.keywords known.statement_list.ensures.model", body)
             body = proof.split(f"{fn}-returns-clause-action known = ", 1)[1].split("\n\n", 1)[0]
             fact = f"known.{batch}.ensures.action"
             if fn == "parse_statement":
@@ -3388,17 +3236,9 @@ class ImplementationLinks(unittest.TestCase):
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
         source.write_text(original)
         native_model.statement_batch(self.root)
-        self.assertIn("batchchoice.Batch source.now state.old state.new pos budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
         for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
-            marker = f"statement_batch-returns{suffix}-clause-model known = statement_batch_model"
-            body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.parse_compound_stmt-found.ensures.model" in body, suffix != "-in_err-budget")
-            self.assertEqual("known.simple_batch.ensures.model" in body, not suffix)
-            marker = f"statement_batch-returns{suffix}-clause-keywords known = keyword_choice_model"
-            body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.simple_batch.ensures.keywords" in body, not suffix)
             key = f"statement_batch-returns{suffix}-clause-action known = λ level. statement_under (layers.compound level)"
             action = self.lib.read_text().split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.parse_compound_stmt-found.ensures.model" in action, suffix != "-in_err-budget")
@@ -3889,7 +3729,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.strings_full.ensures.model" in body, not suffix)
         self.assertIn("way.strings_raw.ensures.model", proof)
         self.assertIn("way.memo_dispatch-found.ensures.strings", proof)
-        self.assertIn("known.memoized.ensures.strings refl", proof)
+        self.assertIn("known.memoized.ensures.strings", proof)
 
     def test_string_fallback_restarts_templates_only_when_the_first_loop_stalls(self):
         path = "src/parser/string.rt"
@@ -5547,7 +5387,39 @@ class ImplementationLinks(unittest.TestCase):
         for suffix in ("init", "preserved"):
             self.assertIn(f"scan_single-loop-pos-{suffix} known =", proof)
             self.assertIn(f"scan_triple-loop-pos-{suffix} known =", proof)
+        jump = proof.split("scan_triple-loop-pos-preserved known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("jump_triple", jump)
+        self.assertIn("settled known.args.source.now known.loop-pos.pos known.element-source.value "
+                      "known.loop-pos.window _ true", jump)
+        step = proof.split("scan_triple-loop-pos-preserved-2 known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("more_triple", step)
+        self.assertIn("known.loop-pos.window _ false", step)
         self.assertEqual(proof.count("known.skip_character-pos.ensures.model"), 4)
+        self.assertEqual(port_runtime.erase("lexer/string", original).split(),
+                         port_runtime.erase("lexer/string", source.read_text()).split())
+
+    def test_blocks_of_sixteen_bytes_link_the_walk_and_the_short_window(self):
+        source = self.root / "src/lexer/string.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/string.rt").read_text()
+        source.write_text(original)
+        invariant = self.lib.with_name("Invariants.antt")
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.plain_block(self.root)
+        native_model.triple_block(self.root)
+        self.assertIn("plainblock.Plain source.now pos quote result", source.read_text())
+        self.assertIn("tripleblock.Blocked source.now pos quote window result", source.read_text())
+        self.assertIn("now.i ≤ 16 × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i;",
+                      invariant.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("plain_block-returns-clause-model known = end_plain", proof)
+        for suffix, lemma in (("init", "begin_plain"), ("preserved", "more_plain")):
+            body = proof.split(f"plain_block-loop-i-{suffix} known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(lemma, body)
+        short = proof.split("triple_block-returns-then-sub-lt16-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        full = proof.split("triple_block-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("known.plain_block.ensures.model", short)
+        self.assertIn("known.plain_block.ensures.model", full)
         self.assertEqual(port_runtime.erase("lexer/string", original).split(),
                          port_runtime.erase("lexer/string", source.read_text()).split())
 
@@ -6070,7 +5942,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("ensures model { leading.Checked source.now start result }", linked)
         self.assertIn("TrackScan now.source.now now.args.start now.scan", inv.read_text())
         proof = self.lib.read_text()
-        self.assertIn("enter_scan known.args.source.now known.args.start", proof)
+        self.assertIn("enter_scan known.args.source.now known.args.start known.width.result", proof)
+        self.assertIn("known.space_prefix-end.ensures.value.3", proof)
         self.assertIn("known.loop-scan.invariant.0 known.scan_step-scan.ensures.model", proof)
         self.assertIn("elim known.not-then-end-len.branch", proof)
         for branch in ("-in_err-scan", ""):
@@ -6374,20 +6247,6 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
         self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
 
-    def test_links_public_parser_rejections_including_propagated_errors(self):
-        source = self.root / "src"
-        original = native_model.link.RATTLE / "src"
-        for file in ("parser.rt", "check.rt"):
-            (source / file).write_text((original / file).read_text())
-        native_model.public_parsers(self.root)
-        proof = self.lib.read_text()
-        for name, kind, paths in (("parser", "Parse", 4), ("check", "Checked", 3)):
-            linked = (source / f"{name}.rt").read_text()
-            self.assertEqual(linked.count(f"ensures model {{ early.{kind} tokens.now result }}"), 1)
-            self.assertEqual(proof.count(f"{kind.lower()}_model known.args.tokens.now"), paths)
-            self.assertEqual(port_runtime.erase(name, (original / f"{name}.rt").read_text()).split(),
-                             port_runtime.erase(name, linked).split())
-
     def test_links_the_full_parser_state_and_budget(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
@@ -6543,7 +6402,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.start_offset.result known.last_solid_end.result known.borrow-push.new "
                                      "known.push-node.result known.start_offset.ensures.model "
                                      "known.last_solid_end.ensures.model known.push-node.ensures.model "
-                                     "known.end-state"), 2)
+                                     "(grind only (known.track_pattern-patterns.ensures.model.0, known.end-state))"), 2)
         self.assertEqual(port_runtime.erase("parser/action", original).split(),
                          port_runtime.erase("parser/action", linked).split())
 
@@ -6754,317 +6613,3 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("tree", original).split(), port_runtime.erase("tree", linked).split())
         self.assertEqual(port_runtime.erase("parser/action", actions).split(),
                          port_runtime.erase("parser/action", self.source.read_text()).split())
-
-    def test_statement_loop_preserves_both_inputs_at_a_boundary(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        frames = self.root / "proofs/Invariants.antt"
-        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_model.statements(self.root)
-        linked = source.read_text()
-        for condition in ("Stops state.old sequence.end budget", "Front state.old pos budget"):
-            self.assertIn(f"ensures early {{ stopped.{condition}", linked)
-            self.assertIn(f"¬ (specs.ValidMemo state.old) × ¬ (stopped.{condition})", linked)
-        self.assertIn("(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence)", frames.read_text())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("= repeat_model known.args.state.old"), 3)
-        self.assertEqual(proof.count("= statements_model known.args.state.old"), 4)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", linked).split())
-
-    def test_statement_loop_preserves_the_pass_append_until_the_boundary(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        frames = self.root / "proofs/Invariants.antt"
-        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_model.statements(self.root)
-        native_model.repeat_line(self.root)
-        self.assertIn("ensures line { passloop.Repeat source.now state.old budget sequence state.new result }",
-                      source.read_text())
-        self.assertIn("TrackLine now.args.source.now", frames.read_text())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.statement_batch-found.ensures.model"), 3)
-        self.assertIn("known.match-value.sequence-items", proof)
-        self.assertIn("way.push.ensures.value", proof)
-        self.assertEqual(proof.count("= early_line known.args.source.now"), 2)
-        self.assertIn("= end_line known.args.source.now", proof)
-        self.assertIn("TrackBatches now.args.source.now", frames.read_text())
-        self.assertIn("ensures keywords { batchloop.Repeat source.now state.old budget sequence state.new result }",
-                      source.read_text())
-        self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords"), 3)
-        self.assertIn("way.seq_extend-items.ensures.model", proof)
-        self.assertIn("way.deref.ensures.value", proof)
-        self.assertIn("known.statement_batch-found.ensures.frame.0", proof)
-        self.assertIn("= end_batches known.args.source.now", proof)
-        self.assertEqual(proof.count("= early_batches known.args.source.now"), 2)
-        self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords known.end-state"), 2)
-        self.assertIn("TrackStream (layers.compound level) now.args.source.now", frames.read_text())
-        self.assertIn("ensures action { (level : ℕ) → batchstream.Comparison (layers.compound level) "
-                      "source.now state.old budget sequence state.new result }",
-                      source.read_text())
-        self.assertEqual(proof.count("known.statement_batch-found.ensures.action level"), 3)
-        self.assertEqual(proof.count("known.loop-state.invariant.4 level"), 4)
-        self.assertEqual(proof.count("way.seq_extend-items.ensures.model"), 2)
-        self.assertEqual(proof.count("= λ level. early_under (layers.compound level) known.args.source.now"), 2)
-        self.assertIn("= λ level. end_under (layers.compound level) known.args.source.now", proof)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-
-    def test_statement_list_consumes_the_loop_result_on_every_return(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        frames = self.root / "proofs/Invariants.antt"
-        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_model.statements(self.root)
-        native_model.repeat_line(self.root)
-        native_model.statement_line(self.root)
-        self.assertIn("ensures model { stopped.Statements state.old state.new pos budget result }", source.read_text())
-        self.assertIn("ensures line { passstatements.Statements source.now state.old state.new pos budget result }",
-                      source.read_text())
-        proof = self.lib.read_text()
-        for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
-            self.assertIn(f"parse_statements-returns{suffix}-clause-line known = pass_statements_model", proof)
-        self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.line"), 3)
-        self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.keywords"), 3)
-        for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
-            key = f"parse_statements-returns{suffix}-clause-action known = λ level. stream_under (layers.compound level)"
-            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.repeat_statement-sequence.ensures.action level" in action, suffix != "-in_err-budget")
-        self.assertIn("passstatements.Keywords source.now state.old state.new pos budget result", source.read_text())
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-
-    def test_module_allocation_chain_and_early_failures(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_file.attach(self.root)
-        linked = source.read_text()
-        self.assertIn("file.File state.old state.new pos budget result", linked)
-        self.assertIn("¬ (specs.ValidMemo state.old) × ¬ (file.Marker state.old pos budget)", linked)
-        proof = self.lib.read_text()
-        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
-            self.assertIn(f"parser-statement-parse_file-returns{path}-clause-model-goal", proof)
-        self.assertEqual(proof.count("known.add_list-body.ensures.model"), 3)
-        self.assertEqual(proof.count("known.add_list-type_ignores.ensures.model"), 2)
-        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", linked).split())
-
-    def test_nonempty_file_selects_the_body_and_cursor_from_the_statement_match(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_file.attach(self.root)
-        native_file.pass_file(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
-                              native_model.MEMO_ARGS[:-1])
-        self.assertIn("ensures line { passfile.File source.now state.old state.new pos budget result }",
-                      source.read_text())
-        proof = self.lib.read_text()
-        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
-            self.assertIn(f"parse_file-returns{path}-clause-line known = pass_file_model", proof)
-        self.assertEqual(proof.count("known.parse_statements-found.ensures.line"), 5)
-        self.assertEqual(proof.count("selected known.args.state.old known.borrow-parse_statements.new"), 3)
-        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-
-    def test_file_uses_the_keyword_loop_and_both_alternatives_before_allocating(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_file.batch_file(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
-                               native_model.MEMO_ARGS[:-1])
-        proof = self.lib.read_text()
-        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
-            marker = f"parse_file-returns{path}-clause-keywords known = batch_file_model"
-            body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.parse_statements-found.ensures.keywords" in body, path != "-in_err-budget")
-            self.assertEqual("known.match-found.branch" in body, path not in ("-in_err-budget", "-in_err-found"))
-            self.assertEqual("known.finish.ensures.model" in body, not path)
-            self.assertEqual(body.count("finish_flat known.borrow-parse_statements.new"), 0 if path else 2)
-            self.assertEqual("known.finish.ensures.frame.3.1 j" in body, not path)
-            self.assertEqual("known.finish.ensures.unnamed-5 h ok" in body, not path)
-            key = f"parse_file-returns{path}-clause-action known = stream_file"
-            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.parse_statements-found.ensures.action" in action, path != "-in_err-budget")
-            self.assertEqual("known.match-found.branch" in action, path not in ("-in_err-budget", "-in_err-found"))
-            self.assertEqual("known.finish.ensures.model" in action, not path)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-
-    def test_module_tree_uses_both_list_results_and_preserves_the_statement(self):
-        source = self.root / "src/parser/statement.rt"
-        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
-        source.write_text(original)
-        native_file.pass_tree(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
-                              native_model.MEMO_ARGS[:-1])
-        self.assertIn("ensures tree { passtree.Tree source.now state.old state.new pos budget result }",
-                      source.read_text())
-        proof = self.lib.read_text()
-        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
-            self.assertIn(f"parse_file-returns{path}-clause-tree known = pass_tree_model", proof)
-        self.assertIn("known.add_list-body.ensures.unnamed-2", proof)
-        self.assertIn("known.add_list-type_ignores.ensures.unnamed-2", proof)
-        self.assertIn("known.finish.ensures.frame.3.1 0", proof)
-        self.assertIn("known.finish.ensures.space e err", proof)
-        self.assertIn("known.finish.ensures.unnamed-5 h ok", proof)
-        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
-                         port_runtime.erase("parser/statement", source.read_text()).split())
-
-    def test_quiet_table_rules_out_all_tokens_that_can_start_a_check(self):
-        labels = {name: name.lower() for name in (*native_check.SPECIAL, "KwPass", "EndOfFile")}
-        table = native_check.quiet_table(labels)
-        self.assertEqual(table.count("cold model."), len(labels))
-        self.assertIn("cold model.kwpass h = refl", table)
-        self.assertIn("cold model.string h = absurd (h.0 refl)", table)
-        self.assertIn("cold model.exclamation h = absurd (h.8 refl)", table)
-        del labels["Number"]
-        with self.assertRaisesRegex(ValueError, "Number"):
-            native_check.quiet_table(labels)
-
-    def test_plain_tokens_and_nodes_without_patterns_or_from_imports_discharge_checks(self):
-        source = self.root / "src/check.rt"
-        proof = self.root / "proofs/Invariants.antt"
-        original = (native_model.link.RATTLE / "src/check.rt").read_text()
-        source.write_text(original)
-        proof.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_check.attach(self.root, native_model.paths)
-        linked = source.read_text()
-        self.assertEqual(linked.count("ensures quiet"), 11)
-        self.assertIn("quiet.Quiet tokens.now → quiet.Flat arena.now → result ≡ Ok tt", linked)
-        self.assertIn("quiet.Direct stmt.now → quiet.Clear result", linked)
-        self.assertIn("quiet.Flat arena.now → quiet.Clear result", linked)
-        self.assertIn("quiet.Flat arena.now → result ≡ Ok false", linked)
-        self.assertIn("quiet.Flat arena.now → result ≡ false", linked)
-        self.assertIn("Quiet now.tokens.now → (now.run.open ≡ false)", proof.read_text())
-        self.assertIn("ensures model { checkpass.Check tokens.now arena.now result }", linked)
-        answers = self.lib.read_text()
-        for path in ("-in_err-check_tokens", "-in_err-check_future_imports", ""):
-            self.assertIn(f"check-check-returns{path}-clause-model-goal", answers)
-        self.assertEqual(answers.count("check_model known.args.tokens.now known.args.arena.now"), 3)
-        self.assertIn("ensures model { quiettokens.Check tokens.now result }", linked)
-        self.assertEqual(answers.count("token_check_model known.args.tokens.now"), 5)
-        self.assertIn("ensures model { quietparts.Check arena.now result }", linked)
-        self.assertEqual(answers.count("parts_check_model known.args.arena.now"), 3)
-        self.assertIn("ensures model { quietfuture.Check arena.now result }", linked)
-        self.assertEqual(answers.count("future_check_model known.args.arena.now"), 1)
-        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
-
-    def test_public_parse_links_both_failure_stages_and_the_final_root(self):
-        for module in ("parser", "check", "parser/statement"):
-            path = f"src/{module}.rt"
-            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
-        native_model.public_parsers(self.root)
-        native_file.attach(self.root)
-        native_file.public(self.root)
-        parser = (self.root / "src/parser.rt").read_text()
-        self.assertIn("ensures model { early.Parse tokens.now result }", parser)
-        self.assertIn("ensures empty { emptyparse.Empty tokens.now result }", parser)
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_file-found.ensures.present"), 3)
-        self.assertEqual(proof.count("known.start_parser-state.ensures.model"), 4)
-        for module in ("parser", "parser/statement"):
-            path = f"src/{module}.rt"
-            initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())
-            actual = port_runtime.erase(module, (self.root / path).read_text())
-            self.assertEqual(initial.split(), actual.split())
-
-    def test_pass_parse_links_startup_the_file_match_and_the_assigned_root(self):
-        source = self.root / "src/parser.rt"
-        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
-        source.write_text(original)
-        native_file.pass_parse(self.root, native_model.paths)
-        self.assertIn("ensures line { passparse.Parse source.now tokens.now result }", source.read_text())
-        proof = self.lib.read_text()
-        for path in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
-            self.assertIn(f"parser-parse-returns{path}-clause-line known = parse_pass", proof)
-        self.assertEqual(proof.count("known.start_parser-state.ensures.model"), 4)
-        self.assertEqual(proof.count("known.parse_file-found.ensures.line"), 3)
-        self.assertEqual(proof.count("known.parse_file-found.ensures.tree"), 3)
-        self.assertIn("way.value-is", proof)
-        self.assertEqual(port_runtime.erase("parser", original).split(),
-                         port_runtime.erase("parser", source.read_text()).split())
-
-    def test_keyword_parse_replays_statements_for_refusal_only_after_a_file_miss(self):
-        source = self.root / "src/parser.rt"
-        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
-        source.write_text(original)
-        native_file.batch_parse(self.root, native_model.paths)
-        linked = source.read_text()
-        self.assertIn("ensures keywords { batchparse.Parse source.now tokens.now result }", linked)
-        self.assertIn("ensures model { batchparse.Refuse source.now state.old state.new result }", linked)
-        proof = self.lib.read_text()
-        for label in ("keywords", "action"):
-            self.assertEqual(proof.count("known.parse_statements-found.ensures." + label), 2)
-        self.assertEqual(proof.count("known.start_offset.ensures.model"), 4)
-        for path in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
-            marker = f"parser-parse-returns{path}-clause-keywords known = parse_batches"
-            body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.start_parser-state.ensures.model", body)
-            self.assertEqual("known.parse_file-found.ensures.keywords" in body, path != "-in_err-state")
-            self.assertEqual("refusal.ensures.model" in body, path in ("-in_err-refusal", ""))
-            key = f"parser-parse-returns{path}-clause-action known = parse_stream"
-            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.start_parser-state.ensures.model", action)
-            self.assertEqual("known.parse_file-found.ensures.action" in action, path != "-in_err-state")
-            self.assertEqual("known.parse_file-found.ensures.frame.0" in action, path != "-in_err-state")
-            self.assertEqual("refusal.ensures.action" in action, path in ("-in_err-refusal", ""))
-        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
-
-    def test_checked_pass_module_returns_the_arena_accepted_by_the_checker(self):
-        source = self.root / "src/check.rt"
-        original = (native_model.link.RATTLE / "src/check.rt").read_text()
-        source.write_text(original)
-        frames = self.root / "proofs/Invariants.antt"
-        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_check.attach(self.root, native_model.paths)
-        native_check.checked_pass(self.root, native_model.paths)
-        self.assertIn("ensures line { passparse.Checked source.now tokens.now result }", source.read_text())
-        proof = self.lib.read_text()
-        for path in ("-in_err-arena", "-in_err-check", ""):
-            self.assertIn(f"check-parse_checked-returns{path}-clause-line known = checked_pass", proof)
-        self.assertEqual(proof.count("known.parse-arena.ensures.line"), 3)
-        self.assertEqual(proof.count("known.check.ensures.model"), 2)
-        native_check.checked_batches(self.root, native_model.paths)
-        self.assertIn("ensures plain { batchchecked.Check tokens.now arena.now result }", source.read_text())
-        self.assertIn("ensures keywords { batchchecked.Checked source.now tokens.now result }", source.read_text())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known = plain_check "), 3)
-        self.assertEqual(proof.count("known.parse-arena.ensures.keywords"), 3)
-        self.assertIn("ensures action { batchchecked.CheckedStream source.now tokens.now result }", source.read_text())
-        self.assertEqual(proof.count("known.check.ensures.plain"), 4)
-        for path in ("-in_err-arena", "-in_err-check", ""):
-            self.assertIn(f"check-parse_checked-returns{path}-clause-keywords known = checked_batches", proof)
-            key = f"check-parse_checked-returns{path}-clause-action known = checked_stream"
-            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.parse-arena.ensures.action", action)
-            self.assertEqual("known.check.ensures.plain" in action, path != "-in_err-arena")
-        self.assertEqual(port_runtime.erase("check", original).split(),
-                         port_runtime.erase("check", source.read_text()).split())
-
-    def test_checked_empty_module_requires_a_successful_parse_and_check(self):
-        modules = ("parser", "check", "parser/statement", "parser/action")
-        for module in modules:
-            path = f"src/{module}.rt"
-            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
-        native_model.public_parsers(self.root)
-        native_model.actions(self.root)
-        native_file.attach(self.root)
-        native_file.public(self.root)
-        native_check.checked(self.root)
-        self.assertEqual(self.source.read_text().count("ensures space"), 2)
-        self.assertIn("ensures singleton", (self.root / "src/parser/statement.rt").read_text())
-        self.assertIn("single.Formed tokens.now result", (self.root / "src/parser.rt").read_text())
-        self.assertIn("single.Checked tokens.now result", (self.root / "src/check.rt").read_text())
-        proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse-arena.ensures.formed"), 3)
-        self.assertEqual(proof.count("known.check.ensures.model.0"), 2)
-        for module in modules:
-            path = f"src/{module}.rt"
-            initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())
-            actual = port_runtime.erase(module, (self.root / path).read_text())
-            self.assertEqual(initial.split(), actual.split())

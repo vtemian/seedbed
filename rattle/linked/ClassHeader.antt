@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref, Aeneas-Std-alloc-vec-Vec as Vec
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Proofs.Parser.DefinitionTotal use class_with_decorators-eq_def
-from ml.SeedbedPython.FunsPart022 use class_arguments, finish_class
-from ml.SeedbedPython.FunsPart023 use class_with_decorators, parse-block
+from ml.SeedbedPython.FunsPart021 use class_arguments, finish_class
+from ml.SeedbedPython.FunsPart022 use class_with_decorators, parse-block
 from ml.SeedbedPython.Types use TokenKind-kw_class-con as kw, TokenKind-colon-con as colon,
     seedbed_python-parser-definition-ClassArguments as Arguments, seedbed_python-parser-definition-ClassArguments-coded as args
 use ml.SeedbedPython.Types as model

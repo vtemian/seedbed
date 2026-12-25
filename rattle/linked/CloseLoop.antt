@@ -6,8 +6,8 @@ from ml.Base.Data use Bool, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-fea9af04348d as close
-from ml.SeedbedPython.FunsPart023 use byte_at, named-escape-loop
-from ml.SeedbedPython.FunsPart024 use named-escape-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use byte_at, named-escape-loop
+from ml.SeedbedPython.FunsPart023 use named-escape-loop-eq_def
 from Rattle.seedbed_python.specs.ByteTests use Byte, source, ByteAt
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Computation use advance

@@ -7,7 +7,7 @@ RULE = "parse_compare_op_bitwise_or_pair"
 FILE = "parser/expression"
 HEADER = """from Prim.Native.Nat use ℕ
 use ml.SeedbedPython.Types as model
-from ml.SeedbedPython.FunsPart024 use parse-compare-op-bitwise_or_pair as dispatch
+from ml.SeedbedPython.FunsPart023 use parse-compare-op-bitwise_or_pair as dispatch
 from ml.Proofs.Parser.PairCompare use parse-compare-op-bitwise_or_pair-eq as equation
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

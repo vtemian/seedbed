@@ -7,8 +7,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Base.Data use Bool, true, false
 from ml.Init.Prelude use ite, Option-none-con as none, Option-some-con as some
 from ml.SeedbedPython.FunsPart001 use first_item, optional
-from ml.SeedbedPython.FunsPart022 use parse-star-named-expressions
-from ml.SeedbedPython.FunsPart024 use parse_maybe_sequence_pattern, parse_positional_patterns,
+from ml.SeedbedPython.FunsPart021 use parse-star-named-expressions
+from ml.SeedbedPython.FunsPart023 use parse_maybe_sequence_pattern, parse_positional_patterns,
     star_targets_several, star_targets_one_comma
 from ml.SeedbedPython.Types use TokenKind-comma-con as comma
 use ml.Proofs.Parser.TotalB as TotalB

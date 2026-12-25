@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, ◌+◌
-from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-attribute, t_primary-subscript,
+from ml.SeedbedPython.FunsPart023 use parse_t_primary, t_primary-attribute, t_primary-subscript,
     t_primary_generator, t_primary-call, t_primary-atom
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key
 use Rattle.seedbed_python.types as rt

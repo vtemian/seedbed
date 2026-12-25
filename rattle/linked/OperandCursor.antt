@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart024 use separated_item, bool_operand
+from ml.SeedbedPython.FunsPart023 use separated_item, bool_operand
 from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands, Separated-or_conjunction-con as ors,
     BoolOperator, BoolOperator-And-con as both
 use ml.SeedbedPython.Types as model
@@ -9,11 +9,10 @@ from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Guarded use Domain
-from Rattle.seedbed_python.specs.OperandMemo use Enabled
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Unary use inversion
 from Rattle.seedbed_python.specs.UnaryPlans use roll
-from RattleGenerated.Prelude use List, Ok, Some, ◌⊎◌
+from RattleGenerated.Prelude use List, Ok, Some
 from std.Path use ◌≡◌
 
 abbrev Parser : Type 0
@@ -52,14 +51,9 @@ Conjunction xs old i d = (n : ℕ) → n + 1 ≡ d → Chain both ands Negative 
 pub data RuleKind : Separated → Type 0 where
   negated : RuleKind ands
   conjoined : RuleKind ors
-  starred : RuleKind model.Separated-comma_star_expression-con
-  expression : RuleKind model.Separated-comma_expression-con
   pattern : RuleKind model.Separated-vbar_closed_pattern-con
 
 abbrev pub Input : (k : Separated) → RuleKind k → Domain
 Input _ negated = Negative
 Input _ conjoined = Conjunction
-Input _ starred = λ xs old i d. Ready old i d model.Memoized-star_expression-con ⊎
-    ((f : ℕ) × Enabled model.Memoized-star_expression-con f xs old i d)
-Input _ expression = λ xs old i d. Ready old i d model.Memoized-expression-con
 Input _ pattern = λ xs old i d. Ready old i d model.Memoized-closed_pattern-con

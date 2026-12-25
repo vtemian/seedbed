@@ -1,17 +1,15 @@
-from Prim.Native.Nat use ℕ, ◌<◌
+from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
-from ml.SeedbedPython.FunsPart022 use statement-list, simple_batch, parse-simple_stmts
-from ml.SeedbedPython.FunsPart024 use statement_batch, parse-statement
+from ml.SeedbedPython.FunsPart021 use statement-list
 from ml.SeedbedPython.Types use closed-f8172500b99d as Matches, closed-bf4a85f97b96 as matches,
     closed-f9a587820680 as Step
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-use Rattle.seedbed_python.specs.BatchChoice as choice
 from Rattle.seedbed_python.specs.Actions use state_code, follow
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Choices use Model
@@ -22,7 +20,6 @@ from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
 use Rattle.seedbed_python.specs.OneBatch as batch
 from Rattle.seedbed_python.specs.Results use Agrees, Returns, result, transport
-from Rattle.seedbed_python.specs.SingleLine use Line
 from Rattle.seedbed_python.specs.Singletons use single_node
 from Rattle.seedbed_python.specs.Steps use Run
 from Rattle.seedbed_python.specs.Storage use count, Count
@@ -92,40 +89,3 @@ compose f xs old new i d v r h called src s p b bytes same pos depth =
     let c = state_code (code lists) in
     ((q.0, a.0.1), follow (state_code (code matches)) c _ a.0 _ _ a.1
         (advance (code lists) c _ q.0 _ q.1), λ u. (q.2 u, (a.2 u).1))
-
-abbrev pub Simple : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Simple xs old new i d r = (t : rt.token-Token) → Line old i t → 34 < d →
-    Model vec_code values parse-simple_stmts xs old new i d r
-
-pub simple_list_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
-    batch.Simple xs old new i d v → Convert v r → Simple xs old new i d r
-simple_list_model xs old new i d r v h conv t line deep =
-    compose simple_batch xs old new i d v r conv (h t line deep).0
-
-abbrev pub Statement : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Statement xs old new i d r = (t : rt.token-Token) → Line old i t → 35 < d →
-    Model vec_code values parse-statement xs old new i d r
-
-pub statement_nodes_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
-    batch.Pass statement_batch 35 xs old new i d v → Convert v r → Statement xs old new i d r
-statement_nodes_model xs old new i d r v h conv t line deep =
-    compose statement_batch xs old new i d v r conv (h t line deep).0
-
-abbrev pub SimpleKeywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-SimpleKeywords xs old new i d r = batch.Allowed 34 old i d →
-    Model vec_code values parse-simple_stmts xs old new i d r
-
-pub simple_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
-    batch.Keywords xs old new i d v → Convert v r → SimpleKeywords xs old new i d r
-simple_keywords_model xs old new i d r v h conv allow =
-    compose simple_batch xs old new i d v r conv (h allow).0
-
-abbrev pub StatementKeywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-StatementKeywords xs old new i d r = batch.Allowed 35 old i d →
-    Model vec_code values parse-statement xs old new i d r
-
-pub statement_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
-    choice.Keywords xs old new i d v →
-    Convert v r → StatementKeywords xs old new i d r
-statement_keywords_model xs old new i d r v h conv allow =
-    compose statement_batch xs old new i d v r conv (h allow).0

@@ -5,7 +5,7 @@ from ml.Proofs.Parser.LambdaTotal use parse-lambda-param_with_default-eq_def, pa
     seedbed_python-parser-lambda-param_maybe_default_then-eq_def as possible_eq
 from ml.SeedbedPython.FunsPart001 use parse-lambda-param, seedbed_python-parser-lambda-Follow-width as size,
     seedbed_python-parser-lambda-follows as follows, closed-07836c1086ad as one, closed-4008483fc0ee as zero
-from ml.SeedbedPython.FunsPart024 use parse-lambda-param_with_default, parse-lambda-param_maybe_default,
+from ml.SeedbedPython.FunsPart023 use parse-lambda-param_with_default, parse-lambda-param_maybe_default,
     seedbed_python-parser-lambda-param-default_then as required,
     seedbed_python-parser-lambda-param_maybe_default_then as possible
 from ml.SeedbedPython.Types use seedbed_python-parser-lambda-Follow as Follow,

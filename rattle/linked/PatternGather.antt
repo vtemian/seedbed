@@ -6,8 +6,8 @@ from ml.Proofs.Parser.KvBase use PairFnT
 from ml.Proofs.Parser.TotalA use gather-pairs-eq_def
 from ml.Proofs.Parser.TotalB use parse-items-pattern-eq_def, parse-keyword-patterns-eq_def
 from ml.SeedbedPython.FunsPart001 use singleton_optional, singleton_seq
-from ml.SeedbedPython.FunsPart023 use gather-pairs
-from ml.SeedbedPython.FunsPart024 use repeat-pair_item, parse-items-pattern, parse-keyword-patterns
+from ml.SeedbedPython.FunsPart022 use gather-pairs
+from ml.SeedbedPython.FunsPart023 use repeat-pair_item, parse-items-pattern, parse-keyword-patterns
 from ml.SeedbedPython.Types use seedbed_python-parser-display-PairSequence as Gather,
     seedbed_python-parser-display-PairSequence-coded as seq, PairItem, PairItem-key_value-con as mapping,
     PairItem-Keyword-con as keyword

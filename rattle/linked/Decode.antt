@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-R
 from ml.Base.NatLaws use le_of_ble, ble_of_le
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con, ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
-from ml.SeedbedPython.FunsPart023 use decode, decode_two, decode_three, decode_four, byte_at
+from ml.SeedbedPython.FunsPart022 use decode, decode_two, decode_three, decode_four, byte_at
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Computation use advance

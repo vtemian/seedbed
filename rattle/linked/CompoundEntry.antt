@@ -3,9 +3,9 @@ from ml.Proofs.Parser.AltChain use guard_p_fn
 from ml.Proofs.Parser.CompoundAlt use guard1, guard2, guard3, compound_if_eq, compound_try_eq, compound_while_eq,
     compound_for_eq, compound_with_eq, compound_class_def_eq, compound_function_def_eq
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
-from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_function_def, parse_class_def, parse_for_stmt,
+from ml.SeedbedPython.FunsPart022 use compound_function_def, parse_function_def, parse_class_def, parse_for_stmt,
     compound_try, parse-match_stmt
-from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+from ml.SeedbedPython.FunsPart023 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
     parse_compound_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

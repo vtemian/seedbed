@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ, zero, suc
 from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
 from ml.Proofs.Parser.TotalA use parse-target_with_star-atom-eq_def, parse_del_target-eq_def, parse-star-target-eq_def
-from ml.SeedbedPython.FunsPart023 use parse_del_target, target_with_star-atom-raw, parse-star-target
-from ml.SeedbedPython.FunsPart024 use del_target-raw, parse-target_with_star-atom, star-target-raw
+from ml.SeedbedPython.FunsPart022 use parse_del_target, target_with_star-atom-raw, parse-star-target
+from ml.SeedbedPython.FunsPart023 use del_target-raw, parse-target_with_star-atom, star-target-raw
 from ml.SeedbedPython.Types use Memoized-target_with_star_atom-con as store, Memoized-del_target-con as del,
     Memoized-star_target-con as star
 use Rattle.seedbed_python.types as rt
@@ -12,13 +12,15 @@ from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 use Rattle.seedbed_python.specs.FreshMemo as memo
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+use Rattle.seedbed_python.specs.TargetFinal as final
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, Plan, prove
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.StarredTarget use choice, roll, Raw
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.TargetFinal use write, remove, Write, Remove
+from Rattle.seedbed_python.specs.TargetInput use star_entry
 from RattleGenerated.Prelude use Ok, List, ◌⊎◌
 from std.Path use ◌≡◌
 
@@ -82,8 +84,11 @@ delete_entry xs old new i d r h n = memo.parse del (remove n).1 parse_del_target
 abbrev pub Star : Evidence
 Star xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-star-target (roll n) xs old new i d r
 
+abbrev node : ℕ → Plan word_code project.tree-NodeId
+node n = star_entry (choice n).1 (final.star n).1
+
 pub star_target_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    ((n : ℕ) → (memo.entry star (choice n).1).2 xs old new i d r) → Star xs old new i d r
+    ((n : ℕ) → (node n).2 xs old new i d r) → Star xs old new i d r
 star_target_entry xs old new i d r h zero ready = absurd ready
-star_target_entry xs old new i d r h (suc n) ready = memo.parse star (choice n).1 parse-star-target
+star_target_entry xs old new i d r h (suc n) ready = prove word_code project.tree-NodeId parse-star-target (node n)
     (λ j src s p b. parse-star-target-eq_def src s p b j) xs old new i d r (h n) ready

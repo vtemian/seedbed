@@ -5,7 +5,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Init.Prelude use Option-none-con as none
 from ml.Proofs.Parser.TotalB use parse_mapping_pattern-eq_def
 from ml.SeedbedPython.FunsPart001 use mapping_rest_only, closed-07836c1086ad as one, closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart024 use parse_mapping_pattern, mapping_items_rest, mapping_items_only
+from ml.SeedbedPython.FunsPart023 use parse_mapping_pattern, mapping_items_rest, mapping_items_only
 from ml.SeedbedPython.Types use TokenKind-lbrace-con as left, TokenKind-rbrace-con as right
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

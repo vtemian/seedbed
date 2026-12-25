@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
 from ml.Base.Data use true, false
-from ml.SeedbedPython.FunsPart024 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.FunsPart023 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
 from ml.SeedbedPython.Types use Memoized
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

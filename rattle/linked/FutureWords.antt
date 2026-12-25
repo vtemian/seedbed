@@ -12,9 +12,9 @@ from ml.Base.Prop use El-prop
 from ml.Init.Core use dite-eq_left, dite-eq_right
 from ml.Init.Prelude use List as LeanList, List-length, Option as Maybe, Option-none-con as none, Option-some-con as some,
     Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat, inst_decidable_eq_bit_vec
-from ml.SeedbedPython.FunsPart001 use same_text, closed-3a1e5d14a36f
-from ml.SeedbedPython.FunsPart023 use all-ascii, is_future_feature, is_future_module, feature_name-ok
-use ml.SeedbedPython.FunsPart023 as checks
+from ml.SeedbedPython.FunsPart001 use same_text, closed-02e46e2c8082
+from ml.SeedbedPython.FunsPart022 use all-ascii, is_future_feature, is_future_module, feature_name-ok
+use ml.SeedbedPython.FunsPart022 as checks
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.specs.FutureLetters as letters
 use Rattle.seedbed_python.types as rt
@@ -165,7 +165,7 @@ abbrev Zero : Word → Type 0
 Zero w = word_value w ≡ 0
 
 abbrev nought : Word
-nought = closed-3a1e5d14a36f
+nought = closed-02e46e2c8082
 
 abbrev flat : BitVec 32
 flat = BitVec-of_nat 32 0

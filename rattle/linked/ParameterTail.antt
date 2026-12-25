@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
-from ml.SeedbedPython.FunsPart022 use parse-star_etc, parse-kwds,
+from ml.SeedbedPython.FunsPart021 use parse-star_etc, parse-kwds,
     seedbed_python-parser-parameter-star_with_name as named, seedbed_python-parser-parameter-star_without_name as bare,
     seedbed_python-parser-parameter-optional-star_etc as optional,
     seedbed_python-parser-parameter-repeat-param_with_default as defaults,

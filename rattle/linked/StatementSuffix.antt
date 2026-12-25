@@ -4,9 +4,9 @@ from ml.Proofs.Parser.SimpleTotal use parse_assert_stmt-eq_def
 from ml.Proofs.Parser.TotalA use raise_with_exception-eq_def
 from ml.Proofs.Parser.TotalB use parse-raise_stmt-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart023 use assert_message, parse-raise_stmt
-from ml.SeedbedPython.FunsPart024 use raise_with_exception, parse_assert_stmt, raise_cause
+from ml.SeedbedPython.FunsPart021 use parse-expression
+from ml.SeedbedPython.FunsPart022 use assert_message, parse-raise_stmt
+from ml.SeedbedPython.FunsPart023 use raise_with_exception, parse_assert_stmt, raise_cause
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

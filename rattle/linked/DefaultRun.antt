@@ -5,13 +5,13 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-R
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.KvBase use PairFnT
-from ml.SeedbedPython.FunsPart022 use parse-param_with_default, parse-param_maybe_default,
+from ml.SeedbedPython.FunsPart021 use parse-param_with_default, parse-param_maybe_default,
     seedbed_python-parser-parameter-repeat-param_with_default as with_entry,
     seedbed_python-parser-parameter-repeat-param_with_default-loop as with_loop,
     seedbed_python-parser-parameter-repeat-param_maybe_default as maybe_entry,
     seedbed_python-parser-parameter-repeat-param_maybe_default-loop as maybe_loop
-from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-parameter-repeat-param_with_default-loop-eq_def as with_eq
-from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-parameter-repeat-param_maybe_default-loop-eq_def as maybe_eq
+from ml.SeedbedPython.FunsPart022 use seedbed_python-parser-parameter-repeat-param_with_default-loop-eq_def as with_eq
+from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-parameter-repeat-param_maybe_default-loop-eq_def as maybe_eq
 from ml.SeedbedPython.Types use seedbed_python-parser-parameter-PairSequence as Sequence,
     seedbed_python-parser-parameter-PairSequence-coded as seq, NameDefaultPair-coded as pair,
     closed-efc9ad9089e5 as run_code

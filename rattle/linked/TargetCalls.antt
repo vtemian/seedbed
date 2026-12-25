@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.FirstRound use t_primary-raw-eq_def
 from ml.Proofs.Parser.TPrimaryStep use tp_dispatch_eq
-from ml.SeedbedPython.FunsPart024 use t_primary-raw
+from ml.SeedbedPython.FunsPart023 use t_primary-raw
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

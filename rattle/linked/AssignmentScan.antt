@@ -9,7 +9,7 @@ from ml.Proofs.Parser.AssignmentBoundary use marker
 from ml.Proofs.Parser.AssignmentScan use newline_iff, assignment-marker_spec
 from ml.SeedbedPython.FunsPart001 use no_assignment-marker as scan, no_assignment-marker-loop as loop,
     assignment-marker, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use no_assignment-marker-loop-eq_def as unroll
+from ml.SeedbedPython.FunsPart023 use no_assignment-marker-loop-eq_def as unroll
 from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq as equal
 from ml.SeedbedPython.Types use TokenKind-newline-con as newline
 use ml.SeedbedPython.Types as model
@@ -30,11 +30,11 @@ from RattleGenerated.Prelude use Some, length, cond, inl, inr, ◌⊎◌
 from native.List use get_elem?
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev pub Flag : rt.token-TokenKind → Bool → Type 0
-Flag k b = b ≡ marker (unproject k)
+abbrev pub Flag : Bool → rt.token-TokenKind → Bool → Type 0
+Flag c k b = b ≡ marker c (unproject k)
 
-pub assignment_marker_model : (k : rt.token-TokenKind) (b : Bool) → b ≡ marker (unproject k) → Flag k b
-assignment_marker_model k b h = h
+pub assignment_marker_model : (c : Bool) (k : rt.token-TokenKind) (b : Bool) → b ≡ marker c (unproject k) → Flag c k b
+assignment_marker_model c k b h = h
 
 line : (k : model.TokenKind) → Test (equal k newline) (project.token-TokenKind k ≡ rt.Newline)
 line k =
@@ -46,45 +46,45 @@ line k =
         λ h. ≡ᵖ_elim Bool Bool-coded r.0 true (↔ᵖ_mpr T E r.2
           (≡ᵖ_intro model.TokenKind k newline (sym (undo k) ∙ ap unproject h)))))
 
-abbrev test : model.TokenKind → Run → Run
-test k tail = decide Bool-coded (equal k newline) (done true) (decide Bool-coded (assignment-marker k) (done false) tail)
+abbrev test : Bool → model.TokenKind → Run → Run
+test c k tail = decide Bool-coded (equal k newline) (done true) (decide Bool-coded (assignment-marker k c) (done false) tail)
 
-marked : (k : model.TokenKind) (tail : Run) (b : Bool) → Flag (project.token-TokenKind k) b →
-    decide Bool-coded (assignment-marker k) (done false) tail ≡ cond b (done false) tail
-marked k tail b h =
-    let r = complete Bool-coded (assignment-marker k) (λ x. Eqᵖ Bool x (marker k)) (assignment-marker_spec k) in
-    let val = ≡ᵖ_elim Bool Bool-coded r.0 (marker k) r.2 ∙ sym (h ∙ ap marker (undo k)) in
-    let q = resolve Bool-coded (assignment-marker k) (done false) tail {P = b ≡ true}
+marked : (c : Bool) (k : model.TokenKind) (tail : Run) (b : Bool) → Flag c (project.token-TokenKind k) b →
+    decide Bool-coded (assignment-marker k c) (done false) tail ≡ cond b (done false) tail
+marked c k tail b h =
+    let r = complete Bool-coded (assignment-marker k c) (λ x. Eqᵖ Bool x (marker c k)) (assignment-marker_spec k c) in
+    let val = ≡ᵖ_elim Bool Bool-coded r.0 (marker c k) r.2 ∙ sym (h ∙ ap (marker c) (undo k)) in
+    let q = resolve Bool-coded (assignment-marker k c) (done false) tail {P = b ≡ true}
         (b, r.1 ∙ ap done val, (λ x. x, λ x. x)) in
-    elim b as (λ v. (v ≡ b) → decide Bool-coded (assignment-marker k) (done false) tail ≡ cond v (done false) tail) [
+    elim b as (λ v. (v ≡ b) → decide Bool-coded (assignment-marker k c) (done false) tail ≡ cond v (done false) tail) [
       | true ↦ λ eq. q true (grind only eq)
       | false ↦ λ eq. q false (grind only eq)
     ] refl
 
-abbrev next : model.Parser → Count → Count → Run
-next s p j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop s p)
+abbrev next : Bool → model.Parser → Count → Count → Run
+next c s p j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop s p c)
 
-abbrev read : model.Parser → Count → Count → Run
-read s p j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (access model.Token-coded s.tokens j)
-    (λ t. test t.kind (next s p j))
+abbrev read : Bool → model.Parser → Count → Count → Run
+read c s p j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (access model.Token-coded s.tokens j)
+    (λ t. test c t.kind (next c s p j))
 
-abbrev inspect : model.Parser → Count → Count → Run
-inspect s p j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} j p)
-    (λ z. gate 33 (count z) (read s p j))
+abbrev inspect : Bool → model.Parser → Count → Count → Run
+inspect c s p j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} j p)
+    (λ z. gate 33 (count z) (read c s p j))
 
-within : (s : model.Parser) (p j : Count) → count p ≤ count j → count j < length (project.parser-Parser s).tokens →
-    loop s p j ≡ gate 33 (count j - count p) (read s p j)
-within s p j order room =
+within : (c : Bool) (s : model.Parser) (p j : Count) → count p ≤ count j → count j < length (project.parser-Parser s).tokens →
+    loop s p c j ≡ gate 33 (count j - count p) (read c s p j)
+within c s p j order room =
     let n = count (len s.tokens) in
     let diff = difference j p order in
-    unroll s p j ∙ inside (count j) n (inspect s p j) (grind only (room, size_vec s.tokens)) ∙
-      advance index_code Bool-coded _ diff.0 (λ z. gate 33 (count z) (read s p j)) diff.1 ∙
-      ap (λ z. gate 33 z (read s p j)) (sym diff.2)
+    unroll s p c j ∙ inside (count j) n (inspect c s p j) (grind only (room, size_vec s.tokens)) ∙
+      advance index_code Bool-coded _ diff.0 (λ z. gate 33 (count z) (read c s p j)) diff.1 ∙
+      ap (λ z. gate 33 z (read c s p j)) (sym diff.2)
 
-mod _ (old : Parser) (start : ℕ) where
+mod _ (old : Parser) (start : ℕ) (c : Bool) where
   abbrev pub Track : ℕ → Type 0
   Track i = (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → start ≡ count p →
-      (j : Count) × (i ≡ count j) × (loop s p p ≡ loop s p j)
+      (j : Count) × (i ≡ count j) × (loop s p c p ≡ loop s p c j)
 
   pub begin_scan : Track start
   begin_scan s p same pos = (p, pos, refl)
@@ -94,61 +94,61 @@ mod _ (old : Parser) (start : ℕ) where
 
   at_token : (i : ℕ) (t : rt.token-Token) → Entry i t → (s : model.Parser) (p j : Count) →
       old ≡ project.parser-Parser s → start ≡ count p → i ≡ count j →
-      (k : model.TokenKind) × (t.kind ≡ project.token-TokenKind k) × (loop s p j ≡ test k (next s p j))
+      (k : model.TokenKind) × (t.kind ≡ project.token-TokenKind k) × (loop s p c j ≡ test c k (next c s p j))
   at_token i t h s p j same pos at =
       let x = vector_item model.Token-coded project.token-Token s.tokens j (grind only (h.1, at, same)) in
       let eq : t ≡ project.token-Token x.0 = grind only (h.3, x.2, at, same) in
-      (x.0.kind, λ u. (eq u).kind, within s p j (grind only (h.0, pos, at)) (grind only (h.1, at, same)) ∙
-        enter 33 (count j - count p) (read s p j) (grind only (h.2, at, pos)) ∙
-        advance model.Token-coded Bool-coded _ x.0 (λ y. test y.kind (next s p j)) x.1)
+      (x.0.kind, λ u. (eq u).kind, within c s p j (grind only (h.0, pos, at)) (grind only (h.1, at, same)) ∙
+        enter 33 (count j - count p) (read c s p j) (grind only (h.2, at, pos)) ∙
+        advance model.Token-coded Bool-coded _ x.0 (λ y. test c y.kind (next c s p j)) x.1)
 
   pub skip_marker : (i after : ℕ) → Track i → (t : rt.token-Token) → Entry i t → ¬ (t.kind ≡ rt.Newline) →
-      Flag t.kind false → after ≡ i + 1 → Track after
+      Flag c t.kind false → after ≡ i + 1 → Track after
   skip_marker i after track t h other clear inc s p same pos =
       let a = track s p same pos in
       let x = at_token i t h s p a.0 same pos a.1 in
       let k = x.0 in
-      let tail = next s p a.0 in
+      let tail = next c s p a.0 in
       let add = next_token s a.0 (grind only (h.1, same, a.1)) in
       (add.0, inc ∙ (λ u. a.1 u + 1) ∙ add.2, a.2 ∙ x.2 ∙
-        resolve Bool-coded (equal k newline) (done true) (decide Bool-coded (assignment-marker k) (done false) tail)
+        resolve Bool-coded (equal k newline) (done true) (decide Bool-coded (assignment-marker k c) (done false) tail)
             (line k) false (grind only (x.1, other)) ∙
-        marked k tail false (clear ∙ ap (λ y. marker (unproject y)) x.1) ∙
-        advance index_code Bool-coded _ add.0 (loop s p) add.1)
+        marked c k tail false (clear ∙ ap (λ y. marker c (unproject y)) x.1) ∙
+        advance index_code Bool-coded _ add.0 (loop s p c) add.1)
 
   abbrev pub Skip : ℕ → Bool → Type 0
   Skip d b = (s : model.Parser) (p depth : Count) → old ≡ project.parser-Parser s → start ≡ count p →
-      d ≡ count depth → scan s p depth ≡ done b
+      d ≡ count depth → scan s p depth c ≡ done b
 
   pub low : (d : ℕ) → d ≤ 600 → Skip d false
-  low d h s p depth same pos budget = stop (count depth) 600 (loop s p p) (grind only (h, budget))
+  low d h s p depth same pos budget = stop (count depth) 600 (loop s p c p) (grind only (h, budget))
 
   abbrev Exit : ℕ → Bool → Type 0
   Exit i b = ((¬ (i < length old.tokens)) × (b ≡ false)) ⊎
       (((start ≤ i) × (i < length old.tokens) × (33 ≤ i - start)) × (b ≡ false)) ⊎
       ((t : rt.token-Token) × Entry i t ×
-        (((t.kind ≡ rt.Newline) × (b ≡ true)) ⊎ ((¬ (t.kind ≡ rt.Newline)) × Flag t.kind true × (b ≡ false))))
+        (((t.kind ≡ rt.Newline) × (b ≡ true)) ⊎ ((¬ (t.kind ≡ rt.Newline)) × Flag c t.kind true × (b ≡ false))))
 
   pub end_scan : (d : ℕ) (b : Bool) (i : ℕ) → Track i → ¬ (d ≤ 600) → Exit i b → Skip d b
   end_scan d b i track high out s p depth same pos budget =
       let a = track s p same pos in
       let j = a.0 in
-      let tail = next s p j in
-      enter (count depth) 600 (loop s p p) (grind only (high, budget)) ∙ a.2 ∙ elim out [
-        | inl eof ↦ unroll s p j ∙ outside (count j) (count (len s.tokens)) (inspect s p j)
+      let tail = next c s p j in
+      enter (count depth) 600 (loop s p c p) (grind only (high, budget)) ∙ a.2 ∙ elim out [
+        | inl eof ↦ unroll s p c j ∙ outside (count j) (count (len s.tokens)) (inspect c s p j)
             (grind only (eof.0, same, a.1, size_vec s.tokens)) ∙ ap done (sym eof.1)
         | inr active ↦ elim active [
-          | inl far ↦ within s p j (grind only (far.0, pos, a.1)) (grind only (far.0, same, a.1)) ∙
-              stop 33 (count j - count p) (read s p j) (grind only (far.0, pos, a.1)) ∙ ap done (sym far.1)
+          | inl far ↦ within c s p j (grind only (far.0, pos, a.1)) (grind only (far.0, same, a.1)) ∙
+              stop 33 (count j - count p) (read c s p j) (grind only (far.0, pos, a.1)) ∙ ap done (sym far.1)
           | inr found ↦
               let x = at_token i found.0 found.1 s p j same pos a.1 in
               let k = x.0 in
               let q = resolve Bool-coded (equal k newline) (done true)
-                  (decide Bool-coded (assignment-marker k) (done false) tail) (line k) in
+                  (decide Bool-coded (assignment-marker k c) (done false) tail) (line k) in
               x.2 ∙ elim found.2 [
                 | inl eol ↦ q true (grind only (eol.0, x.1)) ∙ ap done (sym eol.1)
                 | inr hit ↦ q false (grind only (hit.0, x.1)) ∙
-                    marked k tail true (hit.1 ∙ ap (λ y. marker (unproject y)) x.1) ∙ ap done (sym hit.2)
+                    marked c k tail true (hit.1 ∙ ap (λ y. marker c (unproject y)) x.1) ∙ ap done (sym hit.2)
               ]
         ]
       ]

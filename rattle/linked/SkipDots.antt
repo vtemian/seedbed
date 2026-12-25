@@ -16,7 +16,7 @@ from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none,
     Nat-Leᵖ, Nat-Ltᵖ, Nat-ble-eq_true_of_le, BitVec, System-Platform-num_bits
 from ml.SeedbedPython.FunsPart001 use skip_dots, skip_dots_loop as loop, closed-07836c1086ad as one,
     closed-e44edb300cb7 as three, memo_put-match_1
-from ml.SeedbedPython.FunsPart023 use skip_dots_loop-eq_def as loop_eq
+from ml.SeedbedPython.FunsPart022 use skip_dots_loop-eq_def as loop_eq
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

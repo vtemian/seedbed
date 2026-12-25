@@ -1,0 +1,97 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
+from ml.Base.Data use true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart023 use memoized
+from ml.SeedbedPython.Types use Memoized
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.FreshMemo as memo
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, state_code, step_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, prove
+from Rattle.seedbed_python.specs.Lookahead use Test, Run as Flag
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.TokenChoice use decide, resolve
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Bool use true≢false
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Switch : Type 1
+Switch = Parser → ℕ → ℕ → Type 0
+
+abbrev pub gate : Count → Run match_code → Run match_code → Run match_code
+gate b left right = ite (Nat-Ltᵖ 32 (count b)) ⦃h = Nat-dec_lt 32 (count b)⦄ left right
+
+pub wide : (b : Count) (left right : Run match_code) →
+    (32 < count b → gate b left right ≡ left) × (¬ (32 < count b) → gate b left right ≡ right)
+wide b left right =
+    let c = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+    let p = Nat-Ltᵖ 32 (count b) in
+    let d = Nat-dec_lt 32 (count b) in
+    (λ high. ite-eq_left p d (to_lt _ _ high) (Run match_code) c left right,
+     λ low. ite-eq_right p d (λ z. low (from_lt _ _ z)) (Run match_code) c left right)
+
+pub guarded : {op : Flag} {P : Type 0} → Test op P → (left right : Run match_code) →
+    let a = decide (state_code step_code) op left right in (P → a ≡ left) × (¬ P → a ≡ right)
+guarded {op} t left right =
+    let c = state_code step_code in
+    (λ h. resolve c op left right t true (λ _. h, λ _. refl),
+     λ h. resolve c op left right t false (λ eq. absurd (true≢false (sym eq)), λ seen. absurd (h seen)))
+
+mod _ (w : Memoized) (P : Domain) where
+  abbrev call : Rule
+  call src s p b = memoized src s p b w
+
+  abbrev pub Routes : Rule → Rule → Switch → Type 0
+  Routes g fast C = (src : Bytes) (s : model.Parser) (p b : Count) →
+      (C (project.parser-Parser s) (count p) (count b) → g src s p b ≡ fast src s p b) ×
+      (¬ C (project.parser-Parser s) (count p) (count b) → g src s p b ≡ call src s p b)
+
+  mod _ (g fast : Rule) (C : Switch) (Q : Domain) (route : Routes g fast C) where
+    abbrev Direct : Domain
+    Direct xs old i d = (C old i d → Q xs old i d) ×
+        (¬ C old i d → Get old i (memo.tag w P) rt.Unknown → P xs old i d)
+
+    abbrev Either : Evidence
+    Either xs old new i d r = (C old i d × Claim word_code project.tree-NodeId fast Q xs old new i d r) ⊎
+        ((¬ C old i d) × memo.Lookup w P xs old new i d (memo.tag w P) r)
+
+    pub either : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Either xs old new i d r → Claim word_code project.tree-NodeId g Direct xs old new i d r
+    either xs old new i d r h ready src s p b text same pos budget =
+        let D = C (project.parser-Parser s) (count p) (count b) in
+        let there : C old i d → D = λ given. coe 0 1 (j. C (same j) (pos j) (budget j)) given in
+        let back : D → C old i d = λ given. coe 1 0 (j. C (same j) (pos j) (budget j)) given in
+        elim h [
+          | inl a ↦
+              let z = a.1 (ready.0 a.0) src s p b text same pos budget in
+              (z.0, (route src s p b).0 (there a.0) ∙ z.1, z.2)
+          | inr a ↦
+              let z = a.1 (λ _. memo.tag w P) (ready.1 a.0) src s p b text same pos budget in
+              (z.0, (route src s p b).1 (λ c. a.0 (back c)) ∙ z.1, z.2)
+        ]
+
+    abbrev pub entry : Plan word_code project.tree-NodeId
+    entry = depth word_code project.tree-NodeId (g, Direct, Either, either)
+
+    abbrev pub Enabled : Domain
+    Enabled = entry.1
+
+    abbrev pub Parse : Rule → Evidence
+    Parse op = Claim word_code project.tree-NodeId op Enabled
+
+    pub parse : (op : Rule) → op ≡ entry.0 → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        entry.2 xs old new i d r → Parse op xs old new i d r
+    parse op eq = prove word_code project.tree-NodeId op entry eq

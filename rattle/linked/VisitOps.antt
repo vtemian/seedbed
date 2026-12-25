@@ -8,10 +8,10 @@ from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none,
     Nat-Ltᵖ, Nat-dec_lt, Unit-unit
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use check-complex-keys, check-complex-keys-loop, check-complex-value, kind_at_index,
+from ml.SeedbedPython.FunsPart022 use check-complex-keys, check-complex-keys-loop, check-complex-value, kind_at_index,
     mark-list, mark-module, mark-optional, mark-statement, mark_branches, mark_case, mark_handler, seedbed_python-check-mark as mark,
     visit_kind, visit_marked, visit_pattern
-from ml.SeedbedPython.FunsPart024 use check-complex-keys-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use check-complex-keys-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

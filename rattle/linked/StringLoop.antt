@@ -6,7 +6,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-dec_lt, Nat-Ltᵖ
-from ml.SeedbedPython.FunsPart023 use skip_character
+from ml.SeedbedPython.FunsPart022 use skip_character
 from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Blanks use Native

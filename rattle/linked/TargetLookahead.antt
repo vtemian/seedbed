@@ -7,7 +7,7 @@ from ml.Init.Prelude use ite, inst_decidable_eq_bool, Option-some-con as some
 from ml.Proofs.Parser.FirstRound use first_round-eq_def
 from ml.Proofs.Parser.TPrimaryStep use tp_atom-eq, atom_tail_p
 from ml.SeedbedPython.FunsPart001 use followed_by_lookahead
-from ml.SeedbedPython.FunsPart024 use parse-atom, t_primary-atom, first_round
+from ml.SeedbedPython.FunsPart023 use parse-atom, t_primary-atom, first_round
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -7,9 +7,9 @@ from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, Nat-L
 from ml.Proofs.Parser.BoolOp use bool_operand-eq_def, bool_op-eq_def, conjunction-raw-eq_def,
     parse-conjunction-eq_def, disjunction-raw-eq_def
 from ml.SeedbedPython.FunsPart001 use bool_separator, separator, first_item, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart022 use repeat_separated
-from ml.SeedbedPython.FunsPart023 use conjunction-raw
-from ml.SeedbedPython.FunsPart024 use bool_op, parse-inversion, parse-conjunction, disjunction-raw
+from ml.SeedbedPython.FunsPart021 use repeat_separated
+from ml.SeedbedPython.FunsPart022 use conjunction-raw
+from ml.SeedbedPython.FunsPart023 use bool_op, parse-inversion, parse-conjunction, disjunction-raw
 from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands, Separated-or_conjunction-con as ors,
     BoolOperator, BoolOperator-And-con as both, BoolOperator-Or-con as either
 use ml.SeedbedPython.Types as model
@@ -203,7 +203,7 @@ mod _ (src : Bytes) (p b : Count) (op : BoolOperator) where
               | inl ok ↦
                   let q = ok.1 in
                   let seed = q.3.1 x.value x.end refl refl in
-                  let loop = q.4.2 k tag (rule op)
+                  let loop = q.4.1 k tag (rule op)
                       (subst (λ i. Rest k (input op) (source src) mid i (count b)) (λ j. (sym q.3.0 j).end) ready)
                       src s b seed.0 refl same refl seed.2 in
                   let out = chain model.Sequence-coded match_code (end_step op p x v) project.parser-Sequence hit

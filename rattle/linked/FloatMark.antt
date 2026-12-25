@@ -11,7 +11,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use has_float_mark, has_float_mark-loop, has_float_mark-loop-proof_1,
     closed-957d96e3a304 as dot, closed-dcb83852d1a0 as lower, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use has_float_mark-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use has_float_mark-loop-eq_def
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance

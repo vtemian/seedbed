@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Init.Prelude use Option as Maybe
 from ml.Proofs.Parser.TotalB use parse_type_param-eq_def
 from ml.Proofs.Parser.TypeParamTotal use type_var-eq_def
-from ml.SeedbedPython.FunsPart023 use parse_type_param, parse_type_param_bound as bound, parse_type_param-default as fallback
-from ml.SeedbedPython.FunsPart024 use type_var, type_var-tuple, param_spec
+from ml.SeedbedPython.FunsPart022 use parse_type_param, parse_type_param_bound as bound, parse_type_param-default as fallback
+from ml.SeedbedPython.FunsPart023 use type_var, type_var-tuple, param_spec
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

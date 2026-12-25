@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
@@ -6,28 +6,23 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con, Option-some-con, ite
 from ml.Proofs.Parser.LoopTryTotal use parse-statements-eq_def
-from ml.SeedbedPython.FunsPart024 use parse-statements, repeat-statement
+from ml.SeedbedPython.FunsPart023 use parse-statements, repeat-statement
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BatchStep use Compare, Answer
-from Rattle.seedbed_python.specs.BatchLoop use Lines, Repeat as Batches
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view, give, returned_list
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
 from Rattle.seedbed_python.specs.ParserInput use begin
-from Rattle.seedbed_python.specs.PassLoop use final, Repeat
-from Rattle.seedbed_python.specs.PassNode use Basic
-from Rattle.seedbed_python.specs.Quiet use Flat
-from Rattle.seedbed_python.specs.SingleLine use Line, advanced, Stored
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
-from Rattle.seedbed_python.specs.Stopped use Front, match_code as lists
+from Rattle.seedbed_python.specs.Stopped use match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from RattleGenerated.Prelude use List, Result, Ok, Err, Some, None, [], ◌∷◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, Ok, Err, Some, None, [], ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -38,9 +33,6 @@ Seq = rt.parser-Sequence
 
 abbrev pub start : ℕ → Seq
 start i = record { items = []; end = i }
-
-abbrev pub body : Parser → ℕ → rt.parser-Hit (List rt.tree-NodeId)
-body old i = record { value = [ (advanced old i).value ]; end = i + 1 + 1 }
 
 abbrev pub decide : Count → model.Sequence → model.Parser → Run lists
 decide p q s = ite (Eqᵖ Count q.end p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p⦄
@@ -93,15 +85,6 @@ compare_all xs old new i d r stop step src s p budget bytes st pos bound =
               (subst (λ j. Passed (Post j r) r new new a.2) pos a.4) (finish p new r)) in
     (z.0, parse-statements-eq_def src s p budget ∙ z.1, z.2)
 
-compare : (xs : List ℕ) (old new : Parser) (i d n : ℕ) (r : Out) (v : Answer) → n + 1 ≡ d →
-    Compare xs old n (start i) new v → Passed (Post i r) r new new v → Parse xs old new i d r
-compare xs old new i d n r v depth loop post =
-    compare_all xs old new i d r (λ zero. absurd (grind only (zero, depth))) (λ _. (n, depth, v, loop, post))
-
-abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Keywords xs old new i d r = Lines old.tokens i → 66 ≤ d → Parse xs old new i d r ×
-    (Basic old.tokens → Flat old.arena → Flat new.arena)
-
 mod _ (i : ℕ) (new : Parser) (r : Out) (v : Answer) where
   abbrev pub ResultOf : Type 0
   ResultOf = ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e)) ⊎
@@ -110,30 +93,3 @@ mod _ (i : ℕ) (new : Parser) (r : Out) (v : Answer) where
   pub passed : ResultOf → Passed (Post i r) r new new v
   passed (inl a) = subst (Passed (Post i r) r new new) (sym a.1) (a.2, refl)
   passed (inr a) = subst (Passed (Post i r) r new new) (sym a.1) a.2
-
-pub keyword_statements_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (66 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (items : List rt.tree-NodeId) × (items ≡ []) ×
-        (v : Answer) × Batches xs old n (record { items = items; end = i }) new v × ResultOf i new r v) →
-    Keywords xs old new i d r
-keyword_statements_model xs old new i d r h lines deep =
-    let a = h deep in
-    let child = subst (λ items. Batches xs old a.0 (record { items = items; end = i }) new a.4) a.3 a.5 in
-    let loop = child lines (grind only (deep, a.1)) in
-    (compare xs old new i d a.0 r a.4 a.1 loop.0 (passed i new r a.4 a.6), loop.1)
-
-abbrev pub Statements : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Statements xs old new i d r = (t : rt.token-Token) → Line old i t → Front old (i + 1 + 1) d →
-    Parse xs old new i d r × (r ≡ Ok (Some (body old i))) × Stored old new i t
-
-pub pass_statements_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (66 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (items : List rt.tree-NodeId) × (items ≡ []) ×
-        (v : Result Seq rt.error-ParseError) × Repeat xs old n (record { items = items; end = i }) new v ×
-        (v ≡ Ok (final xs old n (start i)) → r ≡ Ok (Some (body old i)))) →
-    Statements xs old new i d r
-pass_statements_model xs old new i d r h t line front =
-    let a = h front.0 in
-    let child = subst (λ items. Repeat xs old a.0 (record { items = items; end = i }) new a.4) a.3 a.5 in
-    let loop = child t (line, (grind only (a.1, front.0), front.1), grind) in
-    let ok = a.6 loop.0 in
-    (compare xs old new i d a.0 r (Ok (final xs old a.0 (start i))) a.1 loop.1.1
-        ((λ eq. absurd (grind only eq)), λ _. ok), ok, loop.1.0)

@@ -3,15 +3,16 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as succe
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
 from ml.Init.Prelude use List, List-nil-con as nil, List-cons-con as cons, Option-none-con, Option-some-con
 from ml.Proofs.Parser.AugassignStep use aug_fn, aug_fn-eq_def, aug_table, parse-augassign-eq
 from ml.SeedbedPython.FunsPart001 use parse-augassign, matched, closed-07836c1086ad as one
 from ml.SeedbedPython.Types use closed-774f6e9a475c as Row, closed-7fce70e8514e as Step,
-    closed-bfc6878349c0 as step_code, closed-b7b0e7b953f2 as Pair, closed-021349753258 as code
+    closed-bfc6878349c0 as step_code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Actions use follow, update
+from Rattle.seedbed_python.specs.Actions use follow, state_code, update
 from Rattle.seedbed_python.specs.Lookahead use consume
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Returns, result
@@ -21,6 +22,12 @@ from Rattle.seedbed_python.specs.TokenChoice use pick
 from Rattle.seedbed_python.specs.Trace use Run
 from RattleGenerated.Prelude use Ok, None, Some, Option, Result, ◌⊎◌, inl, inr
 from std.Path use ap, subst, ◌∙◌, ◌≡◌
+
+abbrev Pair : Type 0
+Pair = Step × model.Parser
+
+abbrev code : Coded Pair
+code = state_code step_code
 
 abbrev Native : Type 0
 Native = Result (Option (rt.parser-Hit rt.tree-Operator)) rt.error-ParseError

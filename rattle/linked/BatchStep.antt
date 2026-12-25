@@ -7,8 +7,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.LoopTryTotal use repeat-statement-eq_def
 from ml.SeedbedPython.FunsPart001 use seq_extend
-from ml.SeedbedPython.FunsPart022 use statement-list-match_3
-from ml.SeedbedPython.FunsPart024 use statement_batch, repeat-statement, repeat-statement-loop, repeat-statement-loop-eq_def
+from ml.SeedbedPython.FunsPart021 use statement-list-match_3
+from ml.SeedbedPython.FunsPart023 use statement_batch, repeat-statement, repeat-statement-loop, repeat-statement-loop-eq_def
 from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 as run_code,
     closed-f8172500b99d as Matches, closed-bf4a85f97b96 as matches
 use ml.SeedbedPython.Types as model

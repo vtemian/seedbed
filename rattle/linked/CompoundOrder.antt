@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
-from ml.SeedbedPython.FunsPart023 use compound_function_def, compound_try, parse-match_stmt
-from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+from ml.SeedbedPython.FunsPart022 use compound_function_def, compound_try, parse-match_stmt
+from ml.SeedbedPython.FunsPart023 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
     parse_compound_stmt
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep

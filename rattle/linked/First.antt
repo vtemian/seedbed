@@ -17,7 +17,7 @@ from ml.Proofs.Lexical.DeclarationLoop use declared-name-eq, coding_f, head-line
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.LineMap use pair_val, name_pair
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart024 use declared-name
+from ml.SeedbedPython.FunsPart023 use declared-name
 from ml.SeedbedPython.Types use Run-line_text-con as text, Run-line_blank-con as blank, Run-encoding_name-con as name
 from ml.Spec.Lexical.Encoding use Spec-encoding_declaration, Spec-coding_at
 from Rattle.seedbed_python.types use LineText

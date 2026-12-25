@@ -7,7 +7,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.TotalA use strings_full-eq_def, template-strings-eq_def
 from ml.SeedbedPython.FunsPart001 use concatenate_strings, concatenate_tstrings
-from ml.SeedbedPython.FunsPart024 use parse-tstring, strings_full, template-strings
+from ml.SeedbedPython.FunsPart023 use parse-tstring, strings_full, template-strings
 from ml.SeedbedPython.Types use TokenKind-tstring_start-con as ts
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

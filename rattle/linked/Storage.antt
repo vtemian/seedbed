@@ -11,7 +11,7 @@ from ml.Base.Nat use Nat-div
 from ml.Init.Data.List.Basic use List-replicate
 from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con
 from ml.Proofs.Parser.Entry use memo_row_clone
-from ml.SeedbedPython.FunsPart001 use empty_slot, closed-2b3e25d67008 as two, closed-3a1e5d14a36f as zero32,
+from ml.SeedbedPython.FunsPart001 use empty_slot, closed-2b3e25d67008 as two, closed-02e46e2c8082 as zero32,
     closed-7e3e49fe0ab6 as four
 from ml.SeedbedPython.FunsPart023 use empty_row, empty-memo, MemoRow-core_clone_clone as clone
 use ml.SeedbedPython.Types as model

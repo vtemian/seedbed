@@ -1,12 +1,18 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
-from ml.SeedbedPython.FunsPart023 use parenthesized_target
-from ml.SeedbedPython.FunsPart024 use attribute-target, subscript-target, parse_t_primary, tuple-target,
+from ml.SeedbedPython.FunsPart001 use bare_name
+from ml.SeedbedPython.FunsPart022 use parenthesized_target
+from ml.SeedbedPython.FunsPart023 use memoized, parse-star-atom, attribute-target, subscript-target, parse_t_primary, tuple-target,
     del_parenthesized, del_tuple, star_targets_several, single-star-target, starred-target
 from ml.SeedbedPython.Types use Memoized-target_with_star_atom-con as store_key, Memoized-del_target-con as del_key,
     Memoized-star_target-con as star_key, ExprContext, ExprContext-store-con as store, ExprContext-del-con as del
 use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Bypass as bypass
+use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
-from Rattle.seedbed_python.specs.ChildNode use Hit, Exact
+from Rattle.seedbed_python.specs.Actions use state_code, step_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BareName use Bare, bare
+from Rattle.seedbed_python.specs.ChildNode use Hit, Exact, Rule
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.CommaLoop use Spec, target, deleting, Rest, using
@@ -14,10 +20,11 @@ from Rattle.seedbed_python.specs.DisplayInput use before, descend, open_at
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.FreshMemo use Enabled
-from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PrimaryTail use NextAt
 from Rattle.seedbed_python.specs.TargetStart use Input, index
+from Rattle.seedbed_python.specs.TokenChoice use decide
 from RattleGenerated.Prelude use Ok, None, Some
 
 abbrev pub Family : Type 1
@@ -27,7 +34,7 @@ abbrev pub base : Family
 base = ((λ xs old i d. Ready old i d store_key), (λ xs old i d. Ready old i d del_key), λ _ _ _ _. ⊥)
 
 abbrev pub elements : ℕ → Family → Domain
-elements zero v = λ xs old i d. Ready old i d star_key
+elements zero v = λ _ _ _ _. ⊥
 elements (suc n) v = v.2
 
 abbrev pub series : Spec → Domain → Domain
@@ -62,7 +69,21 @@ members k P n atom =
 abbrev pub Need : Domain → Domain
 Need F xs old i d = Has old.tokens i rt.Star → ¬ Has old.tokens (i + 1) rt.Star → F xs old (i + 1) d
 
+abbrev entered : Rule
+entered src s p b = decide (state_code step_code) (bare_name s p b) (parse-star-atom src s p b) (memoized src s p b star_key)
+
+pub route : (P : Domain) → bypass.Routes star_key P entered parse-star-atom Bare
+route P src s p b = bypass.guarded (bare s p b) (parse-star-atom src s p b) (memoized src s p b star_key)
+
+mod _ (P Q : Domain) where
+  abbrev pub star_entry : Plan word_code project.tree-NodeId
+  star_entry = bypass.entry star_key P entered parse-star-atom Bare Q (route P)
+
+  abbrev pub Star : Domain
+  Star = star_entry.1
+
 abbrev pub advance : Domain × Domain → ℕ → Family → Family
 advance P n v =
-    let w = Enabled store_key (members store P n (writing v.0 (elements n v))) in
-    (w, Enabled del_key (members del P n (removal v.1)), Enabled star_key (before starred-target (Need v.2) w))
+    let atom = writing v.0 (elements n v) in
+    let w = Enabled store_key (members store P n atom) in
+    (w, Enabled del_key (members del P n (removal v.1)), Star (before starred-target (Need v.2) w) atom)

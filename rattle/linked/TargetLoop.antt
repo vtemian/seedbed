@@ -2,7 +2,7 @@ from Prim.Native.Nat use ℕ, zero, suc
 from ml.Base.Data use true
 from ml.Proofs.Parser.StarTargetTotal use parse-star_targets_list-seq-eq_def
 from ml.Proofs.Parser.TargetTotal use parse_del_targets-eq_def
-from ml.SeedbedPython.FunsPart024 use parse_del_targets, parse-star_targets_list-seq
+from ml.SeedbedPython.FunsPart023 use parse_del_targets, parse-star_targets_list-seq
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
@@ -37,10 +37,9 @@ mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
   del_target_item h more zero = h
   del_target_item h more (suc n) = more n
 
-  pub star_target_item : Item loop.target xs old new i d r → Star xs old new i d r →
-      (n : ℕ) → Item (target n) xs old new i d r
-  star_target_item h more zero = h
-  star_target_item h more (suc n) = more (suc n)
+  pub star_target_item : Star xs old new i d r → (n : ℕ) → Item (target n) xs old new i d r
+  star_target_item more zero = λ ready. absurd ready
+  star_target_item more (suc n) = more (suc n)
 
 mod _ (g : ℕ → loop.Spec) (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0

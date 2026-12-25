@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
 from ml.Proofs.Parser.TotalB use parse_sequence_pattern-eq_def
-from ml.SeedbedPython.FunsPart023 use atom_parenthesized
-from ml.SeedbedPython.FunsPart024 use atom_bracketed, parse-tuple, parse-group, parse-genexp, parse-list, parse-listcomp,
+from ml.SeedbedPython.FunsPart022 use atom_parenthesized
+from ml.SeedbedPython.FunsPart023 use atom_bracketed, parse-tuple, parse-group, parse-genexp, parse-list, parse-listcomp,
     atom_braced, parse-dict, parse-set, parse-dictcomp, parse-setcomp,
     parse_sequence_pattern, bracket_sequence, parenthesized_sequence, parse-atom
 from ml.SeedbedPython.Types use TokenKind-lpar-con as par, TokenKind-lsqb-con as sqb, TokenKind-lbrace-con as brace

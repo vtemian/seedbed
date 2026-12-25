@@ -6,9 +6,9 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.Cond use conditional-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart023 use parse-disjunction
-from ml.SeedbedPython.FunsPart024 use conditional, conditional-body
+from ml.SeedbedPython.FunsPart021 use parse-expression
+from ml.SeedbedPython.FunsPart022 use parse-disjunction
+from ml.SeedbedPython.FunsPart023 use conditional, conditional-body
 from ml.SeedbedPython.Types use TokenKind-kw_if-con as when, TokenKind-kw_else-con as otherwise
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

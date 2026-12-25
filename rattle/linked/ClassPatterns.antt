@@ -8,7 +8,7 @@ from ml.Proofs.Parser.LiteralPatternTotal use class_without_arguments-eq_def, cl
     class_keywords-eq_def, class_positional_keywords-eq_def
 from ml.Proofs.Parser.TotalB use parse_class_pattern-eq_def
 from ml.SeedbedPython.FunsPart001 use class_node, no_arguments, empty-pairs, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use class_head, parse_positional_patterns, parse-keyword-patterns,
+from ml.SeedbedPython.FunsPart023 use class_head, parse_positional_patterns, parse-keyword-patterns,
     class_without_arguments, class_positional, class_keywords, class_positional_keywords, parse_class_pattern
 from ml.SeedbedPython.Types use TokenKind-rpar-con as right, TokenKind-comma-con as comma,
     seedbed_python-parser-pattern-ClassArguments-coded as args, PairItem-Keyword-con as keyword

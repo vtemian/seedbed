@@ -1,38 +1,32 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind
 from ml.Base.Data use Prod-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.ListFile use parse-file-eq, file_body, file_tail
-from ml.SeedbedPython.FunsPart024 use parse-file, parse-statements
+from ml.SeedbedPython.FunsPart023 use parse-file, parse-statements
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep
-from Rattle.seedbed_python.specs.BatchLoop use Lines
-from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Extend use code as vec_code
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, hit, Calls, tail
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
 from Rattle.seedbed_python.specs.KeywordRules use miss, with_depth
 from Rattle.seedbed_python.specs.ParserInput use begin
-from Rattle.seedbed_python.specs.PassStatements use Keywords
-from Rattle.seedbed_python.specs.PassNode use Basic
-from Rattle.seedbed_python.specs.Quiet use Flat, Inert
-from Rattle.seedbed_python.specs.Statements use Last
 from Rattle.seedbed_python.specs.Results use Word, Returns
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use choose
-from RattleGenerated.Prelude use List, Option, Some, None, [], Ok, Err, length, inl, inr
-from native.List use get_elem?, get_elem?-eq-none
-from native.Decide use dec_lt
-from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use List, Option, Some, None, [], Err
+from std.Path use refl, ◌∙◌, ◌≡◌
 
 abbrev pub pair : Coded (Vec Word × Count)
 pair = Prod-coded (Vec Word) ⦃cα = vec_code⦄ Count ⦃cβ = index_code⦄
@@ -56,28 +50,9 @@ abbrev pub found : ℕ → Option Item → Item
 found i None = record { value = []; end = i }
 found i (Some z) = z
 
-abbrev Kept : Parser → Parser → NativeStep → Type 0
-Kept mid new r = (h : Hit) → r ≡ Ok (Some h) → Flat mid.arena → Flat new.arena
-
-pub finish_flat : (mid new : Parser) (r : NativeStep) (body ignores : rt.tree-NodeList) →
-    ((h : Hit) → r ≡ Ok (Some h) →
-        (length new.arena.nodes ≡ length mid.arena.nodes + 1) ×
-        ((j : ℕ) → j < length mid.arena.nodes → get_elem? new.arena.nodes j ≡ get_elem? mid.arena.nodes j) ×
-        Last new.arena.nodes h.value (rt.tree-NodeKind.Mod (rt.tree-Mod.Module body ignores))) →
-    Kept mid new r
-finish_flat mid new r body ignores added h ok flat j x at =
-    let a = added h ok in
-    elim (dec_lt j (length mid.arena.nodes)) [
-      | yes inside ↦ flat j x (sym (a.1 j inside) ∙ at)
-      | no last ↦
-          let eq : x.kind ≡ rt.tree-NodeKind.Mod (rt.tree-Mod.Module body ignores) =
-              grind only (at, last, a.0, a.2, get_elem?-eq-none new.arena.nodes {n = j}) in
-          subst Inert (sym eq) tt
-    ]
-
 abbrev pub Post : Parser → Parser → ℕ → NativeStep → Option Item → Type 0
 Post mid new i r x = (items : Ids) × (j : ℕ) × (items ≡ (found i x).value) × (j ≡ (found i x).end) ×
-    Cases mid new j rt.EndOfFile r (Calls mid new items i (j + 1) r) × Kept mid new r
+    Cases mid new j rt.EndOfFile r (Calls mid new items i (j + 1) r)
 
 abbrev pub project_pair : Vec Word × Count → Ids × ℕ
 project_pair x = (values x.0, count x.1)
@@ -99,16 +74,6 @@ next mid new i r p pos x s same h =
             (λ calls seen. tail mid new h.0 i h.1 r calls (grind only (same, eq, seen))
                 s q.0 p q.1 same (λ u. (eq u).0) pos (λ u. (eq u).1)))
 
-abbrev pub File : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-File xs old new i d r = Lines old.tokens i → 67 ≤ d → Exact parse-file xs old new i d r ×
-    (Basic old.tokens → Kept old new r)
-
-preserve : (mid new : Parser) (i : ℕ) (r : NativeStep) (v : Out) →
-    Outcome mid new r (Post mid new i r) v → Kept mid new r
-preserve mid new i r v (inl a) = λ z ok. absurd (grind only (ok, a.2))
-preserve mid new i r v (inr (inl a)) = a.1.5
-preserve mid new i r v (inr (inr a)) = a.2.5
-
 pub compare_file : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) →
     (0 < d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Model vec_code values parse-statements xs old mid i n v ×
@@ -124,13 +89,3 @@ compare_file xs old new i d r stop step src s p budget bytes st pos bound =
               a.3 (a.4 src s p b bytes st pos (grind only (left, bound, a.1)))
               (passed a.2 new r post a.3 a.5) (next a.2 new i r p pos)) in
     (z.0, (λ j. parse-file-eq j src s p budget) ∙ z.1, z.2)
-
-pub batch_file_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (67 ≤ d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : Out) × Keywords xs old mid i n v ×
-        Outcome mid new r (Post mid new i r) v) → File xs old new i d r
-batch_file_model xs old new i d r h lines deep =
-    let a = h deep in
-    let child = a.4 lines (grind only (deep, a.1)) in
-    (compare_file xs old new i d r (λ zero. absurd (grind only (deep, zero)))
-        (λ _. (a.0, a.1, a.2, a.3, child.0, a.5)), λ basic hit ok flat.
-        preserve a.2 new i r a.3 a.5 hit ok (child.1 basic flat))

@@ -6,8 +6,8 @@ from ml.Proofs.Parser.TstringFmtFieldBody use parse-tstring-format_spec_replacem
 from ml.Proofs.Parser.TstringSpecs use parse-tstring_middle_eq, parse-tstring-format_spec_eq
 from ml.Proofs.Parser.TotalA use repeat-fstring_middle-eq_def, repeat-tstring_middle-eq_def,
     repeat-format_spec-eq_def, repeat-tstring-format_spec-eq_def
-from ml.SeedbedPython.FunsPart023 use parse-tstring-format_spec
-from ml.SeedbedPython.FunsPart024 use parse-fstring_replacement_field as field,
+from ml.SeedbedPython.FunsPart022 use parse-tstring-format_spec
+from ml.SeedbedPython.FunsPart023 use parse-fstring_replacement_field as field,
     parse-tstring_replacement_field as interpolation, parse-tstring-format_spec_replacement_field as nested,
     parse-fstring_middle, parse-tstring_middle, parse-fstring-format_spec,
     repeat-fstring_middle, repeat-fstring_middle_loop, repeat-fstring_middle_loop-eq_def,

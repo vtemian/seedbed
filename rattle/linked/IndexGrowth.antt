@@ -2,7 +2,6 @@ from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
 from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep
-from Rattle.seedbed_python.specs.Atom use Allowed as Basic
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 use Rattle.seedbed_python.specs.DisplayChoice as choice
 use Rattle.seedbed_python.specs.DisplayInput as nested
@@ -21,7 +20,7 @@ from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
 use Rattle.seedbed_python.specs.PrimaryEntry as entry
-from Rattle.seedbed_python.specs.PrimaryRaw use Enabled, Later as Progress
+from Rattle.seedbed_python.specs.PrimaryRaw use Later as Progress
 from Rattle.seedbed_python.specs.StringDepth use cover
 from Rattle.seedbed_python.specs.StringEntry use Active as StringInput
 from Rattle.seedbed_python.specs.Subscript use Open
@@ -79,8 +78,7 @@ mod _ (n : ℕ) (xs : List ℕ) where
           ((n, c.0), λ v last. (n, c.1 v last))))
 
   strings : (s : Parser) (i d : ℕ) → nested.Strings (inputs n) n xs s i d → StringInput xs s i d
-  strings s i d (inl plain) = inl plain
-  strings s i d (inr below) = inr (λ seen. cover xs d (λ t j b lt. (n, below t j b lt)) s i)
+  strings s i d below = λ seen. cover xs d (λ t j b lt. (n, below t j b lt)) s i
 
   pub lift : (i d : ℕ) (s : Parser) → nested.Allowed (inputs n) n xs s i d → Allowed xs s i d
   lift i d s h b depth =
@@ -92,17 +90,6 @@ mod _ (n : ℕ) (xs : List ℕ) where
         λ mid eq. braces mid i b (a.3 mid eq))
 
 mod _ (xs : List ℕ) (i d : ℕ) where
-  allow : (s : Parser) → Basic xs s i d → Allowed xs s i d
-  allow s h b depth =
-      let a = h b depth in
-      (inl a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
-          λ mid eq seen. absurd (a.2 (grind only (eq, seen))),
-          λ mid eq seen. absurd (a.3 (grind only (eq, seen))))
-
-  absent : (n : ℕ) (s : Parser) (j : ℕ) → Generator zero xs s j d → Generator n xs s j d
-  absent zero s j h = h
-  absent (suc n) s j h = λ m eq p pos seen. absurd (h seen)
-
   mod _ (A : Domain) (to_atom : (s : Parser) → A xs s i d → Allowed xs s i d) (n g : ℕ)
       (convert : (s : Parser) (j : ℕ) → Generator g xs s j d → Generator n xs s j d)
       (args : (s : Parser) (j : ℕ) → Arguments g xs s j d → Arguments n xs s j d) where
@@ -156,19 +143,6 @@ pub left_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
     ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → Lookup xs old new i d name r
 left_primary = left_at primary Later
 
-abbrev pub Parse : Evidence
-Parse xs old new i d r = (n : ℕ) → entry.With (Enabled (Open n)) xs old new i d r
-
-pub primary_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Depth old new i d r (λ m. Left xs old new i m rt.Primary r × Lookup xs old new i m rt.Primary r) →
-    Parse xs old new i d r
-primary_entry xs old new i d r h n =
-    entry.primary_entry Basic (Enabled (Open n)) xs old new i d r
-        (h.0, λ pos. let a = h.1 pos in
-          (a.0, a.1, (a.2.0, λ tag ready. a.2.1 n tag (λ fresh fuel.
-              extend xs i a.0 Basic (allow xs i a.0) n zero (absent xs i a.0 n)
-                  (λ s j h seen. absurd (h seen)) fuel old rt.NoMatch i (ready fresh fuel)))))
-
 abbrev pub Nested : Evidence
 Nested xs old new i d r = (n : ℕ) → entry.From (nested.Allowed (inputs n) n) (nested.Later (inputs n) n) xs old new i d r
 
@@ -181,13 +155,3 @@ nested_primary xs old new i d r h n =
           (a.0, a.1, (a.2.0, λ tag ready. a.2.1 (suc n) tag (λ fresh fuel.
               extend xs i a.0 (nested.Allowed (inputs n) n) (lift n xs i a.0) (suc n) (suc n)
                   (λ s j q. q) (λ s j q. q) fuel old rt.NoMatch i (ready fresh fuel)))))
-
-abbrev pub Display : Evidence
-Display xs old new i d r = (n : ℕ) → entry.From Allowed (Later n) xs old new i d r
-
-pub display_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Depth old new i d r (λ m. Left xs old new i m rt.Primary r × Lookup xs old new i m rt.Primary r) →
-    Display xs old new i d r
-display_primary xs old new i d r h n =
-    entry.primary_entry Allowed (Later n) xs old new i d r
-        (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (a.2.0, a.2.1 n)))

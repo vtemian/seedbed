@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.DefinitionTotal use function_parameters-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-params
-from ml.SeedbedPython.FunsPart024 use function_parameters, function_tail
+from ml.SeedbedPython.FunsPart021 use parse-params
+from ml.SeedbedPython.FunsPart023 use function_parameters, function_tail
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

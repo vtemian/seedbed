@@ -6,8 +6,8 @@ from ml.Init.Prelude use Option-some-con as some
 from ml.Proofs.Parser.LoopTryHelpers use named_clause-eq_def, except-named-eq_def, except-star-named-eq_def
 from ml.SeedbedPython.FunsPart001 use node-range, closed-07836c1086ad as one, closed-2b3e25d67008 as two,
     closed-e44edb300cb7 as three
-from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart024 use handler_body, named_clause, except-named, except-star-named
+from ml.SeedbedPython.FunsPart021 use parse-expression
+from ml.SeedbedPython.FunsPart023 use handler_body, named_clause, except-named, except-star-named
 from ml.SeedbedPython.Types use TokenKind-kw_as-con as kw, TokenKind-name-con as name, TokenKind-colon-con as colon
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -15,7 +15,7 @@ from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.StringRes use Proofs-Lexical-Strings-cend as cend, Proofs-Lexical-Strings-skip as skip
 from ml.Proofs.Lexical.StringScan use character_end-eq, skip_character_eq, bytes_of
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use character_end, skip_character
+from ml.SeedbedPython.FunsPart022 use character_end, skip_character
 from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal, Literal-text-con as text, Literal-bytes-con as bytes
 from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
     Spec-LexError-unexpected_byte-con as unexpected

@@ -3,9 +3,9 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as succe
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Init.Prelude use Option-none-con, Option-some-con
 from ml.Proofs.Parser.Repeat use repeat_separated-eq_def
-from ml.SeedbedPython.FunsPart022 use repeat_separated
-from ml.SeedbedPython.FunsPart023 use repeat_separated_loop
-from ml.SeedbedPython.FunsPart024 use separated_item, repeat_separated_loop-eq_def
+from ml.SeedbedPython.FunsPart021 use repeat_separated
+from ml.SeedbedPython.FunsPart022 use repeat_separated_loop
+from ml.SeedbedPython.FunsPart023 use separated_item, repeat_separated_loop-eq_def
 from native.List use length
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -17,13 +17,13 @@ from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
 from Rattle.seedbed_python.specs.OperandCursor use RuleKind, Input, Rest
 from Rattle.seedbed_python.specs.RepeatStep use Program, recover, failed, missed, stalled, grow
-from Rattle.seedbed_python.specs.Separated use Available, at_cursor, Item, Kept, Following
+from Rattle.seedbed_python.specs.Separated use Supported, Item
 from Rattle.seedbed_python.specs.Steps use Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use Result, Ok, Err, Some, None, inl, inr
-from std.List use List, [], ◌∷◌, ◌++◌
-from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use Result, Ok, Err, Some, None, inl, inr, [], ◌∷◌
+from std.List use List, ◌++◌
+from std.Path use sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
@@ -112,53 +112,46 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : rt.parser-Separated) (seed :
       Trace (separated k) xs old d seed mid current × Rest k (Input k u) xs mid current.end d
 
   abbrev pub Track : Parser → Seq → Type 0
-  Track mid current = ((k : model.Separated) → w ≡ project.parser-Separated k → Available w k old.tokens d →
-      Trace (separated k) xs old d seed mid current) × Kept w old mid d × Active mid current
+  Track mid current = ((k : model.Separated) → w ≡ project.parser-Separated k → Supported k →
+      Trace (separated k) xs old d seed mid current) × Active mid current
 
   pub begin_repeat : Track old seed
-  begin_repeat = ((λ k _ _. begin (separated k) xs old d seed), (λ _ _ _ flat. flat),
+  begin_repeat = ((λ k _ _. begin (separated k) xs old d seed),
       λ k _ _ ready. (begin (separated k) xs old d seed, ready))
 
   apply_item : (mid new : Parser) (i : ℕ) (v : NativeStep) → Item xs mid new i d w v →
       (k : model.Separated) → w ≡ project.parser-Separated k → (u : RuleKind k) →
       Rest k (Input k u) xs mid i d → Exact (separated k).0 xs mid new i d v
   apply_item mid new i v item k kind u ready =
-      item.0 k kind (λ t test seen. inr (u, (ready 1).0 t (subst (λ z. Model-separator z t) kind test) seen))
-
-  transfer : (mid new : Parser) → Kept w old mid d → Kept w mid new d → mid.tokens ≡ old.tokens → Kept w old new d
-  transfer mid new before item same tag follow deep flat =
-      item tag (subst Following (sym same) follow) deep (before tag follow deep flat)
+      item k kind (λ t test seen. inr (u, (ready 1).0 t (subst (λ z. Model-separator z t) kind test) seen))
 
   pub keep_repeat : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
-      Item xs mid new current.end d w found → mid.tokens ≡ old.tokens →
+      Item xs mid new current.end d w found →
       (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
       current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
       Track new (record { items = items; end = h.end })
-  keep_repeat mid current new found track item same h items ok more pushed room =
+  keep_repeat mid current new found track item h items ok more pushed room =
       ((λ k kind tag. keep (separated k) xs old d seed mid current new found (track.0 k kind tag)
-          (item.0 k kind (λ t test seen. inl (at_cursor w k old mid d current.end tag same t test seen)))
-          h items ok more pushed room),
-        transfer mid new track.1 item.1 same,
+          (item k kind (λ _ _ _. inl tag)) h items ok more pushed room),
         λ k kind u ready.
-          let a = track.2 k kind u ready in
+          let a = track.1 k kind u ready in
           let eq = apply_item mid new current.end found item k kind u a.1 in
           (keep (separated k) xs old d seed mid current new found a.0 eq h items ok more pushed room,
             λ n. (a.1 (suc n)).1 new h (subst (Exact (separated k).0 xs mid new current.end d) ok eq) more))
 
   abbrev pub Repeat : Parser → Answer → Type 0
-  Repeat new out = ((k : model.Separated) → w ≡ project.parser-Separated k → Available w k old.tokens d →
-      Compare (separated k) xs old d seed new out) × Kept w old new d ×
+  Repeat new out = ((k : model.Separated) → w ≡ project.parser-Separated k → Supported k →
+      Compare (separated k) xs old d seed new out) ×
       ((k : model.Separated) → w ≡ project.parser-Separated k → (u : RuleKind k) →
         Rest k (Input k u) xs old seed.end d → Compare (separated k) xs old d seed new out)
 
   pub end_repeat : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
-      Track mid current → Item xs mid after current.end d w found → mid.tokens ≡ old.tokens → new ≡ after →
+      Track mid current → Item xs mid after current.end d w found → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
-  end_repeat new out mid current after found track item same final exit =
+  end_repeat new out mid current after found track item final exit =
       ((λ k kind tag. stop (separated k) xs old d seed new out mid current after found (track.0 k kind tag)
-          (item.0 k kind (λ t test seen. inl (at_cursor w k old mid d current.end tag same t test seen))) final exit),
-        subst (λ u. Kept w old u d) (sym final) (transfer mid after track.1 item.1 same),
+          (item k kind (λ _ _ _. inl tag)) final exit),
         λ k kind u ready.
-          let a = track.2 k kind u ready in
+          let a = track.1 k kind u ready in
           stop (separated k) xs old d seed new out mid current after found a.0
               (apply_item mid after current.end found item k kind u a.1) final exit)

@@ -2,8 +2,9 @@ from Prim.Native.Nat use ℕ
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.CachedArgument use trailing_keywords-eq_def
 from ml.Proofs.Parser.TotalB use starred_then_double_starred-eq_def, parse-kwargs-eq_def
-from ml.SeedbedPython.FunsPart023 use double_starred-after, parse-kwargs
-from ml.SeedbedPython.FunsPart024 use starred_then_double_starred, trailing_keywords
+from ml.SeedbedPython.FunsPart022 use double_starred-after
+from ml.SeedbedPython.FunsPart023 use parse-kwargs
+from ml.SeedbedPython.FunsPart023 use starred_then_double_starred, trailing_keywords
 from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq,
     KeywordItem-or_starred-con as single, KeywordItem-or_double_starred-con as double
 use ml.SeedbedPython.Types as model

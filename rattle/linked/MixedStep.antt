@@ -10,7 +10,7 @@ from ml.Init.Prelude use inst_b_eq_of_decidable_eq, inst_decidable_eq_bool
 from ml.Proofs.CheckBase use seedbed_python-checkpass-is_string-start-eq as start_eq,
     seedbed_python-checkpass-is_string-end-eq as end_eq
 from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq
-from ml.SeedbedPython.FunsPart023 use is_bytes-literal, is_significant, mixed_step, refuse, string_prefix,
+from ml.SeedbedPython.FunsPart022 use is_bytes-literal, is_significant, mixed_step, refuse, string_prefix,
     seedbed_python-check-is_string-end as closing, seedbed_python-check-is_string-start as opening
 use ml.SeedbedPython.Types as model
 from ml.Spec.Checks use Spec-is_string_start, Spec-is_string_end

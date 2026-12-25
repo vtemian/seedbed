@@ -9,7 +9,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Leᵖ, Nat-dec_le
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-open as opening, close, max_brackets, closes-last-open,
+from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-open as opening, close, max_brackets, closes-last-open,
     seedbed_python-lexer-emit as emit
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, TokenKind, LexError,
     LexError-unmatched_bracket-con as mismatch, LexError-too_many_nested_brackets-con as deep

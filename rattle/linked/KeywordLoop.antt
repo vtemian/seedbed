@@ -8,8 +8,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.TotalB use repeat-keywords-eq_def as start
 from ml.SeedbedPython.FunsPart001 use add-keyword_item as add, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use repeat-keywords-loop as loop, repeat-keywords-loop-eq_def as unroll
-from ml.SeedbedPython.FunsPart024 use repeat-keywords as repeat
+from ml.SeedbedPython.FunsPart022 use repeat-keywords-loop as loop, repeat-keywords-loop-eq_def as unroll
+from ml.SeedbedPython.FunsPart023 use repeat-keywords as repeat
 from ml.SeedbedPython.Types use closed-242bfe508c85 as Run, closed-b224d37ac405 as code,
     TokenKind-star-con as star, KeywordGather as Gather, KeywordGather-coded as seq
 use ml.SeedbedPython.Types as model

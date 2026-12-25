@@ -3,8 +3,8 @@ from ml.Proofs.Parser.FstringWholeStep use parse-fstring-eq
 from ml.Proofs.Parser.StringsLoop use string-part-eq
 from ml.Proofs.Parser.TstringWholeStep use parse-tstring-eq, tstring-raw-eq
 from ml.SeedbedPython.FunsPart001 use parse-string
-from ml.SeedbedPython.FunsPart023 use string-part
-from ml.SeedbedPython.FunsPart024 use parse-fstring, parse-tstring
+from ml.SeedbedPython.FunsPart022 use string-part
+from ml.SeedbedPython.FunsPart023 use parse-fstring, parse-tstring
 from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

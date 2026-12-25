@@ -39,8 +39,8 @@ def render():
     text = """from Prim.Native.Nat use ℕ
 from ml.Base.Data use true, false
 use ml.SeedbedPython.Types as model
-use ml.SeedbedPython.FunsPart022 as early
-use ml.SeedbedPython.FunsPart024 as late
+use ml.SeedbedPython.FunsPart021 as early
+use ml.SeedbedPython.FunsPart023 as late
 use ml.Proofs.Parser.TotalB as expr
 use ml.Proofs.Parser.LiteralPatternTotal as pattern
 use Rattle.seedbed_python.types as rt
@@ -57,7 +57,7 @@ from RattleGenerated.Prelude use List
 from std.Path use refl
 """
     targets = """from Prim.Native.Nat use ℕ
-use ml.SeedbedPython.FunsPart024 as late
+use ml.SeedbedPython.FunsPart023 as late
 use ml.Proofs.Parser.TargetTotal as deletion
 use ml.Proofs.Parser.StarTargetTotal as star
 use Rattle.seedbed_python.types as rt

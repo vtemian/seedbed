@@ -1,22 +1,23 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Slice use Slice-length
 from ml.Base.Data use Bool, ℕ_coded, true, false
 from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Base.Nat use Nat-add, Nat-beq
-from ml.Base.NatLaws use Nat-beq_native, ble_of_le
+from ml.Base.NatLaws use Nat-beq_native, ble_of_le, le_of_ble
+from ml.Base.Notation use ◌≤◌ as under, ◌<◌ as below
 from ml.Init.Control.Except use Except-bind
 from ml.Init.Data.List.BasicAux use List-get_d
-from ml.Init.Prelude use List as LeanList, List-length, Bool-or, Except-ok-con as ok,
-    ite, inst_decidable_eq_bool, Nat-le_of_ble-eq_true
+from ml.Init.Prelude use inst_le_nat, inst_lt_nat, List as LeanList, List-length, Bool-or, Except-ok-con as ok,
+    ite, inst_decidable_eq_bool, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.LineBlanks use whitespace-eq
 from ml.Proofs.Lexical.LineIndent use Proofs-Lexical-Lines-lead_step' as unfold_step, scan_step_eq,
-    lead_res, lead_past, scan-indentation-eq
+    lead_res, lead_past, scan-indentation-eq, lead_spaces
 from ml.Proofs.Lexical.LineMap use lead_of
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero
-from ml.SeedbedPython.FunsPart023 use scan-indentation, scan_step
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zeroed, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use scan-indentation, scan_step
 from ml.SeedbedPython.Types use closed-d19d6e79c153 as Output, seedbed_python-lexer-indentation-Scan as Scan,
     seedbed_python-lexer-indentation-Scan-coded as scan_code
 from ml.Spec.Lexical.LineStructure use closed-27fa6ad8b734 as Status, Spec-Leading as Leading,
@@ -31,12 +32,13 @@ from Rattle.seedbed_python.specs.LeadStep use Step, Cursor, Native, at, view, ob
 from Rattle.seedbed_python.specs.LexerStart use column
 from Rattle.seedbed_python.specs.Lines use starts_gap, whitespace
 from Rattle.seedbed_python.specs.Results use Returns
-from Rattle.seedbed_python.specs.Setup use to_lt
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.OperatorScan use plus
 from Rattle.seedbed_python.specs.Spelling use sum
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, Count
 from Rattle.seedbed_python.specs.TokenErrors use code
-from RattleGenerated.Prelude use List, Ok, Err, length, eqb, ◌||◌, inl, inr, ◌⊎◌
+from RattleGenerated.Prelude use [], ◌∷◌, List, Ok, Err, length, eqb, ◌||◌, inl, inr, ◌⊎◌
 from native.Decide use dec_le
 from native.List use get_or
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
@@ -84,11 +86,104 @@ unfoldable pub Track : List ℕ → ℕ → Cursor → Type 0
 Track xs i v = (gap xs i ≡ false → v ≡ start i) ×
     ((src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Witness src p v)
 
-pub enter_scan : (xs : List ℕ) (i : ℕ) (v : Cursor) → v ≡ start i → Track xs i v
+abbrev Under : ℕ → ℕ → Type 0
+Under = under ⦃i = inst_le_nat⦄
+
+abbrev Below : ℕ → ℕ → Type 0
+Below = below ⦃i = inst_lt_nat⦄
+
+abbrev Spaces : List ℕ → ℕ → ℕ → Type 0
+Spaces xs start stop = (i : ℕ) → start ≤ i → i < stop → get_or xs i 0 ≡ 32
+
+abbrev pub moved : ℕ → ℕ → Cursor
+moved i n = record { end = i + n; line = i; column = record { tab_to_eight = n; tab_as_one = n }; joined = 0 }
+
+relocate : (i n a b c : ℕ) → i ≡ a → n ≡ b → a + b ≡ c →
+    moved i n ≡ record { end = c; line = a; column = record { tab_to_eight = b; tab_as_one = b }; joined = 0 }
+relocate i n a b c first width past =
+    let stop : i + n ≡ c = grind only (first, width, past) in
+    λ j. record { end = stop j; line = first j; column = record { tab_to_eight = width j; tab_as_one = width j }; joined = 0 }
+
+within : (xs : List ℕ) (i : ℕ) → get_or xs i 0 ≡ 32 → i < length xs
+within [] i h = absurd (grind only h)
+within (x ∷ xs) zero h = grind
+within (x ∷ xs) (suc i) h =
+    let rest = within xs i h in grind only rest
+
+origin : (i : ℕ) → moved i 0 ≡ start i
+origin i =
+    let same : i + 0 ≡ i = grind in
+    λ j. record { end = same j; line = i; column = project.lexer-indentation-Column column; joined = 0 }
+
+number : (n : ℕ) → n ≤ 2147483647 → (w : Count) × (n ≡ count w)
+number zero small = (zeroed, refl)
+number (suc n) small =
+    let w = number n (grind only small) in
+    let v = plus w.0 one (grind only (small, w.1)) in
+    (v.0, grind only (w.1, v.2))
+
+spaces : (src : Bytes) (p w e : Count) → count w ≤ 2147483647 → count w ≤ List-length (spec_src src) →
+    count e ≡ count p + count w → Spaces (source src) (count p) (count p + count w) →
+    initial src p ≡ run (spec_src src) (List-length (spec_src src) - count w)
+        (record { stop = count e; line = count p; column = record { tab_to_eight = count w; tab_as_one = count w };
+            cont_line_col = 0 })
+spaces src p w e small room past blank =
+    let s = spec_src src in
+    let i = count p in
+    let n = count w in
+    let f = List-length s - n in
+    let fuel : List-length s ≡ Nat-add f n = grind only (room, sum f n) in
+    let stop : Nat-add i n ≡ count e = grind only (past, sum i n) in
+    let at_space = λ (k : ℕ) (from : Under i k) (until : Below k (Nat-add i n)).
+        let low : i ≤ k = le_of_ble i k (Nat-ble-eq_true_of_le i k from) in
+        let high : k < Nat-add i n = from_lt k (Nat-add i n) until.out in
+        sym (read s k) ∙ blank k low (grind only (high, sum i n)) in
+    ap (λ m. run s m (record { stop = i; line = i; column = Spec-Column-zero; cont_line_col = 0 })) fuel ∙
+        lead_spaces s i n f (Nat-le_of_ble-eq_true n 2147483647 (ble_of_le small)) at_space ∙
+        ap (λ m. run s f (record { stop = m; line = i; column = record { tab_to_eight = n; tab_as_one = n };
+            cont_line_col = 0 })) stop
+
+shift : (p w : Count) → (count p + count w ≤ 18446744073709551615 ⊎ (count w ≡ 0)) →
+    (e : Count) × (count p + count w ≡ count e)
+shift p w (inl room) =
+    let e = plus p w room in
+    (e.0, e.2)
+shift p w (inr none) = (p, grind only none)
+
+spaced : (xs : List ℕ) (i n : ℕ) → Spaces xs i (i + n) → gap xs i ≡ false → n ≡ 0
+spaced xs i zero blank stop = refl
+spaced xs i (suc n) blank stop =
+    let first : get_or xs i 0 ≡ 32 = blank i (grind) (grind) in
+    absurd (grind only (stop, first))
+
+bounded : (xs : List ℕ) (i n : ℕ) → Spaces xs i (i + n) → (i ≤ length xs → i + n ≤ length xs) →
+    (n ≤ length xs) × (i + n ≤ length xs ⊎ (n ≡ 0))
+bounded xs i zero blank room = (grind, inr refl)
+bounded xs i (suc n) blank room =
+    let first : get_or xs i 0 ≡ 32 = blank i (grind) (grind) in
+    let inside : i < length xs = within xs i first in
+    let past : i + suc n ≤ length xs = room (grind only inside) in
+    (grind only past, inl past)
+
+pub enter_scan : (xs : List ℕ) (i n : ℕ) (v : Cursor) → v ≡ moved i n → n ≤ 2147483647 →
+    (i ≤ length xs → i + n ≤ length xs) → Spaces xs i (i + n) → length xs ≤ 18446744073709551615 → Track xs i v
 unfolding Track
-enter_scan xs i v eq = ((λ _. eq), λ src p same pos.
-    (record { end = p; line = p; column = column; joined = zero }, List-length (spec_src src),
-        eq ∙ ap start pos, grind, refl))
+enter_scan xs i n v eq small room blank wide =
+    let sized = bounded xs i n blank room in
+    ((λ stop. eq ∙ ap (moved i) (spaced xs i n blank stop) ∙ origin i), λ src p same pos.
+        let s = spec_src src in
+        let len = ap length same ∙ size (λ (x : ℕ). x) s in
+        let w = number n small in
+        let e = shift p w.0 (elim sized.1 [
+          | inl le ↦ inl (grind only (le, wide, pos, w.1))
+          | inr none ↦ inr (grind only (none, w.1))
+        ]) in
+        let there = coe 0 1 (j. Spaces (same j) (pos j) (pos j + w.1 j)) blank in
+        (record { end = e.0; line = p; column = record { tab_to_eight = w.0; tab_as_one = w.0 }; joined = zeroed },
+            List-length s - count w.0,
+            eq ∙ relocate i n (count p) (count w.0) (count e.0) pos w.1 e.1,
+            grind only (eq, sized.0, len),
+            spaces src p w.0 e.0 (grind only (small, w.1)) (grind only (sized.0, len, w.1)) (sym e.1) there))
 
 abbrev Active : List ℕ → Cursor → Type 0
 Active xs v = v.end < length xs × (gap xs v.end ≡ true)

@@ -7,7 +7,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con
 from ml.Proofs.Parser.AssignmentChain use chain_tail, chain_after, chained_assignment-eq
 from ml.SeedbedPython.FunsPart001 use add-list, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use chained_assignment, repeat_assigned_target, parse_annotated_rhs
+from ml.SeedbedPython.FunsPart023 use chained_assignment, repeat_assigned_target, parse_annotated_rhs
 from ml.SeedbedPython.Types use TokenKind-equal-con as equal
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

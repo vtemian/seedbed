@@ -39,10 +39,13 @@ PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
     ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
     ("Proofs.CheckedFile", "CheckedAgrees"),
+    ("Proofs.Parser.File", "parse-file_correct"),
+    ("SeedbedPython.FunsPart022", "plain-block-loop-eq_def"),
+    ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
-    ("SeedbedPython.FunsPart024", "tokenize-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "tokenize-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
-    ("SeedbedPython.FunsPart024", "lex_dedents_loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
@@ -58,7 +61,7 @@ ROOTS = (
     ("Proofs.Lexical.DeclarationScan", "in_run-eq"),
     ("Proofs.Lexical.DeclarationScan", "scan-run-eq"),
     ("Proofs.Lexical.DeclarationScan", "spec_src-length"),
-    ("SeedbedPython.FunsPart024", "tokenize"),
+    ("SeedbedPython.FunsPart023", "tokenize"),
     ("Proofs.Lexical.SourceText", "check-text-eq"),
     ("Proofs.Lexical.SourceText", "lsc_nil"),
     ("Proofs.Lexical.SourceText", "lsc_none"),
@@ -67,7 +70,7 @@ ROOTS = (
     ("Proofs.Lexical.SourceText", "shift_err-zero"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
-    ("SeedbedPython.FunsPart023", "decode"),
+    ("SeedbedPython.FunsPart022", "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -79,17 +82,17 @@ ROOTS = (
     ("Proofs.Lexical.Decode", "second_in_range_iff"),
     ("Proofs.Lexical.StartState", "has_bom_eq"),
     ("Proofs.Lexical.StartState", "bom_get_d"),
-    ("SeedbedPython.FunsPart023", "lex-newline"),
+    ("SeedbedPython.FunsPart022", "lex-newline"),
     ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
     ("Proofs.Lexical.LineBlanks", "newline_at"),
-    ("SeedbedPython.FunsPart023", "lex-comment"),
+    ("SeedbedPython.FunsPart022", "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
-    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-emit"),
-    ("SeedbedPython.FunsPart023", "is_continuation"),
-    ("SeedbedPython.FunsPart023", "interpolation"),
-    ("SeedbedPython.FunsPart023", "prefix_letter"),
-    ("SeedbedPython.FunsPart023", "prefix_radix"),
-    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-string-literal"),
+    ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
+    ("SeedbedPython.FunsPart022", "is_continuation"),
+    ("SeedbedPython.FunsPart022", "interpolation"),
+    ("SeedbedPython.FunsPart022", "prefix_letter"),
+    ("SeedbedPython.FunsPart022", "prefix_radix"),
+    ("SeedbedPython.FunsPart022", "seedbed_python-lexer-string-literal"),
     ("Proofs.Lexical.Decode", "byte_at_get_d"),
     ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
     ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
@@ -113,16 +116,16 @@ ROOTS = (
     ("Proofs.CheckedFileChain", "check_correct"),
     ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
     ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
-    ("SeedbedPython.FunsPart024", "repeat-statement-loop-eq_def"),
-    ("SeedbedPython.FunsPart024", "Tree-push-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart024", "Tree-push-identifiers-loop-eq_def"),
-    ("SeedbedPython.FunsPart024", "Tree-push-optional-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart024", "Tree-push-cmp-operators-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "repeat-statement-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "Tree-push-list-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "Tree-push-identifiers-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "Tree-push-optional-list-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "Tree-push-cmp-operators-loop-eq_def"),
     ("SeedbedPython.FunsPart023", "empty-memo"),
-    ("SeedbedPython.FunsPart023", "max_tokens-eq_1"),
+    ("SeedbedPython.FunsPart022", "max_tokens-eq_1"),
     ("SeedbedPython.FunsPart023", "start_parser"),
-    ("SeedbedPython.FunsPart024", "parse_checked"),
-    ("SeedbedPython.FunsPart024", "parse-rule"),
+    ("SeedbedPython.FunsPart023", "parse_checked"),
+    ("SeedbedPython.FunsPart023", "parse-rule"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -158,7 +161,7 @@ def library(result, target):
             shutil.copyfile(tree / "src" / file, src / file)
         modules = native_deps.collect(result, src, ROOTS, PARTS)
         xid = native_deps.path(src, "Proofs.Lexical.Xid")
-        arrays = native_deps.path(src, "SeedbedPython.FunsPart023")
+        arrays = native_deps.path(src, "SeedbedPython.FunsPart022")
         xid.write_text(native_xid.accelerate(xid.read_text(), arrays.read_text()))
         (src / "Lib.antt").write_text("".join(f"pub mod {name}\n" for name in [*LIBRARIES, *modules]))
         link.library(base, target)
@@ -316,12 +319,24 @@ def memo_access(target):
           ("memo.old", "memo.new", "pos"), recursive=True, witnesses=("requires",),
           evidence="""(grind default_tactic)
     (grind only (known.ranges.memo-extra-facts.0, known.wide_words.address_space))""")
+    body = (target / "proofs/Lib.antt").read_text().split("\nparser-memo_put-returns known =\n", 1)[1]
+    written = body.split("\n\n", 1)[0].strip()
     paths(target, "parser", "memo_put", "fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)",
           "MemoWrite", "Put", "memo_put_model", ("-then-pos-len",),
-          ("state.old", "state.new", "pos", "rule", "entry"), recursive=True, unit=True,
-          evidence="""(grind with_elements)
+          ("state.old", "state.new", "pos", "rule", "entry"), recursive=True, unit=True, evidence={
+              "-then-pos-len": """(grind with_elements)
     (grind only (known.ranges.state-memo-extra-facts.0, known.wide_words.address_space))
-    (grind with_elements)""")
+    (grind with_elements)""",
+              "": f"""({written})
+    (grind only (known.ranges.state-memo-extra-facts.0, known.wide_words.address_space))
+    (λ inside large. elim known.if-index-lt2.branch [
+      | inl way ↦ absurd (grind only (large, way.if-index-lt2.is, known.memo_index-index.ensures.slot))
+      | inr way ↦ elim way.after-match-extra_index.branch [
+          | inl hit ↦ grind only (with_elements, hit.in-Some.is, way.extra_index.ensures.value,
+              hit.deref_mut-in-Some.ensures.before, hit.check_bound-in-Some.ensures.value)
+          | inr miss ↦ grind only (miss, way.extra_index.ensures.value)
+        ]
+    ])"""})
     signature = """fn remember(
     state: &mut Parser,
     pos: usize,
@@ -364,6 +379,13 @@ def cached_argument(target):
           evidence={"-then-at": "(grind default_tactic)", "-else-memo_get": read, "-then-at-2": read, "": read})
 
 
+def bypass_evidence(fast, slow, branch):
+    return native_choices.descending({
+        branch: f"inl (grind default_tactic, {fast})",
+        "": f"inr (grind default_tactic, {slow})",
+    })
+
+
 def memo_evidence(label):
     evidence = {
         "-in_err-found": """(λ fresh. (known.borrow-memo_dispatch.new, Err known.in_err-found.field-0,
@@ -377,13 +399,6 @@ def memo_evidence(label):
     }
     return {branch: f"(grind default_tactic) {proof.replace('ensures.fresh', 'ensures.' + label)}"
             for branch, proof in evidence.items()}
-
-
-def cold_calls(target):
-    paths(target, "parser", "memoized", memo_signature("memoized"), "ColdMemo", "Fresh", "cold_model",
-          ("-in_err-found",), MEMO_ARGS, recursive=True, label="fresh",
-          evidence=memo_evidence("fresh"),
-          witnesses=("memo_get.result", "memo_get.ensures.model", "memo_get.ensures.value"))
 
 
 def growth_loop(target):
@@ -502,10 +517,9 @@ def operand_memo(target):
     paths(target, "parser", "memoized", memo_signature("memoized"), "OperandMemo", "Lookup", "lookup_operand",
           ("-in_err-found",), MEMO_ARGS, recursive=True, label="operand", evidence=memo_evidence("operand"),
           witnesses=("memo_get.result", "memo_get.ensures.model"))
-    for name, result in (("parse_bitwise_or", "Bitwise"), ("parse_star_expression", "Star")):
-        paths(target, "parser/expression", name, pattern_signature(name), "OperandMemo", result,
-              result.lower() + "_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="operand",
-              evidence=depth_evidence("memoized", "known.memoized.ensures.operand"))
+    paths(target, "parser/expression", "parse_bitwise_or", pattern_signature("parse_bitwise_or"), "OperandMemo",
+          "Bitwise", "bitwise_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="operand",
+          evidence=depth_evidence("memoized", "known.memoized.ensures.operand"))
 
 
 def disjunction(target):
@@ -615,8 +629,9 @@ def star_entry(target):
           ("-in_err-found",), MEMO_ARGS, recursive=True, label="star", evidence=memo_evidence("star"),
           witnesses=("memo_get.result", "memo_get.ensures.model"))
     paths(target, "parser/expression", "parse_star_expression", pattern_signature("parse_star_expression"), "StarEntry",
-          "Entry", "parse_star", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="star",
-          evidence=expression_depth(depth_evidence("memoized", "known.memoized.ensures.star f refl")))
+          "Entry", "parse_star", ("-in_err-budget", "-then-not-at"), MEMO_ARGS[:-1], recursive=True, label="star",
+          evidence=expression_depth(bypass_evidence("(known.parse_expression.ensures.expr f)",
+                                                    "(known.memoized.ensures.star f)", "-then-not-at")))
     star = native_nodes.evidence("starred", {}, child_call, choice_evidence, proof="operand f")
     choice = choice_evidence("starred", "(known.parse_expression.ensures.expr f)", "known.starred-found.ensures.star f")
     for name, result, proof, facts in (("starred", "Starred", "starred_node", star),
@@ -739,7 +754,7 @@ def parameter_entry(target):
 
 
 LAMBDA_PARTS = (
-    ("from ml.SeedbedPython.FunsPart022 use parse-slash_no_default, parse-slash_with_default, parse-star_etc, parameters_full,",
+    ("from ml.SeedbedPython.FunsPart021 use parse-slash_no_default, parse-slash_with_default, parse-star_etc, parameters_full,",
      """from ml.Proofs.Parser.LambdaTotal use parse-lambda-params-eq_def, parse-lambda-parameters-eq_def,
     seedbed_python-parser-lambda-slash_no_default-parameters-eq_def as left_eq,
     seedbed_python-parser-lambda-slash_with_default-parameters-eq_def as right_eq,
@@ -748,7 +763,7 @@ LAMBDA_PARTS = (
     seedbed_python-parser-lambda-star-parameters-eq_def as star_rule_eq
 from ml.SeedbedPython.FunsPart001 use parse-lambda-slash_no_default,
     seedbed_python-parser-lambda-finish-parameters as finish
-from ml.SeedbedPython.FunsPart024 use parse-lambda-slash_with_default, parse-lambda-star_etc, parse-lambda-params,
+from ml.SeedbedPython.FunsPart023 use parse-lambda-slash_with_default, parse-lambda-star_etc, parse-lambda-params,
     parse-lambda-parameters,"""),
     (",\n    seedbed_python-parser-lambda-finish-parameters as finish\nfrom ml.SeedbedPython.Types", "\nfrom ml.SeedbedPython.Types"),
     ("BuildArguments use Parameters", "BuildArguments use Lambda as Parameters"),
@@ -868,12 +883,12 @@ def lambda_source(name, proofs, changes):
 
 
 LAMBDA_TAIL = (
-    ("from ml.SeedbedPython.FunsPart022 use parse-star_etc, parse-kwds,",
+    ("from ml.SeedbedPython.FunsPart021 use parse-star_etc, parse-kwds,",
      """from ml.Proofs.Parser.LambdaTotal use parse-lambda-star_etc-eq_def,
     seedbed_python-parser-lambda-optional-star_etc-eq_def as optional_eq,
     seedbed_python-parser-lambda-parameters-tail-eq_def as read_eq
 from ml.SeedbedPython.FunsPart001 use parse-lambda-kwds
-from ml.SeedbedPython.FunsPart024 use parse-lambda-star_etc,"""),
+from ml.SeedbedPython.FunsPart023 use parse-lambda-star_etc,"""),
     ("use Annotation, Annotation-plain-con as ordinary, Annotation-star-con as unpacked,\n    NameDefaultPair-coded",
      "use NameDefaultPair-coded"),
     ("specs.DefaultRun use", "specs.LambdaRun use"),
@@ -1085,10 +1100,10 @@ def default_runs(target):
 
 def lambda_runs(target):
     source = (link.RATTLE / "linked/DefaultRun.antt").read_text()
-    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart022 use", """from ml.Proofs.Parser.LambdaTotal use seedbed_python-parser-lambda-repeat-param_with_default-eq_def as with_start,
+    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart021 use", """from ml.Proofs.Parser.LambdaTotal use seedbed_python-parser-lambda-repeat-param_with_default-eq_def as with_start,
     seedbed_python-parser-lambda-repeat-param_maybe_default-eq_def as maybe_start
-from ml.SeedbedPython.FunsPart024 use""")
-    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart023 use", "from ml.SeedbedPython.FunsPart024 use")
+from ml.SeedbedPython.FunsPart023 use""")
+    source = link.replace_once(source, "from ml.SeedbedPython.FunsPart022 use", "from ml.SeedbedPython.FunsPart023 use")
     source = link.replace_once(source, "closed-efc9ad9089e5 as run_code", "closed-186fa6e5b6bc as run_code")
     source = link.replace_once(source, "ParameterDefault use Output, Input, MaybeInput", """ParameterDefault use Output
 from Rattle.seedbed_python.specs.LambdaDefault use Input, MaybeInput""")
@@ -1698,6 +1713,8 @@ def argument_items(target):
 
     plain = fallback("parse_assignment_expression", "named", "parse_expression", "expr ready.0 ready.1")
     item = fallback("parse_starred_expression", "slice n", "named_or_plain_expression", "argument ready")
+    item = {key: f"inr ({UNKEYED}, {term})" for key, term in item.items()}
+    item["-then-keyword_argument"] = f"inl ({KEYED}, (known.no_match.ensures.value, known.end-state))"
     for name, result, proof, branches in (
         ("named_or_plain_expression", "Plain", "plain_argument_model", plain),
         ("argument_item", "Item", "argument_item_model", {k: f"(λ n. {v})" for k, v in item.items()}),
@@ -1709,7 +1726,18 @@ def argument_items(target):
               tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="argument", evidence=branches)
 
 
+def keyword_gate(target):
+    paths(target, "parser/argument", "keyword_argument",
+          "pub(super) fn keyword_argument(state: &Parser, pos: usize, budget: usize) -> bool",
+          "KeywordGate", "Check", "keyword_gate_model", (), ("state.now", "pos", "budget"))
+
+
+KEYED = "grind only (known.keyword_argument.ensures.model.0, known.if-keyword_argument.is)"
+UNKEYED = "grind only (known.keyword_argument.ensures.model.0, known.if-keyword_argument.is)"
+
+
 def named_expressions(target):
+    keyword_gate(target)
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0),
             known.store_name-target.ensures.model, {})"""
@@ -1743,11 +1771,11 @@ def left_lookup(target, module, label, proof):
     ])""")
 
 
-def whole_call(target, module, name, model, label, spec="WholeCalls"):
+def whole_call(target, module, name, model, label, spec="WholeCalls", branches=("-in_err-budget",)):
     clause = f"parser-{module}-{name}-returns"
     paths(target, f"parser/{module}", name, pattern_signature(name), spec, model, f"{model.lower()}_whole",
-          ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="whole",
-          evidence={branch: f"({clause}{branch}-clause-{label} known)" for branch in ("-in_err-budget", "")})
+          branches, MEMO_ARGS[:-1], recursive=True, label="whole",
+          evidence={branch: f"({clause}{branch}-clause-{label} known)" for branch in (*branches, "")})
 
 
 def whole_calls(target):
@@ -1758,19 +1786,9 @@ def whole_calls(target):
         whole_call(target, *call)
 
 
-def whole_files(target):
-    for module, name, model, branches in (
-        ("parser", "parse", "Parse", ("-in_err-state", "-in_err-found", "-in_err-refusal")),
-        ("check", "parse_checked", "Checked", ("-in_err-arena", "-in_err-check")),
-    ):
-        signature = f"pub fn {name}(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
-        paths(target, module, name, signature, "WholeFile", model, f"{model.lower()}_whole", branches,
-              ("source.now", "tokens.now"), label="whole",
-              evidence={branch: f"({module}-{name}-returns{branch}-clause-action known)" for branch in (*branches, "")})
-
-
 def whole_statements(target):
-    whole_call(target, "statement", "parse_simple_stmt", "Simple", "action", "WholeStatements")
+    whole_call(target, "statement", "parse_simple_stmt", "Simple", "action", "WholeStatements",
+               ("-in_err-budget", "-then-budget-gt32"))
 
 
 def target_entry(target):
@@ -1784,27 +1802,21 @@ def target_entry(target):
 def primary_entry(target):
     left_lookup(target, "IndexGrowth", "primary", "left_primary")
     pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)"
-    for name, proof, label in (
-        ("Parse", "primary_entry", "primary"),
-        ("Display", "display_primary", "display"),
-        ("Nested", "nested_primary", "nested"),
-    ):
-        paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "IndexGrowth", name,
-              proof, ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label=label,
-              evidence=depth_evidence("left_recursive", pair))
+    paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "IndexGrowth", "Nested",
+          "nested_primary", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="nested",
+          evidence=depth_evidence("left_recursive", pair))
 
 
-def atoms(target, *, display=False):
-    native_atoms.atom(target, paths, pattern_signature, MEMO_ARGS[:-1], choice_evidence, display=display)
+def atoms(target):
+    native_atoms.atom(target, paths, pattern_signature, MEMO_ARGS[:-1], choice_evidence)
     header = memo_signature("first_round")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
     if len(arms) != 3 or arms[0] != "Memoized::Primary":
         raise ValueError("unexpected first round dispatch")
-    module, proof, label = ("DisplayChoice", "display_round", "display") if display else ("Atom", "atom_round", "atom")
-    child = dispatch_proof(arms, "Primary", "parse_atom", label)
-    paths(target, "parser", "first_round", header, module, "Round", proof, (), MEMO_ARGS,
-          recursive=True, label=label, evidence=f"({child})")
+    child = dispatch_proof(arms, "Primary", "parse_atom", "display")
+    paths(target, "parser", "first_round", header, "DisplayChoice", "Round", "display_round", (), MEMO_ARGS,
+          recursive=True, label="display", evidence=f"({child})")
 
 
 def followed(positive, state, success):
@@ -1881,6 +1893,8 @@ def target_subscripts(target):
 
 
 def target_final(target):
+    paths(target, "parser/target", "bare_name", "fn bare_name(state: &Parser, pos: usize, budget: usize) -> bool",
+          "BareName", "Check", "bare_model", (), ("state.now", "pos", "budget"))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     contexts = "from ml.SeedbedPython.Types use ExprContext-store-con as targetStore, ExprContext-del-con as targetDel\n"
@@ -1897,7 +1911,10 @@ def target_final(target):
 
         if atom is None:
             actions = attempt(attr, f"known.{index}.ensures.target_sub {ctx} refl n")
-            cases = native_choices.descending(actions)
+            cases = {key: f"inr (grind default_tactic, {term})" for key, term in actions.items()}
+            cases["-then-bare_name"] = ("inl (grind default_tactic, "
+                                        "(known.no_match.ensures.value, known.end-state))")
+            cases = native_choices.descending(cases)
         else:
             cases = native_choices.ordered((attr, index, atom), attempt, f"known.{atom}.ensures.target_atom n")
         paths(target, "parser/target", name, pattern_signature(name), "TargetFinal", result, proof,
@@ -1923,9 +1940,13 @@ def target_memo(target):
     for slot, (_, raw, result, proof) in enumerate(rules):
         name = "parse_" + raw.removesuffix("_raw")
         child = f"(known.memoized.ensures.targets f).{slot} refl"
+        cases = depth_evidence("memoized", child)
+        if name == "parse_star_target":
+            cases = bypass_evidence("known.parse_star_atom.ensures.target_atom f", child.removesuffix(" refl"),
+                                    "-then-bare_name")
         paths(target, "parser/target", name, pattern_signature(name), "TargetMemo", result, proof,
-              ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="targets",
-              evidence=expression_depth(depth_evidence("memoized", child)))
+              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, label="targets",
+              evidence=expression_depth(cases))
 
 
 def starred_targets(target):
@@ -1970,10 +1991,6 @@ def dotted_names(target):
         for rule, raw in (("DottedName", "dotted_name_raw"), ("Attr", "attr_raw")):
             child = "memo_dispatch" if fn == "first_round" else raw
             proofs.append(dispatch_proof(arms, rule, child))
-        if fn == "memo_dispatch":
-            simple = dispatch_proof(arms, "SimpleStmt", "simple_stmt_raw")
-            paths(target, "parser", fn, signature, "ColdMemo", "Dispatch", "cold_dispatch", (), MEMO_ARGS,
-                  recursive=True, label="fresh", evidence=f"({simple})")
         paths(target, "parser", fn, signature, "Growth", model, f"{model.lower()}_model", (), MEMO_ARGS,
               recursive=True, proof_module="Dotted", evidence=f"({', '.join(proofs)})")
     tail = {
@@ -2191,18 +2208,6 @@ def start_parser(target):
           "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
 
 
-def public_parsers(target):
-    args = "(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
-    paths(target, "parser", "parse", "pub fn parse" + args, "Early", "Parse", "parse_model",
-          ("-in_err-state", "-in_err-found", "-in_err-refusal"))
-    paths(target, "check", "parse_checked", "pub fn parse_checked" + args, "Early", "Checked", "checked_model",
-          ("-in_err-arena", "-in_err-check"), evidence={
-              "-in_err-arena": "(grind only (known.parse-arena.ensures.entry, known.in_err-arena.is))",
-              "-in_err-check": "(grind only (known.parse-arena.ensures.entry, known.in_ok-arena.is))",
-              "": "(grind only (known.parse-arena.ensures.entry, known.in_ok-arena.is))",
-          })
-
-
 def rule_values(target):
     for name, value in (
         ("node", "NodeId"),
@@ -2264,6 +2269,8 @@ def arena(target):
 
 
 def actions(target):
+    paths(target, "parser/action", "track_pattern", "fn track_pattern(old: bool, kind: &NodeKind) -> bool",
+          "PatternMark", "Marked", "tracked_model", (), ("old", "kind.now"))
     ranged = """pub(super) fn add_with_range(
     state: &mut Parser,
     kind: NodeKind,
@@ -2301,8 +2308,9 @@ def actions(target):
     paths(target, "parser/action", "finish_solid", solid, "Actions", "FinishSolid", "finish_solid_model",
           ("-in_err-node",), args,
           witnesses=("start_offset.result", "last_solid_end.result", "borrow-push.new", "push-node.result",
-                     "start_offset.ensures.model", "last_solid_end.ensures.model", "push-node.ensures.model",
-                     "end-state"))
+                     "start_offset.ensures.model", "last_solid_end.ensures.model", "push-node.ensures.model"),
+          evidence="""(grind only (known.track_pattern-patterns.ensures.model.0, known.end-state))
+    (grind default_tactic)""")
 
 
 def singletons(target):
@@ -2333,15 +2341,7 @@ def separated_item(target):
         "CommaDottedAsName": "way.parse_dotted_as_name.ensures.model",
         "OrConjunction": "way.parse_conjunction.ensures.logic",
         "AndInversion": "(λ ready. way.parse_inversion.ensures.prefix ready.0 ready.1)",
-        "CommaExpression": "way.parse_expression.ensures.lookup",
-        "CommaStarExpression": """(λ ready. elim ready [
-                | inl cached ↦ way.parse_star_expression.ensures.lookup cached
-                | inr fresh ↦ way.parse_star_expression.ensures.operand fresh.0 fresh.1
-              ])""",
         "VbarClosedPattern": "way.parse_closed_pattern.ensures.lookup",
-        "SemiSimpleStmt": """((λ seen deep. way.parse_simple_stmt.ensures.model.0
-                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)),
-                way.parse_simple_stmt.ensures.model.2)""",
     }
     indexed = {"CommaExpression": "way.parse_expression.ensures.expr",
                "CommaArgument": "way.argument_item.ensures.argument",
@@ -2353,10 +2353,6 @@ def separated_item(target):
              "VbarClosedPattern": "(way.parse_closed_pattern.ensures.lookup, way.parse_closed_pattern.ensures.patterns)"}
     if len(arms) != 12 or not (children.keys() | indexed.keys() | lines.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
-    use = "from Rattle.seedbed_python.specs.PassNode use ready as simple_ready\n"
-    lib.write_text(link.replace_once(lib.read_text(), needs, use + needs))
     for module, proof, label, calls in (("Separated", "item_model", "model", children),
                                         ("IndexedItems", "indexed_item", "items", indexed),
                                         ("StatementItems", "statement_item", "lines", lines)):
@@ -2384,7 +2380,7 @@ def repeat_lambda_params(target):
 
 COMMA_LOOPS = (
     ("target", "del_target", "parse_del_target", "lookup", "deleting"),
-    ("target", "star_target", "parse_star_target", "lookup", "target"),
+    ("target", "star_target", "parse_star_target", "targets f", "target"),
     ("expression", "star_named_expression", "parse_star_named_expression", "named", "named"),
     ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model level", "maybe"),
     ("pattern", "positional_pattern", "parse_pattern", "model level", "positional"),
@@ -2399,8 +2395,9 @@ def target_item(rule, *, repeat=False, descend=False):
     old = "known.loop-state.state" if repeat else "known.args.state.old"
     pos = "(known.loop-state.sequence-end + 1)" if repeat else "known.args.pos"
     budget = "known.in_ok-budget.field-0" if descend else "known.args.budget"
+    cached = "" if rule == "star_target" else f"{call}.ensures.lookup "
     return (f"targets.{rule}_item known.args.source.now {old} known.borrow-parse_{rule}.new {pos} "
-            f"{budget} {call}.result {call}.ensures.lookup {call}.ensures.targets f")
+            f"{budget} {call}.result {cached}{call}.ensures.targets f")
 
 
 def comma_loops(target):
@@ -2527,8 +2524,6 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
     known.borrow-{child}.new known.{child}-found.result
     known.loop-found.invariant{slot} {comparison}"""
-        if separated and label == "model":
-            call += " known.loop-found.invariant.0.0"
         if variant == "Parts" and module == "StringRuns":
             call += f" known.{child}-found.ensures.frame.3.1"
         stop = f"{call} (grind default_tactic)"
@@ -2570,73 +2565,6 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
-def statements(target):
-    source = target / "src/parser/statement.rt"
-    repeat = """fn repeat_statement(
-    source: &[u8],
-    state: &mut Parser,
-    budget: usize,
-    sequence: Sequence,
-) -> Result<Sequence, ParseError>"""
-    parse = """pub(super) fn parse_statements(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<Vec<NodeId>>"""
-    for name, signature, args, model, proof, branches, condition, value in [
-        ("repeat_statement", repeat, ("budget", "sequence"), "Repeat", "repeat_model",
-         ("-then-ends_statements", "-in_err-found"), "Stops state.old sequence.end budget", "sequence"),
-        ("parse_statements", parse, ("pos", "budget"), "Statements", "statements_model",
-         ("-in_err-budget", "-in_err-sequence", "-then-end-pos"), "Front state.old pos budget", "None"),
-    ]:
-        paths(target, "parser/statement", name, signature, "Stopped", model, proof, branches,
-              ("state.old", "state.new", *args), recursive=True)
-        text = source.read_text()
-        start = text.index(signature)
-        end = text.index("\n{\n", start)
-        contract = text[start:end]
-        stop = f"stopped.{condition}"
-        clause = f"    ensures early {{ {stop} → (result ≡ Ok {value}) × (state.new ≡ state.old) }}"
-        extra = link.replace_once(contract, "    ensures model", clause + "\n    ensures model")
-        extra = link.replace_once(extra, "¬ (specs.ValidMemo state.old) }",
-                                  f"¬ (specs.ValidMemo state.old) × ¬ ({stop}) }}")
-        source.write_text(text[:start] + extra + text[end:])
-    file = target / "proofs/Invariants.antt"
-    anchor = """parser-statement-repeat_statement = record {
-  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
-    stronger = anchor[:-1] + """ ×
-      (Stops now.args.state.old now.args.sequence.end now.args.budget →
-        (now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"""
-    file.write_text("from Rattle.seedbed_python.specs.Stopped use Stops\n" +
-                    link.replace_once(file.read_text(), anchor, stronger))
-
-
-def statement_line(target):
-    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
-        known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
-        known.repeat_statement-sequence.ensures.line, λ found. grind default_tactic))"""
-    signature = pattern_signature("parse_statements").replace("NodeId", "Vec<NodeId>")
-    branches = ("-in_err-budget", "-in_err-sequence", "-then-end-pos")
-    evidence = {key: child for key in (*branches, "")}
-    evidence["-in_err-budget"] = "(λ deep. absurd (grind default_tactic))"
-    paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Statements",
-          "pass_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="line", evidence=evidence)
-    batch = """known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
-        known.repeat_statement-sequence.ensures.{}, {}"""
-    result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
-    exits = {"-in_err-sequence": "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)",
-             "-then-end-pos": result, "": result}
-    evidence = {"-in_err-budget": "(λ deep. absurd (grind default_tactic))"}
-    for suffix, term in exits.items():
-        evidence[suffix] = f"(λ _. (known.in_ok-budget.field-0, grind default_tactic, {batch.format('keywords', term)}))"
-    paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Keywords",
-          "keyword_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="keywords", evidence=evidence)
-    action = native_choices.descending({k: batch.format("action level", term) for k, term in exits.items()})
-    paths(target, "parser/statement", "parse_statements", signature, "BatchStream", "Stream",
-          "stream_under", branches, MEMO_ARGS[:-1], recursive=True, label="action", evidence=action, domain="compound")
-
-
 def repeat_line(target):
     signature = """fn repeat_statement(
     source: &[u8],
@@ -2644,37 +2572,25 @@ def repeat_line(target):
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-    args = ("source.now", "state.old", "budget", "sequence", "state.new")
-    ensure_model(target, "parser/statement", signature, "PassLoop", "Repeat", args, recursive=True, label="line")
-    ensure_model(target, "parser/statement", signature, "BatchLoop", "Repeat", args, recursive=True, label="keywords")
-    ensure_model(target, "parser/statement", signature, "BatchStream", "Comparison", args, recursive=True,
+    ensure_model(target, "parser/statement", signature, "BatchStream", "Comparison",
+                 ("source.now", "state.old", "budget", "sequence", "state.new"), recursive=True,
                  label="action", domain="compound")
     streams = "Rattle.seedbed_python.specs.BatchStream"
-    module = "Rattle.seedbed_python.specs.PassLoop"
-    batches = "Rattle.seedbed_python.specs.BatchLoop"
     file = target / "proofs/Invariants.antt"
-    anchor = "(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"
+    anchor = """parser-statement-repeat_statement = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
     stronger = anchor[:-1] + """ ×
-      TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
-      TrackBatches now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
       ((level : ℕ) → TrackStream (layers.compound level) now.args.source.now now.args.state.old
           now.args.budget now.args.sequence now.state.old now.sequence);"""
-    file.write_text(f"from {module} use Track as TrackLine\nfrom {batches} use Track as TrackBatches\n" +
-                    "use Rattle.seedbed_python.specs.Nesting as layers\n" +
+    file.write_text("use Rattle.seedbed_python.specs.Nesting as layers\n" +
                     f"from {streams} use Invariant as TrackStream\n" +
                     link.replace_once(file.read_text(), anchor, stronger))
-    inputs = "known.args.source.now known.args.state.old known.args.budget known.args.sequence"
+    inputs = """(layers.compound level) known.args.source.now known.args.state.old known.args.budget
+    known.args.sequence"""
     current = """known.loop-state.state
     (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
-    call = """{current}
-    known.borrow-statement_batch.new known.statement_batch-found.result known.loop-state.invariant.{index}
-    (grind only (known.ends_statements.ensures.value, known.if-ends_statements.is))
-    known.statement_batch-found.ensures.{label}"""
-    child = call.format(current=current, index=2, label="model")
-    group = call.format(current=current, index=3, label="keywords")
-    early = f"early_line {inputs} known.args.state.new _\n    {child}"
     stream = f"""{current}
-    known.borrow-statement_batch.new known.statement_batch-found.result (known.loop-state.invariant.4 level)
+    known.borrow-statement_batch.new known.statement_batch-found.result (known.loop-state.invariant.1 level)
     (grind only (known.ends_statements.ensures.value, known.if-ends_statements.is))
     (known.statement_batch-found.ensures.action level)"""
     appended = """known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic) known.if-end-end.is
@@ -2685,47 +2601,23 @@ def repeat_line(target):
       | inr way ↦ (batch_types.parser-statement-Statements.Many way.in-Many.field-0, way.in-Many.is,
           grind only (way.seq_extend-items.ensures.model, way.deref.ensures.value, way.sequence-items-is))
     ])"""
+    failed = f"λ level. early_under {inputs} known.args.state.new _\n    {stream}"
     proofs = {
-        "loop-state-init": f"""(grind default_tactic, grind default_tactic, begin_line {inputs},
-    begin_batches {inputs}, λ level. begin_under (layers.compound level) {inputs})""",
-        "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}
-    {child}
-    known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic)
-    (λ id one. elim known.match-value.branch [
-      | inl way ↦ grind only (one, way.in-One.is, way.push.ensures.value, way.sequence-items-is)
-      | inr way ↦ absurd (grind only (one, way.in-Many.is))
-    ]), keep_batches {inputs}
-    {group} known.statement_batch-found.ensures.frame.0
-    {appended}, λ level. keep_under (layers.compound level) {inputs}
-    {stream}
-    {appended})""",
-        "returns-then-ends_statements-clause-line": f"""end_line {inputs} known.args.state.new _
-    {current} known.loop-state.invariant.2 (grind default_tactic) (grind default_tactic)""",
-        "returns-in_err-found-clause-line": f"{early} (grind only known.in_err-found.is)",
-        "returns-clause-line": f"{early} (grind only (known.in_ok-found.is, known.after-match-found-2.branch))",
-    }
-    for label, name, index, proof in (("keywords", "batches", 3, group + " known.end-state"),
-                                      ("action", "under", 4, stream)):
-        prefix = "λ level. " if label == "action" else ""
-        args = f"(layers.compound level) {inputs}" if label == "action" else inputs
-        track = f"known.loop-state.invariant.{index}"
-        if label == "action":
-            track = f"({track} level)"
-        failed = f"{prefix}early_{name} {args} known.args.state.new _\n    {proof}"
-        proofs[f"returns-then-ends_statements-clause-{label}"] = f"""{prefix}end_{name} {args} known.args.state.new _
-    {current} {track} (grind default_tactic) (grind default_tactic)"""
-        proofs[f"returns-in_err-found-clause-{label}"] = f"""{failed}
-    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))"""
-        proofs[f"returns-clause-{label}"] = f"""{failed}
+        "loop-state-init": f"(grind default_tactic, λ level. begin_under {inputs})",
+        "loop-state-preserved": f"(grind default_tactic, λ level. keep_under {inputs}\n    {stream}\n    {appended})",
+        "returns-then-ends_statements-clause-action": f"""λ level. end_under {inputs} known.args.state.new _
+    {current} (known.loop-state.invariant.1 level) (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-action": f"""{failed}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+        "returns-clause-action": f"""{failed}
     (inr (elim known.after-match-found-2.branch [
       | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
       | inr way ↦ inl (grind default_tactic, (refl, known.end-state))
-    ]))"""
+    ]))""",
+    }
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    imports = f"from {module} use begin_line, keep_line, early_line, end_line\n"
-    imports += f"from {batches} use begin_batches, keep_batches, early_batches, end_batches\n"
-    imports += f"from {streams} use begin_under, keep_under, early_under, end_under\n"
+    imports = f"from {streams} use begin_under, keep_under, early_under, end_under\n"
     imports += "use Rattle.seedbed_python.types as batch_types\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
@@ -2736,6 +2628,16 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = {proof}
 """
     lib.write_text(text)
+    batch = """known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
+        known.repeat_statement-sequence.ensures.action level, {}"""
+    result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
+    exits = {"-in_err-sequence": "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)",
+             "-then-end-pos": result, "": result}
+    action = native_choices.descending({k: batch.format(term) for k, term in exits.items()})
+    paths(target, "parser/statement", "parse_statements",
+          pattern_signature("parse_statements").replace("NodeId", "Vec<NodeId>"), "BatchStream", "Stream",
+          "stream_under", tuple(key for key in action if key), MEMO_ARGS[:-1], recursive=True, label="action",
+          evidence=action, domain="compound")
 
 
 def check_program(source, target):
@@ -3233,7 +3135,11 @@ def leading(target):
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use enter_scan, keep_scan\n{needs}")
     proofs = {
-        "init": "enter_scan known.args.source.now known.args.start _ (grind default_tactic)",
+        "init": """enter_scan known.args.source.now known.args.start known.width.result _ (grind default_tactic)
+        (grind default_tactic) (grind default_tactic)
+        (λ i low high. known.space_prefix-end.ensures.value.3 i low
+            (grind only (high, known.width.is, known.space_prefix-end.ensures.value.0)))
+        (grind only (known.ranges.source-length, known.wide_words.address_space))""",
         "preserved": """keep_scan known.args.source.now known.args.start known.loop-scan.scan known.in_ok-scan.field-0
         known.scan_step-scan.result known.loop-scan.invariant.0 known.scan_step-scan.ensures.model
         (grind default_tactic)""",
@@ -4097,22 +4003,6 @@ def compound_order(target):
           tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
-def shortcut_cases(label):
-    evidence = dict.fromkeys(("", "-in_err-found", "-in_err-found-2", "-in_err-found-3",
-                              "-in-Some", "-in-Some-2", "-in-Some-3"),
-                             "(grind only known.if-cannot_start_expression.is)")
-    evidence["-then-cannot_start_expression"] = f"(λ _. known.keyword_statements.ensures.{label})"
-    return evidence
-
-
-def simple_raw(target):
-    evidence = shortcut_cases("model")
-    paths(target, "parser/statement", "simple_stmt_raw", pattern_signature("simple_stmt_raw"),
-          "SimpleKeyword", "Raw", "simple_keyword_model", tuple(key for key in evidence if key),
-          ("source.now", "state.old", "state.new", "pos", "budget"), recursive=True, evidence=evidence,
-          witnesses=("cannot_start_expression.result", "cannot_start_expression.ensures.model"))
-
-
 def statement_entry(target):
     name = "type_alias_statement"
     header = pattern_signature(name).removeprefix("pub(super) ")
@@ -4142,152 +4032,91 @@ def statement_entry(target):
     paths(target, "parser", "memoized", memo_signature("memoized"), "StatementEntry", "Lookup", "lookup_statement",
           ("-in_err-found",), MEMO_ARGS, recursive=True, label="action", evidence=memo_evidence("action"),
           witnesses=("memo_get.result", "memo_get.ensures.model"))
+    evidence = bypass_evidence("known.simple_stmt_raw.ensures.action", "known.memoized.ensures.action",
+                               "-then-budget-gt32")
     paths(target, "parser/statement", "parse_simple_stmt", pattern_signature("parse_simple_stmt"),
-          "StatementEntry", "Statement", "statement_model_entry", ("-in_err-budget",), MEMO_ARGS[:-1],
-          recursive=True, label="action", evidence=depth_evidence("memoized", "known.memoized.ensures.action refl"))
-    tail = dict.fromkeys(("-then-not-at", ""), "(grind default_tactic)")
-    calls = child_call("parse_simple_stmt", tail, "known.parse_simple_stmt-found.ensures.action")
-    signature = pattern_signature("simple_stmts_single").removeprefix("pub(super) ")
-    paths(target, "parser/statement", "simple_stmts_single", signature, "StatementEntry", "Single",
-          "statement_line", tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=calls)
-
-
-def simple_stmt(target):
-    evidence = depth_evidence("memoized", "(known.memoized.ensures.model.0, known.memoized.ensures.fresh)")
-    paths(target, "parser/statement", "parse_simple_stmt", pattern_signature("parse_simple_stmt"),
-          "PassNode", "Parse", "parse_simple_model", ("-in_err-budget",), MEMO_ARGS[:-1],
-          recursive=True, evidence=evidence)
-
-
-def simple_single(target):
-    finish = dict.fromkeys(("-then-not-at", ""), "(grind default_tactic)")
-    evidence = child_call("parse_simple_stmt", finish)
-    signature = pattern_signature("simple_stmts_single").removeprefix("pub(super) ")
-    paths(target, "parser/statement", "simple_stmts_single", signature, "SingleLine", "Single",
-          "single_model", tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+          "StatementEntry", "Statement", "statement_model_entry", tuple(key for key in evidence if key), MEMO_ARGS[:-1],
+          recursive=True, label="action", evidence=evidence)
 
 
 def simple_gathered(target):
-    loop = """(known.first_item.result, known.repeat_separated-sequence.result, known.borrow-repeat_separated.new,
-         known.first_item.ensures.model, known.repeat_separated-sequence.ensures.{}, {}, known.end-state)"""
-    failure = "inl (known.in_err-sequence.field-0, grind default_tactic, grind default_tactic)"
-    finish = {"-in_err-sequence": failure}
+    finish = {"-in_err-sequence": "(inl (known.in_err-sequence.field-0, grind default_tactic, grind default_tactic))"}
     seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
-    for suffix, case in (("-then-not-at", f"inr ({seen}, (known.no_match-then-not-at.ensures.value, refl))"),
+    for suffix, case in (("-then-not-at", f"inr ({seen}, (known.no_match.ensures.value, refl))"),
                          ("", f"inl ({seen}, known.matched.ensures.value)")):
-        finish[suffix] = f"""inr (known.in_ok-sequence.field-0, grind default_tactic,
-            (known.optional-end.result, known.optional-end.ensures.model, {case}))"""
-    signature = pattern_signature("simple_stmts_gathered").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
-    first = ("borrow-parse_simple_stmt.new", "parse_simple_stmt-found.result")
-    for module, model, proof, label, track, facts in (
-        ("Gathered", "Gather", "gathered_model", "model", "model", ("model", "frame.0")),
-        ("StatementItems", "Group", "statement_group", "action", "lines", ("action",)),
-    ):
-        tails = {k: loop.format(track, term) for k, term in finish.items()}
-        evidence = {key: f"({value})" for key, value in hit_outcomes(tails).items()}
-        witnesses = first + tuple("parse_simple_stmt-found.ensures." + fact for fact in facts)
-        paths(target, "parser/statement", "simple_stmts_gathered", signature, module, model, proof,
-              tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence,
-              witnesses=witnesses, label=label)
-
-
-def batch_action(target, signature, name, first, contract, fallback):
-    cases = {
-        "-in_err-found": "inl (known.in_err-found.field-0, grind default_tactic, refl, known.end-state)",
-        "-in-Some": "inr (inr (known.in-Some.field-0, grind default_tactic, "
-                    "(known.end-state, known.matched.ensures.value)))",
-    }
-    for suffix, term in fallback.items():
-        cases[suffix] = f"inr (inl (grind only (known.in_ok-found.is, known.in-None.is), {term}))"
-    branches = native_choices.descending({
-        key: f"(known.borrow-{first}.new, known.{first}-found.result, {contract}, {term})"
-        for key, term in cases.items()
-    })
-    model, proof, domain = (("Under", "statement_under", "compound") if name == "statement" else
-                            ("Simple", "simple_action", None))
-    paths(target, "parser/statement", name + "_batch", signature, "BatchEntry", model, proof,
-          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches,
-          label="action", domain=domain)
+        finish[suffix] = f"""(inr (known.in_ok-sequence.field-0, grind default_tactic,
+            (known.optional-end.result, known.optional-end.ensures.model, {case})))"""
+    signature = """fn simple_stmts_gathered(
+    source: &[u8],
+    state: &mut Parser,
+    first: &Hit<NodeId>,
+    budget: usize,
+) -> Step<Vec<NodeId>>"""
+    paths(target, "parser/statement", "simple_stmts_gathered", signature, "StatementItems", "Group",
+          "statement_group", tuple(key for key in finish if key),
+          ("source.now", "state.old", "state.new", "first.now", "budget"), recursive=True, label="action",
+          witnesses=("first_item.result", "repeat_separated-sequence.result", "borrow-repeat_separated.new",
+                     "first_item.ensures.model", "repeat_separated-sequence.ensures.lines"),
+          evidence={key: f"{term} known.end-state" for key, term in finish.items()})
 
 
 def simple_batch(target):
-    child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
-        known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
-        known.simple_stmts_single-found.ensures.model, λ found. grind default_tactic))"""
-    evidence = dict.fromkeys(("", "-in_err-found", "-in-Some", "-in_err-found-2", "-else-found"), child)
-    evidence["-in_err-budget"] = "(λ _ _ deep. absurd (grind default_tactic))"
-    signature = "fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>"
-    paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Simple", "simple_batch_model",
-          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
-    first = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
-        known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
-        known.simple_stmts_single-found.ensures.model, known.simple_stmts_single-found.ensures.frame.0, {}))"""
-    later = """inr (inl (grind only (known.in_ok-found.is, known.in-None.is),
-        (known.simple_stmts_gathered-found.result, known.simple_stmts_gathered-found.ensures.model, {})))"""
-    branches = {
-        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
-        "-in_err-found": first.format("inl (known.in_err-found.field-0, grind default_tactic, refl, known.end-state)"),
-        "-in-Some": first.format("inr (inr (known.in-Some.field-0, grind default_tactic, "
-                                 "(known.end-state, known.matched.ensures.value)))"),
+    seen = "grind only (known.at.ensures.value, {}.is)"
+    group = "known.simple_stmts_gathered"
+    cases = {
+        "-in_err-parse_simple_stmt": "inl (known.in_err-parse_simple_stmt.field-0, "
+                                     "known.in_err-parse_simple_stmt.is, refl, known.end-state)",
+        "-else-parse_simple_stmt": "inr (inl (grind default_tactic, (known.end-state, known.no_match.ensures.value)))",
+        "-then-at": f"""inr (inr (known.in-Some.field-0, grind default_tactic,
+            inl ({seen.format('known.if-at')}, known.end-state, known.matched.ensures.value)))""",
     }
-    for suffix, term in hit_outcomes("known.matched-2.ensures.value", repeat=True).items():
-        branches[suffix] = first.format(later.format(term))
-    paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Keywords", "keyword_batch_model",
-          tuple(key for key in branches if key), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="keywords")
-    grouped = {k: f"(known.simple_stmts_gathered-found.result, known.simple_stmts_gathered-found.ensures.action, {v})"
-               for k, v in hit_outcomes("known.matched-2.ensures.value", repeat=True).items()}
-    batch_action(target, signature, "simple", "simple_stmts_single",
-                 "known.simple_stmts_single-found.ensures.action", grouped)
+    tails = hit_outcomes("known.matched-2.ensures.value", hit="in-Some-simple_stmts_gathered")
+    for suffix, term in tails.items():
+        suffix = suffix.replace("-found", "-simple_stmts_gathered")
+        term = term.replace("-found.", "-simple_stmts_gathered.")
+        cases[suffix] = f"""inr (inr (known.in-Some.field-0, grind default_tactic,
+            inr ({seen.format('known.if-at')}, {group}.result, {group}.ensures.action, {term})))"""
+    branches = native_choices.descending({
+        key: f"(known.borrow-parse_simple_stmt.new, known.parse_simple_stmt.result, "
+             f"known.parse_simple_stmt.ensures.action, {term})" for key, term in cases.items()})
+    signature = "fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>"
+    paths(target, "parser/statement", "simple_batch", signature, "BatchEntry", "Simple", "simple_action",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="action")
 
 
 def statement_lists(target):
     signature = "fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>>"
     paths(target, "parser/statement", "statement_list", signature, "StatementList", "Convert", "statement_list_model",
           ("-in_err-found", "-else-found"), ("found",))
-    for fn, child, model, proof in (
-        ("parse_statement", "statement_batch", "Statement", "statement_nodes_model"),
-        ("parse_simple_stmts", "simple_batch", "Simple", "simple_list_model"),
-    ):
-        signature = pattern_signature(fn).replace("NodeId", "Vec<NodeId>")
-        paths(target, "parser/statement", fn, signature, "StatementList", model, proof, (), MEMO_ARGS[:-1],
-              recursive=True, witnesses=(child + ".result", child + ".ensures.model"),
-              evidence="known.statement_list.ensures.model", label="line")
-        paths(target, "parser/statement", fn, signature, "StatementList", model + "Keywords",
-              model.lower() + "_keywords_model", (), MEMO_ARGS[:-1], recursive=True,
-              witnesses=(child + ".result", child + ".ensures.keywords"),
-              evidence="known.statement_list.ensures.model", label="keywords")
-        if fn == "parse_statement":
-            paths(target, "parser/statement", fn, signature, "BatchEntry", "NodeListFor",
-                  "nodes_under", (), MEMO_ARGS[:-1], recursive=True, label="action", domain="compound",
-                  evidence="known.statement_batch.result (known.statement_batch.ensures.action level) "
-                           "known.statement_list.ensures.model")
-        else:
-            paths(target, "parser/statement", fn, signature, "BatchEntry", "SimpleList",
-                  "simple_nodes", (), MEMO_ARGS[:-1], recursive=True, label="action",
-                  witnesses=(child + ".result", child + ".ensures.action"),
-                  evidence="known.statement_list.ensures.model")
+    signature = pattern_signature("parse_statement").replace("NodeId", "Vec<NodeId>")
+    paths(target, "parser/statement", "parse_statement", signature, "BatchEntry", "NodeListFor",
+          "nodes_under", (), MEMO_ARGS[:-1], recursive=True, label="action", domain="compound",
+          evidence="known.statement_batch.result (known.statement_batch.ensures.action level) "
+                   "known.statement_list.ensures.model")
+    signature = pattern_signature("parse_simple_stmts").replace("NodeId", "Vec<NodeId>")
+    paths(target, "parser/statement", "parse_simple_stmts", signature, "BatchEntry", "SimpleList",
+          "simple_nodes", (), MEMO_ARGS[:-1], recursive=True, label="action",
+          witnesses=("simple_batch.result", "simple_batch.ensures.action"),
+          evidence="known.statement_list.ensures.model")
 
 
 def statement_batch(target):
-    child = """(λ {args}. (known.in_ok-budget.field-0, grind default_tactic,
-        known.borrow-parse_compound_stmt.new, known.parse_compound_stmt-found.result,
-        known.parse_compound_stmt-found.ensures.model, {term}))"""
     signature = pattern_signature("statement_batch").removeprefix("pub(super) ").replace("NodeId", "Statements")
-    for args, label, model, proof in (("t line deep", "model", "Batch", "statement_batch_model"),
-                                      ("deep", "keywords", "Keywords", "keyword_choice_model")):
-        evidence = {
-            "-in_err-budget": f"(λ {args}. absurd (grind default_tactic))",
-            "-in_err-found": child.format(args=args, term="λ miss. absurd (grind only (miss, known.in_err-found.is))"),
-            "-in-Some": child.format(args=args, term="λ miss. absurd (grind only (miss, known.in_ok-found.is, known.in-Some.is))"),
-            "": child.format(args=args, term=f"λ _. known.simple_batch.ensures.{label}"),
-        }
-        paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", model, proof,
-              tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label=label)
-    batch_action(target, signature, "statement", "parse_compound_stmt",
-                 """layers.select known.args.source.now known.args.state.old known.borrow-parse_compound_stmt.new
-          known.args.pos known.in_ok-budget.field-0 known.parse_compound_stmt-found.result
-          known.parse_compound_stmt-found.ensures.model known.parse_compound_stmt-found.ensures.action level""",
-                 {"": "known.simple_batch.ensures.action"})
+    name = "parse_compound_stmt"
+    contract = f"""layers.select known.args.source.now known.args.state.old known.borrow-{name}.new
+          known.args.pos known.in_ok-budget.field-0 known.{name}-found.result
+          known.{name}-found.ensures.model known.{name}-found.ensures.action level"""
+    cases = {
+        "-in_err-found": "inl (known.in_err-found.field-0, grind default_tactic, refl, known.end-state)",
+        "-in-Some": "inr (inr (known.in-Some.field-0, grind default_tactic, "
+                    "(known.end-state, known.matched.ensures.value)))",
+        "": "inr (inl (grind only (known.in_ok-found.is, known.in-None.is), known.simple_batch.ensures.action))",
+    }
+    branches = native_choices.descending({
+        key: f"(known.borrow-{name}.new, known.{name}-found.result, {contract}, {term})" for key, term in cases.items()})
+    paths(target, "parser/statement", "statement_batch", signature, "BatchEntry", "Under", "statement_under",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches,
+          label="action", domain="compound")
 
 
 def lookahead_rules(target):
@@ -5110,8 +4939,9 @@ def string_entry(target):
           ("-in_err-found",), MEMO_ARGS, recursive=True, label="strings", evidence=memo_evidence("strings"),
           witnesses=("memo_get.result", "memo_get.ensures.model"))
     paths(target, "parser/string", "parse_strings", pattern_signature("parse_strings"),
-          "StringEntry", "Strings", "strings_entry_model", ("-in_err-budget",), MEMO_ARGS[:-1],
-          recursive=True, label="strings", evidence=depth_evidence("memoized", "known.memoized.ensures.strings refl"))
+          "StringEntry", "Strings", "strings_entry_model", ("-in_err-budget", "-then-single_string"), MEMO_ARGS[:-1],
+          recursive=True, label="strings", evidence=bypass_evidence(
+              "(λ _. known.parse_string.ensures.model)", "known.memoized.ensures.strings", "-then-single_string"))
 
 
 def string_fallback(target):
@@ -7046,6 +6876,10 @@ def comprehension_displays(target):
             child, lift = ("genexp_element", "element") if name == "parse_genexp" else ("parse_named_expression", "named")
             item = f"(λ ready. known.{child}-found.ensures.named (clauserun.{lift} level _ _ _ _ ready))"
         cases = {"-then-not-at": "(λ p pos. inr (grind default_tactic))"}
+        if name == "parse_genexp":
+            item = f"inr ({UNKEYED}, {item})"
+            cases["-then-keyword_argument"] = f"""(λ p pos. inl (grind default_tactic, (known.args.state.old, Ok None,
+        inl ({KEYED}, (refl, refl)), inr (inl (refl, (grind default_tactic))))))"""
         for path, term in child_call(child, after, item).items():
             cases[path] = f"(λ p pos. inl (grind default_tactic, {term}))"
         facts = native_choices.descending(cases)
@@ -7564,29 +7398,33 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 def assignment_scan(target, labels):
     source = (target / "src/parser/statement.rt").read_text()
     body = source.split("fn assignment_marker(", 1)[1].split("\n}", 1)[0]
-    markers = re.findall(r"TokenKind::(\w+)", body)
-    if not markers or not set(markers) < set(labels):
-        raise ValueError("unexpected assignment markers")
-    other = "grind only (rest.is, miss.value-is)"
-    for index in reversed(range(len(labels) - len(markers) - 1)):
-        current = "rest" if index else "miss.matches!in_default.is"
-        other = f"""elim {current} [
-      | inl way ↦ grind only (way.is, miss.value-is)
+    chain, rest = body.split("}", 1)
+    cases = {}
+    for branch, text, suffix in (("-then-chain", chain, ""), ("", rest, "-2")):
+        markers = re.findall(r"TokenKind::(\w+)", text)
+        if not markers or not set(markers) < set(labels):
+            raise ValueError("unexpected assignment markers")
+        test = "known.if-chain.is" if branch else "known.if-chain.is"
+        other = f"grind only (rest.is, miss.value-is, {test})"
+        for index in reversed(range(len(labels) - len(markers) - 1)):
+            current = "rest" if index else "miss.matches!in_default" + ("-kind" if suffix else "") + ".is"
+            other = f"""elim {current} [
+      | inl way ↦ grind only (way.is, miss.value-is, {test})
       | inr rest ↦ {other} ]"""
-    choice = f"""(elim known.matches!match-kind.branch [
-      | inl hit ↦ grind only (hit.matches!in-{markers[0]}.is, hit.value-is)
+        cases[branch] = f"""(elim known.matches!match-kind{suffix}.branch [
+      | inl hit ↦ grind only (hit.matches!in-{markers[0]}{"-kind" if branch == "" else ""}.is, hit.value-is, {test})
       | inr miss ↦ {other} ])"""
-    paths(target, "parser/statement", "assignment_marker", "fn assignment_marker(kind: TokenKind) -> bool",
-          "AssignmentScan", "Flag", "assignment_marker_model", (), ("kind",), evidence=choice)
-    signature = "fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool"
-    ensure_model(target, "parser/statement", signature, "AssignmentScan", "Skip", ("state.now", "pos", "budget"))
+    paths(target, "parser/statement", "assignment_marker", "fn assignment_marker(kind: TokenKind, chain: bool) -> bool",
+          "AssignmentScan", "Flag", "assignment_marker_model", ("-then-chain",), ("chain", "kind"), evidence=cases)
+    signature = "fn no_assignment_marker(state: &Parser, pos: usize, budget: usize, chain: bool) -> bool"
+    ensure_model(target, "parser/statement", signature, "AssignmentScan", "Skip", ("state.now", "pos", "chain", "budget"))
     module = "Rattle.seedbed_python.specs.AssignmentScan"
     file = target / "proofs/Invariants.antt"
     old = """parser-statement-no_assignment_marker = record {
   loop-i = λ now. now.args.pos ≤ now.i;"""
-    new = old[:-1] + " × TrackMarkers now.args.state.now now.args.pos now.i;"
+    new = old[:-1] + " × TrackMarkers now.args.state.now now.args.pos now.args.chain now.i;"
     file.write_text(f"from {module} use Track as TrackMarkers\n" + link.replace_once(file.read_text(), old, new))
-    args = "known.args.state.now known.args.pos"
+    args = "known.args.state.now known.args.pos known.args.chain"
     track = "known.loop-i.i known.loop-i.invariant.1"
     end = f"end_scan {args} known.args.budget _ {track} (grind default_tactic)"
     probe = "known.element-value.value, grind default_tactic"
@@ -8535,14 +8373,73 @@ def scan_single(target):
     })
 
 
+def plain_block(target):
+    module = "Rattle.seedbed_python.specs.PlainBlock"
+    invariant = target / "proofs/Invariants.antt"
+    old = "loop-i = λ now. now.i ≤ 16;"
+    new = old[:-1] + " × PlainWalk now.source.now now.args.pos now.args.quote now.plain now.i;"
+    invariant.write_text(f"from {module} use Walk as PlainWalk\n" + link.replace_once(invariant.read_text(), old, new))
+    signature = "fn plain_block(source: &[u8], pos: usize, quote: u8) -> bool"
+    args = ("source.now", "pos", "quote")
+    paths(target, "lexer/string", "plain_block", signature, "PlainBlock", "Plain", "end_plain", (), args,
+          witnesses=("loop-i.plain", "loop-i.i", "loop-i.invariant.1"),
+          evidence="(grind default_tactic) (grind default_tactic)")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    more = f"""more_plain {inputs} known.loop-i.plain known.loop-i.i known.element-source.value _ _
+        known.loop-i.invariant.1 (grind default_tactic) (grind default_tactic) (grind default_tactic)
+        known.element-source.is (grind default_tactic) (grind default_tactic)"""
+    scanner_invariants(target, "lexer-string-plain_block", module, "plain", f"begin_plain {inputs}", more, loop="loop-i")
+
+
+def triple_block(target):
+    signature = "fn triple_block(source: &[u8], pos: usize, quote: u8, window: usize) -> (usize, bool)"
+    paths(target, "lexer/string", "triple_block", signature, "TripleBlock", "Blocked", "blocked",
+          ("-then-sub-lt16",), ("source.now", "pos", "quote", "window"), evidence={
+              "-then-sub-lt16": "(known.requires, inl (grind default_tactic, grind default_tactic, grind default_tactic))",
+              "": """(known.requires, inr (grind default_tactic, grind default_tactic, grind default_tactic,
+        grind default_tactic, known.plain_block.ensures.model))""",
+          })
+
+
 def scan_triple(target):
+    module = "Rattle.seedbed_python.specs.TripleQuote"
+    invariant = target / "proofs/Invariants.antt"
+    old = "loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;"
+    new = old[:-1] + " ×\n      WalkTriple now.source.now now.quote_at now.kind now.quote now.pos now.window;"
+    invariant.write_text(f"from {module} use Walk as WalkTriple\n" + link.replace_once(invariant.read_text(), old, new))
     test = """(known.element-source-2.value, (grind default_tactic, known.element-source-2.is),
         grind default_tactic, grind default_tactic)"""
-    scan_quoted(target, "triple", 3, test, {
-        "-then-byte_at-quote": f"(inr (inl ({test}, refl)))",
-        "-in_err-pos": f"""(inr (inr (known.in_err-pos.field-0, refl, ({test},
+    block = "known.triple_block-next.result.0"
+    settle = "settled known.args.source.now known.loop-pos.pos known.element-source.value known.loop-pos.window _"
+    stopped, moved = (f"({settle} {value} (grind only (known.if-plain.is)) known.triple_block-next.ensures.model)"
+                      for value in ("false", "true"))
+    endings = {
+        "-then-byte_at-quote": f"(inr ({block}, {stopped}, inl ({test}, refl)))",
+        "-in_err-pos": f"""(inr ({block}, {stopped}, inr (known.in_err-pos.field-0, refl, ({test},
         grind only (known.in_err-pos.is, known.skip_character-pos.ensures.model)))))""",
-    })
+        "": "(inl (grind default_tactic, grind default_tactic))",
+    }
+    signature = "fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError>"
+    paths(target, "lexer/string", "scan_triple", signature, "TripleQuote", "Triple", "end_triple",
+          ("-then-byte_at-quote", "-in_err-pos"), ("source.now", "quote_at", "kind"), evidence=endings,
+          witnesses=("element-source.value", "loop-pos.pos", "loop-pos.window", "loop-pos.invariant.1"))
+    inputs = "known.args.source.now known.args.quote_at known.args.kind known.element-source.value"
+    init = f"""begin_triple {inputs} known.pos.result
+        (known.requires, known.element-source.is) known.pos.is (grind default_tactic)"""
+    walk = f"{inputs} known.loop-pos.pos known.loop-pos.window"
+    more = f"""more_triple {walk} {block} known.in_ok-pos.field-0 known.loop-pos.invariant.1 {stopped}
+        ({test}, grind only (known.in_ok-pos.is, known.skip_character-pos.ensures.model))"""
+    jump = f"jump_triple {walk} {block} known.loop-pos.invariant.1 {moved} (grind default_tactic)"
+    scanner_invariants(target, "lexer-string-scan_triple", module, "triple", init, jump)
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    goal = "lexer-string-scan_triple-loop-pos-preserved-2"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use jump_triple\n"
+                             f"from Rattle.seedbed_python.specs.TripleBlock use settled\n{needs}    {goal}-goal,\n")
+    lib.write_text(text + f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = (grind default_tactic, {more})
+""")
 
 
 def scan_quoted(target, name, width, step, endings):
@@ -8565,12 +8462,12 @@ def scan_quoted(target, name, width, step, endings):
     scanner_invariants(target, f"lexer-string-scan_{name}", module, name, init, more)
 
 
-def scanner_invariants(target, function, module, name, init, more):
+def scanner_invariants(target, function, module, name, init, more, loop="loop-pos"):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{name}, more_{name}\n{needs}")
     for ending, proof in (("init", init), ("preserved", more)):
-        goal = f"{function}-loop-pos-{ending}"
+        goal = f"{function}-{loop}-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -8860,14 +8757,11 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
-    (specs / "QuietTable.antt").write_text(native_check.quiet_table(labels))
     (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend", "SlashArguments",
                "BuildArguments", "ListItems",
-               "EmptyFile", "EmptyParse", "Quiet", "QuietTokens", "QuietParts", "QuietFuture",
-               "CheckEmpty", "CheckedEmpty", "CheckPass",
                "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
@@ -8876,12 +8770,12 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "DictDisplay", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
+               "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
                "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
@@ -8897,10 +8791,10 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
-               "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "BatchFile", "Display", "DisplayChoice", "PassTree", "PassParse", "BatchParse", "BatchChecked",
+               "PatternNodes", "Choices", "BatchStep", "BatchLoop",
+               "PassStatements", "BatchFile", "Display", "DisplayChoice", "BatchParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
-               "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
+               "StringCharacter", "StringLoop", "SingleQuote", "PlainBlock", "TripleBlock", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
@@ -8935,10 +8829,14 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
                        "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, "from Rattle.seedbed_python.specs.ListEqual use"
+                                     " change_list\nfrom std.List use []\nfrom std.Path use refl, sym\n" + needs))
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     memo_slots(target)
@@ -8946,7 +8844,6 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     cached_calls(target)
     cached_argument(target)
     dotted_names(target)
-    cold_calls(target)
     operand_memo(target)
     attributes(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
@@ -8960,7 +8857,6 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     contract(target, "parser", "empty_memo", "count", "memo.Initial count result",
              "Table", "table_model", specs="Storage", reuse=True)
     start_parser(target)
-    public_parsers(target)
     depth(target)
     lookahead(target)
     soft_words(target)
@@ -8968,13 +8864,10 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     arena(target)
     actions(target)
     initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
-    later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
+    later = port_chunks.rows(draft / "SeedbedPython.FunsPart021.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
-    statements(target)
     repeat_line(target)
-    statement_line(target)
     native_lists.attach(target, paths)
-    native_file.attach(target)
     native_actions.attach(target, paths)
     native_actions.spans(target, paths)
     native_actions.arguments(target, paths)
@@ -8984,18 +8877,12 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_collect.list_items(target, paths)
     native_actions.make_arguments(target, paths)
     native_actions.finish_parameters(target, paths)
-    native_file.pass_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
-    native_file.batch_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
-    native_file.public(target)
+    native_file.parse_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     if not keyword_table:
         keyword_lookup(target)
     keyword_rules(target)
     delete_stmt(target)
     keyword_statement(target)
-    native_choices.keywords(target, paths, pattern_signature, choice_evidence)
-    simple_raw(target)
-    simple_stmt(target)
-    simple_single(target)
     statement_entry(target)
     whole_statements(target)
     simple_gathered(target)
@@ -9019,9 +8906,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_expression(target)
     expression_entry(target)
     star_entry(target)
-    native_atoms.guards(target, paths, MEMO_ARGS[:-1])
+    native_atoms.atom_strings(target, paths, MEMO_ARGS[:-1])
     native_atoms.literal_strings(target, paths, MEMO_ARGS[:-1])
-    atoms(target)
     primary_entry(target)
     primary_tails(target)
     primary_raw(target)
@@ -9215,7 +9101,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_opening.attach(target, paths, pattern_signature)
     native_displays.attach(target, paths, pattern_signature)
     native_displays.choices(target, paths, pattern_signature, choice_evidence)
-    atoms(target, display=True)
+    atoms(target)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
@@ -9233,8 +9119,6 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)
-    native_check.attach(target, paths)
-    native_check.checked(target)
     native_check.string_flags(target, paths)
     native_check.mixed_step(target, paths)
     native_check.conversion_step(target, paths)
@@ -9256,13 +9140,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_check.mark_steps(target, paths)
     native_check.visit_steps(target, paths)
     native_check.mark_loops(target, paths)
+    native_file.parse(target, paths)
     native_check.whole_check(target, paths)
-    native_file.pass_tree(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
-    native_file.pass_parse(target, paths)
-    native_file.batch_parse(target, paths)
-    native_check.checked_pass(target, paths)
-    native_check.checked_batches(target, paths)
-    whole_files(target)
     native_check.whole_correct(target, paths)
     byte_tests(target)
     number_groups(target)
@@ -9310,6 +9189,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     closing(target)
     string_characters(target)
     scan_single(target)
+    plain_block(target)
+    triple_block(target)
     scan_triple(target)
     lex_string(target)
     lex_string_start(target)

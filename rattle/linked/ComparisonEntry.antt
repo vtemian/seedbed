@@ -7,8 +7,8 @@ from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, ite, 
 from ml.Proofs.Parser.CompareAlt use seedbed_python-parser-expression-compare-eq_def as expand
 from ml.Proofs.Parser.TotalA use parse-comparison-eq_def
 from ml.SeedbedPython.FunsPart001 use can_skip-comparison
-from ml.SeedbedPython.FunsPart023 use compare-tail
-from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-expression-compare as compare, parse-comparison,
+from ml.SeedbedPython.FunsPart022 use compare-tail
+from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-expression-compare as compare, parse-comparison,
     parse-bitwise_or
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

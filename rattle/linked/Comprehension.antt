@@ -3,8 +3,8 @@ from ml.Proofs.Parser.CompBracket use parse-listcomp-eq, parse-setcomp-eq
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.CompDict use parse-dictcomp-eq
 from ml.Proofs.Parser.CompGenexp use parse-genexp-eq
-from ml.SeedbedPython.FunsPart022 use parse-named-expression
-from ml.SeedbedPython.FunsPart024 use parse-listcomp, parse-setcomp, parse-genexp, genexp_element, parse_for_if_clauses,
+from ml.SeedbedPython.FunsPart021 use parse-named-expression
+from ml.SeedbedPython.FunsPart023 use parse-listcomp, parse-setcomp, parse-genexp, genexp_element, parse_for_if_clauses,
     parse-kvpair, parse-dictcomp
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.ForClauses use Input as Clauses
 from Rattle.seedbed_python.specs.Guarded use Node, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordGate use unkeyed
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PairRun use pair, ids
@@ -30,10 +31,9 @@ from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, Some, None, ◌⊎◌, inl, inr
 from std.Path use refl, ◌≡◌, ◌∙◌
 
-abbrev build : model.TokenKind → model.TokenKind → Rule → Domain → Domain → (Word → Kind) → Node
-build left right rule E T make =
+abbrev build : model.TokenKind → model.TokenKind → Node → Domain → (Word → Kind) → Node
+build left right element T make =
     let f = project.tree-NodeId in
-    let element = leaf word_code f rule E in
     let clauses = leaf vector values parse_for_if_clauses (Clauses T) in
     depth word_code f (capture word_code f (λ p. prefix word_code f left
         (followed word_code f word_code f element (λ x.
@@ -41,17 +41,17 @@ build left right rule E T make =
 
 mod _ (P : Domain × Domain) where
   abbrev pub generator : Node
-  generator = build model.TokenKind-lpar-con model.TokenKind-rpar-con genexp_element (Element P.0) P.1 (λ x.
+  generator = build model.TokenKind-lpar-con model.TokenKind-rpar-con (unkeyed (leaf word_code project.tree-NodeId genexp_element (Element P.0))) P.1 (λ x.
       ((λ g. model.NodeKind-Expr-con (model.Expr-generator_exp-con x g)),
        (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.GeneratorExp (project.tree-NodeId x) ids)), λ _. refl))
 
   abbrev pub list : Node
-  list = build model.TokenKind-lsqb-con model.TokenKind-rsqb-con parse-named-expression (Named P.0) P.1 (λ x.
+  list = build model.TokenKind-lsqb-con model.TokenKind-rsqb-con (leaf word_code project.tree-NodeId parse-named-expression (Named P.0)) P.1 (λ x.
       ((λ g. model.NodeKind-Expr-con (model.Expr-list_comp-con x g)),
        (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.ListComp (project.tree-NodeId x) ids)), λ _. refl))
 
   abbrev pub set : Node
-  set = build model.TokenKind-lbrace-con model.TokenKind-rbrace-con parse-named-expression (Named P.0) P.1 (λ x.
+  set = build model.TokenKind-lbrace-con model.TokenKind-rbrace-con (leaf word_code project.tree-NodeId parse-named-expression (Named P.0)) P.1 (λ x.
       ((λ g. model.NodeKind-Expr-con (model.Expr-set_comp-con x g)),
        (λ ids. rt.tree-NodeKind.Expr (rt.tree-Expr.SetComp (project.tree-NodeId x) ids)), λ _. refl))
 

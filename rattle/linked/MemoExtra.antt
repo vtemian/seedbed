@@ -16,7 +16,7 @@ from ml.Init.Core use bne, ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
     Unit-unit, ite, inst_decidable_eq_bool
 from ml.Init.SimpLemmas use bne_iff_ne
-from ml.SeedbedPython.FunsPart001 use extra-index, extra-index-proof_1, empty_slot, closed-3a1e5d14a36f as zero32,
+from ml.SeedbedPython.FunsPart001 use extra-index, extra-index-proof_1, empty_slot, closed-02e46e2c8082 as zero32,
     closed-07836c1086ad as one, widen
 from ml.SeedbedPython.Types use MemoTable, MemoRow, ExtraRow, MemoTable-coded, MemoRow-coded, ExtraRow-coded, MemoSlot,
     MemoSlot-coded

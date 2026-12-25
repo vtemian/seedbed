@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ
 from ml.Init.Prelude use Option-none-con as none
 from ml.Proofs.Parser.LoopTryHelpers use except_bare-eq_def, except-star_type-eq_def
-from ml.SeedbedPython.FunsPart024 use except_bare, except-star_type
+from ml.SeedbedPython.FunsPart023 use except_bare, except-star_type
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser

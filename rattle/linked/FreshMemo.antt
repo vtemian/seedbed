@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ
-from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized
+from ml.SeedbedPython.FunsPart023 use memo_dispatch, memoized
 from ml.SeedbedPython.Types use Memoized
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

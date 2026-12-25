@@ -11,7 +11,7 @@ from ml.Init.Prelude use List as LeanList, List-nil-con as nil, List-cons-con as
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.Keywords use keyword_spec_eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use keyword
+from ml.SeedbedPython.FunsPart022 use keyword
 from ml.SeedbedPython.Types use closed-c5ce182b3390 as Entry, closed-8286c8a859a7 as entry_code
 from ml.Spec.Lexical.Basic use Spec-ascii
 from ml.Spec.Lexical.Names use Spec-keywords, Spec-name-kind

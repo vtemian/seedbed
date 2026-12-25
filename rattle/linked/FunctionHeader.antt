@@ -6,7 +6,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Prelude use Option-none-con as none
 from ml.Proofs.Parser.DefinitionTotal use function_with_decorators-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-at as at
-from ml.SeedbedPython.FunsPart024 use function_with_decorators, function_parameters
+from ml.SeedbedPython.FunsPart023 use function_with_decorators, function_parameters
 from ml.SeedbedPython.Types use TokenKind-kw_async-con as async, TokenKind-kw_def-con as kw
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -1,24 +1,23 @@
-from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Core.Result use Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart024 use max_depth, parse-file
+from ml.SeedbedPython.FunsPart023 use max_depth, parse-file
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.BatchFile use Post, compare_file
-from Rattle.seedbed_python.specs.BatchParse use Report, At, Replay, replay, Finish, Exact as Parsed, complete
+from Rattle.seedbed_python.specs.BatchParse use Report, At, Replay, replay, Finish, Exact as Parsed, complete, initial
 from Rattle.seedbed_python.specs.BatchStream use Remaining, Stream as Read
 from Rattle.seedbed_python.specs.Nesting use compound, lines
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.ChildNode use Exact
-from Rattle.seedbed_python.specs.Early use Tokens, Native, code, forward_parse, error
-from Rattle.seedbed_python.specs.EmptyParse use initial
+from Rattle.seedbed_python.specs.Early use Tokens, Marked, code, forward, error
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.ImportNames use Out
 from Rattle.seedbed_python.specs.Inputs use view, source
-from Rattle.seedbed_python.specs.ParserInput use Started, begin, filtered, Has
+from Rattle.seedbed_python.specs.ParserInput use Started, begin
 from Rattle.seedbed_python.specs.Setup use Start
 from Rattle.seedbed_python.specs.Steps use Outcome
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -66,23 +65,14 @@ abbrev pub Input : List ℕ → Stream → Type 0
 Input xs ts = (old : Parser) → Started ts old → Rest xs old 0 798 ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → Exact parse-file xs old mid 0 800 (Ok None) → Retry xs mid)
 
-boundary : (xs : List ℕ) (old : Parser) (d : ℕ) → 65 ≤ d → Has old.tokens 0 rt.EndOfFile → Remaining (compound 0) xs old 0 d
-boundary xs old d deep eof zero = tt
-boundary xs old d deep eof (suc n) = λ go. absurd (go (deep, inr eof))
-
-pub at_eof : (xs : List ℕ) (ts : Stream) → Has (filtered ts) 0 rt.EndOfFile → Input xs ts
-at_eof xs ts eof old start =
-    ((0, boundary xs old 798 (grind) (subst (λ ys. Has ys 0 rt.EndOfFile) (sym start.1) eof)),
-     λ mid same _. (0, boundary xs mid 799 (grind) (subst (λ ys. Has ys 0 rt.EndOfFile) (sym (same ∙ start.1)) eof)))
-
-abbrev pub Parse : List ℕ → Stream → Native → Type 0
+abbrev pub Parse : List ℕ → Stream → Marked → Type 0
 Parse xs ts out = Input xs ts → (src : Bytes) (input : Tokens) →
     xs ≡ raw src → ts ≡ view (source input) → Parsed src input out
 
 abbrev Error : Type 0
 Error = rt.error-ParseError
 
-pub parse_stream : (xs : List ℕ) (ts : Stream) (out : Native) (r : Result Parser Error) → Start ts r →
+pub parse_stream : (xs : List ℕ) (ts : Stream) (out : Marked) (r : Result Parser Error) → Start ts r →
     (((e : Error) × (r ≡ Err e) × (out ≡ Err e)) ⊎
         ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × Started ts old ×
           File xs old mid 0 800 v × (mid.tokens ≡ old.tokens) × Finish (Retry xs) xs mid v out)) → Parse xs ts out
@@ -91,7 +81,7 @@ parse_stream xs ts out r start (inl h) ready src input bytes same =
     let u = start input same in
     let x = error u.0 h.0 (sym h.1 ∙ u.2) in
     let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    (failure x.0, forward_parse src input x.0 path, h.2 ∙ ap Err x.2)
+    (failure x.0, forward src input x.0 path, h.2 ∙ ap Err x.2)
 parse_stream xs ts out r start (inr h) ready src input bytes same =
     let u = start input same in
     let x = initial u.0 h.0 (sym h.3 ∙ u.2) in

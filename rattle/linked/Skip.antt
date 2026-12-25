@@ -1,0 +1,103 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep, follow, state_code, step_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Guarded use Claim, Plan
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, consume, settle, probe
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, decide, resolve
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev pub Switch : Type 1
+Switch = Parser → ℕ → ℕ → Type 0
+
+abbrev pub Tester : Type 0
+Tester = model.Parser → Count → Count → Run
+
+abbrev pub Right : Tester → Switch → Type 0
+Right op C = (s : model.Parser) (p b : Count) → Test (op s p b) (C (project.parser-Parser s) (count p) (count b))
+
+abbrev pub pair : model.Parser → Count → model.TokenKind → (Count → Run) → Run
+pair s p k rest = choose Bool-coded s p k (bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p one) rest) (done false)
+
+decided : {H X : Type 0} (b : Bool) → ((b ≡ true) ↔ H) → (H → X) → (¬ H → X) → X
+decided true h present away = present (h.0 refl)
+decided false h present away = away (λ seen. true≢false (sym (h.1 seen)))
+
+pub paired : (s : model.Parser) (p : Count) (k : model.TokenKind) (rest : Count → Run) (Q : ℕ → Type 0) →
+    ((q : Count) → Test (rest q) (Q (count q))) →
+    Test (pair s p k rest)
+      (Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k) × Q (count p + 1))
+paired s p k rest Q test =
+    let H = Has (project.parser-Parser s).tokens (count p) (project.token-TokenKind k) in
+    let step = UScalar-add {ty = UScalarTy-Usize-con} p one in
+    let tail = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ step rest in
+    let Goal = Test (pair s p k rest) (H × Q (count p + 1)) in
+    let present : H → Goal = λ seen.
+        let q = consume s p k seen in
+        let a = test q.0 in
+        let next = subst (λ n. (a.0 ≡ true) ↔ Q n) (sym q.2) a.2 in
+        (a.0, chosen Bool-coded s p k tail (done false) seen ∙
+            follow index_code Bool-coded step q.0 rest a.0 q.1 a.1,
+         (λ h. (seen, next.0 h), λ h. next.1 h.1)) in
+    let away : ¬ H → Goal = λ no. (false, rejected Bool-coded s p k tail (done false) no,
+        (λ yes. absurd (true≢false (sym yes)), λ h. absurd (no h.0))) in
+    let found = probe s p k in
+    decided found.0 found.2 present away
+
+mod _ (op : Tester) (C : Switch) (right : Right op C) where
+  abbrev pub Check : Parser → ℕ → ℕ → Bool → Type 0
+  Check old i d r = ((r ≡ true) ↔ C old i d) × ((s : model.Parser) (p b : Count) →
+      old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b → op s p b ≡ done r)
+
+  pub check : (old : Parser) (i d : ℕ) (r : Bool) → ((r ≡ true) ↔ C old i d) → Check old i d r
+  check old i d r h = (h, λ s p b same pos budget.
+      let iff = subst (λ P. P) (λ j. (r ≡ true) ↔ C (same j) (pos j) (budget j)) h in
+      let v = settle (right s p b) r iff in v.1 ∙ ap done (sym v.2))
+
+  mod _ (g : Plan word_code project.tree-NodeId) where
+    abbrev skipping : Rule
+    skipping src s p b = decide (state_code step_code) (op s p b) (miss s) (g.0 src s p b)
+
+    abbrev Branch : Evidence
+    Branch xs old new i d r = (C old i d × Miss old new r) ⊎ ((¬ C old i d) × g.2 xs old new i d r)
+
+    pub skipped : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+        Branch xs old new i d r → Claim word_code project.tree-NodeId skipping g.1 xs old new i d r
+    skipped xs old new i d r h ready src s p b text same pos budget =
+        let c = state_code step_code in
+        let D = C (project.parser-Parser s) (count p) (count b) in
+        let there : C old i d → D = λ given. coe 0 1 (j. C (same j) (pos j) (budget j)) given in
+        let back : D → C old i d = λ given. coe 1 0 (j. C (same j) (pos j) (budget j)) given in
+        let no = g.0 src s p b in
+        elim h [
+          | inl a ↦
+              let z = absent s new r (a.1.0, a.1.1 ∙ same) in
+              (z.0, resolve c (op s p b) (miss s) no (right s p b) true (λ _. there a.0, λ _. refl) ∙ z.1, z.2)
+          | inr a ↦
+              let z = g.3 xs old new i d r a.1 ready src s p b text same pos budget in
+              (z.0, resolve c (op s p b) (miss s) no (right s p b) false
+                  (λ eq. absurd (true≢false (sym eq)), λ seen. absurd (a.0 (back seen))) ∙ z.1, z.2)
+        ]
+
+    abbrev pub unless : Plan word_code project.tree-NodeId
+    unless = (skipping, g.1, Branch, skipped)

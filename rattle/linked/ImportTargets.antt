@@ -7,7 +7,7 @@ from ml.Proofs.Parser.ImportTargets use parse_import_from_targets_eq, targets_st
 from ml.Proofs.Parser.ImportTotal use targets_parenthesised-eq_def, targets_plain-eq_def
 from ml.Proofs.Parser.KvBase use or_else_g
 from ml.SeedbedPython.FunsPart001 use optional
-from ml.SeedbedPython.FunsPart024 use targets_plain, targets_parenthesised, parse_import_from_as_names, parse_import_from_targets
+from ml.SeedbedPython.FunsPart023 use targets_plain, targets_parenthesised, parse_import_from_as_names, parse_import_from_targets
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

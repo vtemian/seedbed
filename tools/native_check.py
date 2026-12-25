@@ -1,86 +1,8 @@
 import re
 import link_rattle as link
 
-
 SPECIAL = ("String", "FstringStart", "FstringMiddle", "FstringEnd", "TstringStart", "TstringMiddle",
            "TstringEnd", "Number", "Exclamation")
-
-
-def quiet_table(labels):
-    missing = set(SPECIAL) - labels.keys()
-    if missing:
-        raise ValueError(f"unknown checked tokens {sorted(missing)}")
-    lines = ["""from ml.Base.Data use false
-from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use needs-check
-use ml.SeedbedPython.Types as model
-use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Lookahead use done
-from Rattle.seedbed_python.specs.Quiet use Plain
-from std.Path use refl, ◌≡◌
-
-abbrev pub run : model.seedbed_python-check-Run
-run = record { open' = false; bytes = false }
-
-abbrev pub bang : model.seedbed_python-check-Bang
-bang = record { waiting = false; stop = first }
-
-pub cold : (k : model.TokenKind) → Plain (project.token-TokenKind k) → needs-check k run bang ≡ done false"""]
-    for name, tag in labels.items():
-        proof = f"absurd (h.{SPECIAL.index(name)} refl)" if name in SPECIAL else "refl"
-        lines.append(f"cold model.{tag} h = {proof}")
-    return "\n".join(lines) + "\n"
-
-
-def attach(target, paths):
-    source = target / "src/check.rt"
-    text = source.read_text()
-    anchor = "ghost { use Rattle.seedbed_python.specs.IntDigits as digits };"
-    text = link.replace_once(text, anchor, anchor + "\nghost { use Rattle.seedbed_python.specs.Quiet as quiet };")
-    stream = "quiet.Quiet tokens.now → result ≡ Ok tt"
-    tree = "quiet.Flat arena.now → result ≡ Ok tt"
-    clauses = {
-        "needs_check": "quiet.Plain kind → run.open ≡ false → run.bytes ≡ false → bang.waiting ≡ false → result ≡ false",
-        "check_stream": stream,
-        "check_tokens": stream,
-        "stmt_view_of": "quiet.Direct stmt.now → quiet.Clear result",
-        "stmt_view": "quiet.Flat arena.now → quiet.Clear result",
-        "future_import_step": "quiet.Flat arena.now → result ≡ Ok false",
-        "scan_future_imports": tree,
-        "check_future_imports": tree,
-        "has_pattern": "quiet.Flat arena.now → result ≡ false",
-        "check_complex_parts": tree,
-        "check": "quiet.Quiet tokens.now → " + tree,
-    }
-    for name, clause in clauses.items():
-        start = text.index(f"fn {name}(")
-        end = text.index("{\n    ", start)
-        head = text[start:end]
-        text = link.replace_once(text, head, head.rstrip() + "\n    ensures quiet { " + clause + " }\n")
-    source.write_text(text)
-
-    proof = target / "proofs/Invariants.antt"
-    text = link.replace_once(proof.read_text(), "from std.Bool use cond",
-                             "from std.Bool use cond, false\nfrom Rattle.seedbed_python.specs.Quiet use Quiet")
-    before = "× now.nest.depth ≤ now.index;"
-    after = """× now.nest.depth ≤ now.index ×
-      (Quiet now.tokens.now → (now.run.open ≡ false) ×
-          (now.run.bytes ≡ false) × (now.bang.waiting ≡ false));"""
-    proof.write_text(link.replace_once(text, before, after))
-    paths(target, "check", "check_tokens",
-          "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
-          "QuietTokens", "Check", "token_check_model",
-          ("-in-Ok", "-in_err-check_conversions", "-in_err-check_escapes", "-in_err-check_mixed_bytes"))
-    paths(target, "check", "check_future_imports",
-          "fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError>",
-          "QuietFuture", "Check", "future_check_model", (), ("arena.now",))
-    paths(target, "check", "check_complex_parts",
-          "fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError>",
-          "QuietParts", "Check", "parts_check_model", ("-then-not-has_pattern", "-then-root-len"), ("arena.now",))
-    paths(target, "check", "check",
-          "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
-          "CheckPass", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
-          ("tokens.now", "arena.now"))
 
 
 def string_flags(target, paths):
@@ -202,11 +124,12 @@ def digit_step(target, paths):
           "DigitScan", "Scanned", "digits_end", ("-then-byte-ne95",), ("source.now", "start", "end"),
           witnesses=("loop-pos.pos", "loop-pos.count", "loop-pos.nonzero", "loop-pos.invariant.4"),
           evidence={"-then-byte-ne95": read, "": "(inl (grind default_tactic, grind default_tactic))"})
-    weighed = """(inr (grind default_tactic, known.scan_digits.result, known.scan_digits.ensures.model,
-        grind default_tactic))"""
+    weighed = """(inr (grind default_tactic, inr (grind default_tactic, known.scan_digits.result,
+        known.scan_digits.ensures.model, grind default_tactic)))"""
+    short = "(inr (grind default_tactic, inl (grind default_tactic, refl)))"
     paths(target, "check", "int_digits_step", "fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>",
-          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches",), ("source.now", "tok"),
-          evidence={"-then-not-matches": f"(inl ({other_kind(target)}, refl))", "": weighed})
+          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches", "-then-sub-le4300"), ("source.now", "tok"),
+          evidence={"-then-not-matches": f"(inl ({other_kind(target)}, refl))", "-then-sub-le4300": short, "": weighed})
 
 
 def loop_steps(target, name, invariant, uses, steps):
@@ -447,12 +370,12 @@ def stream_loop(target, paths):
     passed = [step(f"in_ok-{name}", law, call) for name, law, call in calls]
     failed = [step(f"in_err-{name}", law, call) for name, law, call in calls]
     more = f"""more_stream {inputs} {state} known.index.result {at} known.in_ok-run.field-0 known.in_ok-bang.field-0
-        known.borrow-escape_token.new known.loop-index.invariant.4 {here}
+        known.borrow-escape_token.new known.loop-index.invariant.3 {here}
         {need}
         {(chr(10) + " " * 8).join(passed)}
         known.index.is"""
-    keep = "grind default_tactic, " * 4
-    loop_steps(target, "check_stream", ("(now.bang.waiting ≡ false));", """(now.bang.waiting ≡ false)) ×
+    keep = "grind default_tactic, " * 3
+    loop_steps(target, "check_stream", ("× now.nest.depth ≤ now.index;", """× now.nest.depth ≤ now.index ×
       WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest;"""),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream, Needs as NeedsAt",
                 "from Rattle.seedbed_python.specs.MixedStep use Mixed as MixedAt",
@@ -461,7 +384,7 @@ def stream_loop(target, paths):
                 "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
                (("loop-index-init", f"({keep}begin_stream {inputs} _ (grind default_tactic))"),
                 ("loop-index-preserved", f"""({keep}skip_stream {inputs} {state} known.index.result {at}
-        known.loop-index.invariant.4 {here} {need} known.index.is)"""),
+        known.loop-index.invariant.3 {here} {need} known.index.is)"""),
                 ("loop-index-preserved-2", f"({keep}{more})")))
     faults = {
         "run": f"(inl {failed[0]})",
@@ -475,7 +398,7 @@ def stream_loop(target, paths):
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "StreamLoop", "Finished", "end_stream", (*evidence, "-then-waiting"), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
-                     "loop-index.invariant.4"), evidence={**evidence, "-then-waiting": ended, "": ended})
+                     "loop-index.invariant.3"), evidence={**evidence, "-then-waiting": ended, "": ended})
 
 
 def token_pass(target, paths):
@@ -972,8 +895,8 @@ def whole_check(target, paths):
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, f"""from {home}.CheckChain use Checked as TokensChecked
 from {home}.FutureScan use Future as FutureChecked
-from {home}.WholeCheck use Whole as WholeChecked
-from {home}.WholeFile use Parse as WholeParsed
+from {home}.WholeCheck use Whole as WholeChecked, last as last_check
+from {home}.ComplexParts use Complex as ComplexChecked
 {needs}"""))
     stream = "known.args.source.now known.args.tokens.now"
     trees = "known.args.source.now known.args.arena.now"
@@ -986,30 +909,45 @@ from {home}.WholeFile use Parse as WholeParsed
         "-in_err-check_tokens": f"(inl (known.in_err-check_tokens.field-0, {tokens.format('err')}, refl))",
         "-in_err-check_future_imports": f"""(inr ({first},
     inl (known.in_err-check_future_imports.field-0, {future.format('err')}, refl)))""",
-        "": f"""(inr ({first},
-    inr ({future.format('ok')}, known.check_complex_parts.ensures.exact)))"""}
+        "": f"""(inr ({first}, inr ({future.format('ok')},
+    last_check known.args.source.now known.args.arena.now known.args.scan _ (elim known.if-scan.branch [
+      | inl way ↦ inl (grind default_tactic, subst (ComplexChecked known.args.source.now known.args.arena.now)
+          (sym way.value-is) way.check_complex_parts.ensures.exact)
+      | inr way ↦ inr (grind default_tactic, way.value-is)
+    ]))))"""}
+    paths(target, "check", "check_parsed", """fn check_parsed(
+    source: &[u8],
+    tokens: &[Token],
+    arena: &Tree,
+    scan: bool,
+) -> Result<(), ParseError>""", "WholeCheck", "Whole", "whole_check", tuple(name for name in evidence if name),
+          ("source.now", "tokens.now", "arena.now", "scan"), evidence=evidence, label="exact")
     paths(target, "check", "check",
           "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
-          "WholeCheck", "Whole", "whole_check", tuple(name for name in evidence if name),
-          ("source.now", "tokens.now", "arena.now"), evidence=evidence, label="exact")
-    parse = f"subst (WholeParsed {stream}) known.in_{{}}-arena.is known.parse-arena.ensures.whole"
-    tested = f"subst (WholeChecked {stream} known.in_ok-arena.field-0) known.in_{{}}-check.is known.check.ensures.exact"
+          "WholeCheck", "Alone", "check_alone", (), ("source.now", "tokens.now", "arena.now"),
+          evidence="known.check_parsed.ensures.exact", label="exact")
+    parse = f"subst (WholeMarks {stream}) known.in_{{}}-arena.is known.parse_tracked-arena.ensures.whole"
+    tested = (f"subst (WholeChecked {stream} known.in_ok-arena.field-0.0 known.in_ok-arena.field-0.1)"
+              " known.in_{}-check_parsed.is known.check_parsed.ensures.exact")
     evidence = {
         "-in_err-arena": f"(inl (known.in_err-arena.field-0, {parse.format('err')}, refl))",
-        "-in_err-check": f"""(inr (known.in_ok-arena.field-0, {parse.format('ok')},
-    inl (known.in_err-check.field-0, {tested.format('err')}, refl)))""",
+        "-in_err-check_parsed": f"""(inr (known.in_ok-arena.field-0, {parse.format('ok')},
+    inl (known.in_err-check_parsed.field-0, {tested.format('err')}, refl)))""",
         "": f"""(inr (known.in_ok-arena.field-0, {parse.format('ok')},
     inr ({tested.format('ok')}, refl)))"""}
     paths(target, "check", "parse_checked",
           "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
-          "WholeCheck", "Outcome", "whole_outcome", ("-in_err-arena", "-in_err-check"),
+          "WholeCheck", "Outcome", "whole_outcome", ("-in_err-arena", "-in_err-check_parsed"),
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
+    text = lib.read_text()
+    anchor = "from Rattle.seedbed_python.specs.WholeCheck use Whole as WholeChecked"
+    lib.write_text(link.replace_once(text, anchor, anchor + ", Last as LastCheck"))
 
 
 def whole_correct(target, paths):
     for module, name, model, proof, label, branches in (
-        ("parser", "parse", "Parsed", "whole_parsed", "whole", ("-in_err-state", "-in_err-found", "-in_err-refusal")),
-        ("check", "parse_checked", "Correct", "whole_correct", "exact", ("-in_err-arena", "-in_err-check")),
+        ("parser", "parse", "Parsed", "whole_parsed", "whole", ("-in_err-tree",)),
+        ("check", "parse_checked", "Correct", "whole_correct", "exact", ("-in_err-arena", "-in_err-check_parsed")),
     ):
         paths(target, module, name,
               f"pub fn {name}(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
@@ -1086,95 +1024,3 @@ def token_loop(target, paths, name, module, word, state, step, ending):
     paths(target, "check", name, f"fn {name}(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           module, "Finished", f"end_{word}", (stopped, *ending), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", f"loop-index.{state}", "loop-index.invariant"), evidence=evidence)
-
-
-def checked_pass(target, paths):
-    parser = "known.parse-arena.result known.parse-arena.ensures.line"
-    success = """(λ a ok. (known.check.result,
-    subst (λ tree. Check known.args.tokens.now tree known.check.result)
-        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.model, λ hit. grind default_tactic))"""
-    evidence = {
-        "-in_err-arena": parser + " (λ a ok. absurd (grind only (ok, known.in_err-arena.is)))",
-        "-in_err-check": f"{parser} {success}",
-        "": f"{parser} {success}",
-    }
-    signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
-    paths(target, "check", "parse_checked", signature, "PassParse", "Checked", "checked_pass",
-          ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label="line", evidence=evidence)
-    lib = target / "proofs/Lib.antt"
-    anchor = "from Rattle.seedbed_python.specs.CheckPass use check_model"
-    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check"))
-
-
-def checked_batches(target, paths):
-    paths(target, "check", "check",
-          "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
-          "BatchChecked", "Check", "plain_check", ("-in_err-check_tokens", "-in_err-check_future_imports"),
-          ("tokens.now", "arena.now"), label="plain")
-    passed = """((λ e err. absurd (grind only (err, known.in_ok-arena.is))), λ a ok.
-    (known.check.result, subst (λ tree. BatchCheck known.args.tokens.now tree known.check.result)
-        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.plain, λ hit. grind default_tactic))"""
-    failed = """((λ e err. grind only (err, known.in_err-arena.is)),
-    λ a ok. absurd (grind only (ok, known.in_err-arena.is)))"""
-    signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
-    for label, model, proof in (("keywords", "Checked", "checked_batches"),
-                                ("action", "CheckedStream", "checked_stream")):
-        paths(target, "check", "parse_checked", signature, "BatchChecked", model, proof,
-              ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label=label,
-              witnesses=("parse-arena.result", "parse-arena.ensures." + label),
-              evidence={"-in_err-arena": failed, "-in_err-check": passed, "": passed})
-    lib = target / "proofs/Lib.antt"
-    anchor = "from Rattle.seedbed_python.specs.BatchChecked use plain_check"
-    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check as BatchCheck"))
-
-
-def checked(target):
-    source = target / "src/parser/action.rt"
-    text = source.read_text()
-    for model in ("Add", "Finish"):
-        start = text.index("    ensures model { actions." + model + " ")
-        text = text[:start] + """    ensures space {
-        (e : types.error-ParseError) → result ≡ Err e → 4294967296 ≤ length state.old.arena.nodes
-    }
-""" + text[start:]
-    source.write_text(text)
-
-    source = target / "src/parser/statement.rt"
-    anchor = "    ensures present { file.Marker state.old pos budget → ¬ (result ≡ Ok None) }"
-    source.write_text(link.replace_once(source.read_text(), anchor, anchor + """
-    ensures singleton {
-        file.Marker state.old pos budget → state.old.arena.nodes ≡ [] → state.old.arena.lists ≡ [] →
-        (length state.new.arena.nodes ≡ 1) × (state.new.arena.lists ≡ []) ×
-            ((e : types.error-ParseError) → result ≡ Err e → ⊥)
-    }"""))
-
-    module = "Rattle.seedbed_python.specs.CheckedEmpty"
-    for name, anchor, clause in (
-        ("parser", "    ensures empty { emptyparse.Empty tokens.now result }", "formed { single.Formed tokens.now result }"),
-        ("check", "    ensures model { early.Checked tokens.now result }", "empty { single.Checked tokens.now result }"),
-    ):
-        source = target / f"src/{name}.rt"
-        header = "ghost { use Rattle.seedbed_python.specs.Early as early };"
-        text = link.replace_once(source.read_text(), header, f"ghost {{ use {module} as single }};\n{header}")
-        source.write_text(link.replace_once(text, anchor, anchor + "\n    ensures " + clause))
-
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use no_error as no_parse_error, checked\n{needs}")
-    args = "known.args.tokens.now _ known.parse-arena.result"
-    formed = "known.parse-arena.ensures.formed"
-    run = f"""checked {args} known.in_ok-arena.field-0 known.check.result
-    {formed} known.parse-arena.ensures.empty known.in_ok-arena.is known.check.ensures.model.0"""
-    proofs = {
-        "-in_err-arena": f"no_parse_error {args} known.in_err-arena.field-0 {formed} known.in_err-arena.is",
-        "-in_err-check": run + " (grind only known.in_err-check.is)",
-        "": run + " (λ _. refl)",
-    }
-    for branch, proof in proofs.items():
-        goal = f"check-parse_checked-returns{branch}-clause-empty"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof}
-"""
-    lib.write_text(text)

@@ -6,7 +6,7 @@ from ml.Aeneas.Std.Slice use Slice-index_usize
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.SeedbedPython.FunsPart001 use prefix_has, prefix_has_loop as loop, prefix_end, closed-07836c1086ad as one,
     string-kind, string-kind-proof_1, string-kind-proof_2
-from ml.SeedbedPython.FunsPart024 use prefix_has_loop-eq_def
+from ml.SeedbedPython.FunsPart023 use prefix_has_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

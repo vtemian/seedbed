@@ -7,7 +7,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
 from ml.SeedbedPython.FunsPart001 use TokenKind-core_cmp_partial_eq_token_kind-eq as same, closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use conversion-name-ok, conversion-follows, conversion_step, is_significant, refuse
+from ml.SeedbedPython.FunsPart022 use conversion-name-ok, conversion-follows, conversion_step, is_significant, refuse
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

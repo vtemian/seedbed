@@ -1,0 +1,98 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, Prod-coded, true, false
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart022 use plain-block, triple-block, triple_block as most
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use difference, slice_size
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.PlainBlock use Plain, limit
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from std.Path use subst, ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub State : Type 0
+State = Count × Bool
+
+abbrev pub code : Coded State
+code = Prod-coded Count ⦃cα = index_code⦄ Bool ⦃cβ = Bool-coded⦄
+
+abbrev give : Count → Bool → Run code
+give w b = returned ⦃cα = code⦄ (w, b)
+
+abbrev size : Bytes → Count
+size src = Slice-len ⦃cα = byte_code⦄ src
+
+abbrev take : Bytes → Count → Byte → Count → Run code
+take src j a w = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (plain-block src j a) (give w)
+
+abbrev grow : Bytes → Count → Byte → Run code
+grow src j a = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j most) (take src j a)
+
+abbrev weigh : Bytes → Count → Byte → Count → Count → Run code
+weigh src j a w k = ite (Nat-Ltᵖ (count k) (count most)) ⦃h = Nat-dec_lt (count k) (count most)⦄ (give w false)
+    (grow src j a)
+
+abbrev room : Bytes → Count → Byte → Count → Run code
+room src j a w = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} (size src) j)
+    (weigh src j a w)
+
+abbrev pub Block : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Block xs i n w u b = (src : Bytes) (j : Count) (a : Byte) (v : Count) → xs ≡ source src → i ≡ count j →
+    n ≡ byte a → w ≡ count v → (z : Count) × (u ≡ count z) × (triple-block src j a v ≡ give z b)
+
+abbrev Cases : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Cases xs i n w u b = (((i < w) ⊎ (length xs - i < 16)) × (u ≡ w) × (b ≡ false)) ⊎
+    ((w ≤ i) × (16 ≤ length xs - i) × (i + 16 ≤ 18446744073709551615) × (u ≡ i + 16) × Plain xs i n b)
+
+block_model : (xs : List ℕ) (i n w u : ℕ) (b : Bool) → i ≤ length xs → Cases xs i n w u b → Block xs i n w u b
+block_model xs i n w u b below h src j a v same pos key win =
+    let ys = same ∙ raw src in
+    let len = ap length ys ∙ slice_size byte_code byte src in
+    let x = count j in
+    let y = count v in
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let k = difference (size src) j (grind only (below, len, pos)) in
+    let m = count k.0 in
+    let left : m ≡ length xs - i = grind only (k.2, len, pos) in
+    let outer = advance index_code code _ k.0 (weigh src j a v) k.1 in
+    let skip = λ (bad : ¬ (x < y)). ite-eq_right (Nat-Ltᵖ x y) (Nat-dec_lt x y) (λ p. bad (from_lt x y p)) (Run code) c
+        (give v false) (room src j a v) in
+    elim h [
+      | inl a0 ↦ (v, a0.1 ∙ win, (elim (dec_lt x y) [
+          | yes lt ↦ ite-eq_left (Nat-Ltᵖ x y) (Nat-dec_lt x y) (to_lt x y lt) (Run code) c (give v false)
+              (room src j a v)
+          | no ge ↦ skip ge ∙ outer ∙ ite-eq_left (Nat-Ltᵖ m (count most)) (Nat-dec_lt m (count most))
+              (to_lt m (count most) (grind only (a0.0, ge, pos, win, left, limit))) (Run code) c (give v false)
+              (grow src j a)
+        ]) ∙ ap (give v) (sym a0.2))
+      | inr a1 ↦
+          let z = plus j most (grind only (a1.2, pos, limit)) in
+          (z.0, grind only (a1.3, pos, z.2, limit), skip (grind only (a1.0, pos, win)) ∙ outer ∙
+              ite-eq_right (Nat-Ltᵖ m (count most)) (Nat-dec_lt m (count most))
+                  (λ p. absurd (grind only (a1.1, left, limit, from_lt m (count most) p))) (Run code) c (give v false)
+                  (grow src j a) ∙
+              advance index_code code _ z.0 (take src j a) z.1 ∙
+              advance Bool-coded code _ b (give z.0) (a1.4 src j a same pos key))
+    ]
+
+abbrev pub Blocked : List ℕ → ℕ → ℕ → ℕ → (ℕ × Bool) → Type 0
+Blocked xs i n w r = Block xs i n w r.0 r.1
+
+pub blocked : (xs : List ℕ) (i n w : ℕ) (r : ℕ × Bool) → i ≤ length xs × Cases xs i n w r.0 r.1 → Blocked xs i n w r
+blocked xs i n w r h = block_model xs i n w r.0 r.1 h.0 h.1
+
+pub settled : (xs : List ℕ) (i n w : ℕ) (r : ℕ × Bool) (b : Bool) → r.1 ≡ b → Blocked xs i n w r → Block xs i n w r.0 b
+settled xs i n w r b eq h = subst (Block xs i n w r.0) eq h

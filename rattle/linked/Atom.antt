@@ -2,15 +2,15 @@ from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Proofs.Parser.FirstRound use first_round-eq_def
 from ml.Proofs.Parser.TotalB use parse-atom-eq_def
 from ml.SeedbedPython.FunsPart001 use add-name, add-constant, add_number, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use atom_parenthesized
-from ml.SeedbedPython.FunsPart024 use parse-atom, atom-strings, atom_bracketed, atom_braced, first_round
+from ml.SeedbedPython.FunsPart022 use atom_parenthesized
+from ml.SeedbedPython.FunsPart023 use parse-atom, atom-strings, atom_bracketed, atom_braced, first_round
 from ml.SeedbedPython.Types use ExprContext-load-con as load, Memoized-primary-con as primary
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
 from Rattle.seedbed_python.specs.Arena use Native, word_code
-from Rattle.seedbed_python.specs.AtomGate use token, stop, Supported
+from Rattle.seedbed_python.specs.AtomGate use token, stop
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
 from Rattle.seedbed_python.specs.Constants use Add as Literal, done, accept, accepted, next_token
 from Rattle.seedbed_python.specs.FileTail use hit
@@ -105,14 +105,6 @@ plan = depth
     (alt atom_parenthesized (alt atom_bracketed (alt atom_braced
     (token model.TokenKind-ellipsis-con (constant model.LiteralKind-ellipsis-con) stop))))))))))
 
-abbrev pub Allowed : Domain
-Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Supported old i n ×
-    (¬ Has old.tokens i rt.token-TokenKind.Lpar) × (¬ Has old.tokens i rt.token-TokenKind.Lsqb) ×
-    (¬ Has old.tokens i rt.token-TokenKind.Lbrace)
-
-abbrev pub Atom : Evidence
-Atom xs old new i d r = Allowed xs old i d → Exact parse-atom xs old new i d r
-
 abbrev pub Paths : Evidence
 Paths = plan.1
 
@@ -121,15 +113,8 @@ pub parse_given : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r
 parse_given P xs old new i d r h ok =
     prove parse-atom plan (λ j src s p b. parse-atom-eq_def src s p b j) xs old new i d r (h ok)
 
-pub parse_atom_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Allowed xs old i d → plan.1 xs old new i d r) → Atom xs old new i d r
-parse_atom_model = parse_given Allowed
-
 abbrev pub first : Rule
 first src s p b = first_round src s p b primary
-
-abbrev pub Round : List ℕ → Parser → Parser → ℕ → ℕ → rt.parser-Memoized → NativeStep → Type 0
-Round xs old new i d name r = name ≡ rt.parser-Memoized.Primary → Allowed xs old i d → Exact first xs old new i d r
 
 pub round_given : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
     (name ≡ rt.parser-Memoized.Primary → P xs old i d → Exact parse-atom xs old new i d r) →
@@ -137,7 +122,3 @@ pub round_given : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (n
 round_given P xs old new i d name r h tag ok src s p b bytes same pos budget =
     let a = h tag ok src s p b bytes same pos budget in
     (a.0, first_round-eq_def src s p b primary ∙ a.1, a.2)
-
-pub atom_round : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : rt.parser-Memoized) (r : NativeStep) →
-    (name ≡ rt.parser-Memoized.Primary → Atom xs old new i d r) → Round xs old new i d name r
-atom_round = round_given Allowed

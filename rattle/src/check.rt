@@ -4,7 +4,7 @@ use crate::PartialEq;
 use crate::error::ParseError;
 use crate::lexer::{byte_at, is_digit, is_quote};
 use crate::parser::action::widen;
-use crate::parser::{is_significant, parse, same_text};
+use crate::parser::{is_significant, parse_tracked, same_text};
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{
@@ -100,8 +100,8 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
             digits.Valid source.now tokens.now (length tokens.now)
     }
 {
-    let arena = parse(source, tokens)?;
-    check(source, tokens, &arena)?;
+    let (arena, scan) = parse_tracked(source, tokens)?;
+    check_parsed(source, tokens, &arena, scan)?;
     Ok(arena)
 }
 
@@ -109,9 +109,25 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
 {
+    check_parsed(source, tokens, arena, true)
+}
+
+#[total]
+fn check_parsed(
+    source: &[u8],
+    tokens: &[Token],
+    arena: &Tree,
+    scan: bool,
+) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
-    check_complex_parts(source, arena)
+    if scan {
+        check_complex_parts(source, arena)
+    } else {
+        Ok(())
+    }
 }
 
 #[total]
@@ -606,6 +622,9 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>
     }
 {
     if !matches!(tok.kind, TokenKind::Number) {
+        return Ok(());
+    }
+    if tok.range.start <= tok.range.end && tok.range.end - tok.range.start <= MAX_INT_DIGITS {
         return Ok(());
     }
     match scan_digits(source, tok.range.start, tok.range.end) {
@@ -1565,6 +1584,21 @@ mod tests {
     }
 
     #[test]
+    fn decimal_limit_counts_digits_even_when_the_token_is_longer() {
+        let mut text = digits(4299, '1');
+        text.push_str("_2");
+        assert!(accepted(&text));
+        text.push('3');
+        assert!(refused(&text));
+
+        let reversed = Token {
+            kind: TokenKind::Number,
+            range: TextRange { start: 1, end: 0 },
+        };
+        assert!(super::int_digits_step(b"1", reversed).is_ok());
+    }
+
+    #[test]
     fn long_decimal_integers_are_refused() {
         assert!(refused(&{
             let mut text = digits(4301, '1');
@@ -1641,6 +1675,29 @@ mod tests {
         assert!(!refused(
             "from __future__ import annotations\n'b'\nfrom __future__ import nope\n"
         ));
+    }
+
+    #[test]
+    fn checked_parse_tracks_patterns_without_trusting_caller_trees() {
+        for (text, patterns, valid) in [
+            ("match = case + 1", false, true),
+            ("match x:\n    case [a, b]: pass", true, true),
+            ("match x:\n    case 1 + 2j: pass", true, true),
+            ("match x:\n    case 1 + 2: pass", true, false),
+            ("match x:\n    case {1j + 1j: v}: pass", true, false),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok((tree, scan)) = super::parse_tracked(source, &tokens) else {
+                panic!("parse error for {text}");
+            };
+            assert_eq!(scan, patterns, "{text}");
+            assert_eq!(super::has_pattern(&tree), scan, "{text}");
+            assert_eq!(check(source, &tokens, &tree).is_ok(), valid, "{text}");
+            assert_eq!(accepted(text), valid, "{text}");
+        }
     }
 
     #[test]

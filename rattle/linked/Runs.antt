@@ -11,7 +11,7 @@ from ml.Init.Prelude use Bool-and, Bool-or, Bool-not, List as LeanList, List-len
     List-cons-con as cons, Nat-le_of_ble-eq_true
 from ml.Proofs.Lexical.DeclarationScan use run_p, in_run-eq, scan-run-eq, spec_src-length
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan-run, in_run
+from ml.SeedbedPython.FunsPart022 use scan-run, in_run
 from ml.SeedbedPython.Types use seedbed_python-lexer-encoding-Run as Run, Run-line_blank-con as blank,
     Run-space_or_tab-con as space, Run-encoding_name-con as name, Run-line_text-con as line
 from Rattle.core.specs.Text.Char use is_ascii_alphanumeric, is_within

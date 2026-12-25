@@ -13,7 +13,7 @@ from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, PUnit, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use needs-check, mixed_step, conversion_step, escape_token, int_digits_step,
+from ml.SeedbedPython.FunsPart022 use needs-check, mixed_step, conversion_step, escape_token, int_digits_step,
     check_stream_loop, check_stream_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

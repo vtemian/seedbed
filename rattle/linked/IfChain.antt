@@ -5,8 +5,8 @@ from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.BranchTotal use if_chain-eq_def
 from ml.Proofs.Parser.LoopTryTotal use parse_if_stmt-eq_def, parse_elif_stmt-eq_def
 from ml.SeedbedPython.FunsPart001 use singleton_seq
-from ml.SeedbedPython.FunsPart022 use finish_if
-from ml.SeedbedPython.FunsPart024 use if_chain, parse_if_stmt, parse_elif_stmt
+from ml.SeedbedPython.FunsPart021 use finish_if
+from ml.SeedbedPython.FunsPart023 use if_chain, parse_if_stmt, parse_elif_stmt
 from ml.SeedbedPython.Types use TokenKind-kw_elif-con as elif_key, TokenKind-kw_if-con as if_key
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

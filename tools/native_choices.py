@@ -5,11 +5,13 @@ RULES = (
     ("parser/statement", "parse_import_stmt", ("parse_import_name", "parse_import_from")),
 )
 
+KEYWORDS = ("return", "import", "raise", "pass", "del", "yield", "assert", "break", "continue", "global", "nonlocal")
+
 HEADER = """from Prim.Native.Nat use ℕ
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from RattleGenerated.Prelude use List
-use ml.SeedbedPython.FunsPart024 as impl
+use ml.SeedbedPython.FunsPart023 as impl
 use ml.Proofs.Parser.TotalB as equations
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.Ordered use Evidence, Plan, leaf, alt, depth, prove
@@ -70,29 +72,6 @@ def descending(result):
     }
 
 
-KEYWORDS = ("return", "import", "raise", "pass", "del", "yield", "assert", "break", "continue", "global", "nonlocal")
-
-
-def keyword_evidence(choice):
-    def field(n):
-        return "keyword_statement-found" + (f"-{n}" if n > 1 else "")
-
-    def contract(n):
-        tag = f"model.KeywordStatement-{KEYWORDS[n - 1]}-con"
-        branch = field(n) if n < len(KEYWORDS) else "keyword_statement"
-        frames = ", ".join(f"known.{field(j)}.ensures.frame.0" for j in range(1, n))
-        same = f"(grind only ({frames}))" if frames else "refl"
-        previous = f"-{n - 1}" if n > 2 else ""
-        state = f"known.borrow-keyword_statement{previous}.new" if n > 1 else "known.args.state.old"
-        return f"known.{branch}.ensures.model.1 {tag} refl (allowed {state} {tag} {same})"
-
-    def step(n, fallback):
-        return choice("keyword_statement", fallback, contract(n), occurrence=n)
-
-    result = ordered(range(1, len(KEYWORDS) + 1), step, contract(len(KEYWORDS)))
-    return {key: f"(λ allowed. {proof}) (grind default_tactic)" for key, proof in result.items()}
-
-
 def compound_evidence(arms):
     evidence = {"-in_err-budget": "(grind default_tactic)"}
     frames = []
@@ -123,14 +102,6 @@ def compound_evidence(arms):
         (known.in_ok-budget.field-0, grind default_tactic, {proof},
          λ room. grind only (last.1 room, {states})))"""
     return evidence
-
-
-def keywords(target, paths, signature, choice):
-    facts = keyword_evidence(choice)
-    name = "keyword_statements"
-    paths(target, "parser/statement", name, signature(name).removeprefix("pub(super) "),
-          "KeywordOrder", "Checked", "keywords_model", tuple(key for key in facts if key),
-          ("source.now", "state.old", "state.new", "pos", "budget"), recursive=True, evidence=facts)
 
 
 def attach(target, paths, signature, choice):

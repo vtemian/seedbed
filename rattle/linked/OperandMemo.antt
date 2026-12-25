@@ -1,9 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌
 from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
-from ml.Proofs.Parser.TotalA use parse-star-expression-eq_def
 from ml.Proofs.Parser.TotalB use parse-bitwise_or-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-star-expression
-from ml.SeedbedPython.FunsPart024 use memo_dispatch, memoized, parse-bitwise_or
+from ml.SeedbedPython.FunsPart023 use memo_dispatch, memoized, parse-bitwise_or
 from ml.SeedbedPython.Types use Memoized, Memoized-star_expression-con as star, Memoized-bitwise_or-con as bits,
     BinaryLevel-bitwise_or-con as bor
 use Rattle.seedbed_python.types as rt
@@ -96,13 +94,6 @@ entry w op eq xs old new i d r h f ready =
 abbrev pub Bitwise : Evidence
 Bitwise = Entry bits parse-bitwise_or
 
-abbrev pub Star : Evidence
-Star = Entry star parse-star-expression
-
 pub bitwise_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Depth old new i d r (λ n. Lookup xs old new i n (tag bits) r) → Bitwise xs old new i d r
 bitwise_entry = entry bits parse-bitwise_or (λ j src s p d. parse-bitwise_or-eq_def src s p d j)
-
-pub star_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Depth old new i d r (λ n. Lookup xs old new i n (tag star) r) → Star xs old new i d r
-star_entry = entry star parse-star-expression (λ j src s p d. parse-star-expression-eq_def src s p d j)

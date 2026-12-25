@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, ◌+◌
-from ml.SeedbedPython.FunsPart024 use optional-expression, parse-assignment-expression, parse-slice, slice-range,
+from ml.SeedbedPython.FunsPart023 use optional-expression, parse-assignment-expression, parse-slice, slice-range,
     slice_or_starred, single-slice
 from ml.SeedbedPython.Types use Separated-comma_slice_or_starred-con as indices
 use ml.SeedbedPython.Types as model
@@ -11,7 +11,6 @@ from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.OperandCursor use Rest
 from Rattle.seedbed_python.specs.OptionalMatch use Value, Output, pair, project_pair
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.PrimaryRaw use Enabled
 from Rattle.seedbed_python.specs.Steps use Run, Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -85,6 +84,3 @@ mod _ (F : Domain) where
 
   abbrev pub Slices : Domain
   Slices = descent (choice single-slice One tuple)
-
-  abbrev pub Later : Domain
-  Later = Enabled (λ xs old i d. Has old.tokens i rt.Lsqb → Slices xs old (i + 1) d)

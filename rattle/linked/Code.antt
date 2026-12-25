@@ -9,7 +9,7 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Unit-unit, PUnit, PUnit-coded, Nat-Ltᵖ, Nat-dec_lt, ite
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero
-from ml.SeedbedPython.FunsPart023 use lex_code, lex_token, lex-line-start, scan_blanks
+from ml.SeedbedPython.FunsPart022 use lex_code, lex_token, lex-line-start, scan_blanks
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-73eb0929e304 as Pair
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

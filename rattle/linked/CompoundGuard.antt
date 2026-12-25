@@ -2,9 +2,9 @@ from Prim.Native.Nat use ℕ
 from ml.Base.Data use Bool-coded, true, false
 from ml.Proofs.Parser.AltChain use guard_p_fn
 use ml.Proofs.Parser.CompoundAlt as eq
-from ml.SeedbedPython.FunsPart023 use compound_function_def, compound_try, parse_class_def, parse_for_stmt,
+from ml.SeedbedPython.FunsPart022 use compound_function_def, compound_try, parse_class_def, parse_for_stmt,
     parse_function_def
-from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
+from ml.SeedbedPython.FunsPart023 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
     parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

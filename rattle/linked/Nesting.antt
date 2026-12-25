@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc
-from ml.SeedbedPython.FunsPart024 use parse_compound_stmt
+from ml.SeedbedPython.FunsPart023 use parse_compound_stmt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep

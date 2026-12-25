@@ -1,14 +1,15 @@
-from Prim.Native.Nat use ℕ, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Base.NatLaws use le_of_ble, ble_of_le
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Bool-not, Bool-beq,
-    Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+    Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
-from native.Decide use dec_le
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from native.Decide use dec_le, dec_lt
 from std.Bool use true≢false
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Path use refl, sym, ◌∙◌, ◌≡◌
@@ -65,4 +66,16 @@ gated {x} n m t =
           (λ e. (h, t.2.0 e), λ pair. t.2.1 pair.1))
       | no bad ↦ (false, ite-eq_right (Nat-Leᵖ n m) (Nat-dec_le n m)
           (λ p. bad (le_of_ble n m (Nat-ble-eq_true_of_le n m (record { out = p })))) Run c x (done false),
+          (λ e. absurd (true≢false (sym e)), λ pair. absurd (bad pair.0))) ]
+
+pub above : {x : Run} {P : Type 0} (n m : ℕ) → Test x P →
+    Test (ite (Nat-Ltᵖ n m) ⦃h = Nat-dec_lt n m⦄ x (done false)) (n < m × P)
+above {x} n m t =
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    let p = Nat-Ltᵖ n m in
+    let d = Nat-dec_lt n m in
+    elim (dec_lt n m) [
+      | yes h ↦ (t.0, ite-eq_left p d (to_lt n m h) Run c x (done false) ∙ t.1,
+          (λ e. (h, t.2.0 e), λ pair. t.2.1 pair.1))
+      | no bad ↦ (false, ite-eq_right p d (λ q. bad (from_lt n m q)) Run c x (done false),
           (λ e. absurd (true≢false (sym e)), λ pair. absurd (bad pair.0))) ]

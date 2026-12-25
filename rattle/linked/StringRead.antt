@@ -4,7 +4,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok 
 from ml.Aeneas.Std.Slice use Slice-index_usize
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
-from ml.SeedbedPython.FunsPart023 use lex-string, scan-single, scan-triple, seedbed_python-lexer-string-literal as classify
+from ml.SeedbedPython.FunsPart022 use lex-string, scan-single, scan-triple, seedbed_python-lexer-string-literal as classify
 from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal,
     seedbed_python-lexer-string-Literal-coded as literal_code, LexError-unexpected_byte-con as unexpected
 use Rattle.seedbed_python.types as rt

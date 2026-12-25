@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.TotalA use repeat-string-part-eq_def, repeat-tstring-eq_def
-from ml.SeedbedPython.FunsPart023 use string-part, repeat-string-part-loop, repeat-string-part-loop-eq_def
-from ml.SeedbedPython.FunsPart024 use parse-tstring, repeat-string-part, repeat-tstring,
+from ml.SeedbedPython.FunsPart022 use string-part, repeat-string-part-loop, repeat-string-part-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use parse-tstring, repeat-string-part, repeat-tstring,
     repeat-tstring-loop, repeat-tstring-loop-eq_def
 from ml.SeedbedPython.Types use TokenKind-tstring_start-con as ts
 use Rattle.seedbed_python.types as rt

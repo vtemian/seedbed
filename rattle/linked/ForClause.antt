@@ -10,9 +10,9 @@ from ml.Proofs.Parser.CompForIfClause use cl_body-proof_1, cl_disp-proof_1, clau
 from ml.Proofs.Parser.TotalB use parse_for_if_clause-eq_def
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
     seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart022 use parse-star_targets
-from ml.SeedbedPython.FunsPart023 use parse-disjunction
-from ml.SeedbedPython.FunsPart024 use parse_for_if_clause, clause_after_for, repeat_if_condition
+from ml.SeedbedPython.FunsPart021 use parse-star_targets
+from ml.SeedbedPython.FunsPart022 use parse-disjunction
+from ml.SeedbedPython.FunsPart023 use parse_for_if_clause, clause_after_for, repeat_if_condition
 from ml.SeedbedPython.Types use TokenKind-kw_for-con as kw, TokenKind-kw_async-con as async
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

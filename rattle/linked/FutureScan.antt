@@ -9,9 +9,9 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Data use Bool-coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, PUnit, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use stmt_view, is_future_module, check_aliases, list_item, future_import_step,
+from ml.SeedbedPython.FunsPart022 use stmt_view, is_future_module, check_aliases, list_item, future_import_step,
     future_prefix_start, module-body
-from ml.SeedbedPython.FunsPart024 use check_future_imports, scan_future_imports_loop, scan_future_imports_loop-eq_def
+from ml.SeedbedPython.FunsPart023 use check_future_imports, scan_future_imports_loop, scan_future_imports_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

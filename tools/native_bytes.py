@@ -4,7 +4,7 @@ from ml.Base.Data use Bool, Bool-coded, Prod-coded
 from ml.Base.Nat use Nat-ble, Nat-pow
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true
 use ml.SeedbedPython.FunsPart001 as parser
-use ml.SeedbedPython.FunsPart023 as lexer
+use ml.SeedbedPython.FunsPart022 as lexer
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -112,7 +112,7 @@ def dispatch():
     cases = "((λ _. refl),\n     " * 256 + "tt" + ")" * 256
     return f"""from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Slice use Slice-index_usize
-from ml.SeedbedPython.FunsPart023 use lex_token
+from ml.SeedbedPython.FunsPart022 use lex_token
 from ml.SeedbedPython.Types use Lexer, closed-ea8581e486c2 as code
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Dispatch use route, convert
@@ -167,7 +167,7 @@ def operator_table():
 from ml.Aeneas.Std.Scalar.Core use U8-of_nat
 from ml.Init.Prelude use Option-none-con, Option-some-con
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-use ml.SeedbedPython.FunsPart023 as impl
+use ml.SeedbedPython.FunsPart022 as impl
 use ml.SeedbedPython.Types as model
 from Rattle.seedbed_python.specs.ByteCases use Table, Linked, link
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte

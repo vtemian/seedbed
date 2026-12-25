@@ -11,7 +11,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, PUnit, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
     TokenKind-core_cmp_partial_eq_token_kind-eq as same
-from ml.SeedbedPython.FunsPart023 use enter_string, escape_token, leave_string, middle_escapes, scan_escapes, scan_result,
+from ml.SeedbedPython.FunsPart022 use enter_string, escape_token, leave_string, middle_escapes, scan_escapes, scan_result,
     string_escapes, string_prefix, top_is_raw
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

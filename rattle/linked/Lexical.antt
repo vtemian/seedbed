@@ -11,7 +11,7 @@ from ml.Proofs.Lexical.Bridge use spec_result
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.LineLoop use tokenize_correct
 from ml.Proofs.Parser.Bridge use spec_src, spec_tok
-from ml.SeedbedPython.FunsPart024 use tokenize
+from ml.SeedbedPython.FunsPart023 use tokenize
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use closed-89300d9eaf8e as Result, closed-745b9e4ce06f as code
 from ml.Spec.Lexical.Tokens use Spec-tokens

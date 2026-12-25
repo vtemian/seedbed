@@ -6,7 +6,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-coded, Option-none-con, Option-some-con, PUnit-coded, Unit-unit
 from ml.SeedbedPython.FunsPart001 use parse_t_lookahead, matched, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart022 use parse_func_type_comment
+from ml.SeedbedPython.FunsPart021 use parse_func_type_comment
 from ml.SeedbedPython.Types use closed-cbb5373f4fed as Found, closed-c07c0418e492 as Answer,
     closed-c4ee1a38a22d as Pair, closed-73df7c9432a9 as pair_code
 use ml.SeedbedPython.Types as model

@@ -18,7 +18,7 @@ from ml.Init.Prelude use Option as Maybe, Option-get_d, Option-coded, Option-non
 from ml.Proofs.Lexical.LineBlanks use newline_at, line-end-width-eq
 from ml.Proofs.Parser.Bridge use spec_src
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use line-end-width, lex-newline
+from ml.SeedbedPython.FunsPart022 use line-end-width, lex-newline
 from ml.Spec.Lexical.Notation use Spec-Re-longest
 from ml.Spec.Lexical.Strings use Spec-newline
 use ml.SeedbedPython.Types as model

@@ -6,7 +6,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.CachedArgument use parse-arguments-eq_def
 from ml.SeedbedPython.FunsPart001 use optional
-from ml.SeedbedPython.FunsPart022 use parse-arguments
+from ml.SeedbedPython.FunsPart021 use parse-arguments
 from ml.SeedbedPython.FunsPart023 use parse-args
 from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rpar-con as rpar
 use ml.SeedbedPython.Types as model

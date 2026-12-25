@@ -35,7 +35,7 @@ index ClosedPattern = 12
 index Attr = 13
 
 abbrev pub empty_slot : Slot
-empty_slot = record { node = record { field-0 = 4294967295 }; end = 4294967295 }
+empty_slot = record { node = record { field-0 = 0 }; end = 0 }
 
 abbrev pub empty_row : Row
 empty_row = record { slots = replicate 2 empty_slot; extra = 0 }
@@ -58,9 +58,9 @@ found_recorded (Some hit) = refl
 
 abbrev pub Decodes : Slot → Memo → Type 0
 Decodes slot result = elim result [
-  | Unknown ↦ slot.end ≡ 4294967295
-  | NoMatch ↦ slot.end ≡ 4294967294
-  | Matched node end ↦ (node ≡ slot.node) × (end ≡ slot.end) × (end < 4294967294)
+  | Unknown ↦ slot.end ≡ 0
+  | NoMatch ↦ slot.end ≡ 4294967295
+  | Matched node end ↦ (node ≡ slot.node) × (end + 1 ≡ slot.end) × (end < 4294967294)
 ]
 
 abbrev ReadsSlot : Memo → Option Slot → Type 0
@@ -117,8 +117,8 @@ blank = record { slots = replicate 12 empty_slot }
 
 abbrev pub encode : Memo → Slot
 encode Unknown = empty_slot
-encode NoMatch = record { node = record { field-0 = 0 }; end = 4294967294 }
-encode (Matched node stop) = cond (ltb stop 4294967294) (record { node = node; end = stop }) empty_slot
+encode NoMatch = record { node = record { field-0 = 0 }; end = 4294967295 }
+encode (Matched node stop) = cond (ltb stop 4294967294) (record { node = node; end = stop + 1 }) empty_slot
 
 abbrev reserve : Table → ℕ → Table
 reserve t pos = record {
@@ -151,7 +151,7 @@ Writes a b p r e =
     let i = index r in
     let x = (row t p).extra in
     let slot = encode e in
-    (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) ×
+    (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) × (b.patterns ≡ a.patterns) ×
     (length t.rows ≤ p → u ≡ t) ×
     (p < length t.rows →
       (i < 2 → u ≡ direct t p i slot) ×
@@ -160,6 +160,92 @@ Writes a b p r e =
         (x ≡ 0 →
           (length t.extra < 4294967295 → u ≡ spill (reserve t p) (length t.extra) i slot) ×
           (4294967295 ≤ length t.extra → u ≡ t))))
+
+abbrev moved : Parser → Table → Parser
+moved a t = record { tokens = a.tokens; arena = a.arena; memo = t; patterns = a.patterns }
+
+pub write_inline : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n : Table) → b ≡ moved a n →
+    p < length a.memo.rows → index r < 2 → n ≡ direct a.memo p (index r) (encode e) → Writes a b p r e
+write_inline a b p r e n eq inside low value =
+    (grind only eq, grind only eq, grind only eq, λ past. absurd (grind only (past, inside)),
+        λ _. ((λ _. ap (λ (s : Parser). s.memo) eq ∙ value), λ high. absurd (grind only (high, low))))
+
+abbrev pub stored : Table → Option ℕ → ℕ → Slot → Table
+stored t None i slot = t
+stored t (Some j) i slot = spill t j i slot
+
+pub write_spill : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n u : Table) (o : Option ℕ) → b ≡ moved a n →
+    p < length a.memo.rows → 2 ≤ index r → Located a.memo u p o → n ≡ stored u o (index r) (encode e) →
+    Writes a b p r e
+write_spill a b p r e n u o eq inside high found value =
+    let i = index r in
+    let slot = encode e in
+    let memo : b.memo ≡ stored u o i slot = ap (λ (s : Parser). s.memo) eq ∙ value in
+    let put = λ (v : Option ℕ) (t : Table) (at : o ≡ v) (same : u ≡ t).
+        memo ∙ (λ j. stored (same j) (at j) i slot) in
+    (grind only eq, grind only eq, grind only eq, λ past. absurd (grind only (past, inside)),
+        λ _. ((λ low. absurd (grind only (high, low))), λ _.
+            ((λ has. put _ _ (found.0 has).0 (found.0 has).1), λ none.
+                ((λ room. put _ _ ((found.1 none).0 room).0 ((found.1 none).0 room).1),
+                    λ full. put _ _ ((found.1 none).1 full).0 ((found.1 none).1 full).1))))
+
+abbrev change_row : Row → ℕ → Slot → Row
+change_row old i slot = record { slots = set old.slots i slot; extra = old.extra }
+
+pub write_row : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n : Table) (rows : List Row) (i : ℕ) (slot : Slot)
+    (old : Row) → b ≡ moved a n → p < length a.memo.rows → i ≡ index r → slot ≡ encode e → i < 2 →
+    get_elem? a.memo.rows p ≡ Some old → rows ≡ set a.memo.rows p (change_row old i slot) →
+    n ≡ record { rows = rows; extra = a.memo.extra } → Writes a b p r e
+write_row a b p r e n rows i slot old eq inside name code low read change put =
+    let same : old ≡ row a.memo p = grind only (read, get_elem?-eq-get_or a.memo.rows empty_row inside) in
+    write_inline a b p r e n eq inside (grind only (name, low))
+        (put ∙ (λ j. record { rows = change j; extra = a.memo.extra }) ∙
+            (λ j. record { rows = set a.memo.rows p (change_row (same j) (name j) (code j)); extra = a.memo.extra }))
+
+pub write_extra : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n u : Table) (extra : List Extra) (i j : ℕ)
+    (slot : Slot) (old : Extra) (o : Option ℕ) → b ≡ moved a n → p < length a.memo.rows → i ≡ index r →
+    slot ≡ encode e → 2 ≤ i → Located a.memo u p o → o ≡ Some j → j < length u.extra →
+    get_elem? u.extra j ≡ Some old → extra ≡ set u.extra j (record { slots = set old.slots (i - 2) slot }) →
+    n ≡ record { rows = u.rows; extra = extra } → Writes a b p r e
+write_extra a b p r e n u extra i j slot old o eq inside name code high found hit room read change put =
+    let same : old ≡ get_or u.extra j blank = grind only (read, get_elem?-eq-get_or u.extra blank room) in
+    write_spill a b p r e n u o eq inside (grind only (name, high)) found
+        (put ∙ (λ k. record { rows = u.rows; extra = change k }) ∙
+            (λ k. record { rows = u.rows;
+                extra = set u.extra j (record { slots = set (same k).slots (name k - 2) (code k) }) }) ∙
+            sym (ap (λ (v : Option ℕ). stored u v (index r) (encode e)) hit))
+
+pub write_none : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n u : Table) (i : ℕ) (o : Option ℕ) →
+    b ≡ moved a n → p < length a.memo.rows → i ≡ index r → 2 ≤ i → Located a.memo u p o → o ≡ None →
+    n ≡ u → Writes a b p r e
+write_none a b p r e n u i o eq inside name high found hit put =
+    write_spill a b p r e n u o eq inside (grind only (name, high)) found
+        (put ∙ sym (ap (λ (v : Option ℕ). stored u v (index r) (encode e)) hit))
+
+pub rows_kept : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) → Writes a b p r e →
+    length b.memo.rows ≡ length a.memo.rows
+rows_kept a b p r e write =
+    let t = a.memo in
+    let i = index r in
+    let slot = encode e in
+    let which : length t.rows ≤ p ⊎ p < length t.rows = grind in
+    let size = λ (u : Table) (eq : b.memo ≡ u). ap (λ (s : Table). length s.rows) eq in
+    let narrow : i < 2 ⊎ 2 ≤ i = grind in
+    let kind : 0 < (row t p).extra ⊎ ((row t p).extra ≡ 0) = grind in
+    let full : length t.extra < 4294967295 ⊎ 4294967295 ≤ length t.extra = grind in
+    elim which [
+      | inl past ↦ size t (write.3 past)
+      | inr inside ↦ elim narrow [
+          | inl low ↦ size _ ((write.4 inside).0 low) ∙ length-set t.rows p _
+          | inr high ↦ elim kind [
+              | inl has ↦ size _ (((write.4 inside).1 high).0 has)
+              | inr none ↦ elim full [
+                  | inl room ↦ size _ ((((write.4 inside).1 high).1 none).0 room) ∙ length-set t.rows p _
+                  | inr stop ↦ size t ((((write.4 inside).1 high).1 none).1 stop)
+                ]
+            ]
+        ]
+    ]
 
 abbrev used : List Row → ℕ
 used [] = 0
@@ -366,7 +452,7 @@ updated a b p r e valid inside write =
     let t = a.memo in
     let i = index r in
     let at : Table → Type 0 = λ u. Updated t u p i (encode e) in
-    let change = write.3 inside in
+    let change = write.4 inside in
     let which : i < 2 ⊎ 2 ≤ i = grind in
     elim which [
       | inl inline ↦ subst at (sym (change.0 inline)) (direct_update t p i _ valid inside inline)
@@ -509,7 +595,7 @@ write_preserves a b p r entry valid write =
           let after = updated a b p r entry valid inside write in
           (write.0, write.1, after.valid, after.size)
       | inr outside ↦
-          let same = write.2 outside in
+          let same = write.3 outside in
           (write.0, write.1, subst Valid (sym same) valid, grind only same)
     ]
 
@@ -532,7 +618,7 @@ read_other a b p q r s entry old new valid diff write before after =
           elim ps [
             | inl inside ↦ read_other_in a b p q r s entry old new valid inside at diff write before after
             | inr out ↦
-                let unchanged = subst (λ u. Reads u q s new) (write.2 out) after in
+                let unchanged = subst (λ u. Reads u q s new) (write.3 out) after in
                 same_decoding (lookup a.memo q (index s)) new old
                     (selected a.memo q s new valid at unchanged)
                     (selected a.memo q s old valid at before)

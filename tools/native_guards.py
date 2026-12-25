@@ -14,7 +14,7 @@ HEADER = """from Prim.Native.Nat use ℕ, ◌≤◌
 from ml.Base.Data use Bool, Bool-coded, true
 use ml.SeedbedPython.Types as model
 use ml.SeedbedPython.FunsPart001 as impl
-use ml.SeedbedPython.FunsPart022 as later
+use ml.SeedbedPython.FunsPart021 as later
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Conditions use either, unless, absent, gated

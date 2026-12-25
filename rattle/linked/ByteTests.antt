@@ -17,7 +17,7 @@ from ml.Proofs.Lexical.NumberModel use dec-digit, hex_digit, float_tail
 from ml.Proofs.Lexical.NumberScan use seedbed_python-lexer-number-is_digit-eq,
     seedbed_python-lexer-number-is_hex_digit-eq, is_float_tail-eq, radix_pred, in_radix_eq
 from ml.Proofs.Parser.Bridge use spec_src
-use ml.SeedbedPython.FunsPart023 as impl
+use ml.SeedbedPython.FunsPart022 as impl
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-between, Spec-is
 from ml.Spec.Lexical.LineStructure use Spec-whitespace

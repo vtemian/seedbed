@@ -5,8 +5,8 @@ from ml.Proofs.Parser.LiteralPatternMv use or_else_mv
 from ml.Proofs.Parser.LiteralPatternSing use singleton_fn, constant_fn
 from ml.Proofs.Parser.LiteralPatternStep use parse-literal-pattern-eq
 from ml.SeedbedPython.FunsPart001 use signed_number_alone, parse-complex_number, match-value
-from ml.SeedbedPython.FunsPart023 use parse-literal-pattern, parse-literal-expr, parse-strings
-from ml.SeedbedPython.FunsPart024 use literal-strings
+from ml.SeedbedPython.FunsPart022 use parse-literal-pattern, parse-literal-expr, parse-strings
+from ml.SeedbedPython.FunsPart023 use literal-strings
 from ml.SeedbedPython.Types use Singleton-none-con, Singleton-True-con, Singleton-False-con
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

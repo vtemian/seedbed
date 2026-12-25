@@ -5,7 +5,7 @@ from ml.Proofs.Parser.LambdaTotal use seedbed_python-parser-lambda-star_with_nam
     seedbed_python-parser-lambda-star_without_name-eq_def as bare_eq
 from ml.SeedbedPython.FunsPart001 use parse-lambda-param_no_default,
     seedbed_python-parser-lambda-optional-kwds as optional
-from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-lambda-star_with_name as named,
+from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-lambda-star_with_name as named,
     seedbed_python-parser-lambda-star_without_name as bare
 from ml.SeedbedPython.Types use StarEtc-coded as star, TokenKind-star-con as mark, TokenKind-comma-con as comma
 use ml.SeedbedPython.Types as model

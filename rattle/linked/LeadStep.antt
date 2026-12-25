@@ -14,7 +14,7 @@ from ml.Proofs.Lexical.DeclarationScan use spec_src-length
 from ml.Proofs.Lexical.LineIndent use Proofs-Lexical-Lines-lead_step as step, scan_step_eq, lead_res
 from ml.Proofs.Lexical.LineMap use lead_of
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan_step
+from ml.SeedbedPython.FunsPart022 use scan_step
 from ml.SeedbedPython.Types use closed-d19d6e79c153 as Output, seedbed_python-lexer-indentation-Scan as Scan,
     seedbed_python-lexer-indentation-Scan-coded as scan_code
 from ml.Spec.Lexical.Basic use Spec-LexError-coded, closed-0084bfa0097e as End, Spec-LexError-indent_too_wide-con

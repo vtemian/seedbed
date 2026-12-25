@@ -8,7 +8,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, Unit-unit, PUnit, PUnit-coded
 from ml.SeedbedPython.FunsPart001 use fill_lists, fill_lists-loop, closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use fill_lists-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use fill_lists-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

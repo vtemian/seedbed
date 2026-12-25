@@ -1,0 +1,9 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from RattleGenerated.Prelude use Result, List
+from std.Path use subst, ◌≡◌
+
+pub change_list : (old new : rt.parser-Parser) (xs ys : List rt.tree-NodeId)
+    (r v : Result rt.tree-NodeList rt.error-ParseError) →
+    Model-add_list old new xs r → xs ≡ ys → r ≡ v → Model-add_list old new ys v
+change_list old new xs ys r v h items eq = subst (λ P. P) (λ i. Model-add_list old new (items i) (eq i)) h

@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌+◌, zero, suc
 from ml.Proofs.Parser.PrimarySub use subscript-eq, sub_tail
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse-primary, parse-slices, subscript
+from ml.SeedbedPython.FunsPart023 use parse-primary, parse-slices, subscript
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

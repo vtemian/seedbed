@@ -6,7 +6,7 @@ from ml.Proofs.Parser.KvBase use PairFnT
 from ml.Proofs.Parser.KvRules use parse_dskvs_eq
 from ml.Proofs.Parser.TotalA use repeat-pairs-eq_def
 from ml.SeedbedPython.FunsPart001 use singleton_optional, singleton_seq, optional as read
-from ml.SeedbedPython.FunsPart024 use comma_pair, repeat-pairs, repeat-pairs-loop, repeat-pairs-loop-eq_def,
+from ml.SeedbedPython.FunsPart023 use comma_pair, repeat-pairs, repeat-pairs-loop, repeat-pairs-loop-eq_def,
     parse_double_starred-kvpair, parse_double_starred_kvpairs
 from ml.SeedbedPython.Types use seedbed_python-parser-display-PairSequence as Gather,
     seedbed_python-parser-display-PairSequence-coded as seq, TokenKind-comma-con as comma

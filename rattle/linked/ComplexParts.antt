@@ -13,11 +13,11 @@ from ml.Base.NatLaws use le_of_ble
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, List-length,
     ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-ble-eq_true_of_le, Unit-unit
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first, shape_of-match_1,
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
     widen as widen_word
-from ml.SeedbedPython.FunsPart023 use check-complex_parts, fresh_marks, fresh_marks_loop, grow_marks, has_pattern,
+from ml.SeedbedPython.FunsPart022 use check-complex_parts, fresh_marks, fresh_marks_loop, grow_marks, has_pattern,
     has_pattern-loop, kind_at_index
-from ml.SeedbedPython.FunsPart024 use fresh_marks_loop-eq_def, has_pattern-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use fresh_marks_loop-eq_def, has_pattern-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -61,9 +61,22 @@ patterned (Some n) = is_pattern n.kind
 patterned None = false
 
 abbrev inspect : model.NodeKind → Probe → Probe
-inspect k next = shape_of-match_1 (λ _. Probe) k
-    (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next)
-    (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. done true) (λ _. next) (λ _. next)
+inspect k next = elim k [
+  | model.NodeKind-Mod-con _ ↦ next
+  | model.NodeKind-Stmt-con _ ↦ next
+  | model.NodeKind-Expr-con _ ↦ next
+  | model.NodeKind-Comprehension-con _ ↦ next
+  | model.NodeKind-ExceptHandler-con _ ↦ next
+  | model.NodeKind-Arguments-con _ ↦ next
+  | model.NodeKind-Arg-con _ ↦ next
+  | model.NodeKind-Keyword-con _ ↦ next
+  | model.NodeKind-Alias-con _ ↦ next
+  | model.NodeKind-WithItem-con _ ↦ next
+  | model.NodeKind-MatchCase-con _ ↦ next
+  | model.NodeKind-Pattern-con _ ↦ done true
+  | model.NodeKind-TypeIgnore-con _ ↦ next
+  | model.NodeKind-TypeParam-con _ ↦ next
+]
 
 abbrev kind_of : Maybe Node → Maybe model.NodeKind
 kind_of (some n) = some n.kind

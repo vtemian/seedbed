@@ -8,8 +8,8 @@ from ml.Init.Prelude use Option-none-con as none, ite, Nat-Leᵖ, Nat-dec_le
 from ml.Proofs.Parser.FstringFullStep use parse-fstring_full_format_spec_eq
 from ml.Proofs.Parser.TstringFullStep use parse-tstring_full_format_spec_eq
 from ml.SeedbedPython.FunsPart001 use enclosing_raw, text_pieces, node-range, add-literal, joined-values, nodes-items
-from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
-from ml.SeedbedPython.FunsPart024 use parse-tstring_full_format_spec
+from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart023 use parse-tstring_full_format_spec
 from ml.SeedbedPython.Types use TokenKind-colon-con as colon, LiteralKind-str-con as str,
     closed-0f56d503366a as empty, seedbed_python-parser-string-Item-coded as code
 use ml.SeedbedPython.Types as model

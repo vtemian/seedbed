@@ -8,7 +8,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, ite
 from ml.Proofs.Parser.KvBase use PairFnT
 from ml.SeedbedPython.FunsPart001 use slash_with_default
-from ml.SeedbedPython.FunsPart022 use parse-slash_no_default, parse-slash_with_default,
+from ml.SeedbedPython.FunsPart021 use parse-slash_no_default, parse-slash_with_default,
     seedbed_python-parser-parameter-slash_no_default_then as plain_then,
     seedbed_python-parser-parameter-slash_with_default_then as default_then,
     seedbed_python-parser-parameter-repeat-param_no_default as read_plain,

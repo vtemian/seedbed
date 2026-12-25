@@ -1,11 +1,10 @@
 from Prim.Native.Nat use ℕ
 use Rattle.seedbed_python.types as rt
-from Rattle.seedbed_python.specs.CheckEmpty use Marker
 from Rattle.seedbed_python.specs.Emission use added
-from Rattle.seedbed_python.specs.ParserInput use eof, filtered, filtered_eof, select, start
+from Rattle.seedbed_python.specs.ParserInput use Has, eof, filtered, filtered_eof, select, start
 from Rattle.seedbed_python.specs.TokenErrors use Native
-from RattleGenerated.Prelude use List, Ok, None, false
-from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map-append, filter_map-cons-none
+from RattleGenerated.Prelude use List, Ok, None, false, length, ◌∷◌
+from std.List use [], ◌++◌, append-nil, filter_map-append, filter_map-cons-none
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev State : Type 0
@@ -27,6 +26,9 @@ implicit_line s t n clean eq =
     let token : rt.token-Token = record { kind = rt.NonLogicalNewline; range = record { start = n; end = n } } in
     let empty = discard s.tokens token refl clean.5 in
     grind only (eq, clean, empty)
+
+abbrev Marker : List rt.token-Token → Type 0
+Marker xs = (length xs ≡ 1) × Has xs 0 rt.EndOfFile
 
 abbrev pub Done : Native → Type 0
 Done r = (ts : List rt.token-Token) × (r ≡ Ok ts) × Marker (filtered ts)

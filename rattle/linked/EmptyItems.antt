@@ -7,7 +7,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use all-empty, all-empty-loop, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use all-empty-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use all-empty-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

@@ -5,8 +5,8 @@ from ml.Aeneas.Std.Scalar.Core use Usize-max
 from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, ite
-from ml.SeedbedPython.FunsPart023 use lex_dedents, lex_dedents_loop, restore_indent, seedbed_python-lexer-push as push
-from ml.SeedbedPython.FunsPart024 use lex_dedents_loop-eq_def
+from ml.SeedbedPython.FunsPart022 use lex_dedents, lex_dedents_loop, restore_indent, seedbed_python-lexer-push as push
+from ml.SeedbedPython.FunsPart023 use lex_dedents_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

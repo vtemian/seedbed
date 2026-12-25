@@ -1,24 +1,30 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
-from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind, uncurry
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-e44edb300cb7 as three
-from ml.SeedbedPython.FunsPart023 use scan-triple-loop as loop, byte_at, skip_character
-from ml.SeedbedPython.FunsPart024 use scan-triple-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use scan-triple-loop as loop, byte_at, skip_character, triple-block
+from ml.SeedbedPython.FunsPart023 use scan-triple-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-lexer-string-Literal as Literal
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Blanks use Native
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model
-from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, slice_size
 from Rattle.seedbed_python.specs.NumberTail use Op
-from Rattle.seedbed_python.specs.NumberTry use c, Forward, advance_try
+from Rattle.seedbed_python.specs.NumberTry use c, Answer, Forward, advance_try, later, fail, failed
 from Rattle.seedbed_python.specs.OperatorScan use plus
 from Rattle.seedbed_python.specs.Projection use lexer-string-Literal as literal
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use count, Count, index_code
 from Rattle.seedbed_python.specs.StringCharacter use Skip
-from Rattle.seedbed_python.specs.StringLoop use Kind, Inspect, Body, Input, Track, Scan, entry, begin, past, inside,
-    move, close, closed, skip
+from Rattle.seedbed_python.specs.StringLoop use Kind, Loop, Input, move, close, closed, skip
+from Rattle.seedbed_python.specs.TripleBlock use Block, code as block_code
 from RattleGenerated.Prelude use List, Ok, Err, length, [], ◌∷◌, ◌⊎◌, inl, inr, Bool, true, false, cond, eqb, ◌&&◌
 from native.List use get_or
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
@@ -55,69 +61,135 @@ look_eq src p a hit miss xs i n same pos key small =
     let eq = probe src p a two hit miss xs i n same pos key small in
     probe src p a one second miss xs i n same pos key (grind only small) ∙ (grind only eq)
 
-abbrev inspect : Inspect
-inspect src p k a j x =
-    let rest = skip loop src p k a j in
+abbrev at_window : Count → Loop
+at_window w src p k a j = loop src p k a j w
+
+abbrev scan_on : Bytes → Count → Literal → Byte → Count → Count → Byte → Op
+scan_on src p k a j w x =
+    let rest = skip (at_window w) src p k a j in
     select c x (a ∷ []) (look src j a (close j three) rest) rest
 
-body : Body loop inspect
-body = scan-triple-loop-eq_def
+abbrev fetch : Bytes → Count → (Byte → Op) → Op
+fetch src j f = bind ⦃cα = byte_code⦄ ⦃cβ = c⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j) f
 
-abbrev pub Walk : List ℕ → ℕ → Kind → ℕ → ℕ → Type 0
-Walk = Track loop three
+abbrev branch : Bytes → Count → Literal → Byte → Count → Count → Bool → Op
+branch src p k a j w b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄ (loop src p k a w w)
+    (fetch src j (scan_on src p k a j w))
+
+abbrev inspect : Bytes → Count → Literal → Byte → Count → Count → Op
+inspect src p k a j w = bind ⦃cα = block_code⦄ ⦃cβ = c⦄ (triple-block src j a w) (uncurry (branch src p k a j))
+
+abbrev size : Bytes → Count
+size src = Slice-len ⦃cα = byte_code⦄ src
+
+unroll : (src : Bytes) (p : Count) (k : Literal) (a : Byte) (j w : Count) →
+    loop src p k a j w ≡ later j (size src) (inspect src p k a j w) (fail p)
+unroll = scan-triple-loop-eq_def
+
+abbrev start : Bytes → Count → Literal → Byte → Count → Op
+start src p k a j = loop src p k a j j
+
+abbrev entry : Bytes → Count → Literal → Op
+entry src p k = fetch src p (λ a. move p three (start src p k a))
 
 abbrev pub Triple : List ℕ → ℕ → Kind → Native → Type 0
-Triple = Scan loop three
+Triple xs q t r = (src : Bytes) (p : Count) (k : Literal) → xs ≡ source src → q ≡ count p → t ≡ literal k →
+    Answer (entry src p k) r
+
+abbrev pub Walk : List ℕ → ℕ → Kind → ℕ → ℕ → ℕ → Type 0
+Walk xs q t n i w = (src : Bytes) (p : Count) (k : Literal) → xs ≡ source src → q ≡ count p → t ≡ literal k →
+    (a : Byte) × (j : Count) × (v : Count) × (n ≡ byte a) × (i ≡ count j) × (w ≡ count v) ×
+        (entry src p k ≡ loop src p k a j v)
 
 pub begin_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) → Input xs q n → i ≡ q + 3 →
-    i ≤ 18446744073709551615 → Walk xs q t n i
-begin_triple = begin loop three
+    i ≤ 18446744073709551615 → Walk xs q t n i i
+begin_triple xs q t n i h eq small src p k same pos kind =
+    let ys = same ∙ raw src in
+    let a = item byte_code byte src p (grind only (h.0, ys, pos)) in
+    let j = plus p three (grind only (eq, pos, small)) in
+    let up : i ≡ count j.0 = grind only (eq, pos, j.2) in
+    (a.0, j.0, j.0, grind only (h.1, a.2, ys, pos), up, up,
+        advance byte_code c _ a.0 (λ x. move p three (start src p k x)) a.1 ∙
+        advance index_code c _ j.0 (start src p k a.0) j.1)
+
+entered : (xs : List ℕ) (i n w u : ℕ) (b : Bool) → Block xs i n w u b → i < length xs → (src : Bytes) (p : Count)
+    (k : Literal) (a : Byte) (j v : Count) → xs ≡ source src → n ≡ byte a → i ≡ count j → w ≡ count v →
+    (z : Count) × (u ≡ count z) × (loop src p k a j v ≡ branch src p k a j z b)
+entered xs i n w u b block inside src p k a j v same key pos win =
+    let ys = same ∙ raw src in
+    let len = ap length ys ∙ slice_size byte_code byte src in
+    let d = count j in
+    let e = count (size src) in
+    let z = block src j a v same pos key win in
+    (z.0, z.1, unroll src p k a j v ∙
+        ite-eq_left (Nat-Ltᵖ d e) (Nat-dec_lt d e) (to_lt d e (grind only (inside, len, pos))) Op
+            (Aeneas-Std-Result-coded ⦃cα = c⦄) (inspect src p k a j v) (fail p) ∙
+        advance block_code c _ (z.0, b) (uncurry (branch src p k a j)) z.2)
+
+pub jump_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (n i w u : ℕ) → Walk xs q t n i w → Block xs i n w u true →
+    i < length xs → Walk xs q t n u u
+jump_triple xs q t n i w u h block inside src p k same pos kind =
+    let a = h src p k same pos kind in
+    let z = entered xs i n w u true block inside src p k a.0 a.1 a.2 same a.3 a.4 a.5 in
+    (a.0, z.0, z.0, a.3, z.1, z.1, a.6 ∙ z.2)
 
 abbrev Test : List ℕ → ℕ → ℕ → Bool → Type 0
 Test xs n i v = (b : ℕ) × Input xs i b × (i + 3 ≤ 18446744073709551615) × ((eqb b n && pair xs i n) ≡ v)
 
-choose : (src : Bytes) (p : Count) (k : Literal) (a : Byte) (j : Count) (xs : List ℕ) (i n : ℕ) (v : Bool) →
+choose : (src : Bytes) (p : Count) (k : Literal) (a : Byte) (j w : Count) (xs : List ℕ) (i n : ℕ) (v : Bool) →
     xs ≡ source src → i ≡ count j → n ≡ byte a → Test xs n i v →
-    loop src p k a j ≡ cond v (close j three) (skip loop src p k a j)
-choose src p k a j xs i n v same pos key h =
-    let x = inside loop inspect body src p k a j xs i h.0 same pos h.1 in
-    let rest = skip loop src p k a j in
+    branch src p k a j w false ≡ cond v (close j three) (skip (at_window w) src p k a j)
+choose src p k a j w xs i n v same pos key h =
+    let ys = same ∙ raw src in
+    let x = item byte_code byte src j (grind only (h.1.0, ys, pos)) in
+    let seen : h.0 ≡ byte x.0 = grind only (h.1.1, x.2, ys, pos) in
+    let rest = skip (at_window w) src p k a j in
     let tail = look src j a (close j three) rest in
     let eq = look_eq src j a (close j three) rest xs i n same pos key (grind only h.2) in
-    x.2 ∙ select_eq c x.0 (a ∷ []) tail rest ∙ (grind only (h.3, x.1, key, eq))
+    advance byte_code c _ x.0 (scan_on src p k a j w) x.1 ∙ select_eq c x.0 (a ∷ []) tail rest ∙
+        (grind only (h.3, seen, key, eq))
 
 abbrev Step : List ℕ → ℕ → Kind → ℕ → ℕ → Native → Type 0
 Step xs q t n i r = Test xs n i false × Skip xs i q t r
 
-consume : (xs : List ℕ) (q : ℕ) (t : Kind) (n i : ℕ) (r : Native) →
-    Walk xs q t n i → Step xs q t n i r → (src : Bytes) (p : Count) (k : Literal) →
+consume : (xs : List ℕ) (q : ℕ) (t : Kind) (n i w u : ℕ) (r : Native) →
+    Walk xs q t n i w → Block xs i n w u false → Step xs q t n i r → (src : Bytes) (p : Count) (k : Literal) →
     xs ≡ source src → q ≡ count p → t ≡ literal k →
-    (a : Byte) × (n ≡ byte a) × Forward (entry loop three src p k) (loop src p k a) r
-consume xs q t n i r h step src p k same pos kind =
+    (a : Byte) × (z : Count) × (n ≡ byte a) × (u ≡ count z) × Forward (entry src p k) (at_window z src p k a) r
+consume xs q t n i w u r h block step src p k same pos kind =
     let a = h src p k same pos kind in
-    let eq = choose src p k a.0 a.1 xs i n false same a.3 a.2 step.0 in
-    (a.0, a.2, advance_try (entry loop three src p k) (skip_character src a.1 p k) (loop src p k a.0) r
-        (a.4 ∙ eq) (step.1 src a.1 p k same a.3 pos kind))
+    let z = entered xs i n w u false block step.0.1.0 src p k a.0 a.1 a.2 same a.3 a.4 a.5 in
+    let eq = choose src p k a.0 a.1 z.0 xs i n false same a.4 a.3 step.0 in
+    (a.0, z.0, a.3, z.1, advance_try (entry src p k) (skip_character src a.1 p k) (at_window z.0 src p k a.0) r
+        (a.6 ∙ z.2 ∙ eq) (step.1 src a.1 p k same a.4 pos kind))
 
-pub more_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (n i j : ℕ) →
-    Walk xs q t n i → Step xs q t n i (Ok j) → Walk xs q t n j
-more_triple xs q t n i j h step src p k same pos kind =
-    let a = consume xs q t n i (Ok j) h step src p k same pos kind in
-    (a.0, a.2.0, a.1, a.2.1, a.2.2)
+pub more_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (n i w u j : ℕ) →
+    Walk xs q t n i w → Block xs i n w u false → Step xs q t n i (Ok j) → Walk xs q t n j u
+more_triple xs q t n i w u j h block step src p k same pos kind =
+    let a = consume xs q t n i w u (Ok j) h block step src p k same pos kind in
+    (a.0, a.4.0, a.1, a.2, a.4.1, a.3, a.4.2)
 
-abbrev End : List ℕ → ℕ → Kind → ℕ → ℕ → Native → Type 0
-End xs q t n i r = ((length xs ≤ i) × (r ≡ Err (rt.UnexpectedByte q))) ⊎
-    ((Test xs n i true × (r ≡ Ok (i + 3))) ⊎ ((e : rt.error-LexError) × (r ≡ Err e) × Step xs q t n i (Err e)))
+abbrev End : List ℕ → ℕ → Kind → ℕ → ℕ → ℕ → Native → Type 0
+End xs q t n i w r = ((length xs ≤ i) × (r ≡ Err (rt.UnexpectedByte q))) ⊎ ((u : ℕ) × Block xs i n w u false ×
+    ((Test xs n i true × (r ≡ Ok (i + 3))) ⊎ ((e : rt.error-LexError) × (r ≡ Err e) × Step xs q t n i (Err e))))
 
-pub end_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (r : Native) (n i : ℕ) →
-    Walk xs q t n i → End xs q t n i r → Triple xs q t r
-end_triple xs q t r n i h (inl end) src p k same pos kind =
-    past loop three inspect body xs q t n i r h end.0 end.1 src p k same pos kind
-end_triple xs q t r n i h (inr (inl hit)) src p k same pos kind =
+pub end_triple : (xs : List ℕ) (q : ℕ) (t : Kind) (r : Native) (n i w : ℕ) →
+    Walk xs q t n i w → End xs q t n i w r → Triple xs q t r
+end_triple xs q t r n i w h (inl end) src p k same pos kind =
     let a = h src p k same pos kind in
-    let eq = choose src p k a.0 a.1 xs i n true same a.3 a.2 hit.0 in
-    let z = closed a.1 three r (grind only (a.3, hit.0.2)) (grind only (a.3, hit.1)) in
-    (z.0, a.4 ∙ eq ∙ z.1, z.2)
-end_triple xs q t r n i h (inr (inr err)) src p k same pos kind =
-    let z = (consume xs q t n i (Err err.0) h err.2 src p k same pos kind).2 in
+    let d = count a.1 in
+    let e = count (size src) in
+    let len = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+    let out = failed p r (end.1 ∙ ap (λ m. Err (rt.UnexpectedByte m)) pos) in
+    (out.0, a.6 ∙ unroll src p k a.0 a.1 a.2 ∙
+        ite-eq_right (Nat-Ltᵖ d e) (Nat-dec_lt d e) (λ lt. absurd (grind only (end.0, len, a.4, from_lt d e lt))) Op
+            (Aeneas-Std-Result-coded ⦃cα = c⦄) (inspect src p k a.0 a.1 a.2) (fail p) ∙ out.1, out.2)
+end_triple xs q t r n i w h (inr (u, block, inl hit)) src p k same pos kind =
+    let a = h src p k same pos kind in
+    let z = entered xs i n w u false block hit.0.1.0 src p k a.0 a.1 a.2 same a.3 a.4 a.5 in
+    let eq = choose src p k a.0 a.1 z.0 xs i n true same a.4 a.3 hit.0 in
+    let y = closed a.1 three r (grind only (a.4, hit.0.2)) (grind only (a.4, hit.1)) in
+    (y.0, a.6 ∙ z.2 ∙ eq ∙ y.1, y.2)
+end_triple xs q t r n i w h (inr (u, block, inr err)) src p k same pos kind =
+    let z = (consume xs q t n i w u (Err err.0) h block err.2 src p k same pos kind).4 in
     (z.0, z.1, err.1 ∙ z.2)

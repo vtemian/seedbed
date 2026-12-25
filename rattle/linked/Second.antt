@@ -18,7 +18,7 @@ from ml.Proofs.Lexical.DeclarationLoop use line_ws, ws_le-line
 from ml.Proofs.Lexical.DeclarationScan use spec_src-length, run_p
 from ml.Proofs.Lexical.LineMap use pair_val, name_pair
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart024 use blank_or_comment, second_line-name
+from ml.SeedbedPython.FunsPart023 use blank_or_comment, second_line-name
 from ml.SeedbedPython.Types use Run-line_text-con as text, Run-line_blank-con as blank
 from ml.Spec.Lexical.Encoding use Spec-comment_only_line, Spec-encoding_declaration, Spec-declaration_at, Spec-text-start
 from Rattle.seedbed_python.types use LineText

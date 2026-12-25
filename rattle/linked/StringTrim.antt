@@ -9,7 +9,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Option-none-con as none, Option-some-con as some
 from ml.SeedbedPython.FunsPart001 use pair_step, last-pair-end, last-pair-end-loop as loop, trimmed_range,
     trimmed_literal, text_is_empty
-from ml.SeedbedPython.FunsPart024 use last-pair-end-loop-eq_def as unroll
+from ml.SeedbedPython.FunsPart023 use last-pair-end-loop-eq_def as unroll
 from ml.SeedbedPython.Types use PairScan as Scan, PairScan-coded as code, TextRange as Range, TextRange-coded as span,
     closed-1fa6b84fc448 as literal, seedbed_python-tree-Literal as Literal
 use Rattle.seedbed_python.types as rt

@@ -9,7 +9,7 @@ from ml.Init.GetElem use List-inst_get_elem_nat_lt_length
 from ml.Init.Prelude use List as LeanList, List-nil-con as nil, List-cons-con as cons, List-length,
     Nat-Leᵖ, Nat-Ltᵖ, Nat-not_lt-zero, Nat-le_of_succ-le-succ
 from ml.Proofs.Lexical.Xid use Table, Proofs-Lexical-hits as hits, nat_ranges, in_ranges_eq
-from ml.SeedbedPython.FunsPart023 use in_ranges
+from ml.SeedbedPython.FunsPart022 use in_ranges
 from Rattle.seedbed_python.specs.Arena use size, word_code
 from Rattle.seedbed_python.specs.Computation use complete
 from Rattle.seedbed_python.specs.Lookahead use settle

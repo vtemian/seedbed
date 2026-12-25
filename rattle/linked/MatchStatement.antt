@@ -7,9 +7,9 @@ from ml.Base.Data use true
 from ml.Proofs.Parser.MatchStmt use parse-match_stmt_eq
 from ml.Proofs.Parser.MatchStmtRest use match_rest_m-proof_3
 from ml.SeedbedPython.FunsPart001 use add-list, closed-07836c1086ad as one, closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart022 use finish_solid, parse_subject_expr
-from ml.SeedbedPython.FunsPart023 use parse-match_stmt
-from ml.SeedbedPython.FunsPart024 use repeat_case_block
+from ml.SeedbedPython.FunsPart021 use finish_solid, parse_subject_expr
+from ml.SeedbedPython.FunsPart022 use parse-match_stmt
+from ml.SeedbedPython.FunsPart023 use repeat_case_block
 from ml.SeedbedPython.Types use TokenKind-colon-con as colon, TokenKind-newline-con as newline,
     TokenKind-indent-con as indent, TokenKind-dedent-con as dedent
 use ml.SeedbedPython.Types as model

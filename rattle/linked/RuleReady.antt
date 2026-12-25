@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌
 from ml.Base.Data use true, false
-from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
-from ml.SeedbedPython.FunsPart024 use parse-tstring_full_format_spec
+from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart023 use parse-tstring_full_format_spec
 from ml.SeedbedPython.Types use PairItem-key_value-con as mapping,
     PairItem-Keyword-con as keyword, Separated-comma_type_param-con as parameter_item,
     Separated-comma_expression-con as expression_item,
@@ -370,7 +370,7 @@ mod _ (xs : List ℕ) (s : Parser) (i d : ℕ) where
 
   pub atom_at : display.Allowed xs s i d
   atom_at =
-      λ m eq. (inr (λ _. pattern.strings_ready xs s i m),
+      λ m eq. ((λ _. pattern.strings_ready xs s i m),
        (λ mid _ _. (tuple_ready xs mid i m, λ s1 _. (group_ready xs s1 i m, λ s2 _. (suc m, generator_ready xs s2 i m)))),
        (λ mid _ _. (list_ready xs mid i m, λ s1 _. (suc m, listcomp_ready xs s1 i m))),
        (λ mid _ _. ((suc m, dictionary_ready xs mid i m), λ s1 _.

@@ -7,7 +7,7 @@ from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-c
 from ml.Proofs.Parser.LiteralPatternTotal use mapping_items_rest-eq_def
 from ml.SeedbedPython.FunsPart001 use mapping_node, empty-pairs, node-range, parse_double_star-pattern,
     mapping_rest_only, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use mapping_items_rest
+from ml.SeedbedPython.FunsPart023 use mapping_items_rest
 from ml.SeedbedPython.Types use TokenKind-comma-con as comma, TokenKind-rbrace-con as brace
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

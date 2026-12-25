@@ -7,7 +7,7 @@ from ml.Base.NatLaws use le_of_ble, ble_of_le
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart022 use parameters_full, shared_end, parameters-body, parse-parameters, parse-params
+from ml.SeedbedPython.FunsPart021 use parameters_full, shared_end, parameters-body, parse-parameters, parse-params
 from ml.SeedbedPython.Types use Sequence, seedbed_python-parser-parameter-PairSequence as Group, TokenKind-slash-con as mark
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

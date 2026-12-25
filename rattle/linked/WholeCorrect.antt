@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use Usize-max
-from ml.SeedbedPython.FunsPart024 use tokenize
+from ml.SeedbedPython.FunsPart023 use tokenize
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

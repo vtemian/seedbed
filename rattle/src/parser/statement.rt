@@ -14,8 +14,8 @@ use super::target::{
 };
 use super::type_param::parse_type_params;
 use super::{
-    Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
-    memoized, no_match, optional, repeat_separated,
+    Hit, Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item,
+    matched, memoized, no_match, optional, repeat_separated,
 };
 use crate::PartialEq;
 use crate::error::ParseError;
@@ -213,51 +213,28 @@ fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
     panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
-    let found = simple_stmts_single(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return matched(Statements::One(hit.value), hit.end);
+    let Some(first) = parse_simple_stmt(source, state, pos, budget)? else {
+        return no_match();
+    };
+    if at(state, first.end, TokenKind::Newline) {
+        return matched(Statements::One(first.value), first.end + 1);
     }
-    let found = simple_stmts_gathered(source, state, pos, budget)?;
-    let Some(hit) = found else {
+    let Some(hit) = simple_stmts_gathered(source, state, &first, budget)? else {
         return no_match();
     };
     matched(Statements::Many(hit.value), hit.end)
 }
 
-fn simple_stmts_single(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId>
-    ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
-    panics_only_if { ¬ (specs.ValidMemo state.old) }
-{
-    let found = parse_simple_stmt(source, state, pos, budget)?;
-    let Some(first) = found else {
-        return no_match();
-    };
-    if at(state, first.end, TokenKind::Semi) || !at(state, first.end, TokenKind::Newline) {
-        return no_match();
-    }
-    matched(first.value, first.end + 1)
-}
-
 fn simple_stmts_gathered(
     source: &[u8],
     state: &mut Parser,
-    pos: usize,
+    first: &Hit<NodeId>,
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
     panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
-    let found = parse_simple_stmt(source, state, pos, budget)?;
-    let Some(first) = found else {
-        return no_match();
-    };
     let sequence = repeat_separated(
         source,
         state,
@@ -283,6 +260,9 @@ pub(super) fn parse_simple_stmt(
     panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 {
+        return simple_stmt_raw(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::SimpleStmt)
 }
 
@@ -996,7 +976,10 @@ pub(super) fn parse_augassign(
 }
 
 #[total]
-fn assignment_marker(kind: TokenKind) -> bool {
+fn assignment_marker(kind: TokenKind, chain: bool) -> bool {
+    if chain {
+        return matches!(kind, TokenKind::Equal);
+    }
     matches!(
         kind,
         TokenKind::Equal
@@ -1018,7 +1001,7 @@ fn assignment_marker(kind: TokenKind) -> bool {
 }
 
 #[total]
-fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
+fn no_assignment_marker(state: &Parser, pos: usize, budget: usize, chain: bool) -> bool {
     if budget <= 600 {
         return false;
     }
@@ -1031,7 +1014,7 @@ fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
         if PartialEq::eq(&kind, &TokenKind::Newline) {
             return true;
         }
-        if assignment_marker(kind) {
+        if assignment_marker(kind, chain) {
             return false;
         }
         i += 1;
@@ -1049,7 +1032,7 @@ pub(super) fn parse_assignment(
     total_if { ⊤ }
     panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
-    if no_assignment_marker(state, pos, budget) {
+    if no_assignment_marker(state, pos, budget, false) {
         return no_match();
     }
     assignment_full(source, state, pos, budget)
@@ -1218,7 +1201,7 @@ fn repeat_assigned_target(
 {
     let mut sequence = sequence;
     loop {
-        if no_assignment_marker(state, sequence.end, budget) {
+        if no_assignment_marker(state, sequence.end, budget, true) {
             return Ok(sequence);
         }
         let found = parse_star_targets(source, state, sequence.end, budget)?;

@@ -11,7 +11,7 @@ from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-c
 from ml.Proofs.Parser.KvDict use dict_tail
 from ml.Proofs.Parser.KvDictRule use parse-dict-eq
 from ml.SeedbedPython.FunsPart001 use add-optional-list, closed-07836c1086ad as one, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse-dict, parse_double_starred_kvpairs as gather
+from ml.SeedbedPython.FunsPart023 use parse-dict, parse_double_starred_kvpairs as gather
 from ml.SeedbedPython.Types use TokenKind-lbrace-con as lbrace, TokenKind-rbrace-con as close
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

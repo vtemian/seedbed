@@ -7,7 +7,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
     ite, Nat-Ltᵖ, Nat-dec_lt, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first, widen as widen_word
-from ml.SeedbedPython.FunsPart023 use list_item
+from ml.SeedbedPython.FunsPart022 use list_item
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -17,7 +17,7 @@ from Rattle.seedbed_python.specs.CheckChain use Gives, chain, chain_on, chain_ba
 from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Early use Tree, code
-from Rattle.seedbed_python.specs.QuietFuture use bound
+from Rattle.seedbed_python.specs.TreeReads use bound
 from Rattle.seedbed_python.specs.Results use Word, word, widen
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stack use increment

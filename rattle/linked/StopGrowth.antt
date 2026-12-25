@@ -42,7 +42,7 @@ Clear s j = (¬ Has s.tokens j rt.Dot) × ((¬ Has s.tokens j rt.Lpar) × (¬ Ha
 abbrev pub Halt : rt.parser-Parser → rt.parser-Memoized → ℕ → ℕ → Type 0
 Halt s w i j = (j ≢ i) × ((w ≡ rt.Primary) × Clear s j)
 
-test : (s : model.Parser) (w : model.Memoized) (p e : Count) →
+pub test : (s : model.Parser) (w : model.Memoized) (p e : Count) →
     Test (stop_growth s w p e) (Halt (state s) (rule w) (count p) (count e))
 test s model.Memoized-primary-con p e =
     let a = unless (probe s e model.TokenKind-dot-con)

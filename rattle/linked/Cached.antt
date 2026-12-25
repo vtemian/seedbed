@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok 
 from ml.Proofs.Parser.FirstRound use left_recursive-eq_def
 from ml.Proofs.Parser.Memoised use memoized-eq_def
 from ml.SeedbedPython.FunsPart001 use memo_get, memo_found, memo_found-match_1, remember
-from ml.SeedbedPython.FunsPart024 use left_recursive, memoized, seedbed_python-parser-grow as grow, memo_dispatch
+from ml.SeedbedPython.FunsPart023 use left_recursive, memoized, seedbed_python-parser-grow as grow, memo_dispatch
 from ml.SeedbedPython.Types use Memoized, Parser, seedbed_python-parser-Memo as Memo,
     seedbed_python-parser-Memo-coded as memo_code, Memo-no_match-con as miss,
     Memo-unknown-con as unknown, Memo-matched-con as matched

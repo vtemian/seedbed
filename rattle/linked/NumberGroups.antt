@@ -16,7 +16,7 @@ from ml.Proofs.Lexical.NumberModel use Proofs-Lexical-Model-run as run
 from ml.Proofs.Lexical.NumberScan use radix_pred, radix_pred-zero, radix_pred_underscore, run-cons_pos, run_underscore, run-zero,
     groups_result, scan-groups-eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use scan-groups
+from ml.SeedbedPython.FunsPart022 use scan-groups
 from ml.SeedbedPython.Types use LexError, LexError-unexpected_byte-con, Radix
 from ml.Spec.Lexical.Basic use closed-0084bfa0097e as Status, closed-ec28e1fb94d8 as status_code,
     Spec-LexError-unexpected_byte-con as unexpected

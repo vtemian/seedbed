@@ -19,8 +19,9 @@ from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-c
 from ml.Proofs.Lexical.StackMap use Proofs-Lexical-Stacks-live as live
 from ml.Proofs.Lexical.StackOps use top-eq
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use seedbed_python-lexer-interpolated_string-top as top, strings_closed,
+from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-interpolated_string-top as top,
     seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.FunsPart023 use strings_closed
 from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
     seedbed_python-lexer-interpolated_string-Context-coded as ctx, closed-688da6917feb as code
 use ml.SeedbedPython.Types as model

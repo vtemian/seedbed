@@ -13,5 +13,5 @@ theorem TrOv.seedbed_python.parser.decode_memo.match_1.eq_2 :
   intro motive h1 h2 h3
   unfold decode_memo.match_1
   dsimp only
-  have ne : (4294967294#32 : BitVec 32) ≠ 4294967295#32 := by decide
+  have ne : (4294967295#32 : BitVec 32) ≠ 0#32 := by decide
   rw [dite_eq_right ne, dite_eq_left rfl]

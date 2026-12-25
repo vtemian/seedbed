@@ -4,7 +4,7 @@ from ml.Base.Iter use Coded
 from ml.Proofs.Parser.LambdaTotal use parse-lambda-slash_with_default-eq_def,
     seedbed_python-parser-lambda-slash_with_default_then-eq_def as equation
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-lambda-repeat-param_no_default as read_plain
-from ml.SeedbedPython.FunsPart024 use parse-lambda-slash_with_default,
+from ml.SeedbedPython.FunsPart023 use parse-lambda-slash_with_default,
     seedbed_python-parser-lambda-slash_with_default_then as default_then,
     seedbed_python-parser-lambda-repeat-param_with_default as read_required,
     seedbed_python-parser-lambda-repeat-param_maybe_default as read_optional

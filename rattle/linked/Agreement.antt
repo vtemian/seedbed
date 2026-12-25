@@ -20,7 +20,7 @@ from ml.Proofs.Parser.File use FileAgreesᵖ, parse-file_correct
 from ml.Proofs.Parser.Helpers use vec_deref-length
 from ml.Proofs.Spec use WellFormedᵖ
 from ml.Proofs.Tokenize use tokenize-count, seedbed_python-lexer-finish_spec-match_1
-from ml.SeedbedPython.FunsPart024 use tokenize, parse, parse_checked
+from ml.SeedbedPython.FunsPart023 use tokenize, parse, parse_checked
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use closed-89300d9eaf8e as Result, closed-745b9e4ce06f as result_code
 from ml.Spec.Lexical.Tokens use Spec-tokens

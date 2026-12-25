@@ -22,7 +22,7 @@ class WrapperCalls(unittest.TestCase):
 
     def test_memoized_rules_keep_the_exact_tag_and_call(self):
         calls = wrappers.memo_bodies(native_model.link.RATTLE)
-        self.assertEqual(len(calls), 11)
+        self.assertEqual(len(calls), 8)
         self.assertEqual({name for name, (_, op) in calls.items() if op == "left_recursive"},
                          {"parse_t_primary", "parse_primary"})
         group = {name: calls[name] for name in ("parse_bitwise_or", "parse_t_primary")}

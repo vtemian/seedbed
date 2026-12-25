@@ -5,7 +5,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-R
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.CmpLoop use repeat-compare-pair-eq_def
-from ml.SeedbedPython.FunsPart024 use parse-compare-op-bitwise_or_pair as item, repeat-compare-pair as repeat,
+from ml.SeedbedPython.FunsPart023 use parse-compare-op-bitwise_or_pair as item, repeat-compare-pair as repeat,
     repeat-compare-pair-loop as loop, repeat-compare-pair-loop-eq_def as unfold_loop
 from ml.SeedbedPython.Types use closed-9fd4d215e78e as Run, closed-a3726504f88f as run_code,
     closed-e28b3af9212f as operators, Comparisons, Comparisons-coded as code, CmpOperator-coded as cmp

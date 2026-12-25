@@ -3,9 +3,9 @@ from ml.Init.Prelude use Option-some-con as some
 from ml.Proofs.Parser.LiteralPatternTotal use key_literal_or_attr-eq_def, parse-pair_item-eq_def
 from ml.Proofs.Parser.TotalB use parse_key_value-pattern-eq_def, parse-keyword-pattern-eq_def
 from ml.SeedbedPython.FunsPart001 use add-name
-from ml.SeedbedPython.FunsPart022 use parse-pattern
-from ml.SeedbedPython.FunsPart023 use parse-literal-expr
-from ml.SeedbedPython.FunsPart024 use key_literal_or_attr, parse-attr, parse_key_value-pattern, parse-keyword-pattern,
+from ml.SeedbedPython.FunsPart021 use parse-pattern
+from ml.SeedbedPython.FunsPart022 use parse-literal-expr
+from ml.SeedbedPython.FunsPart023 use key_literal_or_attr, parse-attr, parse_key_value-pattern, parse-keyword-pattern,
     parse-pair_item
 from ml.SeedbedPython.Types use PairItem, PairItem-key_value-con as mapping, PairItem-Keyword-con as keyword
 use ml.SeedbedPython.Types as model

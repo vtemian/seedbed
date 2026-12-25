@@ -1,32 +1,37 @@
-from Prim.Native.Nat use ℕ
-from ml.Base.Data use Bool, true, false
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro
+from ml.Init.Core use ite-eq_left
+from ml.Init.Prelude use inst_decidable_eq_bool
 from ml.Proofs.Parser.SimpleTotal use type_alias_statement-eq_def
 from ml.Proofs.Parser.TotalA use simple_stmt_raw-eq_def
 from ml.Proofs.Parser.SimpleStmt use simple_stmt_dispatch_eq
 from ml.Proofs.Parser.TotalB use parse-simple_stmt-eq_def
-from ml.SeedbedPython.FunsPart022 use parse-simple_stmt, seedbed_python-parser-statement-simple_stmts_single as single
-from ml.SeedbedPython.FunsPart023 use expression-statement
-from ml.SeedbedPython.FunsPart024 use simple_stmt_raw, keyword-statements, parse-assignment, type_alias_statement, parse_type_alias
+from ml.SeedbedPython.FunsPart021 use parse-simple_stmt
+from ml.SeedbedPython.FunsPart022 use expression-statement
+from ml.SeedbedPython.FunsPart023 use memoized, simple_stmt_raw, keyword-statements, parse-assignment,
+    type_alias_statement, parse_type_alias
 from ml.SeedbedPython.FunsPart001 use cannot_start-expression
 from ml.SeedbedPython.Types use Memoized-simple_stmt-con as key
 use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Bypass as bypass
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.FreshMemo as memo
-from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Assignment use Input as Assignment
-from Rattle.seedbed_python.specs.ChildNode use Outcome, apply_call
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact as Called
+from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.ExpressionStart use Checked, skip
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf
 from Rattle.seedbed_python.specs.KeywordCases use Enabled as Keywords, Keywords as Cases
-from Rattle.seedbed_python.specs.SimpleKeyword use shortcut
-from Rattle.seedbed_python.specs.SingleLine use Finish, finish, end_line
 from Rattle.seedbed_python.specs.Lookahead use done
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.Steps use Passed
+from Rattle.seedbed_python.specs.Steps use Passed, Run
 from Rattle.seedbed_python.specs.StarList use Enabled as Expression
 from Rattle.seedbed_python.specs.TokenChoice use resolve
 from Rattle.seedbed_python.specs.TypeAlias use IsType, Test, check, Alias, Enabled as AliasInput
@@ -60,9 +65,21 @@ plan n = alt word_code project.tree-NodeId parse-assignment (Assignment n)
     (alt word_code project.tree-NodeId expression-statement (Expression n)
     (leaf word_code project.tree-NodeId keyword-statements Keywords)))
 
-abbrev P : Domain
+abbrev pub P : Domain
 P xs old i d = (skip old i d ≡ true → Keywords xs old i d) ×
     (skip old i d ≡ false → (n : ℕ) × (plan n).1 xs old i d)
+
+shortcut : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (b : Bool) →
+    Checked old i d b → b ≡ true → Called keyword-statements xs old new i d r →
+    Called simple_stmt_raw xs old new i d r
+shortcut xs old new i d r b test yes_byte h src s p depth bytes same pos budget =
+    let z = h src s p depth bytes same pos budget in
+    let route : simple_stmt_raw src s p depth ≡ keyword-statements src s p depth =
+        simple_stmt_raw-eq_def src s p depth ∙
+        advance Bool-coded (state_code step_code) _ b _ (test.1 s p depth same pos budget) ∙
+        ite-eq_left (Eqᵖ Bool b true) (inst_decidable_eq_bool b true) (≡ᵖ_intro Bool b true yes_byte)
+            (Run match_code) (Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄) _ _ in
+    (z.0, route ∙ z.1, z.2)
 
 abbrev pub Raw : Evidence
 Raw = Claim word_code project.tree-NodeId simple_stmt_raw P
@@ -101,22 +118,22 @@ pub lookup_statement : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Ta
         Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
 lookup_statement = memo.lookup key P
 
+abbrev deep : bypass.Switch
+deep _ _ d = 32 < d
+
+abbrev entered : Rule
+entered src s p b = bypass.gate b (simple_stmt_raw src s p b) (memoized src s p b key)
+
+pub route : bypass.Routes key P entered simple_stmt_raw deep
+route src s p b = bypass.wide b (simple_stmt_raw src s p b) (memoized src s p b key)
+
 abbrev pub Enabled : Domain
-Enabled = memo.Enabled key P
+Enabled = bypass.Enabled key P entered simple_stmt_raw deep P route
 
 abbrev pub Statement : Evidence
-Statement = memo.Parse key P parse-simple_stmt
+Statement = bypass.Parse key P entered simple_stmt_raw deep P route parse-simple_stmt
 
 pub statement_model_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (memo.entry key P).2 xs old new i d r → Statement xs old new i d r
-statement_model_entry = memo.parse key P parse-simple_stmt (λ j src s p b. parse-simple_stmt-eq_def src s p b j)
-
-abbrev pub Single : Evidence
-Single = Claim word_code project.tree-NodeId single Enabled
-
-pub statement_line : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    ((mid : Parser) × (v : NativeStep) × Statement xs old mid i d v × Outcome (Finish new r) mid new r v) →
-    Single xs old new i d r
-statement_line xs old new i d r h ready =
-    apply_call parse-simple_stmt end_line (Finish new r) xs old new i d r
-        (h.0, h.1, h.2 ready, h.3) (finish new r)
+    (bypass.entry key P entered simple_stmt_raw deep P route).2 xs old new i d r → Statement xs old new i d r
+statement_model_entry = bypass.parse key P entered simple_stmt_raw deep P route parse-simple_stmt
+    (λ j src s p b. parse-simple_stmt-eq_def src s p b j)

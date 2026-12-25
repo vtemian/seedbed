@@ -11,7 +11,7 @@ from ml.SeedbedPython.FunsPart001 use cached_argument, memo_get, closed-07836c10
 from ml.SeedbedPython.Types use Parser, seedbed_python-parser-Memo as Memo, seedbed_python-parser-Memo-coded as memo_code,
     Memo-unknown-con as unknown, Memo-no_match-con as miss, Memo-matched-con as matched,
     Memoized-expression-con as expression, TokenKind-rpar-con as close, TokenKind-star-con as star,
-    TokenKind-colon_equal-con as assign, MemoRow, MemoRow-coded
+    TokenKind-colon_equal-con as assign, TokenKind-equal-con as equal, MemoRow, MemoRow-coded
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use match_code, follow
@@ -44,7 +44,7 @@ abbrev Ready : rt.parser-Parser → ℕ → ℕ → Type 0
 Ready st i d = (32 < d) × (¬ Has st.tokens i rt.Rpar) × (¬ Has st.tokens i rt.Star)
 
 abbrev End : rt.parser-Parser → ℕ → ℕ → Type 0
-End st i j = Has st.tokens j rt.Rpar × (¬ Has st.tokens (i + 1) rt.ColonEqual)
+End st i j = Has st.tokens j rt.Rpar × (¬ Has st.tokens (i + 1) rt.ColonEqual) × (¬ Has st.tokens (i + 1) rt.Equal)
 
 abbrev After : rt.parser-Parser → ℕ → Native → rt.parser-Memo → Type 0
 After st i r m = (m ≡ rt.Unknown → r ≡ None) × (m ≡ rt.NoMatch → r ≡ None) ×
@@ -58,8 +58,8 @@ Facts st i d r = (¬ Ready st i d → r ≡ None) ×
 
 mod _ (s : Parser) (p : Count) where
   abbrev check : Word → Count → Count → Op
-  check n e q = choose match_code s q assign empty
-      (returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e }))
+  check n e q = choose match_code s q assign empty (choose match_code s q equal empty
+      (returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e })))
 
   abbrev ahead : Word → Count → Op
   ahead n e = bind ⦃cα = index_code⦄ ⦃cβ = match_code⦄
@@ -88,11 +88,14 @@ mod _ (s : Parser) (p : Count) where
           let bound = le_of_ble len Usize-max
               (Nat-ble-eq_true_of_le len Usize-max (Vec-property MemoRow MemoRow-coded s.memo.rows)) in
           let q = increment p (grind only (a.0, size project.parser-MemoRow rows, bound)) in
+          let done = returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e }) in
           let result = pick match_code s q.0 assign empty
-              (returned ⦃cα = match_code⦄ (Option-some-con record { value = n; end = e })) hit r
+              (choose match_code s q.0 equal empty done) hit r
               (λ yes. skip r (a.2 (λ ok. ok.1 (grind only (yes, q.2)))))
-              (λ no. (Option-some-con record { value = n; end = e }, refl,
-                  a.1 (paren, λ bad. no (grind only (bad, q.2))))) in
+              (λ no. pick match_code s q.0 equal empty done hit r
+                (λ yes. skip r (a.2 (λ ok. ok.2 (grind only (yes, q.2)))))
+                (λ free. (Option-some-con record { value = n; end = e }, refl,
+                  a.1 (paren, (λ bad. no (grind only (bad, q.2))), λ bad. free (grind only (bad, q.2)))))) in
           (result.0, follow index_code match_code _ q.0 (check n e) result.0 q.1 result.1, result.2))
         (λ no. skip r (a.2 (λ ok. no ok.0)))
 

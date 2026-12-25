@@ -14,7 +14,7 @@ from ml.Init.Prelude use Nat-le_of_ble-eq_true, List-nil-con as nil, List-cons-c
 from ml.Proofs.Lexical.DeclarationLoop use coding_f, coding_at_of_head, coding_at_of_not_head
 from ml.Proofs.Lexical.DeclarationScan use at_coding_eq, coding_at, spec_src-length, coding_head, run_p
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart023 use at_coding
+from ml.SeedbedPython.FunsPart022 use at_coding
 from ml.SeedbedPython.Types use seedbed_python-lexer-encoding-Run as Run, Run-encoding_name-con as name,
     Run-space_or_tab-con as space
 from Rattle.seedbed_python.specs.Arena use size

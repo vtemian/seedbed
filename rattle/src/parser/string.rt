@@ -492,6 +492,9 @@ pub(super) fn parse_strings(
     panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 && single_string(state, pos) {
+        return parse_string(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::Strings)
 }
 

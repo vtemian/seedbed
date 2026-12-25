@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ, zero, suc
 from ml.Proofs.Parser.PatternClosed use closed_pattern_dispatch_eq, closed_pattern-raw-eq, parse_closed_pattern-eq
 from ml.SeedbedPython.FunsPart001 use parse_capture_pattern, parse_wildcard_pattern
-from ml.SeedbedPython.FunsPart023 use parse-literal-pattern, parse_closed_pattern
-from ml.SeedbedPython.FunsPart024 use closed_pattern-raw, parse-group-pattern, parse-value-pattern,
+from ml.SeedbedPython.FunsPart022 use parse-literal-pattern, parse_closed_pattern
+from ml.SeedbedPython.FunsPart023 use closed_pattern-raw, parse-group-pattern, parse-value-pattern,
     parse_class_pattern, parse_mapping_pattern, parse_sequence_pattern
 from ml.SeedbedPython.Types use Memoized-closed_pattern-con as key
 use Rattle.seedbed_python.types as rt

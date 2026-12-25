@@ -8,7 +8,7 @@ from ml.Base.Explicit use Eqᵖ
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use prefix_end, prefix_end-loop as loop, is_letter, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use prefix_end-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use prefix_end-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

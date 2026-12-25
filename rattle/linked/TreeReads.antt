@@ -1,14 +1,16 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len, Vec-val
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U32-con
 from ml.Base.Data use Bool-coded
 from ml.Base.Iter use Coded
 from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Aeneas.Tactic.Solver.ScalarTac.Lemmas use UScalar-bounds
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
     Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use kind_at, start_at, range_at, list_item, stmt_view, expr_view, is_string-kind, is_docstring,
+from ml.SeedbedPython.FunsPart022 use kind_at, start_at, range_at, list_item, stmt_view, expr_view, is_string-kind, is_docstring,
     module-body, future_prefix_start, alias_name, is_add_or_subtract, is_negation, seedbed_python-check-stmt_view_of,
     expr_view_of
 from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
@@ -21,7 +23,6 @@ from Rattle.seedbed_python.specs.Early use Tree
 from Rattle.seedbed_python.specs.Items use vector_item
 from Rattle.seedbed_python.specs.OperatorScan use plus
 from Rattle.seedbed_python.specs.PrefixFlags use flag, when
-from Rattle.seedbed_python.specs.QuietFuture use bound
 from Rattle.seedbed_python.specs.Results use Returns, Word, word, widen
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
@@ -32,6 +33,9 @@ from RattleGenerated.Prelude use Bool, true, false, Option, Some, None, cond, le
 from native.Decide use dec_le, dec_lt
 from native.List use get_elem?, get_elem?-eq-none
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+pub bound : (x : Word) → word x ≤ limit
+bound x = le_of_ble (word x) limit (Nat-ble-eq_true_of_le (word x) limit (UScalar-bounds UScalarTy-U32-con x))
 
 abbrev maybe : {A : Type 0} → Coded A → Coded (Maybe A)
 maybe a = Option-coded ⦃cα = a⦄

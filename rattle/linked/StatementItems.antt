@@ -1,20 +1,26 @@
 from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌
-from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
-from ml.SeedbedPython.FunsPart022 use parse-simple_stmt, simple_stmts_gathered
-from ml.SeedbedPython.Types use Separated-semi_simple_stmt-con as tag
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use optional
+from ml.SeedbedPython.FunsPart021 use parse-simple_stmt, repeat_separated,
+    seedbed_python-parser-statement-simple_stmts_gathered as simple_stmts_gathered
+from ml.SeedbedPython.Types use Separated-semi_simple_stmt-con as tag, TokenKind-semi-con as semi,
+    TokenKind-newline-con as newline
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
-from Rattle.seedbed_python.specs.Actions use Match, match_code, NativeStep
+from Rattle.seedbed_python.specs.Actions use NativeStep, state_code, follow
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ListToken use Cases as LineEnd, read, scan
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
-from Rattle.seedbed_python.specs.Extend use code as vector
-from Rattle.seedbed_python.specs.FileTail use values, hit
-from Rattle.seedbed_python.specs.Gathered use LoopResult, resume, finish_line
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim
-from Rattle.seedbed_python.specs.ImportNames use Out, view, returned_list
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
 from Rattle.seedbed_python.specs.OperandCursor use item, Need, Rest
 from Rattle.seedbed_python.specs.PatternEntry use Both, layer, select_closed
 from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop, Compare, Exit
@@ -22,13 +28,13 @@ from Rattle.seedbed_python.specs.Separated use Selected, run_item, next as step
 from Rattle.seedbed_python.specs.SingleNode use Cases
 from Rattle.seedbed_python.specs.Singletons use First
 from Rattle.seedbed_python.specs.StatementEntry use Enabled, Statement
-from Rattle.seedbed_python.specs.Steps use Agrees, Outcome, passed, chain
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
-from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.WithItem use Item as With, Input as Context
-from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, inl, inr, length
-from std.List use ◌∷◌, [], ◌++◌
-from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use List, Result, Ok, Err, Some, [], ◌∷◌, ◌⊎◌, inl, inr, length
+from std.List use ◌++◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Kind : Type 0
 Kind = rt.parser-Separated
@@ -104,47 +110,59 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : Kind) (seed : Seq) where
       let a = track k eq u ready in
       stop (separated k) xs old d seed new out mid current after found a.0 (call k eq u (a.1 1).0) final exit
 
-abbrev Tail : Domain
+abbrev pub Tail : Domain
 Tail = Rest tag Enabled
 
 abbrev pub Input : Domain
 Input xs old i d = Enabled xs old i d × ((mid : Parser) (h : Hit) →
     Exact parse-simple_stmt xs old mid i d (Ok (Some h)) → Tail xs mid h.end d)
 
-abbrev pub Group : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Group = Claim vector values simple_stmts_gathered Input
+abbrev finish : model.Sequence → model.Parser → Run lists
+finish q s = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code lists)⦄ (optional s q.end semi)
+    (λ p. read s p newline (λ e. give (some record { value = q.items; end = e }) s))
 
-mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
-  abbrev After : Option Hit → Type 0
-  After None = (r ≡ Ok None) × (new ≡ mid)
-  After (Some h) = (q : Seq) × (out : Answer) × (last : Parser) × First h.value h.end q ×
-      Repeat xs mid d rt.parser-Separated.SemiSimpleStmt q last out × LoopResult last r out × (new ≡ last)
+abbrev rest : Bytes → Count → model.Parser → model.Sequence → Run lists
+rest src d s q = attempt model.Sequence-coded lists finish (repeat_separated src s d tag q)
 
-  abbrev Next : Option Hit → Type 0
-  Next None = After None
-  Next (Some h) = After (Some h) × Tail xs mid h.end d
+abbrev Collected : Parser → Out → rt.parser-Sequence → Type 0
+Collected new r q = (j : ℕ) × Optional new q.end rt.Semi j × LineEnd new new j rt.Newline r
+    (r ≡ Ok (Some record { value = q.items; end = j + 1 }))
 
-  next : (src : Bytes) (n : Count) → xs ≡ source src → d ≡ count n →
-      (v : Match) (s : model.Parser) → mid ≡ project.parser-Parser s → Next (hit v) →
-      Agrees lists view (resume src n v s) r new
-  next src n bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
-  next src n bytes budget (some h) s same a =
-      let q = a.0 in
-      let ready = subst (λ j. Tail xs mid j d) (λ j. (sym q.3.0 j).end) a.1 in
-      finish_line xs mid new d r src n bytes budget h s same q.0 q.1 q.2 q.3 (q.4 tag refl line ready) q.5 q.6
+collect_line : (new : Parser) (r : Out) (q : model.Sequence) (s : model.Parser) →
+    new ≡ project.parser-Parser s → Collected new r (project.parser-Sequence q) →
+    Agrees lists view (finish q s) r new
+unfolding Optional
+collect_line new r q s same h =
+    with_value index_code count lists view _ _ h.0 r new (h.1 s q.end semi same refl refl) (λ p pos.
+      scan new new h.0 rt.Newline r _ h.2 s p newline
+          (λ e. give (some record { value = q.items; end = e }) s) same pos refl
+          (λ ok e end. returned_list (some record { value = q.items; end = e }) s new r
+              (ok ∙ (λ u. Ok (Some record { value = values q.items; end = end u }))) same))
 
-pub statement_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (mid : Parser) (v : NativeStep) →
-    Statement xs old mid i d v → Outcome mid new r (After xs mid new d r) v → Group xs old new i d r
-statement_group xs old new i d r mid v child h ready src s p b bytes same pos budget =
-    let first = child ready.0 in
-    let Q = Next xs mid new d r in
-    let more : Outcome mid new r Q v = elim h [
-      | inl bad ↦ inl bad
-      | inr rest ↦ inr (elim rest [
-          | inl missed ↦ inl missed
-          | inr found ↦ inr (found.0, found.1, (found.2,
-              ready.1 mid found.0 (subst (Exact parse-simple_stmt xs old mid i d) found.1 first)))
-        ])
-    ] in
-    chain match_code lists (resume src b) hit view mid new r Q (parse-simple_stmt src s p b)
-        v (first src s p b bytes same pos budget) (passed mid new r Q v more) (next xs mid new d r src b bytes budget)
+mod _ (new : Parser) (r : Out) (out : Result rt.parser-Sequence rt.error-ParseError) where
+  abbrev pub LoopResult : Type 0
+  LoopResult = ((e : rt.error-ParseError) × (out ≡ Err e) × (r ≡ Err e)) ⊎
+      ((q : rt.parser-Sequence) × (out ≡ Ok q) × Collected new r q)
+
+  unwrap : LoopResult → Passed (Collected new r) r new new out
+  unwrap (inl a) = subst (Passed (Collected new r) r new new) (sym a.1) (a.2, refl)
+  unwrap (inr a) = subst (Passed (Collected new r) r new new) (sym a.1) a.2
+
+abbrev pub Group : List ℕ → Parser → Parser → Hit → ℕ → Out → Type 0
+Group xs old new z d r = Tail xs old z.end d → (src : Bytes) (s : model.Parser)
+    (h : model.seedbed_python-parser-Hit Word) (n : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+    z ≡ project.parser-Hit project.tree-NodeId h → d ≡ count n →
+    Agrees lists view (simple_stmts_gathered src s h n) r new
+
+pub statement_group : (xs : List ℕ) (old new : Parser) (z : Hit) (d : ℕ) (r : Out)
+    (q : Seq) (out : Answer) (last : Parser) → First z.value z.end q →
+    Repeat xs old d rt.parser-Separated.SemiSimpleStmt q last out → LoopResult last r out → new ≡ last →
+    Group xs old new z d r
+statement_group xs old new z d r q out last first compare result eq ready src s h n bytes same found budget =
+    let start = first.1 h.value h.end (λ i. (found i).value) (λ i. (found i).end) in
+    let tail = subst (λ j. Tail xs old j d) (sym (ap (λ (u : Seq). u.end) first.0)) ready in
+    let loop = compare tag refl line tail src s n start.0 bytes same budget start.2 in
+    let b = chain model.Sequence-coded lists finish project.parser-Sequence view last last r (Collected last r)
+        (repeat_separated src s n tag start.0) out loop (unwrap last r out result) (collect_line last r) in
+    (b.0, follow model.Sequence-coded (state_code (code lists)) _ start.0 (rest src n s) _ start.1 b.1,
+        (λ u. (r, eq u)) ∙ b.2)

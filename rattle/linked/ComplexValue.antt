@@ -7,7 +7,7 @@ from ml.Base.Data use Bool-coded
 from ml.Base.Explicit use Eqᵖ
 from ml.Init.Prelude use Unit-unit, Bool-beq, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, number_kind-proof_7 as small, number_kind-proof_6 as large
-from ml.SeedbedPython.FunsPart023 use check-complex-value, expr_view, is_imaginary, is_number_kind, is_number_with,
+from ml.SeedbedPython.FunsPart022 use check-complex-value, expr_view, is_imaginary, is_number_kind, is_number_with,
     is_real_part, range_at, refuse
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

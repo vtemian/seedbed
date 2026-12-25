@@ -6,8 +6,8 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.Power use power-operator-eq_def, parse-power-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart022 use parse-await-primary
-from ml.SeedbedPython.FunsPart024 use power-operator, parse-power, parse-factor
+from ml.SeedbedPython.FunsPart021 use parse-await-primary
+from ml.SeedbedPython.FunsPart023 use power-operator, parse-power, parse-factor
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

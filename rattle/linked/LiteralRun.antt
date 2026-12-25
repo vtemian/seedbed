@@ -12,7 +12,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-some-con as some, Option-none-con as none,
     Nat-Ltᵖ, Nat-dec_lt, inst_decidable_eq_bool, ite
 from ml.SeedbedPython.FunsPart001 use run-end-loop, run-end-loop-loop, run-end, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use run-end-loop-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use run-end-loop-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code,
     seedbed_python-tree-Literal as Literal
 use Rattle.seedbed_python.types as rt

@@ -2,40 +2,33 @@ from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
-from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind
 from ml.Base.Iter use Coded
-from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Base.Data use Bool
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, Option-none-con, Option-some-con
 from ml.SeedbedPython.FunsPart001 use start_offset, closed-4008483fc0ee as first
 from ml.SeedbedPython.FunsPart023 use start_parser
-from ml.SeedbedPython.FunsPart024 use max_depth, parse, parse-file, parse-statements, refusal
+from ml.SeedbedPython.FunsPart023 use max_depth, parse_tracked, parse-file, parse-statements, refusal
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, Step, step, step_code, NativeStep, follow
-from Rattle.seedbed_python.specs.BatchFile use File
-from Rattle.seedbed_python.specs.BatchLoop use Lines
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.Depth use Offset
-from Rattle.seedbed_python.specs.Early use Tokens, Native, code, flow, tree, residual, forward_parse, error
-from Rattle.seedbed_python.specs.EmptyParse use initial, Outcome, finish
+from Rattle.seedbed_python.specs.Early use Tokens, Marked, seen, code, flow, tracked, residual
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
-from Rattle.seedbed_python.specs.Inputs use view as tokens, source
-from Rattle.seedbed_python.specs.ParserInput use filtered, Started
-from Rattle.seedbed_python.specs.PassNode use Basic
-from Rattle.seedbed_python.specs.Quiet use Flat
-from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.Inputs use source
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values
-from Rattle.seedbed_python.specs.PassStatements use Keywords
 from Rattle.seedbed_python.specs.Results use Returns, result
-from Rattle.seedbed_python.specs.Setup use Start
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome as Cases, passed, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr
-from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
 abbrev ec : Coded model.ParseError
 ec = model.ParseError-coded
@@ -93,31 +86,56 @@ replay xs old new r mid v child eq h src s bytes same =
         (parse-statements src s first max_depth) v a (passed mid mid r (At mid r) v h) (diagnose mid r) in
     (b.0, b.1, (λ i. (r, eq i)) ∙ b.2)
 
-abbrev pub Refuse : List ℕ → Parser → Parser → Report → Type 0
-Refuse xs old new r = Lines old.tokens 0 → Replay xs old new r
-
-pub refusal_model : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parser) (v : Out) →
-    Keywords xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v → Refuse xs old new r
-refusal_model xs old new r mid v child eq h lines = replay xs old new r mid v (child lines (grind)).0 eq h
-
 abbrev reason : Report → Error
 reason (Ok e) = e
 reason (Err e) = e
 
-abbrev pub Finish : (Parser → Type 0) → List ℕ → Parser → NativeStep → Native → Type 0
-Finish P xs mid v out = Outcome mid v out × (v ≡ Ok None → (last : Parser) × (r : Report) ×
+abbrev pub Settled : rt.parser-Parser → NativeStep → Marked → Type 0
+Settled state found out =
+    ((h : rt.parser-Hit rt.tree-NodeId) → found ≡ Ok (Some h) → out ≡ Ok (record state.arena { root = h.value }, state.patterns)) ×
+    ((e : rt.error-ParseError) → found ≡ Err e → out ≡ Err e)
+
+abbrev pub Finish : (Parser → Type 0) → List ℕ → Parser → NativeStep → Marked → Type 0
+Finish P xs mid v out = Settled mid v out × (v ≡ Ok None → (last : Parser) × (r : Report) ×
     (P mid → Replay xs mid last r) × (out ≡ Err (reason r)))
 
-abbrev lines_at : Parser → Type 0
-lines_at mid = Lines mid.tokens 0
+abbrev pub Exact : Bytes → Tokens → Marked → Type 0
+Exact src ts out = Returns (code tracked) (result seen project.error-ParseError) (parse_tracked src ts) out
 
-abbrev Final : List ℕ → Parser → NativeStep → Native → Type 0
-Final = Finish lines_at
+abbrev Present : rt.parser-Parser → NativeStep → Marked → Type 0
+Present state found out = ¬ (found ≡ Ok None) × Settled state found out
 
-abbrev pub Exact : Bytes → Tokens → Native → Type 0
-Exact src ts out = Returns (code tree) (result project.tree-Tree project.error-ParseError) (parse src ts) out
+mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Marked)
+    (start : start_parser ts ≡ returned ⦃cα = code model.Parser-coded⦄ (success s)) where
+  finish : (q : Step) →
+      parse-file src s first max_depth ≡ returned ⦃cα = state_code step_code⦄ (q, t) →
+      Present (project.parser-Parser t) (step q) out → Exact src ts out
+  finish (success Option-none-con) file h = absurd (h.0 refl)
+  finish (success (Option-some-con hit)) file h =
+      let c = code tracked in
+      let v : model.seedbed_python-tree-Tree × Bool = (record t.arena { root = hit.value }, t.patterns) in
+      (success v,
+        follow (code model.Parser-coded) c _ (success s) _ _ start
+          (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
+            (follow (state_code step_code) c _ _ _ _ file
+              (follow (flow match_code) c _ (ControlFlow-continue-con (Option-some-con hit)) _ _ refl refl))),
+        h.1.0 (project.parser-Hit project.tree-NodeId hit) refl)
+  finish (failure e) file h =
+      let c = code tracked in
+      (failure e,
+        follow (code model.Parser-coded) c _ (success s) _ _ start
+          (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
+            (follow (state_code step_code) c _ _ _ _ file
+              (follow (flow match_code) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual tracked e)))),
+        h.1.1 (project.error-ParseError e) refl)
 
-mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
+pub initial : (r : Returned model.Parser model.ParseError) (state : rt.parser-Parser) →
+    Ok state ≡ result project.parser-Parser project.error-ParseError r →
+    (s : model.Parser) × (r ≡ success s) × (state ≡ project.parser-Parser s)
+initial (success s) state h = (s, refl, grind only h)
+initial (failure _) state h = absurd (grind only h)
+
+mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Marked)
     (start : start_parser ts ≡ returned ⦃cα = code model.Parser-coded⦄ (success s)) where
   abbrev Called : Step → Type 0
   Called q = parse-file src s first max_depth ≡ returned ⦃cα = state_code step_code⦄ (q, t)
@@ -126,7 +144,7 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
       refusal src t ≡ returned ⦃cα = state_code (code ec)⦄ (w, u) →
       out ≡ Err (reason (result project.error-ParseError project.error-ParseError w)) → Exact src ts out
   reject file u (success e) refused eq =
-      let c = code tree in
+      let c = code tracked in
       (failure e, follow (code model.Parser-coded) c _ (success s) _ _ start
           (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
             (follow (state_code step_code) c _ _ _ _ file
@@ -134,13 +152,13 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
                 (follow (state_code (code ec)) c _ _ _ _ refused
                   (follow (flow ec) c _ (ControlFlow-continue-con e) _ _ refl refl))))), eq)
   reject file u (failure e) refused eq =
-      let c = code tree in
+      let c = code tracked in
       (failure e, follow (code model.Parser-coded) c _ (success s) _ _ start
           (follow (flow model.Parser-coded) c _ (ControlFlow-continue-con s) _ _ refl
             (follow (state_code step_code) c _ _ _ _ file
               (follow (flow match_code) c _ (ControlFlow-continue-con none) _ _ refl
                 (follow (state_code (code ec)) c _ _ _ _ refused
-                  (follow (flow ec) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual e)))))), eq)
+                  (follow (flow ec) c _ (ControlFlow-break-con (failure e)) _ _ refl (residual tracked e)))))), eq)
 
   pub complete : (xs : List ℕ) → xs ≡ raw src → (P : Parser → Type 0) → (q : Step) → Called q →
       (step q ≡ Ok None → P (project.parser-Parser t)) →
@@ -153,49 +171,3 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
       finish src ts s t out start (success (some z)) file ((λ bad. absurd (grind only bad)), h.0)
   complete xs bytes P (failure e) file ready h =
       finish src ts s t out start (failure e) file ((λ bad. absurd (grind only bad)), h.0)
-
-abbrev Stream : Type 0
-Stream = List rt.token-Token
-
-abbrev pub Formed : Stream → Native → Type 0
-Formed ts out = Basic (filtered ts) → (a : rt.tree-Tree) → out ≡ Ok a → Flat a
-
-formed : (xs : List ℕ) (ts : Stream) (old mid : Parser) (v : NativeStep) (out : Native) →
-    Started ts old → (Basic old.tokens → (h : Hit) → v ≡ Ok (Some h) → Flat old.arena → Flat mid.arena) →
-    Final xs mid v out → Formed ts out
-formed xs ts old mid (Err e) out start keep h basic a ok = absurd (grind only (h.0.1 e refl, ok))
-formed xs ts old mid (Ok None) out start keep h basic a ok = absurd (grind only ((h.1 refl).3, ok))
-formed xs ts old mid (Ok (Some z)) out start keep h basic a ok =
-    let empty : Flat old.arena = λ j n at. absurd (grind only (start.3, at)) in
-    let flat = keep (subst Basic (sym start.1) basic) z refl empty in
-    let eq : a ≡ record mid.arena { root = z.value } = grind only (h.0.0 z refl, ok) in
-    subst Flat (sym eq) flat
-
-abbrev pub Parse : List ℕ → Stream → Native → Type 0
-Parse xs ts out = Lines (filtered ts) 0 → (src : Bytes) (input : Tokens) →
-    xs ≡ raw src → ts ≡ tokens (source input) → (v : Returned model.seedbed_python-tree-Tree model.ParseError) ×
-    (parse src input ≡ returned ⦃cα = code tree⦄ v) ×
-    (out ≡ result project.tree-Tree project.error-ParseError v) × Formed ts out
-
-pub parse_batches : (xs : List ℕ) (ts : Stream) (out : Native) (r : Result Parser Error) → Start ts r →
-    (((e : Error) × (r ≡ Err e) × (out ≡ Err e)) ⊎
-        ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × Started ts old ×
-          File xs old mid 0 800 v × (mid.tokens ≡ old.tokens) × Final xs mid v out)) → Parse xs ts out
-unfolding Start max_depth
-parse_batches xs ts out r start (inl h) lines src input bytes same =
-    let u = start input same in
-    let x = error u.0 h.0 (sym h.1 ∙ u.2) in
-    let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    (failure x.0, forward_parse src input x.0 path, h.2 ∙ ap Err x.2,
-        λ _ _ ok. absurd (grind only (h.2, ok)))
-parse_batches xs ts out r start (inr h) lines src input bytes same =
-    let u = start input same in
-    let x = initial u.0 h.0 (sym h.3 ∙ u.2) in
-    let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    let ok = subst (λ v. Lines v 0) (sym h.4.1) lines in
-    let run = h.5 ok (grind) in
-    let q = run.0 src x.0 first max_depth bytes x.2 refl refl in
-    let end = subst (λ v. Lines v 0) (sym h.6 ∙ (λ j. (q.2 j).1.tokens)) ok in
-    let a = complete src input x.0 q.0.1 out path xs bytes lines_at q.0.0 q.1 (λ _. end)
-        (subst (λ z. Final xs z.1 z.0 out) q.2 h.7) in
-    (a.0, a.1, a.2, formed xs ts h.0 h.1 h.2 out h.4 run.1 h.7)

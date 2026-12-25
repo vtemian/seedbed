@@ -101,7 +101,7 @@ Started xs state =
     (state.arena ≡ record {
         nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
         root = record { field-0 = 0 }
-    })
+    }) × (state.patterns ≡ false)
 
 pub started_valid : (xs : List Token) (state : Parser) → Started xs state → Valid state.memo
 started_valid xs state started = initial_valid (length state.tokens) state.memo (grind) started.2

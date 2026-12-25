@@ -10,10 +10,14 @@ theorem concrete {α : Type} {m : Result α} {p : α → Prop} (h : WP.spec m p)
   | vis i k => exact ((WP.spec_vis i k).mp h).elim
   | div => exact (WP.spec_div.mp h).elim
 
-theorem finish_eq (s : Parser) (pos q : Usize) (k : tree.NodeKind)
+theorem track_stmt (old : Bool) (k : tree.Stmt) :
+    action.track_pattern old (.Stmt k) = ok old := by
+  simp [action.track_pattern]
+
+theorem finish_eq (s : Parser) (pos q : Usize) (k : tree.Stmt)
     (h : pos.val < s.tokens.val.length) (hq : q.val = pos.val + 1) :
-    statement.finish_keyword s ⟨k, s.tokens.val[pos.val].range⟩ q =
-      action.finish s k pos q := by
+    statement.finish_keyword s ⟨.Stmt k, s.tokens.val[pos.val].range⟩ q =
+      action.finish s (.Stmt k) pos q := by
   have hr : action.node_range s pos q ⦃ r => r = s.tokens.val[pos.val].range ⦄ := by
     unfold action.node_range start_offset end_offset
     dsimp only
@@ -29,7 +33,7 @@ theorem finish_eq (s : Parser) (pos q : Usize) (k : tree.NodeKind)
     rfl
   obtain ⟨_, he, rfl⟩ := concrete hr
   unfold action.finish action.add_node statement.finish_keyword
-  simp only [he, bind_ok, Std.bind_assoc]
+  simp only [he, track_stmt, bind_ok, Std.bind_assoc]
   congr 1
   funext pair
   rcases pair with ⟨r,t⟩

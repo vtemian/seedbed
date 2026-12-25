@@ -6,8 +6,8 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Unit-unit
 from ml.Aeneas.Std.Slice use Slice-len
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use conversion_step, check_conversions_loop, refuse
-from ml.SeedbedPython.FunsPart024 use check_conversions_loop-eq_def
+from ml.SeedbedPython.FunsPart022 use conversion_step, check_conversions_loop, refuse
+from ml.SeedbedPython.FunsPart023 use check_conversions_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

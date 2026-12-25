@@ -7,7 +7,7 @@ from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.StarTargetTotal use star_targets_several-eq_def, star_targets_one_comma-eq_def,
     parse-star_targets_tuple-seq-eq_def
 from ml.SeedbedPython.FunsPart001 use singleton_seq, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart024 use star_targets_several, star_targets_one_comma, parse-star_targets_tuple-seq
+from ml.SeedbedPython.FunsPart023 use star_targets_several, star_targets_one_comma, parse-star_targets_tuple-seq
 from ml.SeedbedPython.Types use TokenKind-comma-con as comma
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

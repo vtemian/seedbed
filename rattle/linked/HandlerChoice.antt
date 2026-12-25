@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.LoopTryTotal use parse-except-block-eq_def, parse-except-star-block-eq_def
-from ml.SeedbedPython.FunsPart024 use parse-except-block, parse-except-star-block, except_type, except-named,
+from ml.SeedbedPython.FunsPart023 use parse-except-block, parse-except-star-block, except_type, except-named,
     except_types, except_bare, except-star_type, except-star-named, except-star_types
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser

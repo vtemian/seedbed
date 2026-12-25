@@ -37,6 +37,7 @@ struct Parser {
     tokens: Vec<Token>,
     arena: Tree,
     memo: MemoTable,
+    patterns: bool,
 }
 
 struct Hit<T> {
@@ -98,13 +99,13 @@ struct MemoSlot {
     end: u32,
 }
 
-const NO_MATCH: u32 = u32::MAX - 1;
+const END_LIMIT: u32 = u32::MAX - 1;
 const EMPTY_SLOT: MemoSlot = MemoSlot {
-    node: NodeId(u32::MAX),
-    end: u32::MAX,
+    node: NodeId(0),
+    end: 0,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct MemoRow {
     slots: [MemoSlot; 2],
     extra: u32,
@@ -190,6 +191,7 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
             root: NodeId(0),
         },
         memo,
+        patterns: false,
     })
 }
 
@@ -203,13 +205,27 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
         (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens.now arena
     }
 {
+    let (tree, _) = parse_tracked(source, tokens)?;
+    Ok(tree)
+}
+
+#[total]
+pub(crate) fn parse_tracked(source: &[u8], tokens: &[Token]) -> Result<(Tree, bool), ParseError>
+    ensures entry { input.Entry tokens.now result }
+    ensures root {
+        (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.ModuleRoot out.0 out.0.root
+    }
+    ensures span {
+        (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.FileSpan tokens.now out.0
+    }
+{
     let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
             let mut arena = state.arena;
             arena.root = hit.value;
-            Ok(arena)
+            Ok((arena, state.patterns))
         }
         None => Err(refusal(source, &mut state)?),
     }
@@ -611,11 +627,11 @@ fn encode_memo(entry: Memo) -> MemoSlot
     ensures exact { result ≡ memo.encode entry }
     ensures {
         elim entry [
-          | types.Unknown ↦ result.end ≡ 4294967295
-          | types.NoMatch ↦ result.end ≡ types.parser-NO_MATCH
+          | types.Unknown ↦ result.end ≡ 0
+          | types.NoMatch ↦ result.end ≡ 4294967295
           | types.Matched node end ↦
-              (end < types.parser-NO_MATCH → (result.node ≡ node) × (result.end ≡ end)) ×
-              (types.parser-NO_MATCH ≤ end → result.end ≡ 4294967295)
+              (end < types.parser-END_LIMIT → (result.node ≡ node) × (result.end ≡ end + 1)) ×
+              (types.parser-END_LIMIT ≤ end → result.end ≡ 0)
         ]
     }
 {
@@ -623,10 +639,10 @@ fn encode_memo(entry: Memo) -> MemoSlot
         Memo::Unknown => EMPTY_SLOT,
         Memo::NoMatch => MemoSlot {
             node: NodeId(0),
-            end: NO_MATCH,
+            end: u32::MAX,
         },
         Memo::Matched { node, end } => match u32::try_from(end) {
-            Ok(end) if end < NO_MATCH => MemoSlot { node, end },
+            Ok(end) if end < END_LIMIT => MemoSlot { node, end: end + 1 },
             Ok(_) | Err(_) => EMPTY_SLOT,
         },
     }
@@ -638,11 +654,11 @@ fn decode_memo(slot: MemoSlot) -> Memo
     ensures { memo.Decodes slot result }
 {
     match slot.end {
-        u32::MAX => Memo::Unknown,
-        NO_MATCH => Memo::NoMatch,
+        0 => Memo::Unknown,
+        u32::MAX => Memo::NoMatch,
         end => Memo::Matched {
             node: slot.node,
-            end: action::widen(end),
+            end: action::widen(end - 1),
         },
     }
 }
@@ -1018,6 +1034,39 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn zeroed_memo_rows_preserve_both_end_boundaries() {
+        let row = super::empty_row();
+        assert_eq!(row.extra, 0);
+        for slot in row.slots {
+            assert!(matches!(
+                slot,
+                MemoSlot {
+                    node: NodeId(0),
+                    end: 0
+                }
+            ));
+            assert!(matches!(super::decode_memo(slot), Memo::Unknown));
+        }
+        let limit = super::action::widen(super::END_LIMIT);
+        for end in [0, limit - 1, limit, limit + 1, usize::MAX] {
+            let slot = super::encode_memo(Memo::Matched {
+                node: NodeId(0),
+                end,
+            });
+            let entry = super::decode_memo(slot);
+            if end < limit {
+                assert!(matches!(entry, Memo::Matched { node: NodeId(0), end: n } if n == end));
+            } else {
+                assert!(matches!(entry, Memo::Unknown));
+            }
+        }
+        assert!(matches!(
+            super::decode_memo(super::encode_memo(Memo::NoMatch)),
+            Memo::NoMatch
+        ));
+    }
 
     #[test]
     fn widen_preserves_every_bit_of_a_node_index() {
@@ -1643,6 +1692,42 @@ mod tests {
     }
 
     #[test]
+    fn keyword_arguments_skip_speculative_expressions() {
+        let source = b"f(flag=True)";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        for budget in [32, 33, MAX_DEPTH] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            assert!(matches!(
+                super::expression::parse_genexp(source, &mut state, 1, budget + 1),
+                Ok(None)
+            ));
+            assert!(matches!(
+                super::argument::argument_item(source, &mut state, 2, budget),
+                Ok(None)
+            ));
+            let entry = memo_get(&state, 2, Memoized::Expression);
+            assert_eq!(matches!(entry, Memo::Unknown), budget > 32);
+        }
+        for text in [
+            "f(flag=True)",
+            "f(x, k=x, **kwargs)",
+            "f(x := 1)",
+            "f(x == y)",
+            "f(x for x in y)",
+            "f(x=1, *args, y=2)",
+        ] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+        for text in ["f(x=)", "f(x=1, y)", "f(x=1 for x in y)"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
     fn short_expression_statement_skips_temporary_targets() {
         for text in [
             "f(x).items[0]\nvalue = 1",
@@ -1662,9 +1747,66 @@ mod tests {
     }
 
     #[test]
+    fn colons_on_the_right_do_not_start_a_chained_target() {
+        for text in [
+            "x = a[1:]",
+            "x = {k: v}",
+            "x = lambda y: y",
+            "x = f'{y:02}'",
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::statement::parse_assignment(source, &mut state, 0, MAX_DEPTH);
+            assert!(
+                matches!(found, Ok(Some(hit)) if hit.end + 2 == state.tokens.len()),
+                "{text}"
+            );
+            assert!(
+                matches!(memo_get(&state, 2, Memoized::StarTarget), Memo::Unknown),
+                "{text}"
+            );
+        }
+    }
+
+    fn check_bare_target(text: &str, budget: usize, cached: bool) {
+        let source = text.as_bytes();
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let sub =
+            super::target::parse_single_subscript_attribute_target(source, &mut state, 0, budget);
+        assert!(matches!(sub, Ok(None)));
+        let star = super::target::parse_star_target(source, &mut state, 0, budget);
+        assert!(matches!(star, Ok(Some(hit)) if hit.end == 1));
+        assert_eq!(!state.memo.extra.is_empty(), cached, "{text}");
+    }
+
+    #[test]
+    fn bare_targets_skip_trailer_probes_only_with_budget_to_spare() {
+        for text in ["x = y", "x, y", "x in items", "x += 1"] {
+            check_bare_target(text, 33, true);
+            check_bare_target(text, 34, false);
+        }
+        for text in ["x.y = z", "x[i] = z", "x().y = z", "x().y, z = pair"] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+    }
+
+    #[test]
     fn assignment_scan_preserves_targets_and_chains() {
         for text in [
             "a = b = f(x).items[0]",
+            "a = b[1:] = c = {k: v}",
+            "a = f(key=x)",
+            "a = b[:] = lambda x: x",
             "a.b: int = 0",
             "a.b **= 2",
             "a[\n    i\n] += x",
@@ -1739,11 +1881,13 @@ mod tests {
 
     #[test]
     fn single_string_keeps_adjacent_parts_and_depth_checks() {
-        for (text, end) in [
-            ("'a'", 1),
-            ("b'a' b'b'", 2),
-            ("'a' f'b'", 4),
-            ("'a' t'b'", 1),
+        for (text, end, single) in [
+            ("'a'", 1, true),
+            ("b'a' b'b'", 2, false),
+            ("'a' f'b'", 4, false),
+            ("'a' t'b'", 1, true),
+            ("f'a'", 3, false),
+            ("t'a'", 3, false),
         ] {
             let source = text.as_bytes();
             let Ok(tokens) = tokenize(source) else {
@@ -1751,13 +1895,22 @@ mod tests {
             };
             let run = |budget| {
                 let mut state = start_parser(&tokens)?;
-                super::string::parse_strings(source, &mut state, 0, budget)
+                let hit = super::string::parse_strings(source, &mut state, 0, budget)?;
+                let entry = memo_get(&state, 0, Memoized::Strings);
+                assert_eq!(
+                    matches!(entry, Memo::Unknown),
+                    single && budget > 33,
+                    "{text} with budget {budget}"
+                );
+                Ok(hit)
             };
             assert!(matches!(run(1), Err(ParseError::TooDeep { offset: 0 })));
-            assert!(
-                matches!(run(MAX_DEPTH), Ok(Some(hit)) if hit.end == end),
-                "{text}"
-            );
+            for budget in [33, 34, MAX_DEPTH] {
+                assert!(
+                    matches!(run(budget), Ok(Some(hit)) if hit.end == end),
+                    "{text}"
+                );
+            }
         }
     }
 
@@ -1767,6 +1920,32 @@ mod tests {
             dump("pass\npass; pass;\npass"),
             "Module([Pass@0..4, Pass@5..9, Pass@11..15, Pass@17..21])"
         );
+        for text in ["pass;;", "pass; pass +", "pass pass", ";pass"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
+    fn simple_statements_only_use_the_cache_near_the_depth_limit() {
+        let source = b"pass; pass;";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        for budget in [34, 35, MAX_DEPTH] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) = super::statement::parse_simple_stmts(source, &mut state, 0, budget)
+            else {
+                panic!("failed with budget {budget}");
+            };
+            assert_eq!(hit.value.len(), 2);
+            assert_eq!(state.arena.nodes.len(), 2);
+            for pos in [0, 2] {
+                let entry = memo_get(&state, pos, Memoized::SimpleStmt);
+                assert_eq!(matches!(entry, Memo::Matched { .. }), budget == 34);
+            }
+        }
     }
 
     #[test]
@@ -1808,6 +1987,30 @@ mod tests {
         assert!(matches!(run(18), Err(ParseError::TooDeep { offset: 0 })));
         assert!(matches!(run(19), Ok(Some(hit)) if hit.end == 1));
         assert!(matches!(run(33), Ok(Some(hit)) if hit.end == 1));
+    }
+
+    #[test]
+    fn star_expression_caches_stars_and_preserves_low_budget_entries() {
+        for (text, budget, cached) in [("x", 34, false), ("x", 33, true), ("*x", 34, true)] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::expression::parse_star_expression(source, &mut state, 0, budget);
+            assert!(matches!(found, Ok(Some(_))));
+            let entry = memo_get(&state, 0, Memoized::StarExpression);
+            assert_eq!(matches!(entry, Memo::Matched { .. }), cached);
+            if !cached {
+                assert!(matches!(entry, Memo::Unknown));
+                assert!(matches!(
+                    memo_get(&state, 0, Memoized::Expression),
+                    Memo::Matched { .. }
+                ));
+            }
+        }
     }
 
     #[test]

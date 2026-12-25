@@ -144,8 +144,8 @@ SIGNATURE = """pub(super) fn parse(
     ) -> Step<RuleValue>"""
 
 SPECS = """use ml.SeedbedPython.Types as model
-use ml.SeedbedPython.FunsPart023 as early
-use ml.SeedbedPython.FunsPart024 as late
+use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart023 as late
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.RuleValues use Domain, Call, Cases, select
@@ -154,9 +154,9 @@ from std.Path use refl, ◌≡◌
 
 IMPORTS = """use ml.SeedbedPython.Types as model
 use ml.SeedbedPython.FunsPart001 as leaf
-use ml.SeedbedPython.FunsPart022 as definition
-use ml.SeedbedPython.FunsPart023 as early
-use ml.SeedbedPython.FunsPart024 as late
+use ml.SeedbedPython.FunsPart021 as definition
+use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart023 as late
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.FileTail use values
@@ -175,7 +175,7 @@ CONVERSIONS = {
     "from_parameter": "model.NameDefaultPair-coded project.parser-NameDefaultPair late.from_parameter",
     "from_slash_defaults": "model.SlashWithDefault-coded project.parser-SlashWithDefault late.from_slash-defaults",
     "from_star_parameters": "model.StarEtc-coded project.parser-StarEtc late.from_star-parameters",
-    "from_arguments": "rule_values.arguments_code rule_values.arguments_view early.from_arguments",
+    "from_arguments": "rule_values.arguments_code rule_values.arguments_view late.from_arguments",
     "from_comparison": "rule_values.comparison_code rule_values.comparison_view late.from_comparison",
     "from_pair": "rule_values.pair_code rule_values.pair_view late.from_pair",
     "from_pairs": "rule_values.pairs_code rule_values.pairs_view early.from_pairs",

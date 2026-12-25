@@ -5,12 +5,12 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
     Aeneas-Std-bind as bind, bind_tc_ok
-from ml.Base.Data use Prod-coded
+from ml.Base.Data use Bool-coded, Prod-coded
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-some-con
 from ml.SeedbedPython.FunsPart001 use add-node, node-range, Tree-push, matched, seedbed_python-parser-action-finish as finish,
-    add_with_range, add-literal, start_offset, last_solid_end
-from ml.SeedbedPython.FunsPart022 use finish_solid
+    add_with_range, add-literal, start_offset, last_solid_end, track_pattern
+from ml.SeedbedPython.FunsPart021 use finish_solid
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -18,6 +18,7 @@ from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Arena use Push, Native, IdResult, id_code, output, word_code, code as tree_code
 from Rattle.seedbed_python.specs.Depth use Offset
 from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.PatternMark use mark, marked
 from Rattle.seedbed_python.specs.Results use Word, Returns, result
 from Rattle.seedbed_python.specs.Spans use Range, Last
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
@@ -44,15 +45,17 @@ Ranged old new kind range r = (s : model.Parser) (k : model.NodeKind) (span : mo
 
 pub ranged_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (range : rt.text-TextRange)
     (r : Native) (tree : rt.tree-Tree) → Push old.arena tree (record { kind = kind; range = range }) r →
-    new ≡ record old { arena = tree } → Ranged old new kind range r
+    new ≡ record old { arena = tree; patterns = mark kind old.patterns } → Ranged old new kind range r
 unfolding Ranged Push
 ranged_model old new kind range r tree push state s k span same tag eq =
     let x : model.seedbed_python-tree-Node = record { kind = k; range = span } in
     let b = push s.arena x (λ t. (same t).arena) (λ t. record { kind = tag t; range = eq t }) in
-    let y : IdResult × model.Parser = (b.0.0, record s { arena = b.0.1 }) in
+    let seen = mark (project.tree-NodeKind k) s.patterns in
+    let y : IdResult × model.Parser = (b.0.0, record s { arena = b.0.1; patterns = seen }) in
     let final : new ≡ project.parser-Parser y.1 =
-        state ∙ (λ t. record (same t) { arena = (b.2 t).1 }) in
-    (y, advance tree_code (state_code id_code) (Tree-push s.arena x) b.0 _ b.1, λ t. ((b.2 t).0, final t))
+        state ∙ (λ t. record (same t) { arena = (b.2 t).1; patterns = mark (tag t) (same t).patterns }) in
+    (y, advance Bool-coded (state_code id_code) (track_pattern s.patterns k) seen _ (marked s.patterns k) ∙
+        advance tree_code (state_code id_code) (Tree-push s.arena x) b.0 _ b.1, λ t. ((b.2 t).0, final t))
 
 unfoldable pub Literal : rt.parser-Parser → rt.parser-Parser → rt.tree-Literal → Option rt.tree-Literal → Native → Type 0
 Literal old new value unicode r =
@@ -77,7 +80,7 @@ Installed old new kind range r = Ranged old new kind range r × Stored new kind 
 
 pub installed_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (range : rt.text-TextRange)
     (r : Native) (tree : rt.tree-Tree) → Push old.arena tree (record { kind = kind; range = range }) r →
-    new ≡ record old { arena = tree } →
+    new ≡ record old { arena = tree; patterns = mark kind old.patterns } →
     ((id : rt.tree-NodeId) → r ≡ Ok id → (id.field-0 ≡ length old.arena.nodes) ×
         (tree.nodes ≡ old.arena.nodes ++ [ record { kind = kind; range = range } ])) →
     Installed old new kind range r
@@ -108,7 +111,7 @@ Add old new kind start end r =
 pub add_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start end : ℕ) (r : Native)
     (range : rt.text-TextRange) (tree : rt.tree-Tree) → Range old start end range →
     Push old.arena tree (record { kind = kind; range = range }) r →
-    new ≡ record old { arena = tree } → Add old new kind start end r
+    new ≡ record old { arena = tree; patterns = mark kind old.patterns } → Add old new kind start end r
 unfolding Add Range Ranged
 add_model old new kind start end r range tree span push state s k p e same tag i j =
     let a = span s p e same i j in
@@ -208,7 +211,7 @@ FinishSolid old new kind start end r =
 pub finish_solid_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start end : ℕ) (r : NativeStep)
     (first last : ℕ) (tree : rt.tree-Tree) (id : Native) → Offset old start first → Last old end start last →
     Push old.arena tree (record { kind = kind; range = record { start = first; end = last } }) id →
-    new ≡ record old { arena = tree } → r ≡ wrap end id → FinishSolid old new kind start end r
+    new ≡ record old { arena = tree; patterns = mark kind old.patterns } → r ≡ wrap end id → FinishSolid old new kind start end r
 unfolding FinishSolid Offset Last Push
 finish_solid_model old new kind start end r first last tree id left right push updated eq s k p e same tag i j =
     let a = left s p same i in
@@ -216,12 +219,14 @@ finish_solid_model old new kind start end r first last tree id left right push u
     let node : model.seedbed_python-tree-Node = record { kind = k; range = record { start = a.0; end = b.0 } } in
     let q = push s.arena node (λ t. (same t).arena)
         (λ t. record { kind = tag t; range = record { start = a.2 t; end = b.2 t } }) in
-    let state = record s { arena = q.0.1 } in
+    let seen = mark (project.tree-NodeKind k) s.patterns in
+    let state = record s { arena = q.0.1; patterns = seen } in
     let c = state_code step_code in
     let path : finish_solid s k p e ≡ done state (promote e q.0.0) =
         follow index_code c (start_offset s p) a.0 _ _ a.1
             (follow index_code c (last_solid_end s e p) b.0 _ _ b.1
-                (follow tree_code c (Tree-push s.arena node) q.0 _ _ q.1 (finish_eq e state q.0.0))) in
+                (follow Bool-coded c (track_pattern s.patterns k) seen _ _ (marked s.patterns k)
+                    (follow tree_code c (Tree-push s.arena node) q.0 _ _ q.1 (finish_eq e state q.0.0)))) in
     let hit = eq ∙ (λ t. wrap (j t) (q.2 t).0) ∙ wrap_eq e q.0.0 in
-    let final = updated ∙ (λ t. record (same t) { arena = (q.2 t).1 }) in
+    let final = updated ∙ (λ t. record (same t) { arena = (q.2 t).1; patterns = mark (tag t) (same t).patterns }) in
     ((promote e q.0.0, state), path, λ t. (hit t, final t))

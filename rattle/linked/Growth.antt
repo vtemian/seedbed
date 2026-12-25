@@ -5,8 +5,8 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.Grow use seedbed_python-parser-grow-eq_def as start
 from ml.SeedbedPython.FunsPart001 use memo_put, stop_growth
-from ml.SeedbedPython.FunsPart023 use grow-loop
-from ml.SeedbedPython.FunsPart024 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
+from ml.SeedbedPython.FunsPart022 use grow-loop
+from ml.SeedbedPython.FunsPart023 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
 from ml.SeedbedPython.Types use Memoized, Memoized-dotted_name-con, Memoized-attr-con, Parser, Parser-coded,
     seedbed_python-parser-Memo as Memo, Memo-matched-con as matched, Memo-no_match-con as miss
 use Rattle.seedbed_python.types as rt

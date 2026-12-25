@@ -10,8 +10,8 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, PUnit-coded
-from ml.SeedbedPython.FunsPart023 use strings_closed, ends_inside_a_line, seedbed_python-lexer-push as push,
-    zero-column, lex_dedents, seedbed_python-lexer-finish as finish
+from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-push as push, zero-column, lex_dedents
+from ml.SeedbedPython.FunsPart023 use strings_closed, ends_inside_a_line, seedbed_python-lexer-finish as finish
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
 from ml.SeedbedPython.FunsPart001 use closed-fea9af04348d as brace
-from ml.SeedbedPython.FunsPart023 use lex_closing_bracket, lex_closing_brace, field_context, close, close-field
+from ml.SeedbedPython.FunsPart022 use lex_closing_bracket, lex_closing_brace, field_context, close, close-field
 from ml.SeedbedPython.Types use closed-688da6917feb as opt, closed-ea8581e486c2 as code, Lexer, TokenKind,
     seedbed_python-lexer-interpolated_string-Context as Context, TokenKind-rbrace-con as right,
     LexError-unmatched_bracket-con as mismatch

@@ -4,7 +4,7 @@ from ml.Base.Data use true
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.SimpleTotal use parse_del_stmt-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse_del_stmt, parse_del_targets
+from ml.SeedbedPython.FunsPart023 use parse_del_stmt, parse_del_targets
 from ml.SeedbedPython.Types use TokenKind-kw_del-con as del, TokenKind-semi-con as semi, TokenKind-newline-con as newline
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

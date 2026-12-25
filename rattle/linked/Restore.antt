@@ -6,7 +6,7 @@ from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
 from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use restore_indent, zero-column
+from ml.SeedbedPython.FunsPart022 use restore_indent, zero-column
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

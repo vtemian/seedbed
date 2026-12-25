@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.BoolOp use parse-disjunction-eq_def
 from ml.Proofs.Parser.Cond use conditional-body-eq_def
 from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
-from ml.SeedbedPython.FunsPart023 use parse-disjunction
-from ml.SeedbedPython.FunsPart024 use disjunction-raw, conditional-body
+from ml.SeedbedPython.FunsPart022 use parse-disjunction
+from ml.SeedbedPython.FunsPart023 use disjunction-raw, conditional-body
 from ml.SeedbedPython.Types use Memoized-disjunction-con as key, BoolOperator-Or-con as either
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

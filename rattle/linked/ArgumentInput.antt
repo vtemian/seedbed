@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ℕ, ◌+◌
-from ml.SeedbedPython.FunsPart023 use comma_keyword_item
-from ml.SeedbedPython.FunsPart024 use named-keyword, parse-starred-expression, keyword_item
+from ml.SeedbedPython.FunsPart022 use comma_keyword_item
+from ml.SeedbedPython.FunsPart023 use named-keyword, parse-starred-expression, keyword_item
 from ml.SeedbedPython.Types use KeywordItem-or_starred-con as first, KeywordItem-or_double_starred-con as second
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

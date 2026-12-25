@@ -1,25 +1,23 @@
 from ml.Aeneas.Std.Core.Convert use Result-branch
 from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-coded, ControlFlow-break-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
-    Aeneas-Std-core-result-Result-coded as Returned-coded,
-    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+    Aeneas-Std-core-result-Result-coded as Returned-coded, Aeneas-Std-core-result-Result-ok-con as success,
+    Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
     Aeneas-Std-bind as bind, bind_tc_ok, Never, Never-coded
 from ml.Aeneas.Std.Scalar.Core use UScalar, UScalarTy-U8-con
 from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Iter use Coded
 from ml.SeedbedPython.FunsPart023 use start_parser
-from ml.SeedbedPython.FunsPart024 use parse, parse_checked
+from ml.SeedbedPython.FunsPart023 use parse_tracked
+from ml.Base.Data use Bool, Bool-coded, Prod-coded
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Inputs use view, source
-from Rattle.seedbed_python.specs.ParserInput use Ready, Entry
-from Rattle.seedbed_python.specs.Results use Returns, result
-from Rattle.seedbed_python.specs.Setup use Start, start_model
-from RattleGenerated.Prelude use Ok, Err, Result, List
-from std.Path use ap, refl, ◌∙◌, ◌≡◌
+from Rattle.seedbed_python.specs.Results use result
+from RattleGenerated.Prelude use Err, Result
+from std.Path use refl, ◌∙◌, ◌≡◌
 
 abbrev pub code : {A : Type 0} → Coded A → Coded (Returned A model.ParseError)
 code a = Returned-coded ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄
@@ -59,60 +57,33 @@ Bytes = Slice (UScalar UScalarTy-U8-con)
 abbrev pub Tokens : Type 0
 Tokens = Slice model.Token
 
-abbrev Parser : Type 0
-Parser = Bytes → Tokens → Run tree
+pub residual : {A : Type 0} (a : Coded A) (e : model.ParseError) →
+    bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code a⦄ (returned ⦃cα = model.ParseError-coded⦄ e)
+        (failed a) ≡ failed a e
+residual {A} a e = bind_tc_ok model.ParseError model.ParseError-coded (Returned A model.ParseError)
+    (code a) e (failed a)
 
-abbrev Forward : Parser → Type 0
-Forward op = (s : Bytes) (ts : Tokens) (e : model.ParseError) →
-    start_parser ts ≡ failed model.Parser-coded e → op s ts ≡ failed tree e
+abbrev pub Tracked : Type 0
+Tracked = Tree × Bool
 
-pub residual : (e : model.ParseError) →
-    bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code tree⦄ (returned ⦃cα = model.ParseError-coded⦄ e)
-        (failed tree) ≡ failed tree e
-residual e = bind_tc_ok model.ParseError model.ParseError-coded (Returned Tree model.ParseError)
-    (code tree) e (failed tree)
+abbrev pub tracked : Coded Tracked
+tracked = Prod-coded Tree ⦃cα = tree⦄ Bool ⦃cβ = Bool-coded⦄
 
-pub forward_parse : Forward parse
-forward_parse s ts e eq =
-    propagate model.Parser-coded tree (start_parser ts) e _ eq (residual e)
+abbrev pub seen : Tracked → rt.tree-Tree × Bool
+seen x = (project.tree-Tree x.0, x.1)
 
-forward_checked : Forward parse_checked
-forward_checked s ts e eq =
-    propagate tree tree (parse s ts) e _ (forward_parse s ts e eq) (residual e)
+abbrev pub Marked : Type 0
+Marked = Result (rt.tree-Tree × Bool) rt.error-ParseError
+
+pub forward : (s : Bytes) (ts : Tokens) (e : model.ParseError) →
+    start_parser ts ≡ failed model.Parser-coded e → parse_tracked s ts ≡ failed tracked e
+forward s ts e eq = propagate model.Parser-coded tracked (start_parser ts) e _ eq (residual tracked e)
 
 abbrev pub Native : Type 0
 Native = Result rt.tree-Tree rt.error-ParseError
-
-abbrev Failure : Parser → List rt.token-Token → Native → Type 0
-Failure op xs r = ¬ (Ready xs) → (s : Bytes) (ts : Tokens) → xs ≡ view (source ts) →
-    Returns (code tree) (result project.tree-Tree project.error-ParseError) (op s ts) r
 
 pub error : (r : Returned model.Parser model.ParseError) (e : rt.error-ParseError) →
     Err e ≡ result project.parser-Parser project.error-ParseError r →
     (x : model.ParseError) × (r ≡ failure x) × (e ≡ project.error-ParseError x)
 error (success _) e h = absurd (grind only h)
 error (failure x) e h = (x, refl, grind only h)
-
-transfer : (op : Parser) → Forward op → (xs : List rt.token-Token) (r : Native) →
-    Entry xs r → Failure op xs r
-unfolding Start
-transfer op next xs (Ok _) entry bad _ _ _ = absurd (bad entry)
-transfer op next xs (Err e) entry bad s ts same =
-    let first = start_model xs (Err e) (entry bad) ts same in
-    let x = error first.0 e first.2 in
-    let eq = first.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    (failure x.0, next s ts x.0 eq, ap Err x.2)
-
-unfoldable pub Parse : List rt.token-Token → Native → Type 0
-Parse = Failure parse
-
-unfoldable pub Checked : List rt.token-Token → Native → Type 0
-Checked = Failure parse_checked
-
-pub parse_model : (xs : List rt.token-Token) (r : Native) → Entry xs r → Parse xs r
-unfolding Parse
-parse_model = transfer parse forward_parse
-
-pub checked_model : (xs : List rt.token-Token) (r : Native) → Entry xs r → Checked xs r
-unfolding Checked
-checked_model = transfer parse_checked forward_checked

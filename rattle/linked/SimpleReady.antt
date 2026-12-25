@@ -1,5 +1,5 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart021 use parse-expression
 from ml.SeedbedPython.Types use Separated, Separated-comma_star_expression-con as star_item,
     Separated-comma_type_param-con as parameter_item, Separated-semi_simple_stmt-con as line_item
 use Rattle.seedbed_python.types as rt
@@ -55,9 +55,9 @@ mod _ (xs : List ℕ) where
     f = expression_ready xs n
 
     pub item_ready : Good (star.Enabled n)
-    item_ready s i b less m eq _ =
+    item_ready s i b less m eq =
         let small : m < n = grind only (eq, less) in
-        ((λ _. bitwise_ready xs n s (i + 1) m small), λ mid _. f mid i m small)
+        ((λ _. f s i m small), λ _ _. ((λ _. bitwise_ready xs n s (i + 1) m small), λ mid _. f mid i m small))
 
     pub stars_ready : Good (stars.Enabled n)
     stars_ready s i b less m eq =
@@ -164,14 +164,17 @@ mod _ (xs : List ℕ) where
       ((λ _. tt), λ _ _.
       ((λ _. tt), λ _ _ _. tt))))))))))
 
-  pub line_statement_ready : Always statement.Enabled xs
-  line_statement_ready s i b m eq _ =
+  raw_ready : Always statement.P xs
+  raw_ready s i m =
       ((λ _. keyword_ready s i m), λ _. (suc m,
         (assignment_ready (suc m) s i m (grind only), λ s1 _.
         ((λ _. alias_ready s1 i m), λ s2 _.
         (stars_ready (suc m) s2 i m (grind only), λ s3 _. keyword_ready s3 i m)))))
 
+  pub line_statement_ready : Always statement.Enabled xs
+  line_statement_ready s i b m eq = ((λ _. raw_ready s i m), λ _ _. raw_ready s i m)
+
   pub simple_ready : Always batch.SimpleInput xs
   simple_ready s i b m eq =
-      (line_statement_ready s i m, λ mid _. (line_statement_ready mid i m, λ last h _.
-        rest_ready line_item statement.Enabled line_statement_ready last h.end m))
+      (line_statement_ready s i m, λ last h _.
+        rest_ready line_item statement.Enabled line_statement_ready last h.end m)

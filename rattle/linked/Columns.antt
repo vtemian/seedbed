@@ -11,7 +11,7 @@ from ml.Init.Prelude use Except, Except-coded, Except-ok-con as ok, Except-error
     Bool-or, Nat-mod, ite, inst_decidable_eq_bool
 from ml.Proofs.Lexical.LineIndent use advance-eq, final_column-eq, tab_column, col_res
 from ml.Proofs.Lexical.LineMap use col_of, lead_of
-from ml.SeedbedPython.FunsPart023 use advance, final_column
+from ml.SeedbedPython.FunsPart022 use advance, final_column
 from ml.SeedbedPython.Types use seedbed_python-lexer-indentation-Scan as Scan
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-LexError, Spec-LexError-coded, Spec-LexError-indent_too_wide-con

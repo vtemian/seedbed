@@ -1,85 +1,13 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
-use Rattle.seedbed_python.types as rt
-from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
-from Rattle.seedbed_python.specs.BatchChoice use Keywords
-from Rattle.seedbed_python.specs.BatchStep use Seq, Answer, Compare, Added, After, iteration
-from Rattle.seedbed_python.specs.Gathered use Semis
-from Rattle.seedbed_python.specs.OneBatch use Batch, Out, Allowed
-from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.PassNode use Basic
-from Rattle.seedbed_python.specs.Quiet use Flat
-from Rattle.seedbed_python.specs.Separated use Starts
-from Rattle.seedbed_python.specs.Steps use Passed, Outcome, passed
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer, Compare
 from Rattle.seedbed_python.specs.Stopped use Stops, stop_repeat
-from RattleGenerated.Prelude use List, Ok, Some, ◌⊎◌, inl, inr
-from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
-
-abbrev pub Start : List rt.token-Token → ℕ → Type 0
-Start ts i = Starts ts i ⊎ Has ts i rt.EndOfFile ⊎ Has ts i rt.Dedent
-
-abbrev pub Lines : List rt.token-Token → ℕ → Type 0
-Lines ts i = Start ts i × Semis ts × ((j : ℕ) → Has ts j rt.Newline → Start ts (j + 1))
-
-allowed : (mid : Parser) (q : Seq) (d : ℕ) → Lines mid.tokens q.end → 64 < d → ¬ Stops mid q.end d →
-    Allowed 35 mid q.end d
-allowed mid q d h deep go = elim h.0 [
-  | inl ok ↦ (ok, h.1, grind only deep)
-  | inr end ↦ absurd (go (grind only (deep, end)))
-]
+from RattleGenerated.Prelude use List, Ok
+from std.Path use subst, ◌∙◌, ◌≡◌
 
 pub stopped : (xs : List ℕ) (mid : Parser) (d : ℕ) (q : Seq) (new : Parser) (out : Answer) →
     Stops mid q.end d → (new ≡ mid) × (out ≡ Ok q) → Compare xs mid d q new out
 stopped xs mid d q new out stop h src s depth v bytes st budget start =
     let done = subst (λ P. P) (λ i. Stops (st i) (start i).end (budget i)) stop in
     ((success v, s), stop_repeat src s depth v done, λ i. ((h.1 ∙ (λ j. Ok (start j))) i, (h.0 ∙ st) i))
-
-mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
-  abbrev pub Track : Parser → Seq → Type 0
-  Track mid q = Lines old.tokens seed.end → 64 < d → Lines mid.tokens q.end ×
-      ((new : Parser) (out : Answer) → Compare xs mid d q new out → Compare xs old d seed new out) ×
-      (Basic old.tokens → Flat old.arena → Basic mid.tokens × Flat mid.arena)
-
-  pub begin_batches : Track old seed
-  begin_batches lines _ = (lines, (λ _ _ tail. tail), λ basic flat. (basic, flat))
-
-  pub keep_batches : (mid : Parser) (q : Seq) (after : Parser) (v : Out) → Track mid q → ¬ Stops mid q.end d →
-      Keywords xs mid after q.end d v → after.tokens ≡ mid.tokens → (h : Batch) (items : Nodes) →
-      v ≡ Ok (Some h) → q.end < h.end →
-      ((v : rt.parser-statement-Statements) × (h.value ≡ v) × Added q.items v items) →
-      Track after (record { items = items; end = h.end })
-  keep_batches mid q after v track go child same h items ok more added lines deep =
-      let a = track lines deep in
-      let b = child (allowed mid q d a.0 deep go) in
-      let end = b.1 h ok in
-      let ts = subst (λ u. Lines u q.end) (sym same) a.0 in
-      let first = subst (Start after.tokens) (sym end.2) (ts.2 end.0 end.1) in
-      let step = subst (λ u. Added q.items u items) (sym added.1) added.2 in
-      ((first, ts.1, ts.2), (λ new out tail.
-          a.1 new out (iteration xs mid d q after v new out go b.0
-              (subst (Passed (After xs d q after new out) out new after) (sym ok) (inr (items, more, step, tail))))),
-       λ basic flat.
-          let keep = a.2 basic flat in
-          (subst Basic (sym same) keep.0, b.2 keep.0 keep.1))
-
-  abbrev pub Repeat : Parser → Answer → Type 0
-  Repeat new out = Lines old.tokens seed.end → 64 < d → Compare xs old d seed new out ×
-      (Basic old.tokens → Flat old.arena → Flat new.arena)
-
-  pub end_batches : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) → Track mid q → Stops mid q.end d →
-      (new ≡ mid) × (out ≡ Ok q) → Repeat new out
-  end_batches new out mid q track stop h lines deep =
-      let a = track lines deep in
-      (a.1 new out (stopped xs mid d q new out stop h),
-       λ basic flat. subst (λ u. Flat u.arena) (sym h.0) (a.2 basic flat).1)
-
-  pub early_batches : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Out) →
-      Track mid q → ¬ Stops mid q.end d → Keywords xs mid after q.end d v →
-      new ≡ after → Outcome after new out (After xs d q after new out) v → Repeat new out
-  early_batches new out mid q after v track go child same exit lines deep =
-      let a = track lines deep in
-      let b = child (allowed mid q d a.0 deep go) in
-      (a.1 new out (iteration xs mid d q after v new out go b.0
-          (passed after new out (After xs d q after new out) v exit)), λ basic flat.
-              let keep = a.2 basic flat in
-              subst (λ u. Flat u.arena) (sym same) (b.2 keep.0 keep.1))

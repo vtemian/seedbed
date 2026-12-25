@@ -1,25 +1,27 @@
-from Prim.Native.Nat use ℕ, ◌+◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Prelude use Bool-not, Bool-beq
 from ml.Proofs.Parser.LiteralPatternTotal use literal-strings-eq_def
-from ml.Proofs.Parser.StringsStep use strings_dispatch_eq, parse-strings-eq
+from ml.Proofs.Parser.StringsStep use strings_dispatch_eq
+from ml.Proofs.Parser.TotalB use parse-strings-eq_def
 from ml.Proofs.Parser.TotalA use strings-raw-eq_def, atom-strings-eq_def
 from ml.SeedbedPython.FunsPart001 use single-string, parse-string, seedbed_python-parser-at as at, closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart023 use parse-strings
-from ml.SeedbedPython.FunsPart024 use strings-raw, strings_full, atom-strings, literal-strings
+from ml.SeedbedPython.FunsPart022 use parse-strings
+from ml.SeedbedPython.FunsPart023 use memoized, strings-raw, strings_full, atom-strings, literal-strings
 from ml.SeedbedPython.Types use Memoized-strings-con as key, TokenKind-String-con as plain, TokenKind-fstring_start-con as fs
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Bypass as bypass
 use Rattle.seedbed_python.specs.FreshMemo as memo
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep, follow
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.AtomGate use Clear, Alone, Start, Supported, token, stop
-from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.AtomGate use Clear, Alone, Start, token, stop
+from Rattle.seedbed_python.specs.ChildNode use Exact, Rule
 from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.Conditions use unless, absent
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
@@ -31,7 +33,7 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Steps use Passed
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.StringFallback use Full, Input
-from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, resolve
+from Rattle.seedbed_python.specs.TokenChoice use choose, chosen, rejected, resolve, decide
 from RattleGenerated.Prelude use List, Ok, ◌⊎◌, inl, inr
 from std.Logic use ◌↔◌
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
@@ -113,18 +115,43 @@ pub lookup_strings : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
         Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
 lookup_strings = memo.lookup key P
 
+abbrev alone : bypass.Switch
+alone old i d = (32 < d) × Alone old i
+
+abbrev Ready : Domain
+Ready _ _ _ _ = Unit {0}
+
+abbrev test : Rule
+test src s p b = decide (state_code step_code) (single-string s p) (parse-string src s p b) (memoized src s p b key)
+
+abbrev entered : Rule
+entered src s p b = bypass.gate b (test src s p b) (memoized src s p b key)
+
+pub route : bypass.Routes key P entered parse-string alone
+route src s p b =
+    let slow = memoized src s p b key in
+    let gate = bypass.wide b (test src s p b) slow in
+    let choice = bypass.guarded (isolated s p) (parse-string src s p b) slow in
+    let high : (32 < count b) ⊎ (¬ (32 < count b)) = grind in
+    (λ ok. gate.0 ok.0 ∙ choice.0 ok.1,
+     λ bad. elim high [
+       | inr low ↦ gate.1 low
+       | inl big ↦ gate.0 big ∙ choice.1 (λ h. bad (big, h))
+     ])
+
 abbrev pub Enabled : Domain
-Enabled = memo.Enabled key P
+Enabled = bypass.Enabled key P entered parse-string alone Ready route
 
 abbrev pub Strings : Evidence
-Strings = memo.Parse key P parse-strings
+Strings = bypass.Parse key P entered parse-string alone Ready route parse-strings
 
 pub strings_entry_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (memo.entry key P).2 xs old new i d r → Strings xs old new i d r
-strings_entry_model = memo.parse key P parse-strings parse-strings-eq
+    (bypass.entry key P entered parse-string alone Ready route).2 xs old new i d r → Strings xs old new i d r
+strings_entry_model = bypass.parse key P entered parse-string alone Ready route parse-strings
+    (λ j src s p b. parse-strings-eq_def src s p b j)
 
 abbrev pub Active : Domain
-Active xs old i d = Supported old i d ⊎ (Start old i → Enabled xs old i d)
+Active xs old i d = Start old i → Enabled xs old i d
 
 abbrev strings : Plan
 strings = token model.TokenKind-String-con (leaf parse-strings)

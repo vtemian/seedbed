@@ -8,7 +8,7 @@ from ml.Proofs.Parser.FirstRound use t_primary-attribute-eq_def
 from ml.Proofs.Parser.StarTargetTotal use attribute-target-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish,
     closed-07836c1086ad as one, closed-2b3e25d67008 as two
-from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-attribute, attribute-target
+from ml.SeedbedPython.FunsPart023 use parse_t_primary, t_primary-attribute, attribute-target
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key, ExprContext-load-con as load
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

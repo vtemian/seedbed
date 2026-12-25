@@ -2,8 +2,8 @@ from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.TotalA use keyword-statement-eq_def
 from ml.SeedbedPython.FunsPart001 use starts-keyword-statement, starts-keyword-statement-match_1,
     parse-pass_stmt, parse_break_stmt, parse_continue_stmt, parse_global_stmt, parse_nonlocal_stmt
-from ml.SeedbedPython.FunsPart023 use parse-raise_stmt
-from ml.SeedbedPython.FunsPart024 use keyword-statement, parse_return_stmt, parse_import_stmt, parse_del_stmt,
+from ml.SeedbedPython.FunsPart022 use parse-raise_stmt
+from ml.SeedbedPython.FunsPart023 use keyword-statement, parse_return_stmt, parse_import_stmt, parse_del_stmt,
     parse_yield_stmt, parse_assert_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

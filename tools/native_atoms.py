@@ -19,16 +19,7 @@ def strings():
         trigger = ("inl", "inr (inl", "inr (inr")[n]
         present = test(n, "way")
         hint = f"{trigger} ({present})" + (")" if n else "")
-        result = f"""inl ({present}, elim ready [
-                | inl basic ↦ elim (basic ({hint})) [
-                    | inl cached ↦ known.parse_strings.ensures.lookup cached
-                    | inr plain ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. elim plain [
-                        | inl isolated ↦ absurd (blocked isolated)
-                        | inr run ↦ inl (λ _. run.0, λ _. run.1)
-                      ])
-                  ]
-                | inr full ↦ known.parse_strings.ensures.strings (full ({hint}))
-              ])"""
+        result = f"inl ({present}, known.parse_strings.ensures.strings (ready ({hint})))"
         for k in reversed(range(n)):
             result = f"inr ({test(k, 'way')}, {result})"
         return result
@@ -55,28 +46,13 @@ def literal_strings(target, paths, args):
           recursive=True, evidence=facts, label="gate")
 
 
-def guards(target, paths, args):
-    def link(name, model, proof, facts, module="AtomGate"):
-        paths(target, "parser/expression", name, signature(name), module, model, proof,
-              tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="gate")
-
-    link("atom_strings", "Atom", "atom_strings_model", strings(), "StringEntry")
-    for name, result, choices in (
-        ("atom_parenthesized", "Parens", 3),
-        ("atom_bracketed", "Brackets", 2),
-        ("atom_braced", "Braces", 4),
-    ):
-        paths_after_opener = [""]
-        for n in range(1, choices):
-            suffix = f"-{n}" if n > 1 else ""
-            paths_after_opener.extend(("-in_err-found" + suffix, "-in-Some" + suffix))
-        entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
-        cases = dict.fromkeys(paths_after_opener, entered)
-        cases["-then-not-at"] = "(λ _. grind default_tactic)"
-        link(name, result, result.lower() + "_model", cases)
+def atom_strings(target, paths, args):
+    facts = strings()
+    paths(target, "parser/expression", "atom_strings", signature("atom_strings"), "StringEntry", "Atom",
+          "atom_strings_model", tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="gate")
 
 
-def atom(target, paths, header, args, choice, *, display=False):
+def atom(target, paths, header, args, choice):
     def token(n, rest):
         suffix = f"-{n}" if n > 1 else ""
         at = f"known.at{suffix}.ensures"
@@ -98,13 +74,10 @@ def atom(target, paths, header, args, choice, *, display=False):
     children = ("atom_strings", "atom_parenthesized", "atom_bracketed", "atom_braced")
 
     def attempt(n, rest):
-        needed = "ready.0" if display else "(inl ready.0)"
+        proof = "known.atom_strings-found.ensures.gate ready.0"
+        child = children[n]
         if n:
             frames = ", ".join(f"known.{name}-found.ensures.frame.0" for name in children[:n])
-            needed = f"(grind only (ready.{n}, {frames}))"
-        child = children[n]
-        proof = f"known.{child}-found.ensures.gate {needed}"
-        if display and n:
             mid = f"known.borrow-{children[n - 1]}.new"
             proof = f"known.{child}-found.ensures.display (ready.{n} {mid} (grind only ({frames})))"
         suffix = f"-{n + 1}" if n else ""
@@ -127,6 +100,5 @@ def atom(target, paths, header, args, choice, *, display=False):
         facts[key] = f"""(λ ok. (grind default_tactic, λ _.
         let ready = ok known.in_ok-budget.field-0 (grind default_tactic) in
         (known.in_ok-budget.field-0, grind default_tactic, {term})))"""
-    module, proof, label = ("DisplayChoice", "display_atom", "display") if display else ("Atom", "parse_atom_model", "atom")
-    paths(target, "parser/expression", "parse_atom", header("parse_atom"), module, "Atom", proof,
-          tuple(k for k in facts if k), args, recursive=True, evidence=facts, label=label)
+    paths(target, "parser/expression", "parse_atom", header("parse_atom"), "DisplayChoice", "Atom", "display_atom",
+          tuple(k for k in facts if k), args, recursive=True, evidence=facts, label="display")

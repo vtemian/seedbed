@@ -2,7 +2,7 @@ from Prim.Native.Nat use ℕ, ◌<◌
 from ml.SeedbedPython.FunsPart001 use parse-lambda-param_no_default,
     seedbed_python-parser-lambda-repeat-param_no_default as entry,
     seedbed_python-parser-lambda-repeat-param_no_default-loop as loop
-from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-lambda-repeat-param_no_default-loop-eq_def as equation
+from ml.SeedbedPython.FunsPart022 use seedbed_python-parser-lambda-repeat-param_no_default-loop-eq_def as equation
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.ChildNode use Hit

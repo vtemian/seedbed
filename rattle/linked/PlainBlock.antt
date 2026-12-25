@@ -1,0 +1,137 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.NatLaws use ble_of_le, le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
+    closed-470f62735b19 as slash, closed-45bb67dc0988 as carriage
+from ml.SeedbedPython.FunsPart022 use plain-block, plain-block-loop as loop, plain-block-loop-eq_def,
+    triple_block as most, triple_block-eq_1
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq, member
+from Rattle.seedbed_python.specs.Items use item
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, length, Some, [], ◌∷◌, cond, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+pub limit : count most ≡ 16
+limit = ap count triple_block-eq_1
+
+abbrev keys : Byte → List Byte
+keys a = a ∷ slash ∷ carriage ∷ []
+
+abbrev plainer : Byte → Bool → Byte → Run
+plainer a b x = select Bool-coded x (keys a) (done false) (done b)
+
+abbrev test : Byte → Bool → Byte → Run
+test a b x = ite (Nat-Leᵖ 128 (byte x)) ⦃h = Nat-dec_le 128 (byte x)⦄ (done false) (plainer a b x)
+
+abbrev Bad : ℕ → ℕ → Type 0
+Bad n x = (128 ≤ x) ⊎ ((x ≡ n) ⊎ ((x ≡ 92) ⊎ (x ≡ 13)))
+
+abbrev pub Weigh : ℕ → ℕ → Bool → Bool → Type 0
+Weigh n x b r = (Bad n x × (r ≡ false)) ⊎ ((¬ Bad n x) × (r ≡ b))
+
+found : (a x : Byte) → member (byte x) (keys a) ≡ true → Bad (byte a) (byte x)
+found a x h = grind only h
+
+missing : (a x : Byte) → member (byte x) (keys a) ≡ false → ¬ (128 ≤ byte x) → ¬ Bad (byte a) (byte x)
+missing a x h small = grind only (h, small)
+
+bad_false : (n x : ℕ) (b r : Bool) → Weigh n x b r → Bad n x → r ≡ false
+bad_false n x b r (inl h) bad = h.1
+bad_false n x b r (inr h) bad = absurd (h.0 bad)
+
+good_same : (n x : ℕ) (b r : Bool) → Weigh n x b r → ¬ Bad n x → r ≡ b
+good_same n x b r (inl h) good = absurd (good h.0)
+good_same n x b r (inr h) good = h.1
+
+weighed : (a x : Byte) (b r : Bool) → Weigh (byte a) (byte x) b r → test a b x ≡ done r
+weighed a x b r h =
+    let P = Nat-Leᵖ 128 (byte x) in
+    let d = Nat-dec_le 128 (byte x) in
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    elim (dec_le 128 (byte x)) [
+      | yes big ↦ ite-eq_left P d (Nat-le_of_ble-eq_true 128 (byte x) (ble_of_le big)).out Run c (done false)
+          (plainer a b x) ∙ ap done (sym (bad_false (byte a) (byte x) b r h (inl big)))
+      | no small ↦ ite-eq_right P d
+          (λ p. small (le_of_ble 128 (byte x) (Nat-ble-eq_true_of_le 128 (byte x) (record { out = p })))) Run c
+          (done false) (plainer a b x) ∙ select_eq Bool-coded x (keys a) (done false) (done b) ∙
+          (elim (member (byte x) (keys a)) as (λ m. member (byte x) (keys a) ≡ m →
+              cond m (done false) (done b) ≡ done r) [
+            | true ↦ λ e. ap done (sym (bad_false (byte a) (byte x) b r h (found a x e)))
+            | false ↦ λ e. ap done (sym (good_same (byte a) (byte x) b r h (missing a x e small)))
+          ]) refl
+    ]
+
+abbrev next : Bytes → Count → Byte → Count → Bool → Run
+next src p a i b = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} i one)
+    (loop src p a b)
+
+abbrev weigh : Bytes → Count → Byte → Count → Bool → Byte → Run
+weigh src p a i b x = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (test a b x) (next src p a i)
+
+abbrev fetch : Bytes → Count → Byte → Count → Bool → Count → Run
+fetch src p a i b j = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src j)
+    (weigh src p a i b)
+
+abbrev inspect : Bytes → Count → Byte → Bool → Count → Run
+inspect src p a b i = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p i)
+    (fetch src p a i b)
+
+unroll : (src : Bytes) (p : Count) (a : Byte) (b : Bool) (i : Count) → loop src p a b i ≡
+    ite (Nat-Ltᵖ (count i) (count most)) ⦃h = Nat-dec_lt (count i) (count most)⦄ (inspect src p a b i) (done b)
+unroll = plain-block-loop-eq_def
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
+Walk xs i n b k = (src : Bytes) (p : Count) (a : Byte) → xs ≡ source src → i ≡ count p → n ≡ byte a →
+    (m : Count) × (k ≡ count m) × (plain-block src p a ≡ loop src p a b m)
+
+abbrev pub Plain : List ℕ → ℕ → ℕ → Bool → Type 0
+Plain xs i n b = (src : Bytes) (p : Count) (a : Byte) → xs ≡ source src → i ≡ count p → n ≡ byte a →
+    plain-block src p a ≡ done b
+
+pub begin_plain : (xs : List ℕ) (i n : ℕ) → Walk xs i n true 0
+begin_plain xs i n src p a same pos key = (first, refl, refl)
+
+pub more_plain : (xs : List ℕ) (i n : ℕ) (b : Bool) (k x : ℕ) (r : Bool) (l : ℕ) → Walk xs i n b k → k < 16 →
+    i + k < length xs → i + k ≤ 18446744073709551615 → get_elem? xs (i + k) ≡ Some x → Weigh n x b r → l ≡ k + 1 →
+    Walk xs i n r l
+more_plain xs i n b k x r l h small inside room at fine eq src p a same pos key =
+    let w = h src p a same pos key in
+    let ys = same ∙ raw src in
+    let j = plus p w.0 (grind only (room, pos, w.1)) in
+    let y = item byte_code byte src j.0 (grind only (inside, ys, pos, w.1, j.2)) in
+    let seen : x ≡ byte y.0 = grind only (at, y.2, ys, pos, w.1, j.2) in
+    let up = plus w.0 one (grind only (small, w.1)) in
+    let step = weighed a y.0 b r (coe 0 1 (t. Weigh (key t) (seen t) b r) fine) in
+    let lt : count w.0 < count most = grind only (small, w.1, limit) in
+    (up.0, grind only (eq, w.1, up.2), w.2 ∙ unroll src p a b w.0 ∙
+        ite-eq_left (Nat-Ltᵖ (count w.0) (count most)) (Nat-dec_lt (count w.0) (count most))
+            (to_lt (count w.0) (count most) lt) Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄)
+            (inspect src p a b w.0) (done b) ∙
+        advance index_code Bool-coded _ j.0 (fetch src p a w.0 b) j.1 ∙
+        advance byte_code Bool-coded _ y.0 (weigh src p a w.0 b) y.1 ∙
+        advance Bool-coded Bool-coded _ r (next src p a w.0) step ∙
+        advance index_code Bool-coded _ up.0 (loop src p a r) up.1)
+
+pub end_plain : (xs : List ℕ) (i n : ℕ) (r : Bool) (b : Bool) (k : ℕ) → Walk xs i n b k → 16 ≤ k → r ≡ b →
+    Plain xs i n r
+end_plain xs i n r b k h past eq src p a same pos key =
+    let w = h src p a same pos key in
+    w.2 ∙ unroll src p a b w.0 ∙
+        ite-eq_right (Nat-Ltᵖ (count w.0) (count most)) (Nat-dec_lt (count w.0) (count most))
+            (λ q. absurd (grind only (past, w.1, limit, from_lt (count w.0) (count most) q))) Run
+            (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (inspect src p a b w.0) (done b) ∙ ap done (sym eq)

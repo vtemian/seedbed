@@ -7,7 +7,7 @@ from ml.Aeneas.Std.SliceDef use Slice
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use fold-items, fold-items-loop, fold-run, run-end, closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart024 use fold-items-loop-eq_def
+from ml.SeedbedPython.FunsPart023 use fold-items-loop-eq_def
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

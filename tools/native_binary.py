@@ -19,7 +19,7 @@ from ml.SeedbedPython.Types use BinaryLevel, BinaryLevel-term-con as term, Binar
     BinaryLevel-shift_expr-con as shift, BinaryLevel-bitwise_and-con as band,
     BinaryLevel-bitwise_xor-con as bxor, BinaryLevel-bitwise_or-con as bor
 use ml.Proofs.Parser.FastBinary as binary
-use ml.SeedbedPython.FunsPart024 as impl
+use ml.SeedbedPython.FunsPart023 as impl
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep

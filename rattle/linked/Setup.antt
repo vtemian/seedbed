@@ -22,8 +22,8 @@ from ml.Init.Prelude use Option-coded, List-length, List-nil-con, List-cons-con,
     Nat-ble-eq_true_of_le, Nat-Ltᵖ, Nat-dec_lt, ite, inst_decidable_eq_bool
 from ml.Proofs.Parser.Entry use empty_tree
 from ml.SeedbedPython.FunsPart001 use closed-1fdd275bbb83 as eight, closed-4008483fc0ee as zero_index
-from ml.SeedbedPython.FunsPart023 use start_parser, significant_tokens, ends_with_end_of_file, empty-memo,
-    max_tokens, max_tokens-eq_1
+from ml.SeedbedPython.FunsPart022 use max_tokens, max_tokens-eq_1
+from ml.SeedbedPython.FunsPart023 use start_parser, significant_tokens, ends_with_end_of_file, empty-memo
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -85,7 +85,7 @@ fits : (x q : ℕ) → x ≤ 1431655765 → q ≡ Nat-div x 8 → Nat-add x q �
 fits x q small eq = grind only (small, eq, div-le_self x 8, Nat-add_native x q, room)
 
 abbrev built : Vec model.Token → model.MemoTable → Outcome
-built v table = success (record { tokens = v; arena = empty_tree; memo = table })
+built v table = success (record { tokens = v; arena = empty_tree; memo = table; patterns = false })
 
 abbrev reserve : Count → Computation Count ⦃cα = index_code⦄
 reserve n = UScalar-div {ty = UScalarTy-Usize-con} n eight
@@ -188,7 +188,7 @@ from_tokens xs (Ok state) h v same =
     let t = table_model (length state.tokens) state.memo h.2 (len v) (ap length h.1 ∙ eq) in
     let path = within v small ∙ checked v (filtered xs) true same (λ _. h.0.1, λ _. refl) ∙
         advance model.MemoTable-coded code (empty-memo (len v)) t.0 (create v) t.1 ∙ created v t.0 small in
-    (built v t.0, path, λ i. Ok record { tokens = (h.1 ∙ same) i; arena = (h.3 ∙ empty) i; memo = t.2 i })
+    (built v t.0, path, λ i. Ok record { tokens = (h.1 ∙ same) i; arena = (h.3 ∙ empty) i; memo = t.2 i; patterns = h.4 i })
 from_tokens xs (Err e) h v same =
     let eq = ap length same ∙ size_vec v in
     elim (dec_le (length (filtered xs)) 1431655765) [

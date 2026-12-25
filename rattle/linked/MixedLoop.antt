@@ -4,8 +4,8 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.Base.Data use true, false
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Unit-unit
-from ml.SeedbedPython.FunsPart023 use mixed_step, check_mixed_bytes-loop
-from ml.SeedbedPython.FunsPart024 use check_mixed_bytes-loop-eq_def
+from ml.SeedbedPython.FunsPart022 use mixed_step, check_mixed_bytes-loop
+from ml.SeedbedPython.FunsPart023 use check_mixed_bytes-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
