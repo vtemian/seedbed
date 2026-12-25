@@ -7,8 +7,7 @@ private def outerGenerator := (Context.root .tsx).enter (.functionBody .asyncGen
 private def yieldAwait (ctx : Context) := (ctx.flags.yieldContext, ctx.flags.awaitContext)
 
 example : outerGenerator.flags =
-    { topLevel := false, yieldContext := true, awaitContext := true, allowReturn := true } := by
-  decide +kernel
+    { yieldContext := true, awaitContext := true } := by decide +kernel
 
 example : yieldAwait (outerGenerator.enter (.parameters .ordinary)) = (false, false) := by decide +kernel
 example : yieldAwait (outerGenerator.enter (.parameters .generator)) = (true, false) := by decide +kernel
@@ -30,9 +29,7 @@ example : let gen := (Context.root .ts).enter (.functionBody .generator)
 
 example : let params := (Context.root .ts).enter (.parameters .asyncFunction)
     yieldAwait (params.enter .parameterModifiers) = (false, false) ∧
-    yieldAwait (params.enter .parameterBinding) = (false, true) ∧
-    params.flags.topLevel = true ∧ (params.enter .parameterBinding).flags.topLevel = false := by
-  decide +kernel
+    yieldAwait (params.enter .parameterBinding) = (false, true) := by decide +kernel
 
 example : let params := outerGenerator.enter (.parameters .ordinary)
     yieldAwait (params.enter .parameterModifiers) = (false, true) ∧
@@ -78,16 +75,15 @@ example : bound.enter .conditionalArm = predicateType ∧ predicateType.flags.al
 example : (Context.root .ts).enter (.classBody false) = (Context.root .ts).enter .strict := by
   decide +kernel
 example : ((Context.root .ts).enter (.classBody true)).flags =
-    { strict := true, awaitContext := true } := by decide +kernel
+    { awaitContext := true } := by decide +kernel
 
 example : ((initializer.enter (.classBody false)).enter .fieldInitializer).flags.allowIn = true ∧
     yieldAwait ((initializer.enter (.classBody false)).enter .fieldInitializer) = (false, false) := by
   decide +kernel
 
 example : let block := (outerGenerator.enter (.classBody false)).enter .staticBlock
-    yieldAwait block = (false, true) ∧ block.flags.allowReturn = false ∧
-    outerGenerator.flags.allowReturn = true := by decide +kernel
+    yieldAwait block = (false, true) := by decide +kernel
 
-example : (Context.root .ts).enter .ambient = Context.forFile .dts false := by decide +kernel
+example : (Context.root .ts).enter .ambient = Context.forFile .dts := by decide +kernel
 
 end Spec.TypeScript.Initial

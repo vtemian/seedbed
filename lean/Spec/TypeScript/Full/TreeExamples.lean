@@ -358,8 +358,8 @@ private def probe (name text : String) (ctx : Initial.Context) : String × Strin
   (name, text, .ofContext ctx)
 
 def contexts : List (String × String × Flags) :=
-  let ts := Initial.Context.forFile .ts false
-  let tsx := Initial.Context.forFile .tsx false
+  let ts := Initial.Context.forFile .ts
+  let tsx := Initial.Context.forFile .tsx
   let body := ts.enter (.functionBody .asyncGenerator)
   let cls := body.enter (.classBody false)
   let header := ts.enter .disallowIn
@@ -381,7 +381,7 @@ def contexts : List (String × String × Flags) :=
    probe "computed.ts" "async function* f(){class C { [subject] = x }}" cls,
    probe "field.ts" "async function* f(){class C { x = subject }}" (cls.enter .fieldInitializer),
    probe "static.ts" "async function* f(){class C {static {subject}}}" (cls.enter .staticBlock),
-   probe "ambient.d.ts" "interface subject {}" (.forFile .dts false),
+   probe "ambient.d.ts" "interface subject {}" (.forFile .dts),
    probe "declare.ts" "declare class subject {}" (ts.enter .ambient),
    probe "operand.ts" "with (subject) {}" ts,
    probe "with.ts" "with (x) {subject}" inside,
