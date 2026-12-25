@@ -2,7 +2,7 @@ import Spec.TypeScript.Regex.SetOperand
 
 namespace Spec.TypeScript.Regex
 
-private def separator (v : View) (op pos : Nat) : Read Unit :=
+def separator (v : View) (op pos : Nat) : Read Unit :=
   let c := v.code pos
   if c != 38 && c != 45 then ⟨(), pos, [.missing pos]⟩
   else if v.code (pos + 1) != c then
@@ -13,7 +13,7 @@ private def separator (v : View) (op pos : Nat) : Read Unit :=
       ⟨(), pos + 3, bad ++ [⟨.unexpected, pos + 2, pos + 3⟩]⟩
     else ⟨(), pos + 2, bad⟩
 
-private def chain (ctx : Context) (nested : Nat → Read Bool) (op pos : Nat)
+def chain (ctx : Context) (nested : Nat → Read Bool) (op pos : Nat)
     (strings : Bool) : Read Bool :=
   if _h : pos < ctx.input.size then
     if ctx.input.code pos == 93 then ⟨strings, pos, []⟩
@@ -29,7 +29,7 @@ private def chain (ctx : Context) (nested : Nat → Read Bool) (op pos : Nat)
 termination_by ctx.input.size - pos
 decreasing_by exact Nat.sub_lt_sub_left _h (Nat.le_max_left _ _)
 
-private def unionStep (ctx : Context) (nested : Nat → Read Bool) (invert : Bool)
+def unionStep (ctx : Context) (nested : Nat → Read Bool) (invert : Bool)
     (start : Nat) (left : Read Operand) : Read Bool :=
   let v := ctx.input
   let pos := left.next
@@ -39,7 +39,7 @@ private def unionStep (ctx : Context) (nested : Nat → Read Bool) (invert : Boo
   else if classEnd v (pos + 1) then ⟨false, pos + 1, []⟩
   else setRange ctx nested invert start left
 
-private def unionTail (ctx : Context) (nested : Nat → Read Bool) (invert : Bool)
+def unionTail (ctx : Context) (nested : Nat → Read Bool) (invert : Bool)
     (start : Nat) (left : Read Operand) (strings : Bool) : Read Bool :=
   if _h : start < ctx.input.size then
     let r := unionStep ctx nested invert start left
@@ -56,7 +56,7 @@ private def unionTail (ctx : Context) (nested : Nat → Read Bool) (invert : Boo
 termination_by ctx.input.size - start
 decreasing_by exact Nat.sub_lt_sub_left _h (Nat.le_max_left _ _)
 
-private def setBody (ctx : Context) (nested : Nat → Read Bool) (start : Nat)
+def setBody (ctx : Context) (nested : Nat → Read Bool) (start : Nat)
     (invert : Bool) : Read Bool :=
   let v := ctx.input
   if classEnd v start then ⟨false, start, []⟩

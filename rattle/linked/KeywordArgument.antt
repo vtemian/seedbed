@@ -77,10 +77,10 @@ unpack = (λ x. model.NodeKind-Keyword-con record { arg = none; value = x },
 abbrev choice : Node → Node
 choice g = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId named-keyword named.1 g)
 
-abbrev single : ℕ → Node
+abbrev pub single : ℕ → Node
 single n = choice (leaf word_code project.tree-NodeId parse-starred-expression (starred n).1)
 
-abbrev double : Node
+abbrev pub double : Node
 double = choice (prefix parse-expression Expr unpack model.TokenKind-double_star-con)
 
 abbrev pub Single : Evidence

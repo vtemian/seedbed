@@ -2,12 +2,12 @@ use alloc::vec::Vec;
 
 const BASE: i128 = 0x1000_0000_0000_0000;
 
-pub(super) struct Big {
+pub(crate) struct Big {
     limbs: Vec<i128>,
 }
 
 #[expect(clippy::vec_init_then_push, reason = "Aeneas does not model vec!")]
-pub(super) fn small(value: i128) -> Big {
+pub(crate) fn small(value: i128) -> Big {
     let mut limbs = Vec::new();
     limbs.push(value % BASE);
     limbs.push(value / BASE);
@@ -26,7 +26,7 @@ fn width(a: &Big, b: &Big) -> usize {
     }
 }
 
-pub(super) fn scaled(n: &Big, factor: i128, add: i128) -> Big {
+pub(crate) fn scaled(n: &Big, factor: i128, add: i128) -> Big {
     let mut limbs = Vec::with_capacity(n.limbs.len() + 1);
     let mut carry = add;
     let mut i = 0;
@@ -42,7 +42,7 @@ pub(super) fn scaled(n: &Big, factor: i128, add: i128) -> Big {
     Big { limbs }
 }
 
-pub(super) fn less(a: &Big, b: &Big) -> bool {
+pub(crate) fn less(a: &Big, b: &Big) -> bool {
     let mut i = width(a, b);
     while i > 0 {
         i -= 1;
@@ -84,14 +84,14 @@ fn raised(n: Big, factor: i128, mut count: i128) -> Big {
     n
 }
 
-pub(super) fn doubled(n: Big, count: i128) -> Big {
+pub(crate) fn doubled(n: Big, count: i128) -> Big {
     if count <= 0 {
         return n;
     }
     raised(raised(n, 0x800_0000_0000_0000, count / 59), 2, count % 59)
 }
 
-pub(super) fn tens(n: Big, count: i128) -> Big {
+pub(crate) fn tens(n: Big, count: i128) -> Big {
     if count <= 0 {
         return n;
     }
@@ -124,7 +124,7 @@ fn divide(a: Big, b: &Big, bits: usize) -> Division {
     }
 }
 
-pub(super) fn nearest(a: Big, b: &Big) -> i128 {
+pub(crate) fn nearest(a: Big, b: &Big) -> i128 {
     let found = divide(a, b, 120);
     let twice = scaled(&found.rest, 2, 0);
     if less(b, &twice) || (!less(&twice, b) && found.quotient % 2 == 1) {

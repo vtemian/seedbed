@@ -113,7 +113,7 @@ mod _ (f : Header) (P : Domain) where
     decorated = depth word_code project.tree-NodeId (read, Need, Calls, read_model)
 
 mod _ (L : Domain) where
-  abbrev plain : Node
+  abbrev pub plain : Node
   plain = enter class_with_decorators (Classes L) empty
 
   abbrev pub RawClass : Evidence
@@ -137,7 +137,7 @@ mod _ (L : Domain) where
       plan.2 xs old new i d r → Class xs old new i d r
   class_def_model = prove word_code project.tree-NodeId parse_class_def plan (λ j src s p b. parse_class_def-eq_def src s p b j)
 
-  abbrev raw_function : Node
+  abbrev pub raw_function : Node
   raw_function = enter function_with_decorators (Functions L) empty
 
   abbrev pub RawFunction : Evidence

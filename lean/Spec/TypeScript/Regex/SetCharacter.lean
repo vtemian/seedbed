@@ -2,10 +2,10 @@ import Spec.TypeScript.Regex.Escape
 
 namespace Spec.TypeScript.Regex
 
-private def escapedPunctuation : List Nat :=
+def escapedPunctuation : List Nat :=
   [38, 45, 33, 35, 37, 44, 58, 59, 60, 61, 62, 64, 96, 126]
 
-private def reservedDouble : List Nat :=
+def reservedDouble : List Nat :=
   [38, 33, 35, 37, 42, 43, 44, 46, 58, 59, 60, 61, 62, 63, 64, 96, 126]
 
 def setCharacter (ctx : Context) (pos : Nat) : Read Nat :=
@@ -21,7 +21,7 @@ def setCharacter (ctx : Context) (pos : Nat) : Read Nat :=
     ⟨c, pos + 1, [⟨.unexpected, pos, pos + 1⟩]⟩
   else ctx.sourcePoint pos
 
-private def stringContents (ctx : Context) (pos count : Nat) (strings : Bool) : Read Bool :=
+def stringContents (ctx : Context) (pos count : Nat) (strings : Bool) : Read Bool :=
   if _h : pos < ctx.input.size then
     let c := ctx.input.code pos
     if c == 125 then ⟨strings || count != 1, pos + 1, []⟩

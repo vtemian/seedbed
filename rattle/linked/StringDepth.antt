@@ -21,7 +21,7 @@ mod _ (xs : List ℕ) (d : ℕ) (below : (s : Parser) (i b : ℕ) → b < d → 
   abbrev All : Domain → ℕ → Type 0
   All P b = (s : Parser) (i : ℕ) → P xs s i b
 
-  field : (t : Bool) (k : Program) (P : Domain) (rule : Rule) (b : ℕ) → b ≤ d →
+  pub field : (t : Bool) (k : Program) (P : Domain) (rule : Rule) (b : ℕ) → b ≤ d →
       ((m : ℕ) → m < b → All P m) → All (plan t (leaf word_code project.tree-NodeId rule (format k P).1)).1 b
   field t k P rule b bound pieces s i e down p pos seen =
       (below s (i + 1) e (grind only (bound, down)), λ mid h found x value end at debug j test skipped.
@@ -29,10 +29,10 @@ mod _ (xs : List ℕ) (d : ℕ) (below : (s : Parser) (i b : ℕ) → b < d → 
           (λ m depth colon. every k P xs m (pieces m (grind only (down, depth))) new _,
            λ last spec saved z same. tt)))
 
-  abbrev Pieces : ℕ → ℕ → Type 0
+  abbrev pub Pieces : ℕ → ℕ → Type 0
   Pieces n b = All (formatted n) b × All (format_t n) b × All (middle_t n) b
 
-  fields : (n b : ℕ) → b ≤ n → b ≤ d → Pieces n b
+  pub fields : (n b : ℕ) → b ≤ n → b ≤ d → Pieces n b
   fields zero b limit bound =
       (λ _ _ m eq. absurd (grind only (limit, eq)),
        λ _ _ m eq. absurd (grind only (limit, eq)),

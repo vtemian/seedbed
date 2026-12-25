@@ -11,12 +11,12 @@ structure UnitAt where
   span : Span
   deriving DecidableEq, Repr
 
-private def encode (n : Nat) (s : Span) : List UnitAt :=
+def encode (n : Nat) (s : Span) : List UnitAt :=
   match utf16 n with
   | [hi, lo] => [⟨hi, n, 2, s⟩, ⟨lo, lo, 1, s⟩]
   | _ => [⟨n, n, 1, s⟩]
 
-private def collect (src : Source) (limit pos : Nat) : List UnitAt :=
+def collect (src : Source) (limit pos : Nat) : List UnitAt :=
   if _h : pos < limit then
     match _read : sourceCharacter src pos with
     | .scalar n next =>
@@ -26,12 +26,12 @@ private def collect (src : Source) (limit pos : Nat) : List UnitAt :=
 termination_by limit - pos
 decreasing_by exact Nat.sub_lt_sub_left _h (sourceCharacter_bounds _read).1
 
-private theorem encode_span {u : UnitAt} {n : Nat} {s : Span} (h : u ∈ encode n s) :
+theorem encode_span {u : UnitAt} {n : Nat} {s : Span} (h : u ∈ encode n s) :
     u.span = s := by
   unfold encode at h
   split at h <;> simp only [List.mem_cons, List.not_mem_nil, or_false] at h <;> grind
 
-private theorem collect_bounds {u : UnitAt} {src : Source} {limit pos : Nat}
+theorem collect_bounds {u : UnitAt} {src : Source} {limit pos : Nat}
     (h : u ∈ collect src limit pos) :
     pos ≤ u.span.start ∧ u.span.start < u.span.stop ∧ u.span.stop ≤ limit := by
   rw [collect.eq_def] at h

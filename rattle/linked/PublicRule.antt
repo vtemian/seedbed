@@ -19,7 +19,7 @@ from Rattle.seedbed_python.specs.Early use code, flow, Tokens, error
 from Rattle.seedbed_python.specs.EmptyParse use initial
 from Rattle.seedbed_python.specs.Inputs use view, source
 from Rattle.seedbed_python.specs.Results use Returns, result
-from Rattle.seedbed_python.specs.RuleCalls use Covered, Rule, resolve
+from Rattle.seedbed_python.specs.RuleCalls use Rule, resolve
 from Rattle.seedbed_python.specs.RuleValues use Parser, Out, output
 from Rattle.seedbed_python.specs.Setup use Start
 from Rattle.seedbed_python.specs.Spans use End
@@ -42,7 +42,7 @@ Exact src ts k out = Returns (code matches)
     (result (project.optional project.parser-RuleMatch) project.error-ParseError) (parse-rule src ts k) out
 
 abbrev pub Public : List ℕ → List rt.token-Token → rt.parser-dispatch-Rule → Native → Type 0
-Public xs tokens rule out = (src : Bytes) (ts : Tokens) (k : Key) → Covered k → xs ≡ bytes src →
+Public xs tokens rule out = (src : Bytes) (ts : Tokens) (k : Key) → xs ≡ bytes src →
     tokens ≡ view (source ts) → rule ≡ project.parser-dispatch-Rule k → Exact src ts k out
 
 abbrev Complete : Parser → Out → Native → Type 0
@@ -95,7 +95,7 @@ Evidence xs rule r out =
 pub public_rule : (xs : List ℕ) (tokens : List rt.token-Token) (rule : rt.parser-dispatch-Rule)
     (out : Native) (r : Initial) → Start tokens r → Evidence xs rule r out → Public xs tokens rule out
 unfolding Start max_depth
-public_rule xs tokens rule out r start ev src ts k proof text same key =
+public_rule xs tokens rule out r start ev src ts k text same key =
     let u = start ts same in
     elim ev [
       | inl bad ↦
@@ -107,7 +107,7 @@ public_rule xs tokens rule out r start ev src ts k proof text same key =
       | inr h ↦
           let x = initial u.0 h.0 (sym h.2 ∙ u.2) in
           let eq = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-          let method = subst (λ f. f xs h.0 h.1 0 800 h.3) (ap Rule key ∙ resolve k proof) h.5 in
+          let method = subst (λ f. f xs h.0 h.1 0 800 h.3) (ap Rule key ∙ resolve k) h.5 in
           let a = method src x.0 first max_depth text x.2 refl refl in
           let done = subst (λ v. Complete h.1 v out) (sym h.6) h.7 in
           finish src ts k x.0 a.0.1 out eq a.0.0 a.1 (subst (λ z. Complete z.1 z.0 out) a.2 done)

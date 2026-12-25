@@ -12,7 +12,7 @@ def flagFault (inlineFlags : Bool) (seen : List Nat) (code : Nat) : Option Fault
     some .conflictingFlags
   else none
 
-private def scanFlags (v : View) (inlineFlags : Bool) (seen : List Nat) (pos : Nat) :
+def scanFlags (v : View) (inlineFlags : Bool) (seen : List Nat) (pos : Nat) :
     Read (List Nat) :=
   if _h : pos < v.size then
     let c := v.point pos
@@ -46,7 +46,7 @@ def modifiers (v : View) (pos : Nat) : Read Unit :=
     let colon := v.expectCode 58 set.next
     ⟨(), colon.next, set.issues ++ colon.issues⟩
 
-private def ascii (s : String) : View := (Context.ascii s).input
+def ascii (s : String) : View := (Context.ascii s).input
 
 example : readFlags (ascii "dgimsuy") = ⟨.unicode, 7, []⟩ := by decide +kernel
 example : readFlags (ascii "vuv") =

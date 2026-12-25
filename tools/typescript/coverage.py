@@ -22,6 +22,7 @@ FILES = (
     *(f"pending_{stage}.txt" for stage in STAGES),
 )
 PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
+SHARED = "seedbed_typescript.check.regex.check_regex"
 RECURSIVE = "seedbed_typescript.parser.recursive."
 ENTRY_MODULE = "Proofs.TypeScript.Parser.DriverEntries"
 ParserStages = dict[str, frozenset[str]]
@@ -84,9 +85,14 @@ def combined(rule: str) -> str:
     return f"check_{rule.removesuffix('_check')}s"
 
 
+def names(rule: str) -> set[str]:
+    found = {f"check_{rule}", combined(rule)}
+    return found | {SHARED.rsplit(".", 1)[-1]} if rule.startswith("regex_") else found
+
+
 def named(function: str, module: str, rule: str) -> bool:
     name = function.rsplit(".", 1)[-1]
-    return name == PREFIXES[module] + rule or (module == "check" and name == combined(rule))
+    return name == PREFIXES[module] + rule or (module == "check" and name in names(rule))
 
 
 def require_phase(key: str, function: str, specified: dict[str, str] | None) -> None:
@@ -128,7 +134,8 @@ def theorem_rows(modes: dict[str, set[str]], ledger: str, specified: dict[str, s
         choices.setdefault(key.partition(".")[0], set()).add(key)
     for row in rows:
         scope, proof, module, witness = row.split("\t")
-        if proof in proofs or witness in witnesses:
+        together = proof == SHARED + "_spec" and scope != "-"
+        if not together and (proof in proofs or witness in witnesses):
             raise ValueError(f"Duplicate proof or witness {row}")
         proofs.add(proof)
         witnesses.add(witness)
@@ -160,8 +167,7 @@ def theorem_rows(modes: dict[str, set[str]], ledger: str, specified: dict[str, s
         identity = keys.pop()
         if identity in rules:
             raise ValueError(f"Unknown or duplicate rule {rule}")
-        names = {f"scan_{rule}", f"parse_{rule}", f"check_{rule}", combined(rule)}
-        if function not in names or not proof.endswith("_spec"):
+        if function not in {f"scan_{rule}", f"parse_{rule}"} | names(rule) or not proof.endswith("_spec"):
             raise ValueError(f"Mismatched function for {rule}")
         for key in ids:
             require_phase(key.removeprefix("full/"), target, specified)

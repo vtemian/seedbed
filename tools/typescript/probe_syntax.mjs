@@ -190,7 +190,7 @@ const groupedChecks = new Set([
 ])
 
 function compareGroups({ id, text, range }, { groups, active }) {
-  const names = groups.map(([, , hits]) => hits.map(hit => hit[0]))
+  const names = groups.map(([, hits]) => hits.map(hit => hit[0])).filter(hits => hits.length)
   if (text === sharedSignature) {
     assert.deepEqual(names, [['parameter_check.rest_comma', 'accessor_check.setter_rest']])
     assert.deepEqual(active.all[0][1], [22, 23])
@@ -209,10 +209,10 @@ function compareGroups({ id, text, range }, { groups, active }) {
   }
   if (text === regexOperand) {
     assert.deepEqual(names, [['operator_check.delete_operand']])
-    assert.ok(groups[0][1] > 1, 'Expected repeated regex contexts')
+    assert.ok(groups.at(-1)[2].length > 1, 'Expected repeated regex contexts')
   }
   if (text === tupleOverlap || text === joined) {
-    assert.deepEqual(groups[0][2].map(hit => hit.slice(0, 2)), [
+    assert.deepEqual(groups[0][1].map(hit => hit.slice(0, 2)), [
       ['tuple_check.optional_rest', [8, 16]],
       ['tuple_check.trailing_optional', [14, 16]],
     ])
@@ -252,7 +252,7 @@ function compareSample(sample, file, result, reversed, enabled) {
     assert.deepEqual(active.first?.slice(0, 2) ?? null, range && [id, range])
   }
   if (text === loopOverlap && enabled.includes('loop_target.optional')) {
-    assert.deepEqual(result.groups.map(([, , hits]) => hits), [[
+    assert.deepEqual(result.groups.map(([, hits]) => hits), [[
       ['loop_head.await_context', [4, 9], 23],
       ['loop_target.optional', [11, 19], 31],
     ]])

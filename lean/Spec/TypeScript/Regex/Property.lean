@@ -5,11 +5,11 @@ namespace Spec.TypeScript.Regex
 
 open PropertyData
 
-private def word (v : View) (start : Nat) : Read String :=
+def word (v : View) (start : Nat) : Read String :=
   let stop := v.skip (fun c => c != 36 && Initial.namePart c) start
   ⟨String.ofList ((v.slice start stop).map Char.ofNat), stop, []⟩
 
-private def propertyPair (v : View) (start : Nat) (key : Read String) : Read Bool :=
+def propertyPair (v : View) (start : Nat) (key : Read String) : Read Bool :=
   let kind := names.lookup key.value
   let value := word v (key.next + 1)
   let keys := if start == key.next then [Issue.mk .nameMissing start start]
@@ -21,7 +21,7 @@ private def propertyPair (v : View) (start : Nat) (key : Read String) : Read Boo
     else []
   ⟨false, value.next, keys ++ values⟩
 
-private def singleProperty (mode : Mode) (negated : Bool) (start : Nat) (key : Read String) :
+def singleProperty (mode : Mode) (negated : Bool) (start : Nat) (key : Read String) :
     Read Bool :=
   let reject := fun f => Read.mk false key.next [Issue.mk f start key.next]
   if start == key.next then reject .loneMissing

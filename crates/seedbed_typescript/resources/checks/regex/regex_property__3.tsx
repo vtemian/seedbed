@@ -1,0 +1,1 @@
+/\P{GC=Letter}/u;

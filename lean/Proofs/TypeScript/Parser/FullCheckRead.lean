@@ -12,9 +12,9 @@ abbrev ReadOutput := core.result.Result SourceFile Error
 
 def Outcome {src : Source} {kind : file.FileKind} (limit : Nat) (x : SourceFile)
     (f : Full.SourceFile src kind.spec) : ReadOutput → Prop
-  | .Ok y => y = x ∧ Full.parseCheckedActive Full.FlowCheck.active src kind.spec = .ok f
+  | .Ok y => y = x ∧ Full.parseChecked src kind.spec = .ok f
   | .Err (.Violation issue) => ∃ i, issue.Rel i ∧
-      Full.parseCheckedActive Full.FlowCheck.active src kind.spec = .error (.inr i)
+      Full.parseChecked src kind.spec = .error (.inr i)
   | .Err .Capacity => ∃ v ∈ f.tree.visits [], limit < v.path.length
   | .Err (.File _) => False
 

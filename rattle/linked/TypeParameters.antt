@@ -32,7 +32,7 @@ from std.Path use refl, ◌∙◌, ◌≡◌
 abbrev vector : Coded (Vec Word)
 vector = Vec-coded ⦃cα = word_code⦄
 
-abbrev sequence : Plan vector values
+abbrev pub sequence : Plan vector values
 sequence = depth vector values
     (series (parse_type_param, parameter.1, separated tag, Rest tag parameter.1) true false)
 

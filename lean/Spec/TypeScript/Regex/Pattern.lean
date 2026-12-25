@@ -10,13 +10,13 @@ structure State where
   available : Bool := false
   deriving Repr
 
-private def groupStep (r : Read Groups) (available : Bool) : Read State :=
+def groupStep (r : Read Groups) (available : Bool) : Read State :=
   ⟨⟨r.value, available⟩, r.next, r.issues⟩
 
-private def advance {α} (g : Groups) (r : Read α) : Read State :=
+def advance {α} (g : Groups) (r : Read α) : Read State :=
   ⟨⟨g, true⟩, r.next, r.issues⟩
 
-private def escapeStep (ctx : Context) (g : Groups) (pos : Nat) : Read State :=
+def escapeStep (ctx : Context) (g : Groups) (pos : Nat) : Read State :=
   let v := ctx.input
   let c := v.code (pos + 1)
   if c == 98 || c == 66 then ⟨⟨g, false⟩, pos + 2, []⟩
@@ -27,7 +27,7 @@ private def escapeStep (ctx : Context) (g : Groups) (pos : Nat) : Read State :=
   else if 49 ≤ c && c ≤ 57 then groupStep (decimalReference v g pos) true
   else advance g (characterEscape ctx pos true)
 
-private def term (ctx : Context) (st : State) (pos : Nat) : Read State :=
+def term (ctx : Context) (st : State) (pos : Nat) : Read State :=
   let g := st.groups
   match ctx.input.code pos with
   | 124 => ⟨⟨g.branch, false⟩, pos + 1, []⟩

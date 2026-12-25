@@ -35,10 +35,21 @@ function visitIssues(result) {
   const groups = []
   const expanded = []
   let previousVisit = -1
-  for (const [visit, count, hits] of result.groups) {
+  for (const [visit, shared, environments] of result.groups) {
     assert.ok(Number.isSafeInteger(visit) && visit > previousVisit && visit < result.visits.length)
     previousVisit = visit
-    assert.ok(Number.isSafeInteger(count) && count > 0)
+    assert.ok(environments.length)
+    const local = new Set(shared.map(([id]) => id))
+    const literal = []
+    for (const found of environments) {
+      const extra = found.filter(([id]) => !local.has(id))
+      assert.deepEqual(found.filter(([id]) => local.has(id)), shared,
+        'Regex environments changed the local results')
+      assert.ok(extra.length <= 1 && extra.every(([id]) => id.startsWith('regex_')))
+      literal.push(...extra)
+      expanded.push(...found)
+    }
+    const hits = [...shared, ...literal.length ? [first(literal)] : []].sort((a, b) => a[2] - b[2])
     assert.ok(hits.length)
     let previousRank = -1
     for (const hit of hits) {
@@ -47,9 +58,8 @@ function visitIssues(result) {
       all.push(hit)
     }
     groups.push([visit, hits.length])
-    for (let i = 0; i < count; i++) expanded.push(...hits)
   }
-  assert.deepEqual(expanded, result.active.all, 'Regex environments changed the local results')
+  assert.deepEqual(expanded, result.active.all, 'Regex environments drift')
   assert.deepEqual(first(all), result.active.first, 'Per-visit minimum drift')
   return { all, groups }
 }
