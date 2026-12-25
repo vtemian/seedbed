@@ -41,21 +41,20 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
     { f.signature kind with parameterOuterAwait := f.awaitContext, allowArrowReturn := true }
   | .indexParameters => { f with parameterOuterAwait := false }
   | .parameterModifiers => { f with awaitContext := f.parameterOuterAwait }
-  | .parameterBinding => { f with topLevel := false }
+  | .parameterBinding => f
   | .typeParameterModifiers => { f with permitConstModifier := true }
   | .functionBody kind =>
-    { f.signature kind with
-      topLevel := false, allowReturn := true, allowArrowReturn := true, decorator := false }
+    { f.signature kind with allowArrowReturn := true, decorator := false }
   | .conciseArrow isAsync =>
-    { f with topLevel := false, yieldContext := false, awaitContext := isAsync, allowReturn := false }
+    { f with yieldContext := false, awaitContext := isAsync }
   | .classBody exported =>
-    { f with strict := true, awaitContext := exported || f.awaitContext, classMember := none }
+    { f with awaitContext := exported || f.awaitContext, classMember := none }
   | .classModifiers => { f with permitConstModifier := true, stopAtStaticBlock := true }
   | .classMember mods => { f with classMember := some mods }
   | .classNamed => { f with ambient := f.ambient || f.classMember.any (·.declared) }
   | .objectMember => { f with classMember := none }
   | .fieldInitializer => { f with yieldContext := false, awaitContext := false, allowIn := true }
-  | .staticBlock => { f with yieldContext := false, awaitContext := true, allowReturn := false }
+  | .staticBlock => { f with yieldContext := false, awaitContext := true }
   | .jsx entry => { f with jsxEntry := entry }
   | .type => { f with yieldContext := false, awaitContext := false }
   | .conditionalBound => { f with yieldContext := false, awaitContext := false, allowConditionalType := false }
@@ -69,7 +68,7 @@ def ContextFlags.enter (f : ContextFlags) : Scope → ContextFlags
   | .freshAssignment => { f with allowArrowReturn := true }
   | .decorator => { f with decorator := true, permitConstModifier := false, stopAtStaticBlock := false }
   | .conditionalTrue => { f with allowIn := true, decorator := false, allowArrowReturn := false }
-  | .strict => { f with strict := true }
+  | .strict => f
   | .ambient => { f with ambient := true }
   | .withStatement => { f with inWithStatement := true }
   | .exportBody => { f with awaitContext := true }
@@ -90,17 +89,9 @@ theorem Context.enter_jsx (ctx : Context) (parent : List (String × Source)) :
       expr.enter (.jsx (.child parent)) = child := by
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem Context.enter_externalModule (ctx : Context) (scope : Scope) :
-    (ctx.enter scope).flags.externalModule = ctx.flags.externalModule := by
-  cases scope <;> rfl
-
 theorem Context.enter_ambient (ctx : Context) (scope : Scope) (h : ctx.flags.ambient = true) :
     (ctx.enter scope).flags.ambient = true := by
   cases scope <;> first | exact h | rfl | simp [Context.enter, ContextFlags.enter, h]
-
-theorem Context.enter_strict (ctx : Context) (scope : Scope) (h : ctx.flags.strict = true) :
-    (ctx.enter scope).flags.strict = true := by
-  cases scope <;> first | exact h | rfl
 
 theorem Context.enter_withStatement (ctx : Context) :
     (ctx.enter .withStatement).flags.inWithStatement = true := rfl
@@ -157,9 +148,8 @@ theorem Context.enter_parameterModifiers (ctx : Context) (kind : FunctionKind) :
     let parameters := ctx.enter (.parameters kind)
     let modifiers := parameters.enter .parameterModifiers
     modifiers.flags.awaitContext = ctx.flags.awaitContext ∧
-    modifiers.flags.yieldContext = parameters.flags.yieldContext ∧
-    modifiers.flags.topLevel = ctx.flags.topLevel :=
-  ⟨rfl, rfl, rfl⟩
+    modifiers.flags.yieldContext = parameters.flags.yieldContext :=
+  ⟨rfl, rfl⟩
 
 theorem Context.enter_declarationHead (ctx : Context) (exported : Option Bool) (isAsync : Bool)
     (kind : FunctionKind) :
@@ -181,15 +171,14 @@ theorem Context.enter_parameterBinding (ctx : Context) (kind : FunctionKind) :
     let binding := (ctx.enter (.parameters kind)).enter .parameterBinding
     let body := ctx.enter (.functionBody kind)
     binding.flags.awaitContext = body.flags.awaitContext ∧
-    binding.flags.yieldContext = body.flags.yieldContext ∧
-    binding.flags.topLevel = false :=
-  ⟨rfl, rfl, rfl⟩
+    binding.flags.yieldContext = body.flags.yieldContext :=
+  ⟨rfl, rfl⟩
 
 theorem Context.enter_functionBody (ctx : Context) (kind : FunctionKind) :
     let inner := ctx.enter (.functionBody kind)
     inner.flags.yieldContext = (ctx.enter (.parameters kind)).flags.yieldContext ∧
     inner.flags.awaitContext = (ctx.enter (.parameters kind)).flags.awaitContext ∧
-    inner.flags.topLevel = false ∧ inner.flags.allowReturn = true ∧ inner.flags.decorator = false :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
+    inner.flags.decorator = false :=
+  ⟨rfl, rfl, rfl⟩
 
 end Spec.TypeScript.Initial

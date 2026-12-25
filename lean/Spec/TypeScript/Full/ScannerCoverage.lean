@@ -75,8 +75,6 @@ theorem fileKinds (kind : FileKind) :
     FilePass.first.context kind = ⟨kind.mode, { ambient := kind.ambient }⟩ ∧
     FilePass.reparse.context kind = ⟨kind.mode, {
       ambient := kind.ambient
-      strict := true
-      externalModule := true
       awaitContext := !kind.ambient }⟩ := by
   cases kind <;> decide +kernel
 

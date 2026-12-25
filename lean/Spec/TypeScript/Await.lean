@@ -39,17 +39,13 @@ def advance : AwaitCursor α → Nat → AwaitCursor α
     else .reparse (next :: rest)
 
 def context (cursor : AwaitCursor α) : Context :=
-  let ctx := Context.forFile kind externalModule
+  let ctx := Context.forFile kind
   match cursor with
   | .reparse _ => { ctx with flags.awaitContext := kind.reparseAwait externalModule true }
   | _ => ctx
 
 theorem context_mode (cursor : AwaitCursor α) :
     (context kind externalModule cursor).mode = kind.mode := by cases cursor <;> rfl
-
-theorem context_module (cursor : AwaitCursor α) :
-    (context kind externalModule cursor).flags.externalModule = externalModule := by
-  cases cursor <;> rfl
 
 theorem begin_await_iff (first : α) (rest : List α) :
     (context kind externalModule (beginFile info kind externalModule (first :: rest))).flags.awaitContext =

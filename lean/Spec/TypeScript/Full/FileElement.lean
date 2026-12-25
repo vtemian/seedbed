@@ -11,7 +11,7 @@ inductive FilePass where
   deriving DecidableEq, Repr
 
 def FilePass.context (kind : FileKind) : FilePass → Context
-  | .first => .forFile kind false
+  | .first => .forFile kind
   | .reparse => AwaitCursor.context kind true (.reparse ([] : List AwaitMark))
 
 theorem FilePass.context_mode (kind : FileKind) (pass : FilePass) :
@@ -19,7 +19,7 @@ theorem FilePass.context_mode (kind : FileKind) (pass : FilePass) :
 
 theorem FilePass.reparse_context {kind : FileKind} (h : kind.ambient = false) :
     let ctx := FilePass.reparse.context kind
-    ctx.flags.awaitContext = true ∧ ctx.flags.externalModule = true ∧ ctx.flags.strict = true := by
+    ctx.flags.awaitContext = true := by
   simp [context, AwaitCursor.context, Context.forFile, FileKind.reparseAwait, h]
 
 def elementReply (src : Source) (kind : FileKind) (pass : FilePass) (pos : Nat) : Reply Node :=
