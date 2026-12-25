@@ -35,7 +35,11 @@ theorem arrow_priority : ANGLE_ARROW.val = 333 := by
   rfl
 
 def ops (src : Slice U8) (x : SourceFile) : Operations :=
-  ⟨check_view.next x, fun h _ => evaluate src x h⟩
+  ⟨check_view.next x, fun h _ best => do
+    let found ← check_view.header x h
+    match found with
+    | none => ok best
+    | some info => evaluate src x h info best⟩
 
 def apply_check (p : Usize) (readSpan : Result (Option text.Span)) : Evaluator :=
   fun best => do
@@ -87,19 +91,21 @@ theorem jsx_spec (all : check_view.Complete (specSource src) x)
 
 theorem evaluate_spec (all : check_view.Complete (specSource src) x)
     {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) :
-    Implements env ⟨n, path⟩ (Full.rankedChecks Full.DialectCheck.active) (evaluate src x h) := by
+    Implements env ⟨n, path⟩ (Full.rankedChecks Full.DialectCheck.active)
+      (evaluate src x h info) := by
   have privateName := @apply_check_spec env ⟨n, path⟩ ENUM_MEMBER_PRIVATE_NAME Full.EnumCheck.entry _
     (by rw [enum_priority]; exact Full.EnumCheck.index)
     (check.check_enum_member_check_using all node)
   have attributes := @jsx_spec src x all h n node env bytes path
   have assertion := @apply_check_spec env ⟨n, path⟩ ANGLE_ASSERTION Full.DialectCheck.assertion _
     (by rw [assertion_priority]; exact Full.DialectCheck.assertion_index)
-    (check.dialect.check_angle_check_using all node env kind path .Assertion)
+    (check.dialect.check_angle_check_using all node hdr env kind path .Assertion)
   have arrow := @apply_check_spec env ⟨n, path⟩ ANGLE_ARROW Full.DialectCheck.arrow _
     (by rw [arrow_priority]; exact Full.DialectCheck.arrow_index)
-    (check.dialect.check_angle_check_using all node env kind path .Arrow)
+    (check.dialect.check_angle_check_using all node hdr env kind path .Arrow)
   intro b a previous
   have verified := (privateName.append (attributes.append (assertion.append arrow))) previous
   rw [enum_priority, assertion_priority, arrow_priority] at verified
@@ -116,7 +122,9 @@ theorem sound (all : check_view.Complete (specSource src) x) (env : Full.CheckEn
   refine Sound.independent ?_ Full.DialectCheck.independent ?_
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
-  · intro h n s fs node _
-    exact evaluate_spec all node env bytes kind (Full.CheckCursor.path fs)
+  · intro h n s fs node _ b a previous
+    apply WP.spec_bind (all.header node)
+    rintro _ ⟨info, rfl, hdr⟩
+    exact evaluate_spec all node hdr env bytes kind (Full.CheckCursor.path fs) previous
 
 end seedbed_typescript.parser.full.checked

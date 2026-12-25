@@ -96,16 +96,16 @@ pub(crate) fn check_module_placement(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && let Some(above) = parent(path, 0)
+    if let Some(above) = parent(path, 0)
         && let Some(outer) = header(file, above)
     {
         if !scope(outer.tag) {
-            return misplaced(src, file, node, &info);
+            return misplaced(src, file, node, info);
         }
-        if let Some(span) = keyword(file, node, &info) {
+        if let Some(span) = keyword(file, node, info) {
             return Some(marks::emit_keyword(span));
         }
     }

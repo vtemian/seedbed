@@ -111,15 +111,14 @@ private theorem keyword_spec (all : Complete (specSource src) x)
     cases v.kind == .identifier <;> exact (WP.spec_ok _).mpr rfl
 
 theorem check_module_placement_ready (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_module_placement src x h s ⦃ r => Found r
+    check_module_placement src x h info s ⦃ r => Found r
       (Full.ChoiceModulePlacement.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.placementIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Modules.placement_eq, check_module_placement, Full.Modules.placement]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (signatures.owner_spec path)
   intro owner found
   generalize (Full.CheckCursor.path fs).head?.map Full.Ancestor.parent = value at found ⊢
@@ -142,10 +141,11 @@ theorem check_module_placement_ready (all : Complete (specSource src) x)
 
 theorem check_module_placement_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_module_placement src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_module_placement src x h info s ⦃ r => Found r
       (Full.ChoiceModulePlacement.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_module_placement_ready (complete_file valid) incoming path f.env rfl
+  check_module_placement_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.module_placement

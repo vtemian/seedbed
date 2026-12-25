@@ -33,12 +33,14 @@ variable {src : Source} {file : SourceFile} {h : Handle} {n : Full.Node}
   {s : Stack} {fs : List Full.CheckCursor.Frame}
 
 theorem index_candidates_spec (all : check_view.Complete src file)
-    (incoming : check_view.At src file h n) (path : (check_view.projection src file).Path s fs)
+    (incoming : check_view.At src file h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n)
+    (path : (check_view.projection src file).Path s fs)
     (env : Full.CheckEnv) :
-    index_candidates file h s ⦃ r => r.Exact
+    index_candidates file h info s ⦃ r => r.Exact
       (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ := by
   rw [index_candidates, Full.IndexCheck.ordered]
-  apply WP.spec_bind (check.index.check_index_check_using all incoming path)
+  apply WP.spec_bind (check.index.check_index_check_using all incoming hdr path)
   intro report good
   apply WP.spec_mono (pair_spec good)
   intro pair rel

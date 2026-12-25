@@ -245,15 +245,13 @@ pub(crate) fn check_attribute_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        return match site(info.tag) {
-            Site::Call => called(src, file, node),
-            Site::Entry => entry(src, file, node, path),
-            Site::List => listed(src, file, node, &info, path),
-            Site::Other => None,
-        };
+    match site(info.tag) {
+        Site::Call => called(src, file, node),
+        Site::Entry => entry(src, file, node, path),
+        Site::List => listed(src, file, node, info, path),
+        Site::Other => None,
     }
-    None
 }

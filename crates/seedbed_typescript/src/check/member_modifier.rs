@@ -145,11 +145,11 @@ fn modifier(path: &Stack) -> bool {
 pub(crate) fn check_member_modifier(
     src: &[u8],
     file: &SourceFile,
-    node: Handle,
+    _node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
     if modifier(path)
-        && let Some(info) = header(file, node)
         && let Some(owner) = parent(path, 0)
         && let Some(holder) = header(file, owner)
         && let Some(above) = parent(path, 1)

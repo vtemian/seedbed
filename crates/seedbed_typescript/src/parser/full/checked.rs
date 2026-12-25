@@ -1,4 +1,5 @@
 use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
+use super::check_view::Header;
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::accessor_check::check_accessor_check;
 use crate::check::ambient_check::check_ambient_check;
@@ -260,55 +261,63 @@ impl<'a> Suite<'a> {
     }
 
     #[must_use]
-    pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
-        let directives = check_directives(self.src, self.file, node, path);
-        let names = check_strict_names(self.src, self.file, node, path);
-        let abrupt = abrupt_candidates(self.src, self.file, node, path);
-        let loop_head = check_loop_head(self.src, self.file, node, path);
+    pub fn survey(&self, node: Handle, path: &Stack) -> Option<Candidates> {
+        if let Some(info) = check_view::header(self.file, node) {
+            return Some(self.candidates(node, &info, path));
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn candidates(&self, node: Handle, info: &Header, path: &Stack) -> Candidates {
+        let directives = check_directives(self.src, self.file, node, info, path);
+        let names = check_strict_names(self.src, self.file, node, info, path);
+        let abrupt = abrupt_candidates(self.src, self.file, node, info, path);
+        let loop_head = check_loop_head(self.src, self.file, node, info, path);
         let assignment_target = check_assignment_target(self.src, self.file, node, path);
-        let update_target = check_update_target(self.src, self.file, node);
-        let loop_target = check_loop_target(self.src, self.file, node);
+        let update_target = check_update_target(self.src, self.file, node, info);
+        let loop_target = check_loop_target(self.src, self.file, node, info);
         let operators = check_operator_check(self.src, self.file, node, path);
-        let meta = check_meta_check(self.src, self.file, node, path);
-        let private_use = check_private_check(self.src, self.file, node, path);
-        let super_use = check_super_check(self.file, node, path);
-        let rest = check_rest_pattern(self.src, self.file, node, path);
-        let spread = check_spread_pattern(self.src, self.file, node, path);
+        let meta = check_meta_check(self.src, self.file, node, info, path);
+        let private_use = check_private_check(self.src, self.file, node, info, path);
+        let super_use = check_super_check(self.file, node, info, path);
+        let rest = check_rest_pattern(self.src, self.file, node, info, path);
+        let spread = check_spread_pattern(self.src, self.file, node, info, path);
         let objects = check_objects(self.src, self.file, node, path);
-        let resources = check_variable_context(self.src, self.file, node, path);
-        let parameters = check_parameter_check(self.src, self.file, node, path);
-        let receiver = check_receiver_check(self.src, self.file, node, path);
-        let property = check_parameter_property(self.src, self.file, node, path);
-        let waits = check_await_check(self.src, self.file, node, path);
-        let yields = check_yield_check(self.src, self.file, node);
-        let defaults = check_parameter_default(self.src, self.file, node, path);
-        let accessor = check_accessor_check(self.src, self.file, node, path);
-        let ctor = check_constructor_check(self.file, node);
-        let method = check_method_check(self.src, self.file, node, path);
-        let generator = check_generator_check(self.file, node, path, method);
-        let heritage = check_heritage_check(self.src, self.file, node, path);
-        let class_private = check_class_private(self.src, self.file, node, path);
+        let resources = check_variable_context(self.src, self.file, node, info, path);
+        let parameters = check_parameter_check(self.src, self.file, node, info, path);
+        let receiver = check_receiver_check(self.src, self.file, node, info, path);
+        let property = check_parameter_property(self.src, self.file, node, info, path);
+        let waits = check_await_check(self.src, self.file, node, info, path);
+        let yields = check_yield_check(self.src, self.file, node, info);
+        let defaults = check_parameter_default(self.src, self.file, node, info, path);
+        let accessor = check_accessor_check(self.src, self.file, node, info, path);
+        let ctor = check_constructor_check(self.file, node, info);
+        let method = check_method_check(self.src, self.file, node, info, path);
+        let generator = check_generator_check(self.file, node, info, path, method);
+        let heritage = check_heritage_check(self.src, self.file, node, info, path);
+        let class_private = check_class_private(self.src, self.file, node, info, path);
         let fields = check_fields(self.src, self.file, node, path);
-        let decorator = check_decorator_check(self.src, self.file, node, path);
-        let members = member_candidates(self.src, self.file, node, path);
-        let generic_parameter = check_generic_parameter(self.src, self.file, node, path);
-        let reserved_name = check_reserved_type_name(self.src, self.file, node, path);
-        let angles = check_angle_list(self.src, self.file, node, path);
-        let tuples = check_tuple_check(self.file, node);
-        let type_context = check_type_context(self.src, self.file, node, path);
-        let predicate = check_predicate_check(self.src, self.file, node, path);
-        let indices = index_candidates(self.file, node, path);
-        let type_operator = check_type_operator_check(self.src, self.file, node, path);
-        let placement = check_module_placement(self.src, self.file, node, path);
-        let ambient = check_ambient_check(self.src, self.file, node, path);
-        let ambient_module = check_ambient_module_check(self.src, self.file, node, path);
-        let namespaces = check_namespace_check(self.src, self.file, node, path);
-        let import_clause = check_import_clause_check(self.src, self.file, node, path);
-        let import_argument = check_import_argument(self.src, self.file, node, path);
-        let attributes = check_attribute_check(self.src, self.file, node, path);
-        let variables = check_variable_list(self.file, node, path);
-        let binding = check_variable_binding(self.src, self.file, node, path);
-        let leaves = leaf_candidates(self.src, self.file, node, path);
+        let decorator = check_decorator_check(self.src, self.file, node, info, path);
+        let members = member_candidates(self.src, self.file, node, info, path);
+        let generic_parameter = check_generic_parameter(self.src, self.file, node, info, path);
+        let reserved_name = check_reserved_type_name(self.src, self.file, node, info, path);
+        let angles = check_angle_list(self.src, self.file, node, info, path);
+        let tuples = check_tuple_check(self.file, node, info);
+        let type_context = check_type_context(self.src, self.file, node, info, path);
+        let predicate = check_predicate_check(self.src, self.file, node, info, path);
+        let indices = index_candidates(self.file, node, info, path);
+        let type_operator = check_type_operator_check(self.src, self.file, node, info, path);
+        let placement = check_module_placement(self.src, self.file, node, info, path);
+        let ambient = check_ambient_check(self.src, self.file, node, info, path);
+        let ambient_module = check_ambient_module_check(self.src, self.file, node, info, path);
+        let namespaces = check_namespace_check(self.src, self.file, node, info, path);
+        let import_clause = check_import_clause_check(self.src, self.file, node, info, path);
+        let import_argument = check_import_argument(self.src, self.file, node, info, path);
+        let attributes = check_attribute_check(self.src, self.file, node, info, path);
+        let variables = check_variable_list(self.file, node, info, path);
+        let binding = check_variable_binding(self.src, self.file, node, info, path);
+        let leaves = leaf_candidates(self.src, self.file, node, info, path);
         Candidates {
             directives,
             names,
@@ -376,16 +385,22 @@ fn jsx(src: &[u8], file: &SourceFile, node: Handle, best: Option<Issue>) -> Opti
     record(best, JSX_COMMA_EXPRESSION, hit.comma)
 }
 
-fn evaluate(src: &[u8], file: &SourceFile, node: Handle, best: Option<Issue>) -> Option<Issue> {
+fn evaluate(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    best: Option<Issue>,
+) -> Option<Issue> {
     let best = record(
         best,
         ENUM_MEMBER_PRIVATE_NAME,
         check_enum_member_check(file, node),
     );
     let best = jsx(src, file, node, best);
-    let assertion = check_angle_check(file, node, Angle::Assertion);
+    let assertion = check_angle_check(file, node, info, Angle::Assertion);
     let best = record(best, ANGLE_ASSERTION, assertion);
-    let arrow = check_angle_check(file, node, Angle::Arrow);
+    let arrow = check_angle_check(file, node, info, Angle::Arrow);
     record(best, ANGLE_ARROW, arrow)
 }
 
@@ -404,14 +419,20 @@ fn pair(priority: usize, problem: Option<Issue>, separate: Option<Issue>) -> Pai
     }
 }
 
-fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
-    let result = check_index_check(file, node, path);
+fn index_candidates(file: &SourceFile, node: Handle, info: &Header, path: &Stack) -> Pair {
+    let result = check_index_check(file, node, info, path);
     pair(202, result.problem, result.comma)
 }
 
-fn abrupt_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Abrupt {
-    let duplicate = check_switch(src, file, node);
-    let line = check_throw(file, node);
+fn abrupt_candidates(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Abrupt {
+    let duplicate = check_switch(src, file, node, info);
+    let line = check_throw(file, node, info);
     let control = check_control_flow(src, file, node, path);
     let labels = check_labels(src, file, node, path, &control);
     Abrupt {
@@ -422,22 +443,34 @@ fn abrupt_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) 
     }
 }
 
-fn member_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Members {
+fn member_candidates(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Members {
     Members {
-        modifiers: check_modifier_check(src, file, node, path),
-        member_modifier: check_member_modifier(src, file, node, path),
-        class_member: check_class_member_check(src, file, node, path),
+        modifiers: check_modifier_check(src, file, node, info, path),
+        member_modifier: check_member_modifier(src, file, node, info, path),
+        class_member: check_class_member_check(src, file, node, info, path),
         overload: check_overload_check(src, file, node, path),
     }
 }
 
-fn leaf_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Leaves {
+fn leaf_candidates(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Leaves {
     Leaves {
-        jsdoc: check_jsdoc_type_check(src, file, node),
-        dialect: evaluate(src, file, node, None),
-        dynamic_name: check_dynamic_name(src, file, node, path),
-        form: check_form_check(src, file, node, path),
-        regex: check_regex(src, file, node),
+        jsdoc: check_jsdoc_type_check(src, file, node, info),
+        dialect: evaluate(src, file, node, info, None),
+        dynamic_name: check_dynamic_name(src, file, node, info, path),
+        form: check_form_check(src, file, node, info, path),
+        regex: check_regex(src, file, node, info),
     }
 }
 
@@ -675,7 +708,10 @@ impl View for Suite<'_> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        merge_local(&self.candidates(node, path), best)
+        match self.survey(node, path) {
+            Some(hits) => merge_local(&hits, best),
+            None => best,
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::check::operand;
 use crate::parser::full::check_stack::Handle;
-use crate::parser::full::check_view::{Tag, header};
+use crate::parser::full::check_view::{Header, Tag, header};
 use crate::parser::full::{SourceFile, roles};
 use crate::text::Span;
 
@@ -90,9 +90,13 @@ fn expression(tag: Tag) -> bool {
     )
 }
 
-pub(crate) fn check_loop_target(src: &[u8], file: &SourceFile, node: Handle) -> Slots {
-    if let Some(info) = header(file, node)
-        && iteration(info.tag)
+pub(crate) fn check_loop_target(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+) -> Slots {
+    if iteration(info.tag)
         && let Some(init) = roles::first(file, node, 7)
         && let Some(initial) = header(file, init)
         && expression(initial.tag)

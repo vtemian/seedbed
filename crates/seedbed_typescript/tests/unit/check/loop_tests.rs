@@ -90,7 +90,9 @@ impl View for Observed<'_> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let hits = self.suite.candidates(node, path);
+        let Some(hits) = self.suite.survey(node, path) else {
+            return best;
+        };
         let head = &hits.loop_head;
         for (priority, span) in [
             (19, head.declarations.multiple),

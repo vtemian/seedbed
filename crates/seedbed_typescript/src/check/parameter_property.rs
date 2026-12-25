@@ -68,17 +68,17 @@ pub(crate) fn check_parameter_property(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && parameter(info.tag)
+    if parameter(info.tag)
         && declares(file, node)
         && let Some(owner) = parent(path, 0)
         && let Some(outer) = header(file, owner)
         && signature(outer.tag)
     {
         let built = constructor(outer.tag) && has(file, owner, 21);
-        return classify(src, file, node, &info, built);
+        return classify(src, file, node, info, built);
     }
     None
 }

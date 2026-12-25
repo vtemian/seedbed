@@ -148,15 +148,14 @@ pub(crate) fn check_angle_list(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     _path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        if class_like(info.tag) || signature(info.tag) {
-            return group(src, file, node, 19, true);
-        }
-        if arguments(src, file, node, &info) {
-            return group(src, file, node, 12, false);
-        }
+    if class_like(info.tag) || signature(info.tag) {
+        return group(src, file, node, 19, true);
+    }
+    if arguments(src, file, node, info) {
+        return group(src, file, node, 12, false);
     }
     None
 }

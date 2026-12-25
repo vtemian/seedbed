@@ -189,64 +189,65 @@ variable {src : Slice U8} {x : SourceFile}
 
 theorem candidates_spec (all : check_view.Complete (specSource src) x)
     {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n)
     {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (check_view.projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
     (external : x.external.isSome = env.externalModule) :
-    Suite.candidates ⟨src, x⟩ h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    Suite.candidates ⟨src, x⟩ h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [Suite.candidates]
-  apply WP.spec_bind (check.directives.check_directives_using all node path env bytes)
+  apply WP.spec_bind (check.directives.check_directives_using all node hdr path env bytes)
   intro directives directiveHit
-  apply WP.spec_bind (check.strict_names.check_strict_names_using all node path env bytes kind
+  apply WP.spec_bind (check.strict_names.check_strict_names_using all node hdr path env bytes kind
     external)
   intro names nameHit
-  apply WP.spec_bind (abrupt_candidates_spec all node path env bytes kind)
+  apply WP.spec_bind (abrupt_candidates_spec all node hdr path env bytes kind)
   intro abrupt abruptHit
-  apply WP.spec_bind (check.loop_head.check_loop_head_using src all node path env bytes kind external)
+  apply WP.spec_bind (check.loop_head.check_loop_head_using src all node hdr path env bytes kind external)
   intro heads headsHit
   apply WP.spec_bind (check.write.check_assignment_target_using src all node path env bytes kind)
   intro assign assignHit
-  apply WP.spec_bind (check.write.check_update_target_using src all node env bytes kind
+  apply WP.spec_bind (check.write.check_update_target_using src all node hdr env bytes kind
     (Full.CheckCursor.path fs))
   intro update updateHit
-  apply WP.spec_bind (check.reference.check_loop_target_using src all node env bytes kind
+  apply WP.spec_bind (check.reference.check_loop_target_using src all node hdr env bytes kind
     (Full.CheckCursor.path fs))
   intro targets targetsHit
   apply WP.spec_bind (check.operator.check_operator_check_using src all node path env bytes kind)
   intro op opHit
-  apply WP.spec_bind (check.meta.check_meta_check_using src all node path env bytes)
+  apply WP.spec_bind (check.meta.check_meta_check_using src all node hdr path env bytes)
   intro metaUse metaHit
-  apply WP.spec_bind (check.private_check.check_private_check_using src all node path env bytes)
+  apply WP.spec_bind (check.private_check.check_private_check_using src all node hdr path env bytes)
   intro privateUse privateHit
-  apply WP.spec_bind (check.super_check.check_super_check_using all node path env)
+  apply WP.spec_bind (check.super_check.check_super_check_using all node hdr path env)
   intro superUse superHit
-  apply WP.spec_bind (check.pattern.check_rest_pattern_using src all node path env bytes kind)
+  apply WP.spec_bind (check.pattern.check_rest_pattern_using src all node hdr path env bytes kind)
   intro rest restHit
-  apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node path env bytes kind)
+  apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node hdr path env bytes kind)
   intro spread spreadHit
   apply WP.spec_bind (check.object_check.check_objects_ready all node path env bytes)
   intro object objectHit
-  apply WP.spec_bind (check.variable_context.check_variable_context_using src all node path env
+  apply WP.spec_bind (check.variable_context.check_variable_context_using src all node hdr path env
     bytes kind external)
   intro resources resourceHit
-  apply WP.spec_bind (check.parameter_check.check_parameter_check_ready all node path env)
+  apply WP.spec_bind (check.parameter_check.check_parameter_check_ready all node hdr path env)
   intro parameters hp
-  apply WP.spec_bind (check.receiver_check.check_receiver_check_ready all node path env bytes)
+  apply WP.spec_bind (check.receiver_check.check_receiver_check_ready all node hdr path env bytes)
   intro receiver hr
-  apply WP.spec_bind (check.parameter_property.check_parameter_property_ready all node path env
+  apply WP.spec_bind (check.parameter_property.check_parameter_property_ready all node hdr path env
     bytes)
   intro property ho
-  apply WP.spec_bind (check.suspension.check_await_check_using src all node path env bytes kind
+  apply WP.spec_bind (check.suspension.check_await_check_using src all node hdr path env bytes kind
     external)
   intro waits waitHit
-  apply WP.spec_bind (check.suspension.check_yield_check_using src all node env bytes kind
+  apply WP.spec_bind (check.suspension.check_yield_check_using src all node hdr env bytes kind
     (Full.CheckCursor.path fs))
   intro yields yieldHit
-  apply WP.spec_bind (check.suspension.check_parameter_default_using src all node path env bytes
+  apply WP.spec_bind (check.suspension.check_parameter_default_using src all node hdr path env bytes
     kind)
   intro defaults defaultHit
-  apply WP.spec_bind (check.accessor_check.check_accessor_check_ready all node path env bytes)
+  apply WP.spec_bind (check.accessor_check.check_accessor_check_ready all node hdr path env bytes)
   intro accessor ha
   have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver property
       accessor :=
@@ -254,24 +255,24 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      Reports.exact_hits Full.ChoiceReceiverCheck.registered hr,
      Reports.exact_hits Full.ChoiceParameterProperty.registered ho,
      Reports.exact_hits Full.ChoiceAccessorCheck.registered ha⟩
-  apply WP.spec_bind (check.constructor_check.plan.check_constructor_check_using all node env
+  apply WP.spec_bind (check.constructor_check.plan.check_constructor_check_using all node hdr env
     (Full.CheckCursor.path fs))
   intro ctor hc
-  apply WP.spec_bind (check.method_check.check_method_check_ready all node path env bytes)
+  apply WP.spec_bind (check.method_check.check_method_check_ready all node hdr path env bytes)
   intro method hm
-  apply WP.spec_bind (check.generator_check.check_generator_check_ready all node path env hm)
+  apply WP.spec_bind (check.generator_check.check_generator_check_ready all node hdr path env hm)
   intro generator hg
   have methods : MethodHits env ⟨n, Full.CheckCursor.path fs⟩ ctor method generator :=
     ⟨Reports.exact_hits Full.ChoiceConstructorCheck.registered hc,
      Reports.exact_hits Full.ChoiceMethodCheck.registered hm,
      Reports.exact_hits Full.ChoiceGeneratorCheck.registered hg⟩
-  apply WP.spec_bind (check.heritage_check.check_heritage_check_ready all node path env bytes kind)
+  apply WP.spec_bind (check.heritage_check.check_heritage_check_ready all node hdr path env bytes kind)
   intro heritage hh
-  apply WP.spec_bind (check.class_private.check_class_private_ready all node env bytes)
+  apply WP.spec_bind (check.class_private.check_class_private_ready all node hdr env bytes)
   intro hidden hPrivate
   apply WP.spec_bind (check.field_check.check_fields_ready all node path env bytes kind)
   rintro fields ⟨hField, initialHit⟩
-  apply WP.spec_bind (check.decorator_check.check_decorator_check_ready all node path env bytes kind)
+  apply WP.spec_bind (check.decorator_check.check_decorator_check_ready all node hdr path env bytes kind)
   intro decorator hd
   have classes : ClassHits env ⟨n, Full.CheckCursor.path fs⟩ heritage hidden fields
       decorator :=
@@ -279,15 +280,15 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      Reports.exact_hits Full.ChoiceClassPrivate.registered hPrivate,
      Reports.exact_hits Full.ChoiceFieldCheck.registered hField, initialHit,
      Reports.exact_hits Full.ChoiceDecoratorCheck.registered hd⟩
-  have gathered : member_candidates src x h s ⦃ r =>
+  have gathered : member_candidates src x h info s ⦃ r =>
       MemberHits env ⟨n, Full.CheckCursor.path fs⟩ r ⦄ := by
     rw [member_candidates]
-    apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node path env)
+    apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node hdr path env)
     intro modifier hModifier
-    apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node path env bytes
+    apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node hdr path env bytes
       kind)
     intro member hMember
-    apply WP.spec_bind (check.class_member_check.check_class_member_check_ready all node path env
+    apply WP.spec_bind (check.class_member_check.check_class_member_check_ready all node hdr path env
       bytes)
     intro pair hPair
     apply WP.spec_bind (check.overload_check.check_overload_check_ready all node path env bytes
@@ -300,47 +301,47 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
        Reports.exact_hits Full.ChoiceOverloadCheck.registered hOverload⟩
   apply WP.spec_bind gathered
   intro grouped_ memberHits
-  apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node path env
+  apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node hdr path env
     bytes kind)
   intro generic hpGeneric
-  apply WP.spec_bind (check.reserved_type_name.check_reserved_type_name_ready all node path env
+  apply WP.spec_bind (check.reserved_type_name.check_reserved_type_name_ready all node hdr path env
     bytes)
   intro reserved hpReserved
-  apply WP.spec_bind (check.angle_list.check_angle_list_ready all node path env bytes kind)
+  apply WP.spec_bind (check.angle_list.check_angle_list_ready all node hdr path env bytes kind)
   intro angles hpAngles
   have generics : GenericHits env ⟨n, Full.CheckCursor.path fs⟩ generic reserved angles :=
     ⟨Reports.exact_hits Full.ChoiceGenericParameter.registered hpGeneric,
      Reports.exact_hits Full.ChoiceReservedTypeName.registered hpReserved,
      Reports.exact_hits Full.ChoiceAngleList.registered hpAngles⟩
-  apply WP.spec_bind (check.tuple.check_tuple_check_using all node env (Full.CheckCursor.path fs))
+  apply WP.spec_bind (check.tuple.check_tuple_check_using all node hdr env (Full.CheckCursor.path fs))
   intro tuple tupleHit
-  apply WP.spec_bind (check.type_context.check_type_context_ready all node path env bytes kind)
+  apply WP.spec_bind (check.type_context.check_type_context_ready all node hdr path env bytes kind)
   intro context hctx
-  apply WP.spec_bind (check.predicate_check.check_predicate_check_ready all node path env bytes)
+  apply WP.spec_bind (check.predicate_check.check_predicate_check_ready all node hdr path env bytes)
   intro pred hpred
-  apply WP.spec_bind (index_candidates_spec all node path env)
+  apply WP.spec_bind (index_candidates_spec all node hdr path env)
   intro idx idxHit
-  apply WP.spec_bind (check.type_operator_check.check_type_operator_check_ready all node path
+  apply WP.spec_bind (check.type_operator_check.check_type_operator_check_ready all node hdr path
     env bytes kind)
   intro operator hop
-  apply WP.spec_bind (check.module_placement.check_module_placement_ready all node path env bytes
+  apply WP.spec_bind (check.module_placement.check_module_placement_ready all node hdr path env bytes
     kind)
   intro placement hPlacement
-  apply WP.spec_bind (check.ambient_check.check_ambient_check_ready all node path env bytes kind)
+  apply WP.spec_bind (check.ambient_check.check_ambient_check_ready all node hdr path env bytes kind)
   intro ambient hAmbient
-  apply WP.spec_bind (check.ambient_module_check.check_ambient_module_check_ready all node path
+  apply WP.spec_bind (check.ambient_module_check.check_ambient_module_check_ready all node hdr path
     env bytes kind external)
   intro ambientModule hAmbientModule
-  apply WP.spec_bind (check.namespace_check.check_namespace_check_ready all node path env kind
+  apply WP.spec_bind (check.namespace_check.check_namespace_check_ready all node hdr path env kind
     external)
   intro namespaces hNamespaces
-  apply WP.spec_bind (check.import_clause_check.check_import_clause_check_ready all node path env
+  apply WP.spec_bind (check.import_clause_check.check_import_clause_check_ready all node hdr path env
     bytes kind)
   intro clause hClause
-  apply WP.spec_bind (check.import_argument.check_import_argument_ready all node path env bytes
+  apply WP.spec_bind (check.import_argument.check_import_argument_ready all node hdr path env bytes
     kind)
   intro argument hArgument
-  apply WP.spec_bind (check.attribute_check.check_attribute_check_ready all node path env bytes
+  apply WP.spec_bind (check.attribute_check.check_attribute_check_ready all node hdr path env bytes
     kind)
   intro attributes hAttributes
   have moduleHits : ModuleHits env ⟨n, Full.CheckCursor.path fs⟩ placement ambient
@@ -352,16 +353,16 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      Reports.exact_hits Full.ChoiceImportClauseCheck.registered hClause,
      Reports.exact_hits Full.ChoiceImportArgument.registered hArgument,
      Reports.exact_hits Full.ChoiceAttributeCheck.registered hAttributes⟩
-  apply WP.spec_bind (check.variable_list.check_variable_list_using all node path env)
+  apply WP.spec_bind (check.variable_list.check_variable_list_using all node hdr path env)
   intro lists variableHit
-  apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node path env
+  apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node hdr path env
     bytes)
   intro binding bindingHit
   have types : TypeHits env ⟨n, Full.CheckCursor.path fs⟩ context pred operator :=
     ⟨Reports.exact_hits Full.ChoiceTypeContext.registered hctx,
      Reports.exact_hits Full.ChoicePredicateCheck.registered hpred,
      Reports.exact_hits Full.ChoiceTypeOperatorCheck.registered hop⟩
-  have gatheredLeaves : leaf_candidates src x h s ⦃ r =>
+  have gatheredLeaves : leaf_candidates src x h info s ⦃ r =>
       AllHits r.jsdoc (Full.JSDocCheck.entries.filterMap
         (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       Winner r.dialect (Full.firstIssue ((Full.rankedChecks Full.DialectCheck.active).filterMap
@@ -372,18 +373,18 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
         (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       Winner r.regex (check.regex.log.regexBest env n) ⦄ := by
     rw [leaf_candidates]
-    apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
+    apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node hdr env bytes kind
       (Full.CheckCursor.path fs))
     intro jsdoc hjsdoc
-    apply WP.spec_bind (evaluate_spec all node env bytes kind (Full.CheckCursor.path fs)
+    apply WP.spec_bind (evaluate_spec all node hdr env bytes kind (Full.CheckCursor.path fs)
       Winner.none)
     intro last lastHit
     rw [Full.runRanked_eq] at lastHit
-    apply WP.spec_bind (check.dynamic_name.check_dynamic_name_ready all node path env)
+    apply WP.spec_bind (check.dynamic_name.check_dynamic_name_ready all node hdr path env)
     intro late hName
-    apply WP.spec_bind (check.form_check.check_form_check_ready all node path env bytes kind)
+    apply WP.spec_bind (check.form_check.check_form_check_ready all node hdr path env bytes kind)
     intro form hForm
-    apply WP.spec_bind (check.regex.check_regex_using src all node env bytes)
+    apply WP.spec_bind (check.regex.check_regex_using src all node hdr env bytes)
     intro regex regexHit
     exact (WP.spec_ok _).mpr ⟨hjsdoc, lastHit,
       Reports.exact_hits Full.ChoiceDynamicName.registered hName,
@@ -396,9 +397,28 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
      moduleHits, hjsdoc, lastHit, lateName, lateForm, regexHit⟩
 
+theorem survey_spec (all : check_view.Complete (specSource src) x)
+    {h : Handle} {n : Full.Node} (node : check_view.At (specSource src) x h n)
+    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs)
+    (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (kind : x.source_kind.spec = env.kind)
+    (external : x.external.isSome = env.externalModule) :
+    Suite.survey ⟨src, x⟩ h s ⦃ r => ∃ hits, r = some hits ∧
+      hits.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+  rw [Suite.survey]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
+  apply WP.spec_bind (candidates_spec all node hdr path env bytes kind external)
+  intro hits rel
+  exact (WP.spec_ok _).mpr ⟨hits, rfl, rel⟩
+
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
-  ⟨check_view.next x, fun h s =>
-    Prepared.applyTo (Suite.candidates ⟨src, x⟩ h s) merge_local⟩
+  ⟨check_view.next x, fun h s best => do
+    let found ← Suite.survey ⟨src, x⟩ h s
+    match found with
+    | none => ok best
+    | some hits => merge_local hits best⟩
 
 theorem group_sound (all : check_view.Complete (specSource src) x)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
@@ -411,10 +431,8 @@ theorem group_sound (all : check_view.Complete (specSource src) x)
     exact check_view.next_spec all node suffix
   · intro h n s fs b a node path previous
     rw [check.regex.log.visit_split env _ fresh]
-    change (do
-      let values ← Suite.candidates ⟨src, x⟩ h s
-      merge_local values b) ⦃ r => Winner r _ ⦄
-    apply WP.spec_bind (candidates_spec all node path env bytes kind external)
-    exact fun _ valid => merge_local_spec valid previous
+    apply WP.spec_bind (survey_spec all node path env bytes kind external)
+    rintro _ ⟨hits, rfl, valid⟩
+    exact merge_local_spec valid previous
 
 end seedbed_typescript.parser.full.checked

@@ -87,7 +87,9 @@ impl View for Recording<'_> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let hits = self.suite.candidates(node, path);
+        let Some(hits) = self.suite.survey(node, path) else {
+            return best;
+        };
         if hits.method.is_some() || hits.generator.is_some() {
             self.groups
                 .lock()

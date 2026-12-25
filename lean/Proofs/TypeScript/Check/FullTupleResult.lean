@@ -48,11 +48,10 @@ private theorem optional_rest_spec (all : Complete src x) (node : At src x h n)
       apply (WP.spec_ok _).mpr <;> simp [on, hdr.span]
 
 theorem check_tuple_check_using (all : Complete src x) (node : At src x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (env : Full.CheckEnv) (path : List Full.Ancestor) :
-    check_tuple_check x h ⦃ r => r.Rel env ⟨n, path⟩ ⦄ := by
+    check_tuple_check x h info ⦃ r => r.Rel env ⟨n, path⟩ ⦄ := by
   rw [check_tuple_check]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [tuple_eq, named_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   by_cases root : n.kind = .tupleType
   · rw [ite_eq_left root]

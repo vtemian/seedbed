@@ -2085,14 +2085,14 @@ structure check.jump.Slots where
   continue_target : Option text.Span
 
 /-- [seedbed_typescript::check::flow::Control]
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 166:0-169:1
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 169:0-172:1
     Visibility: public -/
 structure check.flow.Control where
   jumps : check.jump.Slots
   returns : check.flow.Returns
 
 /-- [seedbed_typescript::check::flow::Labels]
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 171:0-175:1
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 174:0-178:1
     Visibility: public -/
 structure check.flow.Labels where
   duplicate : Option text.Span
@@ -5952,14 +5952,14 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::checked::Pair]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 173:0-176:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 174:0-177:1
     Visibility: public -/
 structure parser.full.checked.Pair where
   first : Option parser.full.check_stack.Issue
   second : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Abrupt]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 178:0-183:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 179:0-184:1
     Visibility: public -/
 structure parser.full.checked.Abrupt where
   duplicate : Option text.Span
@@ -5968,7 +5968,7 @@ structure parser.full.checked.Abrupt where
   labels : check.flow.Labels
 
 /-- [seedbed_typescript::parser::full::checked::Members]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 185:0-190:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 186:0-191:1
     Visibility: public -/
 structure parser.full.checked.Members where
   modifiers : Option parser.full.check_stack.Issue
@@ -5977,7 +5977,7 @@ structure parser.full.checked.Members where
   overload : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Leaves]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 192:0-198:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 193:0-199:1
     Visibility: public -/
 structure parser.full.checked.Leaves where
   jsdoc : Option parser.full.check_stack.Issue
@@ -5987,7 +5987,7 @@ structure parser.full.checked.Leaves where
   regex : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Candidates]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 200:0-249:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 201:0-250:1
     Visibility: public -/
 structure parser.full.checked.Candidates where
   directives : check.directives.Hits
@@ -6040,7 +6040,7 @@ structure parser.full.checked.Candidates where
   leaves : parser.full.checked.Leaves
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 251:0-254:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 252:0-255:1
     Visibility: public -/
 structure parser.full.checked.Suite where
   src : Slice Std.U8
@@ -6066,7 +6066,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 687:0-691:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 723:0-727:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where

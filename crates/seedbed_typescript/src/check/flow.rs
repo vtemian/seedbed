@@ -1,7 +1,7 @@
 use crate::check::jump;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Tag, child, header};
+use crate::parser::full::check_view::{Header, Tag, child, header};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
@@ -58,9 +58,13 @@ fn case_block(tag: Tag) -> bool {
     matches!(tag, Tag::CaseBlock)
 }
 
-pub(crate) fn check_switch(src: &[u8], file: &SourceFile, node: Handle) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && case_block(info.tag)
+pub(crate) fn check_switch(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+) -> Option<Span> {
+    if case_block(info.tag)
         && let Some(pos) = second(file, node)
     {
         return default_range(src, file, pos);
@@ -76,9 +80,8 @@ fn identifier(tag: Tag) -> bool {
     matches!(tag, Tag::Identifier)
 }
 
-pub(crate) fn check_throw(file: &SourceFile, node: Handle) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && throwing(info.tag)
+pub(crate) fn check_throw(file: &SourceFile, node: Handle, info: &Header) -> Option<Span> {
+    if throwing(info.tag)
         && !info.flags.ambient
         && let Some(expr) = child(file, node, 0, 0)
         && let Some(value) = header(file, expr)

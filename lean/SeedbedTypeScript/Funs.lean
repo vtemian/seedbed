@@ -23897,26 +23897,22 @@ def check.signatures.parent
 def check.accessor_check.check_accessor_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.accessor_check.accessor info.tag
-    if b
-    then
-      let o1 ← check.signatures.parent path 0#usize
+  let b ← check.accessor_check.accessor info.tag
+  if b
+  then
+    let o ← check.signatures.parent path 0#usize
+    match o with
+    | none => ok none
+    | some p =>
+      let o1 ← parser.full.check_view.header file p
       match o1 with
       | none => ok none
-      | some p =>
-        let o2 ← parser.full.check_view.header file p
-        match o2 with
-        | none => ok none
-        | some owner =>
-          check.accessor_check.inspect src file node info owner.tag
-    else ok none
+      | some owner => check.accessor_check.inspect src file node info owner.tag
+  else ok none
 
 /-- [seedbed_typescript::check::ambient_check::marks::emit_declare]:
     Source: 'crates/seedbed_typescript/src/check/ambient_check/marks.rs', lines 4:0-9:1 -/
@@ -40784,24 +40780,21 @@ def check.ambient_check.inside
         ok (some i)
 
 /-- [seedbed_typescript::check::ambient_check::check_ambient_check]:
-    Source: 'crates/seedbed_typescript/src/check/ambient_check.rs', lines 353:0-368:1 -/
+    Source: 'crates/seedbed_typescript/src/check/ambient_check.rs', lines 353:0-367:1 -/
 def check.ambient_check.check_ambient_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.ambient_check.source_file info.tag
-    if b
-    then check.ambient_check.root src file node
-    else
-      if info.flags.ambient
-      then check.ambient_check.inside src file node info path
-      else ok none
+  let b ← check.ambient_check.source_file info.tag
+  if b
+  then check.ambient_check.root src file node
+  else
+    if info.flags.ambient
+    then check.ambient_check.inside src file node info path
+    else ok none
 
 /-- [seedbed_typescript::check::ambient_module_check::marks::emit_quoted]:
     Source: 'crates/seedbed_typescript/src/check/ambient_module_check/marks.rs', lines 4:0-9:1 -/
@@ -44187,21 +44180,18 @@ def check.ambient_module_check.contained
   else ok none
 
 /-- [seedbed_typescript::check::ambient_module_check::check_ambient_module_check]:
-    Source: 'crates/seedbed_typescript/src/check/ambient_module_check.rs', lines 240:0-253:1 -/
+    Source: 'crates/seedbed_typescript/src/check/ambient_module_check.rs', lines 240:0-251:1 -/
 def check.ambient_module_check.check_ambient_module_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.modifier_check.ambient_module file node info
-    if b
-    then check.ambient_module_check.module src file node path info
-    else check.ambient_module_check.contained src file node path info
+  let b ← check.modifier_check.ambient_module file node info
+  if b
+  then check.ambient_module_check.module src file node path info
+  else check.ambient_module_check.contained src file node path info
 
 /-- [seedbed_typescript::check::angle_list::marks::emit_empty_parameters]:
     Source: 'crates/seedbed_typescript/src/check/angle_list/marks.rs', lines 4:0-9:1 -/
@@ -47501,29 +47491,26 @@ def check.signatures.signature
   ok (core.option.Option.is_some o)
 
 /-- [seedbed_typescript::check::angle_list::check_angle_list]:
-    Source: 'crates/seedbed_typescript/src/check/angle_list.rs', lines 147:0-162:1 -/
+    Source: 'crates/seedbed_typescript/src/check/angle_list.rs', lines 147:0-161:1 -/
 def check.angle_list.check_angle_list
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (_path : parser.full.check_stack.Stack) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.accessor_check.class_like info.tag
-    if b
+  let b ← check.accessor_check.class_like info.tag
+  if b
+  then check.angle_list.group src file node 19#usize true
+  else
+    let b1 ← check.signatures.signature info.tag
+    if b1
     then check.angle_list.group src file node 19#usize true
     else
-      let b1 ← check.signatures.signature info.tag
-      if b1
-      then check.angle_list.group src file node 19#usize true
-      else
-        let b2 ← check.angle_list.arguments src file node info
-        if b2
-        then check.angle_list.group src file node 12#usize false
-        else ok none
+      let b2 ← check.angle_list.arguments src file node info
+      if b2
+      then check.angle_list.group src file node 12#usize false
+      else ok none
 
 /-- [seedbed_typescript::check::attribute::key::{impl core::clone::Clone for seedbed_typescript::check::attribute::key::Key}::clone]:
     Source: 'crates/seedbed_typescript/src/check/attribute/key.rs', lines 5:9-5:14
@@ -53204,26 +53191,23 @@ def check.attribute_check.called
         else ok none
 
 /-- [seedbed_typescript::check::attribute_check::check_attribute_check]:
-    Source: 'crates/seedbed_typescript/src/check/attribute_check.rs', lines 244:0-259:1 -/
+    Source: 'crates/seedbed_typescript/src/check/attribute_check.rs', lines 244:0-257:1 -/
 def check.attribute_check.check_attribute_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let s ← check.attribute_check.site info.tag
-    match s with
-    | check.attribute_check.Site.Call =>
-      check.attribute_check.called src file node
-    | check.attribute_check.Site.Entry =>
-      check.attribute_check.entry src file node path
-    | check.attribute_check.Site.List =>
-      check.attribute_check.listed src file node info path
-    | check.attribute_check.Site.Other => ok none
+  let s ← check.attribute_check.site info.tag
+  match s with
+  | check.attribute_check.Site.Call =>
+    check.attribute_check.called src file node
+  | check.attribute_check.Site.Entry =>
+    check.attribute_check.entry src file node path
+  | check.attribute_check.Site.List =>
+    check.attribute_check.listed src file node info path
+  | check.attribute_check.Site.Other => ok none
 
 /-- [seedbed_typescript::check::class_member_check::marks::emit_prototype]:
     Source: 'crates/seedbed_typescript/src/check/class_member_check/marks.rs', lines 4:0-9:1 -/
@@ -58168,83 +58152,80 @@ def check.property_key.public_word
 def check.class_member_check.check_class_member_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.class_member_check.sort info.tag
   match o with
   | none => ok none
-  | some info =>
-    let o1 ← check.class_member_check.sort info.tag
+  | some sort =>
+    let o1 ← check.signatures.parent path 0#usize
     match o1 with
     | none => ok none
-    | some sort =>
-      let o2 ← check.signatures.parent path 0#usize
+    | some owner =>
+      let o2 ← parser.full.check_view.header file owner
       match o2 with
       | none => ok none
-      | some owner =>
-        let o3 ← parser.full.check_view.header file owner
-        match o3 with
-        | none => ok none
-        | some outer =>
-          let b ← check.accessor_check.class_like outer.tag
-          if b
-          then
-            let o4 ← check.property_key.member_key src file node
+      | some outer =>
+        let b ← check.accessor_check.class_like outer.tag
+        if b
+        then
+          let o3 ← check.property_key.member_key src file node
+          match o3 with
+          | none => ok none
+          | some key =>
+            let o4 ← parser.full.roles.read file node 4#usize
             match o4 with
             | none => ok none
-            | some key =>
-              let o5 ← parser.full.roles.read file node 4#usize
-              match o5 with
-              | none => ok none
-              | some «name» =>
-                let s ← check.modifiers.collect file node
-                if outer.flags.ambient
+            | some «name» =>
+              let s ← check.modifiers.collect file node
+              if outer.flags.ambient
+              then
+                let o5 ←
+                  check.class_member_check.find src file owner
+                    { key, sort, seen := s }
+                match o5 with
+                | none => ok none
+                | some other =>
+                  check.class_member_check.pair { key, sort, seen := s } other
+                    «name».span
+              else
+                let b1 := core.option.Option.is_some s.in_static
+                if b1
                 then
-                  let o6 ←
-                    check.class_member_check.find src file owner
-                      { key, sort, seen := s }
-                  match o6 with
-                  | none => ok none
-                  | some other =>
-                    check.class_member_check.pair { key, sort, seen := s }
-                      other «name».span
-                else
-                  let b1 := core.option.Option.is_some s.in_static
-                  if b1
+                  let s1 ←
+                    lift (Array.to_slice
+                      (Array.make 9#usize [
+                        112#u8, 114#u8, 111#u8, 116#u8, 111#u8, 116#u8, 121#u8,
+                        112#u8, 101#u8
+                        ]))
+                  let b2 ← check.property_key.public_word src key s1
+                  if b2
                   then
-                    let s1 ←
-                      lift (Array.to_slice
-                        (Array.make 9#usize [
-                          112#u8, 114#u8, 111#u8, 116#u8, 111#u8, 116#u8,
-                          121#u8, 112#u8, 101#u8
-                          ]))
-                    let b2 ← check.property_key.public_word src key s1
-                    if b2
-                    then
-                      let i ←
-                        check.class_member_check.marks.emit_prototype
-                          «name».span
-                      ok (some i)
-                    else
-                      let o6 ←
-                        check.class_member_check.find src file owner
-                          { key, sort, seen := s }
-                      match o6 with
-                      | none => ok none
-                      | some other =>
-                        check.class_member_check.pair { key, sort, seen := s }
-                          other «name».span
+                    let i ←
+                      check.class_member_check.marks.emit_prototype
+                        «name».span
+                    ok (some i)
                   else
-                    let o6 ←
+                    let o5 ←
                       check.class_member_check.find src file owner
                         { key, sort, seen := s }
-                    match o6 with
+                    match o5 with
                     | none => ok none
                     | some other =>
                       check.class_member_check.pair { key, sort, seen := s }
                         other «name».span
-          else ok none
+                else
+                  let o5 ←
+                    check.class_member_check.find src file owner
+                      { key, sort, seen := s }
+                  match o5 with
+                  | none => ok none
+                  | some other =>
+                    check.class_member_check.pair { key, sort, seen := s }
+                      other «name».span
+        else ok none
 
 /-- [seedbed_typescript::check::class_private::marks::emit_static_instance]:
     Source: 'crates/seedbed_typescript/src/check/class_private/marks.rs', lines 4:0-9:1 -/
@@ -59994,22 +59975,19 @@ def check.class_private.first_conflict
 def check.class_private.check_class_private
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (_path : parser.full.check_stack.Stack) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.class_private.class info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.locate file node 8#usize
-      match o1 with
-      | none => ok none
-      | some slot =>
-        check.class_private.first_conflict src file { owner := node, slot }
-    else ok none
+  let b ← check.class_private.class info.tag
+  if b
+  then
+    let o ← parser.full.roles.locate file node 8#usize
+    match o with
+    | none => ok none
+    | some slot =>
+      check.class_private.first_conflict src file { owner := node, slot }
+  else ok none
 
 /-- [seedbed_typescript::check::constructor_check::plan::owner]:
     Source: 'crates/seedbed_typescript/src/check/constructor_check/plan.rs', lines 6:0-8:1 -/
@@ -60293,31 +60271,28 @@ def check.observe.inner_range
     | some first => ok (some { first with stop := list.span.stop })
 
 /-- [seedbed_typescript::check::constructor_check::plan::check_constructor_check]:
-    Source: 'crates/seedbed_typescript/src/check/constructor_check/plan.rs', lines 10:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/check/constructor_check/plan.rs', lines 10:0-30:1 -/
 def check.constructor_check.plan.check_constructor_check
   (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some current =>
-    let b ← check.constructor_check.plan.owner current.tag
-    if b
-    then
-      let o1 ← check.observe.inner_range file node 1#usize
+  let b ← check.constructor_check.plan.owner info.tag
+  if b
+  then
+    let o ← check.observe.inner_range file node 1#usize
+    match o with
+    | none =>
+      let o1 ← check.observe.child_span file node 3#usize
       match o1 with
-      | none =>
-        let o2 ← check.observe.child_span file node 3#usize
-        match o2 with
-        | none => ok none
-        | some span => ok (some { priority := 103#usize, span })
-      | some span => ok (some { priority := 102#usize, span })
-    else ok none
+      | none => ok none
+      | some span => ok (some { priority := 103#usize, span })
+    | some span => ok (some { priority := 102#usize, span })
+  else ok none
 
 /-- [seedbed_typescript::check::flow::is_boundary]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 93:0-105:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 96:0-108:1 -/
 def check.flow.is_boundary
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -65008,33 +64983,30 @@ def check.decorator_check.consistent
 def check.decorator_check.check_decorator_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.decorator_check.decorator info.tag
-    if b
-    then
-      let o1 ← check.signatures.parent path 0#usize
+  let b ← check.decorator_check.decorator info.tag
+  if b
+  then
+    let o ← check.signatures.parent path 0#usize
+    match o with
+    | none => ok none
+    | some h =>
+      let o1 ← parser.full.check_view.header file h
       match o1 with
       | none => ok none
-      | some h =>
-        let o2 ← parser.full.check_view.header file h
-        match o2 with
-        | none => ok none
-        | some owner =>
-          let st ← check.decorator_check.summarize file h info.span.start
-          let body ← check.signatures.has file h 21#usize
-          let b1 ← check.decorator_check.class_parent file path
-          let b2 ←
-            check.decorator_check.allowed owner.tag b1 body st.restricted
-          if b2
-          then check.decorator_check.consistent src file node info.span st
-          else check.decorator_check.placement src file info.span owner body
-    else ok none
+      | some owner =>
+        let st ← check.decorator_check.summarize file h info.span.start
+        let body ← check.signatures.has file h 21#usize
+        let b1 ← check.decorator_check.class_parent file path
+        let b2 ←
+          check.decorator_check.allowed owner.tag b1 body st.restricted
+        if b2
+        then check.decorator_check.consistent src file node info.span st
+        else check.decorator_check.placement src file info.span owner body
+  else ok none
 
 /-- [seedbed_typescript::check::dialect::{impl core::clone::Clone for seedbed_typescript::check::dialect::Angle}::clone]:
     Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 6:9-6:14
@@ -66686,31 +66658,28 @@ def check.dialect.arrow
     else ok none
 
 /-- [seedbed_typescript::check::dialect::check_angle_check]:
-    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 103:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dialect.rs', lines 102:0-124:1 -/
 def check.dialect.check_angle_check
   (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) (angle : check.dialect.Angle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (angle : check.dialect.Angle) :
   Result (Option text.Span)
   := do
   let fk ← parser.full.source_file.SourceFile.kind file
   let b ← check.dialect.restricted fk
   if b
   then
-    let o ← parser.full.check_view.header file node
-    match o with
-    | none => ok none
-    | some info =>
-      match angle with
-      | check.dialect.Angle.Assertion =>
-        let b1 ← check.dialect.assertion_expression info.tag
-        if b1
-        then ok (some info.span)
-        else ok none
-      | check.dialect.Angle.Arrow =>
-        let b1 ← check.dialect.arrow_function info.tag
-        if b1
-        then check.dialect.arrow file node
-        else ok none
+    match angle with
+    | check.dialect.Angle.Assertion =>
+      let b1 ← check.dialect.assertion_expression info.tag
+      if b1
+      then ok (some info.span)
+      else ok none
+    | check.dialect.Angle.Arrow =>
+      let b1 ← check.dialect.arrow_function info.tag
+      if b1
+      then check.dialect.arrow file node
+      else ok none
   else ok none
 
 /-- [seedbed_typescript::check::directives::site]:
@@ -68762,26 +68731,23 @@ def check.directives.hits
   ok { parameter, statement }
 
 /-- [seedbed_typescript::check::directives::check_directives]:
-    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 129:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check/directives.rs', lines 129:0-141:1 -/
 def check.directives.check_directives
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.directives.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.directives.hits none none
-  | some info =>
-    let s ← check.directives.site info.tag
-    match s with
-    | check.directives.Site.Parameter =>
-      let o1 ← check.directives.parameter src file node path info.span
-      check.directives.hits o1 none
-    | check.directives.Site.Statement =>
-      let o1 ← check.directives.statement src file path info.span
-      check.directives.hits none o1
-    | check.directives.Site.Other => check.directives.hits none none
+  let s ← check.directives.site info.tag
+  match s with
+  | check.directives.Site.Parameter =>
+    let o ← check.directives.parameter src file node path info.span
+    check.directives.hits o none
+  | check.directives.Site.Statement =>
+    let o ← check.directives.statement src file path info.span
+    check.directives.hits none o
+  | check.directives.Site.Other => check.directives.hits none none
 
 /-- [seedbed_typescript::check::dynamic_name::marks::emit_enum_member]:
     Source: 'crates/seedbed_typescript/src/check/dynamic_name/marks.rs', lines 4:0-9:1 -/
@@ -71985,21 +71951,18 @@ def check.dynamic_name.owner
   ok (¬ b)
 
 /-- [seedbed_typescript::check::dynamic_name::check_dynamic_name]:
-    Source: 'crates/seedbed_typescript/src/check/dynamic_name.rs', lines 194:0-206:1 -/
+    Source: 'crates/seedbed_typescript/src/check/dynamic_name.rs', lines 194:0-205:1 -/
 def check.dynamic_name.check_dynamic_name
   (_src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.dynamic_name.owner info.tag
-    if b
-    then check.dynamic_name.named file node info path
-    else ok none
+  let b ← check.dynamic_name.owner info.tag
+  if b
+  then check.dynamic_name.named file node info path
+  else ok none
 
 /-- [seedbed_typescript::check::field_check::marks::emit_constructor_name]:
     Source: 'crates/seedbed_typescript/src/check/field_check/marks.rs', lines 4:0-9:1 -/
@@ -74643,27 +74606,24 @@ def check.flow.case_block
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::check_switch]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 61:0-69:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 61:0-73:1 -/
 def check.flow.check_switch
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option text.Span)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.flow.case_block info.tag
-    if b
-    then
-      let o1 ← check.flow.second file node
-      match o1 with
-      | none => ok none
-      | some pos => check.flow.default_range src file pos
-    else ok none
+  let b ← check.flow.case_block info.tag
+  if b
+  then
+    let o ← check.flow.second file node
+    match o with
+    | none => ok none
+    | some pos => check.flow.default_range src file pos
+  else ok none
 
 /-- [seedbed_typescript::check::flow::throwing]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 71:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 75:0-77:1 -/
 def check.flow.throwing (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
@@ -74911,7 +74871,7 @@ def check.flow.throwing (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::identifier]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 75:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 79:0-81:1 -/
 def check.flow.identifier
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -75160,41 +75120,38 @@ def check.flow.identifier
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::check_throw]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 79:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 83:0-94:1 -/
 def check.flow.check_throw
   (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option text.Span)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.flow.throwing info.tag
-    if b
-    then
-      if info.flags.ambient
-      then ok none
-      else
-        let o1 ← parser.full.check_view.child file node 0#usize 0#usize
+  let b ← check.flow.throwing info.tag
+  if b
+  then
+    if info.flags.ambient
+    then ok none
+    else
+      let o ← parser.full.check_view.child file node 0#usize 0#usize
+      match o with
+      | none => ok none
+      | some expr =>
+        let o1 ← parser.full.check_view.header file expr
         match o1 with
         | none => ok none
-        | some expr =>
-          let o2 ← parser.full.check_view.header file expr
-          match o2 with
-          | none => ok none
-          | some value =>
-            let b1 ← check.flow.identifier value.tag
-            if b1
-            then
-              if value.span.start = value.span.stop
-              then ok (some value.span)
-              else ok none
+        | some value =>
+          let b1 ← check.flow.identifier value.tag
+          if b1
+          then
+            if value.span.start = value.span.stop
+            then ok (some value.span)
             else ok none
-    else ok none
+          else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::flow::boundary]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 109:4-119:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 112:4-122:1 -/
 @[rust_loop]
 def check.flow.boundary_loop
   (file : parser.full.source_file.SourceFile)
@@ -75223,7 +75180,7 @@ def check.flow.boundary_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::flow::boundary]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 107:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 110:0-122:1 -/
 @[reducible]
 def check.flow.boundary
   (file : parser.full.source_file.SourceFile)
@@ -75233,7 +75190,7 @@ def check.flow.boundary
   check.flow.boundary_loop file path 0#usize
 
 /-- [seedbed_typescript::check::flow::returning]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 121:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 124:0-126:1 -/
 def check.flow.returning (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
@@ -75481,7 +75438,7 @@ def check.flow.returning (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::static_block]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 125:0-127:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 128:0-130:1 -/
 def check.flow.static_block
   (scope : Option parser.full.check_view.Tag) : Result Bool := do
   match scope with
@@ -75734,7 +75691,7 @@ def check.flow.static_block
     | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::setter]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 129:0-131:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 132:0-134:1 -/
 def check.flow.setter
   (scope : Option parser.full.check_view.Tag) : Result Bool := do
   match scope with
@@ -75987,7 +75944,7 @@ def check.flow.setter
     | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::flow::value_gate]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 133:0-135:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 136:0-138:1 -/
 def check.flow.value_gate
   (scope : Option parser.full.check_view.Tag) (value : Bool) :
   Result Bool
@@ -75998,7 +75955,7 @@ def check.flow.value_gate
   else ok false
 
 /-- [seedbed_typescript::check::flow::choose]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 137:0-139:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 140:0-142:1 -/
 def check.flow.choose
   (enabled : Bool) (range : Option text.Span) : Result (Option text.Span) := do
   if enabled
@@ -76006,7 +75963,7 @@ def check.flow.choose
   else ok none
 
 /-- [seedbed_typescript::check::flow::classify]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 141:0-147:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 144:0-150:1 -/
 def check.flow.classify
   (scope : Option parser.full.check_view.Tag) (value : Bool)
   (range : Option text.Span) :
@@ -76021,7 +75978,7 @@ def check.flow.classify
   ok { outside := o, in_static := o1, setter := o2 }
 
 /-- [seedbed_typescript::check::flow::returns]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 149:0-164:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 152:0-167:1 -/
 def check.flow.returns
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -77540,7 +77497,7 @@ def check.jump.collect
     check.jump.slots fault info.span
 
 /-- [seedbed_typescript::check::flow::check_control_flow]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 177:0-186:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 180:0-189:1 -/
 def check.flow.check_control_flow
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -77637,7 +77594,7 @@ def check.jump.duplicate
     else ok none
 
 /-- [seedbed_typescript::check::flow::check_labels]:
-    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 188:0-201:1 -/
+    Source: 'crates/seedbed_typescript/src/check/flow.rs', lines 191:0-204:1 -/
 def check.flow.check_labels
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -85460,36 +85417,31 @@ def check.form_check.method
     else ok none
 
 /-- [seedbed_typescript::check::form_check::check_form_check]:
-    Source: 'crates/seedbed_typescript/src/check/form_check.rs', lines 378:0-401:1 -/
+    Source: 'crates/seedbed_typescript/src/check/form_check.rs', lines 378:0-399:1 -/
 def check.form_check.check_form_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let f ← check.form_check.form info.tag
-    match f with
-    | check.form_check.Form.Import => check.form_check.imported file node
-    | check.form_check.Form.Assignment => check.form_check.assigned file node
-    | check.form_check.Form.Accessor =>
-      check.form_check.accessor file node path
-    | check.form_check.Form.Type =>
-      check.form_check.type_declaration file node path
-    | check.form_check.Form.Arrow => check.form_check.arrow src file node
-    | check.form_check.Form.If => check.form_check.branch file node
-    | check.form_check.Form.Catch => check.form_check.caught src file node
-    | check.form_check.Form.Class =>
-      check.form_check.class src file node info.span
-    | check.form_check.Form.Assertion =>
-      check.form_check.assertion src file node
-    | check.form_check.Form.Property => check.form_check.property file node
-    | check.form_check.Form.Method =>
-      check.form_check.method file node path info.span
-    | check.form_check.Form.Other => ok none
+  let f ← check.form_check.form info.tag
+  match f with
+  | check.form_check.Form.Import => check.form_check.imported file node
+  | check.form_check.Form.Assignment => check.form_check.assigned file node
+  | check.form_check.Form.Accessor => check.form_check.accessor file node path
+  | check.form_check.Form.Type =>
+    check.form_check.type_declaration file node path
+  | check.form_check.Form.Arrow => check.form_check.arrow src file node
+  | check.form_check.Form.If => check.form_check.branch file node
+  | check.form_check.Form.Catch => check.form_check.caught src file node
+  | check.form_check.Form.Class =>
+    check.form_check.class src file node info.span
+  | check.form_check.Form.Assertion => check.form_check.assertion src file node
+  | check.form_check.Form.Property => check.form_check.property file node
+  | check.form_check.Form.Method =>
+    check.form_check.method file node path info.span
+  | check.form_check.Form.Other => ok none
 
 /-- [seedbed_typescript::check::generator_check::marks::emit_ambient]:
     Source: 'crates/seedbed_typescript/src/check/generator_check/marks.rs', lines 4:0-9:1 -/
@@ -86045,28 +85997,23 @@ def check.generator_check.star_issue
 def check.generator_check.check_generator_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
   (method : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.generator_check.eligible info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.read file node 23#usize
-      match o1 with
-      | none => ok none
-      | some star =>
-        let b1 ← check.generator_check.reported_object file path method
-        if b1
-        then ok none
-        else
-          check.generator_check.star_issue file node info.flags.ambient
-            star.span
-    else ok none
+  let b ← check.generator_check.eligible info.tag
+  if b
+  then
+    let o ← parser.full.roles.read file node 23#usize
+    match o with
+    | none => ok none
+    | some star =>
+      let b1 ← check.generator_check.reported_object file path method
+      if b1
+      then ok none
+      else
+        check.generator_check.star_issue file node info.flags.ambient star.span
+  else ok none
 
 /-- [seedbed_typescript::check::generic_parameter::marks::emit_required]:
     Source: 'crates/seedbed_typescript/src/check/generic_parameter/marks.rs', lines 4:0-9:1 -/
@@ -87849,31 +87796,27 @@ def check.generic_parameter.parameter_name
 def check.generic_parameter.check_generic_parameter
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.generic_parameter.parameter info.tag
-    if b
-    then
-      let o1 ← parser.full.check_stack.Stack.ancestor path 0#usize
+  let b ← check.generic_parameter.parameter info.tag
+  if b
+  then
+    let o ← parser.full.check_stack.Stack.ancestor path 0#usize
+    match o with
+    | none => ok none
+    | some frame =>
+      let o1 ← parser.full.check_view.header file frame.parent
       match o1 with
       | none => ok none
-      | some frame =>
-        let o2 ← parser.full.check_view.header file frame.parent
+      | some owner =>
+        let o2 ← check.generic_parameter.modifiers file node owner.tag
         match o2 with
-        | none => ok none
-        | some owner =>
-          let o3 ← check.generic_parameter.modifiers file node owner.tag
-          match o3 with
-          | none =>
-            check.generic_parameter.parameter_name src file node frame
-              info.span
-          | some _ => ok o3
-    else ok none
+        | none =>
+          check.generic_parameter.parameter_name src file node frame info.span
+        | some _ => ok o2
+  else ok none
 
 /-- [seedbed_typescript::check::heritage_check::marks::emit_repeat_extends]:
     Source: 'crates/seedbed_typescript/src/check/heritage_check/marks.rs', lines 4:0-9:1 -/
@@ -89510,35 +89453,32 @@ def check.heritage_check.element
             implementation
 
 /-- [seedbed_typescript::check::heritage_check::check_heritage_check]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 244:0-273:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 244:0-272:1 -/
 def check.heritage_check.check_heritage_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.heritage_check.is_clause info.tag
-    if b
-    then
-      let o1 ← check.signatures.parent path 0#usize
+  let b ← check.heritage_check.is_clause info.tag
+  if b
+  then
+    let o ← check.signatures.parent path 0#usize
+    match o with
+    | none => ok none
+    | some outer =>
+      let o1 ← check.heritage_check.keyword file node info.tag
       match o1 with
       | none => ok none
-      | some outer =>
-        let o2 ← check.heritage_check.keyword file node info.tag
-        match o2 with
-        | none => ok none
-        | some word =>
-          check.heritage_check.clause src file
-            { node, start := info.span.start, word } outer
-    else
-      let b1 ← check.heritage_check.applied info.tag
-      if b1
-      then check.heritage_check.element src file node path info.span
-      else ok none
+      | some word =>
+        check.heritage_check.clause src file
+          { node, start := info.span.start, word } outer
+  else
+    let b1 ← check.heritage_check.applied info.tag
+    if b1
+    then check.heritage_check.element src file node path info.span
+    else ok none
 
 /-- [seedbed_typescript::check::import_argument::marks::emit_module]:
     Source: 'crates/seedbed_typescript/src/check/import_argument/marks.rs', lines 4:0-9:1 -/
@@ -91243,29 +91183,26 @@ def check.import_argument.module
           else ok none
 
 /-- [seedbed_typescript::check::import_argument::check_import_argument]:
-    Source: 'crates/seedbed_typescript/src/check/import_argument.rs', lines 136:0-155:1 -/
+    Source: 'crates/seedbed_typescript/src/check/import_argument.rs', lines 136:0-153:1 -/
 def check.import_argument.check_import_argument
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.import_argument.import_type info.tag
-    if b
-    then check.import_argument.type_argument file node
-    else
-      let b1 ← check.import_argument.call info.tag
-      if b1
-      then
-        let b2 ← check.import_argument.target src file node
-        if b2
-        then check.import_argument.arguments file node info
-        else ok none
-      else check.import_argument.module src file node info.tag path
+  let b ← check.import_argument.import_type info.tag
+  if b
+  then check.import_argument.type_argument file node
+  else
+    let b1 ← check.import_argument.call info.tag
+    if b1
+    then
+      let b2 ← check.import_argument.target src file node
+      if b2
+      then check.import_argument.arguments file node info
+      else ok none
+    else check.import_argument.module src file node info.tag path
 
 /-- [seedbed_typescript::check::import_clause_check::marks::emit_type_default]:
     Source: 'crates/seedbed_typescript/src/check/import_clause_check/marks.rs', lines 4:0-9:1 -/
@@ -93909,35 +93846,32 @@ def check.import_clause_check.quoted
         else ok none
 
 /-- [seedbed_typescript::check::import_clause_check::check_import_clause_check]:
-    Source: 'crates/seedbed_typescript/src/check/import_clause_check.rs', lines 173:0-195:1 -/
+    Source: 'crates/seedbed_typescript/src/check/import_clause_check.rs', lines 173:0-193:1 -/
 def check.import_clause_check.check_import_clause_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let s ← check.import_clause_check.shape info.tag
-    match s with
-    | check.import_clause_check.Shape.Clause =>
-      check.import_clause_check.clause src file node info.span
-    | check.import_clause_check.Shape.Import =>
-      let o1 ← check.ambient_check.declared file node 0#usize
-      match o1 with
-      | none => ok none
-      | some span =>
-        let i ← check.import_clause_check.marks.emit_declare span
-        ok (some i)
-    | check.import_clause_check.Shape.Alias =>
-      check.import_clause_check.alias file node info
-    | check.import_clause_check.Shape.Export =>
-      check.import_clause_check.exported src file node
-    | check.import_clause_check.Shape.Specifier =>
-      check.import_clause_check.quoted file node path
-    | check.import_clause_check.Shape.Other => ok none
+  let s ← check.import_clause_check.shape info.tag
+  match s with
+  | check.import_clause_check.Shape.Clause =>
+    check.import_clause_check.clause src file node info.span
+  | check.import_clause_check.Shape.Import =>
+    let o ← check.ambient_check.declared file node 0#usize
+    match o with
+    | none => ok none
+    | some span =>
+      let i ← check.import_clause_check.marks.emit_declare span
+      ok (some i)
+  | check.import_clause_check.Shape.Alias =>
+    check.import_clause_check.alias file node info
+  | check.import_clause_check.Shape.Export =>
+    check.import_clause_check.exported src file node
+  | check.import_clause_check.Shape.Specifier =>
+    check.import_clause_check.quoted file node path
+  | check.import_clause_check.Shape.Other => ok none
 
 /-- [seedbed_typescript::check::index::{impl core::clone::Clone for seedbed_typescript::check::index::Policy}::clone]:
     Source: 'crates/seedbed_typescript/src/check/index.rs', lines 12:9-12:14
@@ -95390,39 +95324,36 @@ def check.index.parameters
   ok { problem, comma := o1 }
 
 /-- [seedbed_typescript::check::index::check_index_check]:
-    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 152:0-178:1 -/
+    Source: 'crates/seedbed_typescript/src/check/index.rs', lines 152:0-181:1 -/
 def check.index.check_index_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.index.Report
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok { problem := none, comma := none }
-  | some info =>
-    let b ← check.index.signature info.tag
-    if b
-    then
-      let b1 ← check.index.in_class file path
-      let o1 ← check.index.bad file node (check.index.Policy.Owner b1)
+  let b ← check.index.signature info.tag
+  if b
+  then
+    let b1 ← check.index.in_class file path
+    let o ← check.index.bad file node (check.index.Policy.Owner b1)
+    match o with
+    | none =>
+      let o1 ← parser.full.check_view.items file node 1#usize
       match o1 with
-      | none =>
-        let o2 ← parser.full.check_view.items file node 1#usize
-        match o2 with
-        | none => ok { problem := none, comma := none }
-        | some list => check.index.parameters file node info.span list
-      | some m =>
-        let b2 ← check.index.decorator m.tag
-        if b2
-        then ok { problem := none, comma := none }
-        else
-          ok
-            {
-              problem := (some { priority := 200#usize, span := m.span }),
-              comma := none
-            }
-    else ok { problem := none, comma := none }
+      | none => ok { problem := none, comma := none }
+      | some list => check.index.parameters file node info.span list
+    | some m =>
+      let b2 ← check.index.decorator m.tag
+      if b2
+      then ok { problem := none, comma := none }
+      else
+        ok
+          {
+            problem := (some { priority := 200#usize, span := m.span }),
+            comma := none
+          }
+  else ok { problem := none, comma := none }
 
 /-- [seedbed_typescript::check::jsdoc_type_check::route]:
     Source: 'crates/seedbed_typescript/src/check/jsdoc_type_check.rs', lines 16:0-30:1 -/
@@ -96404,25 +96335,22 @@ def check.jsdoc_type_check.dotted
   else ok none
 
 /-- [seedbed_typescript::check::jsdoc_type_check::check_jsdoc_type_check]:
-    Source: 'crates/seedbed_typescript/src/check/jsdoc_type_check.rs', lines 67:0-80:1 -/
+    Source: 'crates/seedbed_typescript/src/check/jsdoc_type_check.rs', lines 67:0-82:1 -/
 def check.jsdoc_type_check.check_jsdoc_type_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let r ← check.jsdoc_type_check.route info.tag
-    match r with
-    | check.jsdoc_type_check.Route.Docs =>
-      ok (some { priority := 324#usize, span := info.span })
-    | check.jsdoc_type_check.Route.Mark =>
-      check.jsdoc_type_check.mark file node info.span
-    | check.jsdoc_type_check.Route.Dotted =>
-      check.jsdoc_type_check.dotted src file node
-    | check.jsdoc_type_check.Route.Other => ok none
+  let r ← check.jsdoc_type_check.route info.tag
+  match r with
+  | check.jsdoc_type_check.Route.Docs =>
+    ok (some { priority := 324#usize, span := info.span })
+  | check.jsdoc_type_check.Route.Mark =>
+    check.jsdoc_type_check.mark file node info.span
+  | check.jsdoc_type_check.Route.Dotted =>
+    check.jsdoc_type_check.dotted src file node
+  | check.jsdoc_type_check.Route.Other => ok none
 
 /-- [seedbed_typescript::check::jump::{impl core::clone::Clone for seedbed_typescript::check::jump::Fault}::clone]:
     Source: 'crates/seedbed_typescript/src/check/jump.rs', lines 8:9-8:14
@@ -98431,31 +98359,20 @@ def check.loop_head.destructured
   else ok none
 
 /-- [seedbed_typescript::check::loop_head::check_loop_head]:
-    Source: 'crates/seedbed_typescript/src/check/loop_head.rs', lines 178:0-201:1 -/
+    Source: 'crates/seedbed_typescript/src/check/loop_head.rs', lines 178:0-196:1 -/
 def check.loop_head.check_loop_head
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.loop_head.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none =>
-    let d ← check.loop_head.no_declarations
-    ok
-      {
-        declarations := d,
-        async_name := none,
-        waiting := { context := none, in_static := none },
-        destructured := none
-      }
-  | some info =>
-    let init ← check.loop_head.initial file node info
-    let declarations ← check.loop_head.declarations src file init
-    let async_name ← check.loop_head.async_name src file info init
-    let waiting ← check.loop_head.waiting file node info path
-    let destructured ← check.loop_head.destructured file info.tag init
-    ok { declarations, async_name, waiting, destructured }
+  let init ← check.loop_head.initial file node info
+  let declarations ← check.loop_head.declarations src file init
+  let async_name ← check.loop_head.async_name src file info init
+  let waiting ← check.loop_head.waiting file node info path
+  let destructured ← check.loop_head.destructured file info.tag init
+  ok { declarations, async_name, waiting, destructured }
 
 /-- [seedbed_typescript::check::member_modifier::marks::emit_constant]:
     Source: 'crates/seedbed_typescript/src/check/member_modifier/marks.rs', lines 4:0-9:1 -/
@@ -100418,59 +100335,56 @@ def check.member_modifier.modifier
     Source: 'crates/seedbed_typescript/src/check/member_modifier.rs', lines 145:0-175:1 -/
 def check.member_modifier.check_member_modifier
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
   let b ← check.member_modifier.modifier path
   if b
   then
-    let o ← parser.full.check_view.header file node
+    let o ← check.signatures.parent path 0#usize
     match o with
     | none => ok none
-    | some info =>
-      let o1 ← check.signatures.parent path 0#usize
+    | some owner =>
+      let o1 ← parser.full.check_view.header file owner
       match o1 with
       | none => ok none
-      | some owner =>
-        let o2 ← parser.full.check_view.header file owner
+      | some holder =>
+        let o2 ← check.signatures.parent path 1#usize
         match o2 with
         | none => ok none
-        | some holder =>
-          let o3 ← check.signatures.parent path 1#usize
+        | some above =>
+          let o3 ← parser.full.check_view.header file above
           match o3 with
           | none => ok none
-          | some above =>
-            let o4 ← parser.full.check_view.header file above
-            match o4 with
-            | none => ok none
-            | some outer =>
-              let kind ← check.modifiers.word info.tag
-              let b1 ← check.member_modifier.decorator kind
-              if b1
+          | some outer =>
+            let kind ← check.modifiers.word info.tag
+            let b1 ← check.member_modifier.decorator kind
+            if b1
+            then ok none
+            else
+              let b2 ← check.member_modifier.separate holder.tag
+              if b2
               then ok none
               else
-                let b2 ← check.member_modifier.separate holder.tag
-                if b2
-                then ok none
-                else
-                  let b3 ← check.member_modifier.type_member holder.tag
-                  if b3
+                let b3 ← check.member_modifier.type_member holder.tag
+                if b3
+                then
+                  let b4 ← check.member_modifier.readonly kind
+                  if b4
                   then
-                    let b4 ← check.member_modifier.readonly kind
-                    if b4
-                    then
-                      check.member_modifier.placed
-                        { src, file, owner, info := holder, outer := outer.tag
-                        } kind info.span
-                    else
-                      let i ←
-                        check.member_modifier.marks.emit_type_member info.span
-                      ok (some i)
-                  else
                     check.member_modifier.placed
                       { src, file, owner, info := holder, outer := outer.tag }
                       kind info.span
+                  else
+                    let i ←
+                      check.member_modifier.marks.emit_type_member info.span
+                    ok (some i)
+                else
+                  check.member_modifier.placed
+                    { src, file, owner, info := holder, outer := outer.tag }
+                    kind info.span
   else ok none
 
 /-- [seedbed_typescript::check::meta::empty]:
@@ -101581,191 +101495,188 @@ def check.meta.meta (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::meta::check_meta_check]:
-    Source: 'crates/seedbed_typescript/src/check/meta.rs', lines 99:0-111:1 -/
+    Source: 'crates/seedbed_typescript/src/check/meta.rs', lines 99:0-116:1 -/
 def check.meta.check_meta_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (stack : parser.full.check_stack.Stack) :
   Result check.meta.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.meta.empty
-  | some info =>
-    let b ← check.meta.meta info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.read file node 4#usize
+  let b ← check.meta.meta info.tag
+  if b
+  then
+    let o ← parser.full.roles.read file node 4#usize
+    match o with
+    | none => check.meta.empty
+    | some key =>
+      let o1 ← check.site.token file node
       match o1 with
       | none => check.meta.empty
-      | some key =>
-        let o2 ← check.site.token file node
-        match o2 with
-        | none => check.meta.empty
-        | some tk =>
-          match tk with
-          | token.TokenKind.Identifier => check.meta.empty
-          | token.TokenKind.PrivateIdentifier => check.meta.empty
-          | token.TokenKind.NumericLiteral => check.meta.empty
-          | token.TokenKind.BigIntLiteral => check.meta.empty
-          | token.TokenKind.StringLiteral => check.meta.empty
-          | token.TokenKind.Regex => check.meta.empty
-          | token.TokenKind.KwBreak => check.meta.empty
-          | token.TokenKind.KwCase => check.meta.empty
-          | token.TokenKind.KwCatch => check.meta.empty
-          | token.TokenKind.KwClass => check.meta.empty
-          | token.TokenKind.KwConst => check.meta.empty
-          | token.TokenKind.KwContinue => check.meta.empty
-          | token.TokenKind.KwDebugger => check.meta.empty
-          | token.TokenKind.KwDefault => check.meta.empty
-          | token.TokenKind.KwDelete => check.meta.empty
-          | token.TokenKind.KwDo => check.meta.empty
-          | token.TokenKind.KwElse => check.meta.empty
-          | token.TokenKind.KwEnum => check.meta.empty
-          | token.TokenKind.KwExport => check.meta.empty
-          | token.TokenKind.KwExtends => check.meta.empty
-          | token.TokenKind.KwFalse => check.meta.empty
-          | token.TokenKind.KwFinally => check.meta.empty
-          | token.TokenKind.KwFor => check.meta.empty
-          | token.TokenKind.KwFunction => check.meta.empty
-          | token.TokenKind.KwIf => check.meta.empty
-          | token.TokenKind.KwImport =>
-            check.meta.import_name src file stack info.span key
-          | token.TokenKind.KwIn => check.meta.empty
-          | token.TokenKind.KwInstanceof => check.meta.empty
-          | token.TokenKind.KwNew =>
-            check.meta.new_name src file stack info.span key
-          | token.TokenKind.KwNull => check.meta.empty
-          | token.TokenKind.KwReturn => check.meta.empty
-          | token.TokenKind.KwSuper => check.meta.empty
-          | token.TokenKind.KwSwitch => check.meta.empty
-          | token.TokenKind.KwThis => check.meta.empty
-          | token.TokenKind.KwThrow => check.meta.empty
-          | token.TokenKind.KwTrue => check.meta.empty
-          | token.TokenKind.KwTry => check.meta.empty
-          | token.TokenKind.KwTypeof => check.meta.empty
-          | token.TokenKind.KwVar => check.meta.empty
-          | token.TokenKind.KwVoid => check.meta.empty
-          | token.TokenKind.KwWhile => check.meta.empty
-          | token.TokenKind.KwWith => check.meta.empty
-          | token.TokenKind.KwImplements => check.meta.empty
-          | token.TokenKind.KwInterface => check.meta.empty
-          | token.TokenKind.KwLet => check.meta.empty
-          | token.TokenKind.KwPackage => check.meta.empty
-          | token.TokenKind.KwPrivate => check.meta.empty
-          | token.TokenKind.KwProtected => check.meta.empty
-          | token.TokenKind.KwPublic => check.meta.empty
-          | token.TokenKind.KwStatic => check.meta.empty
-          | token.TokenKind.KwYield => check.meta.empty
-          | token.TokenKind.KwAbstract => check.meta.empty
-          | token.TokenKind.KwAccessor => check.meta.empty
-          | token.TokenKind.KwAs => check.meta.empty
-          | token.TokenKind.KwAsserts => check.meta.empty
-          | token.TokenKind.KwAssert => check.meta.empty
-          | token.TokenKind.KwAny => check.meta.empty
-          | token.TokenKind.KwAsync => check.meta.empty
-          | token.TokenKind.KwAwait => check.meta.empty
-          | token.TokenKind.KwBoolean => check.meta.empty
-          | token.TokenKind.KwConstructor => check.meta.empty
-          | token.TokenKind.KwDeclare => check.meta.empty
-          | token.TokenKind.KwGet => check.meta.empty
-          | token.TokenKind.KwInfer => check.meta.empty
-          | token.TokenKind.KwIntrinsic => check.meta.empty
-          | token.TokenKind.KwIs => check.meta.empty
-          | token.TokenKind.KwKeyof => check.meta.empty
-          | token.TokenKind.KwModule => check.meta.empty
-          | token.TokenKind.KwNamespace => check.meta.empty
-          | token.TokenKind.KwNever => check.meta.empty
-          | token.TokenKind.KwOut => check.meta.empty
-          | token.TokenKind.KwReadonly => check.meta.empty
-          | token.TokenKind.KwRequire => check.meta.empty
-          | token.TokenKind.KwNumber => check.meta.empty
-          | token.TokenKind.KwObject => check.meta.empty
-          | token.TokenKind.KwSatisfies => check.meta.empty
-          | token.TokenKind.KwSet => check.meta.empty
-          | token.TokenKind.KwString => check.meta.empty
-          | token.TokenKind.KwSymbol => check.meta.empty
-          | token.TokenKind.KwType => check.meta.empty
-          | token.TokenKind.KwUndefined => check.meta.empty
-          | token.TokenKind.KwUnique => check.meta.empty
-          | token.TokenKind.KwUnknown => check.meta.empty
-          | token.TokenKind.KwUsing => check.meta.empty
-          | token.TokenKind.KwFrom => check.meta.empty
-          | token.TokenKind.KwGlobal => check.meta.empty
-          | token.TokenKind.KwBigint => check.meta.empty
-          | token.TokenKind.KwOverride => check.meta.empty
-          | token.TokenKind.KwOf => check.meta.empty
-          | token.TokenKind.KwDefer => check.meta.empty
-          | token.TokenKind.LeftParen => check.meta.empty
-          | token.TokenKind.RightParen => check.meta.empty
-          | token.TokenKind.LeftBrace => check.meta.empty
-          | token.TokenKind.RightBrace => check.meta.empty
-          | token.TokenKind.LeftBracket => check.meta.empty
-          | token.TokenKind.RightBracket => check.meta.empty
-          | token.TokenKind.Comma => check.meta.empty
-          | token.TokenKind.Colon => check.meta.empty
-          | token.TokenKind.Semicolon => check.meta.empty
-          | token.TokenKind.Dot => check.meta.empty
-          | token.TokenKind.Ellipsis => check.meta.empty
-          | token.TokenKind.Question => check.meta.empty
-          | token.TokenKind.QuestionDot => check.meta.empty
-          | token.TokenKind.At => check.meta.empty
-          | token.TokenKind.Backtick => check.meta.empty
-          | token.TokenKind.Hash => check.meta.empty
-          | token.TokenKind.Less => check.meta.empty
-          | token.TokenKind.LessSlash => check.meta.empty
-          | token.TokenKind.Greater => check.meta.empty
-          | token.TokenKind.LessEqual => check.meta.empty
-          | token.TokenKind.GreaterEqual => check.meta.empty
-          | token.TokenKind.EqualEqual => check.meta.empty
-          | token.TokenKind.NotEqual => check.meta.empty
-          | token.TokenKind.StrictEqual => check.meta.empty
-          | token.TokenKind.StrictNotEqual => check.meta.empty
-          | token.TokenKind.Arrow => check.meta.empty
-          | token.TokenKind.Plus => check.meta.empty
-          | token.TokenKind.Minus => check.meta.empty
-          | token.TokenKind.Star => check.meta.empty
-          | token.TokenKind.Power => check.meta.empty
-          | token.TokenKind.Slash => check.meta.empty
-          | token.TokenKind.Percent => check.meta.empty
-          | token.TokenKind.Increment => check.meta.empty
-          | token.TokenKind.Decrement => check.meta.empty
-          | token.TokenKind.LeftShift => check.meta.empty
-          | token.TokenKind.RightShift => check.meta.empty
-          | token.TokenKind.UnsignedRightShift => check.meta.empty
-          | token.TokenKind.Ampersand => check.meta.empty
-          | token.TokenKind.Bar => check.meta.empty
-          | token.TokenKind.Caret => check.meta.empty
-          | token.TokenKind.Bang => check.meta.empty
-          | token.TokenKind.Tilde => check.meta.empty
-          | token.TokenKind.LogicalAnd => check.meta.empty
-          | token.TokenKind.LogicalOr => check.meta.empty
-          | token.TokenKind.Nullish => check.meta.empty
-          | token.TokenKind.Equal => check.meta.empty
-          | token.TokenKind.PlusAssign => check.meta.empty
-          | token.TokenKind.MinusAssign => check.meta.empty
-          | token.TokenKind.StarAssign => check.meta.empty
-          | token.TokenKind.PowerAssign => check.meta.empty
-          | token.TokenKind.SlashAssign => check.meta.empty
-          | token.TokenKind.PercentAssign => check.meta.empty
-          | token.TokenKind.LeftShiftAssign => check.meta.empty
-          | token.TokenKind.RightShiftAssign => check.meta.empty
-          | token.TokenKind.UnsignedRightShiftAssign => check.meta.empty
-          | token.TokenKind.AmpersandAssign => check.meta.empty
-          | token.TokenKind.BarAssign => check.meta.empty
-          | token.TokenKind.CaretAssign => check.meta.empty
-          | token.TokenKind.LogicalAndAssign => check.meta.empty
-          | token.TokenKind.LogicalOrAssign => check.meta.empty
-          | token.TokenKind.NullishAssign => check.meta.empty
-          | token.TokenKind.NoSubstitutionTemplateLiteral => check.meta.empty
-          | token.TokenKind.TemplateHead => check.meta.empty
-          | token.TokenKind.TemplateMiddle => check.meta.empty
-          | token.TokenKind.TemplateTail => check.meta.empty
-          | token.TokenKind.JsxText => check.meta.empty
-          | token.TokenKind.JsxTextAllWhiteSpaces => check.meta.empty
-          | token.TokenKind.JsdocNamepath => check.meta.empty
-          | token.TokenKind.Eof => check.meta.empty
-    else check.meta.empty
+      | some tk =>
+        match tk with
+        | token.TokenKind.Identifier => check.meta.empty
+        | token.TokenKind.PrivateIdentifier => check.meta.empty
+        | token.TokenKind.NumericLiteral => check.meta.empty
+        | token.TokenKind.BigIntLiteral => check.meta.empty
+        | token.TokenKind.StringLiteral => check.meta.empty
+        | token.TokenKind.Regex => check.meta.empty
+        | token.TokenKind.KwBreak => check.meta.empty
+        | token.TokenKind.KwCase => check.meta.empty
+        | token.TokenKind.KwCatch => check.meta.empty
+        | token.TokenKind.KwClass => check.meta.empty
+        | token.TokenKind.KwConst => check.meta.empty
+        | token.TokenKind.KwContinue => check.meta.empty
+        | token.TokenKind.KwDebugger => check.meta.empty
+        | token.TokenKind.KwDefault => check.meta.empty
+        | token.TokenKind.KwDelete => check.meta.empty
+        | token.TokenKind.KwDo => check.meta.empty
+        | token.TokenKind.KwElse => check.meta.empty
+        | token.TokenKind.KwEnum => check.meta.empty
+        | token.TokenKind.KwExport => check.meta.empty
+        | token.TokenKind.KwExtends => check.meta.empty
+        | token.TokenKind.KwFalse => check.meta.empty
+        | token.TokenKind.KwFinally => check.meta.empty
+        | token.TokenKind.KwFor => check.meta.empty
+        | token.TokenKind.KwFunction => check.meta.empty
+        | token.TokenKind.KwIf => check.meta.empty
+        | token.TokenKind.KwImport =>
+          check.meta.import_name src file stack info.span key
+        | token.TokenKind.KwIn => check.meta.empty
+        | token.TokenKind.KwInstanceof => check.meta.empty
+        | token.TokenKind.KwNew =>
+          check.meta.new_name src file stack info.span key
+        | token.TokenKind.KwNull => check.meta.empty
+        | token.TokenKind.KwReturn => check.meta.empty
+        | token.TokenKind.KwSuper => check.meta.empty
+        | token.TokenKind.KwSwitch => check.meta.empty
+        | token.TokenKind.KwThis => check.meta.empty
+        | token.TokenKind.KwThrow => check.meta.empty
+        | token.TokenKind.KwTrue => check.meta.empty
+        | token.TokenKind.KwTry => check.meta.empty
+        | token.TokenKind.KwTypeof => check.meta.empty
+        | token.TokenKind.KwVar => check.meta.empty
+        | token.TokenKind.KwVoid => check.meta.empty
+        | token.TokenKind.KwWhile => check.meta.empty
+        | token.TokenKind.KwWith => check.meta.empty
+        | token.TokenKind.KwImplements => check.meta.empty
+        | token.TokenKind.KwInterface => check.meta.empty
+        | token.TokenKind.KwLet => check.meta.empty
+        | token.TokenKind.KwPackage => check.meta.empty
+        | token.TokenKind.KwPrivate => check.meta.empty
+        | token.TokenKind.KwProtected => check.meta.empty
+        | token.TokenKind.KwPublic => check.meta.empty
+        | token.TokenKind.KwStatic => check.meta.empty
+        | token.TokenKind.KwYield => check.meta.empty
+        | token.TokenKind.KwAbstract => check.meta.empty
+        | token.TokenKind.KwAccessor => check.meta.empty
+        | token.TokenKind.KwAs => check.meta.empty
+        | token.TokenKind.KwAsserts => check.meta.empty
+        | token.TokenKind.KwAssert => check.meta.empty
+        | token.TokenKind.KwAny => check.meta.empty
+        | token.TokenKind.KwAsync => check.meta.empty
+        | token.TokenKind.KwAwait => check.meta.empty
+        | token.TokenKind.KwBoolean => check.meta.empty
+        | token.TokenKind.KwConstructor => check.meta.empty
+        | token.TokenKind.KwDeclare => check.meta.empty
+        | token.TokenKind.KwGet => check.meta.empty
+        | token.TokenKind.KwInfer => check.meta.empty
+        | token.TokenKind.KwIntrinsic => check.meta.empty
+        | token.TokenKind.KwIs => check.meta.empty
+        | token.TokenKind.KwKeyof => check.meta.empty
+        | token.TokenKind.KwModule => check.meta.empty
+        | token.TokenKind.KwNamespace => check.meta.empty
+        | token.TokenKind.KwNever => check.meta.empty
+        | token.TokenKind.KwOut => check.meta.empty
+        | token.TokenKind.KwReadonly => check.meta.empty
+        | token.TokenKind.KwRequire => check.meta.empty
+        | token.TokenKind.KwNumber => check.meta.empty
+        | token.TokenKind.KwObject => check.meta.empty
+        | token.TokenKind.KwSatisfies => check.meta.empty
+        | token.TokenKind.KwSet => check.meta.empty
+        | token.TokenKind.KwString => check.meta.empty
+        | token.TokenKind.KwSymbol => check.meta.empty
+        | token.TokenKind.KwType => check.meta.empty
+        | token.TokenKind.KwUndefined => check.meta.empty
+        | token.TokenKind.KwUnique => check.meta.empty
+        | token.TokenKind.KwUnknown => check.meta.empty
+        | token.TokenKind.KwUsing => check.meta.empty
+        | token.TokenKind.KwFrom => check.meta.empty
+        | token.TokenKind.KwGlobal => check.meta.empty
+        | token.TokenKind.KwBigint => check.meta.empty
+        | token.TokenKind.KwOverride => check.meta.empty
+        | token.TokenKind.KwOf => check.meta.empty
+        | token.TokenKind.KwDefer => check.meta.empty
+        | token.TokenKind.LeftParen => check.meta.empty
+        | token.TokenKind.RightParen => check.meta.empty
+        | token.TokenKind.LeftBrace => check.meta.empty
+        | token.TokenKind.RightBrace => check.meta.empty
+        | token.TokenKind.LeftBracket => check.meta.empty
+        | token.TokenKind.RightBracket => check.meta.empty
+        | token.TokenKind.Comma => check.meta.empty
+        | token.TokenKind.Colon => check.meta.empty
+        | token.TokenKind.Semicolon => check.meta.empty
+        | token.TokenKind.Dot => check.meta.empty
+        | token.TokenKind.Ellipsis => check.meta.empty
+        | token.TokenKind.Question => check.meta.empty
+        | token.TokenKind.QuestionDot => check.meta.empty
+        | token.TokenKind.At => check.meta.empty
+        | token.TokenKind.Backtick => check.meta.empty
+        | token.TokenKind.Hash => check.meta.empty
+        | token.TokenKind.Less => check.meta.empty
+        | token.TokenKind.LessSlash => check.meta.empty
+        | token.TokenKind.Greater => check.meta.empty
+        | token.TokenKind.LessEqual => check.meta.empty
+        | token.TokenKind.GreaterEqual => check.meta.empty
+        | token.TokenKind.EqualEqual => check.meta.empty
+        | token.TokenKind.NotEqual => check.meta.empty
+        | token.TokenKind.StrictEqual => check.meta.empty
+        | token.TokenKind.StrictNotEqual => check.meta.empty
+        | token.TokenKind.Arrow => check.meta.empty
+        | token.TokenKind.Plus => check.meta.empty
+        | token.TokenKind.Minus => check.meta.empty
+        | token.TokenKind.Star => check.meta.empty
+        | token.TokenKind.Power => check.meta.empty
+        | token.TokenKind.Slash => check.meta.empty
+        | token.TokenKind.Percent => check.meta.empty
+        | token.TokenKind.Increment => check.meta.empty
+        | token.TokenKind.Decrement => check.meta.empty
+        | token.TokenKind.LeftShift => check.meta.empty
+        | token.TokenKind.RightShift => check.meta.empty
+        | token.TokenKind.UnsignedRightShift => check.meta.empty
+        | token.TokenKind.Ampersand => check.meta.empty
+        | token.TokenKind.Bar => check.meta.empty
+        | token.TokenKind.Caret => check.meta.empty
+        | token.TokenKind.Bang => check.meta.empty
+        | token.TokenKind.Tilde => check.meta.empty
+        | token.TokenKind.LogicalAnd => check.meta.empty
+        | token.TokenKind.LogicalOr => check.meta.empty
+        | token.TokenKind.Nullish => check.meta.empty
+        | token.TokenKind.Equal => check.meta.empty
+        | token.TokenKind.PlusAssign => check.meta.empty
+        | token.TokenKind.MinusAssign => check.meta.empty
+        | token.TokenKind.StarAssign => check.meta.empty
+        | token.TokenKind.PowerAssign => check.meta.empty
+        | token.TokenKind.SlashAssign => check.meta.empty
+        | token.TokenKind.PercentAssign => check.meta.empty
+        | token.TokenKind.LeftShiftAssign => check.meta.empty
+        | token.TokenKind.RightShiftAssign => check.meta.empty
+        | token.TokenKind.UnsignedRightShiftAssign => check.meta.empty
+        | token.TokenKind.AmpersandAssign => check.meta.empty
+        | token.TokenKind.BarAssign => check.meta.empty
+        | token.TokenKind.CaretAssign => check.meta.empty
+        | token.TokenKind.LogicalAndAssign => check.meta.empty
+        | token.TokenKind.LogicalOrAssign => check.meta.empty
+        | token.TokenKind.NullishAssign => check.meta.empty
+        | token.TokenKind.NoSubstitutionTemplateLiteral => check.meta.empty
+        | token.TokenKind.TemplateHead => check.meta.empty
+        | token.TokenKind.TemplateMiddle => check.meta.empty
+        | token.TokenKind.TemplateTail => check.meta.empty
+        | token.TokenKind.JsxText => check.meta.empty
+        | token.TokenKind.JsxTextAllWhiteSpaces => check.meta.empty
+        | token.TokenKind.JsdocNamepath => check.meta.empty
+        | token.TokenKind.Eof => check.meta.empty
+  else check.meta.empty
 
 /-- [seedbed_typescript::check::method_check::marks::emit_object_modifiers]:
     Source: 'crates/seedbed_typescript/src/check/method_check/marks.rs', lines 4:0-9:1 -/
@@ -102419,33 +102330,30 @@ def check.method_check.method_tag
 def check.method_check.check_method_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.method_check.method_tag info.tag
-    if b
-    then
-      let o1 ← check.signatures.parent path 0#usize
+  let b ← check.method_check.method_tag info.tag
+  if b
+  then
+    let o ← check.signatures.parent path 0#usize
+    match o with
+    | none => ok none
+    | some p =>
+      let o1 ← parser.full.check_view.header file p
       match o1 with
       | none => ok none
-      | some p =>
-        let o2 ← parser.full.check_view.header file p
-        match o2 with
-        | none => ok none
-        | some owner =>
-          let b1 ← check.method_check.object_tag owner.tag
-          if b1
-          then check.method_check.object_member src file node info.span.stop
-          else
-            let b2 ← check.accessor_check.class_like owner.tag
-            if b2
-            then check.method_check.class_member src file node
-            else ok none
-    else ok none
+      | some owner =>
+        let b1 ← check.method_check.object_tag owner.tag
+        if b1
+        then check.method_check.object_member src file node info.span.stop
+        else
+          let b2 ← check.accessor_check.class_like owner.tag
+          if b2
+          then check.method_check.class_member src file node
+          else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::modifier_check::marks::emit_illegal]:
     Source: 'crates/seedbed_typescript/src/check/modifier_check/marks.rs', lines 4:0-9:1 -/
@@ -108300,21 +108208,18 @@ def check.modifier_check.inspect
 def check.modifier_check.check_modifier_check
   (_src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.modifier_check.generic info.tag
-    if b
-    then ok none
-    else
-      let o1 ← parser.full.roles.locate file node 2#usize
-      match o1 with
-      | none => ok none
-      | some slot => check.modifier_check.inspect file node slot info path
+  let b ← check.modifier_check.generic info.tag
+  if b
+  then ok none
+  else
+    let o ← parser.full.roles.locate file node 2#usize
+    match o with
+    | none => ok none
+    | some slot => check.modifier_check.inspect file node slot info path
 
 /-- [seedbed_typescript::check::modifiers::{impl core::clone::Clone for seedbed_typescript::check::modifiers::Word}::clone]:
     Source: 'crates/seedbed_typescript/src/check/modifiers.rs', lines 7:9-7:14
@@ -110232,31 +110137,28 @@ def check.module_placement.keyword
 def check.module_placement.check_module_placement
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.signatures.parent path 0#usize
   match o with
   | none => ok none
-  | some info =>
-    let o1 ← check.signatures.parent path 0#usize
+  | some above =>
+    let o1 ← parser.full.check_view.header file above
     match o1 with
     | none => ok none
-    | some above =>
-      let o2 ← parser.full.check_view.header file above
-      match o2 with
-      | none => ok none
-      | some outer =>
-        let b ← check.module_placement.scope outer.tag
-        if b
-        then
-          let o3 ← check.module_placement.keyword file node info
-          match o3 with
-          | none => ok none
-          | some span =>
-            let i ← check.module_placement.marks.emit_keyword span
-            ok (some i)
-        else check.module_placement.misplaced src file node info
+    | some outer =>
+      let b ← check.module_placement.scope outer.tag
+      if b
+      then
+        let o2 ← check.module_placement.keyword file node info
+        match o2 with
+        | none => ok none
+        | some span =>
+          let i ← check.module_placement.marks.emit_keyword span
+          ok (some i)
+      else check.module_placement.misplaced src file node info
 
 /-- [seedbed_typescript::check::name_chain::{impl core::clone::Clone for seedbed_typescript::check::name_chain::Mode}::clone]:
     Source: 'crates/seedbed_typescript/src/check/name_chain.rs', lines 7:9-7:14
@@ -112180,33 +112082,30 @@ def check.namespace_check.member
   | some source => check.namespace_check.external file source info.tag
 
 /-- [seedbed_typescript::check::namespace_check::check_namespace_check]:
-    Source: 'crates/seedbed_typescript/src/check/namespace_check.rs', lines 93:0-110:1 -/
+    Source: 'crates/seedbed_typescript/src/check/namespace_check.rs', lines 93:0-109:1 -/
 def check.namespace_check.check_namespace_check
   (_src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.container.owner file path 0#usize
   match o with
   | none => ok none
-  | some info =>
-    let o1 ← check.container.owner file path 0#usize
-    match o1 with
-    | none => ok none
-    | some outer =>
-      let b ← check.namespace_check.global_export info.tag
-      if b
-      then check.namespace_check.global file outer info
-      else
-        let b1 ← check.namespace_check.module_block outer
-        if b1
-        then
-          let b2 ← check.modifier_check.in_namespace file path 1#usize
-          if b2
-          then check.namespace_check.member file node info
-          else ok none
+  | some outer =>
+    let b ← check.namespace_check.global_export info.tag
+    if b
+    then check.namespace_check.global file outer info
+    else
+      let b1 ← check.namespace_check.module_block outer
+      if b1
+      then
+        let b2 ← check.modifier_check.in_namespace file path 1#usize
+        if b2
+        then check.namespace_check.member file node info
         else ok none
+      else ok none
 
 /-- [seedbed_typescript::check::object_check::marks::emit_duplicate_data]:
     Source: 'crates/seedbed_typescript/src/check/object_check/marks.rs', lines 4:0-6:1 -/
@@ -125517,33 +125416,30 @@ def check.parameter_check.under
       else ok none
 
 /-- [seedbed_typescript::check::parameter_check::check_parameter_check]:
-    Source: 'crates/seedbed_typescript/src/check/parameter_check.rs', lines 165:0-183:1 -/
+    Source: 'crates/seedbed_typescript/src/check/parameter_check.rs', lines 165:0-182:1 -/
 def check.parameter_check.check_parameter_check
   (_src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.signatures.parameters info.tag
   match o with
-  | none => ok none
-  | some info =>
-    let o1 ← check.signatures.parameters info.tag
+  | none =>
+    let b ← check.parameter_check.element info.tag
+    if b
+    then check.parameter_check.binding file node path
+    else
+      let b1 ← check.parameter_check.parameter info.tag
+      if b1
+      then check.parameter_check.under file node info.span path
+      else ok none
+  | some slot =>
+    let o1 ← parser.full.check_view.items file node slot
     match o1 with
-    | none =>
-      let b ← check.parameter_check.element info.tag
-      if b
-      then check.parameter_check.binding file node path
-      else
-        let b1 ← check.parameter_check.parameter info.tag
-        if b1
-        then check.parameter_check.under file node info.span path
-        else ok none
-    | some slot =>
-      let o2 ← parser.full.check_view.items file node slot
-      match o2 with
-      | none => ok none
-      | some list => check.parameter_check.scan file node slot list
+    | none => ok none
+    | some list => check.parameter_check.scan file node slot list
 
 /-- [seedbed_typescript::check::parameter_property::marks::emit_owner]:
     Source: 'crates/seedbed_typescript/src/check/parameter_property/marks.rs', lines 4:0-6:1 -/
@@ -126395,39 +126291,36 @@ def check.parameter_property.classify
 def check.parameter_property.check_parameter_property
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.parameter_property.parameter info.tag
-    if b
+  let b ← check.parameter_property.parameter info.tag
+  if b
+  then
+    let b1 ← check.parameter_property.declares file node
+    if b1
     then
-      let b1 ← check.parameter_property.declares file node
-      if b1
-      then
-        let o1 ← check.signatures.parent path 0#usize
+      let o ← check.signatures.parent path 0#usize
+      match o with
+      | none => ok none
+      | some owner =>
+        let o1 ← parser.full.check_view.header file owner
         match o1 with
         | none => ok none
-        | some owner =>
-          let o2 ← parser.full.check_view.header file owner
-          match o2 with
-          | none => ok none
-          | some outer =>
-            let b2 ← check.signatures.signature outer.tag
-            if b2
-            then
-              let b3 ← check.parameter_property.constructor outer.tag
-              let built ←
-                if b3
-                then check.signatures.has file owner 21#usize
-                else ok false
-              check.parameter_property.classify src file node info built
-            else ok none
-      else ok none
+        | some outer =>
+          let b2 ← check.signatures.signature outer.tag
+          if b2
+          then
+            let b3 ← check.parameter_property.constructor outer.tag
+            let built ←
+              if b3
+              then check.signatures.has file owner 21#usize
+              else ok false
+            check.parameter_property.classify src file node info built
+          else ok none
     else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::pattern::{impl core::clone::Clone for seedbed_typescript::check::pattern::Position}::clone]:
     Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 31:9-31:14
@@ -127591,37 +127484,33 @@ def check.pattern.present
   else ok none
 
 /-- [seedbed_typescript::check::pattern::check_rest_pattern]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 117:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 117:0-140:1 -/
 def check.pattern.check_rest_pattern
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.pattern.RestHits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
+  let place ← check.pattern.position file node path info
+  let o ← check.pattern.comma place
+  let o1 ← check.pattern.rest_name file node info.tag
+  match o1 with
   | none =>
-    ok { last := none, comma := none, renamed := none, initializer := none }
-  | some info =>
-    let place ← check.pattern.position file node path info
-    let o1 ← check.pattern.comma place
-    let o2 ← check.pattern.rest_name file node info.tag
-    match o2 with
-    | none =>
-      ok { last := none, comma := o1, renamed := none, initializer := none }
-    | some key =>
-      let o3 ← check.pattern.early place key.span
-      let b ← check.signatures.has file node 46#usize
-      let o4 ← check.pattern.present b key.span
-      let b1 ← check.signatures.has file node 7#usize
-      if b1
-      then
-        let o5 ← check.flow.word src file key.span.stop token.TokenKind.Equal
-        ok { last := o3, comma := o1, renamed := o4, initializer := o5 }
-      else ok { last := o3, comma := o1, renamed := o4, initializer := none }
+    ok { last := none, comma := o, renamed := none, initializer := none }
+  | some key =>
+    let o2 ← check.pattern.early place key.span
+    let b ← check.signatures.has file node 46#usize
+    let o3 ← check.pattern.present b key.span
+    let b1 ← check.signatures.has file node 7#usize
+    if b1
+    then
+      let o4 ← check.flow.word src file key.span.stop token.TokenKind.Equal
+      ok { last := o2, comma := o, renamed := o3, initializer := o4 }
+    else ok { last := o2, comma := o, renamed := o3, initializer := none }
 
 /-- [seedbed_typescript::check::pattern::grouped]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 143:0-145:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 142:0-144:1 -/
 def check.pattern.grouped
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -127870,7 +127759,7 @@ def check.pattern.grouped
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::pattern::destructures]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 148:4-158:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 147:4-157:1 -/
 @[rust_loop]
 def check.pattern.destructures_loop
   (node : parser.full.check_stack.Handle)
@@ -127892,7 +127781,7 @@ def check.pattern.destructures_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::pattern::destructures]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 147:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 146:0-157:1 -/
 @[reducible]
 def check.pattern.destructures
   (file : parser.full.source_file.SourceFile)
@@ -127902,7 +127791,7 @@ def check.pattern.destructures
   check.pattern.destructures_loop node file
 
 /-- [seedbed_typescript::check::pattern::empty]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 160:0-169:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 159:0-168:1 -/
 def check.pattern.empty : Result check.pattern.SpreadHits := do
   ok
     {
@@ -128175,7 +128064,7 @@ def check.write.simple
   else ok false
 
 /-- [seedbed_typescript::check::pattern::default_value]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 171:0-180:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 170:0-179:1 -/
 def check.pattern.default_value
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -128199,7 +128088,7 @@ def check.pattern.default_value
       else ok none
 
 /-- [seedbed_typescript::check::pattern::array]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 182:0-193:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 181:0-192:1 -/
 def check.pattern.array
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -128782,7 +128671,7 @@ def check.reference.check
   | check.reference.Status.Writable => check.reference.empty
 
 /-- [seedbed_typescript::check::pattern::object]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 195:0-220:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 194:0-219:1 -/
 def check.pattern.object
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) (last_object : Option text.Span) :
@@ -128821,29 +128710,26 @@ def check.pattern.object
             }
 
 /-- [seedbed_typescript::check::pattern::check_spread_pattern]:
-    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 222:0-238:1 -/
+    Source: 'crates/seedbed_typescript/src/check/pattern.rs', lines 221:0-236:1 -/
 def check.pattern.check_spread_pattern
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.pattern.SpreadHits
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.pattern.position file node path info
   match o with
   | none => check.pattern.empty
-  | some info =>
-    let o1 ← check.pattern.position file node path info
-    match o1 with
-    | none => check.pattern.empty
-    | some place =>
-      let s ← check.pattern.spread info.tag
-      match s with
-      | check.pattern.Spread.Array =>
-        check.pattern.array file node info place.last
-      | check.pattern.Spread.Object =>
-        let o2 ← check.pattern.present (¬ place.last) info.span
-        check.pattern.object src file node o2
-      | check.pattern.Spread.Other => check.pattern.empty
+  | some place =>
+    let s ← check.pattern.spread info.tag
+    match s with
+    | check.pattern.Spread.Array =>
+      check.pattern.array file node info place.last
+    | check.pattern.Spread.Object =>
+      let o1 ← check.pattern.present (¬ place.last) info.span
+      check.pattern.object src file node o1
+    | check.pattern.Spread.Other => check.pattern.empty
 
 /-- [seedbed_typescript::check::predicate_check::marks::emit_placement]:
     Source: 'crates/seedbed_typescript/src/check/predicate_check/marks.rs', lines 4:0-9:1 -/
@@ -129664,37 +129550,34 @@ def check.predicate_check.predicate
 def check.predicate_check.check_predicate_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.predicate_check.predicate info.tag
-    if b
-    then
-      let o1 ← parser.full.check_stack.Stack.ancestor path 0#usize
+  let b ← check.predicate_check.predicate info.tag
+  if b
+  then
+    let o ← parser.full.check_stack.Stack.ancestor path 0#usize
+    match o with
+    | none => ok none
+    | some a =>
+      let o1 ← parser.full.check_view.header file a.parent
       match o1 with
       | none => ok none
-      | some a =>
-        let o2 ← parser.full.check_view.header file a.parent
-        match o2 with
-        | none => ok none
-        | some owner =>
-          let i := a.role
-          if i != 6#usize
-          then
+      | some owner =>
+        let i := a.role
+        if i != 6#usize
+        then
+          let i1 ← check.predicate_check.marks.emit_placement info.span
+          ok (some i1)
+        else
+          let b1 ← check.predicate_check.valid_owner owner.tag
+          if b1
+          then check.predicate_check.subject src file node a.parent
+          else
             let i1 ← check.predicate_check.marks.emit_placement info.span
             ok (some i1)
-          else
-            let b1 ← check.predicate_check.valid_owner owner.tag
-            if b1
-            then check.predicate_check.subject src file node a.parent
-            else
-              let i1 ← check.predicate_check.marks.emit_placement info.span
-              ok (some i1)
-    else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::private_check::private]:
     Source: 'crates/seedbed_typescript/src/check/private_check.rs', lines 28:0-30:1 -/
@@ -131065,24 +130948,21 @@ def check.private_check.located
     ok { reserved, outside := none, misplaced := (some span) }
 
 /-- [seedbed_typescript::check::private_check::check_private_check]:
-    Source: 'crates/seedbed_typescript/src/check/private_check.rs', lines 144:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/check/private_check.rs', lines 144:0-157:1 -/
 def check.private_check.check_private_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.private_check.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.private_check.empty
-  | some info =>
-    let b ← check.private_check.private info.tag
-    if b
-    then
-      let «name» ← check.private_check.reserved src info.span
-      let place ← check.private_check.place file path
-      check.private_check.located «name» place info.span
-    else check.private_check.empty
+  let b ← check.private_check.private info.tag
+  if b
+  then
+    let «name» ← check.private_check.reserved src info.span
+    let place ← check.private_check.place file path
+    check.private_check.located «name» place info.span
+  else check.private_check.empty
 
 /-- [seedbed_typescript::check::receiver_check::marks::emit_placement]:
     Source: 'crates/seedbed_typescript/src/check/receiver_check/marks.rs', lines 4:0-6:1 -/
@@ -132152,32 +132032,28 @@ def check.receiver_check.parameter
 def check.receiver_check.check_receiver_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.receiver_check.parameter info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.read file node 4#usize
-      match o1 with
-      | none => ok none
-      | some key =>
-        let b1 ←
-          check.signatures.identifier src key parser.full.file_module.Word.This
-        if b1
+  let b ← check.receiver_check.parameter info.tag
+  if b
+  then
+    let o ← parser.full.roles.read file node 4#usize
+    match o with
+    | none => ok none
+    | some key =>
+      let b1 ←
+        check.signatures.identifier src key parser.full.file_module.Word.This
+      if b1
+      then check.receiver_check.owner_issue file path info.span
+      else
+        let b2 ←
+          check.signatures.identifier src key parser.full.file_module.Word.New
+        if b2
         then check.receiver_check.owner_issue file path info.span
-        else
-          let b2 ←
-            check.signatures.identifier src key
-              parser.full.file_module.Word.New
-          if b2
-          then check.receiver_check.owner_issue file path info.span
-          else ok none
-    else ok none
+        else ok none
+  else ok none
 
 /-- [seedbed_typescript::check::reference::{impl core::clone::Clone for seedbed_typescript::check::reference::Status}::clone]:
     Source: 'crates/seedbed_typescript/src/check/reference.rs', lines 7:9-7:14
@@ -132455,32 +132331,29 @@ def check.reference.expression
   ok (¬ b)
 
 /-- [seedbed_typescript::check::reference::check_loop_target]:
-    Source: 'crates/seedbed_typescript/src/check/reference.rs', lines 93:0-103:1 -/
+    Source: 'crates/seedbed_typescript/src/check/reference.rs', lines 93:0-107:1 -/
 def check.reference.check_loop_target
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result check.reference.Slots
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.reference.empty
-  | some info =>
-    let b ← check.reference.iteration info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.first file node 7#usize
+  let b ← check.reference.iteration info.tag
+  if b
+  then
+    let o ← parser.full.roles.first file node 7#usize
+    match o with
+    | none => check.reference.empty
+    | some init =>
+      let o1 ← parser.full.check_view.header file init
       match o1 with
       | none => check.reference.empty
-      | some init =>
-        let o2 ← parser.full.check_view.header file init
-        match o2 with
-        | none => check.reference.empty
-        | some initial =>
-          let b1 ← check.reference.expression initial.tag
-          if b1
-          then check.reference.check src file init
-          else check.reference.empty
-    else check.reference.empty
+      | some initial =>
+        let b1 ← check.reference.expression initial.tag
+        if b1
+        then check.reference.check src file init
+        else check.reference.empty
+  else check.reference.empty
 
 /-- [seedbed_typescript::check::regex::context::{impl core::clone::Clone for seedbed_typescript::check::regex::context::Mode}::clone]:
     Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 4:9-4:14
@@ -137097,266 +136970,262 @@ def check.regex.literal_problem
   | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::check::regex::check_regex]:
-    Source: 'crates/seedbed_typescript/src/check/regex.rs', lines 46:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/check/regex.rs', lines 46:0-56:1 -/
 def check.regex.check_regex
-  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (src : Slice Std.U8) (_file : parser.full.source_file.SourceFile)
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ←
-      match info.tag with
-      | parser.full.check_view.Tag.SourceFile => ok false
-      | parser.full.check_view.Tag.EndOfFileToken => ok false
-      | parser.full.check_view.Tag.ExpressionStatement => ok false
-      | parser.full.check_view.Tag.Block => ok false
-      | parser.full.check_view.Tag.EmptyStatement => ok false
-      | parser.full.check_view.Tag.ModuleBlock => ok false
-      | parser.full.check_view.Tag.ModuleDeclaration => ok false
-      | parser.full.check_view.Tag.EnumDeclaration => ok false
-      | parser.full.check_view.Tag.EnumMember => ok false
-      | parser.full.check_view.Tag.VariableStatement => ok false
-      | parser.full.check_view.Tag.VariableDeclarationList => ok false
-      | parser.full.check_view.Tag.VariableDeclaration => ok false
-      | parser.full.check_view.Tag.IfStatement => ok false
-      | parser.full.check_view.Tag.LabeledStatement => ok false
-      | parser.full.check_view.Tag.BreakStatement => ok false
-      | parser.full.check_view.Tag.ContinueStatement => ok false
-      | parser.full.check_view.Tag.ReturnStatement => ok false
-      | parser.full.check_view.Tag.ThrowStatement => ok false
-      | parser.full.check_view.Tag.WithStatement => ok false
-      | parser.full.check_view.Tag.DebuggerStatement => ok false
-      | parser.full.check_view.Tag.WhileStatement => ok false
-      | parser.full.check_view.Tag.DoStatement => ok false
-      | parser.full.check_view.Tag.ForStatement => ok false
-      | parser.full.check_view.Tag.ForInStatement => ok false
-      | parser.full.check_view.Tag.ForOfStatement => ok false
-      | parser.full.check_view.Tag.AwaitKeyword => ok false
-      | parser.full.check_view.Tag.SwitchStatement => ok false
-      | parser.full.check_view.Tag.CaseBlock => ok false
-      | parser.full.check_view.Tag.CaseClause => ok false
-      | parser.full.check_view.Tag.DefaultClause => ok false
-      | parser.full.check_view.Tag.TryStatement => ok false
-      | parser.full.check_view.Tag.CatchClause => ok false
-      | parser.full.check_view.Tag.ImportSpecifier => ok false
-      | parser.full.check_view.Tag.ExportSpecifier => ok false
-      | parser.full.check_view.Tag.NamedImports => ok false
-      | parser.full.check_view.Tag.NamedExports => ok false
-      | parser.full.check_view.Tag.NamespaceImport => ok false
-      | parser.full.check_view.Tag.NamespaceExport => ok false
-      | parser.full.check_view.Tag.ImportClause => ok false
-      | parser.full.check_view.Tag.ImportDeclaration => ok false
-      | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
-      | parser.full.check_view.Tag.ExternalModuleReference => ok false
-      | parser.full.check_view.Tag.ExportDeclaration => ok false
-      | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
-      | parser.full.check_view.Tag.ExportAssignment => ok false
-      | parser.full.check_view.Tag.Identifier => ok false
-      | parser.full.check_view.Tag.PrivateIdentifier => ok false
-      | parser.full.check_view.Tag.QuestionDotToken => ok false
-      | parser.full.check_view.Tag.QuestionToken => ok false
-      | parser.full.check_view.Tag.StringKeyword => ok false
-      | parser.full.check_view.Tag.VoidKeyword => ok false
-      | parser.full.check_view.Tag.DeclareKeyword => ok false
-      | parser.full.check_view.Tag.AbstractKeyword => ok false
-      | parser.full.check_view.Tag.AccessorKeyword => ok false
-      | parser.full.check_view.Tag.AsyncKeyword => ok false
-      | parser.full.check_view.Tag.ConstKeyword => ok false
-      | parser.full.check_view.Tag.DefaultKeyword => ok false
-      | parser.full.check_view.Tag.ExportKeyword => ok false
-      | parser.full.check_view.Tag.OutKeyword => ok false
-      | parser.full.check_view.Tag.OverrideKeyword => ok false
-      | parser.full.check_view.Tag.PrivateKeyword => ok false
-      | parser.full.check_view.Tag.ProtectedKeyword => ok false
-      | parser.full.check_view.Tag.PublicKeyword => ok false
-      | parser.full.check_view.Tag.ReadonlyKeyword => ok false
-      | parser.full.check_view.Tag.StaticKeyword => ok false
-      | parser.full.check_view.Tag.NullKeyword => ok false
-      | parser.full.check_view.Tag.TrueKeyword => ok false
-      | parser.full.check_view.Tag.FalseKeyword => ok false
-      | parser.full.check_view.Tag.ThisKeyword => ok false
-      | parser.full.check_view.Tag.SuperKeyword => ok false
-      | parser.full.check_view.Tag.ImportKeyword => ok false
-      | parser.full.check_view.Tag.MetaProperty => ok false
-      | parser.full.check_view.Tag.NumericLiteral => ok false
-      | parser.full.check_view.Tag.BigIntLiteral => ok false
-      | parser.full.check_view.Tag.StringLiteral => ok false
-      | parser.full.check_view.Tag.RegularExpressionLiteral => ok true
-      | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
-      | parser.full.check_view.Tag.TemplateHead => ok false
-      | parser.full.check_view.Tag.TemplateMiddle => ok false
-      | parser.full.check_view.Tag.TemplateTail => ok false
-      | parser.full.check_view.Tag.TemplateExpression => ok false
-      | parser.full.check_view.Tag.TemplateSpan => ok false
-      | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
-      | parser.full.check_view.Tag.TemplateLiteralType => ok false
-      | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
-      | parser.full.check_view.Tag.ElementAccessExpression => ok false
-      | parser.full.check_view.Tag.CallExpression => ok false
-      | parser.full.check_view.Tag.NewExpression => ok false
-      | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
-      | parser.full.check_view.Tag.PropertyAccessExpression => ok false
-      | parser.full.check_view.Tag.NonNullExpression => ok false
-      | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
-      | parser.full.check_view.Tag.OmittedExpression => ok false
-      | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
-      | parser.full.check_view.Tag.TupleType => ok false
-      | parser.full.check_view.Tag.NamedTupleMember => ok false
-      | parser.full.check_view.Tag.OptionalType => ok false
-      | parser.full.check_view.Tag.RestType => ok false
-      | parser.full.check_view.Tag.IntrinsicKeyword => ok false
-      | parser.full.check_view.Tag.InterfaceDeclaration => ok false
-      | parser.full.check_view.Tag.HeritageClause => ok false
-      | parser.full.check_view.Tag.ClassDeclaration => ok false
-      | parser.full.check_view.Tag.ClassExpression => ok false
-      | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
-      | parser.full.check_view.Tag.SemicolonClassElement => ok false
-      | parser.full.check_view.Tag.Constructor => ok false
-      | parser.full.check_view.Tag.PropertyDeclaration => ok false
-      | parser.full.check_view.Tag.AnyKeyword => ok false
-      | parser.full.check_view.Tag.UnknownKeyword => ok false
-      | parser.full.check_view.Tag.NumberKeyword => ok false
-      | parser.full.check_view.Tag.BigIntKeyword => ok false
-      | parser.full.check_view.Tag.SymbolKeyword => ok false
-      | parser.full.check_view.Tag.BooleanKeyword => ok false
-      | parser.full.check_view.Tag.UndefinedKeyword => ok false
-      | parser.full.check_view.Tag.NeverKeyword => ok false
-      | parser.full.check_view.Tag.ObjectKeyword => ok false
-      | parser.full.check_view.Tag.ThisType => ok false
-      | parser.full.check_view.Tag.LiteralType => ok false
-      | parser.full.check_view.Tag.ParenthesizedType => ok false
-      | parser.full.check_view.Tag.TypePredicate => ok false
-      | parser.full.check_view.Tag.AssertsKeyword => ok false
-      | parser.full.check_view.Tag.TypeReference => ok false
-      | parser.full.check_view.Tag.QualifiedName => ok false
-      | parser.full.check_view.Tag.TypeQuery => ok false
-      | parser.full.check_view.Tag.ImportType => ok false
-      | parser.full.check_view.Tag.ImportAttribute => ok false
-      | parser.full.check_view.Tag.ImportAttributes => ok false
-      | parser.full.check_view.Tag.UnionType => ok false
-      | parser.full.check_view.Tag.IntersectionType => ok false
-      | parser.full.check_view.Tag.ConditionalType => ok false
-      | parser.full.check_view.Tag.InferType => ok false
-      | parser.full.check_view.Tag.TypeParameter => ok false
-      | parser.full.check_view.Tag.FunctionType => ok false
-      | parser.full.check_view.Tag.ConstructorType => ok false
-      | parser.full.check_view.Tag.ArrayType => ok false
-      | parser.full.check_view.Tag.IndexedAccessType => ok false
-      | parser.full.check_view.Tag.TypeOperator => ok false
-      | parser.full.check_view.Tag.JSDocNullableType => ok false
-      | parser.full.check_view.Tag.JSDocNonNullableType => ok false
-      | parser.full.check_view.Tag.JSDocAllType => ok false
-      | parser.full.check_view.Tag.JSDocUnknownType => ok false
-      | parser.full.check_view.Tag.JSDocOptionalType => ok false
-      | parser.full.check_view.Tag.JSDocVariadicType => ok false
-      | parser.full.check_view.Tag.JSDocFunctionType => ok false
-      | parser.full.check_view.Tag.JSDocNamepathType => ok false
-      | parser.full.check_view.Tag.FunctionDeclaration => ok false
-      | parser.full.check_view.Tag.FunctionExpression => ok false
-      | parser.full.check_view.Tag.MethodDeclaration => ok false
-      | parser.full.check_view.Tag.ArrowFunction => ok false
-      | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
-      | parser.full.check_view.Tag.Parameter => ok false
-      | parser.full.check_view.Tag.Decorator => ok false
-      | parser.full.check_view.Tag.CallSignature => ok false
-      | parser.full.check_view.Tag.ConstructSignature => ok false
-      | parser.full.check_view.Tag.PropertySignature => ok false
-      | parser.full.check_view.Tag.MethodSignature => ok false
-      | parser.full.check_view.Tag.IndexSignature => ok false
-      | parser.full.check_view.Tag.GetAccessor => ok false
-      | parser.full.check_view.Tag.SetAccessor => ok false
-      | parser.full.check_view.Tag.TypeLiteral => ok false
-      | parser.full.check_view.Tag.MappedType => ok false
-      | parser.full.check_view.Tag.JsxElement => ok false
-      | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
-      | parser.full.check_view.Tag.JsxOpeningElement => ok false
-      | parser.full.check_view.Tag.JsxClosingElement => ok false
-      | parser.full.check_view.Tag.JsxAttributes => ok false
-      | parser.full.check_view.Tag.JsxText => ok false
-      | parser.full.check_view.Tag.JsxNamespacedName => ok false
-      | parser.full.check_view.Tag.JsxAttribute => ok false
-      | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
-      | parser.full.check_view.Tag.JsxExpression => ok false
-      | parser.full.check_view.Tag.JsxFragment => ok false
-      | parser.full.check_view.Tag.JsxOpeningFragment => ok false
-      | parser.full.check_view.Tag.JsxClosingFragment => ok false
-      | parser.full.check_view.Tag.ParenthesizedExpression => ok false
-      | parser.full.check_view.Tag.BinaryExpression => ok false
-      | parser.full.check_view.Tag.ConditionalExpression => ok false
-      | parser.full.check_view.Tag.ColonToken => ok false
-      | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
-      | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
-      | parser.full.check_view.Tag.TypeAssertionExpression => ok false
-      | parser.full.check_view.Tag.AsExpression => ok false
-      | parser.full.check_view.Tag.SatisfiesExpression => ok false
-      | parser.full.check_view.Tag.DeleteExpression => ok false
-      | parser.full.check_view.Tag.TypeOfExpression => ok false
-      | parser.full.check_view.Tag.VoidExpression => ok false
-      | parser.full.check_view.Tag.AwaitExpression => ok false
-      | parser.full.check_view.Tag.YieldExpression => ok false
-      | parser.full.check_view.Tag.SpreadElement => ok false
-      | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
-      | parser.full.check_view.Tag.ComputedPropertyName => ok false
-      | parser.full.check_view.Tag.PropertyAssignment => ok false
-      | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
-      | parser.full.check_view.Tag.SpreadAssignment => ok false
-      | parser.full.check_view.Tag.ExclamationToken => ok false
-      | parser.full.check_view.Tag.ArrayBindingPattern => ok false
-      | parser.full.check_view.Tag.ObjectBindingPattern => ok false
-      | parser.full.check_view.Tag.BindingElement => ok false
-      | parser.full.check_view.Tag.DotDotDotToken => ok false
-      | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
-      | parser.full.check_view.Tag.AsteriskToken => ok false
-      | parser.full.check_view.Tag.SlashToken => ok false
-      | parser.full.check_view.Tag.PercentToken => ok false
-      | parser.full.check_view.Tag.PlusToken => ok false
-      | parser.full.check_view.Tag.MinusToken => ok false
-      | parser.full.check_view.Tag.LessThanLessThanToken => ok false
-      | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
-      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
-        ok false
-      | parser.full.check_view.Tag.LessThanToken => ok false
-      | parser.full.check_view.Tag.GreaterThanToken => ok false
-      | parser.full.check_view.Tag.LessThanEqualsToken => ok false
-      | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
-      | parser.full.check_view.Tag.InstanceOfKeyword => ok false
-      | parser.full.check_view.Tag.InKeyword => ok false
-      | parser.full.check_view.Tag.EqualsEqualsToken => ok false
-      | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
-      | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
-      | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
-      | parser.full.check_view.Tag.AmpersandToken => ok false
-      | parser.full.check_view.Tag.CaretToken => ok false
-      | parser.full.check_view.Tag.BarToken => ok false
-      | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
-      | parser.full.check_view.Tag.BarBarToken => ok false
-      | parser.full.check_view.Tag.QuestionQuestionToken => ok false
-      | parser.full.check_view.Tag.CommaToken => ok false
-      | parser.full.check_view.Tag.EqualsToken => ok false
-      | parser.full.check_view.Tag.PlusEqualsToken => ok false
-      | parser.full.check_view.Tag.MinusEqualsToken => ok false
-      | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
-      | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
-      | parser.full.check_view.Tag.SlashEqualsToken => ok false
-      | parser.full.check_view.Tag.PercentEqualsToken => ok false
-      | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
-      | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
-        ok false
-      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
-        =>
-        ok false
-      | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
-      | parser.full.check_view.Tag.BarEqualsToken => ok false
-      | parser.full.check_view.Tag.CaretEqualsToken => ok false
-      | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
-      | parser.full.check_view.Tag.BarBarEqualsToken => ok false
-      | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
-    if b
-    then check.regex.literal_problem src info.span
-    else ok none
+  let b ←
+    match info.tag with
+    | parser.full.check_view.Tag.SourceFile => ok false
+    | parser.full.check_view.Tag.EndOfFileToken => ok false
+    | parser.full.check_view.Tag.ExpressionStatement => ok false
+    | parser.full.check_view.Tag.Block => ok false
+    | parser.full.check_view.Tag.EmptyStatement => ok false
+    | parser.full.check_view.Tag.ModuleBlock => ok false
+    | parser.full.check_view.Tag.ModuleDeclaration => ok false
+    | parser.full.check_view.Tag.EnumDeclaration => ok false
+    | parser.full.check_view.Tag.EnumMember => ok false
+    | parser.full.check_view.Tag.VariableStatement => ok false
+    | parser.full.check_view.Tag.VariableDeclarationList => ok false
+    | parser.full.check_view.Tag.VariableDeclaration => ok false
+    | parser.full.check_view.Tag.IfStatement => ok false
+    | parser.full.check_view.Tag.LabeledStatement => ok false
+    | parser.full.check_view.Tag.BreakStatement => ok false
+    | parser.full.check_view.Tag.ContinueStatement => ok false
+    | parser.full.check_view.Tag.ReturnStatement => ok false
+    | parser.full.check_view.Tag.ThrowStatement => ok false
+    | parser.full.check_view.Tag.WithStatement => ok false
+    | parser.full.check_view.Tag.DebuggerStatement => ok false
+    | parser.full.check_view.Tag.WhileStatement => ok false
+    | parser.full.check_view.Tag.DoStatement => ok false
+    | parser.full.check_view.Tag.ForStatement => ok false
+    | parser.full.check_view.Tag.ForInStatement => ok false
+    | parser.full.check_view.Tag.ForOfStatement => ok false
+    | parser.full.check_view.Tag.AwaitKeyword => ok false
+    | parser.full.check_view.Tag.SwitchStatement => ok false
+    | parser.full.check_view.Tag.CaseBlock => ok false
+    | parser.full.check_view.Tag.CaseClause => ok false
+    | parser.full.check_view.Tag.DefaultClause => ok false
+    | parser.full.check_view.Tag.TryStatement => ok false
+    | parser.full.check_view.Tag.CatchClause => ok false
+    | parser.full.check_view.Tag.ImportSpecifier => ok false
+    | parser.full.check_view.Tag.ExportSpecifier => ok false
+    | parser.full.check_view.Tag.NamedImports => ok false
+    | parser.full.check_view.Tag.NamedExports => ok false
+    | parser.full.check_view.Tag.NamespaceImport => ok false
+    | parser.full.check_view.Tag.NamespaceExport => ok false
+    | parser.full.check_view.Tag.ImportClause => ok false
+    | parser.full.check_view.Tag.ImportDeclaration => ok false
+    | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+    | parser.full.check_view.Tag.ExternalModuleReference => ok false
+    | parser.full.check_view.Tag.ExportDeclaration => ok false
+    | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+    | parser.full.check_view.Tag.ExportAssignment => ok false
+    | parser.full.check_view.Tag.Identifier => ok false
+    | parser.full.check_view.Tag.PrivateIdentifier => ok false
+    | parser.full.check_view.Tag.QuestionDotToken => ok false
+    | parser.full.check_view.Tag.QuestionToken => ok false
+    | parser.full.check_view.Tag.StringKeyword => ok false
+    | parser.full.check_view.Tag.VoidKeyword => ok false
+    | parser.full.check_view.Tag.DeclareKeyword => ok false
+    | parser.full.check_view.Tag.AbstractKeyword => ok false
+    | parser.full.check_view.Tag.AccessorKeyword => ok false
+    | parser.full.check_view.Tag.AsyncKeyword => ok false
+    | parser.full.check_view.Tag.ConstKeyword => ok false
+    | parser.full.check_view.Tag.DefaultKeyword => ok false
+    | parser.full.check_view.Tag.ExportKeyword => ok false
+    | parser.full.check_view.Tag.OutKeyword => ok false
+    | parser.full.check_view.Tag.OverrideKeyword => ok false
+    | parser.full.check_view.Tag.PrivateKeyword => ok false
+    | parser.full.check_view.Tag.ProtectedKeyword => ok false
+    | parser.full.check_view.Tag.PublicKeyword => ok false
+    | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+    | parser.full.check_view.Tag.StaticKeyword => ok false
+    | parser.full.check_view.Tag.NullKeyword => ok false
+    | parser.full.check_view.Tag.TrueKeyword => ok false
+    | parser.full.check_view.Tag.FalseKeyword => ok false
+    | parser.full.check_view.Tag.ThisKeyword => ok false
+    | parser.full.check_view.Tag.SuperKeyword => ok false
+    | parser.full.check_view.Tag.ImportKeyword => ok false
+    | parser.full.check_view.Tag.MetaProperty => ok false
+    | parser.full.check_view.Tag.NumericLiteral => ok false
+    | parser.full.check_view.Tag.BigIntLiteral => ok false
+    | parser.full.check_view.Tag.StringLiteral => ok false
+    | parser.full.check_view.Tag.RegularExpressionLiteral => ok true
+    | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+    | parser.full.check_view.Tag.TemplateHead => ok false
+    | parser.full.check_view.Tag.TemplateMiddle => ok false
+    | parser.full.check_view.Tag.TemplateTail => ok false
+    | parser.full.check_view.Tag.TemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateSpan => ok false
+    | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+    | parser.full.check_view.Tag.TemplateLiteralType => ok false
+    | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+    | parser.full.check_view.Tag.ElementAccessExpression => ok false
+    | parser.full.check_view.Tag.CallExpression => ok false
+    | parser.full.check_view.Tag.NewExpression => ok false
+    | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+    | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+    | parser.full.check_view.Tag.NonNullExpression => ok false
+    | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+    | parser.full.check_view.Tag.OmittedExpression => ok false
+    | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+    | parser.full.check_view.Tag.TupleType => ok false
+    | parser.full.check_view.Tag.NamedTupleMember => ok false
+    | parser.full.check_view.Tag.OptionalType => ok false
+    | parser.full.check_view.Tag.RestType => ok false
+    | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+    | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+    | parser.full.check_view.Tag.HeritageClause => ok false
+    | parser.full.check_view.Tag.ClassDeclaration => ok false
+    | parser.full.check_view.Tag.ClassExpression => ok false
+    | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+    | parser.full.check_view.Tag.SemicolonClassElement => ok false
+    | parser.full.check_view.Tag.Constructor => ok false
+    | parser.full.check_view.Tag.PropertyDeclaration => ok false
+    | parser.full.check_view.Tag.AnyKeyword => ok false
+    | parser.full.check_view.Tag.UnknownKeyword => ok false
+    | parser.full.check_view.Tag.NumberKeyword => ok false
+    | parser.full.check_view.Tag.BigIntKeyword => ok false
+    | parser.full.check_view.Tag.SymbolKeyword => ok false
+    | parser.full.check_view.Tag.BooleanKeyword => ok false
+    | parser.full.check_view.Tag.UndefinedKeyword => ok false
+    | parser.full.check_view.Tag.NeverKeyword => ok false
+    | parser.full.check_view.Tag.ObjectKeyword => ok false
+    | parser.full.check_view.Tag.ThisType => ok false
+    | parser.full.check_view.Tag.LiteralType => ok false
+    | parser.full.check_view.Tag.ParenthesizedType => ok false
+    | parser.full.check_view.Tag.TypePredicate => ok false
+    | parser.full.check_view.Tag.AssertsKeyword => ok false
+    | parser.full.check_view.Tag.TypeReference => ok false
+    | parser.full.check_view.Tag.QualifiedName => ok false
+    | parser.full.check_view.Tag.TypeQuery => ok false
+    | parser.full.check_view.Tag.ImportType => ok false
+    | parser.full.check_view.Tag.ImportAttribute => ok false
+    | parser.full.check_view.Tag.ImportAttributes => ok false
+    | parser.full.check_view.Tag.UnionType => ok false
+    | parser.full.check_view.Tag.IntersectionType => ok false
+    | parser.full.check_view.Tag.ConditionalType => ok false
+    | parser.full.check_view.Tag.InferType => ok false
+    | parser.full.check_view.Tag.TypeParameter => ok false
+    | parser.full.check_view.Tag.FunctionType => ok false
+    | parser.full.check_view.Tag.ConstructorType => ok false
+    | parser.full.check_view.Tag.ArrayType => ok false
+    | parser.full.check_view.Tag.IndexedAccessType => ok false
+    | parser.full.check_view.Tag.TypeOperator => ok false
+    | parser.full.check_view.Tag.JSDocNullableType => ok false
+    | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+    | parser.full.check_view.Tag.JSDocAllType => ok false
+    | parser.full.check_view.Tag.JSDocUnknownType => ok false
+    | parser.full.check_view.Tag.JSDocOptionalType => ok false
+    | parser.full.check_view.Tag.JSDocVariadicType => ok false
+    | parser.full.check_view.Tag.JSDocFunctionType => ok false
+    | parser.full.check_view.Tag.JSDocNamepathType => ok false
+    | parser.full.check_view.Tag.FunctionDeclaration => ok false
+    | parser.full.check_view.Tag.FunctionExpression => ok false
+    | parser.full.check_view.Tag.MethodDeclaration => ok false
+    | parser.full.check_view.Tag.ArrowFunction => ok false
+    | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+    | parser.full.check_view.Tag.Parameter => ok false
+    | parser.full.check_view.Tag.Decorator => ok false
+    | parser.full.check_view.Tag.CallSignature => ok false
+    | parser.full.check_view.Tag.ConstructSignature => ok false
+    | parser.full.check_view.Tag.PropertySignature => ok false
+    | parser.full.check_view.Tag.MethodSignature => ok false
+    | parser.full.check_view.Tag.IndexSignature => ok false
+    | parser.full.check_view.Tag.GetAccessor => ok false
+    | parser.full.check_view.Tag.SetAccessor => ok false
+    | parser.full.check_view.Tag.TypeLiteral => ok false
+    | parser.full.check_view.Tag.MappedType => ok false
+    | parser.full.check_view.Tag.JsxElement => ok false
+    | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+    | parser.full.check_view.Tag.JsxOpeningElement => ok false
+    | parser.full.check_view.Tag.JsxClosingElement => ok false
+    | parser.full.check_view.Tag.JsxAttributes => ok false
+    | parser.full.check_view.Tag.JsxText => ok false
+    | parser.full.check_view.Tag.JsxNamespacedName => ok false
+    | parser.full.check_view.Tag.JsxAttribute => ok false
+    | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+    | parser.full.check_view.Tag.JsxExpression => ok false
+    | parser.full.check_view.Tag.JsxFragment => ok false
+    | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+    | parser.full.check_view.Tag.JsxClosingFragment => ok false
+    | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+    | parser.full.check_view.Tag.BinaryExpression => ok false
+    | parser.full.check_view.Tag.ConditionalExpression => ok false
+    | parser.full.check_view.Tag.ColonToken => ok false
+    | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+    | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+    | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+    | parser.full.check_view.Tag.AsExpression => ok false
+    | parser.full.check_view.Tag.SatisfiesExpression => ok false
+    | parser.full.check_view.Tag.DeleteExpression => ok false
+    | parser.full.check_view.Tag.TypeOfExpression => ok false
+    | parser.full.check_view.Tag.VoidExpression => ok false
+    | parser.full.check_view.Tag.AwaitExpression => ok false
+    | parser.full.check_view.Tag.YieldExpression => ok false
+    | parser.full.check_view.Tag.SpreadElement => ok false
+    | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+    | parser.full.check_view.Tag.ComputedPropertyName => ok false
+    | parser.full.check_view.Tag.PropertyAssignment => ok false
+    | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+    | parser.full.check_view.Tag.SpreadAssignment => ok false
+    | parser.full.check_view.Tag.ExclamationToken => ok false
+    | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+    | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+    | parser.full.check_view.Tag.BindingElement => ok false
+    | parser.full.check_view.Tag.DotDotDotToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+    | parser.full.check_view.Tag.AsteriskToken => ok false
+    | parser.full.check_view.Tag.SlashToken => ok false
+    | parser.full.check_view.Tag.PercentToken => ok false
+    | parser.full.check_view.Tag.PlusToken => ok false
+    | parser.full.check_view.Tag.MinusToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+      ok false
+    | parser.full.check_view.Tag.LessThanToken => ok false
+    | parser.full.check_view.Tag.GreaterThanToken => ok false
+    | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+    | parser.full.check_view.Tag.InKeyword => ok false
+    | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+    | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandToken => ok false
+    | parser.full.check_view.Tag.CaretToken => ok false
+    | parser.full.check_view.Tag.BarToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+    | parser.full.check_view.Tag.BarBarToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+    | parser.full.check_view.Tag.CommaToken => ok false
+    | parser.full.check_view.Tag.EqualsToken => ok false
+    | parser.full.check_view.Tag.PlusEqualsToken => ok false
+    | parser.full.check_view.Tag.MinusEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+    | parser.full.check_view.Tag.SlashEqualsToken => ok false
+    | parser.full.check_view.Tag.PercentEqualsToken => ok false
+    | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken => ok false
+    | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+      =>
+      ok false
+    | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarEqualsToken => ok false
+    | parser.full.check_view.Tag.CaretEqualsToken => ok false
+    | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+    | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+    | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+  if b
+  then check.regex.literal_problem src info.span
+  else ok none
 
 /-- [seedbed_typescript::check::reserved_type_name::marks::emit_class]:
     Source: 'crates/seedbed_typescript/src/check/reserved_type_name/marks.rs', lines 4:0-9:1 -/
@@ -138394,43 +138263,40 @@ def check.reserved_type_name.target
         else ok none
 
 /-- [seedbed_typescript::check::reserved_type_name::check_reserved_type_name]:
-    Source: 'crates/seedbed_typescript/src/check/reserved_type_name.rs', lines 70:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/check/reserved_type_name.rs', lines 70:0-92:1 -/
 def check.reserved_type_name.check_reserved_type_name
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (_path : parser.full.check_stack.Stack) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
+  let o ← check.reserved_type_name.target info.tag
   match o with
   | none => ok none
-  | some info =>
-    let o1 ← check.reserved_type_name.target info.tag
+  | some owner =>
+    let o1 ← parser.full.roles.read file node 4#usize
     match o1 with
     | none => ok none
-    | some owner =>
-      let o2 ← parser.full.roles.read file node 4#usize
-      match o2 with
-      | none => ok none
-      | some key =>
-        let o3 ← check.reserved_type_name.decoded src key
-        let b ← check.reserved_type_name.reserved src o3
-        if b
-        then
-          match owner with
-          | check.reserved_type_name.Target.Class =>
-            let i ← check.reserved_type_name.marks.emit_class key.span
-            ok (some i)
-          | check.reserved_type_name.Target.Enum =>
-            let i ← check.reserved_type_name.marks.emit_enum key.span
-            ok (some i)
-          | check.reserved_type_name.Target.Interface =>
-            let i ← check.reserved_type_name.marks.emit_interface key.span
-            ok (some i)
-          | check.reserved_type_name.Target.Alias =>
-            let i ← check.reserved_type_name.marks.emit_alias key.span
-            ok (some i)
-        else ok none
+    | some key =>
+      let o2 ← check.reserved_type_name.decoded src key
+      let b ← check.reserved_type_name.reserved src o2
+      if b
+      then
+        match owner with
+        | check.reserved_type_name.Target.Class =>
+          let i ← check.reserved_type_name.marks.emit_class key.span
+          ok (some i)
+        | check.reserved_type_name.Target.Enum =>
+          let i ← check.reserved_type_name.marks.emit_enum key.span
+          ok (some i)
+        | check.reserved_type_name.Target.Interface =>
+          let i ← check.reserved_type_name.marks.emit_interface key.span
+          ok (some i)
+        | check.reserved_type_name.Target.Alias =>
+          let i ← check.reserved_type_name.marks.emit_alias key.span
+          ok (some i)
+      else ok none
 
 /-- [seedbed_typescript::check::strict::region]:
     Source: 'crates/seedbed_typescript/src/check/strict.rs', lines 76:0-87:1 -/
@@ -142739,17 +142605,15 @@ def check.strict_names.located
   | check.strict_names.Site.Other => check.strict_names.empty
 
 /-- [seedbed_typescript::check::strict_names::check_strict_names]:
-    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 294:0-310:1 -/
+    Source: 'crates/seedbed_typescript/src/check/strict_names.rs', lines 294:0-308:1 -/
 def check.strict_names.check_strict_names
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.strict_names.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.strict_names.empty
-  | some info => check.strict_names.located { src, file, node, path } info
+  check.strict_names.located { src, file, node, path } info
 
 /-- [seedbed_typescript::check::super_check::owner::{impl core::clone::Clone for seedbed_typescript::check::super_check::owner::Query}::clone]:
     Source: 'crates/seedbed_typescript/src/check/super_check/owner.rs', lines 8:9-8:14
@@ -146246,24 +146110,21 @@ def check.super_check.keyword
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::super_check::check_super_check]:
-    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 162:0-170:1 -/
+    Source: 'crates/seedbed_typescript/src/check/super_check.rs', lines 162:0-173:1 -/
 def check.super_check.check_super_check
   (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (stack : parser.full.check_stack.Stack) :
   Result check.super_check.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.super_check.slots none { start := 0#usize, stop := 0#usize }
-  | some info =>
-    let b ← check.super_check.keyword info.tag
-    if b
-    then
-      let call ← check.meta.called file stack
-      let o1 ← check.super_check.search file stack call
-      check.super_check.slots o1 info.span
-    else check.super_check.slots none { start := 0#usize, stop := 0#usize }
+  let b ← check.super_check.keyword info.tag
+  if b
+  then
+    let call ← check.meta.called file stack
+    let o ← check.super_check.search file stack call
+    check.super_check.slots o info.span
+  else check.super_check.slots none { start := 0#usize, stop := 0#usize }
 
 /-- [seedbed_typescript::check::suspension::boundary]:
     Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 40:0-42:1 -/
@@ -148441,46 +148302,40 @@ def check.suspension.yielding
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::suspension::check_await_check]:
-    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 153:0-167:1 -/
+    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 153:0-166:1 -/
 def check.suspension.check_await_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.suspension.AwaitHits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.suspension.slots none none none
-  | some info =>
-    let b ← check.suspension.waiting info.tag
-    if b
-    then
-      let word ← check.operand.token_at src file info.span.start
-      let fault ← check.suspension.fault file path info.flags.await_context
-      check.suspension.located fault info.span word
-    else check.suspension.slots none none none
+  let b ← check.suspension.waiting info.tag
+  if b
+  then
+    let word ← check.operand.token_at src file info.span.start
+    let fault ← check.suspension.fault file path info.flags.await_context
+    check.suspension.located fault info.span word
+  else check.suspension.slots none none none
 
 /-- [seedbed_typescript::check::suspension::check_yield_check]:
-    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 169:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 168:0-178:1 -/
 def check.suspension.check_yield_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result (Option text.Span)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.suspension.yielding info.tag
-    if b
-    then
-      if info.flags.yield_context
-      then ok none
-      else check.operand.token_at src file info.span.start
-    else ok none
+  let b ← check.suspension.yielding info.tag
+  if b
+  then
+    if info.flags.yield_context
+    then ok none
+    else check.operand.token_at src file info.span.start
+  else ok none
 
 /-- [seedbed_typescript::check::suspension::defaults]:
-    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 179:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 180:0-195:1 -/
 def check.suspension.defaults
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (info : parser.full.check_view.Header) :
@@ -148496,7 +148351,7 @@ def check.suspension.defaults
   | check.suspension.Route.Other => ok { awaits := none, yields := none }
 
 /-- [seedbed_typescript::check::suspension::suspends]:
-    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 196:0-198:1 -/
+    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 197:0-199:1 -/
 def check.suspension.suspends
   (tag : parser.full.check_view.Tag) : Result Bool := do
   let b ← check.suspension.waiting tag
@@ -148505,25 +148360,22 @@ def check.suspension.suspends
   else check.suspension.yielding tag
 
 /-- [seedbed_typescript::check::suspension::check_parameter_default]:
-    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 200:0-216:1 -/
+    Source: 'crates/seedbed_typescript/src/check/suspension.rs', lines 201:0-215:1 -/
 def check.suspension.check_parameter_default
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (_node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.suspension.DefaultHits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok { awaits := none, yields := none }
-  | some info =>
-    let b ← check.suspension.suspends info.tag
-    if b
-    then
-      let b1 ← check.suspension.inside_default file path
-      if b1
-      then check.suspension.defaults src file info
-      else ok { awaits := none, yields := none }
+  let b ← check.suspension.suspends info.tag
+  if b
+  then
+    let b1 ← check.suspension.inside_default file path
+    if b1
+    then check.suspension.defaults src file info
     else ok { awaits := none, yields := none }
+  else ok { awaits := none, yields := none }
 
 /-- [seedbed_typescript::check::tuple::tuple]:
     Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 9:0-11:1 -/
@@ -150781,31 +150633,28 @@ def check.tuple.optional_rest
   else ok none
 
 /-- [seedbed_typescript::check::tuple::check_tuple_check]:
-    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 230:0-243:1 -/
+    Source: 'crates/seedbed_typescript/src/check/tuple.rs', lines 230:0-240:1 -/
 def check.tuple.check_tuple_check
   (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result check.tuple.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.tuple.slots none none
-  | some info =>
-    let b ← check.tuple.tuple info.tag
-    if b
+  let b ← check.tuple.tuple info.tag
+  if b
+  then
+    let issue ←
+      check.tuple.order file node { slot := 0#usize, item := 0#usize } false
+        false
+    check.tuple.slots issue none
+  else
+    let b1 ← check.tuple.named info.tag
+    if b1
     then
-      let issue ←
-        check.tuple.order file node { slot := 0#usize, item := 0#usize } false
-          false
-      check.tuple.slots issue none
-    else
-      let b1 ← check.tuple.named info.tag
-      if b1
-      then
-        let extra ← check.tuple.optional_rest file node info.tag info.span
-        let o1 ← check.tuple.bad_type file node
-        check.tuple.slots o1 extra
-      else check.tuple.slots none none
+      let extra ← check.tuple.optional_rest file node info.tag info.span
+      let o ← check.tuple.bad_type file node
+      check.tuple.slots o extra
+    else check.tuple.slots none none
 
 /-- [seedbed_typescript::check::type_context::marks::emit_mapped_member]:
     Source: 'crates/seedbed_typescript/src/check/type_context/marks.rs', lines 4:0-9:1 -/
@@ -152710,30 +152559,27 @@ def check.type_context.permits
   check.type_context.permits_loop file path 0#usize
 
 /-- [seedbed_typescript::check::type_context::check_type_context]:
-    Source: 'crates/seedbed_typescript/src/check/type_context.rs', lines 138:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/check/type_context.rs', lines 138:0-156:1 -/
 def check.type_context.check_type_context
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let t ← check.type_context.target info.tag
-    match t with
-    | check.type_context.Target.Mapped =>
-      check.type_context.report src file node true
-    | check.type_context.Target.Property =>
-      check.type_context.property src file node path
-    | check.type_context.Target.Infer =>
-      let b ← check.type_context.permits file path
-      if b
-      then ok none
-      else let i ← check.type_context.marks.emit_infer info.span
-           ok (some i)
-    | check.type_context.Target.Other => ok none
+  let t ← check.type_context.target info.tag
+  match t with
+  | check.type_context.Target.Mapped =>
+    check.type_context.report src file node true
+  | check.type_context.Target.Property =>
+    check.type_context.property src file node path
+  | check.type_context.Target.Infer =>
+    let b ← check.type_context.permits file path
+    if b
+    then ok none
+    else let i ← check.type_context.marks.emit_infer info.span
+         ok (some i)
+  | check.type_context.Target.Other => ok none
 
 /-- [seedbed_typescript::check::type_operator_check::marks::emit_readonly]:
     Source: 'crates/seedbed_typescript/src/check/type_operator_check/marks.rs', lines 4:0-9:1 -/
@@ -155224,52 +155070,48 @@ def check.type_operator_check.immutable
 def check.type_operator_check.check_type_operator_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => ok none
-  | some info =>
-    let b ← check.tuple.operator info.tag
-    if b
-    then
-      let o1 ← parser.full.check_view.field file node 0#usize
-      match o1 with
-      | none => ok none
-      | some f =>
-        match f.value with
-        | parser.full.check_view.Value.One _ => ok none
-        | parser.full.check_view.Value.Many _ => ok none
-        | parser.full.check_view.Value.Ambient _ => ok none
-        | parser.full.check_view.Value.Singleton _ _ => ok none
-        | parser.full.check_view.Value.Token o2 =>
+  let b ← check.tuple.operator info.tag
+  if b
+  then
+    let o ← parser.full.check_view.field file node 0#usize
+    match o with
+    | none => ok none
+    | some f =>
+      match f.value with
+      | parser.full.check_view.Value.One _ => ok none
+      | parser.full.check_view.Value.Many _ => ok none
+      | parser.full.check_view.Value.Ambient _ => ok none
+      | parser.full.check_view.Value.Singleton _ _ => ok none
+      | parser.full.check_view.Value.Token o1 =>
+        match o1 with
+        | none => ok none
+        | some word =>
+          let o2 ← parser.full.roles.read file node 6#usize
           match o2 with
           | none => ok none
-          | some word =>
-            let o3 ← parser.full.roles.read file node 6#usize
-            match o3 with
-            | none => ok none
-            | some ty =>
-              let b1 ← check.tuple.readonly_token word
-              if b1
+          | some ty =>
+            let b1 ← check.tuple.readonly_token word
+            if b1
+            then
+              check.type_operator_check.immutable src file info.span.start ty
+            else
+              let b2 ← check.type_operator_check.unique word
+              if b2
               then
-                check.type_operator_check.immutable src file info.span.start ty
-              else
-                let b2 ← check.type_operator_check.unique word
-                if b2
-                then
-                  let b3 ← check.type_operator_check.symbol ty.tag
-                  if b3
-                  then check.type_operator_check.outside file path info.span
-                  else
-                    let i ←
-                      check.type_operator_check.marks.emit_symbol ty.span
-                    ok (some i)
-                else ok none
-        | parser.full.check_view.Value.Flag _ => ok none
-        | parser.full.check_view.Value.Derived => ok none
-    else ok none
+                let b3 ← check.type_operator_check.symbol ty.tag
+                if b3
+                then check.type_operator_check.outside file path info.span
+                else
+                  let i ← check.type_operator_check.marks.emit_symbol ty.span
+                  ok (some i)
+              else ok none
+      | parser.full.check_view.Value.Flag _ => ok none
+      | parser.full.check_view.Value.Derived => ok none
+  else ok none
 
 /-- [seedbed_typescript::check::variable_binding::{impl core::clone::Clone for seedbed_typescript::check::variable_binding::Fault}::clone]:
     Source: 'crates/seedbed_typescript/src/check/variable_binding.rs', lines 23:9-23:14
@@ -156371,28 +156213,25 @@ def check.variable_binding.located
     ok { hits with definite_context := (some issue.span) }
 
 /-- [seedbed_typescript::check::variable_binding::check_variable_binding]:
-    Source: 'crates/seedbed_typescript/src/check/variable_binding.rs', lines 215:0-234:1 -/
+    Source: 'crates/seedbed_typescript/src/check/variable_binding.rs', lines 215:0-232:1 -/
 def check.variable_binding.check_variable_binding
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.variable_binding.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.variable_binding.empty
-  | some info =>
-    let b ← check.variable_binding.declaration info.tag
-    if b
-    then
-      let o1 ← check.variable_binding.report file node path info
-      match o1 with
-      | none => check.variable_binding.empty
-      | some issue => check.variable_binding.located issue
-    else
-      let o1 ← check.variable_binding.let_name src file path info
-      let h ← check.variable_binding.empty
-      ok { h with let_name := o1 }
+  let b ← check.variable_binding.declaration info.tag
+  if b
+  then
+    let o ← check.variable_binding.report file node path info
+    match o with
+    | none => check.variable_binding.empty
+    | some issue => check.variable_binding.located issue
+  else
+    let o ← check.variable_binding.let_name src file path info
+    let h ← check.variable_binding.empty
+    ok { h with let_name := o }
 
 /-- [seedbed_typescript::check::variable_context::lexical]:
     Source: 'crates/seedbed_typescript/src/check/variable_context.rs', lines 20:0-30:1 -/
@@ -157318,25 +157157,22 @@ def check.variable_context.waiting
   else check.variable_context.empty
 
 /-- [seedbed_typescript::check::variable_context::check_variable_context]:
-    Source: 'crates/seedbed_typescript/src/check/variable_context.rs', lines 134:0-149:1 -/
+    Source: 'crates/seedbed_typescript/src/check/variable_context.rs', lines 134:0-148:1 -/
 def check.variable_context.check_variable_context
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.variable_context.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.variable_context.empty
-  | some info =>
-    let b ← check.variable_list.statement info.tag
-    if b
-    then check.variable_context.declared_in file node path info.span
-    else
-      let b1 ← check.variable_list.list info.tag
-      if b1
-      then check.variable_context.waiting src file path info
-      else check.variable_context.empty
+  let b ← check.variable_list.statement info.tag
+  if b
+  then check.variable_context.declared_in file node path info.span
+  else
+    let b1 ← check.variable_list.list info.tag
+    if b1
+    then check.variable_context.waiting src file path info
+    else check.variable_context.empty
 
 /-- [seedbed_typescript::check::variable_list::fault]:
     Source: 'crates/seedbed_typescript/src/check/variable_list.rs', lines 59:0-75:1 -/
@@ -157431,35 +157267,30 @@ def check.variable_list.located
       }
 
 /-- [seedbed_typescript::check::variable_list::check_variable_list]:
-    Source: 'crates/seedbed_typescript/src/check/variable_list.rs', lines 112:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/check/variable_list.rs', lines 112:0-125:1 -/
 def check.variable_list.check_variable_list
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result check.variable_list.Hits
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none =>
-    check.variable_list.located none none check.variable_list.Fault.Allowed
-      { start := 0#usize, stop := 0#usize }
-  | some info =>
-    let b ← check.variable_list.list info.tag
-    if b
-    then
-      let o1 ← parser.full.check_view.items file node 0#usize
-      match o1 with
-      | none =>
-        check.variable_list.located none none check.variable_list.Fault.Allowed
-          { start := 0#usize, stop := 0#usize }
-      | some xs =>
-        let fault ← check.variable_list.fault file path info
-        let o2 ← check.variable_list.blank xs
-        let o3 ← check.variable_list.trailing xs
-        check.variable_list.located o2 o3 fault info.span
-    else
+  let b ← check.variable_list.list info.tag
+  if b
+  then
+    let o ← parser.full.check_view.items file node 0#usize
+    match o with
+    | none =>
       check.variable_list.located none none check.variable_list.Fault.Allowed
         { start := 0#usize, stop := 0#usize }
+    | some xs =>
+      let fault ← check.variable_list.fault file path info
+      let o1 ← check.variable_list.blank xs
+      let o2 ← check.variable_list.trailing xs
+      check.variable_list.located o1 o2 fault info.span
+  else
+    check.variable_list.located none none check.variable_list.Fault.Allowed
+      { start := 0#usize, stop := 0#usize }
 
 /-- [seedbed_typescript::check::write::{impl core::clone::Clone for seedbed_typescript::check::write::Test}::clone]:
     Source: 'crates/seedbed_typescript/src/check/write.rs', lines 13:9-13:14
@@ -158327,24 +158158,21 @@ def check.write.check_assignment_target
   else check.reference.empty
 
 /-- [seedbed_typescript::check::write::check_update_target]:
-    Source: 'crates/seedbed_typescript/src/check/write.rs', lines 167:0-175:1 -/
+    Source: 'crates/seedbed_typescript/src/check/write.rs', lines 167:0-179:1 -/
 def check.write.check_update_target
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle) :
+  (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header) :
   Result check.reference.Slots
   := do
-  let o ← parser.full.check_view.header file node
-  match o with
-  | none => check.reference.empty
-  | some info =>
-    let b ← check.write.writes file node info.tag
-    if b
-    then
-      let o1 ← parser.full.roles.first file node 107#usize
-      match o1 with
-      | none => check.reference.empty
-      | some child => check.reference.check src file child
-    else check.reference.empty
+  let b ← check.write.writes file node info.tag
+  if b
+  then
+    let o ← parser.full.roles.first file node 107#usize
+    match o with
+    | none => check.reference.empty
+    | some child => check.reference.check src file child
+  else check.reference.empty
 
 /-- [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}::clone]:
     Source: 'crates/seedbed_typescript/src/check.rs', lines 89:9-89:14
@@ -222060,589 +221888,589 @@ def parser.full.check_view.Value.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::checked::DIRECTIVE_PARAMETER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 74:0-74:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 75:0-75:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DIRECTIVE_PARAMETER : Std.Usize := 0#usize
 
 /-- [seedbed_typescript::parser::full::checked::DIRECTIVE_STATEMENT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 75:0-75:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 76:0-76:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DIRECTIVE_STATEMENT : Std.Usize := 1#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_RESERVED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 76:0-76:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 77:0-77:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_RESERVED : Std.Usize := 2#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_CONTEXTUAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 77:0-77:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 78:0-78:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_CONTEXTUAL : Std.Usize := 3#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_RESTRICTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 78:0-78:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 79:0-79:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_RESTRICTED : Std.Usize := 4#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_WITH]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 79:0-79:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 80:0-80:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_WITH : Std.Usize := 5#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_DELETE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 80:0-80:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 81:0-81:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_DELETE : Std.Usize := 6#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_LABEL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 81:0-81:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 82:0-82:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_LABEL : Std.Usize := 7#usize
 
 /-- [seedbed_typescript::parser::full::checked::UNBOUND_BREAK]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 82:0-82:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 83:0-83:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UNBOUND_BREAK : Std.Usize := 8#usize
 
 /-- [seedbed_typescript::parser::full::checked::UNBOUND_CONTINUE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 83:0-83:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 84:0-84:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UNBOUND_CONTINUE : Std.Usize := 9#usize
 
 /-- [seedbed_typescript::parser::full::checked::CROSS_FUNCTION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 84:0-84:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 85:0-85:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.CROSS_FUNCTION : Std.Usize := 10#usize
 
 /-- [seedbed_typescript::parser::full::checked::DUPLICATE_LABEL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 85:0-85:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 86:0-86:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DUPLICATE_LABEL : Std.Usize := 11#usize
 
 /-- [seedbed_typescript::parser::full::checked::BREAK_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 86:0-86:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 87:0-87:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BREAK_TARGET : Std.Usize := 12#usize
 
 /-- [seedbed_typescript::parser::full::checked::CONTINUE_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 87:0-87:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 88:0-88:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.CONTINUE_TARGET : Std.Usize := 13#usize
 
 /-- [seedbed_typescript::parser::full::checked::DUPLICATE_DEFAULT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 88:0-88:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 89:0-89:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DUPLICATE_DEFAULT : Std.Usize := 14#usize
 
 /-- [seedbed_typescript::parser::full::checked::THROW_LINE_BREAK]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 89:0-89:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 90:0-90:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.THROW_LINE_BREAK : Std.Usize := 15#usize
 
 /-- [seedbed_typescript::parser::full::checked::RETURN_OUTSIDE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 90:0-90:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 91:0-91:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RETURN_OUTSIDE : Std.Usize := 16#usize
 
 /-- [seedbed_typescript::parser::full::checked::STATIC_RETURN]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 91:0-91:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 92:0-92:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STATIC_RETURN : Std.Usize := 17#usize
 
 /-- [seedbed_typescript::parser::full::checked::SETTER_VALUE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 92:0-92:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 93:0-93:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SETTER_VALUE : Std.Usize := 18#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_MULTIPLE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 94:0-94:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 95:0-95:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_MULTIPLE : Std.Usize := 19#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 95:0-95:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 96:0-96:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_INITIALIZER : Std.Usize := 20#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_ANNOTATION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 96:0-96:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 97:0-97:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_ANNOTATION : Std.Usize := 21#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_ASYNC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 97:0-97:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 98:0-98:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_ASYNC : Std.Usize := 22#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_AWAIT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 98:0-98:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 99:0-99:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_AWAIT : Std.Usize := 23#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_STATIC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 99:0-99:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 100:0-100:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_STATIC : Std.Usize := 24#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_DESTRUCTURED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 100:0-100:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 101:0-101:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_DESTRUCTURED : Std.Usize := 25#usize
 
 /-- [seedbed_typescript::parser::full::checked::ASSIGNMENT_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 101:0-101:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 102:0-102:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ASSIGNMENT_INVALID : Std.Usize := 26#usize
 
 /-- [seedbed_typescript::parser::full::checked::ASSIGNMENT_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 102:0-102:42
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 103:0-103:42
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ASSIGNMENT_OPTIONAL : Std.Usize := 27#usize
 
 /-- [seedbed_typescript::parser::full::checked::UPDATE_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 103:0-103:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 104:0-104:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UPDATE_INVALID : Std.Usize := 28#usize
 
 /-- [seedbed_typescript::parser::full::checked::UPDATE_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 104:0-104:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 105:0-105:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UPDATE_OPTIONAL : Std.Usize := 29#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 105:0-105:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 106:0-106:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_INVALID : Std.Usize := 30#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 106:0-106:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 107:0-107:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_OPTIONAL : Std.Usize := 31#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_COALESCING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 107:0-107:42
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 108:0-108:42
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_COALESCING : Std.Usize := 32#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_OPTIONAL_TAG]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 108:0-108:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 109:0-109:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_OPTIONAL_TAG : Std.Usize := 33#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_OPERAND]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 109:0-109:46
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 110:0-110:46
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_DELETE_OPERAND : Std.Usize := 34#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_PRIVATE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 110:0-110:46
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 111:0-111:46
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_DELETE_PRIVATE : Std.Usize := 35#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_WRONG]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 111:0-111:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 112:0-112:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_WRONG : Std.Usize := 36#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_DEFER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 112:0-112:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 113:0-113:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_DEFER : Std.Usize := 37#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_NEW_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 113:0-113:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 114:0-114:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_NEW_TARGET : Std.Usize := 38#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_RESERVED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 114:0-114:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 115:0-115:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_RESERVED : Std.Usize := 39#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_OUTSIDE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 115:0-115:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 116:0-116:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_OUTSIDE : Std.Usize := 40#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_MISPLACED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 116:0-116:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 117:0-117:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_MISPLACED : Std.Usize := 41#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_COMPUTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 117:0-117:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 118:0-118:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_COMPUTED : Std.Usize := 42#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_CALL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 118:0-118:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 119:0-119:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_CALL : Std.Usize := 43#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_MEMBER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 119:0-119:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 120:0-120:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_MEMBER : Std.Usize := 44#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_BASE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 120:0-120:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 121:0-121:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_BASE : Std.Usize := 45#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_LAST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 121:0-121:32
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 122:0-122:32
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_LAST : Std.Usize := 46#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_COMMA]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 122:0-122:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 123:0-123:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_COMMA : Std.Usize := 47#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_RENAMED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 123:0-123:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 124:0-124:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_RENAMED : Std.Usize := 48#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 124:0-124:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 125:0-125:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_INITIALIZER : Std.Usize := 49#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_LAST_ARRAY]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 125:0-125:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 126:0-126:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_LAST_ARRAY : Std.Usize := 50#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_LAST_OBJECT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 126:0-126:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 127:0-127:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_LAST_OBJECT : Std.Usize := 51#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 127:0-127:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 128:0-128:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_INITIALIZER : Std.Usize := 52#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_NESTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 128:0-128:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 129:0-129:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_NESTED : Std.Usize := 53#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 129:0-129:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 130:0-130:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_TARGET : Std.Usize := 54#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 130:0-130:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 131:0-131:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_OPTIONAL : Std.Usize := 55#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_COVER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 131:0-131:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 132:0-132:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_COVER : Std.Usize := 56#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 132:0-132:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 133:0-133:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_OPTIONAL : Std.Usize := 61#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_DEFINITE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 133:0-133:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 134:0-134:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_DEFINITE : Std.Usize := 62#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_PRIVATE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 134:0-134:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 135:0-135:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_PRIVATE : Std.Usize := 63#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_BIGINT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 135:0-135:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 136:0-136:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_BIGINT : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_COMMA]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 136:0-136:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 137:0-137:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_COMMA : Std.Usize := 65#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_UNBLOCKED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 137:0-137:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 138:0-138:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_UNBLOCKED : Std.Usize := 66#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_MODIFIERS]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 138:0-138:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 139:0-139:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_MODIFIERS : Std.Usize := 67#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_USING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 139:0-139:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 140:0-140:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_USING : Std.Usize := 68#usize
 
 /-- [seedbed_typescript::parser::full::checked::STATIC_RESOURCE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 140:0-140:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 141:0-141:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STATIC_RESOURCE : Std.Usize := 69#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 141:0-141:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 142:0-142:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_CONTEXT : Std.Usize := 86#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_STATIC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 142:0-142:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 143:0-143:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_STATIC : Std.Usize := 87#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_SCRIPT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 143:0-143:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 144:0-144:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_SCRIPT : Std.Usize := 88#usize
 
 /-- [seedbed_typescript::parser::full::checked::YIELD_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 144:0-144:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 145:0-145:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.YIELD_CONTEXT : Std.Usize := 89#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFAULT_AWAIT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 145:0-145:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 146:0-146:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFAULT_AWAIT : Std.Usize := 90#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFAULT_YIELD]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 146:0-146:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 147:0-147:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFAULT_YIELD : Std.Usize := 91#usize
 
 /-- [seedbed_typescript::parser::full::checked::FIELD_ABSTRACT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 147:0-147:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 148:0-148:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.FIELD_ABSTRACT : Std.Usize := 131#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_REQUIRED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 148:0-148:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 149:0-149:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_REQUIRED : Std.Usize := 187#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_REPEATED_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 149:0-149:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 150:0-150:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_REPEATED_REST : Std.Usize := 188#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_AFTER_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 150:0-150:49
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 151:0-151:49
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_OPTIONAL_AFTER_REST : Std.Usize := 189#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 151:0-151:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 152:0-152:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_OPTIONAL_REST : Std.Usize := 190#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_TRAILING_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 152:0-152:47
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 153:0-153:47
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_TRAILING_OPTIONAL : Std.Usize := 191#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_MISPLACED_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 153:0-153:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 154:0-154:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_MISPLACED_REST : Std.Usize := 192#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_EMPTY]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 154:0-154:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 155:0-155:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_EMPTY : Std.Usize := 312#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_TRAILING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 155:0-155:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 156:0-156:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_TRAILING : Std.Usize := 313#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_IN]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 156:0-156:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 157:0-157:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_IN : Std.Usize := 314#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_AMBIENT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 157:0-157:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 158:0-158:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_AMBIENT : Std.Usize := 315#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_CASE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 158:0-158:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 159:0-159:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_CASE : Std.Usize := 316#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_MISSING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 159:0-159:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 160:0-160:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_MISSING : Std.Usize := 317#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_DESTRUCTURING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 160:0-160:45
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 161:0-161:45
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_DESTRUCTURING : Std.Usize := 318#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_RESOURCE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 161:0-161:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 162:0-162:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_RESOURCE : Std.Usize := 319#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 162:0-162:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 163:0-163:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_INITIALIZER : Std.Usize := 320#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_TYPE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 163:0-163:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 164:0-164:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_TYPE : Std.Usize := 321#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 164:0-164:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 165:0-165:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_CONTEXT : Std.Usize := 322#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_LET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 165:0-165:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 166:0-166:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_LET : Std.Usize := 323#usize
 
 /-- [seedbed_typescript::parser::full::checked::ENUM_MEMBER_PRIVATE_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 166:0-166:48
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 167:0-167:48
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ENUM_MEMBER_PRIVATE_NAME : Std.Usize := 328#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_REPEATED_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 167:0-167:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 168:0-168:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_REPEATED_NAME : Std.Usize := 329#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_EMPTY_ATTRIBUTE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 168:0-168:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 169:0-169:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_EMPTY_ATTRIBUTE : Std.Usize := 330#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_COMMA_EXPRESSION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 169:0-169:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 170:0-170:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_COMMA_EXPRESSION : Std.Usize := 331#usize
 
 /-- [seedbed_typescript::parser::full::checked::ANGLE_ASSERTION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 170:0-170:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 171:0-171:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ANGLE_ASSERTION : Std.Usize := 332#usize
 
 /-- [seedbed_typescript::parser::full::checked::ANGLE_ARROW]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 171:0-171:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 172:0-172:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ANGLE_ARROW : Std.Usize := 333#usize
 
 /-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::new]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 258:4-260:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 259:4-261:5
     Visibility: public -/
 def parser.full.checked.Suite.new
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile) :
@@ -222651,7 +222479,7 @@ def parser.full.checked.Suite.new
   ok { src, file }
 
 /-- [seedbed_typescript::parser::full::checked::record]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 365:0-370:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 374:0-379:1 -/
 def parser.full.checked.record
   (best : Option parser.full.check_stack.Issue) (priority : Std.Usize)
   (result : Option text.Span) :
@@ -222662,7 +222490,7 @@ def parser.full.checked.record
   | some span => parser.full.check_stack.earlier best (some { priority, span })
 
 /-- [seedbed_typescript::parser::full::checked::jsx]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 372:0-377:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 381:0-386:1 -/
 def parser.full.checked.jsx
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -222680,10 +222508,11 @@ def parser.full.checked.jsx
     hit.comma
 
 /-- [seedbed_typescript::parser::full::checked::evaluate]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 379:0-390:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 388:0-405:1 -/
 def parser.full.checked.evaluate
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
+  (info : parser.full.check_view.Header)
   (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
   := do
@@ -222693,62 +222522,67 @@ def parser.full.checked.evaluate
       parser.full.checked.ENUM_MEMBER_PRIVATE_NAME o
   let best2 ← parser.full.checked.jsx src file node best1
   let assertion ←
-    check.dialect.check_angle_check file node check.dialect.Angle.Assertion
+    check.dialect.check_angle_check file node info
+      check.dialect.Angle.Assertion
   let best3 ←
     parser.full.checked.record best2 parser.full.checked.ANGLE_ASSERTION
       assertion
   let arrow ←
-    check.dialect.check_angle_check file node check.dialect.Angle.Arrow
+    check.dialect.check_angle_check file node info check.dialect.Angle.Arrow
   parser.full.checked.record best3 parser.full.checked.ANGLE_ARROW arrow
 
 /-- [seedbed_typescript::parser::full::checked::leaf_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 434:0-442:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 461:0-475:1 -/
 def parser.full.checked.leaf_candidates
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result parser.full.checked.Leaves
   := do
-  let o ← check.jsdoc_type_check.check_jsdoc_type_check src file node
-  let o1 ← parser.full.checked.evaluate src file node none
-  let o2 ← check.dynamic_name.check_dynamic_name src file node path
-  let o3 ← check.form_check.check_form_check src file node path
-  let o4 ← check.regex.check_regex src file node
+  let o ← check.jsdoc_type_check.check_jsdoc_type_check src file node info
+  let o1 ← parser.full.checked.evaluate src file node info none
+  let o2 ← check.dynamic_name.check_dynamic_name src file node info path
+  let o3 ← check.form_check.check_form_check src file node info path
+  let o4 ← check.regex.check_regex src file node info
   ok { jsdoc := o, dialect := o1, dynamic_name := o2, form := o3, regex := o4 }
 
 /-- [seedbed_typescript::parser::full::checked::member_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 425:0-432:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 446:0-459:1 -/
 def parser.full.checked.member_candidates
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result parser.full.checked.Members
   := do
-  let o ← check.modifier_check.check_modifier_check src file node path
-  let o1 ← check.member_modifier.check_member_modifier src file node path
+  let o ← check.modifier_check.check_modifier_check src file node info path
+  let o1 ←
+    check.member_modifier.check_member_modifier src file node info path
   let o2 ←
-    check.class_member_check.check_class_member_check src file node path
+    check.class_member_check.check_class_member_check src file node info path
   let o3 ← check.overload_check.check_overload_check src file node path
   ok
     { modifiers := o, member_modifier := o1, class_member := o2, overload := o3
     }
 
 /-- [seedbed_typescript::parser::full::checked::abrupt_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 412:0-423:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 427:0-444:1 -/
 def parser.full.checked.abrupt_candidates
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result parser.full.checked.Abrupt
   := do
-  let duplicate ← check.flow.check_switch src file node
-  let line ← check.flow.check_throw file node
+  let duplicate ← check.flow.check_switch src file node info
+  let line ← check.flow.check_throw file node info
   let control ← check.flow.check_control_flow src file node path
   let labels ← check.flow.check_labels src file node path control
   ok { duplicate, line, control, labels }
 
 /-- [seedbed_typescript::parser::full::checked::pair]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 392:0-405:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 407:0-420:1 -/
 def parser.full.checked.pair
   (priority : Std.Usize) (problem : Option parser.full.check_stack.Issue)
   (separate : Option parser.full.check_stack.Issue) :
@@ -222762,114 +222596,133 @@ def parser.full.checked.pair
     else ok { first := separate, second := problem }
 
 /-- [seedbed_typescript::parser::full::checked::index_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 407:0-410:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 422:0-425:1 -/
 def parser.full.checked.index_candidates
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result parser.full.checked.Pair
   := do
-  let result ← check.index.check_index_check file node path
+  let result ← check.index.check_index_check file node info path
   parser.full.checked.pair 202#usize result.problem result.comma
 
 /-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 263:4-362:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 272:4-371:5
     Visibility: public -/
 def parser.full.checked.Suite.candidates
   (self : parser.full.checked.Suite) (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
+  (info : parser.full.check_view.Header) (path : parser.full.check_stack.Stack)
+  :
   Result parser.full.checked.Candidates
   := do
   let directives ←
-    check.directives.check_directives self.src self.file node path
+    check.directives.check_directives self.src self.file node info path
   let names ←
-    check.strict_names.check_strict_names self.src self.file node path
+    check.strict_names.check_strict_names self.src self.file node info path
   let abrupt ←
-    parser.full.checked.abrupt_candidates self.src self.file node path
+    parser.full.checked.abrupt_candidates self.src self.file node info path
   let loop_head ←
-    check.loop_head.check_loop_head self.src self.file node path
+    check.loop_head.check_loop_head self.src self.file node info path
   let assignment_target ←
     check.write.check_assignment_target self.src self.file node path
-  let update_target ← check.write.check_update_target self.src self.file node
-  let loop_target ← check.reference.check_loop_target self.src self.file node
+  let update_target ←
+    check.write.check_update_target self.src self.file node info
+  let loop_target ←
+    check.reference.check_loop_target self.src self.file node info
   let operators ←
     check.operator.check_operator_check self.src self.file node path
-  let «meta» ← check.meta.check_meta_check self.src self.file node path
+  let «meta» ←
+    check.meta.check_meta_check self.src self.file node info path
   let private_use ←
-    check.private_check.check_private_check self.src self.file node path
-  let super_use ← check.super_check.check_super_check self.file node path
-  let rest ← check.pattern.check_rest_pattern self.src self.file node path
+    check.private_check.check_private_check self.src self.file node info path
+  let super_use ←
+    check.super_check.check_super_check self.file node info path
+  let rest ←
+    check.pattern.check_rest_pattern self.src self.file node info path
   let spread ←
-    check.pattern.check_spread_pattern self.src self.file node path
+    check.pattern.check_spread_pattern self.src self.file node info path
   let objects ← check.object_check.check_objects self.src self.file node path
   let resources ←
-    check.variable_context.check_variable_context self.src self.file node path
+    check.variable_context.check_variable_context self.src self.file node info
+      path
   let parameters ←
-    check.parameter_check.check_parameter_check self.src self.file node path
+    check.parameter_check.check_parameter_check self.src self.file node info
+      path
   let receiver ←
-    check.receiver_check.check_receiver_check self.src self.file node path
+    check.receiver_check.check_receiver_check self.src self.file node info path
   let property ←
     check.parameter_property.check_parameter_property self.src self.file node
-      path
-  let waits ← check.suspension.check_await_check self.src self.file node path
-  let yields ← check.suspension.check_yield_check self.src self.file node
+      info path
+  let waits ←
+    check.suspension.check_await_check self.src self.file node info path
+  let yields ←
+    check.suspension.check_yield_check self.src self.file node info
   let defaults ←
-    check.suspension.check_parameter_default self.src self.file node path
+    check.suspension.check_parameter_default self.src self.file node info path
   let accessor ←
-    check.accessor_check.check_accessor_check self.src self.file node path
+    check.accessor_check.check_accessor_check self.src self.file node info path
   let ctor ←
-    check.constructor_check.plan.check_constructor_check self.file node
+    check.constructor_check.plan.check_constructor_check self.file node info
   let method ←
-    check.method_check.check_method_check self.src self.file node path
+    check.method_check.check_method_check self.src self.file node info path
   let generator ←
-    check.generator_check.check_generator_check self.file node path method
+    check.generator_check.check_generator_check self.file node info path method
   let heritage ←
-    check.heritage_check.check_heritage_check self.src self.file node path
+    check.heritage_check.check_heritage_check self.src self.file node info path
   let class_private ←
-    check.class_private.check_class_private self.src self.file node path
+    check.class_private.check_class_private self.src self.file node info path
   let fields ← check.field_check.check_fields self.src self.file node path
   let decorator ←
-    check.decorator_check.check_decorator_check self.src self.file node path
+    check.decorator_check.check_decorator_check self.src self.file node info
+      path
   let members ←
-    parser.full.checked.member_candidates self.src self.file node path
+    parser.full.checked.member_candidates self.src self.file node info path
   let generic_parameter ←
     check.generic_parameter.check_generic_parameter self.src self.file node
-      path
+      info path
   let reserved_name ←
     check.reserved_type_name.check_reserved_type_name self.src self.file node
-      path
-  let angles ← check.angle_list.check_angle_list self.src self.file node path
-  let tuples ← check.tuple.check_tuple_check self.file node
+      info path
+  let angles ←
+    check.angle_list.check_angle_list self.src self.file node info path
+  let tuples ← check.tuple.check_tuple_check self.file node info
   let type_context ←
-    check.type_context.check_type_context self.src self.file node path
+    check.type_context.check_type_context self.src self.file node info path
   let predicate ←
-    check.predicate_check.check_predicate_check self.src self.file node path
-  let indices ← parser.full.checked.index_candidates self.file node path
+    check.predicate_check.check_predicate_check self.src self.file node info
+      path
+  let indices ← parser.full.checked.index_candidates self.file node info path
   let type_operator ←
     check.type_operator_check.check_type_operator_check self.src self.file node
-      path
+      info path
   let placement ←
-    check.module_placement.check_module_placement self.src self.file node path
+    check.module_placement.check_module_placement self.src self.file node info
+      path
   let ambient ←
-    check.ambient_check.check_ambient_check self.src self.file node path
+    check.ambient_check.check_ambient_check self.src self.file node info path
   let ambient_module ←
     check.ambient_module_check.check_ambient_module_check self.src self.file
-      node path
+      node info path
   let namespaces ←
-    check.namespace_check.check_namespace_check self.src self.file node path
+    check.namespace_check.check_namespace_check self.src self.file node info
+      path
   let import_clause ←
     check.import_clause_check.check_import_clause_check self.src self.file node
-      path
+      info path
   let import_argument ←
-    check.import_argument.check_import_argument self.src self.file node path
+    check.import_argument.check_import_argument self.src self.file node info
+      path
   let attributes ←
-    check.attribute_check.check_attribute_check self.src self.file node path
+    check.attribute_check.check_attribute_check self.src self.file node info
+      path
   let «variables» ←
-    check.variable_list.check_variable_list self.file node path
+    check.variable_list.check_variable_list self.file node info path
   let binding ←
-    check.variable_binding.check_variable_binding self.src self.file node path
+    check.variable_binding.check_variable_binding self.src self.file node info
+      path
   let leaves ←
-    parser.full.checked.leaf_candidates self.src self.file node path
+    parser.full.checked.leaf_candidates self.src self.file node info path
   ok
     {
       directives,
@@ -222922,8 +222775,23 @@ def parser.full.checked.Suite.candidates
       leaves
     }
 
+/-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::survey]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 264:4-269:5
+    Visibility: public -/
+def parser.full.checked.Suite.survey
+  (self : parser.full.checked.Suite) (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result (Option parser.full.checked.Candidates)
+  := do
+  let o ← parser.full.check_view.header self.file node
+  match o with
+  | none => ok none
+  | some info =>
+    let c ← parser.full.checked.Suite.candidates self node info path
+    ok (some c)
+
 /-- [seedbed_typescript::parser::full::checked::leaves]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 444:0-450:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 477:0-483:1 -/
 def parser.full.checked.leaves
   (hits : parser.full.checked.Leaves)
   (best : Option parser.full.check_stack.Issue) :
@@ -222936,7 +222804,7 @@ def parser.full.checked.leaves
   parser.full.check_stack.earlier best4 hits.regex
 
 /-- [seedbed_typescript::parser::full::checked::openings]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 452:0-461:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 485:0-494:1 -/
 def parser.full.checked.openings
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -222967,7 +222835,7 @@ def parser.full.checked.openings
     hits.names.labelled_declaration
 
 /-- [seedbed_typescript::parser::full::checked::jumps]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 463:0-470:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 496:0-503:1 -/
 def parser.full.checked.jumps
   (hits : parser.full.checked.Abrupt)
   (best : Option parser.full.check_stack.Issue) :
@@ -222992,7 +222860,7 @@ def parser.full.checked.jumps
     hits.labels.continue_target
 
 /-- [seedbed_typescript::parser::full::checked::abrupt]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 472:0-479:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 505:0-512:1 -/
 def parser.full.checked.abrupt
   (hits : parser.full.checked.Abrupt)
   (best : Option parser.full.check_stack.Issue) :
@@ -223014,7 +222882,7 @@ def parser.full.checked.abrupt
     hits.control.returns.setter
 
 /-- [seedbed_typescript::parser::full::checked::loop_heads]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 481:0-489:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 514:0-522:1 -/
 def parser.full.checked.loop_heads
   (hits : check.loop_head.Hits) (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
@@ -223041,7 +222909,7 @@ def parser.full.checked.loop_heads
     hits.destructured
 
 /-- [seedbed_typescript::parser::full::checked::writes]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 491:0-496:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 524:0-529:1 -/
 def parser.full.checked.writes
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223060,7 +222928,7 @@ def parser.full.checked.writes
     hits.update_target.optional
 
 /-- [seedbed_typescript::parser::full::checked::loop_targets]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 498:0-501:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 531:0-534:1 -/
 def parser.full.checked.loop_targets
   (hits : check.reference.Slots) (best : Option parser.full.check_stack.Issue)
   :
@@ -223073,7 +222941,7 @@ def parser.full.checked.loop_targets
     hits.optional
 
 /-- [seedbed_typescript::parser::full::checked::operators]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 503:0-508:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 536:0-541:1 -/
 def parser.full.checked.operators
   (slots : check.operator.Slots) (best : Option parser.full.check_stack.Issue)
   :
@@ -223092,7 +222960,7 @@ def parser.full.checked.operators
     slots.delete_private
 
 /-- [seedbed_typescript::parser::full::checked::classes]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 510:0-516:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 543:0-549:1 -/
 def parser.full.checked.classes
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223107,7 +222975,7 @@ def parser.full.checked.classes
   parser.full.check_stack.earlier best4 hits.decorator
 
 /-- [seedbed_typescript::parser::full::checked::members]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 518:0-523:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 551:0-556:1 -/
 def parser.full.checked.members
   (hits : parser.full.checked.Members)
   (best : Option parser.full.check_stack.Issue) :
@@ -223119,7 +222987,7 @@ def parser.full.checked.members
   parser.full.check_stack.earlier best3 hits.overload
 
 /-- [seedbed_typescript::parser::full::checked::modules]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 525:0-533:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 558:0-566:1 -/
 def parser.full.checked.modules
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223134,7 +223002,7 @@ def parser.full.checked.modules
   parser.full.check_stack.earlier best6 hits.attributes
 
 /-- [seedbed_typescript::parser::full::checked::generics]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 535:0-539:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 568:0-572:1 -/
 def parser.full.checked.generics
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223145,7 +223013,7 @@ def parser.full.checked.generics
   parser.full.check_stack.earlier best2 hits.angles
 
 /-- [seedbed_typescript::parser::full::checked::tuples]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 541:0-548:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 574:0-581:1 -/
 def parser.full.checked.tuples
   (hits : check.tuple.Hits) (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
@@ -223169,7 +223037,7 @@ def parser.full.checked.tuples
     hits.misplaced
 
 /-- [seedbed_typescript::parser::full::checked::type_positions]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 550:0-553:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 583:0-586:1 -/
 def parser.full.checked.type_positions
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223179,7 +223047,7 @@ def parser.full.checked.type_positions
   parser.full.check_stack.earlier best1 hits.predicate
 
 /-- [seedbed_typescript::parser::full::checked::indices]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 555:0-558:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 588:0-591:1 -/
 def parser.full.checked.indices
   (hits : parser.full.checked.Pair)
   (best : Option parser.full.check_stack.Issue) :
@@ -223189,7 +223057,7 @@ def parser.full.checked.indices
   parser.full.check_stack.earlier best1 hits.second
 
 /-- [seedbed_typescript::parser::full::checked::contexts]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 560:0-571:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 593:0-604:1 -/
 def parser.full.checked.contexts
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223226,7 +223094,7 @@ def parser.full.checked.contexts
     hits.super_use.base
 
 /-- [seedbed_typescript::parser::full::checked::patterns]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 573:0-584:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 606:0-617:1 -/
 def parser.full.checked.patterns
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223263,7 +223131,7 @@ def parser.full.checked.patterns
     hits.spread.optional
 
 /-- [seedbed_typescript::parser::full::checked::objects]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 586:0-594:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 619:0-627:1 -/
 def parser.full.checked.objects
   (hits : check.object_check.Hits)
   (best : Option parser.full.check_stack.Issue) :
@@ -223288,7 +223156,7 @@ def parser.full.checked.objects
     hits.computed_comma
 
 /-- [seedbed_typescript::parser::full::checked::resources]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 596:0-601:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 629:0-634:1 -/
 def parser.full.checked.resources
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223307,7 +223175,7 @@ def parser.full.checked.resources
     hits.resources.static_resource
 
 /-- [seedbed_typescript::parser::full::checked::variables]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 603:0-620:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 636:0-653:1 -/
 def parser.full.checked.variables
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223350,7 +223218,7 @@ def parser.full.checked.variables
     hits.binding.let_name
 
 /-- [seedbed_typescript::parser::full::checked::suspensions]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 622:0-629:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 655:0-662:1 -/
 def parser.full.checked.suspensions
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223375,7 +223243,7 @@ def parser.full.checked.suspensions
     hits.defaults.yields
 
 /-- [seedbed_typescript::parser::full::checked::signatures]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 631:0-637:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 664:0-670:1 -/
 def parser.full.checked.signatures
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223388,7 +223256,7 @@ def parser.full.checked.signatures
   parser.full.check_stack.earlier best4 hits.accessor
 
 /-- [seedbed_typescript::parser::full::checked::methods]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 639:0-643:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 672:0-676:1 -/
 def parser.full.checked.methods
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -223399,7 +223267,7 @@ def parser.full.checked.methods
   parser.full.check_stack.earlier best2 hits.generator
 
 /-- [seedbed_typescript::parser::full::checked::merge_local]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 646:0-670:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 679:0-703:1
     Visibility: public -/
 def parser.full.checked.merge_local
   (hits : parser.full.checked.Candidates)
@@ -223431,7 +223299,7 @@ def parser.full.checked.merge_local
   parser.full.checked.leaves hits.leaves best22
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 677:4-679:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 710:4-715:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -223440,11 +223308,13 @@ def
   (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
   := do
-  let c ← parser.full.checked.Suite.candidates self node path
-  parser.full.checked.merge_local c best
+  let o ← parser.full.checked.Suite.survey self node path
+  match o with
+  | none => ok best
+  | some hits => parser.full.checked.merge_local hits best
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 673:4-675:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 706:4-708:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -223455,7 +223325,7 @@ def
   parser.full.check_view.next self.file parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 672:0-680:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 705:0-716:1 -/
 @[reducible]
 def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
   : parser.full.check_stack.View parser.full.checked.Suite := {
@@ -223466,7 +223336,7 @@ def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
 }
 
 /-- [seedbed_typescript::parser::full::checked::run]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 682:0-685:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 718:0-721:1
     Visibility: public -/
 def parser.full.checked.run
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
@@ -231036,7 +230906,7 @@ def parser.full.source_file.parse_source_file
   | core.result.Result.Err why => ok (core.result.Result.Err why)
 
 /-- [seedbed_typescript::parser::full::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 693:0-703:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 729:0-739:1
     Visibility: public -/
 def parser.full.checked.read
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize)

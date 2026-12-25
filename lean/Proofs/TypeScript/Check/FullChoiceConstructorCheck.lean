@@ -13,15 +13,14 @@ private theorem owner_eq (tag : Tag) : owner tag = ok (tag.view == .«constructo
 
 theorem check_constructor_check_using
     {src : Source} {file : source_file.SourceFile} {h : Handle} {n : Full.Node}
-    (all : Complete src file) (incoming : At src file h n) (env : Full.CheckEnv)
+    (all : Complete src file) (incoming : At src file h n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (path : List Full.Ancestor) :
-    check_constructor_check file h ⦃ r => Reports Full.ChoiceConstructorCheck.group r
+    check_constructor_check file h info ⦃ r => Reports Full.ChoiceConstructorCheck.group r
       (Full.ChoiceConstructorCheck.group.classifier env ⟨n, path⟩) ⦄ := by
-  change check_constructor_check file h ⦃ r => Reports Full.ChoiceConstructorCheck.group r
+  change check_constructor_check file h info ⦃ r => Reports Full.ChoiceConstructorCheck.group r
     (Full.constructorIssue env ⟨n, path⟩) ⦄
   rw [← ctor_exact, check_constructor_check]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [owner_eq, hdr.tag, Std.bind_ok, Plan.run, ctorPlan, beq_iff_eq]
   by_cases on : n.kind = .«constructor»
   case neg =>
@@ -43,21 +42,24 @@ theorem check_constructor_check_using
 theorem check_constructor_check_spec : ∀ {src : Source} {file : source_file.SourceFile}
     {kind : parser.full.file.FileKind} {f : Full.SourceFile src kind.spec}
     (_ : file.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
-    (_ : check_view.At src file h n) (env : Full.CheckEnv) (path : List Full.Ancestor),
-    check.constructor_check.plan.check_constructor_check file h ⦃ r => check_stack.AllHits r
+    (_ : check_view.At src file h n)
+    {info : check_view.Header} (_ : check_view.HeaderRel info n)
+    (env : Full.CheckEnv) (path : List Full.Ancestor),
+    check.constructor_check.plan.check_constructor_check file h info ⦃ r => check_stack.AllHits r
       (Full.ChoiceConstructorCheck.group.entries.filterMap (Full.SyntaxCheck.issue env ⟨n, path⟩)) ⦄ := by
-  intro src file kind f valid h n incoming env path
-  apply WP.spec_mono (check_constructor_check_using (complete_file valid) incoming env path)
+  intro src file kind f valid h n incoming info hdr env path
+  apply WP.spec_mono (check_constructor_check_using (complete_file valid) incoming hdr env path)
   exact fun _ report => Reports.exact_hits Full.ChoiceConstructorCheck.registered report
 
 theorem fold_spec
     {src : Source} {file : source_file.SourceFile} {h : Handle} {n : Full.Node}
-    (all : Complete src file) (incoming : At src file h n) (env : Full.CheckEnv)
+    (all : Complete src file) (incoming : At src file h n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (path : List Full.Ancestor) :
     Implements env ⟨n, path⟩ Full.ChoiceConstructorCheck.group.entries (fun best => do
-      let hit ← check_constructor_check file h
+      let hit ← check_constructor_check file h info
       check_stack.earlier best hit) := by
   intro best answer prior
-  exact Reports.implements Full.ChoiceConstructorCheck.registered (check_constructor_check_using all incoming env path) prior
+  exact Reports.implements Full.ChoiceConstructorCheck.registered (check_constructor_check_using all incoming hdr env path) prior
 
 end seedbed_typescript.check.constructor_check.plan

@@ -631,7 +631,9 @@ impl View for Recording<'_> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let hits = self.suite.candidates(node, path);
+        let Some(hits) = self.suite.survey(node, path) else {
+            return best;
+        };
         let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
         log.record(&hits);
         log.visits.push(position(self.file, node, path));

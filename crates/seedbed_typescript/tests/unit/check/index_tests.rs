@@ -18,7 +18,9 @@ impl View for Observed<'_> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let hits = self.suite.candidates(node, path);
+        let Some(hits) = self.suite.survey(node, path) else {
+            return best;
+        };
         if let Some(first) = hits.indices.first {
             self.seen.lock().unwrap().push(first);
         }
