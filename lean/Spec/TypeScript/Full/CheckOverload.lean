@@ -13,8 +13,22 @@ def sameName (src : Source) (a b : Node) : Bool :=
   else if a.kind == .«constructor» then true
   else (a.memberKey src).any fun key => b.memberKey src == some key
 
-def agreementIssue (n canonical : Node) : Option (Alternative .overload_check) := do
-  if n.hasModifier .exportKeyword != canonical.hasModifier .exportKeyword then
+def Node.exporting (n : Node) : Bool :=
+  n.kind == .exportDeclaration || n.kind == .exportAssignment
+
+def exportContext (a : Ancestor) (outer : Option Ancestor) : Bool :=
+  a.role == "statements" &&
+    (a.parent.kind == .sourceFile ||
+      (a.parent.kind == .moduleBlock && !(outer.any (·.parent.flags.globalAugmentation)))) &&
+    !((a.parent.childrenAt a.role).any Node.exporting)
+
+def Node.exportedIn (n : Node) (implicit : Bool) : Bool :=
+  n.hasModifier .exportKeyword ||
+    (implicit && n.flags.ambient && !(n.hasModifier .declareKeyword))
+
+def agreementIssue (implicit : Bool) (n canonical : Node) :
+    Option (Alternative .overload_check) := do
+  if n.exportedIn implicit != canonical.exportedIn implicit then
     return ⟨"export", by decide⟩
   if n.flags.ambient != canonical.flags.ambient then return ⟨"ambient", by decide⟩
   if n.accessLevel != canonical.accessLevel then return ⟨"visibility", by decide⟩
@@ -57,7 +71,8 @@ def overloadIssue (env : CheckEnv) (v : Visit) :
     let span ← overloadSpan env n
     if n.kind == .«constructor» then return (⟨"multiple_constructors", by decide⟩, span)
     return (⟨"multiple_functions", by decide⟩, span)
-  if let some issue := agreementIssue n (bodies.head?.getD first) then
+  let implicit := n.flags.ambient && exportContext a (v.path.drop 1).head?
+  if let some issue := agreementIssue implicit n (bodies.head?.getD first) then
     return (issue, ← overloadSpan env n)
   guard (n.kind != .methodSignature)
   let after := siblings.dropWhile (·.span.start ≤ n.span.start)
@@ -105,6 +120,18 @@ example : overloadResult "function f(){}function f(){}" =
     some "multiple_functions" := by decide +kernel
 example : overloadResult "export function f();function f(){}" =
     some "export" := by decide +kernel
+example : overloadResult "declare namespace M{function f();export function f();function f();}" =
+    some "pass" := by decide +kernel
+example : overloadResult "declare namespace M{function f();export function f();export{};}" =
+    some "export" := by decide +kernel
+example : overloadResult "export{};declare global{function f();export function f();}" =
+    some "export" := by decide +kernel
+example : overloadResult "namespace M{function f();export function f(){}}" =
+    some "export" := by decide +kernel
+example : overloadResult "declare function f();export function f();" .dts =
+    some "export" := by decide +kernel
+example : overloadResult "function f();export function f();" .dts =
+    some "pass" := by decide +kernel
 example : overloadResult "declare function f();function f(){}" =
     some "ambient" := by decide +kernel
 example : overloadResult "class C{f();f(){}static f(){}}" =

@@ -2,7 +2,7 @@ use super::class_member_check::level;
 use super::modifiers::{Seen, collect};
 use super::operand::token_at;
 use super::property_key::{MemberKey, member_key, same_member};
-use super::signatures::has;
+use super::signatures::{has, parent};
 use super::site::role;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Frame, Handle, Issue, Stack};
@@ -219,13 +219,22 @@ fn mark(src: &[u8], file: &SourceFile, node: Handle, fault: &Fault) -> Option<Is
     None
 }
 
-fn disagreement(file: &SourceFile, a: &Subject, canonical: Handle) -> Option<Fault> {
+fn exported(seen: &Seen, ambient: bool, implicit: bool) -> bool {
+    seen.export || (implicit && ambient && !seen.declare)
+}
+
+fn disagreement(
+    file: &SourceFile,
+    a: &Subject,
+    canonical: Handle,
+    implicit: bool,
+) -> Option<Fault> {
     let seen = collect(file, canonical);
     let ambient = match header(file, canonical) {
         Some(info) => info.flags.ambient,
         None => false,
     };
-    if a.seen.export != seen.export {
+    if exported(&a.seen, a.info.flags.ambient, implicit) != exported(&seen, ambient, implicit) {
         return Some(Fault::Export);
     }
     if a.info.flags.ambient != ambient {
@@ -313,12 +322,18 @@ fn canonical(group: Group) -> Option<Handle> {
     group.first
 }
 
-fn compared(src: &[u8], file: &SourceFile, a: &Subject, group: Group) -> Option<Issue> {
+fn compared(
+    src: &[u8],
+    file: &SourceFile,
+    a: &Subject,
+    group: Group,
+    implicit: bool,
+) -> Option<Issue> {
     if group.several {
         return mark(src, file, a.node, &repeated(a.sort));
     }
     if let Some(reference) = canonical(group) {
-        if let Some(fault) = disagreement(file, a, reference) {
+        if let Some(fault) = disagreement(file, a, reference, implicit) {
             return mark(src, file, a.node, &fault);
         }
         if !signature(a.sort) {
@@ -338,6 +353,53 @@ fn listed(frame: Frame) -> Option<usize> {
     None
 }
 
+fn source_file(tag: Tag) -> bool {
+    matches!(tag, Tag::SourceFile)
+}
+
+fn module_block(tag: Tag) -> bool {
+    matches!(tag, Tag::ModuleBlock)
+}
+
+fn exporting(tag: Tag) -> bool {
+    matches!(tag, Tag::ExportDeclaration | Tag::ExportAssignment)
+}
+
+fn reexports(file: &SourceFile, owner: Handle, slot: usize) -> bool {
+    let mut i = 0;
+    while let Some(member) = child(file, owner, slot, i) {
+        if let Some(info) = header(file, member)
+            && exporting(info.tag)
+        {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn global(file: &SourceFile, path: &Stack) -> bool {
+    if let Some(node) = parent(path, 1)
+        && let Some(info) = header(file, node)
+    {
+        return info.flags.global;
+    }
+    false
+}
+
+fn holds(file: &SourceFile, frame: Frame, path: &Stack) -> bool {
+    if role(frame.role, 0)
+        && let Some(info) = header(file, frame.parent)
+    {
+        return source_file(info.tag) || (module_block(info.tag) && !global(file, path));
+    }
+    false
+}
+
+fn opened(file: &SourceFile, frame: Frame, path: &Stack, slot: usize) -> bool {
+    holds(file, frame, path) && !reexports(file, frame.parent, slot)
+}
+
 pub(crate) fn check_overload_check(
     src: &[u8],
     file: &SourceFile,
@@ -350,7 +412,8 @@ pub(crate) fn check_overload_check(
         && let Some(slot) = locate(file, frame.parent, key)
     {
         let group = gather(src, file, &a, frame.parent, slot);
-        return compared(src, file, &a, group);
+        let implicit = a.info.flags.ambient && opened(file, frame, path, slot);
+        return compared(src, file, &a, group, implicit);
     }
     None
 }

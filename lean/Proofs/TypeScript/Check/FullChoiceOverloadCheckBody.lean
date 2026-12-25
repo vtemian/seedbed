@@ -137,20 +137,143 @@ private theorem mark_spec (all : Complete (specSource src) x)
   | none => exact (WP.spec_ok _).mpr .none
   | some at_ => exact report_spec (report_fault f at_ _ rfl)
 
+private theorem exported_eq {seen : modifiers.Seen} {m : Full.Node} (facts : seen.Facts m)
+    (implicit : Bool) : exported seen m.flags.ambient implicit = ok (m.exportedIn implicit) := by
+  rw [exported, Full.Node.exportedIn, facts.exported, facts.declared]
+  cases m.hasModifier .exportKeyword <;> cases implicit <;> cases m.flags.ambient <;>
+    cases m.hasModifier .declareKeyword <;> rfl
+
+private theorem source_file_eq (t : Tag) : source_file t = ok (t.view == .sourceFile) := by
+  cases t <;> rfl
+
+private theorem module_block_eq (t : Tag) : module_block t = ok (t.view == .moduleBlock) := by
+  cases t <;> rfl
+
+private theorem exporting_eq (t : Tag) :
+    exporting t = ok (t.view == .exportDeclaration || t.view == .exportAssignment) := by
+  cases t <;> rfl
+
+private theorem reexports_loop_spec (all : Complete (specSource src) x)
+    {owner : Handle} {p : Full.Node} (above : At (specSource src) x owner p) {slot : Usize}
+    {role : String} (position : (p.kind.layout.map Full.Slot.name)[slot.val]? = some role)
+    (i : Usize) (clear_ : ((p.childrenAt role).take i.val).any Full.Node.exporting = false) :
+    reexports_loop i x owner slot ⦃ r => r = (p.childrenAt role).any Full.Node.exporting ⦄ := by
+  rw [reexports_loop]
+  apply WP.spec_bind (roles.child_room_spec all above position i)
+  rintro r ⟨view, room⟩
+  generalize found : (p.childrenAt role)[i.val]? = result at view
+  cases view with
+  | none =>
+    rw [List.take_of_length_le (List.getElem?_eq_none_iff.mp found)] at clear_
+    exact (WP.spec_ok _).mpr clear_.symm
+  | @some k m present =>
+    obtain ⟨inside, eq⟩ := List.getElem?_eq_some_iff.mp found
+    have fits := room k rfl
+    apply WP.spec_bind (all.header present)
+    rintro _ ⟨info, rfl, hdr⟩
+    dsimp only
+    rw [exporting_eq, hdr.tag, Std.bind_ok]
+    cases yes : m.kind == .exportDeclaration || m.kind == .exportAssignment with
+    | true =>
+      refine (WP.spec_ok _).mpr (Eq.symm (List.any_eq_true.mpr ⟨m, ?_, yes⟩))
+      rw [← eq]
+      exact List.getElem_mem inside
+    | false =>
+      have next_ : (i + 1#usize) ⦃ j => j.val = i.val + 1 ⦄ := by
+        clear * - fits
+        step as ⟨j, move⟩
+        exact move
+      apply WP.spec_bind next_
+      intro j move
+      refine reexports_loop_spec all above position j ?_
+      rw [move, List.take_succ_eq_append_getElem inside, eq, List.any_append, clear_,
+        List.any_cons, List.any_nil, Full.Node.exporting, yes]
+      rfl
+termination_by (p.childrenAt role).length - i.val
+decreasing_by scalar_decr_tac
+
+private theorem global_spec (all : Complete (specSource src) x)
+    (path : (projection (specSource src) x).Path s fs) :
+    global x s ⦃ r => r = (((Full.CheckCursor.path fs).drop 1).head?).any
+      (·.parent.flags.globalAugmentation) ⦄ := by
+  rw [global]
+  apply WP.spec_bind (signatures.parent_spec path 1#usize)
+  intro got found
+  change ChildView _ _ got
+    ((((Full.CheckCursor.path fs).drop 1).head?).map Full.Ancestor.parent) at found
+  generalize ((Full.CheckCursor.path fs).drop 1).head? = value at found ⊢
+  cases value with
+  | none =>
+    cases found
+    exact (WP.spec_ok _).mpr rfl
+  | some a =>
+    cases found with
+    | some present =>
+      apply WP.spec_bind (all.header present)
+      rintro _ ⟨info, rfl, hdr⟩
+      exact (WP.spec_ok _).mpr (congrArg Full.Flags.globalAugmentation hdr.flags)
+
+private theorem opened_spec (all : Complete (specSource src) x)
+    (path : (projection (specSource src) x).Path s fs) {frame : Frame} {p : Full.Node}
+    {role : String} (above : At (specSource src) x frame.parent p) (code : RoleRel frame.role role)
+    {slot : Usize} (position : (p.kind.layout.map Full.Slot.name)[slot.val]? = some role) :
+    opened x frame s slot ⦃ r => r = Full.exportContext ⟨p, role⟩
+      ((Full.CheckCursor.path fs).drop 1).head? ⦄ := by
+  have held : holds x frame s ⦃ r => r = (role == "statements" && (p.kind == .sourceFile ||
+      (p.kind == .moduleBlock && !((((Full.CheckCursor.path fs).drop 1).head?).any
+        (·.parent.flags.globalAugmentation))))) ⦄ := by
+    rw [holds, site.role_eq code 0#usize "statements" rfl, Std.bind_ok]
+    cases role == "statements" with
+    | false => exact (WP.spec_ok _).mpr rfl
+    | true =>
+      simp only [↓reduceIte]
+      apply WP.spec_bind (all.header above)
+      rintro _ ⟨info, rfl, hdr⟩
+      dsimp only
+      rw [source_file_eq, hdr.tag, Std.bind_ok]
+      cases p.kind == .sourceFile with
+      | true => exact (WP.spec_ok _).mpr rfl
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        rw [module_block_eq, hdr.tag, Std.bind_ok]
+        cases p.kind == .moduleBlock with
+        | false => exact (WP.spec_ok _).mpr rfl
+        | true =>
+          simp only [↓reduceIte]
+          apply WP.spec_bind (global_spec all path)
+          rintro _ rfl
+          refine (WP.spec_ok _).mpr ?_
+          generalize List.head? _ = up
+          cases up.any (·.parent.flags.globalAugmentation) <;> rfl
+  rw [opened, Full.exportContext]
+  apply WP.spec_bind held
+  rintro _ rfl
+  dsimp only
+  cases role == "statements" && _ with
+  | false => exact (WP.spec_ok _).mpr rfl
+  | true =>
+    simp only [↓reduceIte]
+    apply WP.spec_bind (reexports_loop_spec all above position 0#usize rfl)
+    rintro _ rfl
+    refine (WP.spec_ok _).mpr ?_
+    cases (p.childrenAt role).any Full.Node.exporting <;> rfl
+
 private theorem disagreement_spec (all : Complete (specSource src) x) {a : Subject}
-    (own : a.Rel src x n) {c : Handle} {m : Full.Node} (there : At (specSource src) x c m) :
-    disagreement x a c ⦃ r => r.map label = Full.agreementIssue n m ⦄ := by
+    (own : a.Rel src x n) {c : Handle} {m : Full.Node} (there : At (specSource src) x c m)
+    (implicit : Bool) :
+    disagreement x a c implicit ⦃ r => r.map label = Full.agreementIssue implicit n m ⦄ := by
   rw [disagreement, Full.agreementIssue]
   apply WP.spec_bind (modifiers.facts_spec all there)
   intro seen facts
   apply WP.spec_bind (all.header there)
   rintro _ ⟨info, rfl, hdr⟩
-  rw [own.seen.exported, facts.exported, own.seen.abstract, facts.abstract,
+  rw [own.seen.abstract, facts.abstract,
     show a.info.flags.ambient = n.flags.ambient from congrArg Full.Flags.ambient own.info.flags]
   apply WP.spec_bind (Pₘ := fun b => b = m.flags.ambient)
     ((WP.spec_ok _).mpr (congrArg Full.Flags.ambient hdr.flags))
   rintro _ rfl
-  cases n.hasModifier .exportKeyword != m.hasModifier .exportKeyword with
+  rw [exported_eq own.seen, exported_eq facts, Std.bind_ok, Std.bind_ok]
+  cases n.exportedIn implicit != m.exportedIn implicit with
   | true => exact (WP.spec_ok _).mpr rfl
   | false =>
     cases n.flags.ambient != m.flags.ambient with
@@ -362,11 +485,12 @@ private theorem implementation_spec (all : Complete (specSource src) x) {a : Sub
 private def repeatedFault (n : Full.Node) : Fault :=
   if n.kind == .«constructor» then .Constructors else .Functions
 
-private def settle (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.Node) :
+private def settle (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.Node)
+    (implicit : Bool) :
     Option (Alternative .overload_check × Span) :=
   if decide (1 < (bodies env.src n xs).length) then placed env n (repeatedFault n)
   else ((bodies env.src n xs).head?.or (matching env.src n xs).head?).bind fun c =>
-    match Full.agreementIssue n c with
+    match Full.agreementIssue implicit n c with
     | some issue => (Full.overloadSpan env n).map fun span => (issue, span)
     | none =>
       if n.kind == .methodSignature then none
@@ -375,8 +499,8 @@ private def settle (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.Node) :
 private theorem compared_spec (all : Complete (specSource src) x) {a : Subject}
     (own : a.Rel src x n) (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) {g : Group} {xs : List Full.Node}
-    (rel : g.Rel src x n xs) :
-    compared src x a g ⦃ r => Found r (settle env n xs) ⦄ := by
+    (rel : g.Rel src x n xs) (implicit : Bool) :
+    compared src x a g implicit ⦃ r => Found r (settle env n xs implicit) ⦄ := by
   rw [compared, settle, rel.several, bytes]
   cases decide (1 < (bodies (specSource src) n xs).length) with
   | true =>
@@ -406,7 +530,7 @@ private theorem compared_spec (all : Complete (specSource src) x) {a : Subject}
     | none => exact (WP.spec_ok _).mpr .none
     | @some c m there =>
       rw [Option.bind_some]
-      apply WP.spec_bind (disagreement_spec all own there)
+      apply WP.spec_bind (disagreement_spec all own there implicit)
       intro got eq
       rw [← eq]
       cases got with
@@ -428,21 +552,23 @@ private def body (env : Full.CheckEnv) (n : Full.Node) (P : List Full.Ancestor) 
   if (choose n.kind).isSome then P.head?.bind fun a =>
     if a.role == "statements" || a.role == "members" then
       settle env n (a.parent.childrenAt a.role)
+        (n.flags.ambient && Full.exportContext a (P.drop 1).head?)
     else none
   else none
 
-private theorem settle_eq (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.Node) : (do
+private theorem settle_eq (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.Node)
+    (implicit : Bool) : (do
     let first ← (matching env.src n xs).head?
     if (bodies env.src n xs).length > 1 then
       let span ← Full.overloadSpan env n
       if n.kind == .«constructor» then
         return ((⟨"multiple_constructors", by decide⟩ : Alternative .overload_check), span)
       return (⟨"multiple_functions", by decide⟩, span)
-    if let some issue := Full.agreementIssue n ((bodies env.src n xs).head?.getD first) then
+    if let some issue := Full.agreementIssue implicit n ((bodies env.src n xs).head?.getD first) then
       return (issue, ← Full.overloadSpan env n)
     guard (n.kind != .methodSignature)
     Full.expectedImplementation env n (after n xs) ((after n xs).any (paired env.src n))) =
-      settle env n xs := by
+      settle env n xs implicit := by
   rw [settle, implemented_eq]
   have none_ (eq : (matching env.src n xs).head? = none) : bodies env.src n xs = [] := by
     rw [bodies, List.head?_eq_none_iff.mp eq]
@@ -467,7 +593,7 @@ private theorem settle_eq (env : Full.CheckEnv) (n : Full.Node) (xs : List Full.
       have same : ys.head?.or (some first) = some (ys.head?.getD first) := by
         cases ys <;> rfl
       rw [same, Option.bind_some]
-      cases Full.agreementIssue n (ys.head?.getD first) with
+      cases Full.agreementIssue implicit n (ys.head?.getD first) with
       | some issue => cases Full.overloadSpan env n <;> rfl
       | none =>
         rw [bne]
@@ -487,7 +613,7 @@ private theorem issue_eq (env : Full.CheckEnv) (n : Full.Node) (P : List Full.An
       simp only [guard, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
       cases a.role == "statements" || a.role == "members" with
       | false => rfl
-      | true => exact settle_eq env n _
+      | true => exact settle_eq env n _ _
 
 private theorem listed_spec {f : Frame} {role : String} (code : RoleRel f.role role) :
     listed f ⦃ r => match r with
@@ -565,6 +691,16 @@ theorem check_overload_check_ready (all : Complete (specSource src) x)
         obtain ⟨known, on⟩ := named
         dsimp only
         rw [on, ite_eq_left rfl]
+        have open_ {slot : Usize}
+            (position : (p.kind.layout.map Full.Slot.name)[slot.val]? = some role) :
+            (if a.info.flags.ambient = true then opened x frame s slot else ok false) ⦃
+            r => r = (n.flags.ambient && Full.exportContext ⟨p, role⟩
+              ((Full.CheckCursor.path fs).drop 1).head?) ⦄ := by
+          rw [show a.info.flags.ambient = n.flags.ambient from
+            congrArg Full.Flags.ambient own.info.flags]
+          cases n.flags.ambient with
+          | false => exact (WP.spec_ok _).mpr rfl
+          | true => exact opened_spec all path above code position
         apply WP.spec_bind (roles.locate_spec all above known)
         intro got found
         cases found with
@@ -574,7 +710,9 @@ theorem check_overload_check_ready (all : Complete (specSource src) x)
         | some position =>
           apply WP.spec_bind (gather_spec all own above position)
           intro g rel
-          exact compared_spec all own env bytes kind rel
+          apply WP.spec_bind (open_ position)
+          rintro _ rfl
+          exact compared_spec all own env bytes kind rel _
 
 theorem check_overload_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
