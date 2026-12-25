@@ -1,0 +1,5 @@
+1:5: an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})
+2:5: an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})
+3:5: an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})
+4:5: an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})
+8:12: an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})

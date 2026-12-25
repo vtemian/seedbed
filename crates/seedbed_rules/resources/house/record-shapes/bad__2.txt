@@ -1,0 +1,5 @@
+app/work.py:7:5: job[ID] reads the record by key; use its attribute
+app/work.py:8:5: job[STATE] reads the record by key; use its attribute
+app/work.py:9:5: record[kind] reads the record by key; use its attribute
+app/work.py:10:5: record[f"x_{name}"] reads the record by key; use its attribute
+app/work.py:11:9: job["é"] reads the record by key; use its attribute

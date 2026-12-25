@@ -1,0 +1,5 @@
+src/app/features/lonely/views.py:4:1: views.py holds only imports and the functions routes.py names
+src/app/features/shop/views.py:7:1: views.py holds only imports and the functions routes.py names
+src/app/features/shop/views.py:14:1: views.py holds only imports and the functions routes.py names
+src/app/features/shop/views.py:18:1: views.py holds only imports and the functions routes.py names
+src/app/features/shop/views.py:23:1: views.py holds only imports and the functions routes.py names

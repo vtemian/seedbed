@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["app"]
+config_class = "app.config.load"
+stripped_env = "app.config.MISSING"

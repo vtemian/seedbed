@@ -1,0 +1,2 @@
+src/pkg/api/b.py:2:1: Shared: pkg.api must not import pkg.db: pkg.api.b -> pkg.hub -> pkg.db
+src/pkg/api/c.py:2:5: Shared: pkg.api must not import pkg.db: pkg.api.c -> pkg.hub -> pkg.db

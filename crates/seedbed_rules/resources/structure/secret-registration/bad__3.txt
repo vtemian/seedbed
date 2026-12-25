@@ -1,0 +1,1 @@
+app/config.py:1:1: Config has no secrets() or from_env(); credentials cannot be registered

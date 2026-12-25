@@ -6,9 +6,10 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
-    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
-    const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
+    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
+    const CONFIG: &str =
+        "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\n";
 
     fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("commands_{name}"));
@@ -279,7 +280,7 @@ mod tests {
             &[
                 (
                     "pyproject.toml",
-                    "[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
                 ),
                 ("src/app/a.py", ONE),
                 ("tests/t.py", ONE),
@@ -335,8 +336,8 @@ mod tests {
     fn json_is_one_object_per_finding() {
         let folder = apps("json");
         let expected = [
-            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
-            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in load\"}",
         ];
         for arguments in [
             ["check", "--format", "json"],
@@ -373,11 +374,13 @@ mod tests {
         let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
         assert_eq!(
             stages,
-            ["discover", "read", "parse", "analyse", "rules", "total"]
+            [
+                "discover", "read", "parse", "analyse", "index", "rules", "total"
+            ]
         );
         let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
-        assert_eq!((labels[0], labels[5]), ("wall", "wall"));
-        for label in &labels[1..5] {
+        assert_eq!((labels[0], labels[6]), ("wall", "wall"));
+        for label in &labels[1..6] {
             let workers = label
                 .strip_prefix("summed over ")
                 .and_then(|rest| rest.split_once(' '))
@@ -387,9 +390,10 @@ mod tests {
                 "{label}"
             );
         }
-        assert!(rows[5].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[6].1 >= rows[0].1, "{rows:?}");
         assert!(rows[2].1 > 0, "{rows:?}");
         assert!(rows[3].1 > 0, "{rows:?}");
+        assert!(rows[4].1 > 0, "{rows:?}");
         refused(
             &folder,
             &["survey", "--timings"],
@@ -402,7 +406,7 @@ mod tests {
     #[test]
     fn a_closed_pipe_is_not_a_failure() {
         let many: String = (0..3000)
-            .map(|number| ONE.replace("def f", &format!("def f{number}")))
+            .map(|number| ONE.replace("def load", &format!("def load{number}")))
             .collect();
         let folder = project("pipe", &[("pyproject.toml", CONFIG), ("apps/a.py", &many)]);
         for (arguments, expected) in [(&["list"][..], 0), (&["check"], 1)] {
@@ -466,7 +470,10 @@ mod tests {
             &[
                 (".git/HEAD", ""),
                 (".gitignore", "*\n"),
-                ("proj/pyproject.toml", "[tool.seedbed]\nsource = [\".\"]\n"),
+                (
+                    "proj/pyproject.toml",
+                    "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\".\"]\n",
+                ),
                 ("proj/apps/a.py", ONE),
             ],
         );
@@ -499,7 +506,9 @@ mod tests {
     }
 
     fn patterned(name: &str, tests: &str) -> PathBuf {
-        let config = format!("[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n");
+        let config = format!(
+            "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n"
+        );
         project(
             name,
             &[

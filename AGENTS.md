@@ -77,6 +77,8 @@ make rules         # rule fixtures, and the inventory against the registered rul
 make rules-corpus  # rules against their references on sisif, kos, helmut and the python3.14 standard library
                    # (not part of make check: it needs the checkouts named in tools/rules/corpus.tsv)
 make rules-corpus ONLY=<rule>  # only that rule; SEEDBED_STDLIB=<folder> takes another standard library
+make rules-graph   # import edges against import-linter's graph on kos and helmut (part of a full rules-corpus)
+make rules-contracts # import-contracts against lint-imports on its fixtures and the three projects
 make rules-tools   # install the pinned ruff, pylint, vulture and import-linter into .tools/rules-venv
 make bench-rules   # time a release seedbed check on the three projects, best of 7 (not part of make check)
 ```
@@ -3107,6 +3109,7 @@ A house rule is one file under `crates/seedbed_rules/src/house/`, one constant i
 
 ```rust
 use seedbed_python::{NodeId, NodeKind, Stmt};
+use seedbed_python_ast::Ast;
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -3131,25 +3134,33 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnostics) {
     let name = file.ast.function_name(function).unwrap_or_default();
+    for node in too_deep(file.ast, function) {
+        let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
+        let subject = file.ast.dotted_name(function).unwrap_or_default();
+        found.push_named(file, node, &subject, message);
+    }
+}
+
+pub(crate) fn too_deep(ast: &Ast, function: NodeId) -> Vec<NodeId> {
+    let mut found = Vec::new();
     let mut waiting = vec![(function, 0)];
     while let Some((parent, depth)) = waiting.pop() {
-        for child in file.ast.children(parent) {
-            if file.ast.opens_scope(child) {
+        for child in ast.children(parent) {
+            if ast.opens_scope(child) {
                 continue;
             }
-            let level = level_of(file, parent, child, depth);
+            let level = level_of(ast, parent, child, depth);
             if level > depth && level > MAX_DEPTH {
-                let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
-                let subject = file.ast.dotted_name(function).unwrap_or_default();
-                found.push_named(file, child, &subject, message);
+                found.push(child);
             }
             waiting.push((child, level));
         }
     }
+    found
 }
 
-fn level_of(file: &FileContext<'_>, parent: NodeId, child: NodeId, depth: usize) -> usize {
-    if is_control(file.ast.kind(child)) && !file.ast.is_sole_orelse_if(parent, child) {
+fn level_of(ast: &Ast, parent: NodeId, child: NodeId, depth: usize) -> usize {
+    if is_control(ast.kind(child)) && !ast.is_sole_orelse_if(parent, child) {
         return depth + 1;
     }
     depth
@@ -3183,8 +3194,13 @@ fn is_control(kind: &NodeKind) -> bool {
   so on the error stream, keeps their baseline counts and does not report their allow entries as
   stale. `baseline` does not record them then. A run over named paths that together name every
   root is a full run, not a partial one.
-- A `ProjectContext` holds the parsed `files`, the `config` and the project's `root`, from which
-  `ModuleRoots::new(root, config)` names modules.
+- `Check::FileAndProject { file, project }` is one rule with a part for each, as `process-starts`.
+  The file part always runs. The project part runs when a `Check::Project` would, and reports only
+  with `push_path` on paths that are not Python files, such as `pyproject.toml`. When it is
+  skipped, the counts of those paths are kept, and only allow entries about a file that was read
+  are reported as stale. `baseline` records what the file part found.
+- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
+  project's `root`, from which `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
@@ -3192,7 +3208,9 @@ fn is_control(kind: &NodeKind) -> bool {
   `file.ast.dotted_name(node)`, which gives `Outer.method` or `outer.inner`, and for any other node
   `file.ast.enclosing_dotted_name(node)`, `None` at module level, so that two definitions of one
   name do not share an entry. `push_range` reports a range that is not a node, and
-  `push_range_named` such a range with a subject, for example inside a quoted annotation.
+  `push_range_named` such a range with a subject, for example inside a quoted annotation. A comment
+  is a token: its subject is the function or class `file.ast.definitions().innermost(offset)` gives,
+  each running from its first decorator to the end of its last line.
 - A project check takes `ProjectDiagnostics`, which has every method of `Diagnostics` and also
   `push_path`; file and refused checks cannot call it.
 - `push_path` reports on a path relative to the project that is not a parsed file, such as a config
@@ -3204,6 +3222,7 @@ fn is_control(kind: &NodeKind) -> bool {
   `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that
   were pushed without a subject, the second those pushed with that subject, and neither excuses the
   other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
+  A bare path entry beside findings that have a subject is told to name one, as `<path>::<name>`.
 - The findings of a refused file cannot be allowed or recorded. An entry under
   `[tool.seedbed.allow.syntax-error]` excuses nothing and is itself a finding.
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
@@ -3212,6 +3231,103 @@ fn is_control(kind: &NodeKind) -> bool {
 - Names are compared as written: NFKC is not applied, so `ﬁ` and `fi` are two names to every rule,
   where Python and the references read one.
 - `cognitive-complexity` does not score `and` or `or` in a match guard, as its reference does not.
+- `measures.rs` counts statements, branches, returns and paths as ruff does for `PLR0915`, `PLR0912`,
+  `PLR0911` and `C901`, with the limits of D2. A rule about the size of a function uses these.
+- `indirection` reports the call of the second helper and names that helper as the subject:
+  `"path::helper" = "<reason>"` keeps it apart.
+  It measures the merged function: the lines of the replaced call statement are given back, and a
+  parameter whose argument is not a plain name or a constant, or that the helper rebinds, costs one
+  local, one statement and one line. Like its reference it reports no chain that starts in a method
+  or at module level.
+
+### Cross-file index
+
+A full run collects a `FileFacts` per file on the worker threads and merges them into one
+`ProjectIndex`, which project rules read as `project.index`. A partial run builds neither.
+
+```text
+seedbed_project/src/
+  facts.rs    what one file says: imports, bindings, definitions, variables, values, calls
+  uses.rs     the names one file reads, as vulture counts them
+  library.rs  the names that a library reads when a file imports it, from vulture's whitelists
+  unread.rs   the names one file binds and does not read
+  spaces.rs   the names each module binds and passes on to the modules that star-import it
+  names.rs    what a dotted name denotes, through re-exports and star imports
+  graph.rs    ImportGraph
+  index.rs    ProjectIndex, the merge and the queries
+```
+
+- `files()` and `file(id)`: path, role, module, the project modules it star-imports and its `__all__`
+  (`complete` is false when part of it cannot be read). `project.files[id.at()]` is the parsed file.
+- `graph()`: an `ImportEdge` per import of a project module, with the importing statement, the file
+  and `at_module_level` (false inside a function, true in a class body). `from a import b` is an edge
+  to `a.b` when that is a module, otherwise to `a`. `imports` and `importers` list edges, `closure`
+  every module reached (itself only through a cycle), and `shortest_chain(from, to, allowed)` the
+  shortest chain over the edges `allowed` accepts, reading each edge at most once.
+- An import of anything else is an `ExternalImport` in the same graph, with its full dotted name
+  (`sqlalchemy.orm.Session`), statement, file and level. A project folder without `__init__` is
+  neither. `external_imports(module)` lists those of a module, `external_importers(name)` those of a
+  package and of everything below it. `shortest_external_chain(from, to, allowed)` ends with one of
+  the external imports in `to`: leave out of `to` the ones a contract ignores.
+- `definitions()`, `definitions_of(name)`: every function and class, with its decorators,
+  its bases and the number of statements in its body, strings on their own left out. A name can have
+  several definitions: branches, redefinitions, a `.pyi` beside a `.py`. `definitions_of` gives each
+  with its `DefinitionId` and its file. A `Decorator` has its
+  `node`, the names it denotes (none for a parameter) and `written`, its dotted name in the source
+  without the call: `app.get` for `@app.get("/")`, nothing for `@table["key"]`.
+- `variables_of(name)`: every statement that binds a module-level name to a value and is neither an
+  import nor a definition, such as a constant. An annotation alone and a class attribute do not count.
+- `resolve(name)`: what a dotted name from the config denotes. `Resolved::Names` holds the qualified
+  names, through re-exports, each a definition, a variable, a module or something from outside that the
+  project re-exports. `Missing` is a name in a project module that denotes none of these, which a rule
+  reports. `Outside` is a name that no project module holds, such as `time.sleep`: use it as written.
+- `is_ambiguous(name)`: definitions or variables of that name stand in different modules that share a
+  module name, such as `util` under two source roots. See below.
+- `importers_of(name)`: the files that take that name with `from ... import`, a star import included.
+- `is_value(name)`: the name is read somewhere other than as the callee of a call. A decorator without
+  a call, an annotation and the object of an attribute are such reads. `value_sites(name)` lists them,
+  file by file in source order. For a name in a quoted annotation the node is the string.
+- `calls(name)`: the call sites, with the function each runs in (a default or a decorator belongs to
+  the scope around the function) and whether it is inside a `case` body. `calls_below("requests")`
+  gives every callee below that prefix with its call sites, and reads no other callee. A call whose
+  callee denotes two such names is under both.
+- `kinds(class)`, `is_kind_of(class, kind)`: everything a class inherits from, through project
+  classes, all definitions of that name together. `kinds_of(id)` starts from one definition. A base that does not resolve has a `Base` with no names.
+- `is_name_read(name)`: a bare identifier or attribute name is read anywhere, by vulture's rules:
+  `getattr` and `hasattr` with a literal, formatting with `locals()`, `__all__`, the original name of
+  a renamed import and the keywords of a class pattern count, a keyword argument does not. A name in a
+  quoted type counts, and an import of a library counts as reading what `library.rs` lists for it.
+- `unread()`: every name that is bound and that `is_name_read` does not know, with its kind, file and
+  node, file by file in source order. Vulture's own silences apply: an underscore on a variable, `self`,
+  the imports of an `__init__.py`, and in a test file what a test runner calls.
+- `descendants(names)`: every class that inherits from one of these names, however far, in one pass over
+  the definitions. Use it instead of `kinds_of` when a rule asks about many classes.
+
+Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `builtins.len`,
+`subprocess.run`. A `def` or `class` whose name is declared `global` is `module.f`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
+`pkg.a.f`. A name bound by several imports denotes all of them. `is_value`, `calls` and decorators
+also know `.attr`, for an attribute whose object is unknown, may be something else, or is a project
+name without a definition of that attribute, such as an inherited method. A name that may come from a
+star import of an outside module, directly or through project modules, may be something else. So a method is unused by
+name only when neither `module.Class.method` nor `.method` is found. A file with no module name is
+known by its path. A star import also binds the submodules that the package names in `__all__`, unless
+the package binds that name itself. Only the first 64 attributes of a chain are qualified, and a name denotes at most
+1024 others.
+
+Two source roots can each hold a module of the same name, such as `p/x/src/util.py` and
+`p/y/src/util.py`. The index cannot tell which one an import means, so it merges their calls, values and
+importers under one name. A rule that counts the uses of a definition, or says that it has none, must
+leave a name alone when `is_ambiguous(name)`. A rule about one definition uses its `DefinitionId`.
+
+`Names` settles each name of a module once. Names that re-export one another in a cycle are settled
+together, so the order of the files does not matter. An import that leads nowhere denotes the name
+as written. Which names a star import passes on is worked out only for modules that are
+star-imported, and `importers_of` follows star imports when it is asked. Modules that star-import one
+another in a cycle, and whose `__all__` does not limit what they pass on, form one `Circle`: they share
+one set of public names, and a name that such a module does not bind denotes what every module of the
+circle that binds it means. So the merge costs about as
+much as the imports, plus the names each star-imported module really exposes. Keep it so: a chain of
+800 star imports and 200 modules that all star-import one another are tests.
 
 ### Config
 
@@ -3233,11 +3349,176 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - Each folder a source pattern matches is an import root (`packages/*/src`). A trailing `**` adds
   nothing to a root's name. A file inside a source root keeps the name that root gives it, whatever
   test or script entry also covers it.
+- `settings` is the dotted name of the accessor of the project's settings, such as
+  `django.conf.settings` or `backend.kernel.settings.settings`. It is optional, and without it
+  `import-time-config` finds nothing. An attribute read or a `getattr` of the accessor and a call of
+  it are each told by the use. A relative import of it is resolved against the file's module name.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
+- `guides` lists Markdown files, as paths without `*` or `?`, that `doc-paths` reads besides every
+  `AGENTS.md` and `CLAUDE.md`. A listed file that does not exist is a finding on `pyproject.toml`.
+- `records` lists parameter and variable names that hold a record, for `record-shapes`. A name whose
+  singular is also listed (`jobs` beside `job`) holds many: a collection or a mapping of untyped
+  values counts, a lookup in it does not.
+- `config_class` is the dotted name of the settings class and `stripped_env` the dotted name of the
+  constant of environment variables that subprocesses do not inherit, for `secret-registration`, which
+  needs both. A name that denotes no class, or no variable, is a finding at `pyproject.toml`.
+- A record name must be a Python name and a dotted name one of names joined by dots. Without its key
+  a rule finds nothing.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+- `[[tool.seedbed.owned]]` rows drive `owned-literals`: `kind` (`dict-key`, `string-prefix` or
+  `identifier`), `value`, `owners` and an optional `within`, both lists of entries as above. The rule
+  reports a match in a file that `within` covers, any file without it, and no owner covers.
+- `[[tool.seedbed.guarded]]` rows drive `guarded-awaits`: `first` and `second`, lists of qualified
+  callees, and `decorator`, one qualified name. A name a project module holds and does not bind is
+  a finding on `pyproject.toml`.
+- An unknown `kind`, an empty list or string, and an `owners` or `within` entry that covers no file
+  in a full run are errors (exit 2).
+- `[[tool.seedbed.imports.contracts]]` takes import-linter's `name`, `type` (`layers`,
+  `independence`, `forbidden`), `ignore_imports` and the keys of its type. A module expression is a
+  dotted name where `*` stands for one segment and `**` for one or more, a layer is names joined by
+  `|` (independent siblings) or `:`, each optionally in parentheses, and an ignored import is
+  `importer -> imported`. A value that does not read this way, or a layer that repeats a module, is
+  a config error.
+
+### Structure rules
+
+The rules under `crates/seedbed_rules/src/structure/` have their fixtures under
+`resources/structure/`. No script reads the same definition as `vocabulary`, `owned-literals` and
+`guarded-awaits`.
+
+- `vocabulary` takes the string values of every class with a `StrEnum` or `TextChoices` base
+  anywhere in the project, `auto()` included. A file that declares a word may spell it. Elsewhere it
+  reports a list, set, tuple or dict keys holding two or more words, and one word in a comparison, a
+  `match` value or a keyword `field` or `field__lookup` of a field declared with `choices=X.choices`.
+  Quoted annotations are not read. Words that several classes share name the first of them.
+- `owned-literals` reads one file at a time, so a partial run has it too. A `string-prefix` is a
+  string that starts with `value`, or the first piece of an f-string that does. An `identifier` is
+  any name token or name in a quoted annotation, one finding per line. Its findings carry no
+  subject: an allow entry names the file.
+- `sync-in-async` (`src/house/`) reports only `TestClient` in tests. Everywhere else it reports blocking
+  calls in async code, the thread bridges and every `asyncio.to_thread` without an allow entry.
+- `guarded-awaits` looks at what each function awaits itself, not at its nested functions, and
+  exempts tests and migrations.
+- `classes` gives every class definition one kind from its bases and `@dataclass`. The listed bases
+  are in `crates/seedbed_rules/src/structure/bases.rs`, by qualified name, and there is no setting for
+  more. `unused` reads its framework bases from the same file. A listed name wins over a project
+  definition of it, such as a stub under `typings`. `Generic` and the
+  JSON classes are listed also under `_typing`, `json.encoder` and `json.decoder`, which define them. A base
+  that has no kind leaves the class without one, whatever its other bases are. When a base name has
+  several definitions in the project, they must agree. A class with the name of its base inherits from
+  the definitions above it. A base that a name binds in several ways, as in `try: import simplejson
+  as json` with `except ImportError: import json`, takes the alternatives that are listed or defined
+  in the project and ignores the others. A variable of that name does not count, so an assigned
+  alias (`Alias = models.Model`, `IntBox = Box[int]`) has no kind.
+- A class `Meta` directly in a class that has no kind is not reported for having none: the finding is
+  the owner's. A `Meta` with a kind of its own is checked as that kind.
+- In a record, protocol, choices or `Meta` class, an assignment of a lambda, `property`,
+  `classmethod` or `staticmethod` call is behavior, and so are an augmented assignment, a `type`
+  statement and an `if` block. A protocol stub is a docstring, `...`, `pass` or
+  `raise NotImplementedError`, called or not.
+
+`route-modules` reads the files directly in a `features/<name>/` folder. A row of `ROUTES` is a call of
+`starlette.routing.Route` or of a project class named `Route`, such as kos's record. A project function
+named `error_response` is an error response, and so are FastAPI's and Starlette's `HTTPException` and
+their response classes with a status of 400 or more. A conditional status is an error when one of its
+branches is. A literal message is found through lists, tuples, sets, comprehensions, `.join`,
+`.format`, `dict(...)` and dicts. In a dict only the values under `description`, `detail`, `details`,
+`error`, `errors`, `message`, `messages`, `msg`, `reason`, `text` and `title` are messages, at any
+depth, so `{"code": "not_found"}` is legal. A keyword of a raise or of `error_response` that is not
+one of these names may hold a collection of literals. A function that builds a message does not belong
+in `messages.py`: it holds upper-case names bound to values, and imports, with no lambda in a value.
+In `schemas.py` a lambda bound by an assignment at module level or in a class body, alone or in a
+collection, is a function. A lambda passed to a call, such as `Field(default_factory=lambda: [])`, is
+legal.
+
+### Documentation rules
+
+`doc-paths`, `scripts-index` and `decision-records` live in `crates/seedbed_rules/src/docs/`, with
+folder fixtures under `resources/docs/`. They read Markdown through `docs/markdown.rs`, which knows
+lines, fences, `## ` headings, backtick spans and link targets, and nothing else. They find files with
+`seedbed_project::listed_files`, which walks the project, or one folder of it, honouring `.gitignore`
+and `exclude` and skipping hidden names. A folder it cannot read is a finding on that folder, and
+the rest is still listed.
+
+- `doc-paths` checks spans inside fenced blocks too. A span is a path when it holds a `/`, only
+  letters, digits and `_.-/`, and starts with a folder at the project root. A symbol after `::` is
+  looked up in the Python file: a definition, or a name bound outside every function.
+- `scripts-index` reads only the direct `.py` and `.sh` files of `scripts/`, and flags imports of
+  `scripts` or of one of those files by name, outside `scripts/`. A name that the standard library or
+  a module of the project outside `scripts/` also has is left alone. A third-party package of the
+  same name (`scripts/requests.py`) cannot be told apart and is reported.
+- A backtick span may cross a line end but not a blank line, a fence, a heading, a table row or the
+  start of a list item. A run of N backticks closes at the next run of N, else it is text, and an
+  escaped backtick opens nothing. A heading of `docs/architecture.md` is judged by the paths in its
+  code spans and by the names in the rest of its text.
+- `decision-records` numbers records from 0001. A link to a decision that does not exist is a finding
+  in a plan of any date. Links and mentions inside a fenced block are examples, not links. Plans must link a
+  decision from the first one, which is the earliest plan that links an existing record.
+
+### Import contracts
+
+`import-contracts` (`crates/seedbed_rules/src/structure/`) checks the contracts over the import
+graph of the whole project, function-level and `TYPE_CHECKING` imports included, with the chain
+search of import-linter: every direct import, then shortest chains through modules outside both
+ends (and outside the other modules of an `independence` contract or the other layers of the
+container), each chain's first and last imports spent once found. A finding sits at the first import
+of a chain. A forbidden module whose first name is no project package is external.
+`make rules-contracts` compares both tools on the fixtures, on the contracts of the three projects,
+and on the contracts of `tools/rules/trials/<project>.toml`, which the projects break. Kept or broken
+must agree, and so must every edge of a `layers` or `independence` contract. For `forbidden` the
+direct imports must agree, each longer chain of seedbed must end in an import that ends one of
+import-linter's, and each of import-linter's must share its first or last import with one of
+seedbed's. The tools differ where:
+
+- Every module that starts a chain through a shared middle is reported, also for `forbidden`, where
+  import-linter names one of them. There it also spends the middle imports of a chain, so between
+  chains of equal length the two may name different middles.
+- A first import spent by one chain, or a last one, hides a longer chain that needs it. That chain
+  shows up once the reported import is gone.
+- A wildcard that matches no module and a contract that matches none (an empty list, or only optional
+  layers that are all missing) are findings at `pyproject.toml`, where import-linter keeps the
+  contract. A module that matches nothing and an ignored import that matches nothing are findings
+  too, and errors in import-linter.
+- A submodule of an external package (`google.cloud`) is accepted in `forbidden_modules`.
+  import-linter refuses it and takes top-level names only.
+- A folder without `__init__.py` still names a package.
+- A `from pkg import *` adds an edge to `pkg` only, as in import-linter, also when `__all__` lists
+  submodules.
+
+`shared-fan-in` reads `owners.shared`. The owner of a file outside those folders is its first folder
+below the `source` entry that covers it, one deeper for a folder below `apps` or `features`. The
+owner of a file outside `source` is the top folder of its path, such as `scripts`, `docs` or `tests`.
+A reader inside a shared folder counts as one owner, `shared`, unless it is a test. Tests elsewhere
+count for their owner. kos's `check_kernel_fan_in.py` also makes each `pipeline/steps/<x>` an owner,
+while the rule counts all of `pipeline` as one.
+
+`banned-imports` takes the target from `project.requires-python`. Without a lowest version there it
+reports that on `pyproject.toml` and checks nothing else. No version is assumed.
+
+### Unused names
+
+`unused` reports what `project.index.unread()` lists, except the names that something outside the
+project reads (`structure/unused/exemptions.rs`). The subject of a finding is its dotted name with the
+name itself, such as `Ledger.total` or `LIMIT`, so that an allow entry covers one name. Tests are exempt:
+a test file counts only for the names it reads. Outside tests these are exempt:
+
+- A dunder of any kind. `__all__` and quoted types are reads, not exemptions.
+- An annotated field of a dataclass, a `NamedTuple`, a `TypedDict` or a class with `Protocol` among its
+  own bases. Every class attribute of a Pydantic, SQLModel, SQLAlchemy, Django or Django REST framework
+  class, of a framework class in `structure/bases.rs` and of a class under a decorator of `attrs`, where
+  `x = attr.ib()` is a field too. A member of an `Enum` is a name like any other.
+- A class `Meta` in the body of any class, with everything in it, and `model_config` in any class body.
+- A parameter of a stub in a protocol, under `@overload` or in a `.pyi`. A stub is the same thing for
+  every structure rule (`is_stub` in `structure/function.rs`): a docstring, `...`, `pass` or
+  `raise NotImplementedError`.
+- A definition or a module-level variable named by a dotted string in a Django settings module: one that
+  binds `INSTALLED_APPS`, or that a star import joins to one.
+- `revision`, `upgrade` and the other Alembic names at the top of a module that binds `revision` and
+  `down_revision`; the hooks of a SQLAlchemy `TypeDecorator`; the thread counts of an onnxruntime session.
+- A function under a decorator that registers it: the skill's 19 patterns, and `fixture` without a dot.
 
 ### Fixtures
 
@@ -3277,10 +3558,13 @@ byte are exported empty. The projects have no `[tool.seedbed]` table of their ow
 `tools/rules/references.tsv` names the script each house rule replaces and the exported tree it is
 read from. `tools/rules/diff_house.py` gives that script every file seedbed checked, drops the
 findings of both sides in the rule's exempt roles, and compares path, line and message. It prints a
-line for every difference and fails on one that nobody explained. A rule with no script has a row
+line for every difference and fails on one that nobody explained. When seedbed refuses a file
+of a tree, it surveys that tree a second time with the refused files in `exclude`, because project
+rules do not run while a file is refused. A rule with no script has a row
 with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
 new house rule needs one of the two rows, and a registered rule without a row fails the run after
-the others are compared.
+the others are compared. A rule in `TEMPLATE_RULES` of `diff_house.py` gives its script every
+tracked `*.html` file under a `templates` folder instead of the Python files.
 
 The run also fails when a tree has no file compared, or when a `.py` or `.pyi` file is left out of
 discovery, refused by seedbed or unreadable by the reference without a row in
@@ -3291,12 +3575,52 @@ folder is that of the `python3.14` on `PATH`, which may hold no `test/` folder (
 pinned 3.14.10); the run prints the folder and version it read. The full comparison needs
 `SEEDBED_STDLIB` naming a full library (1871 files for 3.14.7).
 
+Project rules are skipped when a file is refused, so `diff_house.py` surveys such a tree again
+without the refused files. `indirection`, `one-liners` and `short-functions` name modules
+from the import root of the tree, not from the reference's own checkout (`ROOTED` in
+`tools/rules/reference.py`).
+
+Neither rule reports a definition whose name is bound in another way in the same scope when the
+definition or the other binding is under a block or set through `global` or `nonlocal`, such as the
+fallback of an optional import: its uses cannot be replaced by the body. `short-functions` also
+leaves alone a function whose only call is inside itself.
+
 A difference is a bug to fix, or it is meant. A meant one has a predicate in
 `tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,
 which describes the format. A predicate that explains nothing in any tree fails the run, also with
 `ONLY` for that rule, so one that matches only in the full standard library needs `SEEDBED_STDLIB`.
 So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
 difference.
+
+`unused` is compared with vulture, which `make rules-tools` installs: its row names the tree `venv`, and
+`tools/rules/reference_vulture.py` runs it at confidence 60 with no ignore options. The exemptions of a
+rule in `unexempted()` (`registry.rs`) are not part of the comparison: `corpus --unexempted`, an example
+of `seedbed_cli`, prints what such a rule finds without them, over the files that parse. Its fixtures
+test the exemptions.
+
+`tools/rules/diff_graph.py` (`make rules-graph`) compares the import edges between the modules of
+`src/backend` in kos and helmut with those of grimp, the graph behind import-linter. Any difference
+fails. grimp does not look into a folder without `__init__.py` inside a package, so the run lists the
+modules there and leaves them out.
+
+### Templates
+
+`seedbed_project::templates` lists the templates: the `*.html` files under a folder named
+`templates`, at the project's root or under an entry of `source`, `tests` or `scripts`, without what
+`.gitignore` and `exclude` leave out and without hidden folders that no entry names.
+`docs/markup.rs` reads their tags and attributes and is not a full HTML parser. It skips HTML and
+Django comments, reads no tags inside `script`, `style`, `textarea` or `title`, and treats `{% %}`
+and `{{ }}` as opaque, so their quotes do not split a tag.
+
+`template-markup` reports a `<script>` that has a body or no end tag, unless its `type` is
+`application/ld+json`, and every `style=` and `on<letters>=` attribute. Mail templates under an
+`email` folder are not judged. An allow entry that names the template's path is for an embed: it
+excuses the inline script only. A `style=` or `on<letters>=` finding has the attribute's name as its
+subject, so only `"<path>::<attribute>"` excuses it.
+
+`tools/rules/diff_contracts.py` (`make rules-contracts`, part of a full `rules-corpus`) runs
+`lint-imports`'s checks on the contracts in `tools/rules/projects/` and in the `import-contracts`
+fixtures.
 
 ### Command line
 
@@ -3320,7 +3644,8 @@ above the repository, no global ignore file and no `.git/info/exclude` is read.
 `seedbed check --timings` prints integer microseconds on the error stream. `discover` (the config and
 the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index),
 `analyse` (the semantic model, with annotations deferred when the lowest `requires-python` version is
-3.14 or later) and `rules` are summed over the workers, so together they exceed `total`.
+3.14 or later), `index` (the facts of each file and their merge, 0 in a partial run) and `rules` are
+summed over the workers, so together they exceed `total`.
 
 ## Rules for every crate
 

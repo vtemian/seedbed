@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["app"]
+config_class = "app.Config"
+stripped_env = "app.shell.STRIPPED_ENV"
+
+[tool.seedbed.allow.secret-registration]
+"app/config.py::Config.legacy_token" = "inherited by the agent on purpose"

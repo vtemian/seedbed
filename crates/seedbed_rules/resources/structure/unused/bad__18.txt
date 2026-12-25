@@ -1,0 +1,4 @@
+src/app/settings.py:1:1: unused variable 'INSTALLED_APPS'
+src/app/settings.py:2:1: unused variable 'LOGIN'
+src/app/views.py:1:1: unused function 'handle'
+src/app/views.py:5:1: unused function 'guard'

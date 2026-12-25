@@ -11,35 +11,73 @@ use crate::ignores::{Ignores, literal_braces};
 use crate::pattern::PathPattern;
 use crate::role::{Role, roots};
 
+const TEMPLATES: &str = "templates";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
     pub path: String,
     pub role: Role,
 }
 
+pub struct Listing {
+    pub files: Vec<String>,
+    pub unreadable: Vec<(String, String)>,
+}
+
+struct Reached {
+    found: Vec<(PathBuf, bool)>,
+    unreadable: Vec<(PathBuf, ProjectError)>,
+}
+
+impl Reached {
+    fn complete(self) -> Result<Vec<(PathBuf, bool)>, ProjectError> {
+        match self.unreadable.into_iter().next() {
+            Some((_, error)) => Err(error),
+            None => Ok(self.found),
+        }
+    }
+}
+
+enum Scope<'config> {
+    Roots(Vec<&'config PathPattern>),
+    Shown(&'config Path),
+}
+
 struct Selection<'config> {
-    roots: Vec<&'config PathPattern>,
+    scope: Scope<'config>,
     exclude: Gitignore,
 }
 
 impl<'config> Selection<'config> {
     fn new(config: &'config Config) -> Result<Self, ProjectError> {
         Ok(Self {
-            roots: roots(config).map(|(root, _)| root).collect(),
+            scope: Scope::Roots(roots(config).map(|(root, _)| root).collect()),
             exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
         })
     }
 
     fn keeps(&self, path: &Path, is_folder: bool) -> bool {
-        let written = slashed(path);
-        self.roots
-            .iter()
-            .any(|root| root.walks(&written, is_folder))
+        let in_scope = match &self.scope {
+            Scope::Roots(roots) => {
+                let written = slashed(path);
+                roots.iter().any(|root| root.walks(&written, is_folder))
+            }
+            Scope::Shown(within) => {
+                (path.starts_with(within) || (is_folder && within.starts_with(path)))
+                    && !is_hidden(path)
+            }
+        };
+        in_scope
             && !self
                 .exclude
                 .matched_path_or_any_parents(path, is_folder)
                 .is_ignore()
     }
+}
+
+fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
 }
 
 fn slashed(path: &Path) -> String {
@@ -56,6 +94,40 @@ pub fn hidden_by_ignores(project: &Path, config: &Config) -> bool {
     walk(project, config, Ignores::disregarded()).is_ok_and(|files| !files.is_empty())
 }
 
+pub fn listed_files(
+    project: &Path,
+    config: &Config,
+    within: &str,
+) -> Result<Listing, ProjectError> {
+    let project = &canonical(project)?;
+    let selection = Selection {
+        scope: Scope::Shown(Path::new(within)),
+        exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
+    };
+    let reached = reached(project, &selection, Ignores::default())?;
+    let mut files: Vec<String> = reached
+        .found
+        .into_iter()
+        .filter(|(path, is_folder)| !is_folder && path.to_str().is_some())
+        .map(|(path, _)| slashed(&path))
+        .collect();
+    files.sort_unstable();
+    let mut unreadable: Vec<(String, String)> = reached
+        .unreadable
+        .into_iter()
+        .map(|(folder, error)| (slashed(&folder), reason_of(error)))
+        .collect();
+    unreadable.sort_unstable();
+    Ok(Listing { files, unreadable })
+}
+
+fn reason_of(error: ProjectError) -> String {
+    if let ProjectError::Unreadable { reason, .. } = error {
+        return reason;
+    }
+    error.to_string()
+}
+
 pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
     let unmatched = roots(config)
         .map(|(root, _)| root)
@@ -65,6 +137,22 @@ pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), Pr
         Some(root) => Err(ProjectError::UnmatchedPattern {
             pattern: root.as_str().to_owned(),
         }),
+        None => uncovered_entry(config, files),
+    }
+}
+
+fn uncovered_entry(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
+    let entries = config.owned.iter().flat_map(|owned| {
+        let owners = owned.owners.iter().map(|entry| ("owners", entry));
+        owners.chain(owned.within.iter().map(|entry| ("within", entry)))
+    });
+    let mut uncovered =
+        entries.filter(|(_, entry)| !files.iter().any(|file| entry.covers(&file.path)));
+    match uncovered.next() {
+        Some((key, entry)) => Err(ProjectError::UncoveredEntry {
+            key,
+            path: entry.as_str().to_owned(),
+        }),
         None => Ok(()),
     }
 }
@@ -72,35 +160,20 @@ pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), Pr
 fn walk(
     project: &Path,
     config: &Config,
-    mut ignores: Ignores,
+    ignores: Ignores,
 ) -> Result<Vec<SourceFile>, ProjectError> {
     for root in plain_roots(config) {
         check_root(project, root)?;
     }
-    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
+    let project = &canonical(project)?;
     let selection = Selection::new(config)?;
     let mut unreached: BTreeSet<&str> = plain_roots(config).collect();
     unreached.remove(".");
-    let above = ignores.above(project)?;
-    let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
-    while let Some((folder, above)) = waiting.pop() {
-        let layer = ignores.enter(&folder, above)?;
-        for (full, kind) in entries(&folder)? {
-            let path = relative(project, &full);
-            let is_folder = kind.is_dir();
-            let skipped = !(is_folder || kind.is_file())
-                || !selection.keeps(path, is_folder)
-                || ignores.ignores(layer, &full, is_folder);
-            if skipped {
-                continue;
-            }
-            unreached.retain(|root| Path::new(root) != path);
-            if is_folder {
-                waiting.push((full, layer));
-            } else if is_python(path) {
-                files.extend(source_file(config, path)?);
-            }
+    for (path, is_folder) in reached(project, &selection, ignores)?.complete()? {
+        unreached.retain(|root| Path::new(root) != path);
+        if !is_folder && is_python(&path) {
+            files.extend(source_file(config, &path)?);
         }
     }
     if let Some(root) = unreached.first() {
@@ -110,6 +183,65 @@ fn walk(
     }
     files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     Ok(files)
+}
+
+pub fn templates(project: &Path, config: &Config) -> Result<Vec<String>, ProjectError> {
+    let project = &canonical(project)?;
+    let at_the_top = PathPattern::new(TEMPLATES);
+    let mut selection = Selection::new(config)?;
+    if let Scope::Roots(roots) = &mut selection.scope {
+        roots.extend(at_the_top.as_ref());
+    }
+    let mut found = Vec::new();
+    for (path, is_folder) in reached(project, &selection, Ignores::default())?.complete()? {
+        if !is_folder && is_template(&path) {
+            found.push(written(&path)?);
+        }
+    }
+    found.sort_unstable();
+    Ok(found)
+}
+
+fn canonical(project: &Path) -> Result<PathBuf, ProjectError> {
+    fs::canonicalize(project).map_err(|error| unreadable(project, &error))
+}
+
+fn reached(
+    project: &Path,
+    selection: &Selection<'_>,
+    mut ignores: Ignores,
+) -> Result<Reached, ProjectError> {
+    let above = ignores.above(project)?;
+    let mut waiting = vec![(project.to_path_buf(), above)];
+    let mut found = Vec::new();
+    let mut unreadable = Vec::new();
+    while let Some((folder, above)) = waiting.pop() {
+        let opened =
+            entries(&folder).and_then(|listed| Ok((ignores.enter(&folder, above)?, listed)));
+        let (layer, listed) = match opened {
+            Ok(opened) => opened,
+            Err(error) if folder != project => {
+                unreadable.push((relative(project, &folder).to_path_buf(), error));
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        for (full, kind) in listed {
+            let path = relative(project, &full);
+            let is_folder = kind.is_dir();
+            let skipped = !(is_folder || kind.is_file())
+                || !selection.keeps(path, is_folder)
+                || ignores.ignores(layer, &full, is_folder);
+            if skipped {
+                continue;
+            }
+            found.push((path.to_path_buf(), is_folder));
+            if is_folder {
+                waiting.push((full, layer));
+            }
+        }
+    }
+    Ok(Reached { found, unreadable })
 }
 
 fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {
@@ -148,14 +280,25 @@ fn check_root(project: &Path, root: &str) -> Result<(), ProjectError> {
 }
 
 fn source_file(config: &Config, path: &Path) -> Result<Option<SourceFile>, ProjectError> {
+    let path = written(path)?;
+    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+}
+
+fn written(path: &Path) -> Result<String, ProjectError> {
     let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
     let Some(parts) = parts else {
         return Err(ProjectError::PathNotUtf8 {
             path: path.to_path_buf(),
         });
     };
-    let path = parts.join("/");
-    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+    Ok(parts.join("/"))
+}
+
+fn is_template(path: &Path) -> bool {
+    path.extension().is_some_and(|suffix| suffix == "html")
+        && path
+            .parent()
+            .is_some_and(|folder| folder.iter().any(|part| part == TEMPLATES))
 }
 
 fn plain_roots(config: &Config) -> impl Iterator<Item = &str> {

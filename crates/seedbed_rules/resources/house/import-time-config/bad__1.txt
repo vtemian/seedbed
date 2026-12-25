@@ -1,0 +1,19 @@
+app/views.py:6:5: settings.DEBUG: settings read at import time; read it inside the function that needs it
+app/views.py:7:5: conf.settings.NAME: settings read at import time; read it inside the function that needs it
+app/views.py:8:5: django.conf.settings.OTHER: settings read at import time; read it inside the function that needs it
+app/views.py:9:5: dj.settings.X: settings read at import time; read it inside the function that needs it
+app/views.py:10:5: getattr(settings, "Y", None): settings read at import time; read it inside the function that needs it
+app/views.py:11:5: settings.DATABASES: settings read at import time; read it inside the function that needs it
+app/views.py:14:18: settings.BASE: settings read at import time; read it inside the function that needs it
+app/views.py:14:39: settings.FLAG: settings read at import time; read it inside the function that needs it
+app/views.py:15:12: settings.SIZE: settings read at import time; read it inside the function that needs it
+app/views.py:18:16: settings.DEEP: settings read at import time; read it inside the function that needs it
+app/views.py:20:16: settings.ROLE: settings read at import time; read it inside the function that needs it
+app/views.py:21:31: settings.B: settings read at import time; read it inside the function that needs it
+app/views.py:21:48: settings.C: settings read at import time; read it inside the function that needs it
+app/views.py:25:14: settings.L: settings read at import time; read it inside the function that needs it
+app/views.py:26:6: settings.ITEM: settings read at import time; read it inside the function that needs it
+app/views.py:27:10: settings.WALRUS: settings read at import time; read it inside the function that needs it
+app/views.py:28:5: settings.COUNT: settings read at import time; read it inside the function that needs it
+app/views.py:29:8: settings.HOLE: settings read at import time; read it inside the function that needs it
+app/views.py:30:8: settings.TYPE: settings read at import time; read it inside the function that needs it

@@ -29,6 +29,7 @@ mod tests {
 
     const CALLS: Rule = rule("calls", &[], Check::File(calls));
     const PROJECT_CALLS: Rule = rule("project-calls", &[], Check::Project(project_calls));
+    const CALLERS: Rule = rule("callers", &[], Check::Project(callers));
     const AT_IMPORT: Rule = rule("at-import", &[], Check::File(at_import));
     const RANGED: Rule = rule("ranged", &[], Check::File(ranged));
     const PATHS: Rule = rule("paths", &[Role::Test], Check::Project(paths));
@@ -89,6 +90,16 @@ mod tests {
     fn project_calls(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             calls(file, found);
+        }
+    }
+
+    fn callers(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        for (_, definition) in project.index.definitions() {
+            for call in project.index.calls(&definition.name) {
+                let file = &project.files[call.file.at()];
+                assert_eq!(project.index.file(call.file).path, file.place.path);
+                found.push(file, call.node, definition.name.clone());
+            }
         }
     }
 
@@ -215,6 +226,33 @@ mod tests {
     }
 
     #[test]
+    fn a_project_rule_reads_the_index_and_only_a_full_run_builds_it() {
+        let root = project(
+            "indexed",
+            &[
+                ("a.py", b"def f(): pass\n"),
+                ("b.py", b"import a as c\n\nc.f()\n"),
+                ("c.py", b"from a import f\nx = f()\n"),
+            ],
+        );
+        let files = ["c.py", "b.py", "a.py"].map(|path| (path, Role::Production));
+        let report = run(&root, &files, &[&CALLERS]).expect("readable");
+        assert_eq!(
+            rows(&report),
+            ["b.py:3:1: callers: a.f", "c.py:2:5: callers: a.f"]
+        );
+        assert!(report.timings.index > Duration::ZERO);
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse("[tool.seedbed]\nsource = [\".\"]\n").expect("valid"),
+            rules: &[&CALLERS],
+        };
+        let part = runner.run_part(report.files).expect("readable");
+        assert_eq!(rows(&part), [""; 0]);
+        assert_eq!(part.timings.index, Duration::ZERO);
+    }
+
+    #[test]
     fn file_and_project_rules_read_the_qualified_name_of_a_call() {
         let root = project(
             "qualified",
@@ -265,7 +303,7 @@ mod tests {
         let root = project(
             "refused",
             &[
-                ("a.py", b"def f(): pass\n"),
+                ("a.py", b"def run(): pass\n"),
                 ("b.py", b"def g(): pass\nx = = 1\n"),
             ],
         );
@@ -276,7 +314,7 @@ mod tests {
         assert_eq!(
             rows(&report),
             [
-                "a.py:1:1: functions: f",
+                "a.py:1:1: functions: run",
                 "b.py:2:1: syntax-error: invalid syntax",
             ]
         );
@@ -353,8 +391,30 @@ mod tests {
             write!(source, "for y in {deep}:\n            return {deep}\n")
                 .expect("a string is writable");
         }
+        source.insert_str(0, "from django.conf import settings\n");
+        writeln!(source, "z = settings{attributes}").expect("a string is writable");
         let root = project("deep", &[("deep.py", source.as_bytes())]);
-        let report = run(&root, &[("deep.py", Role::Production)], all()).expect("readable");
+        let keys = concat!(
+            "[tool.seedbed.owners]\n",
+            "sql = [\"sql\"]\n",
+            "processes = [\"processes\"]\n",
+            "shared = [\"shared\"]\n",
+            "[tool.seedbed]\n",
+            "settings = \"django.conf.settings\"\n",
+            "source = [\".\"]\n",
+        );
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse(keys).expect("valid"),
+            rules: all(),
+        };
+        let files = vec![SourceFile {
+            path: "deep.py".to_owned(),
+            role: Role::Production,
+        }];
+        let started = Instant::now();
+        let report = runner.run(files).expect("readable");
+        assert!(started.elapsed() < Duration::from_mins(1));
         let nested = rows(&report)
             .iter()
             .filter(|row| row.ends_with("nesting: control flow nested deeper than 1 in f"))
@@ -436,6 +496,69 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_run_names_the_module_a_relative_import_starts_from() {
+        let root = project("relative", &[]);
+        fs::create_dir_all(root.join("pkg")).expect("writable");
+        fs::write(root.join("pkg/__init__.py"), "").expect("writable");
+        fs::write(
+            root.join("pkg/a.py"),
+            "from .config import settings\nX = settings.name\n",
+        )
+        .expect("writable");
+        let text = "[tool.seedbed]\nsource = [\".\"]\nsettings = \"pkg.config.settings\"\n";
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse(text).expect("valid"),
+            rules: all(),
+        };
+        let file = SourceFile {
+            path: "pkg/a.py".to_owned(),
+            role: Role::Production,
+        };
+        let report = runner.run_part(vec![file]).expect("readable");
+        let found = rows(&report);
+        let found: Vec<&String> = found
+            .iter()
+            .filter(|row| row.contains("import-time-config"))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "pkg/a.py:2:5: import-time-config: settings.name: settings read at import time; read it inside the function that needs it"
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_is_named_and_the_other_guides_are_still_read() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = project(
+            "locked",
+            &[("AGENTS.md", b"`src/none.py`\n"), ("a.py", b"x = 1\n")],
+        );
+        for folder in ["src", "data"] {
+            fs::create_dir_all(root.join(folder)).expect("writable");
+        }
+        let mode = |bits| fs::Permissions::from_mode(bits);
+        fs::set_permissions(root.join("data"), mode(0o000)).expect("the mode is set");
+        let report = run(&root, &[("a.py", Role::Production)], all());
+        fs::set_permissions(root.join("data"), mode(0o755)).expect("the mode is restored");
+        let found: Vec<String> = rows(&report.expect("readable"))
+            .into_iter()
+            .filter(|row| row.contains("doc-paths"))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "AGENTS.md:1:1: doc-paths: src/none.py does not exist",
+                "data:0:0: doc-paths: cannot be read: Permission denied (os error 13)",
+            ]
+        );
+    }
+
+    #[test]
     fn a_range_can_carry_a_subject_that_an_allow_entry_names() {
         let root = project("ranged", &[("a.py", b"y = x\n")]);
         let files = [("a.py", Role::Production)];
@@ -466,5 +589,66 @@ mod tests {
             rows(&report),
             ["b.py:1:1: paths: named", "c.toml:1:1: paths: named"]
         );
+    }
+
+    #[test]
+    fn a_two_part_rule_reports_stale_entries_only_where_it_could_match() {
+        let sources: [(&str, &[u8]); 3] = [
+            ("run.py", b"import subprocess\n"),
+            ("clean.py", b"x = 1\n"),
+            ("broken.py", b"x = = 1\n"),
+        ];
+        let root = project("two_parts", &sources);
+        let text = concat!(
+            "[tool.seedbed]\nsource = [\".\"]\n",
+            "[tool.seedbed.owners]\nprocesses = [\"gone.py\"]\n",
+            "[tool.seedbed.allow.process-starts]\n",
+            "\"run.py\" = \"needed\"\n",
+            "\"clean.py\" = \"needed\"\n",
+            "\"pyproject.toml\" = \"needed\"\n",
+        );
+        let config = Config::parse(text).expect("valid");
+        let rules: Vec<&Rule> = all()
+            .iter()
+            .copied()
+            .filter(|rule| rule.name == "process-starts" || rule.name == "syntax-error")
+            .collect();
+        let runner = Runner {
+            root: &root,
+            config: &config,
+            rules: &rules,
+        };
+        let files = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| SourceFile {
+                    path: (*name).to_owned(),
+                    role: Role::Production,
+                })
+                .collect::<Vec<_>>()
+        };
+        let stale = |entry: &str| {
+            format!(
+                "{entry}:0:0: process-starts: allow entry `{entry}` matches no finding; delete it"
+            )
+        };
+        let whole = runner
+            .run(files(&["run.py", "clean.py"]))
+            .expect("readable");
+        assert_eq!(rows(&whole), [stale("clean.py")]);
+        let refused = runner
+            .run(files(&["run.py", "clean.py", "broken.py"]))
+            .expect("readable");
+        assert_eq!(
+            rows(&refused),
+            [
+                "broken.py:1:1: syntax-error: invalid syntax".to_owned(),
+                stale("clean.py"),
+            ]
+        );
+        let part = runner
+            .run_part(files(&["run.py", "clean.py"]))
+            .expect("readable");
+        assert!(rows(&part).is_empty(), "{:?}", rows(&part));
     }
 }

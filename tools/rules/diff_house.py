@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from corpus import CORPUS, HERE, ROOT, STDLIB, Library, export, pinned, projects, standard_library, tracked
-from expected import EXPECTED, REWORDED, Difference
+from expected import EXPECTED, RENAMED, REWORDED, Difference
 
 SEEDBED = ROOT / "target" / "debug" / "seedbed"
 LISTING = ROOT / "target" / "debug" / "examples" / "corpus"
@@ -22,6 +22,9 @@ DIFFERENCES = ROOT / "crates" / "seedbed_rules" / "differences.md"
 SKIPS = HERE / "expected_files.tsv"
 SYNTAX_ERROR = "syntax-error"
 NO_REFERENCE = "none"
+TEMPLATE_RULES = frozenset({"template-markup"})
+TOOL = "venv"
+VENV = ROOT / ".tools" / "rules-venv" / "bin" / "python"
 HEADING = re.compile(r"^(##|###) (\S+)$", re.MULTILINE)
 
 Row = tuple[str, int, str]
@@ -70,25 +73,56 @@ def output(command: list[str], folder: Path) -> str:
     return done.stdout
 
 
-def load(name: str, root: Path, wanted: list[str]) -> Tree:
+def survey(root: Path) -> list[dict]:
+    return [json.loads(line) for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines()]
+
+
+def survey_without(root: Path, refused: set[str]) -> list[dict]:
+    config = root / "pyproject.toml"
+    written = config.read_text()
+    excluded = json.dumps(sorted(f"/{path}" for path in refused))
+    config.write_text(written.replace("[tool.seedbed]\n", f"[tool.seedbed]\nexclude = {excluded}\n", 1))
+    try:
+        return survey(root)
+    finally:
+        config.write_text(written)
+
+
+def found_without_exemptions(root: Path) -> list[tuple[str, Row]]:
+    lines = output([str(LISTING), str(root), "--unexempted"], root).splitlines()
+    rows = [line.split("\t") for line in lines]
+    return [(rule, (path, int(line), message)) for rule, path, line, message in rows]
+
+
+def load(name: str, root: Path, wanted: list[str], only: str | None) -> Tree:
     roles: dict[str, str] = {}
     exempt: dict[str, frozenset[str]] = {}
+    unexempted: set[str] = set()
     for line in output([str(LISTING), str(root)], root).splitlines():
         kind, subject, detail = line.split("\t")
         if kind == "file":
             roles[subject] = detail
+        elif kind == "unexempted":
+            unexempted.add(subject)
         else:
             exempt[subject] = frozenset(detail.split(",")) - {""}
-    found: dict[str, list[Row]] = {rule: [] for rule in exempt}
-    for line in output([str(SEEDBED), "survey", "--format", "json"], root).splitlines():
-        row = json.loads(line)
-        found[row["rule"]].append((row["path"], row["line"], row["message"]))
-    return Tree(name, root, roles, exempt, found, found.pop(SYNTAX_ERROR), wanted)
+    rows = survey(root)
+    refused = [(row["path"], row["line"], row["message"]) for row in rows if row["rule"] == SYNTAX_ERROR]
+    if refused:
+        rows = survey_without(root, {path for path, _, _ in refused})
+    found: dict[str, list[Row]] = {rule: [] for rule in exempt if rule != SYNTAX_ERROR}
+    for row in rows:
+        if row["rule"] not in unexempted:
+            found[row["rule"]].append((row["path"], row["line"], row["message"]))
+    if only is None or only in unexempted:
+        for rule, finding in found_without_exemptions(root):
+            found[rule].append(finding)
+    return Tree(name, root, roles, exempt, found, refused, wanted)
 
 
-def trees(library: Library) -> list[Tree]:
-    loaded = [load(row.name, export(row), tracked(row)) for row in projects()]
-    return [*loaded, load(STDLIB, library.root, library.files)]
+def trees(library: Library, only: str | None) -> list[Tree]:
+    loaded = [load(row.name, export(row), tracked(row), only) for row in projects()]
+    return [*loaded, load(STDLIB, library.root, library.files, only)]
 
 
 @dataclass(frozen=True)
@@ -103,7 +137,9 @@ def references() -> References:
     with (HERE / "references.tsv").open(newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t"))
     scripts = {
-        row["rule"]: Reference(CORPUS / row["tree"] / row["folder"], row["module"])
+        row["rule"]: Reference(
+            VENV if row["tree"] == TOOL else CORPUS / row["tree"] / row["folder"], row["module"]
+        )
         for row in rows
         if row["tree"] != NO_REFERENCE
     }
@@ -167,9 +203,17 @@ def unaccounted(loaded: list[Tree], unread: dict[str, frozenset[str]]) -> list[s
     return faults
 
 
-def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], set[str]]:
+def asking(reference: Reference) -> list[str]:
     options = ["-B", "-X", "utf8", "-W", "ignore"]
-    command = [sys.executable, *options, str(HERE / "reference.py"), str(reference.scripts), reference.module]
+    if reference.scripts != VENV:
+        return [sys.executable, *options, str(HERE / "reference.py"), str(reference.scripts), reference.module]
+    if not VENV.is_file():
+        raise SystemExit(f"{reference.module} is not installed: run `make rules-tools`")
+    return [str(VENV), *options, str(HERE / f"reference_{reference.module}.py")]
+
+
+def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], set[str]]:
+    command = asking(reference)
     done = subprocess.run(
         [*command, str(tree.root)],
         input="\n".join(files),
@@ -184,17 +228,32 @@ def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], 
     return [(path, line, message) for path, line, message in answer["rows"]], set(answer["unread"])
 
 
+def templates(root: Path) -> list[str]:
+    pages = (path.relative_to(root) for path in root.rglob("*.html"))
+    return sorted(page.as_posix() for page in pages if "templates" in page.parts[:-1])
+
+
 def explanation(rule: str, difference: Difference) -> str | None:
     return next((name for name, holds in EXPECTED.get(rule, {}).items() if holds(difference)), None)
 
 
+def at(rows: Counter[Row], path: str) -> frozenset[tuple[int, str]]:
+    return frozenset((line, message) for found, line, message in rows if found == path)
+
+
 def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     refused = {path for path, _, _ in tree.refused}
-    files = [path for path in tree.roles if path not in refused]
+    sources = [path for path in tree.roles if path not in refused]
+    files = templates(tree.root) if rule in TEMPLATE_RULES else sources
     answered, unread = ask(reference, tree, files)
     skipped = tree.exempt[rule]
     prefix = REWORDED.get(rule, "")
-    theirs = [(path, line, prefix + text) for path, line, text in answered if tree.roles.get(path) not in skipped]
+    old, new = RENAMED.get(rule, ("", ""))
+    theirs = [
+        (path, line, prefix + text.replace(old, new))
+        for path, line, text in answered
+        if tree.roles.get(path) not in skipped
+    ]
     ours = [row for row in tree.found[rule] if row[0] not in unread and tree.roles.get(row[0]) not in skipped]
     sides = {"seedbed": Counter(ours) - Counter(theirs), "reference": Counter(theirs) - Counter(ours)}
     explained: Counter[str] = Counter()
@@ -202,7 +261,8 @@ def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     unexplained = 0
     for side, rows in sides.items():
         for path, line, message in sorted(rows.elements()):
-            name = explanation(rule, Difference(side, tree.root / path, path, line, message))
+            unmatched = [at(sides[other], path) for other in ("seedbed", "reference")]
+            name = explanation(rule, Difference(side, tree.root / path, path, line, message, *unmatched))
             if name is not None:
                 explained[name] += 1
                 continue
@@ -268,7 +328,7 @@ def main() -> int:
     faults = undocumented()
     known = references()
     library = standard_library()
-    loaded = trees(library)
+    loaded = trees(library, only)
     registered = sorted(loaded[0].exempt)
     rules = chosen(only, registered)
     faults += unreferenced(rules, known)

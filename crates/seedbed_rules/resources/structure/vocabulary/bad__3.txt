@@ -1,0 +1,2 @@
+app/use.py:2:26: `rouge` is a word of `Color`; name the member
+app/use.py:3:24: literal repeats words of `Color`; read them from the class

@@ -1,0 +1,14 @@
+1:1: name i is a single letter; say what it holds
+2:1: name j is a single letter; say what it holds
+2:5: name k is a single letter; say what it holds
+2:9: name m is a single letter; say what it holds
+3:5: name n is a single letter; say what it holds
+5:20: name p is a single letter; say what it holds
+8:26: name s is a single letter; say what it holds
+9:19: name t is a single letter; say what it holds
+11:16: name u is a single letter; say what it holds
+11:32: name v is a single letter; say what it holds
+12:1: name w is a single letter; say what it holds
+13:1: name x is a single letter; say what it holds
+14:6: name y is a single letter; say what it holds
+20:5: name o is a single letter; say what it holds

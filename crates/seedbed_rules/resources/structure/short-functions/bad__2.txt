@@ -1,0 +1,2 @@
+2:5: nested 'call' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__2.py:5
+11:5: nested 'wrapped' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__2.py:14

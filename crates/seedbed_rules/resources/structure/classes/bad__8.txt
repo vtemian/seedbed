@@ -1,0 +1,5 @@
+6:1: class Service is not a dataclass, exception, shape or framework subclass
+11:1: class Schema is not a dataclass, exception, shape or framework subclass
+17:1: class Child is not a dataclass, exception, shape or framework subclass
+23:1: class Holder is not a dataclass, exception, shape or framework subclass
+26:9: class Meta declares behavior, move it to a module function

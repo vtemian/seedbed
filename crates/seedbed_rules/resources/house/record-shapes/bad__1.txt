@@ -1,0 +1,16 @@
+app/work.py:6:9: parameter job: dict is an untyped record; annotate it with its record class
+app/work.py:6:23: parameter record: Mapping[str, int] is an untyped record; annotate it with its record class
+app/work.py:10:9: parameter job: t.Any is an untyped record; annotate it with its record class
+app/work.py:10:21: parameter record: Loose is an untyped record; annotate it with its record class
+app/work.py:14:17: parameter job: "dict[str, object]" is an untyped record; annotate it with its record class
+app/work.py:14:43: parameter record: None | t.MutableMapping is an untyped record; annotate it with its record class
+app/work.py:18:10: parameter jobs: list[dict] is an untyped record; annotate it with its record class
+app/work.py:18:28: parameter record: t.Optional["Any"] is an untyped record; annotate it with its record class
+app/work.py:22:10: parameter jobs: dict[str, dict] is an untyped record; annotate it with its record class
+app/work.py:22:33: parameter record: t.Annotated[dict, 1] is an untyped record; annotate it with its record class
+app/work.py:27:5: variable record: dict is an untyped record; annotate it with its record class
+app/work.py:27:20: job["id"] reads the record by key; use its attribute
+app/work.py:28:5: job["state"] reads the record by key; use its attribute
+app/work.py:28:20: record.get("x") reads the record by key; use its attribute
+app/work.py:29:12: job.get("kind") reads the record by key; use its attribute
+app/work.py:33:5: variable job: Mapping is an untyped record; annotate it with its record class

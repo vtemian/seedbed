@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.block-spacing]
+"src/two.py" = "kept"
+"src/two.py::A.go" = "kept"
+"src/two.py::outer.inner" = "kept"

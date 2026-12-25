@@ -1,0 +1,4 @@
+STRIPPED_ENV = [
+    "ADMIN_TOKEN",
+    "DATABASE_URL",
+]

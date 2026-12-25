@@ -1,0 +1,3 @@
+[tool.seedbed]
+source = ["."]
+tests = ["tests"]

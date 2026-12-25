@@ -1,0 +1,2 @@
+scripts/README.md:0:0: extra.sh is in scripts/ and not in the index
+scripts/README.md:3:5: gone.py is in the index and not in scripts/

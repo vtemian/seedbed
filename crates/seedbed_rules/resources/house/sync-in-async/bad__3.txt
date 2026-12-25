@@ -1,0 +1,13 @@
+app/files.py:17:9: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:18:9: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:19:9: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:27:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:28:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:29:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:30:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:34:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:35:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:36:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:37:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:42:5: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table
+app/files.py:45:10: Path.open is synchronous; use asyncio.to_thread and list the function in the allow table

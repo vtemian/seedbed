@@ -1,0 +1,7 @@
+14:5: statement_entry -> statement_middle -> statement_leaf: inline statement_leaf into statement_middle
+39:5: branch_entry -> branch_middle -> branch_leaf: inline branch_leaf into branch_middle
+57:12: give_entry -> give_middle -> give_leaf: inline give_leaf into give_middle
+78:5: path_entry -> path_middle -> path_leaf: inline path_leaf into path_middle
+99:5: thought_entry -> thought_middle -> thought_leaf: inline thought_leaf into thought_middle
+135:5: line_entry -> line_middle -> line_leaf: inline line_leaf into line_middle
+170:5: held_entry -> held_middle -> held_leaf: inline held_leaf into held_middle

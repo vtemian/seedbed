@@ -2,6 +2,7 @@ mod annotation;
 mod block;
 mod children;
 mod comment;
+mod definitions;
 mod index;
 mod literal;
 mod number;
@@ -12,14 +13,15 @@ use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, ParseError, Stmt, TextRange,
-    Token, Tree, parse_checked, tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, OptionalNodeList, ParseError,
+    Stmt, TextRange, Token, Tree, parse_checked, tokenize,
 };
 
 pub use annotation::Annotation;
 pub use block::{Block, BlockName};
 pub use children::Field;
 pub use comment::{Comment, Placement};
+pub use definitions::Definitions;
 pub use literal::Constant;
 pub use number::Integer;
 pub use text::{LineIndex, Position};
@@ -132,6 +134,12 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn optional_list(&self, list: OptionalNodeList) -> &[Option<NodeId>] {
+        let start = position(list.start);
+        &self.tree.optional_lists[start..start + position(list.len)]
+    }
+
+    #[must_use]
     pub fn text(&self, range: TextRange) -> &str {
         self.source.get(range.start..range.end).unwrap_or_default()
     }
@@ -160,6 +168,11 @@ impl Ast {
     #[must_use]
     pub fn comments(&self) -> Vec<Comment<'_>> {
         comment::comments(self)
+    }
+
+    #[must_use]
+    pub fn definitions(&self) -> Definitions {
+        Definitions::new(self)
     }
 
     #[must_use]

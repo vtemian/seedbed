@@ -1,0 +1,5 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.owners]
+shared = ["src/common"]

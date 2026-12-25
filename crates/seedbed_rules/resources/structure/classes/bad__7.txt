@@ -1,0 +1,6 @@
+shop/orders.py:0:0: allow entry `shop/orders.py::Gone` matches no finding; delete it
+shop/orders.py:0:0: allow entry `shop/orders.py::Outer.Inner` has no reason
+shop/orders.py:11:5: class Refund declares behavior, move it to a module function
+shop/orders.py:16:5: class Return declares behavior, move it to a module function
+shop/orders.py:20:1: class Row is not a dataclass, exception, shape or framework subclass
+shop/shapes.py:9:1: class Model is not a dataclass, exception, shape or framework subclass

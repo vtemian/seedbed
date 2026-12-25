@@ -1,0 +1,8 @@
+1:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+2:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+3:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+4:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+5:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+6:9: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+7:5: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records
+8:10: a list, tuple, set or generator is built of lists or tuples; build NamedTuple or dataclass records

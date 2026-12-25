@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["apps"]
+tests = ["tests", "apps/*/tests", "**/test_*.py"]
+scripts = ["docs", "scripts"]
+
+[tool.seedbed.owners]
+shared = ["apps/utils"]

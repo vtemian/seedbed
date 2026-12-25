@@ -1,0 +1,8 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.no-docstrings]
+"src/two.py" = "kept"
+"src/two.py::A" = "kept"
+"src/two.py::A.go" = "kept"
+"src/two.py::outer.inner" = "kept"

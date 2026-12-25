@@ -1,0 +1,6 @@
+1:1: name é is a single letter; say what it holds
+2:1: name a_value welds a single letter or digit onto a word; spell it out
+3:1: name value_b welds a single letter or digit onto a word; spell it out
+4:1: name value_2 welds a single letter or digit onto a word; spell it out
+5:1: name __x is a single letter; say what it holds
+6:1: name _9_lives welds a single letter or digit onto a word; spell it out

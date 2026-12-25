@@ -1,0 +1,8 @@
+src/app/features/shop/views.py:14:32: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:16:59: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:18:33: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:20:48: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:22:37: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:24:39: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:26:33: a message in views.py is a name from messages.py, not a literal
+src/app/features/shop/views.py:28:43: a message in views.py is a name from messages.py, not a literal

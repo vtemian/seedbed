@@ -1,0 +1,6 @@
+5:1: get_user may return None; name it find_* or raise
+9:1: fetch_user may return None; name it find_* or raise
+13:1: _get_row may return None; name it find_* or raise
+17:1: get_name may return None; name it find_* or raise
+23:5: get_item may return None; name it find_* or raise
+26:5: fetch_item may return None; name it find_* or raise

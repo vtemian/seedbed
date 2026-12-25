@@ -1,0 +1,6 @@
+2:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result
+6:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result
+10:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result
+14:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result
+18:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result
+22:12: isinstance(...) picks between the value and an empty fallback; parse the value once where it enters (decision 0022) and take the typed result

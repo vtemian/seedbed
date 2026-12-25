@@ -1,0 +1,4 @@
+2:1: asyncio.create_subprocess_exec starts a process outside the modules in owners.processes
+5:11: create_subprocess_shell starts a process outside the modules in owners.processes
+6:11: create_subprocess_exec starts a process outside the modules in owners.processes
+7:26: create_subprocess_exec starts a process outside the modules in owners.processes

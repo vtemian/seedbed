@@ -1,0 +1,5 @@
+src/backend/job/state.py:1:1: backend.job.state is imported only by src/backend/runtime; move it into src/backend/runtime
+src/backend/kernel/clock.py:1:1: backend.kernel.clock is imported only by src/backend/features/chat; move it into src/backend/features/chat
+src/backend/kernel/ids.py:1:1: backend.kernel.ids is imported only by src/backend/main.py; move it into src/backend/main.py
+src/backend/kernel/names.py:1:1: backend.kernel.names is imported only by src/backend/features/mail; move it into src/backend/features/mail
+src/backend/kernel/shapes.py:1:1: backend.kernel.shapes is imported only by src/backend/features/chat; move it into src/backend/features/chat

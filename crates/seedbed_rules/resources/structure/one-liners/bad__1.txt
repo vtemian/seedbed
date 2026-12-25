@@ -1,0 +1,11 @@
+1:1: 'double' is one statement
+5:1: 'fetch' is one statement
+9:1: 'store' is one statement
+13:1: 'assign' is one statement
+17:1: 'refuse' is one statement
+21:1: 'loader' is one statement
+26:5: 'area' is one statement
+30:9: 'título' is one statement
+36:5: 'guarded' is one statement
+40:1: '__half' is one statement
+45:5: 'inner' is one statement

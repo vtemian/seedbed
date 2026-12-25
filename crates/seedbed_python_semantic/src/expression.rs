@@ -5,6 +5,7 @@ use crate::definition;
 use crate::flow::Split;
 use crate::reference::ReferenceKind;
 use crate::scope::ScopeKind;
+use crate::typing;
 use crate::walk::{Context, Definition, Special, Walker};
 
 pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, expression: &Expr, context: Context) {
@@ -50,8 +51,8 @@ pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, expression: &Expr, co
                 walker.quote(node, context);
             }
         }
-        Expr::Call { .. }
-        | Expr::FormattedValue { .. }
+        Expr::Call { .. } => typing::call(walker, node, context),
+        Expr::FormattedValue { .. }
         | Expr::Interpolation { .. }
         | Expr::JoinedStr { .. }
         | Expr::TemplateStr { .. } => walker.children(node, context.names_types(false)),

@@ -1,0 +1,6 @@
+a = "SELECT *, now() FROM users"
+b = "SELECT DISTINCT name FROM users"
+c = "select distinct * from users"
+d = "SELECT *;"
+e = "LISTEN jobs"
+f = "  LISTEN jobs ;  "

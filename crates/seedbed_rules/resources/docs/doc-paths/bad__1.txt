@@ -1,0 +1,6 @@
+AGENTS.md:3:5: src/app/gone.py does not exist
+AGENTS.md:6:5: src/app/fenced.py does not exist
+AGENTS.md:9:7: docs/nope.md does not exist
+docs/guide.md:1:1: docs/gone does not exist
+pyproject.toml:0:0: guide `docs/missing.md` does not exist
+src/app/CLAUDE.md:1:5: src/app/nested.py does not exist

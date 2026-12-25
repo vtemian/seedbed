@@ -59,6 +59,10 @@ pub enum ProjectError {
     UnmatchedPattern {
         pattern: String,
     },
+    UncoveredEntry {
+        key: &'static str,
+        path: String,
+    },
     Walk {
         reason: String,
     },
@@ -138,6 +142,10 @@ impl fmt::Display for ProjectError {
             Self::UnmatchedPattern { pattern } => {
                 write!(formatter, "the pattern `{pattern}` covers no Python file")
             }
+            Self::UncoveredEntry { key, path } => write!(
+                formatter,
+                "pyproject.toml: [tool.seedbed.owned]: the `{key}` entry `{path}` covers no Python file"
+            ),
             Self::Walk { reason } => write!(formatter, "{reason}"),
             Self::PathNotUtf8 { path } => {
                 write!(formatter, "{}: the path is not UTF-8", path.display())

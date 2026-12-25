@@ -1,0 +1,1 @@
+docs/plans/2026-01-01-dead.md:1:5: plan links docs/decisions/0007-nope.md, which does not exist

@@ -1,0 +1,9 @@
+[tool.seedbed]
+source = ["src"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Api"
+type = "forbidden"
+source_modules = ["pkg.api"]
+forbidden_modules = ["pkg.worker", "sqlalchemy"]
+ignore_imports = ["pkg.api.skip -> pkg.*", "pkg.api.** -> sqlalchemy"]

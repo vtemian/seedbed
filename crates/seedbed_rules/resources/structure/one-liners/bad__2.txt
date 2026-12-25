@@ -1,0 +1,4 @@
+1:1: 'shadowed' is one statement
+5:1: 'helper' is one statement
+15:5: 'refresh' is one statement
+18:5: 'draw' is one statement

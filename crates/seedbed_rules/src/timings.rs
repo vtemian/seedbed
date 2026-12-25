@@ -6,6 +6,7 @@ pub struct Timings {
     pub read: Duration,
     pub parse: Duration,
     pub analyse: Duration,
+    pub index: Duration,
     pub rules: Duration,
 }
 
@@ -14,6 +15,7 @@ impl Timings {
         self.read += file.read;
         self.parse += file.parse;
         self.analyse += file.analyse;
+        self.index += file.index;
         self.rules += file.rules;
     }
 }

@@ -1,0 +1,3 @@
+4:1: private 'plain' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__4.py:23
+9:5: private 'guarded' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__4.py:24
+15:9: nested 'inside' has 1 statement(s) (need >= 3); inline it at structure/short-functions/bad__4.py:18

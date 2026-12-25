@@ -1,0 +1,7 @@
+1:9: SQL text 'SELECT a FROM t'
+2:11: SQL text 'TRUNCATE TABLE t'
+3:5: SQL text 'SELECT value FROM docstring.'
+4:12: SQL text 'SELECT name FROM t'
+5:8: SQL text 'DELETE FROM t'
+7:10: SQL text 'DROP TABLE y'
+9:4: SQL text 'SELECT a FROM t'
