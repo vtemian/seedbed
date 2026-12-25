@@ -185,7 +185,7 @@ private def operatorCases : IO (Array Json) := do
       let word ← operatorText op
       let name := s!"operator{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-      let ctx := Initial.Context.forFile kind false
+      let ctx := Initial.Context.forFile kind
       let text := s!"a {word} b"
       let src := Initial.ascii text
       let read := Initial.run grammar src (ranks.fuel src) .identifier_reference ctx
@@ -212,7 +212,7 @@ private def binaryPairs (assign : Bool) : IO (Array Json) := do
       for second in ops do
         let name := s!"pair{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-        let ctx := Initial.Context.forFile kind false
+        let ctx := Initial.Context.forFile kind
         let text := s!"a {first} b {second} c"
         let src := Initial.ascii text
         let run := Initial.run grammar src (ranks.fuel src)
@@ -582,7 +582,7 @@ private def expressionCases : IO (Array Json) := do
       for (input, rest) in (texts ++ assertions ++ pairs).map (·, "") ++ splits do
         let name := s!"expression{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-        let outer := Initial.Context.forFile kind false
+        let outer := Initial.Context.forFile kind
         let ctx := if loop then outer.enter .disallowIn else outer
         let before := if loop then "for (" else ""
         let text := before ++ input ++ (if loop then ";;);" else rest)
@@ -693,7 +693,7 @@ private def expressionErrors : IO (Array Json) := do
       let name := s!"invalidExpression{cases.size}.{ext}"
       let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
       let src := Spec.Lexical.utf8_text text
-      let ctx := Initial.Context.forFile kind false
+      let ctx := Initial.Context.forFile kind
       let .fail failure := Initial.run grammar src (ranks.fuel src) .expression ctx 0
         | throw (IO.userError s!"Expected invalid expression in {text}")
       let (p, error) ← match failure with
@@ -714,7 +714,7 @@ private def literalSources : List (String × String) :=
 private def literalFile (name text label : String) : IO Json := do
   let src := Spec.Lexical.utf8_text text
   let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-  let ctx := Initial.Context.forFile kind false
+  let ctx := Initial.Context.forFile kind
   let call := Initial.run grammar src (ranks.fuel src)
   let .hit leaf pos first := call .literal ctx 0 | throw (IO.userError s!"No literal in {text}")
   unless first.marks == [⟨.literal, label, 0, pos⟩] && first.tokens.length == 1 do
@@ -795,7 +795,7 @@ private def nodeCases (group : String) (subjects : List NodeSite)
         let src := Spec.Lexical.utf8_text text
         let name := s!"{group}{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-        let ctx := Initial.Context.forFile kind false
+        let ctx := Initial.Context.forFile kind
         let ctx := if probe then ctx.enter .typeProbe else ctx
         let ctx := if site.rule == .namespace_export then ctx.enter .exportBody else ctx
         let .hit value stop tr := Initial.run grammar src (ranks.fuel src) site.rule ctx pos
@@ -850,7 +850,7 @@ private def arrowCases : IO (Array Json) := do
     "<T,>(x: T): T => x", "async <T,>(x: T) => {return x;}"]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("arrow." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let extra := if ext == "tsx" then [] else ["<T>(x) => x", "async <T>(x) => x"]
     for (before, after, ctx, tests) in
         [("let g =", ";", root, (plain ++ ordinary ++ extra).map (·, 0) ++ errors),
@@ -893,7 +893,7 @@ private def callableCases : IO (Array Json) := do
   let outer := "async function* outer(){"
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("callable." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let nested := root.enter (.functionBody .asyncGenerator)
     for (before, after, ctx, value, tests) in
         [("", "", root, false, declarations.map (·, 0) ++ [("function (){}", 1003), ("function f() 1", 1144)]),
@@ -948,7 +948,7 @@ private def classCases : IO (Array Json) := do
   let outer := "async function* outer(){"
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("class." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let nested := root.enter (.functionBody .asyncGenerator)
     for (before, after, ctx, value, tests) in
         [("", "", root, false, declarations.map (·, 0) ++ errors),
@@ -988,7 +988,7 @@ private def jsxCases : IO (Array Json) := do
     "`before${<A><B/></A>}after`", "<T extends {}>(x: T) => <C<T> value={x}/>",
     "async <T,>(x: T) => <>{x}</>"]
   let inner := ["await <A/>", "<A p={await x}>{yield y}</A>", "<>{...await xs}<B/></>"]
-  let root := Initial.Context.forFile .tsx false
+  let root := Initial.Context.forFile .tsx
   for (before, after, ctx, nested, tests) in
       [("let g =", ";", root, false, plain),
        ("async function* outer(){let g =", ";}", root.enter (.functionBody .asyncGenerator), true, inner)] do
@@ -1039,7 +1039,7 @@ private def angleCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "mts", "cts"] do
     let some kind := FileKind.ofName ("angle." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for gap in ["", " ", "\n", "/*🍐*/"] do
       for (label, input) in angleInputs gap do
         let text := "const " ++ label ++ " = " ++ input
@@ -1081,7 +1081,7 @@ private def returnCases : IO (Array Json) := do
   let active := ["x is T", "asserts is T", "asserts await is yield", "this is yield", "await", "yield"]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("return." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx, tests) in
         [("function f():", ";", root, plain.map (·, 0) ++ errors),
          ("function f():", "\nis;", root, [("x", 0)]),
@@ -1102,7 +1102,7 @@ private def signatureReturnCases : IO (Array Json) := do
   let common := plain.map (·, 0) ++ errors
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("signature." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, token, after, ctx, tests) in
         [("function f()", ":", ";", root, common), ("let f: ()", "=>", ";", root, common),
          ("async function* outer(){ function f()", ":", "; }", root.enter (.functionBody .asyncGenerator),
@@ -1144,7 +1144,7 @@ private def signatureCases (rule : Rule) : IO (Array Json) := do
           ("()\n=> T", 1005), ("new() => X", 1005), ("n\\u0065w():T", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("signature." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for before in ["type F = {", "interface F {"] do
       for (after, tests) in [(" /*🍐*/ }", plain.map (·, 0) ++ errors),
           (" /*🍐\n*/ new() }", [(beforeNew, 0)]), ("\nm():U }", [(beforeMethod, 0)])] do
@@ -1171,7 +1171,7 @@ private def modifierCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("modifier." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx) in [("type A<out", ">=T;", root),
         ("async function* f(){type A<out", ">=T;}", root.enter (.functionBody .asyncGenerator))] do
       for (input, tail, code) in tests do
@@ -1243,7 +1243,7 @@ private def typeParameterCases : IO (Array Json) := do
                  ("<T extends n\\u0075mber>", 1260), ("<T=\\u006eumber>", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("params." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx, tests) in
         [("type A", "=T;", root, plain.map (·, 0) ++ errors),
          ("async function* f(){type A", "=T;}", root.enter (.functionBody .asyncGenerator),
@@ -1260,7 +1260,7 @@ private def moduleCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "mts", "cts", "d.ts", "d.mts", "d.cts"] do
     let some kind := FileKind.ofName ("module." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for text in ["import('m');", "import A = B.C;", "export as namespace Lib;",
         "namespace A { export type X = T; }", "declare module 'm' { export {}; }",
         "import A = require('m');", "export import A = B.C;", "export = value;",
@@ -1409,7 +1409,7 @@ private def declarationCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("decl." ++ ext) | throw (IO.userError ext)
     let statements := statementExamples.map (fun s => (inNamespace s, 0)) ++
       statementErrors.map (fun (s, code) => (inNamespace s, code))
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx, tests) in
         [("", "", root, plain.map (·, 0) ++ errors ++ statements),
          ("", "\ntype U = Y;", root, [("type X = T", 0), ("declare module 'm'", 0)]),
@@ -1681,7 +1681,7 @@ private def typeCases : IO (Array Json) := do
                  ("-#", 1110), ("-/*", 1110), ("-x", 1110)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("type." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx, tests) in
         [("let x:", ";", root,
           (plain ++ dotted ++ refs ++ composites ++ postfixes ++ groups ++ operators ++ queries ++
@@ -1900,7 +1900,7 @@ private def parameterContexts : List (String × String × Flags) :=
   let files : List (String × FileKind) := [("ts", .ts), ("tsx", .tsx), ("d.ts", .dts)]
   files.flatMap fun (ext, kind) =>
     functions.flatMap fun (outer, outerName, outerHead) =>
-      let body := (Initial.Context.forFile kind false).enter (.functionBody outer)
+      let body := (Initial.Context.forFile kind).enter (.functionBody outer)
       functions.flatMap fun (inner, innerName, innerHead) =>
         let params := body.enter (.parameters inner)
         let binding := params.enter .parameterBinding
@@ -1914,7 +1914,7 @@ private def decoratorCases (list : Bool) : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("decorator." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (before, after, ctx) in [("", " class C{}", root),
         ("async function* f(){", " class C{}}", root.enter (.functionBody .asyncGenerator)),
         ("async function* f(", " y:T);", (root.enter (.parameters .asyncGenerator)).enter .parameterModifiers),
@@ -1947,7 +1947,7 @@ private def thisParameterCases : IO (Array Json) := do
                  ("this: F<T", 1005), ("this: typeof", 1003)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("thisParameter." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, _, head) in functions do
       let ctx := root.enter (.parameters fn)
       for (input, code) in plain.map (·, 0) ++ errors do
@@ -1972,7 +1972,7 @@ private def parameterCases : IO (Array Json) := do
                  ("publ\\u0069c x:T", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("parameter." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, _, head) in functions do
       let ctx := root.enter (.parameters fn)
       for (input, code) in plain.map (·, 0) ++ errors do
@@ -1997,7 +1997,7 @@ private def parameterListCases : IO (Array Json) := do
                  ("(public #p)", 18009), ("(x, @d)", 1003), ("(x, publ\\u0069c y)", 1260)]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("parameterList." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, _, head) in functions do
       let ctx := root.enter (.parameters fn)
       for (input, code) in plain.map (·, 0) ++ errors do
@@ -2020,7 +2020,7 @@ private def awaitCases : IO (Array Json) := do
         let src := Spec.Lexical.utf8_text text
         let name := s!"await{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-        let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+        let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
         let .hit n stop tr := Initial.run grammar src (ranks.fuel src) .expression ctx pos
           | throw (IO.userError s!"Expected return operand in {text}")
         unless n.span.stop == stop do throw (IO.userError s!"Mismatched end in {text}")
@@ -2053,7 +2053,7 @@ private def yieldCases (direct : Bool) : IO (Array Json) := do
         let src := Spec.Lexical.utf8_text text
         let name := s!"yield{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-        let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+        let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
         let run := Initial.run grammar src (ranks.fuel src)
         let parsed : Initial.Reply Node :=
           if direct then run .yield_expression ctx pos else run .expression ctx pos
@@ -2084,7 +2084,7 @@ private def nameCases : IO (Array Json) := do
           let src := Spec.Lexical.utf8_text text
           let name := s!"name{cases.size}.{ext}"
           let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
-          let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+          let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
           let (tree, tokens) ← match Initial.run grammar src (ranks.fuel src) site.rule ctx pos with
             | .fail .miss => pure (Json.null, [])
             | .fail _ => throw (IO.userError s!"Unexpected failure for {rule} in {text}")
@@ -2367,7 +2367,7 @@ private def missCases (group : String) (misses : List (Rule × String × String)
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("miss." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, before, after) in misses do
       let ctx := if rule == .namespace_export then ctx.enter .exportBody else ctx
       let name := s!"{group}{cases.size}.{ext}"
@@ -2443,7 +2443,7 @@ private def signedCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("signed." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     let sites : List (String × String × List String × (Source → Nat → Initial.Reply Node)) :=
       [("type R = {", " [K in T]: U };",
         ["readonly", "+readonly", "-readonly", "+ /*π*/ readonly", "-\n/*🍐*/ readonly"],
@@ -2549,7 +2549,7 @@ private def modifierFollowCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("modifier." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (scope, ctx, before, after, samples) in [
         ("root", root, "", "", [
           "export\ninterface I {}", "export @d class C {}", "export type T = number;",
@@ -2597,7 +2597,7 @@ private def qualifiedCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("qualified." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (probe, head, samples) in [(false, "type T = ", refs ++ errors),
         (true, "type T = ", refs), (true, "", privateNames)] do
       let ctx := if probe then root.enter .typeProbe else root
@@ -2624,7 +2624,7 @@ private def jumpCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("jump." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let scope := if kind.ambient then "ambient" else "ordinary"
     let probe := if kind.ambient then "ambientProbe" else "typeProbe"
     for (word, escaped) in [("break", "br\\u0065ak"), ("continue", "c\\u{6f}ntinue"),
@@ -2683,7 +2683,7 @@ private def exportNamespaceCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("exportNamespace." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let samples := (hits ++ misses).map (·, 0) ++ relaxed ++ failures
     for (probe, before, after, inputs) in [(false, "", "", samples), (true, "", "", samples),
         (false, "namespace Ω {", "}", [("export as namespace X /*π*/ ", 0)])] do
@@ -2769,7 +2769,7 @@ private def entityCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("entity." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (probe, before, samples) in [
         (false, "type Ω =", (refs ++ misses).map (·, 0) ++ failures),
         (false, "type Ω = typeof", queries.map (·, 0)),
@@ -2814,7 +2814,7 @@ private def specifierCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("specifier." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for importing in [true, false] do
       let ctx := if importing then root else root.enter .exportBody
       let word := if importing then "import" else "export"
@@ -2857,7 +2857,7 @@ private def namedListCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("list." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for importing in [true, false] do
       let ctx := if importing then root else root.enter .exportBody
       let word := if importing then "import" else "export"
@@ -2901,7 +2901,7 @@ private def clauseCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("clause." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, before, after, samples) in [
         ("named_bindings", "import X,", suffix, bindings.map (·, 0) ++ badImports),
         ("named_bindings", "import", suffix, [("X", 0)]),
@@ -2955,7 +2955,7 @@ private def modifierListCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("list." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let ambient := ext == "d.ts"
     let scope := if ambient then "ambient" else "root"
     let probe := if ambient then "ambientProbe" else "typeProbe"
@@ -3015,7 +3015,7 @@ private def driverYieldCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions.take 2 do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       for input in common ++ (if fn == .generator then nested else []) do
@@ -3047,7 +3047,7 @@ private def driverChoiceCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       for binding in [true, false] do
         let rule := if binding then Rule.binding_name else .statement
         for input in (if binding then bindings else statements) ++ ["/*"] do
@@ -3087,7 +3087,7 @@ private def driverElementCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := ((Initial.Context.forFile kind false).enter (.functionBody fn)).enter .allowIn
+      let ctx := ((Initial.Context.forFile kind).enter (.functionBody fn)).enter .allowIn
       let before := head ++ " f(){var ["
       let pos := before.toUTF8.size
       for input in common ++ (if ctx.flags.yieldContext then nested else []) do
@@ -3142,7 +3142,7 @@ private def driverTypeOperatorCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F ="
     let pos := before.toUTF8.size
     for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
@@ -3222,7 +3222,7 @@ private def driverImportTypeCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
       for (rule, before, input, after, target, code) in inputs do
         let text := before ++ " /*🍐*/ " ++ input ++ after
@@ -3256,7 +3256,7 @@ private def driverTypePredicateCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F = (x) =>"
     let pos := before.toUTF8.size
     for (rule, ordinary, probes) in [
@@ -3291,7 +3291,7 @@ private def driverSignatureCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, prefixText, inputs) in groups do
       let extra := if rule == .annotation || rule == .this_parameter then [("typeProbe", root.enter .typeProbe)]
         else if rule == .type_or_predicate then [("asyncGenerator", root.enter (.functionBody .asyncGenerator))]
@@ -3333,7 +3333,7 @@ private def driverParameterCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, context, head) in functions do
       for outer in [false, true] do
         let parent := if outer then root.enter (.functionBody .asyncFunction) else root
@@ -3367,7 +3367,7 @@ private def driverKeyCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter (.classBody false)
+    let ctx := (Initial.Context.forFile kind).enter (.classBody false)
     for key in keys do
       let text := before ++ " /*🍐*/ " ++ key ++ (if key.endsWith "/*" then "" else ";}")
       let src := Spec.Lexical.utf8_text text
@@ -3394,7 +3394,7 @@ private def driverArrayCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){var"
       let pos := before.toUTF8.size
       let valid := common ++ (if ctx.flags.yieldContext then nested else [])
@@ -3427,7 +3427,7 @@ private def driverObjectCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){var"
       let pos := before.toUTF8.size
       let opening := before ++ " /*🍐*/ "
@@ -3482,7 +3482,7 @@ private def driverContainerCursorCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let ctx := (Initial.Context.forFile kind).enter .typeProbe
     for (r, before, input, after) in samples do
       let text := before ++ input ++ after ++ ";"
       let pos := before.toUTF8.size
@@ -3513,7 +3513,7 @@ private def driverExpressionCursorCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let ctx := (Initial.Context.forFile kind).enter .typeProbe
     let expressions := ["x as .y", "x satisfies .y", "x as .y + z", "x as .y == z as .b",
       "f?.[x as .y](...z as .b)", "f?.(x as .y).p", "f(x as .y)[z as .b]",
       "x as .y, z", "x = z as .b", "x ? z as .y : z as .b", "(x as .y)",
@@ -3548,7 +3548,7 @@ private def driverTypeAliasCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (body, inputs) in [(true, bodies), (false, aliases)] do
       let before := if body then "type A =" else ""
       let pos := before.toUTF8.size
@@ -3580,7 +3580,7 @@ private def driverExpressionCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       for input in common ++ (if ctx.flags.yieldContext then nested else []) do
@@ -3635,7 +3635,7 @@ private def driverTemplateCases : IO (Array Json) := do
       let spanRule := if typed then Rule.template_type_span
         else if tagged then .tagged_template_span else .template_span
       for (fn, context, head) in (if typed then functions.take 1 else functions) do
-        let root := Initial.Context.forFile kind false
+        let root := Initial.Context.forFile kind
         let ctx := if typed then root else root.enter (.functionBody fn)
         let before := if typed then "type A =" else head ++ " f(){return" ++ (if tagged then " tag" else "")
         let pos := before.toUTF8.size
@@ -3688,7 +3688,7 @@ private def driverEntryCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let valid := common ++ (if ctx.flags.yieldContext then nested else [])
       for rule in [Rule.array_element, .argument, .spread_element] do
         for (input, code) in valid.map (·, 0) ++ errors do
@@ -3739,7 +3739,7 @@ private def driverJsxCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, context, before, suffix, values) in sites do
       let ctx := match context with
         | "jsxAttribute" => root.enter (.jsx .attribute)
@@ -3786,7 +3786,7 @@ private def driverDecoratorCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, context, head) in functions do
       let outer := root.enter (.functionBody fn)
       let words := [("@await", if outer.flags.awaitContext then 1109 else 0),
@@ -3829,7 +3829,7 @@ private def driverLiteralCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       let opening := before ++ " /*🍐*/ "
@@ -3876,7 +3876,7 @@ private def driverVariableCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, before, inputs) in [
         (Rule.variable_declaration, "let", vars.map (·, "tree") ++ [(";", "miss")]),
         (.declaration_list, "", ["var x, y = 2;", "let x!: number;", "const x=1,;",
@@ -3934,7 +3934,7 @@ private def driverTypeParameterCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (context, ctx, one, group) in [
         ("ordinary", root, singles, many),
         ("asyncGenerator", root.enter (.functionBody .asyncGenerator),
@@ -3976,7 +3976,7 @@ private def driverDocPrefixCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F ="
     let pos := before.toUTF8.size
     for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
@@ -4004,7 +4004,7 @@ private def driverPostfixTypeCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F ="
     let pos := before.toUTF8.size
     for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
@@ -4038,7 +4038,7 @@ private def driverJSDocCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, pre, post, inputs) in [(Rule.jsdoc_function_type, "type F =", ";", signatures),
         (.jsdoc_parameters, "type F = function", ";", lists),
         (.jsdoc_parameter, "type F = function(", ");", parameters),
@@ -4071,7 +4071,7 @@ private def driverInferCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
       for (input, target) in inputs do
         let after := if target == "missing" then " /*π*/ ," else if target == "lexical" then "" else ";"
@@ -4105,7 +4105,7 @@ private def driverTypeEntryCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for rule in [Rule.type, .conditional_type] do
       let all := if rule == .type then ordinary ++ functions else ordinary
       let nested := if rule == .type then
@@ -4142,7 +4142,7 @@ private def driverMemberSignatures (rule : Rule) : IO (Array Json) := do
     let .ok name := row.getObjValAs? String "name" | throw (IO.userError "signature name")
     let .ok text := row.getObjValAs? String "text" | throw (IO.userError name)
     let some kind := FileKind.ofName name | throw (IO.userError name)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     let pos := (if text.startsWith "interface" then "interface F {" else "type F = {").toUTF8.size
     let src := Spec.Lexical.utf8_text text
     let read := Initial.run (incremental driverRules) src 64
@@ -4173,7 +4173,7 @@ private def driverAccessorEdges : IO (Array Json) := do
       let text := before ++ input ++ " }"
       let src := Spec.Lexical.utf8_text text
       let pos := before.toUTF8.size
-      let root := Initial.Context.forFile kind false
+      let root := Initial.Context.forFile kind
       let ctx := if route == "probe" then root.enter .typeProbe else root
       let read := fun (g : Initial.Grammar Value) (d : Nat) =>
         driverNodeReply src (Initial.run g src d .accessor_signature ctx pos)
@@ -4209,7 +4209,7 @@ private def driverCallableCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, ordinary, probes) in [(Rule.function_type, functions, functionProbes),
         (.constructor_type, constructors, constructorProbes)] do
       for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
@@ -4254,7 +4254,7 @@ private def driverClassDefinitionCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, pre, exported, inputs) in groups do
       let ctx := if rule == .class_body then root.enter (.classBody false)
         else root.enter (.declarationHead exported false)
@@ -4290,7 +4290,7 @@ private def driverDeclarationCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     let context := if ext == "d.ts" then "ambient" else "ordinary"
     for ex in [true, false] do
       let success := if ex then exported else exported ++ localCases
@@ -4330,7 +4330,7 @@ private def driverInterfaceCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (name, before, inputs) in [("interface_declaration", "", declarations),
         ("heritage_clause", "interface I", clauses), ("heritage_element", "interface I extends", elements)] do
       for (input, pending, code) in inputs do
@@ -4361,7 +4361,7 @@ private def driverTypeReferenceCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F ="
     let pos := before.toUTF8.size
     for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
@@ -4386,7 +4386,7 @@ private def driverNamespaceCases : IO (Array Json) := do
   let mut rows := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (text, code) in cases do
       let src := Spec.Lexical.utf8_text text
       let answer := Initial.run grammar src (ranks.fuel src) .module_declaration ctx 0
@@ -4425,7 +4425,7 @@ private def driverEnumCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let groups := [("", "", root, samples), ("", "", root.enter .typeProbe, [("enum E{ A=x as .Y, B }", 0)])] ++
       (if kind.ambient then [] else [("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
         [("enum E { await = yield, yield = await, [await] = f(yield) }", 0)])])
@@ -4476,7 +4476,7 @@ private def driverStatementCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, samples) in groups do
       for (input, outcome, code) in samples do
         let text := " /*🍐*/ " ++ input
@@ -4520,7 +4520,7 @@ private def driverLoopCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, pre, samples) in groups do
       let pos := pre.toUTF8.size
       for (input, outcome, code) in samples do
@@ -4559,7 +4559,7 @@ private def driverControlCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, before, after, samples) in groups do
       let pos := before.toUTF8.size
       for input in samples do
@@ -4592,7 +4592,7 @@ private def driverBlockCases : IO (Array Json) := do
      (.declaration, ["class C{}", "interface I{}", "type T = number;", "enum E{}", "x;"])]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, inputs) in groups do
       let outer := " /*🍐*/ "
       for input in inputs do
@@ -4673,7 +4673,7 @@ private def driverModuleCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := Initial.Context.forFile kind false
+    let ctx := Initial.Context.forFile kind
     for (rule, pre, samples) in groups do
       let pos := pre.toUTF8.size
       for (input, outcome, early, code) in samples do
@@ -4716,7 +4716,7 @@ private def driverTypeQueryCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F ="
     let pos := before.toUTF8.size
     for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
@@ -4749,7 +4749,7 @@ private def driverTupleElementCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     let before := "type F = ["
     let pos := before.toUTF8.size
     for (rule, ordinary, probes) in entries do
@@ -4781,7 +4781,7 @@ private def driverMappedPartCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, before, ordinary, probes) in [
         (Rule.mapped_type_parameter, "type F = { [", constraints, [("K in string", 0)]),
         (.remap, "type F = { [K in T", names, [("as K", 0), ("", 0)])] do
@@ -4810,7 +4810,7 @@ private def driverTypeMemberCases : IO (Array Json) := do
   let lists := ["", "/*", "x: T /*π\n*/ m():U", "x; readonly y: number, get z(): T; set z(v:T)"]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for rule in [Rule.type_member, .type_member_list] do
       let list := rule == .type_member_list
       let ordinary := (singles ++ if list then lists else [""]).map (·, 0) ++
@@ -4871,7 +4871,7 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, ordinary, probes) in entries do
       for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
         let before := "type F ="
@@ -4908,7 +4908,7 @@ private def driverPrimaryRecoveryCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let ctx := (Initial.Context.forFile kind).enter .typeProbe
     let before := "type F ="
     let pos := before.toUTF8.size
     for input in [".", ".x", ".π.𐐀", ". x<number>", "<number>", ".<string>"] do
@@ -4936,7 +4936,7 @@ private def driverCursorWrapperCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let ctx := (Initial.Context.forFile kind).enter .typeProbe
     let before := "type F ="
     let pos := before.toUTF8.size
     for (rule, pre, tail) in entries do
@@ -4972,7 +4972,7 @@ private def driverTypeSeriesCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (rule, op, fnCode) in [(Rule.intersection_type, "&", 1387), (.union_type, "|", 1385)] do
       let head := "number " ++ op
       let mixed := if rule == .union_type then
@@ -5025,7 +5025,7 @@ private def driverParameterListCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (fn, context, head) in functions do
       let params := root.enter (.parameters fn)
       let common := [("(x = await +y, z = yield +w)", 0)]
@@ -5073,7 +5073,7 @@ private def driverArrowCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       let common := ["(x) => yield + x", "async (x) => await x", "<T,>(x) => x",
@@ -5122,7 +5122,7 @@ private def driverClassElementCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let ctx := (Initial.Context.forFile kind false).enter (.classBody false)
+    let ctx := (Initial.Context.forFile kind).enter (.classBody false)
     let pre := "class C {"
     let pos := pre.toUTF8.size
     for (input, outcome, code) in inputs do
@@ -5152,7 +5152,7 @@ private def driverCommaCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       for call in [false, true] do
         let before := head ++ " f(){return" ++ (if call then " g" else "")
         let pos := before.toUTF8.size
@@ -5213,7 +5213,7 @@ private def driverAccessCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return g"
       let pos := before.toUTF8.size
       let valid := common ++ (if ctx.flags.yieldContext then nested else [])
@@ -5239,7 +5239,7 @@ private def driverAngleCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
       let before := "type A = F<"
       let pos := before.toUTF8.size
@@ -5336,7 +5336,7 @@ private def driverMemberCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       for rule in [Rule.member_expression, .left_hand_side] do
@@ -5411,7 +5411,7 @@ private def driverUnaryCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       for rule in [Rule.update_expression, .await_expression, .type_assertion, .unary_expression,
           .exponentiation_expression, .multiplicative, .additive, .shift, .relational, .equality,
           .bitwise_and, .bitwise_xor, .bitwise_or, .logical_and, .logical_or] do
@@ -5470,7 +5470,7 @@ private def driverConditionalCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       for (input, code) in common ++ (if ctx.flags.yieldContext then nested else []) do
         let noIn := input == "x ? a in b : z" || input == "x || π ? yield : yield* yield"
         let ctx := if noIn then ctx.enter .disallowIn else ctx
@@ -5510,7 +5510,7 @@ private def driverFunctionCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
-    let root := Initial.Context.forFile kind false
+    let root := Initial.Context.forFile kind
     for (expression, pre, exported, isAsync, samples) in groups do
       let pos := pre.toUTF8.size
       let ctx := root.enter (.declarationHead exported isAsync)
@@ -5552,7 +5552,7 @@ private def driverPrimaryCases : IO (Array Json) := do
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
-      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let ctx := (Initial.Context.forFile kind).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
       let valid := common ++ (if ctx.flags.awaitContext then ["await x"] else ["await"]) ++

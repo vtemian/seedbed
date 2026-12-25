@@ -17,8 +17,7 @@ def staticBlock : Body .static_block Node :=
 
 theorem staticBlock_flags (ctx : Initial.Context) :
     let inner := ctx.enter .staticBlock
-    inner.flags.yieldContext = false ∧ inner.flags.awaitContext = true ∧
-    inner.flags.allowReturn = false ∧ inner.flags.strict = ctx.flags.strict :=
-  ⟨rfl, rfl, rfl, rfl⟩
+    inner.flags.yieldContext = false ∧ inner.flags.awaitContext = true :=
+  ⟨rfl, rfl⟩
 
 end Spec.TypeScript.Full
