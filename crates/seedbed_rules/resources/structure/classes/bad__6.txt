@@ -4,3 +4,5 @@
 31:1: class Sink is not a dataclass, exception, shape or framework subclass
 40:5: class Point declares behavior, move it to a module function
 47:1: class Aliased is not a dataclass, exception, shape or framework subclass
+54:1: class Row is not a dataclass, exception, shape or framework subclass
+61:1: class Boxed is not a dataclass, exception, shape or framework subclass

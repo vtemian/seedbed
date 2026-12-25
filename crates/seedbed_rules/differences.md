@@ -60,9 +60,8 @@ and `finally:`. The rule checks every statement list.
 The reference finds the module of an imported base only in sisif's own folders and otherwise looks the
 imported name up in its lists. In any other project a subclass of a class from another file has no
 kind for it. The rule follows the import through the project index and gives the subclass the kind of
-the class it leads to, so it also looks for behavior there. In the standard library, `typing` and `json`
-are modules of the project, and `Generic` and `JSONEncoder` lead to `_typing` and `json.encoder`,
-which are in no list.
+the class it leads to, so it also looks for behavior there. Here and under `name-from-a-star-import`, only a reference finding of no kind and a
+finding of behavior by the rule alone belong to the class.
 `class StepEvent(Record):` with `from backend.kernel.models import Record`.
 
 ### library-that-is-listed
@@ -75,8 +74,15 @@ with its lists first, so the class has the kind it has everywhere else.
 ### name-from-a-star-import
 
 The reference reads star imports only of modules in sisif's own folders, so a decorator or a base
-that comes from one has no meaning for it. The rule resolves it.
+that comes from one has no meaning for it. The rule resolves it. A decorator that gives a second kind
+leaves the class without one, where the reference checks it as the kind of its base.
 `@dataclass` after `from dataclasses import *`, where `dataclasses` is a module of the project.
+
+### uncalled-not-implemented
+
+The reference takes `raise NotImplementedError()` for a protocol stub but not the same without the
+call. The rule takes both.
+`def read(self): raise NotImplementedError` in a `Protocol`.
 
 ## function-size
 

@@ -388,6 +388,7 @@ impl Reader<'_> {
 
     fn definitions(&self, targets: &Targets) -> Vec<DefinitionFact> {
         let ast = self.ast;
+        let globals = self.declared_global();
         let mut names: HashMap<u32, String> = HashMap::new();
         let mut found = Vec::new();
         for node in ast.nodes() {
@@ -397,11 +398,12 @@ impl Reader<'_> {
             let Some(definition) = Definition::of(statement) else {
                 continue;
             };
-            let name = format!(
-                "{}{}",
-                self.container(node, &names),
-                ast.identifier(definition.name)
-            );
+            let container = if globals.contains(&node.0) {
+                format!("{}.", self.module.name)
+            } else {
+                self.container(node, &names)
+            };
+            let name = format!("{container}{}", ast.identifier(definition.name));
             names.insert(node.0, name.clone());
             let decorators = ast.list(definition.decorators).iter();
             let bases = definition.bases.map_or(&[][..], |bases| ast.list(bases));
@@ -421,6 +423,17 @@ impl Reader<'_> {
         }
         found.sort_by_key(|definition| ast.range(definition.node).start);
         found
+    }
+
+    fn declared_global(&self) -> HashSet<u32> {
+        let module = self.semantic.module_scope();
+        let bindings = self.semantic.bindings().map(|(_, binding)| binding);
+        let declared = bindings.filter(|binding| {
+            matches!(binding.kind, BindingKind::Class | BindingKind::Function)
+                && binding.scope == module
+                && binding.written_in != module
+        });
+        declared.map(|binding| binding.place.node.0).collect()
     }
 
     fn container(&self, node: NodeId, names: &HashMap<u32, String>) -> String {

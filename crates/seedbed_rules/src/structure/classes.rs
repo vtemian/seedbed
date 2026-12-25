@@ -41,21 +41,24 @@ struct Kinds<'index> {
 
 fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
     let kinds = Kinds::new(project.index);
-    let mut classes: HashMap<(FileId, u32), DefinitionId> = HashMap::new();
+    let mut classes: HashMap<(FileId, u32), Option<Kind>> = HashMap::new();
     for (id, class) in project.index.definitions() {
         if class.kind != DefinitionKind::Class {
             continue;
         }
-        classes.insert((class.file, class.node.0), id);
         let file = &project.files[class.file.at()];
         let owner = file.ast.parent(class.node);
         let owner = owner.and_then(|owner| classes.get(&(class.file, owner.0)));
-        let is_in_model = owner.is_some_and(|owner| kinds.settled(*owner) == Some(Kind::Model));
-        let kind = if is_in_model && kinds.is_meta(class) {
+        let owner = owner.copied();
+        let kind = if owner == Some(Some(Kind::Model)) && kinds.is_meta(class) {
             Some(Kind::Meta)
         } else {
             kinds.settled(id)
         };
+        classes.insert((class.file, class.node.0), kind);
+        if kind.is_none() && owner == Some(None) && class.name.ends_with(META) {
+            continue;
+        }
         check_class(file, class.node, kind, found);
     }
 }
@@ -171,13 +174,14 @@ impl<'index> Kinds<'index> {
     }
 
     fn kind_named(&self, names: &[String], heir: Option<DefinitionId>) -> Option<BaseKind> {
-        let is_defined = |name: &&String| self.index.definitions_of(name).next().is_some();
-        let has_definition = names.iter().any(|name| is_defined(&name));
+        let is_known = |name: &&String| {
+            self.listed.contains_key(name.as_str())
+                || self.index.definitions_of(name).next().is_some()
+        };
+        let has_known = names.iter().any(|name| is_known(&name));
         let mut meanings = names
             .iter()
-            .filter(|name| {
-                !has_definition || is_defined(name) || self.listed.contains_key(name.as_str())
-            })
+            .filter(|name| !has_known || is_known(name))
             .flat_map(|name| self.meanings(name, heir));
         let first = meanings.next()??;
         meanings.all(|kind| kind == Some(first)).then_some(first)

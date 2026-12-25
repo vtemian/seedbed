@@ -947,7 +947,7 @@ seedbed_project/src/
   the definitions. Use it instead of `kinds_of` when a rule asks about many classes.
 
 Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `builtins.len`,
-`subprocess.run`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
+`subprocess.run`. A `def` or `class` whose name is declared `global` is `module.f`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
 `pkg.a.f`. A name bound by several imports denotes all of them. `is_value`, `calls` and decorators
 also know `.attr`, for an attribute whose object is unknown, may be something else, or is a project
 name without a definition of that attribute, such as an inherited method. A name that may come from a
@@ -1045,11 +1045,16 @@ The rules under `crates/seedbed_rules/src/structure/` have their fixtures under
   exempts tests and migrations.
 - `classes` gives every class definition one kind from its bases and `@dataclass`. The listed bases
   are in `crates/seedbed_rules/src/structure/bases.rs`, by qualified name, and there is no setting for
-  more. A listed name wins over a project definition of it, such as a stub under `typings`. A base
+  more. A listed name wins over a project definition of it, such as a stub under `typings`. `Generic` and the
+  JSON classes are listed also under `_typing`, `json.encoder` and `json.decoder`, which define them. A base
   that has no kind leaves the class without one, whatever its other bases are. When a base name has
   several definitions in the project, they must agree. A class with the name of its base inherits from
-  the definitions above it. Definitions win over an import of the same name that is in no list, and a
-  variable of that name does not count.
+  the definitions above it. A base that a name binds in several ways, as in `try: import simplejson
+  as json` with `except ImportError: import json`, takes the alternatives that are listed or defined
+  in the project and ignores the others. A variable of that name does not count, so an assigned
+  alias (`Alias = models.Model`, `IntBox = Box[int]`) has no kind.
+- A class `Meta` directly in a class that has no kind is not reported for having none: the finding is
+  the owner's. A `Meta` with a kind of its own is checked as that kind.
 - In a record, protocol, choices or `Meta` class, an assignment of a lambda, `property`,
   `classmethod` or `staticmethod` call is behavior, and so are an augmented assignment, a `type`
   statement and an `if` block. A protocol stub is a docstring, `...`, `pass` or
