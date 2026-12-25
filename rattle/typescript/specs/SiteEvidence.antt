@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, List, [], ◌∷◌, ◌++◌, refl, ◌≤◌, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point, Seen
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.Prediction use ContextName
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart
+from Rattle.seedbed_typescript.specs.TokenEvidence use isStartOfExpression
+
+abbrev pub FullStart : Parser → ℕ → Type 0
+FullStart p i = i ≤ p.token.start ×
+    ((stop k : ℕ) × Seen p.source.now i p.doc_token p.token.start stop k)
+
+pub getNodePos : {p : Parser} → Valid (point p) → FullStart p p.end × (mark p).start ≡ p.token.start
+getNodePos {p} cur = ((cur.0, (cur.5.0, cur.5.1, cur.5.2)), refl)
+
+abbrev pub Finished : Mark → ℕ → Parser → Parser → Type 0
+Finished m k a b = (stop : ℕ) × FullStart a stop × stop ≡ a.end ×
+    b ≡ record a { nodes = a.nodes ++ [ record { kind = k; start = m.start; end = stop; first = m.first } ] }
+
+pub finishNode : {m : Mark} {k : ℕ} {a b : Parser} → Valid (point a) → (b ≡ close m k a ↔ Finished m k a b)
+finishNode {a} cur =
+    (λ eq. (a.end, (getNodePos {p = a} cur).0, refl, eq), λ d. rw d.2 at d.3)
+
+pub inYieldContext : {p : Parser} → (ContextName p 127 ↔ ¬ (p.generator ≡ true))
+inYieldContext = grind
+
+pub inAwaitContext : {p : Parser} → (ContextName p 135 ↔ ¬ (p.in_async ≡ true))
+inAwaitContext = grind
+
+pub inDisallowInContext : {p : Parser} {answer : Bool} → ItemStart 22 p answer → p.token.kind ≡ 103 →
+    (answer ≡ true ↔ ¬ (p.no_in ≡ true))
+inDisallowInContext {p} d eq =
+    let valid : Kind p.token.kind = grind only (eq) in
+    let h = isStartOfExpression {p = p} d valid in
+    grind only (eq, h)

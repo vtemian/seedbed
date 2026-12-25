@@ -104,3 +104,55 @@ IsStartOfExpression gen async no_in k0 k1 =
 abbrev pub CanFollowTypeArgumentsInExpression : Bool → Bool → Bool → ℕ → ℕ → Bool → Type 0
 CanFollowTypeArgumentsInExpression gen async no_in k0 k1 l0 =
     ((k0 ≡ 21) ⊎ (k0 ≡ 15) ⊎ (k0 ≡ 16)) ⊎ (¬ ((k0 ≡ 30) ⊎ (k0 ≡ 32) ⊎ (k0 ≡ 40) ⊎ (k0 ≡ 41)) × ((l0 ≡ true) ⊎ ((IsBinaryOperator2 no_in k0) ⊎ (¬ (IsStartOfExpression gen async no_in k0 k1)))))
+
+abbrev pub NextTokenIsIdentifier : Bool → Bool → ℕ → Type 0
+NextTokenIsIdentifier gen async k1 =
+    Name gen async k1
+
+abbrev pub CanFollowContextualOfKeyword : Bool → Bool → ℕ → ℕ → Type 0
+CanFollowContextualOfKeyword gen async k1 k2 =
+    (Name gen async k1) × (k2 ≡ 22)
+
+abbrev pub NextTokenIsIdentifierOrKeyword : ℕ → Type 0
+NextTokenIsIdentifierOrKeyword k1 =
+    80 ≤ k1
+
+abbrev pub IsImplementsClause : ℕ → ℕ → Type 0
+IsImplementsClause k0 k1 =
+    (k0 ≡ 119) × (NextTokenIsIdentifierOrKeyword k1)
+
+abbrev pub NextTokenIsStringLiteral : ℕ → Type 0
+NextTokenIsStringLiteral k1 =
+    k1 ≡ 11
+
+abbrev pub NextTokenIsFromKeywordOrEqualsToken : ℕ → Type 0
+NextTokenIsFromKeywordOrEqualsToken k1 =
+    (k1 ≡ 161) ⊎ (k1 ≡ 64)
+
+abbrev pub TokenAfterImportDefinitelyProducesImportDeclaration : ℕ → Type 0
+TokenAfterImportDefinitelyProducesImportDeclaration k0 =
+    (k0 ≡ 42) ⊎ (k0 ≡ 19)
+
+abbrev pub NextTokenIsOpenBrace : ℕ → Type 0
+NextTokenIsOpenBrace k1 =
+    k1 ≡ 19
+
+abbrev pub NextTokenIsIdentifierOnSameLine : Bool → Bool → ℕ → Bool → Type 0
+NextTokenIsIdentifierOnSameLine gen async k1 l1 =
+    ¬ (l1 ≡ true) × (Name gen async k1)
+
+abbrev pub NextTokenIsIdentifierOrStringLiteralOnSameLine : Bool → Bool → ℕ → Bool → Type 0
+NextTokenIsIdentifierOrStringLiteralOnSameLine gen async k1 l1 =
+    ¬ (l1 ≡ true) × ((Name gen async k1) ⊎ (k1 ≡ 11))
+
+abbrev pub NextTokenIsIdentifierOrKeywordOrLiteralOnSameLine : ℕ → Bool → Type 0
+NextTokenIsIdentifierOrKeywordOrLiteralOnSameLine k1 l1 =
+    ((80 ≤ k1) × (¬ (l1 ≡ true))) ⊎ (¬ (80 ≤ k1) × (((k1 ≡ 9) × (¬ (l1 ≡ true))) ⊎ (¬ (k1 ≡ 9) × (((k1 ≡ 10) × (¬ (l1 ≡ true))) ⊎ (¬ (k1 ≡ 10) × ((k1 ≡ 11) × (¬ (l1 ≡ true))))))))
+
+abbrev pub NextTokenIsOpenParenOrLessThan : ℕ → Type 0
+NextTokenIsOpenParenOrLessThan k1 =
+    (k1 ≡ 21) ⊎ (k1 ≡ 30)
+
+abbrev pub NextTokenIsEqualsOrSemicolonOrColonToken : ℕ → Type 0
+NextTokenIsEqualsOrSemicolonOrColonToken k1 =
+    (k1 ≡ 64) ⊎ ((k1 ≡ 27) ⊎ (k1 ≡ 59))

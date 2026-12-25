@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, nodePositions, contextReaders } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -1384,7 +1384,7 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
 test('terminal projections require the matching methods, compiler helpers and lookahead clauses', () => {
   const graph = compilerGraph()
   const helpers = terminalInventory(graph)
-  assert.equal(helpers.size, 37)
+  assert.equal(helpers.size, 55)
   assert.equal(helpers.get('parseOptionalToken')[0], 'Parser.take')
   const change = (pattern, replacement) => () => terminalInventory(graph, path =>
     readFileSync(path, 'utf8').replace(pattern, replacement))
@@ -1400,6 +1400,12 @@ test('terminal projections require the matching methods, compiler helpers and lo
   assert.throws(change('abbrev pub IsBinaryOperator2 :', ''), /Missing token decision isBinaryOperator2/)
   assert.throws(change('predict.Instantiation p.now result', 'predict.Instantiation p.now true'),
     /Changed decision contract follows_instantiation/)
+  assert.throws(change('pub mod SiteEvidence', ''), /Missing site evidence/)
+  assert.throws(change('pub finishNode :', ''), /Missing site proof finishNode/)
+  assert.throws(change('→ (b ≡ close m k a ↔ Finished m k a b)', '→ ℕ'), /Changed site proof finishNode/)
+  assert.throws(change('ItemStart 22 p answer →', 'ItemStart 23 p answer →'), /Changed site proof inDisallowInContext/)
+  assert.throws(change('FullStart p i = i ≤ p.token.start ×', 'FullStart p i ='), /Changed site definition/)
+  assert.throws(change('self.new ≡ grammar.close mark kind self.old', 'self.new ≡ self.old'), /finish transition/)
   graph.delete('token')
   assert.throws(() => terminalInventory(graph), /Unreachable terminal token/)
 })
@@ -1573,4 +1579,19 @@ test('all upstream rules link to known contracts or explain their status', () =>
   assert.throws(check(txt.replace(row, row.replace('parse_statement', 'unknown'))), /Bad production/)
   assert.throws(check(txt.replace(row, row.replace('mapped', 'pending'))), /Bad compiler rule/)
   assert.throws(check(txt.replace(/reparseTopLevelAwait.+/, 'reparseTopLevelAwait\tpending\t-\t-')), /Bad compiler rule/)
+})
+
+test('node positions and context readers pin the compiler code', () => {
+  function changed(name, from, to) {
+    const parser = parserFunctions()
+    const text = parser.get(name).getText()
+    assert.ok(text.includes(from))
+    const file = ts.createSourceFile('test.js', text.replace(from, to), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
+    return parser.set(name, file.statements[0])
+  }
+  nodePositions(parserFunctions())
+  contextReaders(parserFunctions())
+  assert.throws(() => nodePositions(changed('getNodePos', 'getTokenFullStart', 'getTokenStart')), /node position/)
+  assert.throws(() => nodePositions(changed('finishNode', 'getTokenFullStart', 'getTokenEnd')), /finished node/)
+  assert.throws(() => contextReaders(changed('inAwaitContext', '65536', '16384')), /inAwaitContext/)
 })

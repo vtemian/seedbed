@@ -1,20 +1,25 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Following, scanned, octal
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty, ModuleName, Accessor
 from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read
 from Rattle.seedbed_typescript.specs.DocScan use ahead
 from Rattle.seedbed_typescript.specs.Movement use nth
 from Rattle.seedbed_typescript.specs.Operators use precedence
-from Rattle.seedbed_typescript.specs.VariableRules 256 use Start
+from Rattle.seedbed_typescript.specs.VariableRules 256 use Start, Omitted
 from Rattle.seedbed_typescript.specs.Modules use AttributeName
 from Rattle.seedbed_typescript.specs.AtomStart use ItemStart
 from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleLabel
 from Rattle.seedbed_typescript.specs.ListDecision 256 use attribute
 from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, Bindable, Target, ExportTarget, ImportFollower,
     BaseEnd, BaseStart, Default, Export, Modifier, ModifierKind, Index, Argument, Parentheses, start, peel,
-    Instantiation, OperandStart
-from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+    Instantiation, OperandStart, ImportPhase, Binding, DeclAction, Operand, ContextName
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name, Typed, Ambient
+from RattleGenerated.Prelude use List
+from Rattle.seedbed_typescript.specs.ClassRules 256 use ClassName
+from Rattle.seedbed_typescript.specs.ModifierRules 256 use InMode
+from Rattle.seedbed_typescript.specs.DeclarationLookahead use step
+use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.CompilerTokens as ts
 
 pub isBindingIdentifier : {k : ℕ} → Kind k → (Bindable k ↔ ts.IsBindingIdentifier k)
@@ -366,3 +371,112 @@ nextTokenIsNumericOrBigIntLiteral {p} d eq =
     let v = d.2.1 (grind only (same, eq)) in
     let a = ((ahead p d.0.end).3 v.0 v.1 v.2).0 in
     grind only (same, a, v.3)
+
+pub nextTokenIsOpenParenOrLessThan : {k : ℕ} →
+    (((k ≡ 21) ⊎ (k ≡ 30)) ↔ ts.NextTokenIsOpenParenOrLessThan k)
+nextTokenIsOpenParenOrLessThan = grind
+
+pub nextTokenIsEqualsOrSemicolonOrColonToken : {p : Parser} {answer : Bool} → Binding true p answer →
+    p.token.kind ≡ 165 → (answer ≡ true ↔ ts.NextTokenIsEqualsOrSemicolonOrColonToken (one p).kind)
+nextTokenIsEqualsOrSemicolonOrColonToken {p} d eq =
+    let v = d.0 (eq, refl) in
+    let a = first {p = p} v.1 in
+    grind only (a, v.2)
+
+pub nextTokenIsIdentifierOrKeyword : {p : Parser} {answer : Bool} → ClassName p answer → p.token.kind ≡ 119 →
+    (answer ≡ true ↔ ¬ (ts.NextTokenIsIdentifierOrKeyword (one p).kind))
+nextTokenIsIdentifierOrKeyword {p} d eq =
+    let v = d.0 eq in
+    let a = first {p = p} v.1 in
+    grind only (a, v.2)
+
+pub isImplementsClause : {p : Parser} {answer : Bool} → ClassName p answer → p.token.kind ≡ 119 →
+    (answer ≡ true ↔ ¬ (ts.IsImplementsClause p.token.kind (one p).kind))
+isImplementsClause {p} d eq =
+    let h = nextTokenIsIdentifierOrKeyword {p = p} d eq in
+    grind only (eq, h)
+
+pub canFollowContextualOfKeyword : {p : Parser} {answer : Bool} → Omitted p answer → p.token.kind ≡ 165 →
+    (answer ≡ true ↔ ts.CanFollowContextualOfKeyword p.generator p.in_async (one p).kind (two p).kind)
+canFollowContextualOfKeyword {p} d eq =
+    let v = d.1 eq in
+    let a = ((ahead p p.token.end).3 v.0 v.1 v.2).0 in
+    let valid = read v.2 in
+    let cases : ContextName p v.0.kind ⊎ ¬ (ContextName p v.0.kind) = grind in
+    elim cases [
+      | inr n ↦ let h = v.3 n in grind only (a, valid, n, h)
+      | inl hit ↦
+          let w = v.4 hit in
+          let b = ((ahead p v.0.end).3 w.0 w.1 w.2).0 in
+          grind only (a, b, valid, hit, w.3)
+    ]
+
+pub nextTokenIsIdentifier : {p : Parser} {answer : Bool} → Omitted p answer → p.token.kind ≡ 165 →
+    (two p).kind ≡ 22 → (answer ≡ true ↔ ts.NextTokenIsIdentifier p.generator p.in_async (one p).kind)
+nextTokenIsIdentifier {p} d eq close =
+    let h = canFollowContextualOfKeyword {p = p} d eq in
+    grind only (h, close)
+
+pub nextTokenIsStringLiteral : {p : Parser} {answer : Bool} → ImportPhase p answer → p.token.kind ≡ 166 →
+    (one p).kind ≡ 161 → (answer ≡ true ↔ ¬ (ts.NextTokenIsStringLiteral (two p).kind))
+nextTokenIsStringLiteral {p} d eq from-word =
+    let v = d.1 eq in
+    let a = first {p = p} v.1 in
+    let w = v.2 (grind only (a, from-word)) in
+    let b = second {p = p} w.1 in
+    grind only (b, w.2)
+
+pub nextTokenIsFromKeywordOrEqualsToken : {p : Parser} {answer : Bool} → ImportPhase p answer →
+    p.token.kind ≡ 156 → (one p).kind ≡ 161 →
+    (answer ≡ true ↔ ts.NextTokenIsFromKeywordOrEqualsToken (two p).kind)
+nextTokenIsFromKeywordOrEqualsToken {p} d eq from-word =
+    let v = d.2 eq in
+    let a = first {p = p} v.1 in
+    let w = v.2 (grind only (a, from-word)) in
+    let b = second {p = p} w.1 in
+    grind only (b, w.2)
+
+pub tokenAfterImportDefinitelyProducesImportDeclaration : {p : Parser} {answer : Bool} → ImportPhase p answer →
+    p.token.kind ≡ 156 → ¬ ((one p).kind ≡ 161) →
+    (answer ≡ true ↔ (ContextName p (one p).kind ⊎
+        ts.TokenAfterImportDefinitelyProducesImportDeclaration (one p).kind))
+tokenAfterImportDefinitelyProducesImportDeclaration {p} d eq other =
+    let v = d.2 eq in
+    let a = first {p = p} v.1 in
+    let h = v.3 (grind only (a, other)) in
+    grind only (a, h)
+
+pub nextTokenIsOpenBrace : {p : Parser} {answer : Bool} → InMode true p answer → p.token.kind ≡ 126 →
+    ts.NextTokenIsOpenBrace (one p).kind → answer ≡ false
+nextTokenIsOpenBrace {p} d eq brace =
+    let v = d.2 refl eq in
+    let a = first {p = p} v.1 in
+    v.2 (grind only (a, brace))
+
+pub nextTokenIsIdentifierOnSameLine : {p : Parser} {n : ℕ} → DeclAction p n → Typed p.token.kind →
+    (n ≡ 1 ↔ ts.NextTokenIsIdentifierOnSameLine p.generator p.in_async (one p).kind (line p p.token))
+nextTokenIsIdentifierOnSameLine {p} d hit =
+    let h = (step {a = p} d).7 (inl hit) in
+    grind only (hit, h)
+
+pub nextTokenIsIdentifierOrStringLiteralOnSameLine : {p : Parser} {n : ℕ} → DeclAction p n →
+    Ambient p.token.kind → (n ≡ 1 ↔ ts.NextTokenIsIdentifierOrStringLiteralOnSameLine
+        p.generator p.in_async (one p).kind (line p p.token))
+nextTokenIsIdentifierOrStringLiteralOnSameLine {p} d hit =
+    let h = (step {a = p} d).7 (inr hit) in
+    grind only (hit, h)
+
+seen : {s : List ℕ} {a t : Token} {mode line : Bool} → Following s a mode t line →
+    (u : Token) × doc.Read s a.end mode u line × u.kind ≡ t.kind
+seen {t = t} (scanned d _) = (t, d, refl)
+seen (octal {t = u} d _ _ _ eq) = (u, d, grind only (eq))
+
+pub nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine : {p : Parser} {answer : Bool} → Operand p answer →
+    p.reparsing ≡ false →
+    (answer ≡ true ↔ ts.NextTokenIsIdentifierOrKeywordOrLiteralOnSameLine (one p).kind (line p p.token))
+nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine {p} d plain =
+    let q = d.0 in
+    let u = seen d.1.0.1 in
+    let same = (ahead p p.token.end).3 u.0 q.line u.1 in
+    let valid = read u.1 in
+    grind only (plain, same, u.2, valid, d.2)

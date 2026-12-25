@@ -3290,6 +3290,16 @@ depth exhaustion in both directions. Using the error cursor instead of the
 tag name for 17008 failed verification. This test on the remaining bytes
 does not reconstruct a recovered attribute list.
 
+Nested ambiguous parentheses take time that doubles with each level,
+because a failed arrow attempt is parsed again as an expression. The
+shapes are nested `(b = (b = x))`, the same inside either branch of a
+conditional, and nested `a ? (x) : y => (...)`, where the arrow body is
+rolled back. On a local build without proofs, 24 levels of the first
+three exceeded 2 s and 20 levels of the last took 2.3 s. The results are
+still correct. TypeScript avoids the repeated work by remembering failed
+positions. Doing so here needs a proof that a failed attempt fails again
+after the earlier nodes and the depth change.
+
 The proof covers the implemented grammar. Correspondence with the full
 TypeScript language remains open, including contextual rescans, error recovery
 and the interpretation of node relationships. Structural checks alone permit
@@ -3356,7 +3366,7 @@ path of continuations ending at the first decision. It proves that
 yields the same Boolean. Changing the token skipped after `export` from
 `type` (156) to 155 broke the proof of the second lookahead.
 
-[CompilerTokens](specs/CompilerTokens.antt) holds 26 more token tests.
+[CompilerTokens](specs/CompilerTokens.antt) holds 39 more token tests.
 The extractor runs each compiler helper symbolically over the next few
 tokens, their line breaks and the context flags. It follows `nextToken`,
 `lookAhead`, switches and calls to other helpers and refuses loops or
@@ -3366,9 +3376,24 @@ decision here. For example, `modifier` accepts a keyword exactly when
 `nextTokenCanFollowModifier` does. Some results carry a side condition.
 `follows_instantiation` agrees with `canFollowTypeArgumentsInExpression`
 unless the closing angle was split from a longer operator, which the
-compiler rejects before that call. The [report](CONTRACTS.md#terminal-helper-proofs)
+compiler rejects before that call.
+`nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine` agrees outside an
+await reparse. The [report](CONTRACTS.md#terminal-helper-proofs)
 gives each scope. Seven changes to the extracted tests each failed the
 trial, including dropping the line break after a modifier.
+
+[SiteEvidence](specs/SiteEvidence.antt) covers node positions and three
+context readers. `FullStart p i` says that byte `i` is at or before the
+current token and that scanning from `i` reads a token starting at the
+same byte. Several offsets in the leading trivia can satisfy it.
+`getNodePos` proves it for `p.end`, the offset that plays the role of the
+compiler's `getTokenFullStart`. `mark` records the first significant byte
+instead, so a node's start here differs from the compiler's `pos` when
+trivia comes first. `finishNode` shows that `finish` adds one node with its
+kind and children and ends it at `p.end`. Both results assume a valid cursor,
+which does not hold right after a template token is rescanned.
+The other three describe how the yield, await and `in` flags affect names
+and the start of an argument. The context setters are not covered.
 
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a

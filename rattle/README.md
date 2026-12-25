@@ -169,6 +169,198 @@ check. The profiled token and tree dumpers also matched Rust on the fixtures
 and on all 1,873 files. The profiled builds follow the same verified source.
 The byte comparison with the linked proofs covers the default O3 `bench`.
 
+### Speed by syntax, memory and proof size
+
+This comparison times the full library and 11 synthetic files, each about
+1 MiB of one repeated piece of syntax. It covers an ordinary and a profiled
+build of each parser. A ratio below 1 means Rattle was faster. Ranges cover
+nine measurements, from three runs on logical CPUs 2, 4 and 5. The last
+column is the median of the nine ratios for the whole pipeline.
+
+The two pairs differ in more than the profile. Both Rust builds use fat
+link-time optimization with one codegen unit. The ordinary Rattle `bench`
+uses O3 without whole-program optimization, and `bench.calls` adds both
+whole-program optimization and the profile. The gain between the two
+tables cannot be credited to the profile alone.
+
+Ordinary builds, Rattle / Rust:
+
+| Files | `tokenize` | `parse` | `check` | Whole | Whole, median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Library | 0.845 to 0.971 | 1.039 to 1.134 | 0.921 to 1.012 | 1.010 to 1.080 | 1.019 |
+| `names` | 0.959 to 0.990 | 1.122 to 1.136 | 1.016 to 1.047 | 1.067 to 1.087 | 1.080 |
+| `numbers` | 0.969 to 0.989 | 0.661 to 0.671 | 0.860 to 0.883 | 0.744 to 0.750 | 0.748 |
+| `strings` | 0.765 to 0.789 | 1.061 to 1.094 | 0.787 to 0.816 | 0.916 to 0.940 | 0.935 |
+| `docstrings` | 1.704 to 1.764 | 1.006 to 1.039 | 1.339 to 1.365 | 1.268 to 1.283 | 1.270 |
+| `unicode` | 1.009 to 1.023 | 1.185 to 1.220 | 0.760 to 0.815 | 1.050 to 1.069 | 1.056 |
+| `fstrings` | 0.867 to 0.885 | 0.663 to 0.758 | 0.891 to 0.918 | 0.741 to 0.790 | 0.785 |
+| `comments` | 0.704 to 1.178 | 1.984 to 3.359 | 0.888 to 1.504 | 1.040 to 1.829 | 1.796 |
+| `calls` | 0.905 to 0.929 | 0.469 to 0.482 | 1.048 to 1.082 | 0.527 to 0.543 | 0.531 |
+| `operators` | 0.909 to 0.929 | 0.780 to 0.795 | 1.030 to 1.048 | 0.798 to 0.827 | 0.824 |
+| `parentheses` | 0.988 to 1.073 | 0.862 to 0.890 | 1.054 to 1.085 | 0.879 to 0.897 | 0.894 |
+| `blocks` | 0.887 to 0.903 | 0.847 to 0.855 | 1.019 to 1.063 | 0.887 to 0.892 | 0.890 |
+
+Profiled builds, Rattle / Rust:
+
+| Files | `tokenize` | `parse` | `check` | Whole | Whole, median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Library | 1.074 to 1.098 | 1.002 to 1.013 | 0.929 to 0.945 | 1.031 to 1.039 | 1.036 |
+| `names` | 1.329 to 1.377 | 1.247 to 1.270 | 1.009 to 1.038 | 1.269 to 1.291 | 1.286 |
+| `numbers` | 1.041 to 1.060 | 0.631 to 0.644 | 1.020 to 1.070 | 0.742 to 0.751 | 0.749 |
+| `strings` | 1.134 to 1.146 | 1.114 to 1.129 | 0.945 to 0.964 | 1.089 to 1.102 | 1.101 |
+| `docstrings` | 2.184 to 2.202 | 0.811 to 0.828 | 1.015 to 1.023 | 1.205 to 1.214 | 1.211 |
+| `unicode` | 0.967 to 0.993 | 1.103 to 1.124 | 0.866 to 0.898 | 1.000 to 1.021 | 1.009 |
+| `fstrings` | 1.028 to 1.054 | 0.728 to 0.734 | 0.996 to 1.029 | 0.781 to 0.788 | 0.785 |
+| `comments` | 1.353 to 1.386 | 2.983 to 3.133 | 1.535 to 1.666 | 1.899 to 2.044 | 1.918 |
+| `calls` | 1.072 to 1.096 | 0.380 to 0.384 | 1.033 to 1.105 | 0.449 to 0.460 | 0.453 |
+| `operators` | 1.033 to 1.062 | 0.706 to 0.721 | 1.041 to 1.067 | 0.766 to 0.777 | 0.770 |
+| `parentheses` | 1.340 to 1.349 | 0.716 to 0.747 | 1.102 to 1.148 | 0.766 to 0.781 | 0.771 |
+| `blocks` | 1.069 to 1.130 | 0.826 to 0.834 | 1.059 to 1.076 | 0.897 to 0.903 | 0.901 |
+
+Median speed of the whole pipeline in MB/s:
+
+| Files | Rust ordinary | Rattle ordinary | Rust profiled | Rattle profiled |
+| --- | ---: | ---: | ---: | ---: |
+| Library | 94.2 | 91.2 | 138.5 | 133.7 |
+| `names` | 115.8 | 107.3 | 190.8 | 148.1 |
+| `numbers` | 33.5 | 44.9 | 43.8 | 58.5 |
+| `strings` | 90.9 | 97.2 | 166.2 | 151.0 |
+| `docstrings` | 439.1 | 344.9 | 601.2 | 497.2 |
+| `unicode` | 156.0 | 147.1 | 254.3 | 252.4 |
+| `fstrings` | 19.1 | 24.4 | 23.9 | 30.5 |
+| `comments` | 713.1 | 398.7 | 796.9 | 415.3 |
+| `calls` | 27.2 | 50.7 | 33.0 | 73.0 |
+| `operators` | 22.0 | 26.7 | 27.5 | 35.8 |
+| `parentheses` | 7.8 | 8.8 | 8.8 | 11.4 |
+| `blocks` | 37.8 | 42.5 | 46.2 | 51.3 |
+
+With the ordinary builds, Rattle was faster on `numbers`, `strings`,
+`fstrings`, `calls`, `operators`, `parentheses` and `blocks`. Rust was faster
+on `names`, `docstrings`, `unicode` and `comments`. Rust was also ahead on
+the library in all nine measurements, but the size of that lead is unclear.
+The median is 1.019 and the range is 0.070 wide.
+
+With the profiled builds, Rattle was faster on `numbers`, `fstrings`,
+`calls`, `operators`, `parentheses` and `blocks`. Rust was faster on the
+library, `names`, `strings`, `docstrings` and `comments`. The two are too
+close to separate on `unicode`, where the ratios start at 1.000. The largest
+gaps are `calls`, where Rattle took 0.453 times as long, and `comments`,
+where it took 1.918 times as long. No profile was taken to explain the gaps.
+
+#### Spread
+
+Each run started at a load below 1, but the shared host was busier during
+the runs. The one-minute load at the end was 2.9, 4.8 and 2.1, which includes
+the benchmark itself. The aim was a spread of at most 0.03 between CPUs and
+runs. Some rows still exceeded it after a third run. No run was discarded.
+
+For the whole pipeline, four of the 24 rows exceeded 0.03:
+
+- Ordinary `comments`: run 1 on CPU 5 gave 1.040, because Rust took 2.55 ms
+  there and 1.45 to 1.48 ms elsewhere. The other eight ratios are 1.774 to
+  1.829.
+- Ordinary library: run 3 gave 1.010 to 1.080. Both parsers were slower in
+  that run. Rust took 392.68 to 522.02 ms, against 367.04 to 367.50 ms in
+  run 2, where the ratios are 1.019 to 1.023.
+- Ordinary `fstrings`: run 3 gave 0.741 to 0.757. The first two runs gave
+  0.779 to 0.790.
+- Profiled `comments`: run 2 on CPU 2 gave 2.044. The other eight ratios are
+  1.899 to 1.933.
+
+The other 20 rows stayed within 0.03. The profiled library ranged from 1.031
+to 1.039. The section above reports 1.035 to 1.038. Single stages vary more.
+The check stage exceeded 0.03 on 7 of 12 ordinary rows and 6 of 12 profiled
+rows. It is short on a 1 MiB file. The median Rust check took 0.06 to 0.07 ms
+on `comments` and at most 3.48 ms on any synthetic file. Small differences
+there mean little.
+
+#### Memory and executable size
+
+Peak memory is for one repetition on the full library and includes the input
+files. Ranges cover the three runs. Sizes are after `strip`.
+
+| Binary | Peak memory | Stripped size |
+| --- | ---: | ---: |
+| Rust ordinary | 54,144 to 54,148 KiB | 583,240 bytes |
+| Rattle ordinary | 91,836 to 91,840 KiB | 453,192 bytes |
+| Rust profiled | 54,016 to 54,144 KiB | 662,632 bytes |
+| Rattle profiled | 91,964 to 91,968 KiB | 526,920 bytes |
+
+Rattle used about 1.70 times as much memory in both pairs. Its stripped
+executable was 22% smaller in the ordinary pair and 20% smaller in the
+profiled pair.
+
+#### Method
+
+The machine is an AMD Ryzen 5 3600, a shared Linux host. Python 3.14.10 ran
+the scripts and supplied `Lib/`, where both accept 1,866 of 1,873 files
+(36,995,931 bytes and 6,495,459 tokens). `tools/perf/workloads.py` writes the
+synthetic files. Each measurement is the median of six alternating rounds,
+best of seven in each. Rust used rustc 1.96.0. The sources of both parsers
+are those of commit `1ecd73950`, unchanged since `a7665d7ba`.
+
+| Binary | SHA-256 starts with |
+| --- | --- |
+| Rust ordinary | `673dad11` |
+| Rattle ordinary, `bench` | `73812731` |
+| Rust profiled | `ea09aa58` |
+| Rattle profiled, `bench.calls` | `704d4b25` |
+
+Both profiled builds trained on the same `tools/*.py` files. In that copy
+`tools/native_check.py` had two more blank lines at the end than in the
+commit.
+
+The ordinary Rust binary comes from
+`cargo build --release --locked --package seedbed_python --example bench`
+and the profiled one from `make release`. `make -C rattle build` gives the
+ordinary Rattle binary. The profiled one used call hints covering 98% of the
+transfers and block counts, as `make -C rattle calls` does when
+`COUNTER_TREE` is set. See
+[Training with block counts](#training-with-block-counts). Then run this from the repository root on an idle machine, with
+`CPYTHON_SOURCE` set to the unpacked CPython 3.14.10 source release.
+
+```sh
+R=target/pgo/x86_64-unknown-linux-gnu/release/examples/bench
+PYTHONPATH=tools python3.14 tools/perf/builds.py \
+    --pair ordinary target/release/examples/bench rattle/bazel-bin/bench \
+    --pair profiled $R rattle/bazel-bin/bench.calls \
+    --library "$CPYTHON_SOURCE/Lib" --cpu 2 4 5 --output builds.json
+```
+
+These results are a report. `make check` has no threshold for them.
+
+#### Proof size
+
+`python3.14 tools/perf/proof_size.py` counts tracked files and lines.
+
+| Side | Group | Files | Lines |
+| --- | --- | ---: | ---: |
+| Rust | program | 33 | 22,051 |
+| Rust | specification | 26 | 7,807 |
+| Rust | proofs | 711 | 121,917 |
+| Rust | generated model | 2 | 36,319 |
+| Rattle | program and contracts | 34 | 26,104 |
+| Rattle | specification | 16 | 1,855 |
+| Rattle | proofs | 4 | 2,295 |
+| Rattle | proofs linked to the extracted model | 486 | 62,666 |
+| Rattle | proof generators | 34 | 16,067 |
+
+This is not a contest, because the groups do not hold the same things:
+
+- The Rust program includes tests and generated files. The Rattle program
+  includes contracts and inline tests.
+- The Rust specification includes the generated grammar and the examples.
+- The linked group includes the Lean files and templates in
+  `rattle/reference`. It builds on the model translated from Lean, so
+  Rattle's exactness proofs reuse the Lean work.
+- Rust's generated model is tracked and counted. Rattle's extracted model
+  and the proofs its tools generate are not tracked, so they are missing.
+- The proof generators include tools that also run or compare the checks.
+
+Lean adds no code to the Rust binary, so the speed tables compare Rust with
+Rattle. Proof checking time was not compared. The Lean build ran on ARM64
+and the native Rattle build on x86-64.
+
 ### Matched builds before the port
 
 These runs trained both implementations on the same `tools/*.py` files.
