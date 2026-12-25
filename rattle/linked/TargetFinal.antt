@@ -90,10 +90,10 @@ pub delete_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeSte
     Split del_parenthesized deleting xs old new i d r → DeletedGroup xs old new i d r
 delete_group = enclosed del_parenthesized deleting (λ n j src s p b. del_parenthesized-eq_def src s p b j)
 
-abbrev star : ℕ → Node
+abbrev pub star : ℕ → Node
 star n = atom.star (inputs n).0 (starred n)
 
-abbrev deletion : ℕ → Node
+abbrev pub deletion : ℕ → Node
 deletion n = atom.deletion (inputs n).1
 
 abbrev pub Star : Evidence

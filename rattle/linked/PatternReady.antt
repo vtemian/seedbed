@@ -33,11 +33,11 @@ mod _ (xs : List ℕ) where
   pub strings_ready : Always strings.Enabled xs
   strings_ready s i d = cover xs d (λ t j b less. (suc b, annotated_ready xs (suc b) t j b (grind only))) s i
 
-  literal_ready : Always literal.PatternInput xs
+  pub literal_ready : Always literal.PatternInput xs
   literal_ready s i d m eq =
       (tt, λ _ _. (tt, λ s2 _. (strings_ready s2 i m, λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
 
-  constant_ready : Always literal.ExprInput xs
+  pub constant_ready : Always literal.ExprInput xs
   constant_ready s i d m eq =
       (tt, λ _ _. (tt, λ s2 _. (inr (λ _. strings_ready s2 i m), λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
 
@@ -45,28 +45,28 @@ mod _ (xs : List ℕ) where
     abbrev Good : Domain → Type 0
     Good P = Everywhere P xs n
 
-    any_ready : Good (either.Enabled C)
+    pub any_ready : Good (either.Enabled C)
     any_ready s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (c s i m small, λ mid h _. rest xs n bar C c mid h.end m small)
 
-    as_ready : Good (single.AsInput C)
+    pub as_ready : Good (single.AsInput C)
     as_ready s i b less m eq p _ = (any_ready s i m (grind only (eq, less)), λ _ _ _ _ _ _. tt)
 
-    one : Good (single.Input C)
+    pub one : Good (single.Input C)
     one s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (as_ready s i m small, λ mid _. any_ready mid i m small)
 
-    maybe : Good (single.Maybe (single.Input C))
+    pub maybe : Good (single.Maybe (single.Input C))
     maybe s i b less m eq = (tt, λ mid _. one mid i m (grind only (eq, less)))
 
-    items : Good (lists.plan (commas.maybe_at C) true).1
+    pub items : Good (lists.plan (commas.maybe_at C) true).1
     items s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (maybe s i m small, λ mid h _. comma_rest xs n (commas.maybe_at C) maybe mid h.end m small)
 
-    opened : Good (front.pattern_at C).1
+    pub opened : Good (front.pattern_at C).1
     opened s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (maybe s i m small, λ mid h _ _. items mid (h.end + 1) m small)
@@ -76,15 +76,15 @@ mod _ (xs : List ℕ) where
         let small : m < n = grind only (eq, less) in
         ((λ _ _. (opened s i m small, λ _ _ _ _ _. tt)), λ mid _. one mid i m small)
 
-    enclosed : Good (display.sequence C).1
+    pub enclosed : Good (display.sequence C).1
     enclosed s i b less m eq =
         let small : m < n = grind only (eq, less) in
         ((λ _. items s (i + 1) m small), λ mid _ _. opened mid (i + 1) m small)
 
-    grouped : Good (edge.parse_group_pattern-plan C).1
+    pub grouped : Good (edge.parse_group_pattern-plan C).1
     grouped s i b less m eq _ = one s (i + 1) m (grind only (eq, less))
 
-    pair : (k : PairItem) → Good (pairs.Input (single.Input C) k)
+    pub pair : (k : PairItem) → Good (pairs.Input (single.Input C) k)
     pair mapping = λ s i b less m eq.
         let small : m < n = grind only (eq, less) in
         ((constant_ready s i m, λ _ _. tt), λ mid h _ _ _ _. (one mid (h.end + 1) m small, λ _ _ _ _ _. tt))
@@ -94,7 +94,7 @@ mod _ (xs : List ℕ) where
     more k b less s i zero = tt
     more k b less s i (suc e) = ((λ _. pair k s (i + 1) b less), λ mid h _ _. more k b less mid h.end e)
 
-    pairs_ready : (k : PairItem) → Good (gather.Input C k)
+    pub pairs_ready : (k : PairItem) → Good (gather.Input C k)
     pairs_ready k s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (pair k s i m small, λ mid h _ _ _. more k m small mid h.end)
@@ -106,17 +106,17 @@ mod _ (xs : List ℕ) where
     only_ready : Good (only.Input C)
     only_ready s i b less p _ = (pairs_ready mapping s (i + 1) b less, λ _ _ _ _ _ _ _ _. tt)
 
-    mapped : Good (dictionary.Input C)
+    pub mapped : Good (dictionary.Input C)
     mapped s i b less m eq _ _ =
         let small : m < n = grind only (eq, less) in
         ((λ _ _. (tt, λ _ _ _ _ _ _ _ _ _. tt)), λ s1 _. (mixed_ready s1 i m small, λ s2 _. only_ready s2 i m small))
 
-    positional : Good (lists.plan (commas.positional_at C) false).1
+    pub positional : Good (lists.plan (commas.positional_at C) false).1
     positional s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (one s i m small, λ mid h _. comma_rest xs n (commas.positional_at C) one mid h.end m small)
 
-    class_ready : Good (classes.Input C)
+    pub class_ready : Good (classes.Input C)
     class_ready s i b less m eq =
         let small : m < n = grind only (eq, less) in
         ((λ _ _. (tt, λ _ _ _ _ _ _. tt)),

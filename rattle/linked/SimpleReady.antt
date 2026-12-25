@@ -102,13 +102,13 @@ mod _ (xs : List ℕ) where
     chain_ready : Good (chained.Input n)
     chain_ready s i b less = ((λ fuel. chain b less fuel s i), λ mid q _ _. annotated_ready mid q.end b less)
 
-    remove_ready : Good (lists.plan (loops.deleting n) true).1
+    pub remove_ready : Good (lists.plan (loops.deleting n) true).1
     remove_ready s i b less m eq =
         let small : m < n = grind only (eq, less) in
         (removed_ready xs n s i m small, λ mid h _.
           comma_rest xs n (loops.deleting n) (removed_ready xs n) mid h.end m small)
 
-  single_ready : (n : ℕ) → Everywhere (single.roll n) xs n
+  pub single_ready : (n : ℕ) → Everywhere (single.roll n) xs n
   single_ready zero = λ s i b less. grind only less
   single_ready (suc n) = λ s i b less m eq.
       let small : m < n = grind only (eq, less) in
@@ -129,7 +129,7 @@ mod _ (xs : List ℕ) where
         (name_ready n s i m small, λ s1 _. (placed_ready s1 i m small, λ s2 _.
           (chain_ready n s2 i m small, λ s3 _. augmented_ready s3 i m small)))
 
-  parameter_ready : Always variable.plan.1 xs
+  pub parameter_ready : Always variable.plan.1 xs
   parameter_ready s i b m eq =
       ((λ _. ((λ c down _. expr_ready s _ c), λ mid v _ c down _. expr_ready mid _ c)),
        λ mid _. ((λ _ c down _. (suc c, item_ready (suc c) mid _ c (grind only))),
@@ -139,16 +139,16 @@ mod _ (xs : List ℕ) where
   parameters_ready s i b m eq _ c down =
       (parameter_ready s (i + 1) c, λ mid h _. rest_ready parameter_item variable.plan.1 parameter_ready mid h.end c)
 
-  alias_ready : Always alias.Enabled xs
+  pub alias_ready : Always alias.Enabled xs
   alias_ready s i b m eq _ = (parameters_ready s (i + 2) m, λ mid x _ _. expr_ready mid _ m)
 
-  raise_ready : Always suffix.retry.1 xs
+  pub raise_ready : Always suffix.retry.1 xs
   raise_ready s i b m eq = ((λ _. (expr_ready s (i + 1) m, λ mid h _ _. expr_ready mid (h.end + 1) m)), λ _ _. tt)
 
-  assert_ready : Always suffix.checked.1 xs
+  pub assert_ready : Always suffix.checked.1 xs
   assert_ready s i b m eq _ = (expr_ready s (i + 1) m, λ mid h _ _. expr_ready mid (h.end + 1) m)
 
-  delete_ready : Always deletion.deletePlan.1 xs
+  pub delete_ready : Always deletion.deletePlan.1 xs
   delete_ready s i b m eq _ = (suc m, remove_ready (suc m) s (i + 1) m (grind only))
 
   keyword_ready : Always keywords.Enabled xs

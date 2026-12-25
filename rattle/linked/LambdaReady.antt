@@ -28,13 +28,13 @@ mod _ (xs : List ℕ) where
   default_value : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → parse_default-plan.1 xs s i d
   default_value d u s i n eq _ = u s (i + 1) n (grind only eq)
 
-  required : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Required xs s i d
+  pub required : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Required xs s i d
   required d u s i n eq =
       let v = lower d n eq u in
       ((tt, λ mid h _ _ _. (default_value n v mid h.end, λ _ _ _ _ _. tt)),
        λ last _. (tt, λ mid h _ _ _. (default_value n v mid h.end, λ _ _ _ _ _. tt)))
 
-  possible : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Possible xs s i d
+  pub possible : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Possible xs s i d
   possible d u s i n eq =
       let v = lower d n eq u in
       ((tt, λ mid h _ _ _. (default_value n v mid h.end, λ _ _ _ _ _. tt)),
@@ -48,13 +48,13 @@ mod _ (xs : List ℕ) where
   possible_run d u s i zero = tt
   possible_run d u s i (suc n) = (possible d u s i, λ mid h _ _. possible_run d u mid h.end n)
 
-  slash : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Slash xs s i d
+  pub slash : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Slash xs s i d
   slash d u s i n eq =
       let v = lower d n eq u in
       ((tt, λ mid _ _ _ _ _ _. (required_run n v mid _, λ _ _ _ _ _ _ _ _. tt)),
        λ last _. (tt, λ mid _ _ _ _ _ _. (required_run n v mid _, λ _ _ _ _ _ _ _ _. tt)))
 
-  star : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → StarInput xs s i d
+  pub star : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → StarInput xs s i d
   star d u s i n eq =
       let v = lower d n eq u in
       ((λ _. (tt, λ mid h _ _ _. (possible_run n v mid h.end, λ _ _ _ _ _ _ _. tt))),
@@ -64,7 +64,7 @@ mod _ (xs : List ℕ) where
   tail : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Tail xs s i d
   tail d u s i = (required_run d u s i, λ mid q _. star d u mid q.end)
 
-  parameters : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Parameters xs s i d
+  pub parameters : (d : ℕ) → Ready d → (s : Parser) (i : ℕ) → Parameters xs s i d
   parameters d u s i n eq =
       let v = lower d n eq u in
       ((λ _ _. (tt, λ mid h _ _ _. (tt, λ last _ _ _ _ _ _. tail n v last _))),

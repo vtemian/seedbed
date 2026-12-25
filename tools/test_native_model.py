@@ -1902,14 +1902,17 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         models = (specs / "RuleCalls.antt").read_text()
         self.assertEqual(port_runtime.erase("parser", entry).split(), port_runtime.erase("parser", parser.read_text()).split())
-        count = sum(map(len, native_rules.RULES.values()))
-        self.assertEqual(count, 36)
-        self.assertIn("cover_string : Covered (model.Rule-String-con model.StringRule-String-con)", models)
+        owners = re.findall(r"impl (\w+Rule\d?) \{", original)
+        exact = sum(map(len, native_rules.RULES.values()))
+        layered = [leaf for names in native_rules.READY.values() for leaf in names.split()]
+        self.assertEqual(len(layered), len(set(layered)))
+        count = exact + len(layered)
+        self.assertEqual(count, 199)
+        self.assertIn("resolve (model.Rule-String-con model.StringRule-String-con) = refl", models)
         self.assertIn("StringRule.String = Call (late.StringRule-parse model.StringRule-String-con)", models)
         self.assertIn("way.parse_string.ensures.model way.from_node-in-String.ensures.model", proof)
-        self.assertEqual(models.count(" : Covered ("), count)
-        self.assertEqual(models.count("resolve _ cover_"), count)
-        self.assertEqual(proof.count("way.parse-in-"), len(native_rules.RULES))
+        self.assertEqual(len(re.findall(r"^resolve \(.*\) = refl$", models, re.M)), count)
+        self.assertEqual(proof.count("way.parse-in-"), len(owners) - 1)
         for suffix in ("-in_err-state", "-in_err-found", ""):
             clause = f"parser-parse_rule-returns{suffix}-clause-model known = public_rule"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
@@ -1918,16 +1921,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("way.end_offset-end.ensures.model" in body, not suffix)
         self.assertEqual(models.count(" = Call ("), count)
         self.assertEqual(proof.count("rule_call "), count)
-        for owner, names in native_rules.RULES.items():
+        for owner in owners:
             block = linked.split(f"impl {owner} {{", 1)[1].split("\n}", 1)[0]
             self.assertIn(f"ensures model {{ rulecalls.{owner} self source.now state.old state.new pos budget", block)
             body = proof.split(f"known = select_{owner} ", 1)[1].split("\n\n", 1)[0]
             self.assertEqual(body.count("way.value-is"), block.count("Self::"))
-            for name in names:
+            for name in native_rules.RULES.get(owner, ()):
                 self.assertIn(f"way.{name.replace('-', '_')}.ensures.model", body)
-                leaf = name.replace("-", "_").removeprefix("parse_")
-                self.assertIn(f"cover_{leaf} : Covered (", models)
-                self.assertIn(f"resolve _ cover_{leaf} = refl", models)
+        lemmas = (native_model.link.RATTLE / "linked/RuleReady.antt").read_text()
+        self.assertEqual(sorted(re.findall(r"^  pub (\w+)_at :", lemmas, re.M)), sorted(layered))
+        for (label, _), names in native_rules.READY.items():
+            for leaf in names.split():
+                self.assertIn(f"way.parse_{leaf}.ensures.{label}", proof)
+                self.assertIn(f"rule_ready.{leaf}_at ", proof)
+        self.assertNotIn("Free", models)
         self.assertIn("way.from_node-in-StarPattern.ensures.model", proof)
         self.assertIn("way.parse_attr.ensures.model way.from_node-in-Attr.ensures.model", proof)
         self.assertIn("way.parse_value_pattern.ensures.model way.from_node-in-ValuePattern.ensures.model", proof)
@@ -1940,7 +1947,6 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_import_name.ensures.model way.from_node.ensures.model", proof)
         self.assertIn("way.parse_import_from.ensures.model way.from_node-in-ImportFrom.ensures.model", proof)
         self.assertIn("way.parse_import_stmt.ensures.model way.from_node-in-ImportStmt.ensures.model", proof)
-        self.assertNotIn("ImportRule _ = Free", models)
         self.assertIn("way.parse_import_from_targets.ensures.model way.from_nodes.ensures.model", proof)
         self.assertIn("way.from_operator.ensures.model", proof)
         self.assertIn("way.from_lookahead.ensures.model", proof)

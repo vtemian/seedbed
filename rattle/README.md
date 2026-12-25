@@ -143,6 +143,37 @@ profile. Times include tokenization, parsing and the check pass.
 The order reversed between runs. This workload shows no clear overall
 speed advantage for either compiler. Rattle tokenized faster in both runs.
 
+### Matched builds at Python 3.14.10
+
+These runs trained both implementations on the same `tools/*.py` files.
+The machine was the same Ryzen 5 3600, pinned to one logical CPU per run.
+Each run accepted all 655 files of the installed standard library
+(11,834,967 bytes and 1,625,004 tokens). The table gives medians for
+`tokenize` plus `parse_checked`. The matched Rust is the parser at
+`288fa986`, which the Rattle library follows.
+
+| CPU | Matched Rust | Rattle | Rattle / Rust |
+| --- | ---: | ---: | ---: |
+| 2 | 76.86 ms | 80.45 ms | 1.047 |
+| 4 | 76.48 ms | 80.59 ms | 1.054 |
+| 5 | 76.48 ms | 80.60 ms | 1.054 |
+
+By stage, Rattle took 1.077 to 1.086 times as long to tokenize and 1.048
+to 1.052 times as long to parse. Its check pass took 0.856 to 0.860
+times as long. A second set of runs used the Rust parser with the eleven
+[later optimizations](#rust-changes-missing-from-rattle).
+
+| CPU | Current Rust | Rattle | Rattle / Rust |
+| --- | ---: | ---: | ---: |
+| 2 | 70.54 ms | 80.69 ms | 1.144 |
+| 4 | 70.32 ms | 80.87 ms | 1.150 |
+| 5 | 70.29 ms | 80.40 ms | 1.144 |
+
+Before these runs the two implementations gave the same tokens on 141
+fixtures, the same trees on 2,768 fixtures and the same tokens and trees
+on the 655 files. That installation has no `test/` folder, so this
+does not repeat the comparison on the full 1,870-file corpus.
+
 ### Inlining experiment
 
 At `9e945c89` the trainer read 35 Python files. The held-out sample had
@@ -2678,23 +2709,19 @@ corresponding `RuleValue` constructor, including both components of
 pairs and the order of every list. The proof covers conversion of a
 result. Each child parser still needs its own agreement proof.
 
-`tools/native_rules.py` links 36 arms in eight dispatch groups to the
-extracted group methods. The proof composes the child's parser state
-and result with the conversion actually used in that arm. It covers
-thirteen pattern rules, `pass_stmt`, `break_stmt`, `continue_stmt`,
-`global_stmt`, `nonlocal_stmt`, `augassign`,
-`func_type_comment`, `fstring_conversion`, `string`, `import_stmt`, `import_name`,
-`import_from`, `import_from_targets`,
-`import_from_as_name`, `import_from_as_names`, `dotted_name`, `dotted_as_name`,
-`dotted_as_names`, `lambda_param`, `lambda_param_no_default`,
-`lambda_slash_no_default`, `lambda_kwds`
-and `t_lookahead`.
-The contracts impose no agreement condition on other arms.
+`tools/native_rules.py` links all 199 arms in the sixteen dispatch groups
+to the extracted group methods. The proof composes the child's parser
+state and result with the conversion actually used in that arm. For 36
+arms the child's contract holds without a premise about nested calls.
+The other 163 contracts require agreement of the calls one level deeper.
+`linked/RuleReady.antt` discharges that premise for each of these rules
+at every parser state, position and depth. Its `term_at` lemma, for
+example, supplies the agreement of every nested factor.
+A dispatch arm that calls the wrong child stops the generator.
 
-`linked/PublicRule.antt` follows the same 36 rules through the public
-`parse_rule` entry point. The generated `RuleCalls.Covered` type lists
-one constructor per rule. For each of them, every source and token
-slice gives the same answer as the extracted `parse-rule`. This includes
+`linked/PublicRule.antt` follows all 199 rules through the public
+`parse_rule` entry point. For each rule, every source and token slice
+gives the same answer as the extracted `parse-rule`. This includes
 startup failures, errors from the child, misses and the entire
 `RuleMatch` on success. A success uses the returned arena and rule
 value, then computes the end byte from the final token position.

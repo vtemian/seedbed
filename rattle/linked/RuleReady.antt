@@ -1,0 +1,739 @@
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Base.Data use true, false
+from ml.SeedbedPython.FunsPart023 use parse-fstring_full_format_spec
+from ml.SeedbedPython.FunsPart024 use parse-tstring_full_format_spec
+from ml.SeedbedPython.Types use PairItem-key_value-con as mapping,
+    PairItem-Keyword-con as keyword, Separated-comma_type_param-con as parameter_item,
+    Separated-comma_expression-con as expression_item,
+    BinaryLevel-term-con as term, BinaryLevel-sum-con as sum, BinaryLevel-shift_expr-con as shift,
+    BinaryLevel-bitwise_and-con as band, BinaryLevel-bitwise_xor-con as bxor, BinaryLevel-bitwise_or-con as bor
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Assignment as assignment
+use Rattle.seedbed_python.specs.BatchEntry as batch
+use Rattle.seedbed_python.specs.BinaryLevels as levels
+use Rattle.seedbed_python.specs.Blocks as blocks
+use Rattle.seedbed_python.specs.CallInput as call
+use Rattle.seedbed_python.specs.CaseBlock as cases
+use Rattle.seedbed_python.specs.ClassPatterns as class_patterns
+use Rattle.seedbed_python.specs.CommaLists as lists
+use Rattle.seedbed_python.specs.CommaLoop as commas
+use Rattle.seedbed_python.specs.ComparisonEntry as comparison
+use Rattle.seedbed_python.specs.CompoundEntry as entry
+use Rattle.seedbed_python.specs.CompoundReady as compound
+use Rattle.seedbed_python.specs.Comprehension as comp
+use Rattle.seedbed_python.specs.Decorators as decorators
+use Rattle.seedbed_python.specs.Definitions as definitions
+use Rattle.seedbed_python.specs.DeleteStmt as deletion
+use Rattle.seedbed_python.specs.DictDisplay as dictionary
+use Rattle.seedbed_python.specs.DictGather as gather
+use Rattle.seedbed_python.specs.DictPair as entries
+use Rattle.seedbed_python.specs.Disjunction as logic
+use Rattle.seedbed_python.specs.DisplayChoice as display
+use Rattle.seedbed_python.specs.DisplayRules as displays
+use Rattle.seedbed_python.specs.EdgeRules as edge
+use Rattle.seedbed_python.specs.ElseBlock as others
+use Rattle.seedbed_python.specs.ExpressionEntry as expr
+use Rattle.seedbed_python.specs.ExpressionList as several
+use Rattle.seedbed_python.specs.ExpressionReady as expression
+use Rattle.seedbed_python.specs.ForClause as clause
+use Rattle.seedbed_python.specs.ForClauses as clauses
+use Rattle.seedbed_python.specs.ForLoop as loops_for
+use Rattle.seedbed_python.specs.FullFormat as format
+use Rattle.seedbed_python.specs.HandlerChoice as handlers
+use Rattle.seedbed_python.specs.IfChain as ifs
+use Rattle.seedbed_python.specs.KeywordArgument as keywordargument
+use Rattle.seedbed_python.specs.KeywordChoice as keywordchoice
+use Rattle.seedbed_python.specs.LambdaExpr as lamb
+use Rattle.seedbed_python.specs.LambdaReady as lambdas
+use Rattle.seedbed_python.specs.LiteralChoice as literal
+use Rattle.seedbed_python.specs.MappingChoice as mapping_choice
+use Rattle.seedbed_python.specs.MatchStatement as matching
+use Rattle.seedbed_python.specs.MatchSubject as subject
+use Rattle.seedbed_python.specs.NamedExpr as named
+use Rattle.seedbed_python.specs.Nesting as nesting
+use Rattle.seedbed_python.specs.NodeCalls as nodes
+use Rattle.seedbed_python.specs.OperandCursor as cursor
+use Rattle.seedbed_python.specs.OptionalNode as optional
+use Rattle.seedbed_python.specs.ParameterDefault as parameterdefault
+use Rattle.seedbed_python.specs.ParameterEntry as parameterentry
+use Rattle.seedbed_python.specs.ParameterFollow as parameterfollow
+use Rattle.seedbed_python.specs.ParameterName as parametername
+use Rattle.seedbed_python.specs.ParameterReady as parameter
+use Rattle.seedbed_python.specs.ParameterSlash as parameterslash
+use Rattle.seedbed_python.specs.ParameterTail as parametertail
+use Rattle.seedbed_python.specs.PatternAs as single_pattern
+use Rattle.seedbed_python.specs.PatternEntry as closed
+use Rattle.seedbed_python.specs.PatternGather as pattern_gather
+use Rattle.seedbed_python.specs.PatternOr as either
+use Rattle.seedbed_python.specs.PatternPair as pattern_pairs
+use Rattle.seedbed_python.specs.PatternReady as pattern
+use Rattle.seedbed_python.specs.PatternSequence as sequence
+use Rattle.seedbed_python.specs.PositionalArguments as positional
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Replacement as replacement
+use Rattle.seedbed_python.specs.SequenceFront as front
+use Rattle.seedbed_python.specs.SimpleReady as simple
+use Rattle.seedbed_python.specs.SingleTarget as single_target
+use Rattle.seedbed_python.specs.SliceChoice as slicechoice
+use Rattle.seedbed_python.specs.SliceInput as slices
+use Rattle.seedbed_python.specs.StarEntry as star
+use Rattle.seedbed_python.specs.StarList as stars
+use Rattle.seedbed_python.specs.StarredTarget as starred
+use Rattle.seedbed_python.specs.StatementSuffix as suffix
+use Rattle.seedbed_python.specs.StreamFile as file
+use Rattle.seedbed_python.specs.StringDepth as string_depth
+use Rattle.seedbed_python.specs.StringDisplay as shown
+use Rattle.seedbed_python.specs.StringEntry as strings
+use Rattle.seedbed_python.specs.TargetFinal as final
+use Rattle.seedbed_python.specs.TargetInput as targets
+use Rattle.seedbed_python.specs.TargetLoop as loops
+use Rattle.seedbed_python.specs.TargetSequence as tuples
+use Rattle.seedbed_python.specs.TryStatement as attempts
+use Rattle.seedbed_python.specs.TypeAlias as alias
+use Rattle.seedbed_python.specs.TypeParameters as typeparameters
+use Rattle.seedbed_python.specs.TypeVariable as variable
+use Rattle.seedbed_python.specs.UnaryPlans as unary
+use Rattle.seedbed_python.specs.WhileLoop as whiles
+use Rattle.seedbed_python.specs.WithItem as items
+use Rattle.seedbed_python.specs.WithStatement as withs
+use Rattle.seedbed_python.specs.YieldExpr as yields
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Comparison use Enabled as Compared
+from Rattle.seedbed_python.specs.ComparisonCalls use PairNeed
+from Rattle.seedbed_python.specs.Guarded use Domain, Always
+from Rattle.seedbed_python.specs.LambdaDefault use Input as LambdaRequired, MaybeInput as LambdaPossible
+from Rattle.seedbed_python.specs.LambdaExpr use Everywhere
+from Rattle.seedbed_python.specs.LambdaGroups use Input as LambdaSlash
+from Rattle.seedbed_python.specs.LambdaParts use Input as LambdaInput, ParamsInput as LambdaParams
+from Rattle.seedbed_python.specs.LambdaTail use StarInput as LambdaStar
+from Rattle.seedbed_python.specs.NodeRun use every
+from Rattle.seedbed_python.specs.StringPieces use f_format, t_format, f_middle, t_middle
+from Rattle.seedbed_python.specs.Unary use inversion
+from RattleGenerated.Prelude use List, inr
+
+abbrev pub above : ℕ → ℕ
+above = suc
+
+abbrev comparing : model.Compare → Domain
+comparing w xs s i d = Compared xs s i d (project.parser-expression-Compare w)
+
+mod _ (xs : List ℕ) where
+  term_good : (n : ℕ) → Everywhere (levels.input sum n) xs n
+  term_good n = expression.layer xs n term (levels.input term n) (expression.factor xs n)
+
+  sum_good : (n : ℕ) → Everywhere (levels.input shift n) xs n
+  sum_good n = expression.layer xs n sum (levels.input sum n) (term_good n)
+
+  shift_good : (n : ℕ) → Everywhere (levels.input band n) xs n
+  shift_good n = expression.layer xs n shift (levels.input shift n) (sum_good n)
+
+  band_good : (n : ℕ) → Everywhere (levels.input bxor n) xs n
+  band_good n = expression.layer xs n band (levels.input band n) (shift_good n)
+
+  everywhere : (n : ℕ) → Everywhere named.Expr xs n
+  everywhere n s i b less = compound.expr_at xs s i b
+
+  all : (n : ℕ) → Everywhere (targets.elements n (expr.layers n).1) xs n
+  all n = expression.elements xs n (expression.layers xs n)
+
+  below : (d : ℕ) (s : Parser) (i b : ℕ) → b < d → replacement.rhs xs s i b
+  below d s i b less = (suc b, simple.annotated_ready xs (suc b) s i b (grind only))
+
+  pieces : (d b : ℕ) → b ≤ d → string_depth.Pieces xs d (below d) d b
+  pieces d b bound = string_depth.fields xs d (below d) d b bound bound
+
+mod _ (xs : List ℕ) (s : Parser) (i d : ℕ) where
+  below_next : d < suc d
+  below_next = grind only
+
+  abbrev Expr : Domain
+  Expr = expr.roll (suc d)
+
+  exprs : Everywhere Expr xs (suc d)
+  exprs = expression.expression_ready xs (suc d)
+
+  abbrev Places : Domain
+  Places = (expr.inputs (suc d)).1
+
+  places : Everywhere Places xs (suc d)
+  places = expression.targets_ready xs (suc d)
+
+  compared : (w : model.Compare) → comparing w xs s i d
+  compared w m eq _ _ _ j _ = expression.available xs (suc d) s j m (grind only eq)
+
+  tuple_ready : displays.parse_tuple_plan.1 xs s i d
+  tuple_ready m eq _ = (compound.star_ready xs s (i + 1) m, λ mid h _ _. compound.stars xs mid (h.end + 1) m)
+
+  list_ready : displays.parse_list_plan.1 xs s i d
+  list_ready m eq _ = compound.stars xs s (i + 1) m
+
+  set_ready : displays.parse_set_plan.1 xs s i d
+  set_ready m eq _ = compound.stars xs s (i + 1) m
+
+  group_ready : edge.parse_group-plan.1 xs s i d
+  group_ready m eq _ =
+      (suc m, (simple.yield_ready xs (suc m) s (i + 1) m (grind only), λ mid _. compound.named_ready xs mid (i + 1) m))
+
+  generator_ready : (comp.generator (Expr, Places)).1 xs s i d
+  generator_ready = expression.generator xs (suc d) Expr exprs Places places s i d below_next
+
+  listcomp_ready : (comp.list (Expr, Places)).1 xs s i d
+  listcomp_ready = expression.list xs (suc d) Expr exprs Places places s i d below_next
+
+  setcomp_ready : (comp.set (Expr, Places)).1 xs s i d
+  setcomp_ready = expression.set xs (suc d) Expr exprs Places places s i d below_next
+
+  dictcomp_ready : (comp.dict (Expr, Places)).1 xs s i d
+  dictcomp_ready = expression.dictcomp xs (suc d) Expr exprs Places places s i d below_next
+
+  dictionary_ready : (dictionary.plan Expr).1 xs s i d
+  dictionary_ready = expression.dict_ready xs (suc d) Expr exprs s i d below_next
+
+mod _ (xs : List ℕ) (s : Parser) (i d : ℕ) where
+  less : d < suc d
+  less = grind only
+
+  abbrev F : Domain
+  F = expr.roll (suc d)
+
+  f : Everywhere F xs (suc d)
+  f = expression.expression_ready xs (suc d)
+
+  abbrev T : Domain
+  T = (expr.inputs (suc d)).1
+
+  t : Everywhere T xs (suc d)
+  t = expression.targets_ready xs (suc d)
+
+  abbrev S : Domain
+  S = targets.elements (suc d) (expr.layers (suc d)).1
+
+  abbrev C : Domain
+  C = closed.layer (suc d)
+
+  c : Everywhere C xs (suc d)
+  c = pattern.layer_ready xs (suc d)
+
+  abbrev L : Domain
+  L = nesting.lines (suc d)
+
+  l : Everywhere L xs (suc d)
+  l = compound.enabled xs (suc d) (nesting.compound (suc d)) (compound.compound_ready xs (suc d))
+
+  pub args_at : positional.Input (suc d) xs s i d
+  args_at = expression.arguments xs (suc d) F f s i d less
+
+  pub kwargs_at : keywordchoice.Input (suc d) xs s i d
+  kwargs_at = expression.keywords xs (suc d) F f s i d less
+
+  pub starred_expression_at : (slicechoice.starred (suc d)).1 xs s i d
+  starred_expression_at = λ m eq _. f s (i + 1) m (grind only eq)
+
+  pub kwarg_or_starred_at : (keywordargument.single (suc d)).1 xs s i d
+  kwarg_or_starred_at m eq =
+      ((λ _. compound.expr_at xs s (i + 2) m), λ mid _ c down _. f mid (i + 1) c (grind only (eq, down)))
+
+  pub kwarg_or_double_starred_at : keywordargument.double.1 xs s i d
+  kwarg_or_double_starred_at =
+      λ m eq. ((λ _. compound.expr_at xs s (i + 2) m), λ mid _ _. compound.expr_at xs mid (i + 1) m)
+
+  pub block_at : blocks.Input L xs s i d
+  block_at = compound.block xs (suc d) L l s i d less
+
+  pub decorators_at : decorators.Input xs s i d
+  decorators_at = compound.decor_ready xs s i d
+
+  pub if_stmt_at : ifs.Input L xs s i d
+  if_stmt_at = compound.if_ready xs (suc d) L l s i d less
+
+  pub elif_stmt_at : ifs.rest L (suc d) xs s i d
+  elif_stmt_at = compound.chain xs (suc d) L l (suc d) s i d less less
+
+  pub else_block_at : others.Input L xs s i d
+  else_block_at = compound.else_ready xs (suc d) L l s i d less
+
+  pub while_stmt_at : whiles.Input L xs s i d
+  while_stmt_at = compound.while_ready xs (suc d) L l s i d less
+
+  pub for_stmt_at : loops_for.Input L xs s i d
+  for_stmt_at = compound.for_ready xs (suc d) L l s i d less
+
+  pub with_stmt_at : withs.Input L xs s i d
+  with_stmt_at = compound.with_ready xs (suc d) L l s i d less
+
+  pub with_item_at : items.Input xs s i d
+  with_item_at = compound.item_ready xs s i d
+
+  pub try_stmt_at : attempts.Input L xs s i d
+  try_stmt_at = compound.try_ready xs (suc d) L l s i d less
+
+  pub except_block_at : handlers.Input L xs s i d
+  except_block_at = compound.handler xs (suc d) L l s i d less
+
+  pub except_star_block_at : handlers.StarInput L xs s i d
+  except_star_block_at = compound.star_handler xs (suc d) L l s i d less
+
+  pub finally_block_at : others.FinalInput L xs s i d
+  finally_block_at = compound.final_ready xs (suc d) L l s i d less
+
+  pub for_if_clauses_at : clauses.Input T xs s i d
+  for_if_clauses_at = expression.clauses_ready xs (suc d) F f T t s i d less
+
+  pub for_if_clause_at : clause.Input T xs s i d
+  for_if_clause_at = expression.clause_ready xs (suc d) F f T t s i d less
+
+  pub function_def_at : definitions.FunctionInput L xs s i d
+  function_def_at = compound.function_input xs (suc d) L l s i d less
+
+  pub function_def_raw_at : (definitions.raw_function L).1 xs s i d
+  function_def_raw_at = λ m eq. compound.function_header xs (suc d) L l s i m (grind only eq)
+
+  pub class_def_at : definitions.ClassInput L xs s i d
+  class_def_at = compound.class_input xs (suc d) L l s i d less
+
+  pub class_def_raw_at : (definitions.plain L).1 xs s i d
+  class_def_raw_at = λ m eq. compound.class_ready xs (suc d) L l s i m (grind only eq)
+
+  pub slice_at : slices.One F xs s i d
+  slice_at = expression.one xs (suc d) F f s i d less
+
+  pub double_starred_kvpairs_at : (gather.plan F).1 xs s i d
+  double_starred_kvpairs_at =
+      λ m eq. let small : m < suc d = grind only eq in
+      (expression.pair_item xs (suc d) F f s i m small,
+       λ mid h _ x _. expression.pair_run xs (suc d) F f mid h.end m small)
+
+  pub double_starred_kvpair_at : (entries.item F).1 xs s i d
+  double_starred_kvpair_at = expression.pair_item xs (suc d) F f s i d less
+
+  pub kvpair_at : (entries.entry F).1 xs s i d
+  kvpair_at = expression.keyed xs (suc d) F f s i d less
+
+  pub star_expressions_at : stars.Enabled (suc d) xs s i d
+  star_expressions_at = simple.stars_ready xs (suc d) s i d less
+
+  pub star_expression_at : star.Enabled (suc d) xs s i d
+  star_expression_at = simple.item_ready xs (suc d) s i d less
+
+  pub expression_at : Always xs s i d
+  expression_at = tt
+
+  pub named_expression_at : named.Enabled xs s i d
+  named_expression_at = compound.named_ready xs s i d
+
+  pub assignment_expression_at : named.assignment.1 xs s i d
+  assignment_expression_at = λ m eq _. compound.expr_at xs s (i + 2) m
+
+  pub disjunction_at : logic.Enabled xs s i d
+  disjunction_at = expression.test xs (suc d) s i d less
+
+  pub conjunction_at : cursor.Conjunction xs s i d
+  conjunction_at = expression.conjunct xs (suc d) s i d less
+
+  pub inversion_at : unary.roll inversion (suc d) xs s i d
+  inversion_at = expression.inverted xs (suc d) (suc d) s i d less (grind only)
+
+  pub comparison_at : comparison.Enabled xs s i d
+  comparison_at = expression.compare xs (suc d) s i d less
+
+  pub bitwise_or_at : Always xs s i d
+  bitwise_or_at = tt
+
+  pub bitwise_xor_at : levels.input bor (suc d) xs s i d
+  bitwise_xor_at = expression.layer xs (suc d) bxor (levels.input bxor (suc d)) (band_good xs (suc d)) s i d less
+
+  pub bitwise_and_at : levels.input bxor (suc d) xs s i d
+  bitwise_and_at = band_good xs (suc d) s i d less
+
+  pub shift_expr_at : levels.input band (suc d) xs s i d
+  shift_expr_at = shift_good xs (suc d) s i d less
+
+  pub sum_at : levels.input shift (suc d) xs s i d
+  sum_at = sum_good xs (suc d) s i d less
+
+  pub term_at : levels.input sum (suc d) xs s i d
+  term_at = term_good xs (suc d) s i d less
+
+  pub factor_at : unary.roll unary.signs (suc d) xs s i d
+  factor_at = expression.signs xs (suc d) (suc d) s i d (grind only)
+
+  pub power_at : unary.PowerNeed (unary.roll unary.signs (suc d)) xs s i d
+  power_at =
+      λ m eq. ((λ e deep. ((λ _. tt), λ _ _. tt)), λ mid left _ _.
+        expression.signs xs (suc d) (suc d) mid (left.end + 1) m (grind only eq))
+
+  pub await_primary_at : nodes.parse_await_primary-plan.1 xs s i d
+  await_primary_at = λ e deep. ((λ _. tt), λ _ _. tt)
+
+  pub primary_at : Always xs s i d
+  primary_at = tt
+
+  pub atom_at : display.Allowed xs s i d
+  atom_at =
+      λ m eq. (inr (λ _. pattern.strings_ready xs s i m),
+       (λ mid _ _. (tuple_ready xs mid i m, λ s1 _. (group_ready xs s1 i m, λ s2 _. (suc m, generator_ready xs s2 i m)))),
+       (λ mid _ _. (list_ready xs mid i m, λ s1 _. (suc m, listcomp_ready xs s1 i m))),
+       (λ mid _ _. ((suc m, dictionary_ready xs mid i m), λ s1 _.
+        (set_ready xs s1 i m, λ s2 _. ((suc m, dictcomp_ready xs s2 i m), λ s3 _. (suc m, setcomp_ready xs s3 i m))))))
+
+  pub group_at : edge.parse_group-plan.1 xs s i d
+  group_at = group_ready xs s i d
+
+  pub lambdef_at : (lamb.entry F).1 xs s i d
+  lambdef_at = expression.lambda_body xs (suc d) F f s i d less
+
+  pub compare_op_bitwise_or_pair_at : PairNeed xs s i d
+  compare_op_bitwise_or_pair_at = expression.pair_ready xs (suc d) s i d less
+
+  pub tuple_at : displays.parse_tuple_plan.1 xs s i d
+  tuple_at = tuple_ready xs s i d
+
+  pub list_at : displays.parse_list_plan.1 xs s i d
+  list_at = list_ready xs s i d
+
+  pub set_at : displays.parse_set_plan.1 xs s i d
+  set_at = set_ready xs s i d
+
+  pub slices_at : slices.Slices F xs s i d
+  slices_at = expression.slices xs (suc d) F f s i d less
+
+  pub genexp_at : (comp.generator (F, T)).1 xs s i d
+  genexp_at = generator_ready xs s i d
+
+  pub listcomp_at : (comp.list (F, T)).1 xs s i d
+  listcomp_at = listcomp_ready xs s i d
+
+  pub dict_at : (dictionary.plan F).1 xs s i d
+  dict_at = dictionary_ready xs s i d
+
+  pub dictcomp_at : (comp.dict (F, T)).1 xs s i d
+  dictcomp_at = dictcomp_ready xs s i d
+
+  pub setcomp_at : (comp.set (F, T)).1 xs s i d
+  setcomp_at = setcomp_ready xs s i d
+
+  pub arguments_at : call.Input F xs s i d
+  arguments_at = expression.call_ready xs (suc d) F f s i d less
+
+  pub yield_expr_at : (yields.expression (suc d)).1 xs s i d
+  yield_expr_at = simple.yield_ready xs (suc d) s i d less
+
+  pub eq_bitwise_or_at : comparing model.Compare-Eq-con xs s i d
+  eq_bitwise_or_at = compared xs s i d model.Compare-Eq-con
+
+  pub noteq_bitwise_or_at : comparing model.Compare-not_eq-con xs s i d
+  noteq_bitwise_or_at = compared xs s i d model.Compare-not_eq-con
+
+  pub lte_bitwise_or_at : comparing model.Compare-lt_e-con xs s i d
+  lte_bitwise_or_at = compared xs s i d model.Compare-lt_e-con
+
+  pub lt_bitwise_or_at : comparing model.Compare-Lt-con xs s i d
+  lt_bitwise_or_at = compared xs s i d model.Compare-Lt-con
+
+  pub gte_bitwise_or_at : comparing model.Compare-gt_e-con xs s i d
+  gte_bitwise_or_at = compared xs s i d model.Compare-gt_e-con
+
+  pub gt_bitwise_or_at : comparing model.Compare-Gt-con xs s i d
+  gt_bitwise_or_at = compared xs s i d model.Compare-Gt-con
+
+  pub notin_bitwise_or_at : comparing model.Compare-not_in-con xs s i d
+  notin_bitwise_or_at = compared xs s i d model.Compare-not_in-con
+
+  pub in_bitwise_or_at : comparing model.Compare-In-con xs s i d
+  in_bitwise_or_at = compared xs s i d model.Compare-In-con
+
+  pub isnot_bitwise_or_at : comparing model.Compare-is_not-con xs s i d
+  isnot_bitwise_or_at = compared xs s i d model.Compare-is_not-con
+
+  pub is_bitwise_or_at : comparing model.Compare-is-con xs s i d
+  is_bitwise_or_at = compared xs s i d model.Compare-is-con
+
+  pub expressions_at : several.Enabled (suc d) xs s i d
+  expressions_at m eq =
+      let small : m < suc d = grind only eq in
+      ((f s i m small, λ mid h _. expression.rest xs (suc d) expression_item F f mid h.end m small),
+       λ mid _. (f mid i m small, λ last _. f last i m small))
+
+  pub star_named_expressions_at : (lists.plan lists.named true).1 xs s i d
+  star_named_expressions_at = compound.stars xs s i d
+
+  pub star_named_expression_at : named.star.1 xs s i d
+  star_named_expression_at = compound.star_ready xs s i d
+
+  pub lambda_params_at : LambdaParams xs s i d
+  lambda_params_at = lambdas.lambda_ready xs (suc d) d (λ t j b down. f t j b (grind only down)) s i
+
+  pub lambda_parameters_at : LambdaInput xs s i d
+  lambda_parameters_at = lambdas.parameters xs d (everywhere xs d) s i
+
+  pub lambda_slash_with_default_at : LambdaSlash xs s i d
+  lambda_slash_with_default_at = lambdas.slash xs d (everywhere xs d) s i
+
+  pub lambda_star_etc_at : LambdaStar xs s i d
+  lambda_star_etc_at = lambdas.star xs d (everywhere xs d) s i
+
+  pub lambda_param_with_default_at : LambdaRequired xs s i d
+  lambda_param_with_default_at = lambdas.required xs d (everywhere xs d) s i
+
+  pub lambda_param_maybe_default_at : LambdaPossible xs s i d
+  lambda_param_maybe_default_at = lambdas.possible xs d (everywhere xs d) s i
+
+  pub params_at : parameterentry.Enabled xs s i d
+  params_at = parameter.parameters_ready xs s i d
+
+  pub parameters_at : parameterentry.parameters.1 xs s i d
+  parameters_at = λ m eq. parameter.body xs s i m
+
+  pub slash_no_default_at : parameterslash.Input xs s i d
+  slash_no_default_at = parameter.plain_slash xs s i d
+
+  pub slash_with_default_at : parameterslash.DefaultInput xs s i d
+  slash_with_default_at = parameter.default_slash xs s i d
+
+  pub star_etc_at : parametertail.StarInput xs s i d
+  star_etc_at = parameter.star xs s i d
+
+  pub kwds_at : parameterfollow.KwInput xs s i d
+  kwds_at = parameter.keywords xs s i d
+
+  pub param_no_default_at : parameterfollow.PlainInput xs s i d
+  param_no_default_at = parameter.ordinary xs s i d
+
+  pub param_no_default_star_annotation_at : parameterfollow.StarInput xs s i d
+  param_no_default_star_annotation_at = parameter.variadic xs s i d
+
+  pub param_with_default_at : parameterdefault.Input xs s i d
+  param_with_default_at = parameter.required xs s i d
+
+  pub param_maybe_default_at : parameterdefault.MaybeInput xs s i d
+  param_maybe_default_at = parameter.possible xs s i d
+
+  pub param_at : parametername.Input xs s i d
+  param_at = parameter.named xs s i d
+
+  pub param_star_annotation_at : parametername.StarInput xs s i d
+  param_star_annotation_at = parameter.unpacked xs s i d
+
+  pub annotation_at : edge.parse_annotation-plan.1 xs s i d
+  annotation_at = parameter.annotation xs s i d
+
+  pub star_annotation_at : edge.parse_star_annotation-plan.1 xs s i d
+  star_annotation_at = parameter.starred xs s i d
+
+  pub default_at : edge.parse_default-plan.1 xs s i d
+  default_at = parameter.value xs s i d
+
+  pub match_stmt_at : matching.Input L xs s i d
+  match_stmt_at = compound.match_ready xs (suc d) L l s i d less
+
+  pub subject_expr_at : subject.Input xs s i d
+  subject_expr_at = compound.subject_ready xs s i d
+
+  pub case_block_at : cases.Input L xs s i d
+  case_block_at = compound.case_ready xs (suc d) L l s i d less
+
+  pub guard_at : edge.parse_guard-plan.1 xs s i d
+  guard_at = compound.guard_ready xs s i d
+
+  pub patterns_at : sequence.Input C xs s i d
+  patterns_at = pattern.sequence_ready xs (suc d) C c s i d less
+
+  pub pattern_at : single_pattern.Input C xs s i d
+  pattern_at = pattern.one xs (suc d) C c s i d less
+
+  pub as_pattern_at : single_pattern.AsInput C xs s i d
+  as_pattern_at = pattern.as_ready xs (suc d) C c s i d less
+
+  pub or_pattern_at : either.Enabled C xs s i d
+  or_pattern_at = pattern.any_ready xs (suc d) C c s i d less
+
+  pub closed_pattern_at : closed.Enabled (closed.layer d) xs s i d
+  closed_pattern_at = c s i d less
+
+  pub literal_pattern_at : literal.PatternInput xs s i d
+  literal_pattern_at = pattern.literal_ready xs s i d
+
+  pub literal_expr_at : literal.ExprInput xs s i d
+  literal_expr_at = pattern.constant_ready xs s i d
+
+  pub group_pattern_at : (edge.parse_group_pattern-plan C).1 xs s i d
+  group_pattern_at = pattern.grouped xs (suc d) C c s i d less
+
+  pub sequence_pattern_at : (display.sequence C).1 xs s i d
+  sequence_pattern_at = pattern.enclosed xs (suc d) C c s i d less
+
+  pub open_sequence_pattern_at : (front.pattern_at C).1 xs s i d
+  open_sequence_pattern_at = pattern.opened xs (suc d) C c s i d less
+
+  pub maybe_sequence_pattern_at : (lists.plan (commas.maybe_at C) true).1 xs s i d
+  maybe_sequence_pattern_at = pattern.items xs (suc d) C c s i d less
+
+  pub maybe_star_pattern_at : single_pattern.Maybe (single_pattern.Input C) xs s i d
+  maybe_star_pattern_at = pattern.maybe xs (suc d) C c s i d less
+
+  pub mapping_pattern_at : mapping_choice.Input C xs s i d
+  mapping_pattern_at = pattern.mapped xs (suc d) C c s i d less
+
+  pub items_pattern_at : pattern_gather.Input C mapping xs s i d
+  items_pattern_at = pattern.pairs_ready xs (suc d) C c mapping s i d less
+
+  pub key_value_pattern_at : pattern_pairs.Input (single_pattern.Input C) mapping xs s i d
+  key_value_pattern_at = pattern.pair xs (suc d) C c mapping s i d less
+
+  pub class_pattern_at : class_patterns.Input C xs s i d
+  class_pattern_at = pattern.class_ready xs (suc d) C c s i d less
+
+  pub positional_patterns_at : (lists.plan (commas.positional_at C) false).1 xs s i d
+  positional_patterns_at = pattern.positional xs (suc d) C c s i d less
+
+  pub keyword_patterns_at : pattern_gather.Input C keyword xs s i d
+  keyword_patterns_at = pattern.pairs_ready xs (suc d) C c keyword s i d less
+
+  pub keyword_pattern_at : pattern_pairs.Input (single_pattern.Input C) keyword xs s i d
+  keyword_pattern_at = pattern.pair xs (suc d) C c keyword s i d less
+
+  pub file_at : file.Need xs s i d
+  file_at = λ m eq. (suc m, compound.lines_ready xs m s i)
+
+  pub statements_at : nesting.lines (suc d) xs s i d
+  statements_at = compound.lines_ready xs d s i
+
+  pub statement_at : batch.Input (nesting.compound (suc d)) xs s i d
+  statement_at =
+      λ m eq. (compound.compound_ready xs (suc d) s i m (grind only eq), λ mid _. simple.simple_ready xs mid i m)
+
+  pub simple_stmts_at : batch.SimpleInput xs s i d
+  simple_stmts_at = simple.simple_ready xs s i d
+
+  pub simple_stmt_at : Always xs s i d
+  simple_stmt_at = tt
+
+  pub compound_stmt_at : entry.Input (nesting.lines d) xs s i d
+  compound_stmt_at = compound.compound_ready xs (suc d) s i d less
+
+  pub type_alias_at : alias.Enabled xs s i d
+  type_alias_at = simple.alias_ready xs s i d
+
+  pub raise_stmt_at : suffix.retry.1 xs s i d
+  raise_stmt_at = simple.raise_ready xs s i d
+
+  pub del_stmt_at : deletion.deletePlan.1 xs s i d
+  del_stmt_at = simple.delete_ready xs s i d
+
+  pub yield_stmt_at : (yields.line (suc d)).1 xs s i d
+  yield_stmt_at = simple.line_ready xs (suc d) s i d less
+
+  pub assert_stmt_at : suffix.checked.1 xs s i d
+  assert_stmt_at = simple.assert_ready xs s i d
+
+  pub annotated_rhs_at : (yields.annotated (suc d)).1 xs s i d
+  annotated_rhs_at = simple.annotated_ready xs (suc d) s i d less
+
+  pub assignment_at : assignment.Input (suc d) xs s i d
+  assignment_at = simple.assignment_ready xs (suc d) s i d less
+
+  pub return_stmt_at : (optional.back (suc d)).1 xs s i d
+  return_stmt_at = simple.back_ready xs (suc d) s i d less
+
+  pub strings_at : strings.Enabled xs s i d
+  strings_at = pattern.strings_ready xs s i d
+
+  pub fstring_at : (shown.f (replacement.formatted d)).1 xs s i d
+  fstring_at m eq seen = every f_middle (replacement.formatted d) xs m (pieces xs d m (grind only eq)).0 s (i + 1)
+
+  pub fstring_middle_at : replacement.formatted d xs s i d
+  fstring_middle_at = (pieces xs d d (grind only)).0 s i
+
+  pub fstring_replacement_field_at : (replacement.f (replacement.formatted d)).1 xs s i d
+  fstring_replacement_field_at =
+      string_depth.field xs d (below xs d) false f_format (replacement.formatted d) parse-fstring_full_format_spec d
+          (grind only) (λ m down. (pieces xs d m (grind only down)).0) s i
+
+  pub fstring_full_format_spec_at : (format.plan f_format (replacement.formatted d)).1 xs s i d
+  fstring_full_format_spec_at =
+      λ m eq seen. every f_format (replacement.formatted d) xs m (pieces xs d m (grind only eq)).0 s (i + 1)
+
+  pub fstring_format_spec_at : replacement.formatted d xs s i d
+  fstring_format_spec_at = (pieces xs d d (grind only)).0 s i
+
+  pub tstring_at : (shown.parsed (replacement.middle_t d)).1 xs s i d
+  tstring_at m eq seen = every t_middle (replacement.middle_t d) xs m (pieces xs d m (grind only eq)).2 s (i + 1)
+
+  pub tstring_middle_at : replacement.middle_t d xs s i d
+  tstring_middle_at = (pieces xs d d (grind only)).2 s i
+
+  pub tstring_replacement_field_at : (replacement.t (replacement.format_t d)).1 xs s i d
+  tstring_replacement_field_at =
+      string_depth.field xs d (below xs d) true t_format (replacement.format_t d) parse-tstring_full_format_spec d
+          (grind only) (λ m down. (pieces xs d m (grind only down)).1) s i
+
+  pub tstring_full_format_spec_at : (format.plan t_format (replacement.format_t d)).1 xs s i d
+  tstring_full_format_spec_at =
+      λ m eq seen. every t_format (replacement.format_t d) xs m (pieces xs d m (grind only eq)).1 s (i + 1)
+
+  pub tstring_format_spec_at : replacement.format_t d xs s i d
+  tstring_format_spec_at = (pieces xs d d (grind only)).1 s i
+
+  pub tstring_format_spec_replacement_field_at : (replacement.inner (replacement.format_t d)).1 xs s i d
+  tstring_format_spec_replacement_field_at =
+      string_depth.field xs d (below xs d) false t_format (replacement.format_t d) parse-tstring_full_format_spec d
+          (grind only) (λ m down. (pieces xs d m (grind only down)).1) s i
+
+  pub star_targets_at : T xs s i d
+  star_targets_at = t s i d less
+
+  pub star_targets_list_seq_at : (lists.plan (loops.target (suc d)) true).1 xs s i d
+  star_targets_list_seq_at =
+      λ m eq. expression.series xs (suc d) S (all xs (suc d)) commas.target s i m (grind only eq)
+
+  pub star_targets_tuple_seq_at : (tuples.sequence (suc d)).1 xs s i d
+  star_targets_tuple_seq_at = expression.target_tuple xs (suc d) S (all xs (suc d)) s i d less
+
+  pub star_target_at : starred.roll (suc d) xs s i d
+  star_target_at = expression.starred_ready xs (suc d) s i d less
+
+  pub target_with_star_atom_at : (expr.layers (suc d)).1.0 xs s i d
+  target_with_star_atom_at = (expression.layers xs (suc d)).1 s i d less
+
+  pub star_atom_at : (final.star (suc d)).1 xs s i d
+  star_atom_at =
+      expression.writing xs (suc d) S (all xs (suc d)) (expr.layers (suc d)).1.0 (expression.layers xs (suc d)).1 s i d less
+
+  pub single_target_at : single_target.roll (suc d) xs s i d
+  single_target_at = simple.single_ready xs (suc d) s i d less
+
+  pub single_subscript_attribute_target_at : (final.single (suc d)).1 xs s i d
+  single_subscript_attribute_target_at = simple.member_ready xs (suc d) s i d less
+
+  pub t_primary_at : Always xs s i d
+  t_primary_at = tt
+
+  pub del_targets_at : (lists.plan (loops.deleting (suc d)) true).1 xs s i d
+  del_targets_at = simple.remove_ready xs (suc d) s i d less
+
+  pub del_target_at : (expr.layers (suc d)).1.1 xs s i d
+  del_target_at = expression.removed_ready xs (suc d) s i d less
+
+  pub del_t_atom_at : (final.deletion (suc d)).1 xs s i d
+  del_t_atom_at =
+      expression.removal xs (suc d) (expr.layers (suc d)).1.1 (expression.removed_ready xs (suc d)) s i d less
+
+  pub type_params_at : typeparameters.Input xs s i d
+  type_params_at = simple.parameters_ready xs s i d
+
+  pub type_param_seq_at : typeparameters.sequence.1 xs s i d
+  type_param_seq_at =
+      λ m eq. (simple.parameter_ready xs s i m,
+       λ mid h _. simple.rest_ready xs parameter_item variable.plan.1 (simple.parameter_ready xs) mid h.end m)
+
+  pub type_param_at : variable.plan.1 xs s i d
+  type_param_at = simple.parameter_ready xs s i d
+
+  pub type_param_bound_at : edge.parse_type_param_bound-plan.1 xs s i d
+  type_param_bound_at = λ m eq _. compound.expr_at xs s (i + 1) m
+
+  pub type_param_default_at : edge.parse_type_param_default-plan.1 xs s i d
+  type_param_default_at = λ m eq _. compound.expr_at xs s (i + 1) m
+
+  pub type_param_starred_default_at : edge.parse_type_param_starred_default-plan.1 xs s i d
+  type_param_starred_default_at = λ m eq _. (suc m, simple.item_ready xs (suc m) s (i + 1) m (grind only))
