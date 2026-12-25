@@ -1,6 +1,6 @@
 use crate::house::sql_text::is_space;
 
-const HOLE: char = '\u{fffc}';
+pub(super) const HOLE: char = '\u{fffc}';
 const OBJECTS: [&str; 11] = [
     "TABLE",
     "INDEX",

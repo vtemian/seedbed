@@ -1,6 +1,7 @@
 use seedbed_project::{read_file, templates};
-use seedbed_python_ast::{LineIndex, Position};
+use seedbed_python_ast::LineIndex;
 
+use super::WHOLE_FILE;
 use crate::diagnostic::ProjectDiagnostics;
 use crate::docs::markup::{Attribute, Tag, tags};
 use crate::rule::{Check, Origin, Rule};
@@ -12,7 +13,6 @@ const INLINE_SCRIPT: &str = "inline script; move it to a bundle under assets/jav
 const INLINE_STYLE: &str = "inline style attribute; use a class";
 const INLINE_HANDLER: &str =
     "inline event handler attribute; attach it from a bundle under assets/javascript";
-const WHOLE_FILE: Position = Position { line: 0, column: 0 };
 
 pub(crate) const TEMPLATE_MARKUP: Rule = Rule {
     name: "template-markup",

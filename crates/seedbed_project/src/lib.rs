@@ -23,7 +23,7 @@ pub use config::{
 };
 pub use contract::{IgnoredImport, Layer, LayerModule, ModuleExpression};
 pub use discover::{
-    SourceFile, discover, hidden_by_ignores, listed_files, templates, unmatched_pattern,
+    Listing, SourceFile, discover, hidden_by_ignores, listed_files, templates, unmatched_pattern,
 };
 pub use error::ProjectError;
 pub use facts::FileFacts;

@@ -496,6 +496,69 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_run_names_the_module_a_relative_import_starts_from() {
+        let root = project("relative", &[]);
+        fs::create_dir_all(root.join("pkg")).expect("writable");
+        fs::write(root.join("pkg/__init__.py"), "").expect("writable");
+        fs::write(
+            root.join("pkg/a.py"),
+            "from .config import settings\nX = settings.name\n",
+        )
+        .expect("writable");
+        let text = "[tool.seedbed]\nsource = [\".\"]\nsettings = \"pkg.config.settings\"\n";
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse(text).expect("valid"),
+            rules: all(),
+        };
+        let file = SourceFile {
+            path: "pkg/a.py".to_owned(),
+            role: Role::Production,
+        };
+        let report = runner.run_part(vec![file]).expect("readable");
+        let found = rows(&report);
+        let found: Vec<&String> = found
+            .iter()
+            .filter(|row| row.contains("import-time-config"))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "pkg/a.py:2:5: import-time-config: settings.name: settings read at import time; read it inside the function that needs it"
+            ]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_is_named_and_the_other_guides_are_still_read() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = project(
+            "locked",
+            &[("AGENTS.md", b"`src/none.py`\n"), ("a.py", b"x = 1\n")],
+        );
+        for folder in ["src", "data"] {
+            fs::create_dir_all(root.join(folder)).expect("writable");
+        }
+        let mode = |bits| fs::Permissions::from_mode(bits);
+        fs::set_permissions(root.join("data"), mode(0o000)).expect("the mode is set");
+        let report = run(&root, &[("a.py", Role::Production)], all());
+        fs::set_permissions(root.join("data"), mode(0o755)).expect("the mode is restored");
+        let found: Vec<String> = rows(&report.expect("readable"))
+            .into_iter()
+            .filter(|row| row.contains("doc-paths"))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                "AGENTS.md:1:1: doc-paths: src/none.py does not exist",
+                "data:0:0: doc-paths: cannot be read: Permission denied (os error 13)",
+            ]
+        );
+    }
+
+    #[test]
     fn a_range_can_carry_a_subject_that_an_allow_entry_names() {
         let root = project("ranged", &[("a.py", b"y = x\n")]);
         let files = [("a.py", Role::Production)];

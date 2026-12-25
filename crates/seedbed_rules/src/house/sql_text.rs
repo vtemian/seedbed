@@ -6,11 +6,10 @@ use seedbed_python_ast::{Constant, Field};
 
 use crate::diagnostic::Diagnostics;
 use crate::house::reporting::{report, repr};
-use crate::house::sql_shape::is_sql;
+use crate::house::sql_shape::{HOLE, is_sql};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const HOLE: char = '\u{fffc}';
 const SHOWN: usize = 40;
 
 pub(crate) const SQL_TEXT: Rule = Rule {

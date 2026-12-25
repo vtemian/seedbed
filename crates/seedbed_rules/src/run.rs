@@ -10,7 +10,7 @@ use std::thread::{self, ScopedJoinHandle, available_parallelism};
 use std::time::Duration;
 
 use seedbed_project::{
-    AllowEntry, Allowances, Config, FileFacts, ModuleRoots, ProjectError, ProjectIndex,
+    AllowEntry, Allowances, Config, FileFacts, Module, ModuleRoots, ProjectError, ProjectIndex,
     PythonVersion, Role, SourceFile, read_file,
 };
 use seedbed_python::TextRange;
@@ -38,6 +38,7 @@ pub struct FileContext<'run> {
     pub ast: &'run Ast,
     pub semantic: &'run Semantic,
     pub config: &'run Config,
+    pub module: Option<&'run Module>,
 }
 
 pub struct RefusedFile<'run> {
@@ -171,6 +172,7 @@ type Queue<'run> = Mutex<Enumerate<Iter<'run, SourceFile>>>;
 struct Parsed {
     ast: Ast,
     semantic: Semantic,
+    module: Option<Module>,
 }
 
 struct Analysed {
@@ -311,13 +313,11 @@ impl Runner<'_> {
         workers: usize,
         scope: Scope,
     ) -> Result<Vec<Analysed>, ProjectError> {
-        let is_whole = scope == Scope::Whole;
-        let roots = is_whole.then(|| ModuleRoots::new(self.root, self.config));
-        let roots = roots.as_ref();
+        let roots = &ModuleRoots::new(self.root, self.config);
         let queue = Mutex::new(files.iter().enumerate());
-        let mut done = thread::scope(|scope| {
+        let mut done = thread::scope(|threads| {
             let running: Vec<_> = (0..workers)
-                .map(|_| scope.spawn(|| self.work(&queue, roots)))
+                .map(|_| threads.spawn(|| self.work(&queue, roots, scope)))
                 .collect();
             running.into_iter().flat_map(finished).collect::<Vec<_>>()
         });
@@ -328,11 +328,12 @@ impl Runner<'_> {
     fn work(
         &self,
         queue: &Queue<'_>,
-        roots: Option<&ModuleRoots>,
+        roots: &ModuleRoots,
+        scope: Scope,
     ) -> Vec<(usize, Result<Analysed, ProjectError>)> {
         let mut done = Vec::new();
         while let Some((at, file)) = next(queue) {
-            done.push((at, self.analyse(at, file, roots)));
+            done.push((at, self.analyse(at, file, roots, scope)));
         }
         done
     }
@@ -341,7 +342,8 @@ impl Runner<'_> {
         &self,
         at: usize,
         file: &SourceFile,
-        roots: Option<&ModuleRoots>,
+        roots: &ModuleRoots,
+        scope: Scope,
     ) -> Result<Analysed, ProjectError> {
         let mut watch = Stopwatch::start();
         let path = self.root.join(&file.path);
@@ -354,12 +356,17 @@ impl Runner<'_> {
         let parse = watch.lap();
         let parsed = parsed.map(|ast| {
             let semantic = Semantic::new(&ast, annotations(self.config));
-            Parsed { ast, semantic }
+            let module = roots.module_of(&file.path);
+            Parsed {
+                ast,
+                semantic,
+                module,
+            }
         });
         let analyse = watch.lap();
-        let facts = parsed.as_ref().ok().zip(roots).map(|(parsed, roots)| {
-            let module = roots.module_of(&file.path);
-            FileFacts::new(file, module, &parsed.ast, &parsed.semantic)
+        let indexed = parsed.as_ref().ok().filter(|_| scope == Scope::Whole);
+        let facts = indexed.map(|parsed| {
+            FileFacts::new(file, parsed.module.clone(), &parsed.ast, &parsed.semantic)
         });
         let index = facts.as_ref().map_or(Duration::ZERO, |_| watch.lap());
         let diagnostics = match &parsed {
@@ -397,6 +404,7 @@ impl Runner<'_> {
             ast: &parsed.ast,
             semantic: &parsed.semantic,
             config: self.config,
+            module: parsed.module.as_ref(),
         }
     }
 

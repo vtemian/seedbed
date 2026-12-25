@@ -9,6 +9,7 @@ pub(crate) mod doc_paths;
 mod markdown;
 mod markup;
 pub(crate) mod scripts_index;
+mod standard_library;
 pub(crate) mod template_markup;
 
 const PYPROJECT: &str = "pyproject.toml";
@@ -20,7 +21,12 @@ fn files_within(
     within: &str,
 ) -> Vec<String> {
     match listed_files(context.root, context.config, within) {
-        Ok(files) => files,
+        Ok(listing) => {
+            for (folder, reason) in listing.unreadable {
+                found.push_path(&folder, WHOLE_FILE, format!("cannot be read: {reason}"));
+            }
+            listing.files
+        }
         Err(error) => {
             found.push_path(PYPROJECT, WHOLE_FILE, error.to_string());
             Vec::new()

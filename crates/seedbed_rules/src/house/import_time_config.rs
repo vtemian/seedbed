@@ -1,7 +1,7 @@
 use seedbed_project::Role;
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt};
 use seedbed_python_ast::Constant;
-use seedbed_python_semantic::Place;
+use seedbed_python_semantic::{Place, QualifiedName, Root};
 
 use crate::diagnostic::Diagnostics;
 use crate::house::reporting::{on_one_line, report};
@@ -84,7 +84,17 @@ fn is_named(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
         && file
             .semantic
             .qualified_name(file.ast, Place::file(node))
-            .is_some_and(|name| name.is(path))
+            .is_some_and(|name| is_at(file, &name, path))
+}
+
+fn is_at(file: &FileContext<'_>, name: &QualifiedName, path: &str) -> bool {
+    match name.root {
+        Root::Relative(level) => file
+            .module
+            .and_then(|module| module.resolve(level, Some(&name.path)))
+            .is_some_and(|resolved| resolved == path),
+        Root::Absolute | Root::Local => name.is(path),
+    }
 }
 
 fn may_spell(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {

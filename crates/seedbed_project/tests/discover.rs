@@ -616,16 +616,19 @@ mod tests {
         let config = Config::parse("[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"vendor\"]\n")
             .expect("valid");
         assert_eq!(
-            listed_files(&folder, &config, "").expect("readable"),
+            listed_files(&folder, &config, "").expect("readable").files,
             ["AGENTS.md", "apps/x/CLAUDE.md", "apps/x/a.py"]
         );
         assert_eq!(
-            listed_files(&folder, &config, "apps").expect("readable"),
+            listed_files(&folder, &config, "apps")
+                .expect("readable")
+                .files,
             ["apps/x/CLAUDE.md", "apps/x/a.py"]
         );
         assert!(
             listed_files(&folder, &config, "absent")
                 .expect("readable")
+                .files
                 .is_empty()
         );
     }
