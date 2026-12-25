@@ -47,11 +47,11 @@ theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
     (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
     (valid : x.Valid (specSource src) kind f) :
     run src x limit ⦃ r => CheckedPost limit.val f
-      (Full.parseCheckedActive Full.FlowCheck.active (specSource src) kind.spec) r ⦄ := by
+      (Full.parseChecked (specSource src) kind.spec) r ⦄ := by
   obtain ⟨loop, unroll, eq⟩ := run_generates src x limit
   rw [eq]
-  exact active_spec unroll (group_sound all f.env rfl (congrArg file.FileKind.spec valid.fileKind)
-    valid.external_eq)
+  exact complete_spec unroll (group_sound all f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+    valid.external_eq rfl)
     parsed (check_view.root valid)
 
 end checked

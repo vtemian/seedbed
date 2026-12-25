@@ -28,7 +28,7 @@ use seedbed_typescript::full::checked::{
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 291] = [
+const CHECKS: [(&str, usize); 334] = [
     ("directives.non_simple_parameter", DIRECTIVE_PARAMETER),
     ("directives.directive_statement", DIRECTIVE_STATEMENT),
     ("strict_names.reserved", STRICT_RESERVED),
@@ -298,6 +298,49 @@ const CHECKS: [(&str, usize); 291] = [
     ("attribute_check.type_only", 266),
     ("attribute_check.value_only", 267),
     ("attribute_check.obsolete", 268),
+    ("regex_pattern.expected", 269),
+    ("regex_pattern.unexpected", 270),
+    ("regex_pattern.minimum", 271),
+    ("regex_pattern.order", 272),
+    ("regex_pattern.repeat", 273),
+    ("regex_flag.unknown", 274),
+    ("regex_flag.duplicate", 275),
+    ("regex_flag.conflict", 276),
+    ("regex_flag.toggle", 277),
+    ("regex_flag.minus", 278),
+    ("regex_group.name", 279),
+    ("regex_group.duplicate_name", 280),
+    ("regex_group.reference", 281),
+    ("regex_group.unknown_name", 282),
+    ("regex_group.unknown_index", 283),
+    ("regex_group.no_capture", 284),
+    ("regex_escape.control", 285),
+    ("regex_escape.identity", 286),
+    ("regex_escape.octal", 287),
+    ("regex_escape.class_octal", 288),
+    ("regex_escape.class_decimal", 289),
+    ("regex_escape.unicode", 290),
+    ("regex_escape.hex", 291),
+    ("regex_escape.end", 292),
+    ("regex_escape.scalar", 293),
+    ("regex_escape.brace", 294),
+    ("regex_class.endpoint", 295),
+    ("regex_class.reversed", 296),
+    ("regex_class.complement", 297),
+    ("regex_class.mixed", 298),
+    ("regex_class.operand", 299),
+    ("regex_class.string_atom", 300),
+    ("regex_class.string_brace", 301),
+    ("regex_class.reserved", 302),
+    ("regex_property.name_missing", 303),
+    ("regex_property.name_invalid", 304),
+    ("regex_property.value_missing", 305),
+    ("regex_property.value_invalid", 306),
+    ("regex_property.lone_missing", 307),
+    ("regex_property.strings", 308),
+    ("regex_property.lone_invalid", 309),
+    ("regex_property.mode", 310),
+    ("regex_property.braces", 311),
     ("variable_list.empty", VARIABLE_EMPTY),
     ("variable_list.trailing_comma", VARIABLE_TRAILING),
     ("variable_list.resource_in", RESOURCE_IN),
@@ -537,8 +580,9 @@ impl Log {
             (DEFINITE_CONTEXT, values.binding.definite_context),
             (BINDING_LET, values.binding.let_name),
         ]);
-        self.hits.extend(values.jsdoc);
-        self.hits.extend(values.dialect);
+        self.hits.extend(values.leaves.jsdoc);
+        self.hits.extend(values.leaves.dialect);
+        self.hits.extend(values.leaves.regex);
     }
 
     fn record(&mut self, values: &Candidates) {

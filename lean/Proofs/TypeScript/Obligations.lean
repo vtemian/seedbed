@@ -9,6 +9,8 @@ structure Implementation where
   choices : List (Spec.TypeScript.Alternative rule)
   functionName : Lean.Name
 
+def shared (n : Lean.Name) : Bool := n == `seedbed_typescript.check.regex.check_regex
+
 private def namedChoices {rule : Spec.TypeScript.Rule} (labels : List String)
     (h : ∀ label ∈ labels, label ∈ rule.alts.map Spec.TypeScript.Entry.label) :
     List (Spec.TypeScript.Alternative rule) :=
@@ -438,6 +440,18 @@ def implementations : List Implementation :=
     `seedbed_typescript.check.attribute_check.check_attribute_check⟩,
    ⟨.jsdoc_type_check, Spec.TypeScript.Rule.choices .jsdoc_type_check,
     `seedbed_typescript.check.jsdoc_type_check.check_jsdoc_type_check⟩,
+   ⟨.regex_pattern, Spec.TypeScript.Rule.choices .regex_pattern,
+    `seedbed_typescript.check.regex.check_regex⟩,
+   ⟨.regex_flag, Spec.TypeScript.Rule.choices .regex_flag,
+    `seedbed_typescript.check.regex.check_regex⟩,
+   ⟨.regex_group, Spec.TypeScript.Rule.choices .regex_group,
+    `seedbed_typescript.check.regex.check_regex⟩,
+   ⟨.regex_escape, Spec.TypeScript.Rule.choices .regex_escape,
+    `seedbed_typescript.check.regex.check_regex⟩,
+   ⟨.regex_class, Spec.TypeScript.Rule.choices .regex_class,
+    `seedbed_typescript.check.regex.check_regex⟩,
+   ⟨.regex_property, Spec.TypeScript.Rule.choices .regex_property,
+    `seedbed_typescript.check.regex.check_regex⟩,
    ⟨.enum_member_check, [⟨"private_name", by decide⟩],
     `seedbed_typescript.check.check_enum_member_check⟩,
    ⟨.jsx_check, [⟨"empty_attribute", by decide⟩, ⟨"comma_expression", by decide⟩],
@@ -450,7 +464,7 @@ def implementations : List Implementation :=
 theorem implementations_valid :
     (implementations.all fun i => !i.choices.isEmpty) = true ∧
     (implementations.flatMap fun i => i.choices.map fun a => (i.rule, a.val)).Nodup ∧
-    (implementations.map Implementation.functionName).Nodup := by decide +kernel
+    ((implementations.map Implementation.functionName).filter (!shared ·)).Nodup := by decide +kernel
 
 inductive ProofScope where
   | whole (rule : Spec.TypeScript.Rule)
@@ -473,6 +487,10 @@ structure Obligation where
   proofName : Lean.Name
   proofModule : Lean.Name
   witnessName : Lean.Name
+
+def Obligation.shared (o : Obligation) : Bool :=
+  o.proofName == `seedbed_typescript.check.regex.check_regex_spec &&
+    o.witnessName == `seedbed_typescript.coverage.check_regex
 
 def obligations : List Obligation :=
   [⟨none, `seedbed_typescript.source.read_byte_spec, `Proofs.TypeScript.Source,
@@ -1043,6 +1061,18 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Check.FullChoiceAttributeCheck, `seedbed_typescript.coverage.check_attribute_check⟩,
    ⟨some (.whole .jsdoc_type_check), `seedbed_typescript.check.jsdoc_type_check.check_jsdoc_type_check_spec,
     `Proofs.TypeScript.Check.FullJSDocTypeCheck, `seedbed_typescript.coverage.check_jsdoc_type_check⟩,
+   ⟨some (.whole .regex_pattern), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
+   ⟨some (.whole .regex_flag), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
+   ⟨some (.whole .regex_group), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
+   ⟨some (.whole .regex_escape), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
+   ⟨some (.whole .regex_class), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
+   ⟨some (.whole .regex_property), `seedbed_typescript.check.regex.check_regex_spec,
+    `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_regex⟩,
    ⟨some (.whole .enum_member_check), `seedbed_typescript.check.check_enum_member_check_spec,
     `Proofs.TypeScript.Parser.FullCheckActive, `seedbed_typescript.coverage.check_enum_member_check⟩,
    ⟨none, `seedbed_typescript.parser.full.checked.full_check_candidates_spec,
@@ -1074,8 +1104,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Check.Total, `seedbed_typescript.coverage.parse_checked_total⟩]
 
 theorem obligations_unique :
-    (obligations.map Obligation.proofName).Nodup ∧
-    (obligations.map Obligation.witnessName).Nodup ∧
+    ((obligations.filter (!·.shared)).map Obligation.proofName).Nodup ∧
+    ((obligations.filter (!·.shared)).map Obligation.witnessName).Nodup ∧
     ((obligations.filterMap Obligation.scope).map ProofScope.rule).Nodup ∧
     ((obligations.filterMap Obligation.scope).all fun s =>
       !s.labels.isEmpty && s.labels.Nodup) = true := by decide +kernel

@@ -55,8 +55,12 @@ private def visitJson (v : Visit) : Json :=
 private def perVisit (rules : RankedChecks) (env : CheckEnv) (entry : Visit × Nat) : Option Json :=
   let (v, index) := entry
   let hits := rules.filterMap (SyntaxCheck.issue env v)
-  if hits.isEmpty then none else
-    some (.arr #[toJson index, toJson (env.atNode v.node).length, toJson (hits.map issueJson)])
+  let environments := env.atNode v.node
+  let regex := environments.map fun e =>
+    if e.regexIssue.isSome then rules.filterMap (SyntaxCheck.issue e v) else hits
+  if regex.all List.isEmpty then none else
+    some (.arr #[toJson index, toJson (hits.map issueJson),
+      toJson (regex.map fun found => found.map issueJson)])
 
 private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : FileKind) : IO Json := do
   let .ok file := parseFile src kind | return .str "parse error"

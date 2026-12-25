@@ -2,9 +2,9 @@ import Spec.TypeScript.Regex.Core
 
 namespace Spec.TypeScript.Regex
 
-private def infinity : Nat := 1 <<< 1024
+def infinity : Nat := 1 <<< 1024
 
-private def roundedCount (n : Nat) : Nat :=
+def roundedCount (n : Nat) : Nat :=
   let shift := n.log2 - 52
   let step : Nat := 1 <<< shift
   let high := n >>> shift
@@ -12,10 +12,10 @@ private def roundedCount (n : Nat) : Nat :=
   let twice := (n - base) * 2
   if twice > step || (twice == step && high % 2 == 1) then base + step else base
 
-private def countValue (v : View) (start stop : Nat) : Nat :=
+def countValue (v : View) (start stop : Nat) : Nat :=
   roundedCount ((v.slice start stop).foldl (fun n c => min infinity (10 * n + (c - 48))) 0)
 
-private def finishQuantifier (v : View) (pos stop : Nat) (available : Bool)
+def finishQuantifier (v : View) (pos stop : Nat) (available : Bool)
     (issues : List Issue) : Read Bool :=
   let next := if v.code stop == 63 then stop + 1 else stop
   let repeatIssue := if available then [] else [Issue.mk .repetition pos next]

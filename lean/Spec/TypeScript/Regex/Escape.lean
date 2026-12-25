@@ -2,7 +2,7 @@ import Spec.TypeScript.Regex.Hex
 
 namespace Spec.TypeScript.Regex
 
-private def octal (v : View) (pos : Nat) (atom : Bool) : Read Nat :=
+def octal (v : View) (pos : Nat) (atom : Bool) : Read Nat :=
   let first := v.code (pos + 1)
   let second := v.code (pos + 2)
   let third := v.code (pos + 3)
@@ -15,14 +15,14 @@ private def octal (v : View) (pos : Nat) (atom : Bool) : Read Nat :=
     let fault := if atom || first == 48 then Fault.octalEscape else .classOctal
     ⟨value, next, [⟨fault, pos, next⟩]⟩
 
-private def control (ctx : Context) (pos : Nat) (atom : Bool) : Read Nat :=
+def control (ctx : Context) (pos : Nat) (atom : Bool) : Read Nat :=
   let c := ctx.input.code (pos + 2)
   if (65 ≤ c && c ≤ 90) || (97 ≤ c && c ≤ 122) then ⟨c % 32, pos + 3, []⟩
   else if ctx.mode.wide then ⟨c, pos + 2, [⟨.controlEscape, pos, pos + 2⟩]⟩
   else if atom then ⟨92, pos + 1, []⟩
   else ⟨c, pos + 2, []⟩
 
-private def escapedLiteral (c : Nat) : Option Nat :=
+def escapedLiteral (c : Nat) : Option Nat :=
   match c with
   | 98 => some 8
   | 116 => some 9

@@ -23,7 +23,7 @@ fn step(top: &Big, den: Big) -> (i128, Big) {
     (exponent, divisor)
 }
 
-fn units(num: Big, den: Big) -> Big {
+pub(crate) fn units(num: Big, den: Big) -> Big {
     let top = doubled(num, PRECISION);
     let (exponent, divisor) = step(&top, den);
     doubled(small(nearest(top, &divisor)), exponent)

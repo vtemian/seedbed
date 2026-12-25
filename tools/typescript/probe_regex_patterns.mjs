@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { diagnostics, ts } from './oracle.mjs'
 import { patternCases } from './pattern_cases.mjs'
+import { compareFirst, leanReports } from './regex_first.mjs'
 import { regexCases } from './regex_cases.mjs'
 import { parseBytes, sourceView } from './source.mjs'
 
@@ -53,18 +53,16 @@ for (const [fileName, reference, compiler, lean] of [
   assert.deepEqual(rows.get(raw), compiler)
   rows.set(raw, lean)
 }
-const input = [...rows.keys()].map(raw => Buffer.from(raw).join(' ') + '\n').join('')
-const lines = execFileSync('env', [
-  '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
-  'lake', 'env', 'lean', '--run', '../tools/typescript/RegexIssues.lean',
-], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8' }).trimEnd().split('\n')
-assert.equal(lines.length, rows.size)
+const literals = [...rows.keys()]
+const reports = leanReports(literals)
 const differences = []
 for (const [i, [raw, expected]] of [...rows].entries()) {
-  const actual = JSON.parse(lines[i])
+  const actual = reports[i].map(row => row.slice(0, 3))
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
     differences.push(JSON.stringify({ raw, expected, actual }))
   }
 }
 assert.equal(differences.length, 0, differences.slice(0, 30).join('\n'))
 console.log('Matched regex diagnostics in scanner order on ' + common + ' literals and checked two name differences')
+compareFirst(literals, reports)
+console.log('Matched the first Rust regex issue on ' + literals.length + ' literals')

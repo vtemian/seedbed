@@ -2513,6 +2513,239 @@ inductive check.private_check.Site where
 | Operator : check.private_check.Site
 | Other : check.private_check.Site
 
+/-- [seedbed_typescript::check::regex::context::Mode]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 5:0-9:1 -/
+@[discriminant isize]
+inductive check.regex.context.Mode where
+| Legacy : check.regex.context.Mode
+| Unicode : check.regex.context.Mode
+| Sets : check.regex.context.Mode
+
+/-- [seedbed_typescript::check::regex::view::Unit]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 8:0-13:1 -/
+structure check.regex.view.Unit where
+  code : Std.U32
+  point : Std.U32
+  width : Std.Usize
+  span : text.Span
+
+/-- [seedbed_typescript::check::regex::view::View]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 15:0-18:1 -/
+structure check.regex.view.View where
+  span : text.Span
+  units : alloc.vec.Vec check.regex.view.Unit
+
+/-- [seedbed_typescript::check::regex::context::Context]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 25:0-29:1 -/
+structure check.regex.context.Context where
+  input : check.regex.view.View
+  mode : check.regex.context.Mode
+  named : Bool
+
+/-- [seedbed_typescript::check::regex::context::Found]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 32:0-35:1 -/
+structure check.regex.context.Found where
+  value : Bool
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::log::Log]
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 99:0-102:1 -/
+structure check.regex.log.Log where
+  prev : Option Std.Usize
+  best : Option parser.full.check_stack.Issue
+
+/-- [seedbed_typescript::check::regex::log::Fault]
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 5:0-49:1 -/
+@[discriminant isize]
+inductive check.regex.log.Fault where
+| Expected : check.regex.log.Fault
+| Unexpected : check.regex.log.Fault
+| CountMinimum : check.regex.log.Fault
+| CountOrder : check.regex.log.Fault
+| Repetition : check.regex.log.Fault
+| UnknownFlag : check.regex.log.Fault
+| DuplicateFlag : check.regex.log.Fault
+| ConflictingFlags : check.regex.log.Fault
+| ToggleFlag : check.regex.log.Fault
+| EmptyModifiers : check.regex.log.Fault
+| GroupName : check.regex.log.Fault
+| DuplicateName : check.regex.log.Fault
+| ReferenceSyntax : check.regex.log.Fault
+| UnknownName : check.regex.log.Fault
+| UnknownIndex : check.regex.log.Fault
+| NoCapture : check.regex.log.Fault
+| ControlEscape : check.regex.log.Fault
+| IdentityEscape : check.regex.log.Fault
+| OctalEscape : check.regex.log.Fault
+| ClassOctal : check.regex.log.Fault
+| ClassDecimal : check.regex.log.Fault
+| LegacyUnicode : check.regex.log.Fault
+| HexDigitExpected : check.regex.log.Fault
+| UnexpectedEnd : check.regex.log.Fault
+| EscapeScalar : check.regex.log.Fault
+| EscapeBrace : check.regex.log.Fault
+| Endpoint : check.regex.log.Fault
+| ReversedRange : check.regex.log.Fault
+| StringComplement : check.regex.log.Fault
+| MixedOperators : check.regex.log.Fault
+| SetOperand : check.regex.log.Fault
+| StringAtom : check.regex.log.Fault
+| StringBrace : check.regex.log.Fault
+| DoublePunctuator : check.regex.log.Fault
+| NameMissing : check.regex.log.Fault
+| NameInvalid : check.regex.log.Fault
+| ValueMissing : check.regex.log.Fault
+| ValueInvalid : check.regex.log.Fault
+| LoneMissing : check.regex.log.Fault
+| StringProperty : check.regex.log.Fault
+| LoneInvalid : check.regex.log.Fault
+| PropertyMode : check.regex.log.Fault
+| PropertyBraces : check.regex.log.Fault
+
+/-- [seedbed_typescript::check::regex::view::Point]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 96:0-99:1 -/
+structure check.regex.view.Point where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::flags::Flags]
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 41:0-44:1 -/
+structure check.regex.flags.Flags where
+  seen : Std.U8
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::groups::NameReference]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 9:0-13:1 -/
+structure check.regex.groups.NameReference where
+  letters : alloc.vec.Vec Std.U32
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_typescript::check::regex::groups::IndexReference]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 15:0-19:1 -/
+structure check.regex.groups.IndexReference where
+  index : Std.Usize
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_typescript::check::regex::groups::Frame]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 22:0-25:1 -/
+structure check.regex.groups.Frame where
+  base : Std.Usize
+  quantifiable : Bool
+
+/-- [seedbed_typescript::check::regex::groups::Groups]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 27:0-37:1 -/
+structure check.regex.groups.Groups where
+  count : Std.Usize
+  names : alloc.vec.Vec (alloc.vec.Vec Std.U32)
+  visible : alloc.vec.Vec Std.Usize
+  shown : Std.Usize
+  base : Std.Usize
+  frames : alloc.vec.Vec check.regex.groups.Frame
+  live : Std.Usize
+  named : alloc.vec.Vec check.regex.groups.NameReference
+  decimal : alloc.vec.Vec check.regex.groups.IndexReference
+
+/-- [seedbed_typescript::check::regex::name::Name]
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 7:0-10:1 -/
+structure check.regex.name.Name where
+  letters : alloc.vec.Vec Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::property_data::Word]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 4:0-7:1 -/
+structure check.regex.property_data.Word where
+  head : Std.U128
+  tail : Std.U128
+
+/-- [seedbed_typescript::check::regex::property::Key]
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 16:0-19:1 -/
+structure check.regex.property.Key where
+  word : check.regex.property_data.Word
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::property::Property]
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 54:0-58:1 -/
+@[discriminant isize]
+inductive check.regex.property.Property where
+| Category : check.regex.property.Property
+| Script : check.regex.property.Property
+| Unknown : check.regex.property.Property
+
+/-- [seedbed_typescript::check::regex::set::Class]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 36:0-39:1 -/
+structure check.regex.set.Class where
+  invert : Bool
+  start : Std.Usize
+
+/-- [seedbed_typescript::check::regex::set::Operand]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 10:0-14:1 -/
+structure check.regex.set.Operand where
+  character : Option Std.U32
+  strings : Bool
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::set::Wait]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 17:0-33:1 -/
+@[discriminant isize]
+inductive check.regex.set.Wait where
+| First : check.regex.set.Wait
+| Chain : Std.U32 → Std.Usize → Bool → check.regex.set.Wait
+| Right :
+  Std.Usize →
+  check.regex.set.Operand →
+  Bool →
+  check.regex.set.Wait
+| Item : Std.Usize → Bool → check.regex.set.Wait
+
+/-- [seedbed_typescript::check::regex::set::Frame]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 42:0-45:1 -/
+structure check.regex.set.Frame where
+  «class» : check.regex.set.Class
+  wait : check.regex.set.Wait
+
+/-- [seedbed_typescript::check::regex::set::Item]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 189:0-193:1 -/
+structure check.regex.set.Item where
+  start : Std.Usize
+  left : check.regex.set.Operand
+  strings : Bool
+
+/-- [seedbed_typescript::check::regex::set::Action]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 47:0-50:1 -/
+@[discriminant isize]
+inductive check.regex.set.Action where
+| Ask : check.regex.set.Frame → Std.Usize → check.regex.set.Action
+| Give : check.regex.set.Operand → check.regex.set.Action
+
+/-- [seedbed_typescript::check::regex::set::Union]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 195:0-198:1 -/
+@[discriminant isize]
+inductive check.regex.set.Union where
+| Next : check.regex.set.Item → check.regex.set.Union
+| Done : check.regex.set.Action → check.regex.set.Union
+
+/-- [seedbed_typescript::check::regex::set::Stack]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 52:0-55:1 -/
+structure check.regex.set.Stack where
+  slots : alloc.vec.Vec check.regex.set.Frame
+  live : Std.Usize
+
+/-- [seedbed_typescript::check::regex::ranges::Atom]
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 7:0-10:1 -/
+structure check.regex.ranges.Atom where
+  character : Option Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::check::regex::quantifier::Counts]
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 62:0-67:1 -/
+structure check.regex.quantifier.Counts where
+  start : Std.Usize
+  lower : Std.Usize
+  stop : Std.Usize
+  upper : Bool
+
 /-- [seedbed_typescript::check::reserved_type_name::Target]
     Source: 'crates/seedbed_typescript/src/check/reserved_type_name.rs', lines 46:0-51:1 -/
 @[discriminant isize]
@@ -2766,7 +2999,7 @@ inductive check.variable_list.Fault where
 | Allowed : check.variable_list.Fault
 
 /-- [seedbed_typescript::check::CheckError]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 84:0-88:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 85:0-89:1
     Visibility: public -/
 @[discriminant isize]
 inductive check.CheckError where
@@ -5641,14 +5874,14 @@ inductive parser.full.check_stack.Task where
   parser.full.check_stack.Task
 
 /-- [seedbed_typescript::parser::full::checked::Pair]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 170:0-173:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 171:0-174:1
     Visibility: public -/
 structure parser.full.checked.Pair where
   first : Option parser.full.check_stack.Issue
   second : Option parser.full.check_stack.Issue
 
 /-- [seedbed_typescript::parser::full::checked::Abrupt]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 175:0-180:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 176:0-181:1
     Visibility: public -/
 structure parser.full.checked.Abrupt where
   duplicate : Option text.Span
@@ -5657,7 +5890,7 @@ structure parser.full.checked.Abrupt where
   labels : check.flow.Labels
 
 /-- [seedbed_typescript::parser::full::checked::Members]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 182:0-187:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 183:0-188:1
     Visibility: public -/
 structure parser.full.checked.Members where
   modifiers : Option parser.full.check_stack.Issue
@@ -5665,8 +5898,16 @@ structure parser.full.checked.Members where
   class_member : Option parser.full.check_stack.Issue
   overload : Option parser.full.check_stack.Issue
 
+/-- [seedbed_typescript::parser::full::checked::Leaves]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 190:0-194:1
+    Visibility: public -/
+structure parser.full.checked.Leaves where
+  jsdoc : Option parser.full.check_stack.Issue
+  dialect : Option parser.full.check_stack.Issue
+  regex : Option parser.full.check_stack.Issue
+
 /-- [seedbed_typescript::parser::full::checked::Candidates]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 189:0-239:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 196:0-245:1
     Visibility: public -/
 structure parser.full.checked.Candidates where
   directives : check.directives.Hits
@@ -5716,11 +5957,10 @@ structure parser.full.checked.Candidates where
   attributes : Option parser.full.check_stack.Issue
   «variables» : check.variable_list.Hits
   binding : check.variable_binding.Hits
-  jsdoc : Option parser.full.check_stack.Issue
-  dialect : Option parser.full.check_stack.Issue
+  leaves : parser.full.checked.Leaves
 
 /-- [seedbed_typescript::parser::full::checked::Suite]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 241:0-244:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 247:0-250:1
     Visibility: public -/
 structure parser.full.checked.Suite where
   src : Slice Std.U8
@@ -5746,7 +5986,7 @@ inductive parser.full.file_operation.Failure where
   parser.full.file_operation.Failure
 
 /-- [seedbed_typescript::parser::full::checked::Error]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 662:0-666:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 679:0-683:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.checked.Error where

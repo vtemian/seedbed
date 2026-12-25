@@ -46,6 +46,7 @@ pub(crate) mod private_check;
 pub(crate) mod property_key;
 pub(crate) mod receiver_check;
 pub(crate) mod reference;
+pub(crate) mod regex;
 pub(crate) mod reserved_type_name;
 pub(crate) mod signatures;
 pub(crate) mod site;

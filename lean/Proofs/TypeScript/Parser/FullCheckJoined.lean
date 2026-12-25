@@ -6,6 +6,7 @@ import Proofs.TypeScript.Parser.FullCheckWrites
 import Spec.TypeScript.Full.CheckFlowRank
 import Proofs.TypeScript.Check.FullTypeHits
 import Proofs.TypeScript.Check.FullJSDocTypeCheck
+import Proofs.TypeScript.Check.RegexLiteral
 import Proofs.TypeScript.Check.FullModuleHits
 import Proofs.TypeScript.Check.FullClassHits
 import Proofs.TypeScript.Check.FullObjectHits
@@ -56,21 +57,46 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
   indices : hits.indices.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))
   modules : ModuleHits env v hits.placement hits.ambient hits.ambient_module hits.namespaces
     hits.import_clause hits.import_argument hits.attributes
-  jsdoc : AllHits hits.jsdoc (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue env v))
-  dialect : Winner hits.dialect (Full.firstIssue
+  jsdoc : AllHits hits.leaves.jsdoc (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue env v))
+  dialect : Winner hits.leaves.dialect (Full.firstIssue
     ((Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v)))
+  regex : Winner hits.leaves.regex (check.regex.log.regexBest env v.node)
+
+def Ending (env : Full.CheckEnv) (v : Full.Visit) (checks : Full.RankedChecks) (last : Full.Best)
+    (f : Evaluator) : Prop :=
+  ∀ {b a}, Winner b a → f b ⦃ r => Winner r (Full.earlier (Full.runRanked checks env v a) last) ⦄
+
+theorem Ending.start {env : Full.CheckEnv} {v : Full.Visit} {xs : Full.RankedChecks}
+    {last : Full.Best} {f : Evaluator} {hit : Option Issue} (left : Implements env v xs f)
+    (rel : Winner hit last) : Ending env v xs last (fun best => do
+      let x ← f best
+      earlier x hit) := by
+  intro b a previous
+  apply WP.spec_bind (left previous)
+  exact fun _ seen => earlier_spec seen rel
+
+theorem Ending.after {env : Full.CheckEnv} {v : Full.Visit} {xs ys : Full.RankedChecks}
+    {last : Full.Best} {f g : Evaluator} (right : Ending env v ys last g)
+    (left : Implements env v xs f) : Ending env v (xs ++ ys) last (fun best => do
+      let x ← f best
+      g x) := by
+  intro b a previous
+  rw [Full.runRanked_append]
+  apply WP.spec_bind (left previous)
+  exact fun _ seen => right seen
 
 theorem Candidates.Rel.suffix {hits : Candidates} {env : Full.CheckEnv} {v : Full.Visit}
     (rel : hits.Rel env v) :
-    ∃ tail, Winner hits.dialect tail ∧ tail.toList =
+    ∃ tail, Winner hits.leaves.dialect tail ∧ tail.toList =
       (Full.rankedChecks Full.DialectCheck.active).filterMap (Full.SyntaxCheck.issue env v) :=
   ⟨_, rel.dialect, Full.JoinedCheck.tail_issues env v⟩
 
 theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Visit}
     (rel : hits.Rel env v) :
-    Implements env v (Full.rankedChecks Full.FlowCheck.active) (merge_local hits) := by
+    Ending env v (Full.rankedChecks Full.FlowCheck.active)
+      (check.regex.log.regexBest env v.node) (merge_local hits) := by
   have tail : Implements env v (Full.rankedChecks Full.DialectCheck.active)
-      (fun best => earlier best hits.dialect) := by
+      (fun best => earlier best hits.leaves.dialect) := by
     intro b a previous
     rw [Full.runRanked_eq]
     exact earlier_spec previous rel.dialect
@@ -111,31 +137,40 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [type_positions]
     exact rel.types.pre previous
-  have remaining : Implements env v Full.FlowCheck.tail.entries (fun best => do
-      let best ← type_positions hits best
-      let best ← indices hits.indices best
-      let best ← earlier best hits.type_operator
-      let best ← modules hits best
-      let best ← «variables» hits best
-      let best ← earlier best hits.jsdoc
-      earlier best hits.dialect) := by
-    rw [Full.FlowCheck.tail_entries]
-    have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.jsdoc) :=
-      AllHits.apply rel.jsdoc
-    have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
-        (fun best => earlier best hits.type_operator) := rel.types.post
+  have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.leaves.jsdoc) :=
+    AllHits.apply rel.jsdoc
+  have finish : Ending env v (Full.JSDocCheck.entries ++ Full.rankedChecks Full.DialectCheck.active)
+      (check.regex.log.regexBest env v.node) (leaves hits.leaves) := by
     intro b a previous
-    exact (positions.append (idx.append (operator.append
-      (moduleGroup.append (declared.append (js.append tail)))))) previous
-  rw [Full.FlowCheck.ranked]
+    rw [leaves]
+    exact (@Ending.after env v _ _ _ _ _ (Ending.start tail rel.regex) js) previous
+  have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
+      (fun best => earlier best hits.type_operator) := rel.types.post
+  rw [Full.FlowCheck.ranked, Full.FlowCheck.tail_entries]
   intro b a previous
   rw [merge_local]
-  have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
-    (classGroup.append (memberGroup.append (generic.append (tuple.append remaining)))))
-  have later := @Implements.append env v _ _ _ _ op (current.append
-    (pattern.append (object.append (resource.append afterIssues))))
-  exact (opening.append (jump.append (start.append (loops.append (write.append
-    (refs.append later)))))) previous
+  have s0 := @Ending.after env v _ _ _ _ _ finish declared
+  have s1 := @Ending.after env v _ _ _ _ _ s0 moduleGroup
+  have s2 := @Ending.after env v _ _ _ _ _ s1 operator
+  have s3 := @Ending.after env v _ _ _ _ _ s2 idx
+  have s4 := @Ending.after env v _ _ _ _ _ s3 positions
+  have s5 := @Ending.after env v _ _ _ _ _ s4 tuple
+  have s6 := @Ending.after env v _ _ _ _ _ s5 generic
+  have s7 := @Ending.after env v _ _ _ _ _ s6 memberGroup
+  have s8 := @Ending.after env v _ _ _ _ _ s7 classGroup
+  have s9 := @Ending.after env v _ _ _ _ _ s8 methodGroup
+  have s10 := @Ending.after env v _ _ _ _ _ s9 signatureGroup
+  have s11 := @Ending.after env v _ _ _ _ _ s10 resource
+  have s12 := @Ending.after env v _ _ _ _ _ s11 object
+  have s13 := @Ending.after env v _ _ _ _ _ s12 pattern
+  have s14 := @Ending.after env v _ _ _ _ _ s13 current
+  have s15 := @Ending.after env v _ _ _ _ _ s14 op
+  have s16 := @Ending.after env v _ _ _ _ _ s15 refs
+  have s17 := @Ending.after env v _ _ _ _ _ s16 write
+  have s18 := @Ending.after env v _ _ _ _ _ s17 loops
+  have s19 := @Ending.after env v _ _ _ _ _ s18 start
+  have s20 := @Ending.after env v _ _ _ _ _ s19 jump
+  exact (@Ending.after env v _ _ _ _ _ s20 opening) previous
 
 variable {src : Slice U8} {x : SourceFile}
 
@@ -309,21 +344,34 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (check.variable_binding.check_variable_binding_using src all node path env
     bytes)
   intro binding bindingHit
-  apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
-    (Full.CheckCursor.path fs))
-  intro jsdoc hjsdoc
   have types : TypeHits env ⟨n, Full.CheckCursor.path fs⟩ context pred operator :=
     ⟨Reports.exact_hits Full.ChoiceTypeContext.registered hctx,
      Reports.exact_hits Full.ChoicePredicateCheck.registered hpred,
      Reports.exact_hits Full.ChoiceTypeOperatorCheck.registered hop⟩
-  apply WP.spec_bind (evaluate_spec all node env bytes kind (Full.CheckCursor.path fs) Winner.none)
-  intro last lastHit
-  rw [Full.runRanked_eq] at lastHit
+  have gatheredLeaves : leaf_candidates src x h ⦃ r =>
+      AllHits r.jsdoc (Full.JSDocCheck.entries.filterMap
+        (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩)) ∧
+      Winner r.dialect (Full.firstIssue ((Full.rankedChecks Full.DialectCheck.active).filterMap
+        (Full.SyntaxCheck.issue env ⟨n, Full.CheckCursor.path fs⟩))) ∧
+      Winner r.regex (check.regex.log.regexBest env n) ⦄ := by
+    rw [leaf_candidates]
+    apply WP.spec_bind (check.jsdoc_type_check.check_jsdoc_type_check_ready all node env bytes kind
+      (Full.CheckCursor.path fs))
+    intro jsdoc hjsdoc
+    apply WP.spec_bind (evaluate_spec all node env bytes kind (Full.CheckCursor.path fs)
+      Winner.none)
+    intro last lastHit
+    rw [Full.runRanked_eq] at lastHit
+    apply WP.spec_bind (check.regex.check_regex_using src all node env bytes)
+    intro regex regexHit
+    exact (WP.spec_ok _).mpr ⟨hjsdoc, lastHit, regexHit⟩
+  apply WP.spec_bind gatheredLeaves
+  rintro leafHits ⟨hjsdoc, lastHit, regexHit⟩
   exact (WP.spec_ok _).mpr
     ⟨directiveHit, nameHit, abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
      superHit, signatures, restHit, spreadHit, objectHit, resourceHit, waitHit, yieldHit, defaultHit,
      variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
-     moduleHits, hjsdoc, lastHit⟩
+     moduleHits, hjsdoc, lastHit, regexHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>
@@ -332,19 +380,18 @@ def grouped (src : Slice U8) (x : SourceFile) : Operations :=
 theorem group_sound (all : check_view.Complete (specSource src) x)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
-    (external : x.external.isSome = env.externalModule) :
+    (external : x.external.isSome = env.externalModule) (fresh : env.regexIssue = none) :
     Sound (grouped src x) (check_view.projection (specSource src) x)
-      (Full.visitBest (Full.rankedChecks Full.FlowCheck.active) env) := by
-  refine Sound.independent ?_ Full.FlowCheck.independent ?_
+      (Full.visitBest Full.syntaxChecks.zipIdx env) := by
+  refine ⟨?_, ?_⟩
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
-  · intro h n s fs node path
-    have ready : Prepared env ⟨n, Full.CheckCursor.path fs⟩
-        (Full.rankedChecks Full.FlowCheck.active) (Suite.candidates ⟨src, x⟩ h s)
-        merge_local := by
-      apply WP.spec_mono (candidates_spec all node path env bytes kind external)
-      exact fun _ valid => merge_local_spec valid
-    intro b a previous
-    exact ready.implements previous
+  · intro h n s fs b a node path previous
+    rw [check.regex.log.visit_split env _ fresh]
+    change (do
+      let values ← Suite.candidates ⟨src, x⟩ h s
+      merge_local values b) ⦃ r => Winner r _ ⦄
+    apply WP.spec_bind (candidates_spec all node path env bytes kind external)
+    exact fun _ valid => merge_local_spec valid previous
 
 end seedbed_typescript.parser.full.checked

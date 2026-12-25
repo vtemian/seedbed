@@ -1015,6 +1015,135 @@ export const checks = new Map([
   ['overload_check.ambient', {
     id: 'overload_check.ambient', mark: 'function_declaration.ordinary', code: 2384,
   }],
+  ['regex_pattern.order', {
+    id: 'regex_pattern.order', mark: 'literal.regex', code: 1506,
+  }],
+  ['regex_pattern.expected', {
+    id: 'regex_pattern.expected', mark: 'literal.regex', code: 1005, zeroWidth: true,
+  }],
+  ['regex_pattern.unexpected', {
+    id: 'regex_pattern.unexpected', mark: 'literal.regex', code: 1508,
+  }],
+  ['regex_pattern.minimum', {
+    id: 'regex_pattern.minimum', mark: 'literal.regex', code: 1505, zeroWidth: true,
+  }],
+  ['regex_pattern.repeat', {
+    id: 'regex_pattern.repeat', mark: 'literal.regex', code: 1507,
+  }],
+  ['regex_flag.unknown', {
+    id: 'regex_flag.unknown', mark: 'literal.regex', code: 1499,
+  }],
+  ['regex_flag.duplicate', {
+    id: 'regex_flag.duplicate', mark: 'literal.regex', code: 1500,
+  }],
+  ['regex_flag.conflict', {
+    id: 'regex_flag.conflict', mark: 'literal.regex', code: 1502,
+  }],
+  ['regex_flag.toggle', {
+    id: 'regex_flag.toggle', mark: 'literal.regex', code: 1509,
+  }],
+  ['regex_flag.minus', {
+    id: 'regex_flag.minus', mark: 'literal.regex', code: 1504,
+  }],
+  ['regex_group.name', {
+    id: 'regex_group.name', mark: 'literal.regex', code: 1514, zeroWidth: true,
+  }],
+  ['regex_group.duplicate_name', {
+    id: 'regex_group.duplicate_name', mark: 'literal.regex', code: 1515,
+  }],
+  ['regex_group.reference', {
+    id: 'regex_group.reference', mark: 'literal.regex', code: 1510,
+  }],
+  ['regex_group.unknown_name', {
+    id: 'regex_group.unknown_name', mark: 'literal.regex', code: 1532,
+  }],
+  ['regex_group.unknown_index', {
+    id: 'regex_group.unknown_index', mark: 'literal.regex', code: 1533,
+  }],
+  ['regex_group.no_capture', {
+    id: 'regex_group.no_capture', mark: 'literal.regex', code: 1534,
+  }],
+  ['regex_escape.control', {
+    id: 'regex_escape.control', mark: 'literal.regex', code: 1512,
+  }],
+  ['regex_escape.identity', {
+    id: 'regex_escape.identity', mark: 'literal.regex', code: 1535,
+  }],
+  ['regex_escape.octal', {
+    id: 'regex_escape.octal', mark: 'literal.regex', code: 1487,
+  }],
+  ['regex_escape.class_octal', {
+    id: 'regex_escape.class_octal', mark: 'literal.regex', code: 1536,
+  }],
+  ['regex_escape.class_decimal', {
+    id: 'regex_escape.class_decimal', mark: 'literal.regex', code: 1537,
+  }],
+  ['regex_escape.unicode', {
+    id: 'regex_escape.unicode', mark: 'literal.regex', code: 1538,
+  }],
+  ['regex_escape.hex', {
+    id: 'regex_escape.hex', mark: 'literal.regex', code: 1125, zeroWidth: true,
+  }],
+  ['regex_escape.end', {
+    id: 'regex_escape.end', mark: 'literal.regex', code: 1126, zeroWidth: true,
+  }],
+  ['regex_escape.scalar', {
+    id: 'regex_escape.scalar', mark: 'literal.regex', code: 1198,
+  }],
+  ['regex_escape.brace', {
+    id: 'regex_escape.brace', mark: 'literal.regex', code: 1199, zeroWidth: true,
+  }],
+  ['regex_class.endpoint', {
+    id: 'regex_class.endpoint', mark: 'literal.regex', code: 1516,
+  }],
+  ['regex_class.reversed', {
+    id: 'regex_class.reversed', mark: 'literal.regex', code: 1517,
+  }],
+  ['regex_class.complement', {
+    id: 'regex_class.complement', mark: 'literal.regex', code: 1518,
+  }],
+  ['regex_class.mixed', {
+    id: 'regex_class.mixed', mark: 'literal.regex', code: 1519,
+  }],
+  ['regex_class.operand', {
+    id: 'regex_class.operand', mark: 'literal.regex', code: 1520, zeroWidth: true,
+  }],
+  ['regex_class.string_atom', {
+    id: 'regex_class.string_atom', mark: 'literal.regex', code: 1511,
+  }],
+  ['regex_class.string_brace', {
+    id: 'regex_class.string_brace', mark: 'literal.regex', code: 1521,
+  }],
+  ['regex_class.reserved', {
+    id: 'regex_class.reserved', mark: 'literal.regex', code: 1522,
+  }],
+  ['regex_property.name_missing', {
+    id: 'regex_property.name_missing', mark: 'literal.regex', code: 1523, zeroWidth: true,
+  }],
+  ['regex_property.name_invalid', {
+    id: 'regex_property.name_invalid', mark: 'literal.regex', code: 1524,
+  }],
+  ['regex_property.value_missing', {
+    id: 'regex_property.value_missing', mark: 'literal.regex', code: 1525, zeroWidth: true,
+  }],
+  ['regex_property.value_invalid', {
+    id: 'regex_property.value_invalid', mark: 'literal.regex', code: 1526,
+  }],
+  ['regex_property.lone_missing', {
+    id: 'regex_property.lone_missing', mark: 'literal.regex', code: 1527, zeroWidth: true,
+  }],
+  ['regex_property.strings', {
+    id: 'regex_property.strings', mark: 'literal.regex', code: 1528,
+  }],
+  ['regex_property.lone_invalid', {
+    id: 'regex_property.lone_invalid', mark: 'literal.regex', code: 1529,
+  }],
+  ['regex_property.mode', {
+    id: 'regex_property.mode', mark: 'literal.regex', code: 1530,
+  }],
+  ['regex_property.braces', {
+    id: 'regex_property.braces', mark: 'literal.regex', code: 1531,
+  }],
 ])
 
 const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
@@ -1040,6 +1169,7 @@ export function implementedChecks(modes, ledger) {
     assert.match(fn, /^seedbed_typescript\.check\./, id)
     const rule = id.split('.')[0]
     const names = [`check_${rule}`, `check_${rule.replace(/_check$/, '')}s`]
+    if (rule.startsWith('regex_')) names.push('check_regex')
     assert.ok(names.includes(fn.split('.').at(-1)), `Mismatched function for ${id}`)
     assert.ok(!active.has(id), `Duplicate check in registry: ${id}`)
     active.set(id, modes.get(id))

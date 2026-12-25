@@ -1,0 +1,1 @@
+/\p{scx=latin}/v;

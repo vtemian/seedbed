@@ -8,10 +8,10 @@ structure Operand where
   strings : Bool
   deriving DecidableEq, Repr
 
-private def classValue (r : Read Bool) : Read Operand :=
+def classValue (r : Read Bool) : Read Operand :=
   ⟨⟨none, r.value⟩, r.next, r.issues⟩
 
-private def characterValue (r : Read Nat) : Read Operand :=
+def characterValue (r : Read Nat) : Read Operand :=
   ⟨⟨some r.value, false⟩, r.next, r.issues⟩
 
 def setOperand (ctx : Context) (nested : Nat → Read Bool) (pos : Nat) : Read Operand :=

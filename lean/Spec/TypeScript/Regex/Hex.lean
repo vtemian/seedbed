@@ -23,7 +23,7 @@ theorem View.hexRun_bounds (v : View) (pos acc fuel : Nat) :
       exact ⟨Nat.le_trans (Nat.le_succ _) lo,
         Nat.le_trans hi (Nat.le_of_eq (Nat.add_right_comm pos 1 fuel))⟩
 
-private def bracedHex (ctx : Context) (pos : Nat) : Read Nat :=
+def bracedHex (ctx : Context) (pos : Nat) : Read Nat :=
   let v := ctx.input
   let start := pos + 3
   let r := v.hexRun start 0 (v.size - start)
@@ -38,7 +38,7 @@ private def bracedHex (ctx : Context) (pos : Nat) : Read Nat :=
   let value := if digits.isEmpty && closed then r.value else beyond
   ⟨value, stop, digits ++ ending ++ mode⟩
 
-private def fixedHex (ctx : Context) (pos count : Nat) : Read Nat :=
+def fixedHex (ctx : Context) (pos count : Nat) : Read Nat :=
   let v := ctx.input
   let r := v.hexRun (pos + 2) 0 count
   if r.next != pos + 2 + count then
