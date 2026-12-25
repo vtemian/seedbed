@@ -113,11 +113,12 @@ in the inventory — `parseSourceFileWorker`.
 
 ## Terminal helper proofs
 
-[TerminalEvidence](specs/TerminalEvidence.antt) and [TokenEvidence](specs/TokenEvidence.antt) cover 37 reachable helpers.
+[TerminalEvidence](specs/TerminalEvidence.antt), [TokenEvidence](specs/TokenEvidence.antt) and [SiteEvidence](specs/SiteEvidence.antt) cover 55 reachable helpers.
 The second compares contracts with [token tests](specs/CompilerTokens.antt) read from the compiler.
 The table states the result proved for each helper. The production counts above exclude these
 separate results. Token spans use significant bytes. Node flags, trivia ownership and compiler
 error recovery are outside this comparison. Lookahead uses the supplied context flags.
+Node flags and trivia ownership remain outside the finishNode result.
 
 | Compiler helper | Rattle entry | Verified behavior |
 | --- | --- | --- |
@@ -158,6 +159,24 @@ error recovery are outside this comparison. Lookahead uses the supplied context 
 | `isStartOfExpression` | `item_start` | argument start apart from a spread |
 | `canFollowTypeArgumentsInExpression` | `follows_instantiation` | decision unless the angle was split from a longer operator |
 | `nextTokenIsNumericOrBigIntLiteral` | `starts_argument` | decision after a minus sign |
+| `nextTokenIsOpenParenOrLessThan` | `starts_signature` | decision after new in a type member |
+| `nextTokenIsEqualsOrSemicolonOrColonToken` | `starts_resource` | decision after of in a plain for header |
+| `nextTokenIsIdentifierOrKeyword` | `class_name` | negated decision after implements |
+| `isImplementsClause` | `class_name` | negated decision at implements |
+| `canFollowContextualOfKeyword` | `missing_list` | decision at of |
+| `nextTokenIsIdentifier` | `missing_list` | decision after of when one token and a closing parenthesis follow |
+| `nextTokenIsStringLiteral` | `import_phase` | negated decision after defer from |
+| `nextTokenIsFromKeywordOrEqualsToken` | `import_phase` | decision after type from |
+| `tokenAfterImportDefinitelyProducesImportDeclaration` | `import_phase` | decision after type, together with a name |
+| `nextTokenIsOpenBrace` | `modifier_in` | rejection of static before a block |
+| `nextTokenIsIdentifierOnSameLine` | `declaration_step` | decision after interface, type or defer |
+| `nextTokenIsIdentifierOrStringLiteralOnSameLine` | `declaration_step` | decision after module or namespace |
+| `nextTokenIsIdentifierOrKeywordOrLiteralOnSameLine` | `contextual_operand` | decision outside an await reparse |
+| `getNodePos` | `Parser.mark` | scan from the end offset to the first significant byte at a valid cursor |
+| `finishNode` | `Parser.finish` | kind, children and end position at a valid cursor |
+| `inYieldContext` | `context_name` | yield case of the shared ContextName rule |
+| `inAwaitContext` | `context_name` | await case of the shared ContextName rule |
+| `inDisallowInContext` | `item_start` | effect on in at the start of an argument |
 
 ## Compiler list calls
 
