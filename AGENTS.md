@@ -153,22 +153,22 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs 291 of the 334 checks, listed in `Full.FlowCheck.active`.
-`pending_functions.txt` names the rest. Use `make ts-checks ONLY=parameter` to
+The full Rust parser runs all 334 checks. `Full.FlowCheck.active` lists the 291 that do
+not depend on a regex diagnostic. The other 43 come from `check::regex::check_regex`. Use `make ts-checks ONLY=parameter` to
 select the parameter fixtures. The other
 full groups include `object`, `member`, `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
-`enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
+`enum`, `operator`, `tuple`, `index`, `angle`, `regex` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
 
-With no filter, compare every full file against both Lean's complete list of
-checks and the subset enabled in Rust. Keep the original priorities when
-filtering. For example, `enum_member_check.private_name` has priority 328.
+With no filter, compare every full file against Lean's complete list of checks
+and against the list registered in Rust. The two lists are now the same. For example, `enum_member_check.private_name` has priority 328.
 Compare all candidates at each visit before choosing a winner. For
 `type X={[k,]:T}` the trailing comma has the lower priority number, but the
-untyped parameter wins because it starts earlier. The enabled checks are
-independent of the current regex diagnostic. The probe repeats their results
-for each regex context when comparing with the complete Lean traversal.
+untyped parameter wins because it starts earlier. The specification
+runs every check once for each diagnostic of a regex literal. The 291 other checks
+give the same answer each time, so Rust runs them once per node. `visit_split` in
+`Check/RegexSplit.lean` proves that adding the first regex issue gives the same minimum.
 
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
@@ -433,7 +433,7 @@ committed marks in every applicable dialect. It checks the reachable tree and th
 token trace including goals and leading trivia. Delimited lists have an outer range
 including the delimiters and an inner range ending before trivia on the closing token.
 Each rule spends one unit of depth. A miss restores the live token prefix.
-See `pending_functions.txt` and `pending_proofs.txt` for the remaining syntax checks.
+`pending_functions.txt` and `pending_proofs.txt` are empty.
 The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
 lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
 The token trace exposes only its live prefix. Rewinding never revives discarded slots.
@@ -473,7 +473,7 @@ tree in preorder, including the root and EOF. It reads children through
 The extra `limit` bounds the number of enclosing nodes on the traversal stack.
 An exhausted stack returns `Error::Capacity`. A violation carries the priority
 and UTF-8 byte range. Success returns the same source file.
-`full_check_read_spec` uses `Full.parseCheckedActive` with the enabled checks.
+`full_check_read_spec` relates the answer to `Full.parseChecked` with every check.
 
 Use the original source bytes with `full::checked::run` and `Suite::new`.
 The file stores spans into that input. The `read` entry keeps them together.
@@ -673,6 +673,16 @@ and `Regex.disjunction_stop` account for empty alternatives and nested groups.
 Legacy lookahead allows quantifiers. Lookbehind never does. Compare decimal
 counts after binary64 rounding. Check references after collecting all captures.
 The pattern checker does not run a regex engine or validate constructor strings.
+
+Rust's `check_regex` rescans the literal, reads the flags and then the body, and keeps
+the smallest issue in a `Log` while it goes. `Seen` in `Check/RegexLog.lean` relates
+that log to the Lean list of diagnostics, including the suppression of consecutive
+errors at one start. `literal_problem_spec` gives the first issue of a literal and
+`check_regex_spec` covers all 43 alternatives in the six `regex_` rules. Those rules share
+this one function in the ledgers. Groups and nested Unicode sets use explicit stacks,
+so nesting does not consume the Rust stack. `gen_properties.mjs` writes
+`check/regex/property_data.rs` from `Regex.PropertyData`. Looking up a group name
+compares it with every visible name and can take quadratic time in the number of groups.
 
 `make ts-checks` runs `probe_regex_properties.mjs` on all spellings in
 `Regex.PropertyData` and `probe_regex_patterns.mjs` on the scanner cases and
@@ -1135,8 +1145,8 @@ full parser separately as `full/<id>` in `pending_functions.txt` and
 and compiler source lists always use plain IDs.
 
 The full grammar has 623 alternatives across 249 rules. Rust has 59 direct
-rules and 190 recursive entries. The two pending lists each name the same
-68 later syntax checks. The public file entry points
+rules and 190 recursive entries. Both pending lists are
+empty. The public file entry points
 `parse` and `parse_checked` still use the initial grammar.
 
 `make ts-generate` writes `src/parser/rule.rs` from the full grammar and

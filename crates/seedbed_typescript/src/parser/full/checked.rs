@@ -49,6 +49,7 @@ use crate::check::private_check::check_private_check;
 use crate::check::receiver_check::check_receiver_check;
 pub use crate::check::reference::Slots as LoopTarget;
 use crate::check::reference::check_loop_target;
+use crate::check::regex::check_regex;
 use crate::check::reserved_type_name::check_reserved_type_name;
 pub use crate::check::strict_names::Hits as StrictHits;
 use crate::check::strict_names::check_strict_names;
@@ -186,6 +187,12 @@ pub struct Members {
     pub overload: Option<Issue>,
 }
 
+pub struct Leaves {
+    pub jsdoc: Option<Issue>,
+    pub dialect: Option<Issue>,
+    pub regex: Option<Issue>,
+}
+
 pub struct Candidates {
     pub directives: DirectiveHits,
     pub names: StrictHits,
@@ -234,8 +241,7 @@ pub struct Candidates {
     pub attributes: Option<Issue>,
     pub variables: ListHits,
     pub binding: BindingHits,
-    pub jsdoc: Option<Issue>,
-    pub dialect: Option<Issue>,
+    pub leaves: Leaves,
 }
 
 pub struct Suite<'a> {
@@ -298,8 +304,7 @@ impl<'a> Suite<'a> {
         let attributes = check_attribute_check(self.src, self.file, node, path);
         let variables = check_variable_list(self.file, node, path);
         let binding = check_variable_binding(self.src, self.file, node, path);
-        let jsdoc = check_jsdoc_type_check(self.src, self.file, node);
-        let dialect = evaluate(self.src, self.file, node, None);
+        let leaves = leaf_candidates(self.src, self.file, node);
         Candidates {
             directives,
             names,
@@ -348,8 +353,7 @@ impl<'a> Suite<'a> {
             attributes,
             variables,
             binding,
-            jsdoc,
-            dialect,
+            leaves,
         }
     }
 }
@@ -421,6 +425,20 @@ fn member_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) 
         class_member: check_class_member_check(src, file, node, path),
         overload: check_overload_check(src, file, node, path),
     }
+}
+
+fn leaf_candidates(src: &[u8], file: &SourceFile, node: Handle) -> Leaves {
+    Leaves {
+        jsdoc: check_jsdoc_type_check(src, file, node),
+        dialect: evaluate(src, file, node, None),
+        regex: check_regex(src, file, node),
+    }
+}
+
+fn leaves(hits: &Leaves, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.jsdoc);
+    let best = earlier(best, hits.dialect);
+    earlier(best, hits.regex)
 }
 
 fn openings(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
@@ -640,8 +658,7 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.type_operator);
     let best = modules(hits, best);
     let best = variables(hits, best);
-    let best = earlier(best, hits.jsdoc);
-    earlier(best, hits.dialect)
+    leaves(&hits.leaves, best)
 }
 
 impl View for Suite<'_> {

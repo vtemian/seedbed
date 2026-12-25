@@ -47621,7 +47621,7 @@ def check.attribute.key.plain
   else ok false
 
 /-- [seedbed_typescript::check::same_name]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 117:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 118:0-120:1 -/
 def check.same_name
   (src : Slice Std.U8) (a : text.Span) (b : text.Span) : Result Bool := do
   let s ←
@@ -120854,6 +120854,4882 @@ def check.reference.check_loop_target
           else check.reference.empty
     else check.reference.empty
 
+/-- [seedbed_typescript::check::regex::context::{impl core::clone::Clone for seedbed_typescript::check::regex::context::Mode}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 4:9-4:14
+    Visibility: public -/
+def check.regex.context.Mode.Insts.CoreCloneClone.clone
+  (self : check.regex.context.Mode) : Result check.regex.context.Mode := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::context::{impl core::clone::Clone for seedbed_typescript::check::regex::context::Mode}]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 4:9-4:14 -/
+@[reducible]
+def check.regex.context.Mode.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.context.Mode := {
+  clone := check.regex.context.Mode.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::context::{impl core::marker::Copy for seedbed_typescript::check::regex::context::Mode}]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 4:16-4:20 -/
+@[reducible]
+def check.regex.context.Mode.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.context.Mode := {
+  cloneInst := check.regex.context.Mode.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::context::wide]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 11:0-16:1 -/
+def check.regex.context.wide
+  (mode : check.regex.context.Mode) : Result Bool := do
+  match mode with
+  | check.regex.context.Mode.Legacy => ok false
+  | check.regex.context.Mode.Unicode => ok true
+  | check.regex.context.Mode.Sets => ok true
+
+/-- [seedbed_typescript::check::regex::context::sets]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 18:0-23:1 -/
+def check.regex.context.sets
+  (mode : check.regex.context.Mode) : Result Bool := do
+  match mode with
+  | check.regex.context.Mode.Legacy => ok false
+  | check.regex.context.Mode.Unicode => ok false
+  | check.regex.context.Mode.Sets => ok true
+
+/-- [seedbed_typescript::check::regex::context::{impl core::clone::Clone for seedbed_typescript::check::regex::context::Found}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 31:9-31:14
+    Visibility: public -/
+def check.regex.context.Found.Insts.CoreCloneClone.clone
+  (self : check.regex.context.Found) : Result check.regex.context.Found := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::context::{impl core::clone::Clone for seedbed_typescript::check::regex::context::Found}]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 31:9-31:14 -/
+@[reducible]
+def check.regex.context.Found.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.context.Found := {
+  clone := check.regex.context.Found.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::context::{impl core::marker::Copy for seedbed_typescript::check::regex::context::Found}]
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 31:16-31:20 -/
+@[reducible]
+def check.regex.context.Found.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.context.Found := {
+  cloneInst := check.regex.context.Found.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::context::digit]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 37:0-39:1 -/
+def check.regex.context.digit (code : Std.U32) : Result Bool := do
+  if 48#u32 <= code
+  then if code <= 57#u32
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_typescript::check::regex::view::BEYOND]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 6:0-6:41 -/
+@[global_simps, irreducible]
+def check.regex.view.BEYOND : Std.U32 := 1114112#u32
+
+/-- [seedbed_typescript::check::regex::view::code]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 81:0-86:1 -/
+def check.regex.view.code
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Std.U32 := do
+  let i := alloc.vec.Vec.len v.units
+  if pos < i
+  then
+    let u ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.view.Unit) v.units pos
+    ok u.code
+  else ok check.regex.view.BEYOND
+
+/-- [seedbed_typescript::parser::full::check_stack::earlier]:
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 81:0-100:1
+    Visibility: public -/
+def parser.full.check_stack.earlier
+  (best : Option parser.full.check_stack.Issue)
+  (hit : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  match best with
+  | none => ok hit
+  | some l =>
+    match hit with
+    | none => ok best
+    | some r =>
+      if l.span.start = r.span.start
+      then if l.priority <= r.priority
+           then ok best
+           else ok hit
+      else if l.span.start < r.span.start
+           then ok best
+           else ok hit
+
+/-- [seedbed_typescript::check::regex::view::right]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 121:0-126:1 -/
+def check.regex.view.right
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Std.Usize := do
+  let i := alloc.vec.Vec.len v.units
+  if pos < i
+  then
+    let u ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.view.Unit) v.units pos
+    ok u.span.stop
+  else ok v.span.stop
+
+/-- [seedbed_typescript::check::regex::view::left]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 114:0-119:1 -/
+def check.regex.view.left
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Std.Usize := do
+  let i := alloc.vec.Vec.len v.units
+  if pos < i
+  then
+    let u ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.view.Unit) v.units pos
+    ok u.span.start
+  else ok v.span.stop
+
+/-- [seedbed_typescript::check::regex::view::range]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 128:0-137:1 -/
+def check.regex.view.range
+  (v : check.regex.view.View) («from» : Std.Usize) («to» : Std.Usize) :
+  Result text.Span
+  := do
+  let start ← check.regex.view.left v «from»
+  if «from» < «to»
+  then
+    let i ← «to» - 1#usize
+    let stop ← check.regex.view.right v i
+    if start < stop
+    then ok { start, stop }
+    else ok { start, stop := start }
+  else ok { start, stop := start }
+
+/-- [seedbed_typescript::check::regex::log::repeated]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 111:0-116:1 -/
+def check.regex.log.repeated
+  (prev : Option Std.Usize) (start : Std.Usize) : Result Bool := do
+  match prev with
+  | none => ok false
+  | some last => ok (last = start)
+
+/-- [seedbed_typescript::check::regex::log::priority]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 51:0-97:1 -/
+def check.regex.log.priority
+  (fault : check.regex.log.Fault) : Result Std.Usize := do
+  match fault with
+  | check.regex.log.Fault.Expected => ok 269#usize
+  | check.regex.log.Fault.Unexpected => ok 270#usize
+  | check.regex.log.Fault.CountMinimum => ok 271#usize
+  | check.regex.log.Fault.CountOrder => ok 272#usize
+  | check.regex.log.Fault.Repetition => ok 273#usize
+  | check.regex.log.Fault.UnknownFlag => ok 274#usize
+  | check.regex.log.Fault.DuplicateFlag => ok 275#usize
+  | check.regex.log.Fault.ConflictingFlags => ok 276#usize
+  | check.regex.log.Fault.ToggleFlag => ok 277#usize
+  | check.regex.log.Fault.EmptyModifiers => ok 278#usize
+  | check.regex.log.Fault.GroupName => ok 279#usize
+  | check.regex.log.Fault.DuplicateName => ok 280#usize
+  | check.regex.log.Fault.ReferenceSyntax => ok 281#usize
+  | check.regex.log.Fault.UnknownName => ok 282#usize
+  | check.regex.log.Fault.UnknownIndex => ok 283#usize
+  | check.regex.log.Fault.NoCapture => ok 284#usize
+  | check.regex.log.Fault.ControlEscape => ok 285#usize
+  | check.regex.log.Fault.IdentityEscape => ok 286#usize
+  | check.regex.log.Fault.OctalEscape => ok 287#usize
+  | check.regex.log.Fault.ClassOctal => ok 288#usize
+  | check.regex.log.Fault.ClassDecimal => ok 289#usize
+  | check.regex.log.Fault.LegacyUnicode => ok 290#usize
+  | check.regex.log.Fault.HexDigitExpected => ok 291#usize
+  | check.regex.log.Fault.UnexpectedEnd => ok 292#usize
+  | check.regex.log.Fault.EscapeScalar => ok 293#usize
+  | check.regex.log.Fault.EscapeBrace => ok 294#usize
+  | check.regex.log.Fault.Endpoint => ok 295#usize
+  | check.regex.log.Fault.ReversedRange => ok 296#usize
+  | check.regex.log.Fault.StringComplement => ok 297#usize
+  | check.regex.log.Fault.MixedOperators => ok 298#usize
+  | check.regex.log.Fault.SetOperand => ok 299#usize
+  | check.regex.log.Fault.StringAtom => ok 300#usize
+  | check.regex.log.Fault.StringBrace => ok 301#usize
+  | check.regex.log.Fault.DoublePunctuator => ok 302#usize
+  | check.regex.log.Fault.NameMissing => ok 303#usize
+  | check.regex.log.Fault.NameInvalid => ok 304#usize
+  | check.regex.log.Fault.ValueMissing => ok 305#usize
+  | check.regex.log.Fault.ValueInvalid => ok 306#usize
+  | check.regex.log.Fault.LoneMissing => ok 307#usize
+  | check.regex.log.Fault.StringProperty => ok 308#usize
+  | check.regex.log.Fault.LoneInvalid => ok 309#usize
+  | check.regex.log.Fault.PropertyMode => ok 310#usize
+  | check.regex.log.Fault.PropertyBraces => ok 311#usize
+
+/-- [seedbed_typescript::check::regex::log::note]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 118:0-128:1 -/
+def check.regex.log.note
+  (log : check.regex.log.Log) (v : check.regex.view.View)
+  (fault : check.regex.log.Fault) («from» : Std.Usize) («to» : Std.Usize) :
+  Result check.regex.log.Log
+  := do
+  let span ← check.regex.view.range v «from» «to»
+  let b ← check.regex.log.repeated log.prev span.start
+  if b
+  then ok log
+  else
+    let i ← check.regex.log.priority fault
+    let o ←
+      parser.full.check_stack.earlier log.best (some { priority := i, span })
+    ok { prev := (some span.start), best := o }
+
+/-- [seedbed_typescript::check::regex::log::missing]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 130:0-132:1 -/
+def check.regex.log.missing
+  (log : check.regex.log.Log) (v : check.regex.view.View) (pos : Std.Usize) :
+  Result check.regex.log.Log
+  := do
+  check.regex.log.note log v check.regex.log.Fault.Expected pos pos
+
+/-- [seedbed_typescript::check::regex::context::expect]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 41:0-47:1 -/
+def check.regex.context.expect
+  (v : check.regex.view.View) (wanted : Std.U32) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code v pos
+  if i = wanted
+  then let pos1 ← pos + 1#usize
+       ok (pos1, log)
+  else let log1 ← check.regex.log.missing log v pos
+       ok (pos, log1)
+
+/-- [seedbed_typescript::check::regex::view::point]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 101:0-112:1 -/
+def check.regex.view.point
+  (v : check.regex.view.View) (pos : Std.Usize) :
+  Result check.regex.view.Point
+  := do
+  let i := alloc.vec.Vec.len v.units
+  if pos < i
+  then
+    let u ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.view.Unit) v.units pos
+    let i1 ← pos + u.width
+    ok { value := u.point, next := i1 }
+  else
+    let i1 ← pos + 1#usize
+    ok { value := check.regex.view.BEYOND, next := i1 }
+
+/-- [seedbed_typescript::check::regex::context::source_point]:
+    Source: 'crates/seedbed_typescript/src/check/regex/context.rs', lines 49:0-57:1 -/
+def check.regex.context.source_point
+  (ctx : check.regex.context.Context) (pos : Std.Usize) :
+  Result check.regex.view.Point
+  := do
+  let b ← check.regex.context.wide ctx.mode
+  if b
+  then check.regex.view.point ctx.input pos
+  else
+    let i ← check.regex.view.code ctx.input pos
+    let i1 ← pos + 1#usize
+    ok { value := i, next := i1 }
+
+/-- [seedbed_typescript::check::regex::escape::octal_digit]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 6:0-8:1 -/
+def check.regex.escape.octal_digit (code : Std.U32) : Result Bool := do
+  if 48#u32 <= code
+  then if code <= 55#u32
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_typescript::check::regex::view::ahead]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 88:0-93:1 -/
+def check.regex.view.ahead
+  (v : check.regex.view.View) (pos : Std.Usize) (more : Std.Usize) :
+  Result Std.U32
+  := do
+  let i := alloc.vec.Vec.len v.units
+  if pos < i
+  then
+    let i1 := alloc.vec.Vec.len v.units
+    let i2 ← i1 - pos
+    if more < i2
+    then
+      let i3 ← pos + more
+      let u ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          check.regex.view.Unit) v.units i3
+      ok u.code
+    else ok check.regex.view.BEYOND
+  else ok check.regex.view.BEYOND
+
+/-- [seedbed_typescript::check::regex::escape::octal]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 10:0-37:1 -/
+def check.regex.escape.octal
+  (v : check.regex.view.View) (pos : Std.Usize) (atom : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let first ← check.regex.view.ahead v pos 1#usize
+  let second ← check.regex.view.ahead v pos 2#usize
+  let third ← check.regex.view.ahead v pos 3#usize
+  if first = 48#u32
+  then
+    let b ← check.regex.context.digit second
+    if b
+    then
+      let value ← first - 48#u32
+      let next ← pos + 2#usize
+      let b1 ← check.regex.escape.octal_digit second
+      let (value1, next1) ←
+        if b1
+        then
+          do
+          let i ← value * 8#u32
+          let i1 ← second - 48#u32
+          let value2 ← i + i1
+          let next2 ← next + 1#usize
+          if first <= 51#u32
+          then
+            let b2 ← check.regex.escape.octal_digit third
+            if b2
+            then
+              let i2 ← value2 * 8#u32
+              let i3 ← third - 48#u32
+              let value3 ← i2 + i3
+              let next3 ← next2 + 1#usize
+              ok (value3, next3)
+            else ok (value2, next2)
+          else ok (value2, next2)
+        else ok (value, next)
+      let fault ←
+        if atom
+        then ok check.regex.log.Fault.OctalEscape
+        else
+          if first = 48#u32
+          then ok check.regex.log.Fault.OctalEscape
+          else ok check.regex.log.Fault.ClassOctal
+      let log1 ← check.regex.log.note log v fault pos next1
+      ok ({ value := value1, next := next1 }, log1)
+    else let i ← pos + 2#usize
+         ok ({ value := 0#u32, next := i }, log)
+  else
+    let value ← first - 48#u32
+    let next ← pos + 2#usize
+    let b ← check.regex.escape.octal_digit second
+    let (value1, next1) ←
+      if b
+      then
+        do
+        let i ← value * 8#u32
+        let i1 ← second - 48#u32
+        let value2 ← i + i1
+        let next2 ← next + 1#usize
+        if first <= 51#u32
+        then
+          let b1 ← check.regex.escape.octal_digit third
+          if b1
+          then
+            let i2 ← value2 * 8#u32
+            let i3 ← third - 48#u32
+            let value3 ← i2 + i3
+            let next3 ← next2 + 1#usize
+            ok (value3, next3)
+          else ok (value2, next2)
+        else ok (value2, next2)
+      else ok (value, next)
+    let fault ←
+      if atom
+      then ok check.regex.log.Fault.OctalEscape
+      else
+        if first = 48#u32
+        then ok check.regex.log.Fault.OctalEscape
+        else ok check.regex.log.Fault.ClassOctal
+    let log1 ← check.regex.log.note log v fault pos next1
+    ok ({ value := value1, next := next1 }, log1)
+
+/-- [seedbed_typescript::check::regex::escape::control]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 39:0-59:1 -/
+def check.regex.escape.control
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (atom : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let found ← check.regex.view.ahead ctx.input pos 2#usize
+  let b ←
+    if 65#u32 <= found
+    then
+      if found <= 90#u32
+      then ok true
+      else
+        if 97#u32 <= found
+        then if found <= 122#u32
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 97#u32 <= found
+      then if found <= 122#u32
+           then ok true
+           else ok false
+      else ok false
+  if b
+  then
+    let i ← found % 32#u32
+    let i1 ← pos + 3#usize
+    ok ({ value := i, next := i1 }, log)
+  else
+    let b1 ← check.regex.context.wide ctx.mode
+    if b1
+    then
+      let i ← pos + 2#usize
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.ControlEscape
+          pos i
+      ok ({ value := found, next := i }, log1)
+    else
+      if atom
+      then let i ← pos + 1#usize
+           ok ({ value := 92#u32, next := i }, log)
+      else let i ← pos + 2#usize
+           ok ({ value := found, next := i }, log)
+
+/-- [seedbed_typescript::check::regex::escape::escaped_literal]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 61:0-72:1 -/
+def check.regex.escape.escaped_literal
+  (code : Std.U32) : Result (Option Std.U32) := do
+  match code with
+  | 98#uscalar => ok (some 8#u32)
+  | 116#uscalar => ok (some 9#u32)
+  | 110#uscalar => ok (some 10#u32)
+  | 118#uscalar => ok (some 11#u32)
+  | 102#uscalar => ok (some 12#u32)
+  | 114#uscalar => ok (some 13#u32)
+  | 34#uscalar => ok (some code)
+  | 36#uscalar => ok (some code)
+  | 46#uscalar => ok (some code)
+  | 47#uscalar => ok (some code)
+  | 63#uscalar => ok (some code)
+  | _ =>
+    if 39#u32 <= code
+    then
+      if code <= 43#u32
+      then ok (some code)
+      else
+        if 91#u32 <= code
+        then
+          if code <= 94#u32
+          then ok (some code)
+          else
+            if 123#u32 <= code
+            then if code <= 125#u32
+                 then ok (some code)
+                 else ok none
+            else ok none
+        else
+          if 123#u32 <= code
+          then if code <= 125#u32
+               then ok (some code)
+               else ok none
+          else ok none
+    else
+      if 91#u32 <= code
+      then
+        if code <= 94#u32
+        then ok (some code)
+        else
+          if 123#u32 <= code
+          then if code <= 125#u32
+               then ok (some code)
+               else ok none
+          else ok none
+      else
+        if 123#u32 <= code
+        then if code <= 125#u32
+             then ok (some code)
+             else ok none
+        else ok none
+
+/-- [seedbed_typescript::check::regex::escape::plain]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 74:0-87:1 -/
+def check.regex.escape.plain
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (code : Std.U32)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let next ← pos + 2#usize
+  let b ←
+    match code with
+    | 56#uscalar => ok true
+    | 57#uscalar => ok true
+    | _ => ok false
+  if b
+  then
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.ClassDecimal pos
+        next
+    ok ({ value := code, next }, log1)
+  else
+    let o ← check.regex.escape.escaped_literal code
+    match o with
+    | none =>
+      let b1 ← check.regex.context.wide ctx.mode
+      if b1
+      then
+        let log1 ←
+          check.regex.log.note log ctx.input
+            check.regex.log.Fault.IdentityEscape pos next
+        ok ({ value := code, next }, log1)
+      else ok ({ value := code, next }, log)
+    | some value => ok ({ value, next }, log)
+
+/-- [seedbed_typescript::check::regex::view::size]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 77:0-79:1 -/
+def check.regex.view.size (v : check.regex.view.View) : Result Std.Usize := do
+  ok (alloc.vec.Vec.len v.units)
+
+/-- [seedbed_typescript::check::regex::hex::rest]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 31:0-36:1 -/
+def check.regex.hex.rest
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Std.Usize := do
+  let i ← check.regex.view.size v
+  if pos < i
+  then i - pos
+  else ok 0#usize
+
+/-- [seedbed_typescript::check::regex::hex::hex_digit]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 5:0-12:1 -/
+def check.regex.hex.hex_digit (code : Std.U32) : Result (Option Std.U32) := do
+  if 48#u32 <= code
+  then
+    if code <= 57#u32
+    then let i ← code - 48#u32
+         ok (some i)
+    else
+      if 65#u32 <= code
+      then
+        if code <= 70#u32
+        then let i ← code - 55#u32
+             ok (some i)
+        else
+          if 97#u32 <= code
+          then
+            if code <= 102#u32
+            then let i ← code - 87#u32
+                 ok (some i)
+            else ok none
+          else ok none
+      else
+        if 97#u32 <= code
+        then
+          if code <= 102#u32
+          then let i ← code - 87#u32
+               ok (some i)
+          else ok none
+        else ok none
+  else
+    if 65#u32 <= code
+    then
+      if code <= 70#u32
+      then let i ← code - 55#u32
+           ok (some i)
+      else
+        if 97#u32 <= code
+        then
+          if code <= 102#u32
+          then let i ← code - 87#u32
+               ok (some i)
+          else ok none
+        else ok none
+    else
+      if 97#u32 <= code
+      then
+        if code <= 102#u32
+        then let i ← code - 87#u32
+             ok (some i)
+        else ok none
+      else ok none
+
+/-- [seedbed_typescript::check::regex::hex::hex_run]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 18:4-27:5 -/
+@[rust_loop]
+def check.regex.hex.hex_run_loop
+  (v : check.regex.view.View) (value : Std.U32) (pos : Std.Usize)
+  (left : Std.Usize) :
+  Result (Std.U32 × Std.Usize)
+  := do
+  if left > 0#usize
+  then
+    let i ← check.regex.view.code v pos
+    let o ← check.regex.hex.hex_digit i
+    match o with
+    | none => ok (value, pos)
+    | some digit =>
+      let i1 ← value * 16#u32
+      let value1 ← i1 + digit
+      let value2 ←
+        if value1 > check.regex.view.BEYOND
+        then ok check.regex.view.BEYOND
+        else ok value1
+      let pos1 ← pos + 1#usize
+      let left1 ← left - 1#usize
+      check.regex.hex.hex_run_loop v value2 pos1 left1
+  else ok (value, pos)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::hex::hex_run]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 14:0-29:1 -/
+def check.regex.hex.hex_run
+  (v : check.regex.view.View) (start : Std.Usize) (count : Std.Usize) :
+  Result check.regex.view.Point
+  := do
+  let (value, pos) ← check.regex.hex.hex_run_loop v 0#u32 start count
+  ok { value, next := pos }
+
+/-- [seedbed_typescript::check::regex::hex::paired]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 83:0-99:1 -/
+def check.regex.hex.paired
+  (v : check.regex.view.View) (high : check.regex.view.Point) :
+  Result (Option check.regex.view.Point)
+  := do
+  let b ←
+    if 55296#u32 <= high.value
+    then if high.value <= 56319#u32
+         then ok true
+         else ok false
+    else ok false
+  if b
+  then
+    let i ← check.regex.hex.rest v high.next
+    if i <= 6#usize
+    then ok none
+    else
+      let i1 ← check.regex.view.code v high.next
+      if i1 != 92#u32
+      then ok none
+      else
+        let i2 ← check.regex.view.ahead v high.next 1#usize
+        if i2 != 117#u32
+        then ok none
+        else
+          let i3 ← high.next + 2#usize
+          let low ← check.regex.hex.hex_run v i3 4#usize
+          let i4 ← high.next + 6#usize
+          if low.next != i4
+          then ok none
+          else
+            let b1 ←
+              if 56320#u32 <= low.value
+              then if low.value <= 57343#u32
+                   then ok true
+                   else ok false
+              else ok false
+            if b1
+            then
+              let i5 ← high.value - 55296#u32
+              let i6 ← i5 * 1024#u32
+              let i7 ← 65536#u32 + i6
+              let i8 ← low.value - 56320#u32
+              let i9 ← i7 + i8
+              ok (some { low with value := i9 })
+            else ok none
+  else ok none
+
+/-- [seedbed_typescript::check::regex::hex::fixed]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 101:0-118:1 -/
+def check.regex.hex.fixed
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (count : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let start ← pos + 2#usize
+  let run ← check.regex.hex.hex_run ctx.input start count
+  let i ← run.next - start
+  if i != count
+  then
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.HexDigitExpected
+        run.next run.next
+    ok ({ run with value := check.regex.view.BEYOND }, log1)
+  else
+    let b ← check.regex.context.wide ctx.mode
+    if b
+    then
+      let o ← check.regex.hex.paired ctx.input run
+      match o with
+      | none => ok (run, log)
+      | some found => ok (found, log)
+    else ok (run, log)
+
+/-- [seedbed_typescript::check::regex::hex::digits_fault]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 45:0-53:1 -/
+def check.regex.hex.digits_fault
+  (start : Std.Usize) (run : check.regex.view.Point) :
+  Result (Option check.regex.log.Fault)
+  := do
+  if run.next = start
+  then ok (some check.regex.log.Fault.HexDigitExpected)
+  else
+    if run.value = check.regex.view.BEYOND
+    then ok (some check.regex.log.Fault.EscapeScalar)
+    else ok none
+
+/-- [seedbed_typescript::check::regex::hex::unclosed]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 38:0-43:1 -/
+def check.regex.hex.unclosed
+  (v : check.regex.view.View) (pos : Std.Usize) :
+  Result check.regex.log.Fault
+  := do
+  let i ← check.regex.view.size v
+  if pos >= i
+  then ok check.regex.log.Fault.UnexpectedEnd
+  else ok check.regex.log.Fault.EscapeBrace
+
+/-- [seedbed_typescript::check::regex::hex::braced]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 55:0-81:1 -/
+def check.regex.hex.braced
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let start ← pos + 3#usize
+  let i ← check.regex.hex.rest ctx.input start
+  let run ← check.regex.hex.hex_run ctx.input start i
+  let digits ← check.regex.hex.digits_fault start run
+  let (log1, run1) ←
+    match digits with
+    | none => ok (log, run)
+    | some found =>
+      do
+      let log2 ← check.regex.log.note log ctx.input found start run.next
+      ok (log2, run)
+  let i1 ← check.regex.view.code ctx.input run1.next
+  let next ← if i1 = 125#u32
+               then run1.next + 1#usize
+               else ok run1.next
+  let log2 ←
+    if i1 = 125#u32
+    then ok log1
+    else
+      do
+      let f ← check.regex.hex.unclosed ctx.input run1.next
+      check.regex.log.note log1 ctx.input f run1.next run1.next
+  let b ← check.regex.context.wide ctx.mode
+  let log3 ←
+    if b
+    then ok log2
+    else
+      check.regex.log.note log2 ctx.input check.regex.log.Fault.LegacyUnicode
+        pos next
+  if i1 = 125#u32
+  then
+    let b1 := core.option.Option.is_none digits
+    if b1
+    then ok ({ run1 with next }, log3)
+    else ok ({ value := check.regex.view.BEYOND, next }, log3)
+  else ok ({ value := check.regex.view.BEYOND, next }, log3)
+
+/-- [seedbed_typescript::check::regex::hex::hex_escape]:
+    Source: 'crates/seedbed_typescript/src/check/regex/hex.rs', lines 120:0-128:1 -/
+def check.regex.hex.hex_escape
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 1#usize
+  if i = 120#u32
+  then check.regex.hex.fixed ctx pos 2#usize log
+  else
+    let i1 ← check.regex.view.ahead ctx.input pos 2#usize
+    if i1 = 123#u32
+    then check.regex.hex.braced ctx pos log
+    else check.regex.hex.fixed ctx pos 4#usize log
+
+/-- [seedbed_typescript::check::regex::escape::character_escape]:
+    Source: 'crates/seedbed_typescript/src/check/regex/escape.rs', lines 89:0-97:1 -/
+def check.regex.escape.character_escape
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (atom : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let found ← check.regex.view.ahead ctx.input pos 1#usize
+  match found with
+  | 99#uscalar => check.regex.escape.control ctx pos atom log
+  | 117#uscalar => check.regex.hex.hex_escape ctx pos log
+  | 120#uscalar => check.regex.hex.hex_escape ctx pos log
+  | _ =>
+    if 48#u32 <= found
+    then
+      if found <= 55#u32
+      then check.regex.escape.octal ctx.input pos atom log
+      else check.regex.escape.plain ctx pos found log
+    else check.regex.escape.plain ctx pos found log
+
+/-- [seedbed_typescript::check::regex::flags::bit]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 6:0-18:1 -/
+def check.regex.flags.bit (code : Std.U32) : Result Std.U8 := do
+  match code with
+  | 100#uscalar => ok 1#u8
+  | 103#uscalar => ok 2#u8
+  | 105#uscalar => ok 4#u8
+  | 109#uscalar => ok 8#u8
+  | 115#uscalar => ok 16#u8
+  | 117#uscalar => ok 32#u8
+  | 118#uscalar => ok 64#u8
+  | 121#uscalar => ok 128#u8
+  | _ => ok 0#u8
+
+/-- [seedbed_typescript::check::regex::flags::contains]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 20:0-22:1 -/
+def check.regex.flags.contains
+  (seen : Std.U8) (flag : Std.U8) : Result Bool := do
+  let i ← lift (seen &&& flag)
+  ok (i != 0#u8)
+
+/-- [seedbed_typescript::check::regex::flags::fault]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 24:0-38:1 -/
+def check.regex.flags.fault
+  (inline : Bool) (seen : Std.U8) (flag : Std.U8) :
+  Result (Option check.regex.log.Fault)
+  := do
+  if flag = 0#u8
+  then ok (some check.regex.log.Fault.UnknownFlag)
+  else
+    let b ← check.regex.flags.contains seen flag
+    if b
+    then ok (some check.regex.log.Fault.DuplicateFlag)
+    else
+      if inline
+      then
+        let b1 ← check.regex.flags.contains 28#u8 flag
+        if b1
+        then
+          if flag = 32#u8
+          then
+            let b2 ← check.regex.flags.contains seen 64#u8
+            if b2
+            then ok (some check.regex.log.Fault.ConflictingFlags)
+            else
+              if flag = 64#u8
+              then
+                let b3 ← check.regex.flags.contains seen 32#u8
+                if b3
+                then ok (some check.regex.log.Fault.ConflictingFlags)
+                else ok none
+              else ok none
+          else
+            if flag = 64#u8
+            then
+              let b2 ← check.regex.flags.contains seen 32#u8
+              if b2
+              then ok (some check.regex.log.Fault.ConflictingFlags)
+              else ok none
+            else ok none
+        else ok (some check.regex.log.Fault.ToggleFlag)
+      else
+        if flag = 32#u8
+        then
+          let b1 ← check.regex.flags.contains seen 64#u8
+          if b1
+          then ok (some check.regex.log.Fault.ConflictingFlags)
+          else
+            if flag = 64#u8
+            then
+              let b2 ← check.regex.flags.contains seen 32#u8
+              if b2
+              then ok (some check.regex.log.Fault.ConflictingFlags)
+              else ok none
+            else ok none
+        else
+          if flag = 64#u8
+          then
+            let b1 ← check.regex.flags.contains seen 32#u8
+            if b1
+            then ok (some check.regex.log.Fault.ConflictingFlags)
+            else ok none
+          else ok none
+
+/-- [seedbed_typescript::check::regex::flags::{impl core::clone::Clone for seedbed_typescript::check::regex::flags::Flags}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 40:9-40:14
+    Visibility: public -/
+def check.regex.flags.Flags.Insts.CoreCloneClone.clone
+  (self : check.regex.flags.Flags) : Result check.regex.flags.Flags := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::flags::{impl core::clone::Clone for seedbed_typescript::check::regex::flags::Flags}]
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 40:9-40:14 -/
+@[reducible]
+def check.regex.flags.Flags.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.flags.Flags := {
+  clone := check.regex.flags.Flags.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::flags::{impl core::marker::Copy for seedbed_typescript::check::regex::flags::Flags}]
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 40:16-40:20 -/
+@[reducible]
+def check.regex.flags.Flags.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.flags.Flags := {
+  cloneInst := check.regex.flags.Flags.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::flags::flag_at]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 46:0-55:1 -/
+def check.regex.flags.flag_at
+  (v : check.regex.view.View) (pos : Std.Usize) :
+  Result (Option (Std.U8 × Std.Usize))
+  := do
+  let i ← check.regex.view.size v
+  if pos >= i
+  then ok none
+  else
+    let found ← check.regex.view.point v pos
+    let b ← scanner.identifier.is_identifier_part found.value
+    if b
+    then
+      let i1 ← check.regex.flags.bit found.value
+      ok (some (i1, found.next))
+    else ok none
+
+/-- [seedbed_typescript::check::regex::flags::scan]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 60:4-66:5 -/
+@[rust_loop]
+def check.regex.flags.scan_loop
+  (pos : Std.Usize) (v : check.regex.view.View) (inline : Bool)
+  (log : check.regex.log.Log) (seen : Std.U8) :
+  Result (check.regex.log.Log × Std.U8 × Std.Usize)
+  := do
+  let o ← check.regex.flags.flag_at v pos
+  match o with
+  | none => ok (log, seen, pos)
+  | some p =>
+    let (flag, next) := p
+    let o1 ← check.regex.flags.fault inline seen flag
+    match o1 with
+    | none =>
+      let seen1 ← lift (seen ||| flag)
+      check.regex.flags.scan_loop next v inline log seen1
+    | some found =>
+      let log1 ← check.regex.log.note log v found pos next
+      check.regex.flags.scan_loop next v inline log1 seen
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::flags::scan]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 57:0-68:1 -/
+def check.regex.flags.scan
+  (v : check.regex.view.View) (inline : Bool) (start : check.regex.flags.Flags)
+  (log : check.regex.log.Log) :
+  Result (check.regex.flags.Flags × check.regex.log.Log)
+  := do
+  let (log1, seen, pos) ←
+    check.regex.flags.scan_loop start.next v inline log start.seen
+  ok ({ seen, next := pos }, log1)
+
+/-- [seedbed_typescript::check::regex::flags::read_flags]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 70:0-79:1 -/
+def check.regex.flags.read_flags
+  (v : check.regex.view.View) (log : check.regex.log.Log) :
+  Result (check.regex.context.Mode × check.regex.log.Log)
+  := do
+  let (found, log1) ←
+    check.regex.flags.scan v false { seen := 0#u8, next := 0#usize } log
+  let b ← check.regex.flags.contains found.seen 32#u8
+  if b
+  then ok (check.regex.context.Mode.Unicode, log1)
+  else
+    let b1 ← check.regex.flags.contains found.seen 64#u8
+    if b1
+    then ok (check.regex.context.Mode.Sets, log1)
+    else ok (check.regex.context.Mode.Legacy, log1)
+
+/-- [seedbed_typescript::check::regex::flags::modifiers]:
+    Source: 'crates/seedbed_typescript/src/check/regex/flags.rs', lines 81:0-95:1 -/
+def check.regex.flags.modifiers
+  (v : check.regex.view.View) (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let (set, log1) ←
+    check.regex.flags.scan v true { seen := 0#u8, next := pos } log
+  let i ← check.regex.view.code v set.next
+  if i != 45#u32
+  then check.regex.context.expect v 58#u32 set.next log1
+  else
+    let i1 ← set.next + 1#usize
+    let (clear, log2) ←
+      check.regex.flags.scan v true { set with next := i1 } log1
+    let i2 ← pos + 1#usize
+    let log3 ←
+      if clear.next = i2
+      then
+        check.regex.log.note log2 v check.regex.log.Fault.EmptyModifiers pos
+          clear.next
+      else ok log2
+    check.regex.context.expect v 58#u32 clear.next log3
+
+/-- [seedbed_typescript::check::regex::groups::{impl core::clone::Clone for seedbed_typescript::check::regex::groups::Frame}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 21:9-21:14
+    Visibility: public -/
+def check.regex.groups.Frame.Insts.CoreCloneClone.clone
+  (self : check.regex.groups.Frame) : Result check.regex.groups.Frame := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::groups::{impl core::clone::Clone for seedbed_typescript::check::regex::groups::Frame}]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 21:9-21:14 -/
+@[reducible]
+def check.regex.groups.Frame.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.groups.Frame := {
+  clone := check.regex.groups.Frame.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::groups::{impl core::marker::Copy for seedbed_typescript::check::regex::groups::Frame}]
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 21:16-21:20 -/
+@[reducible]
+def check.regex.groups.Frame.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.groups.Frame := {
+  cloneInst := check.regex.groups.Frame.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::groups::no_groups]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 39:0-51:1 -/
+def check.regex.groups.no_groups : Result check.regex.groups.Groups := do
+  ok
+    {
+      count := 0#usize,
+      names := (alloc.vec.Vec.new (alloc.vec.Vec Std.U32)),
+      visible := (alloc.vec.Vec.new Std.Usize),
+      shown := 0#usize,
+      base := 0#usize,
+      frames := (alloc.vec.Vec.new check.regex.groups.Frame),
+      live := 0#usize,
+      named := (alloc.vec.Vec.new check.regex.groups.NameReference),
+      decimal := (alloc.vec.Vec.new check.regex.groups.IndexReference)
+    }
+
+/-- [seedbed_typescript::check::regex::groups::open_count]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 53:0-55:1 -/
+def check.regex.groups.open_count
+  (g : check.regex.groups.Groups) : Result Std.Usize := do
+  ok g.live
+
+/-- [seedbed_typescript::check::regex::groups::branch]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 57:0-59:1 -/
+def check.regex.groups.branch
+  (g : check.regex.groups.Groups) : Result check.regex.groups.Groups := do
+  ok { g with shown := g.base }
+
+/-- [seedbed_typescript::check::regex::groups::enter]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 61:0-73:1 -/
+def check.regex.groups.enter
+  (g : check.regex.groups.Groups) (quantifiable : Bool) :
+  Result check.regex.groups.Groups
+  := do
+  let i := alloc.vec.Vec.len g.frames
+  let v ←
+    if g.live < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          check.regex.groups.Frame) g.frames g.live
+      ok (index_mut_back { base := g.base, quantifiable })
+    else
+      alloc.vec.Vec.push g.frames ({ base := g.base, quantifiable } :
+        check.regex.groups.Frame)
+  let i1 ← g.live + 1#usize
+  ok { g with base := g.shown, frames := v, live := i1 }
+
+/-- [seedbed_typescript::check::regex::groups::leave]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 75:0-84:1 -/
+def check.regex.groups.leave
+  (g : check.regex.groups.Groups) :
+  Result ((Option Bool) × check.regex.groups.Groups)
+  := do
+  if g.live = 0#usize
+  then ok (none, g)
+  else
+    let i ← g.live - 1#usize
+    let frame ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.groups.Frame) g.frames i
+    ok (some frame.quantifiable,
+      { g with shown := g.base, base := frame.base, live := i })
+
+/-- [seedbed_typescript::check::regex::groups::same_letters]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 91:4-98:1 -/
+@[rust_loop]
+def check.regex.groups.same_letters_loop
+  (a : Slice Std.U32) (b : Slice Std.U32) (i : Std.Usize) : Result Bool := do
+  let i1 := Slice.len a
+  if i < i1
+  then
+    let i2 ← Slice.index_usize a i
+    let i3 ← Slice.index_usize b i
+    if i2 != i3
+    then ok false
+    else let i4 ← i + 1#usize
+         check.regex.groups.same_letters_loop a b i4
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::same_letters]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 86:0-98:1 -/
+def check.regex.groups.same_letters
+  (a : Slice Std.U32) (b : Slice Std.U32) : Result Bool := do
+  let i := Slice.len a
+  let i1 := Slice.len b
+  if i != i1
+  then ok false
+  else check.regex.groups.same_letters_loop a b 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::is_visible]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 102:4-109:1 -/
+@[rust_loop]
+def check.regex.groups.is_visible_loop
+  (g : check.regex.groups.Groups) (letters : Slice Std.U32) (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < g.shown
+  then
+    let i1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        g.visible i
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U32)) g.names i1
+    let s := alloc.vec.Vec.deref v
+    let b ← check.regex.groups.same_letters s letters
+    if b
+    then ok true
+    else let i2 ← i + 1#usize
+         check.regex.groups.is_visible_loop g letters i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::is_visible]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 100:0-109:1 -/
+@[reducible]
+def check.regex.groups.is_visible
+  (g : check.regex.groups.Groups) (letters : Slice Std.U32) : Result Bool := do
+  check.regex.groups.is_visible_loop g letters 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::is_declared]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 113:4-120:1 -/
+@[rust_loop]
+def check.regex.groups.is_declared_loop
+  (names : Slice (alloc.vec.Vec Std.U32)) (letters : Slice Std.U32)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len names
+  if i < i1
+  then
+    let v ← Slice.index_usize names i
+    let s := alloc.vec.Vec.deref v
+    let b ← check.regex.groups.same_letters s letters
+    if b
+    then ok true
+    else
+      let i2 ← i + 1#usize
+      check.regex.groups.is_declared_loop names letters i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::is_declared]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 111:0-120:1 -/
+@[reducible]
+def check.regex.groups.is_declared
+  (names : Slice (alloc.vec.Vec Std.U32)) (letters : Slice Std.U32) :
+  Result Bool
+  := do
+  check.regex.groups.is_declared_loop names letters 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::declare]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 122:0-131:1 -/
+def check.regex.groups.declare
+  (g : check.regex.groups.Groups) (letters : alloc.vec.Vec Std.U32) :
+  Result check.regex.groups.Groups
+  := do
+  let index := alloc.vec.Vec.len g.names
+  let i := alloc.vec.Vec.len g.visible
+  let v ←
+    if g.shown < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          Std.Usize) g.visible g.shown
+      ok (index_mut_back index)
+    else alloc.vec.Vec.push g.visible index
+  let i1 ← g.shown + 1#usize
+  let v1 ← alloc.vec.Vec.push g.names letters
+  ok { g with names := v1, visible := v, shown := i1 }
+
+/-- [seedbed_typescript::check::regex::name::copy]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 14:4-17:5 -/
+@[rust_loop]
+def check.regex.name.copy_loop
+  (v : check.regex.view.View) («to» : Std.Usize)
+  (letters : alloc.vec.Vec Std.U32) (pos : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if pos < «to»
+  then
+    let i ← check.regex.view.code v pos
+    let letters1 ← alloc.vec.Vec.push letters i
+    let pos1 ← pos + 1#usize
+    check.regex.name.copy_loop v «to» letters1 pos1
+  else ok letters
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::name::copy]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 12:0-18:1 -/
+@[reducible]
+def check.regex.name.copy
+  (v : check.regex.view.View) («from» : Std.Usize) («to» : Std.Usize)
+  (letters : alloc.vec.Vec Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  check.regex.name.copy_loop v «to» letters «from»
+
+/-- [seedbed_typescript::check::regex::name::written]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 39:0-51:1 -/
+def check.regex.name.written
+  (v : check.regex.view.View) (pos : Std.Usize) (run : check.regex.view.Point)
+  (letters : alloc.vec.Vec Std.U32) (log : check.regex.log.Log) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32) × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead v pos 2#usize
+  if i != 123#u32
+  then
+    let letters1 ← alloc.vec.Vec.push letters run.value
+    ok (run.next, letters1, log)
+  else
+    let i1 ← check.regex.view.code v run.next
+    if i1 = 125#u32
+    then
+      let letters1 ← alloc.vec.Vec.push letters run.value
+      let i2 ← run.next + 1#usize
+      ok (i2, letters1, log)
+    else
+      let letters1 ← check.regex.name.copy v pos run.next letters
+      let f ← check.regex.hex.unclosed v run.next
+      let log1 ← check.regex.log.note log v f run.next run.next
+      ok (run.next, letters1, log1)
+
+/-- [seedbed_typescript::check::regex::name::escaped]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 20:0-37:1 -/
+def check.regex.name.escaped
+  (v : check.regex.view.View) (pos : Std.Usize) :
+  Result (Option check.regex.view.Point)
+  := do
+  let i ← check.regex.view.code v pos
+  if i != 92#u32
+  then ok none
+  else
+    let i1 ← check.regex.view.ahead v pos 1#usize
+    if i1 != 117#u32
+    then ok none
+    else
+      let i2 ← check.regex.view.ahead v pos 2#usize
+      if i2 = 123#u32
+      then
+        let i3 ← pos + 3#usize
+        let i4 ← check.regex.hex.rest v i3
+        let run ← check.regex.hex.hex_run v i3 i4
+        let b ← scanner.identifier.is_identifier_part run.value
+        if b
+        then ok (some run)
+        else ok none
+      else
+        let i3 ← pos + 2#usize
+        let run ← check.regex.hex.hex_run v i3 4#usize
+        let i4 ← run.next - pos
+        if i4 != 6#usize
+        then ok none
+        else
+          let b ← scanner.identifier.is_identifier_part run.value
+          if b
+          then ok (some run)
+          else ok none
+
+/-- [seedbed_typescript::check::regex::name::part]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 53:0-66:1 -/
+def check.regex.name.part
+  (v : check.regex.view.View) (pos : Std.Usize)
+  (letters : alloc.vec.Vec Std.U32) (log : check.regex.log.Log) :
+  Result (Std.Usize × (alloc.vec.Vec Std.U32) × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.size v
+  if pos >= i
+  then ok (pos, letters, log)
+  else
+    let found ← check.regex.view.point v pos
+    let b ← scanner.identifier.is_identifier_part found.value
+    if b
+    then
+      let letters1 ← alloc.vec.Vec.push letters found.value
+      ok (found.next, letters1, log)
+    else
+      let o ← check.regex.name.escaped v pos
+      match o with
+      | none => ok (pos, letters, log)
+      | some run => check.regex.name.written v pos run letters log
+
+/-- [seedbed_typescript::check::regex::name::group_name]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 77:4-83:5 -/
+@[rust_loop]
+def check.regex.name.group_name_loop
+  (v : check.regex.view.View) (log : check.regex.log.Log)
+  (letters : alloc.vec.Vec Std.U32) (pos : Std.Usize) :
+  Result (check.regex.log.Log × (alloc.vec.Vec Std.U32) × Std.Usize)
+  := do
+  let (next, letters1, log1) ← check.regex.name.part v pos letters log
+  if next = pos
+  then ok (log1, letters1, next)
+  else check.regex.name.group_name_loop v log1 letters1 next
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::name::group_name]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 68:0-84:1 -/
+def check.regex.name.group_name
+  (v : check.regex.view.View) (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (check.regex.name.Name × check.regex.log.Log)
+  := do
+  let first ← check.regex.view.point v pos
+  let b ← scanner.identifier.is_identifier_start first.value
+  if b
+  then
+    let letters ← alloc.vec.Vec.push (alloc.vec.Vec.new Std.U32) first.value
+    let (log1, letters1, next) ←
+      check.regex.name.group_name_loop v log letters first.next
+    ok ({ letters := letters1, next }, log1)
+  else
+    let log1 ←
+      check.regex.log.note log v check.regex.log.Fault.GroupName pos pos
+    ok ({ letters := (alloc.vec.Vec.new Std.U32), next := pos }, log1)
+
+/-- [seedbed_typescript::check::regex::groups::named_group]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 133:0-143:1 -/
+def check.regex.groups.named_group
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (start : Std.Usize) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  let («name», log1) ← check.regex.name.group_name v start log
+  let s := alloc.vec.Vec.deref «name».letters
+  let b ← check.regex.groups.is_visible g s
+  let (g1, log2) ←
+    if b
+    then
+      do
+      let log3 ←
+        check.regex.log.note log1 v check.regex.log.Fault.DuplicateName start
+          «name».next
+      ok (g, log3)
+    else
+      do
+      let b1 ← alloc.vec.Vec.is_empty «name».letters
+      let g2 ←
+        if b1
+        then ok g
+        else check.regex.groups.declare g «name».letters
+      ok (g2, log1)
+  let (next, log3) ← check.regex.context.expect v 62#u32 «name».next log2
+  let g2 ← check.regex.groups.enter g1 true
+  ok (next, g2, log3)
+
+/-- [seedbed_typescript::check::regex::groups::angled]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 145:0-152:1 -/
+def check.regex.groups.angled
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 3#usize
+  let b ←
+    match i with
+    | 33#uscalar => ok true
+    | 61#uscalar => ok true
+    | _ => ok false
+  if b
+  then
+    let g1 ← check.regex.groups.enter g false
+    let i1 ← pos + 4#usize
+    ok (i1, g1, log)
+  else
+    let i1 ← g.count + 1#usize
+    let i2 ← pos + 3#usize
+    check.regex.groups.named_group ctx.input { g with count := i1 } i2 log
+
+/-- [seedbed_typescript::check::regex::groups::open_group]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 154:0-172:1 -/
+def check.regex.groups.open_group
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 1#usize
+  if i != 63#u32
+  then
+    let i1 ← g.count + 1#usize
+    let g1 ← check.regex.groups.enter { g with count := i1 } true
+    let next ← pos + 1#usize
+    ok (next, g1, log)
+  else
+    let i1 ← check.regex.view.ahead ctx.input pos 2#usize
+    match i1 with
+    | 33#uscalar =>
+      let b ← check.regex.context.wide ctx.mode
+      let g1 ← check.regex.groups.enter g (¬ b)
+      let next ← pos + 3#usize
+      ok (next, g1, log)
+    | 61#uscalar =>
+      let b ← check.regex.context.wide ctx.mode
+      let g1 ← check.regex.groups.enter g (¬ b)
+      let next ← pos + 3#usize
+      ok (next, g1, log)
+    | 60#uscalar => check.regex.groups.angled ctx g pos log
+    | _ =>
+      let i2 ← pos + 2#usize
+      let (next, log1) ← check.regex.flags.modifiers ctx.input i2 log
+      let g1 ← check.regex.groups.enter g true
+      ok (next, g1, log1)
+
+/-- [seedbed_typescript::check::regex::groups::named_reference]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 174:0-193:1 -/
+def check.regex.groups.named_reference
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 2#usize
+  if i != 60#u32
+  then
+    let b ← check.regex.context.wide ctx.mode
+    let log1 ←
+      if b
+      then
+        do
+        let i1 ← pos + 2#usize
+        check.regex.log.note log ctx.input
+          check.regex.log.Fault.ReferenceSyntax pos i1
+      else
+        if ctx.named
+        then
+          do
+          let i1 ← pos + 2#usize
+          check.regex.log.note log ctx.input
+            check.regex.log.Fault.ReferenceSyntax pos i1
+        else ok log
+    let next ← pos + 2#usize
+    ok (next, g, log1)
+  else
+    let start ← pos + 3#usize
+    let («name», log1) ← check.regex.name.group_name ctx.input start log
+    let (next, log2) ←
+      check.regex.context.expect ctx.input 62#u32 «name».next log1
+    let b ← alloc.vec.Vec.is_empty «name».letters
+    if b
+    then ok (next, g, log2)
+    else
+      let v ←
+        alloc.vec.Vec.push g.named
+          ({ letters := «name».letters, start, stop := «name».next } :
+          check.regex.groups.NameReference)
+      ok (next, { g with named := v }, log2)
+
+/-- [seedbed_typescript::check::regex::groups::digit_value]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 195:0-208:1 -/
+def check.regex.groups.digit_value (code : Std.U32) : Result Std.Usize := do
+  match code with
+  | 49#uscalar => ok 1#usize
+  | 50#uscalar => ok 2#usize
+  | 51#uscalar => ok 3#usize
+  | 52#uscalar => ok 4#usize
+  | 53#uscalar => ok 5#usize
+  | 54#uscalar => ok 6#usize
+  | 55#uscalar => ok 7#usize
+  | 56#uscalar => ok 8#usize
+  | 57#uscalar => ok 9#usize
+  | _ => ok 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::append]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 210:0-215:1 -/
+def check.regex.groups.append
+  (value : Std.Usize) (digit : Std.Usize) (limit : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i ← limit / 10#usize
+  if value > i
+  then limit + 1#usize
+  else
+    let i1 ← value * 10#usize
+    let i2 ← limit - i1
+    if digit > i2
+    then limit + 1#usize
+    else i1 + digit
+
+/-- [seedbed_typescript::check::regex::groups::index_value]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 220:4-223:5 -/
+@[rust_loop]
+def check.regex.groups.index_value_loop
+  (v : check.regex.view.View) (stop : Std.Usize) (value : Std.Usize)
+  (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  if pos < stop
+  then
+    let i ← check.regex.view.code v pos
+    let i1 ← check.regex.groups.digit_value i
+    let i2 ← check.regex.view.size v
+    let value1 ← check.regex.groups.append value i1 i2
+    let pos1 ← pos + 1#usize
+    check.regex.groups.index_value_loop v stop value1 pos1
+  else ok value
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::index_value]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 217:0-225:1 -/
+@[reducible]
+def check.regex.groups.index_value
+  (v : check.regex.view.View) (start : Std.Usize) (stop : Std.Usize) :
+  Result Std.Usize
+  := do
+  check.regex.groups.index_value_loop v stop 0#usize start
+
+/-- [seedbed_typescript::check::regex::quantifier::digits_end]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 47:4-49:5 -/
+@[rust_loop]
+def check.regex.quantifier.digits_end_loop
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Std.Usize := do
+  let i ← check.regex.view.code v pos
+  let b ← check.regex.context.digit i
+  if b
+  then let pos1 ← pos + 1#usize
+       check.regex.quantifier.digits_end_loop v pos1
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::quantifier::digits_end]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 45:0-51:1 -/
+@[reducible]
+def check.regex.quantifier.digits_end
+  (v : check.regex.view.View) (start : Std.Usize) : Result Std.Usize := do
+  check.regex.quantifier.digits_end_loop v start
+
+/-- [seedbed_typescript::check::regex::groups::decimal_reference]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 227:0-236:1 -/
+def check.regex.groups.decimal_reference
+  (v : check.regex.view.View) (g : check.regex.groups.Groups) (pos : Std.Usize)
+  :
+  Result (Std.Usize × check.regex.groups.Groups)
+  := do
+  let start ← pos + 1#usize
+  let stop ← check.regex.quantifier.digits_end v start
+  let i ← check.regex.groups.index_value v start stop
+  let v1 ←
+    alloc.vec.Vec.push g.decimal ({ index := i, start, stop } :
+      check.regex.groups.IndexReference)
+  ok (stop, { g with decimal := v1 })
+
+/-- [seedbed_typescript::check::regex::groups::resolve_name]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 238:0-242:1 -/
+def check.regex.groups.resolve_name
+  (v : check.regex.view.View) (names : Slice (alloc.vec.Vec Std.U32))
+  (found : check.regex.groups.NameReference) (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  let s := alloc.vec.Vec.deref found.letters
+  let b ← check.regex.groups.is_declared names s
+  if b
+  then ok log
+  else
+    check.regex.log.note log v check.regex.log.Fault.UnknownName found.start
+      found.stop
+
+/-- [seedbed_typescript::check::regex::groups::resolve_names]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 246:4-249:5 -/
+@[rust_loop]
+def check.regex.groups.resolve_names_loop
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) (i : Std.Usize) :
+  Result check.regex.log.Log
+  := do
+  let i1 := alloc.vec.Vec.len g.named
+  if i < i1
+  then
+    let s := alloc.vec.Vec.deref g.names
+    let nr ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.groups.NameReference) g.named i
+    let log1 ← check.regex.groups.resolve_name v s nr log
+    let i2 ← i + 1#usize
+    check.regex.groups.resolve_names_loop v g log1 i2
+  else ok log
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::resolve_names]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 244:0-250:1 -/
+@[reducible]
+def check.regex.groups.resolve_names
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  check.regex.groups.resolve_names_loop v g log 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::resolve_index]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 252:0-261:1 -/
+def check.regex.groups.resolve_index
+  (v : check.regex.view.View) (count : Std.Usize)
+  (found : check.regex.groups.IndexReference) (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  if found.index > count
+  then
+    let fault ←
+      if count = 0#usize
+      then ok check.regex.log.Fault.NoCapture
+      else ok check.regex.log.Fault.UnknownIndex
+    check.regex.log.note log v fault found.start found.stop
+  else ok log
+
+/-- [seedbed_typescript::check::regex::groups::resolve_indices]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 265:4-268:5 -/
+@[rust_loop]
+def check.regex.groups.resolve_indices_loop
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) (i : Std.Usize) :
+  Result check.regex.log.Log
+  := do
+  let i1 := alloc.vec.Vec.len g.decimal
+  if i < i1
+  then
+    let ir ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.groups.IndexReference) g.decimal i
+    let log1 ← check.regex.groups.resolve_index v g.count ir log
+    let i2 ← i + 1#usize
+    check.regex.groups.resolve_indices_loop v g log1 i2
+  else ok log
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::groups::resolve_indices]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 263:0-269:1 -/
+@[reducible]
+def check.regex.groups.resolve_indices
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  check.regex.groups.resolve_indices_loop v g log 0#usize
+
+/-- [seedbed_typescript::check::regex::groups::resolve]:
+    Source: 'crates/seedbed_typescript/src/check/regex/groups.rs', lines 271:0-274:1 -/
+def check.regex.groups.resolve
+  (v : check.regex.view.View) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  let log1 ← check.regex.groups.resolve_names v g log
+  check.regex.groups.resolve_indices v g log1
+
+/-- [seedbed_typescript::check::regex::log::{impl core::clone::Clone for seedbed_typescript::check::regex::log::Fault}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 4:9-4:14
+    Visibility: public -/
+def check.regex.log.Fault.Insts.CoreCloneClone.clone
+  (self : check.regex.log.Fault) : Result check.regex.log.Fault := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::log::{impl core::clone::Clone for seedbed_typescript::check::regex::log::Fault}]
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 4:9-4:14 -/
+@[reducible]
+def check.regex.log.Fault.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.log.Fault := {
+  clone := check.regex.log.Fault.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::log::{impl core::marker::Copy for seedbed_typescript::check::regex::log::Fault}]
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 4:16-4:20 -/
+@[reducible]
+def check.regex.log.Fault.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.log.Fault := {
+  cloneInst := check.regex.log.Fault.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::log::empty]:
+    Source: 'crates/seedbed_typescript/src/check/regex/log.rs', lines 104:0-109:1 -/
+def check.regex.log.empty : Result check.regex.log.Log := do
+  ok { prev := none, best := none }
+
+/-- [seedbed_typescript::check::regex::name::named_head]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 86:0-91:1 -/
+def check.regex.name.named_head
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Bool := do
+  let i ← check.regex.view.code v pos
+  if i = 40#u32
+  then
+    let i1 ← check.regex.view.ahead v pos 1#usize
+    if i1 = 63#u32
+    then
+      let i2 ← check.regex.view.ahead v pos 2#usize
+      if i2 = 60#u32
+      then
+        let i3 ← check.regex.view.ahead v pos 3#usize
+        let b ←
+          match i3 with
+          | 33#uscalar => ok true
+          | 61#uscalar => ok true
+          | _ => ok false
+        ok (¬ b)
+      else ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::check::regex::name::has_named_capture]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 97:4-114:1 -/
+@[rust_loop]
+def check.regex.name.has_named_capture_loop
+  (v : check.regex.view.View) (escaped : Bool) (in_class : Bool)
+  (pos : Std.Usize) :
+  Result Bool
+  := do
+  let i ← check.regex.view.size v
+  if pos < i
+  then
+    let found ← check.regex.view.code v pos
+    if escaped
+    then
+      let pos1 ← pos + 1#usize
+      check.regex.name.has_named_capture_loop v false in_class pos1
+    else
+      if in_class
+      then
+        if in_class
+        then
+          let in_class1 ←
+            if found = 91#u32
+            then ok true
+            else if in_class
+                 then ok (found != 93#u32)
+                 else ok false
+          let pos1 ← pos + 1#usize
+          check.regex.name.has_named_capture_loop v (found = 92#u32) in_class1
+            pos1
+        else
+          let b ← check.regex.name.named_head v pos
+          if b
+          then ok true
+          else
+            let in_class1 ←
+              if found = 91#u32
+              then ok true
+              else if in_class
+                   then ok (found != 93#u32)
+                   else ok false
+            let pos1 ← pos + 1#usize
+            check.regex.name.has_named_capture_loop v (found = 92#u32)
+              in_class1 pos1
+      else
+        if found = 47#u32
+        then ok false
+        else
+          if in_class
+          then
+            let in_class1 ←
+              if found = 91#u32
+              then ok true
+              else if in_class
+                   then ok (found != 93#u32)
+                   else ok false
+            let pos1 ← pos + 1#usize
+            check.regex.name.has_named_capture_loop v (found = 92#u32)
+              in_class1 pos1
+          else
+            let b ← check.regex.name.named_head v pos
+            if b
+            then ok true
+            else
+              let in_class1 ←
+                if found = 91#u32
+                then ok true
+                else if in_class
+                     then ok (found != 93#u32)
+                     else ok false
+              let pos1 ← pos + 1#usize
+              check.regex.name.has_named_capture_loop v (found = 92#u32)
+                in_class1 pos1
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::name::has_named_capture]:
+    Source: 'crates/seedbed_typescript/src/check/regex/name.rs', lines 93:0-114:1 -/
+@[reducible]
+def check.regex.name.has_named_capture
+  (v : check.regex.view.View) : Result Bool := do
+  check.regex.name.has_named_capture_loop v false false 0#usize
+
+/-- [seedbed_typescript::check::regex::pattern::atom]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 14:0-16:1 -/
+def check.regex.pattern.atom
+  (next : Std.Usize) : Result check.regex.context.Found := do
+  ok { value := true, next }
+
+/-- [seedbed_typescript::check::regex::pattern::boundary]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 18:0-20:1 -/
+def check.regex.pattern.boundary
+  (next : Std.Usize) : Result check.regex.context.Found := do
+  ok { value := false, next }
+
+/-- [seedbed_typescript::check::regex::property_data::STRINGS]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 39:0-68:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.STRINGS
+  : Array check.regex.property_data.Word 7#usize :=
+  Array.make 7#usize [
+    { head := 14535572896250285038#u128, tail := 0#u128 },
+    { head := 20993996282302230405375794216912501290#u128, tail := 0#u128 },
+    {
+      head := 37577814784506047430782917959353259882#u128,
+      tail := 58966358570#u128
+    },
+    { head := 37577814784506047422657570579983084211#u128, tail := 2602#u128 },
+    { head := 37577814784506047438601970788814466280#u128, tail := 42#u128 },
+    { head := 37577814784506047445422672424467082472#u128, tail := 42#u128 },
+    { head := 7957411802074094#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::BINARY_1]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 617:0-754:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.BINARY_1
+  : Array check.regex.property_data.Word 34#usize :=
+  Array.make 34#usize [
+    { head := 30337528935042130756121490933624299118#u128, tail := 3379#u128 },
+    { head := 91727#u128, tail := 0#u128 },
+    { head := 6425317105364522#u128, tail := 0#u128 },
+    { head := 382978743#u128, tail := 0#u128 },
+    { head := 6188653#u128, tail := 0#u128 },
+    { head := 32998226529130408677423681989302922542#u128, tail := 3321#u128 },
+    { head := 406247863#u128, tail := 0#u128 },
+    { head := 8041740100331440824097213#u128, tail := 0#u128 },
+    { head := 1828474707891#u128, tail := 0#u128 },
+    { head := 8634752683463828579048323131271722#u128, tail := 0#u128 },
+    { head := 28569917533#u128, tail := 0#u128 },
+    { head := 8438049878495436501577200#u128, tail := 0#u128 },
+    { head := 459173360#u128, tail := 0#u128 },
+    { head := 1965647628721#u128, tail := 0#u128 },
+    { head := 145359825142030004223125866913079#u128, tail := 0#u128 },
+    { head := 1811#u128, tail := 0#u128 },
+    { head := 2350614107374798893576015788465#u128, tail := 0#u128 },
+    { head := 494579186#u128, tail := 0#u128 },
+    { head := 34383829027281935017#u128, tail := 0#u128 },
+    { head := 1870#u128, tail := 0#u128 },
+    { head := 636988304761453389964242973922618675#u128, tail := 0#u128 },
+    { head := 8039922#u128, tail := 0#u128 },
+    { head := 2520110965677399145863815523693#u128, tail := 0#u128 },
+    { head := 525245108#u128, tail := 0#u128 },
+    { head := 8962508905934378#u128, tail := 0#u128 },
+    { head := 534207159#u128, tail := 0#u128 },
+    { head := 165338935233744598472054783843639#u128, tail := 0#u128 },
+    { head := 2077#u128, tail := 0#u128 },
+    { head := 38870259048979524138#u128, tail := 0#u128 },
+    { head := 953575978#u128, tail := 0#u128 },
+    { head := 2530925379569046994602#u128, tail := 0#u128 },
+    { head := 8991629#u128, tail := 0#u128 },
+    { head := 9654714394635769#u128, tail := 0#u128 },
+    { head := 8991645#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::BINARY_0]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 364:0-615:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.BINARY_0
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 192206035#u128, tail := 0#u128 },
+    { head := 221598471738504535357443001#u128, tail := 0#u128 },
+    { head := 2960061#u128, tail := 0#u128 },
+    { head := 212186887772412840#u128, tail := 0#u128 },
+    { head := 197614438#u128, tail := 0#u128 },
+    { head := 48382#u128, tail := 0#u128 },
+    { head := 52287715359401#u128, tail := 0#u128 },
+    { head := 939229806615570382129#u128, tail := 0#u128 },
+    { head := 13667592525#u128, tail := 0#u128 },
+    { head := 60110707666968913345193#u128, tail := 0#u128 },
+    { head := 13667592535#u128, tail := 0#u128 },
+    { head := 4112640005550140678634602#u128, tail := 0#u128 },
+    { head := 851#u128, tail := 0#u128 },
+    { head := 228297385#u128, tail := 0#u128 },
+    { head := 18227171224628813678983395005650914409#u128, tail := 2729#u128 },
+    { head := 3543888#u128, tail := 0#u128 },
+    { head := 18227171224628813678983395005652692341#u128, tail := 2729#u128 },
+    { head := 3543895#u128, tail := 0#u128 },
+    { head := 18227171224628813678983435554440251832#u128, tail := 2729#u128 },
+    { head := 55382#u128, tail := 0#u128 },
+    {
+      head := 18227171224628813678983441834264811960#u128,
+      tail := 2933274352297#u128
+    }, { head := 226841424#u128, tail := 0#u128 },
+    { head := 18227171224628813678983470323388287416#u128, tail := 2729#u128 },
+    { head := 55390#u128, tail := 0#u128 },
+    { head := 18227171224628813678983475198062135736#u128, tail := 2729#u128 },
+    { head := 55391#u128, tail := 0#u128 },
+    { head := 3829293#u128, tail := 0#u128 },
+    {
+      head := 19495649450927523997343844394266320169#u128,
+      tail := 2926396501241#u128
+    }, { head := 915#u128, tail := 0#u128 },
+    { head := 264260449969347241#u128, tail := 0#u128 },
+    { head := 60085#u128, tail := 0#u128 },
+    { head := 4145615038290856#u128, tail := 0#u128 },
+    { head := 60326#u128, tail := 0#u128 },
+    { head := 264981486#u128, tail := 0#u128 },
+    { head := 305502854202502269209849081#u128, tail := 0#u128 },
+    { head := 255282357#u128, tail := 0#u128 },
+    { head := 4773482096958068638018231#u128, tail := 0#u128 },
+    { head := 4029737#u128, tail := 0#u128 },
+    { head := 5125487373619101470902891723255338#u128, tail := 0#u128 },
+    { head := 254963242#u128, tail := 0#u128 },
+    { head := 80085740213023301001365672095027#u128, tail := 0#u128 },
+    { head := 258702008#u128, tail := 0#u128 },
+    { head := 21224054985332400879291018494311062440#u128, tail := 0#u128 },
+    { head := 1097253710393#u128, tail := 0#u128 },
+    { head := 70224507214519#u128, tail := 0#u128 },
+    { head := 65401#u128, tail := 0#u128 },
+    { head := 84383292539869733219882#u128, tail := 0#u128 },
+    { head := 1227910966826#u128, tail := 0#u128 },
+    { head := 345633966243306430876003561#u128, tail := 0#u128 },
+    { head := 19186122617#u128, tail := 0#u128 },
+    { head := 5255499397909433#u128, tail := 0#u128 },
+    { head := 76477#u128, tail := 0#u128 },
+    { head := 6239184619877369305630431050964279#u128, tail := 0#u128 },
+    { head := 5039948#u128, tail := 0#u128 },
+    { head := 399307838127706632216025870416715063#u128, tail := 0#u128 },
+    { head := 5039966#u128, tail := 0#u128 },
+    { head := 22168185544547974826#u128, tail := 0#u128 },
+    { head := 78733#u128, tail := 0#u128 },
+    { head := 84565186473465#u128, tail := 0#u128 },
+    { head := 78749#u128, tail := 0#u128 },
+    { head := 22656152657223670696#u128, tail := 0#u128 },
+    { head := 5151412#u128, tail := 0#u128 },
+    { head := 1536534625369348078897#u128, tail := 0#u128 },
+    { head := 22359521613#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property::listed]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 44:4-51:1 -/
+@[rust_loop]
+def check.regex.property.listed_loop
+  (table : Slice check.regex.property_data.Word)
+  (word : check.regex.property_data.Word) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len table
+  if i < i1
+  then
+    let w ← Slice.index_usize table i
+    if w.head = word.head
+    then
+      if w.tail = word.tail
+      then ok true
+      else
+        let i2 ← i + 1#usize
+        check.regex.property.listed_loop table word i2
+    else let i2 ← i + 1#usize
+         check.regex.property.listed_loop table word i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::property::listed]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 42:0-51:1 -/
+@[reducible]
+def check.regex.property.listed
+  (table : Slice check.regex.property_data.Word)
+  (word : check.regex.property_data.Word) :
+  Result Bool
+  := do
+  check.regex.property.listed_loop table word 0#usize
+
+/-- [seedbed_typescript::check::regex::property_data::binary]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 756:0-758:1 -/
+def check.regex.property_data.binary
+  (word : check.regex.property_data.Word) : Result Bool := do
+  let s ← lift (Array.to_slice check.regex.property_data.BINARY_0)
+  let b ← check.regex.property.listed s word
+  if b
+  then ok true
+  else
+    let s1 ← lift (Array.to_slice check.regex.property_data.BINARY_1)
+    check.regex.property.listed s1 word
+
+/-- [seedbed_typescript::check::regex::property_data::CATEGORY_1]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 296:0-358:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.CATEGORY_1
+  : Array check.regex.property_data.Word 16#usize :=
+  Array.make 16#usize [
+    { head := 1896#u128, tail := 0#u128 },
+    { head := 269249832657480808196111665#u128, tail := 0#u128 },
+    { head := 1904#u128, tail := 0#u128 },
+    { head := 460797798916234379497471281#u128, tail := 0#u128 },
+    { head := 1906#u128, tail := 0#u128 },
+    { head := 27217986309895912753#u128, tail := 0#u128 },
+    { head := 1908#u128, tail := 0#u128 },
+    { head := 1911213647482864696625#u128, tail := 0#u128 },
+    { head := 36#u128, tail := 0#u128 },
+    { head := 8351176145476919#u128, tail := 0#u128 },
+    { head := 2353#u128, tail := 0#u128 },
+    { head := 6870133099470615373126967#u128, tail := 0#u128 },
+    { head := 2357#u128, tail := 0#u128 },
+    { head := 8634570744903483369252037899033911#u128, tail := 0#u128 },
+    { head := 2360#u128, tail := 0#u128 },
+    { head := 577142297914069728158784823#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::CATEGORY_0]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 70:0-294:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.CATEGORY_0
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 13#u128, tail := 0#u128 },
+    { head := 434559671#u128, tail := 0#u128 },
+    { head := 872#u128, tail := 0#u128 },
+    { head := 950058581297#u128, tail := 0#u128 },
+    { head := 684695025#u128, tail := 0#u128 },
+    { head := 875#u128, tail := 0#u128 },
+    { head := 18066909625#u128, tail := 0#u128 },
+    { head := 883#u128, tail := 0#u128 },
+    { head := 572972612577344169#u128, tail := 0#u128 },
+    { head := 884#u128, tail := 0#u128 },
+    { head := 30979961044730248746#u128, tail := 0#u128 },
+    { head := 888#u128, tail := 0#u128 },
+    { head := 8421700533382762#u128, tail := 0#u128 },
+    { head := 22#u128, tail := 0#u128 },
+    { head := 24342141623#u128, tail := 0#u128 },
+    { head := 1421#u128, tail := 0#u128 },
+    { head := 1004062520160379443895#u128, tail := 0#u128 },
+    { head := 1457#u128, tail := 0#u128 },
+    { head := 28258843477985290911203433143#u128, tail := 0#u128 },
+    { head := 1458#u128, tail := 0#u128 },
+    { head := 460797798916234371647642295#u128, tail := 0#u128 },
+    { head := 1460#u128, tail := 0#u128 },
+    { head := 1911213647475014867639#u128, tail := 0#u128 },
+    { head := 1465#u128, tail := 0#u128 },
+    { head := 38045432316555305992363416247#u128, tail := 0#u128 },
+    { head := 1466#u128, tail := 0#u128 },
+    { head := 39417531024483221851035114167#u128, tail := 0#u128 },
+    { head := 23#u128, tail := 0#u128 },
+    { head := 6188528#u128, tail := 0#u128 },
+    { head := 4178307126833605899087344#u128, tail := 0#u128 },
+    { head := 1512#u128, tail := 0#u128 },
+    { head := 2201623164299604028912#u128, tail := 0#u128 },
+    { head := 1514#u128, tail := 0#u128 },
+    { head := 4777321439103914468077040#u128, tail := 0#u128 },
+    { head := 1523#u128, tail := 0#u128 },
+    { head := 480188584949158394499853808#u128, tail := 0#u128 },
+    { head := 24#u128, tail := 0#u128 },
+    { head := 26756151991#u128, tail := 0#u128 },
+    { head := 1577#u128, tail := 0#u128 },
+    { head := 4432585186006780898605751#u128, tail := 0#u128 },
+    { head := 700107705#u128, tail := 0#u128 },
+    { head := 1585#u128, tail := 0#u128 },
+    { head := 107057871040403986873015#u128, tail := 0#u128 },
+    { head := 1588#u128, tail := 0#u128 },
+    { head := 1911213647477428878007#u128, tail := 0#u128 },
+    { head := 26#u128, tail := 0#u128 },
+    { head := 31035329358940532019#u128, tail := 0#u128 },
+    { head := 904608313#u128, tail := 0#u128 },
+    { head := 1704#u128, tail := 0#u128 },
+    { head := 18376774116957122861318613314480565555#u128, tail := 0#u128 },
+    { head := 1705#u128, tail := 0#u128 },
+    { head := 18083327677440804597243768115#u128, tail := 0#u128 },
+    { head := 1706#u128, tail := 0#u128 },
+    { head := 1091648126954359731260983012659#u128, tail := 0#u128 },
+    { head := 1707#u128, tail := 0#u128 },
+    { head := 1325594044456559883406352510259#u128, tail := 0#u128 },
+    { head := 1710#u128, tail := 0#u128 },
+    { head := 6428169201502917666809194429738291#u128, tail := 0#u128 },
+    { head := 1716#u128, tail := 0#u128 },
+    { head := 2052150027898413612218412625203#u128, tail := 0#u128 },
+    { head := 1720#u128, tail := 0#u128 },
+    { head := 31986607400117744638823427379#u128, tail := 0#u128 },
+    { head := 29#u128, tail := 0#u128 },
+    { head := 32191970609#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::category]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 360:0-362:1 -/
+def check.regex.property_data.category
+  (word : check.regex.property_data.Word) : Result Bool := do
+  let s ← lift (Array.to_slice check.regex.property_data.CATEGORY_0)
+  let b ← check.regex.property.listed s word
+  if b
+  then ok true
+  else
+    let s1 ← lift (Array.to_slice check.regex.property_data.CATEGORY_1)
+    check.regex.property.listed s1 word
+
+/-- [seedbed_typescript::check::regex::property::lone_fault]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 102:0-116:1 -/
+def check.regex.property.lone_fault
+  (mode : check.regex.context.Mode) (negated : Bool)
+  (word : check.regex.property_data.Word) :
+  Result (Option check.regex.log.Fault)
+  := do
+  let s ← lift (Array.to_slice check.regex.property_data.STRINGS)
+  let b ← check.regex.property.listed s word
+  if b
+  then
+    let b1 ← check.regex.context.sets mode
+    if b1
+    then
+      if negated
+      then ok (some check.regex.log.Fault.StringComplement)
+      else ok none
+    else ok (some check.regex.log.Fault.StringProperty)
+  else
+    let b1 ← check.regex.property_data.category word
+    if b1
+    then ok none
+    else
+      let b2 ← check.regex.property_data.binary word
+      if b2
+      then ok none
+      else ok (some check.regex.log.Fault.LoneInvalid)
+
+/-- [seedbed_typescript::check::regex::property::single]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 118:0-129:1 -/
+def check.regex.property.single
+  (ctx : check.regex.context.Context) (negated : Bool) (start : Std.Usize)
+  (key : check.regex.property.Key) (log : check.regex.log.Log) :
+  Result (Bool × check.regex.log.Log)
+  := do
+  if start = key.next
+  then
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.LoneMissing
+        start key.next
+    ok (false, log1)
+  else
+    let o ← check.regex.property.lone_fault ctx.mode negated key.word
+    match o with
+    | none =>
+      let s ← lift (Array.to_slice check.regex.property_data.STRINGS)
+      let b ← check.regex.property.listed s key.word
+      ok (b, log)
+    | some fault =>
+      let log1 ← check.regex.log.note log ctx.input fault start key.next
+      ok (false, log1)
+
+/-- [seedbed_typescript::check::regex::property::unknown]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 78:0-83:1 -/
+def check.regex.property.unknown
+  (kind : check.regex.property.Property) : Result Bool := do
+  match kind with
+  | check.regex.property.Property.Category => ok false
+  | check.regex.property.Property.Script => ok false
+  | check.regex.property.Property.Unknown => ok true
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_5]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 2055:0-2072:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_5
+  : Array check.regex.property_data.Word 4#usize :=
+  Array.make 4#usize [
+    { head := 9695166#u128, tail := 0#u128 },
+    { head := 14844374323#u128, tail := 0#u128 },
+    { head := 9699327#u128, tail := 0#u128 },
+    { head := 2185883504435#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_4]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 1796:0-2053:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_4
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 29717448393350375859#u128, tail := 0#u128 },
+    { head := 7818726#u128, tail := 0#u128 },
+    { head := 2200775883534273785068#u128, tail := 0#u128 },
+    { head := 7819188#u128, tail := 0#u128 },
+    { head := 2049753426420#u128, tail := 0#u128 },
+    { head := 7843049#u128, tail := 0#u128 },
+    { head := 8421410390060586#u128, tail := 0#u128 },
+    { head := 7859316#u128, tail := 0#u128 },
+    { head := 2212201041951574380014#u128, tail := 0#u128 },
+    { head := 7859688#u128, tail := 0#u128 },
+    { head := 32193309096#u128, tail := 0#u128 },
+    { head := 8022823#u128, tail := 0#u128 },
+    { head := 134600644575014#u128, tail := 0#u128 },
+    { head := 8023095#u128, tail := 0#u128 },
+    { head := 513478126#u128, tail := 0#u128 },
+    { head := 8023146#u128, tail := 0#u128 },
+    { head := 32862000554#u128, tail := 0#u128 },
+    { head := 8023162#u128, tail := 0#u128 },
+    { head := 28443774177454157482#u128, tail := 0#u128 },
+    { head := 8023217#u128, tail := 0#u128 },
+    { head := 513485745#u128, tail := 0#u128 },
+    { head := 8023276#u128, tail := 0#u128 },
+    { head := 32863342265#u128, tail := 0#u128 },
+    { head := 8023801#u128, tail := 0#u128 },
+    { head := 134602756909753#u128, tail := 0#u128 },
+    { head := 8039546#u128, tail := 0#u128 },
+    { head := 32929983290#u128, tail := 0#u128 },
+    { head := 8043756#u128, tail := 0#u128 },
+    { head := 135149447441197#u128, tail := 0#u128 },
+    { head := 8047724#u128, tail := 0#u128 },
+    { head := 2103134854444#u128, tail := 0#u128 },
+    { head := 8051110#u128, tail := 0#u128 },
+    { head := 32977349862#u128, tail := 0#u128 },
+    { head := 8051118#u128, tail := 0#u128 },
+    { head := 8055289#u128, tail := 0#u128 },
+    { head := 2111641983411#u128, tail := 0#u128 },
+    { head := 8056301#u128, tail := 0#u128 },
+    { head := 2111911210598#u128, tail := 0#u128 },
+    { head := 8076838#u128, tail := 0#u128 },
+    { head := 32863342118#u128, tail := 0#u128 },
+    { head := 8081012#u128, tail := 0#u128 },
+    { head := 8309175#u128, tail := 0#u128 },
+    { head := 139404836051880#u128, tail := 0#u128 },
+    { head := 8547246#u128, tail := 0#u128 },
+    { head := 133550#u128, tail := 0#u128 },
+    { head := 8580717#u128, tail := 0#u128 },
+    { head := 143960555367854#u128, tail := 0#u128 },
+    { head := 8809958#u128, tail := 0#u128 },
+    { head := 38746608597435084398#u128, tail := 0#u128 },
+    { head := 8817524#u128, tail := 0#u128 },
+    { head := 36084550516#u128, tail := 0#u128 },
+    { head := 9132724#u128, tail := 0#u128 },
+    { head := 29717448176643008947#u128, tail := 0#u128 },
+    { head := 9146045#u128, tail := 0#u128 },
+    { head := 3917811968593394#u128, tail := 0#u128 },
+    { head := 9351150#u128, tail := 0#u128 },
+    { head := 38302313070#u128, tail := 0#u128 },
+    { head := 9366446#u128, tail := 0#u128 },
+    { head := 2286#u128, tail := 0#u128 },
+    { head := 9596135#u128, tail := 0#u128 },
+    { head := 45316464489374760299286654442#u128, tail := 0#u128 },
+    { head := 9628909#u128, tail := 0#u128 },
+    { head := 5575463338220201#u128, tail := 0#u128 },
+    { head := 7236014#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_3]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 1537:0-1794:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_3
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 6467366#u128, tail := 0#u128 },
+    { head := 6491444#u128, tail := 0#u128 },
+    { head := 101428#u128, tail := 0#u128 },
+    { head := 6523770#u128, tail := 0#u128 },
+    { head := 418089850#u128, tail := 0#u128 },
+    { head := 6736306#u128, tail := 0#u128 },
+    { head := 431151538#u128, tail := 0#u128 },
+    { head := 6756912#u128, tail := 0#u128 },
+    { head := 113358375676974#u128, tail := 0#u128 },
+    { head := 6781997#u128, tail := 0#u128 },
+    { head := 464335132323417000#u128, tail := 0#u128 },
+    { head := 6782886#u128, tail := 0#u128 },
+    { head := 434040742#u128, tail := 0#u128 },
+    { head := 6785834#u128, tail := 0#u128 },
+    { head := 434268970#u128, tail := 0#u128 },
+    { head := 6786214#u128, tail := 0#u128 },
+    { head := 1778965495718#u128, tail := 0#u128 },
+    { head := 6794039#u128, tail := 0#u128 },
+    { head := 464335133461372599#u128, tail := 0#u128 },
+    { head := 6974578#u128, tail := 0#u128 },
+    { head := 7488897158130922#u128, tail := 0#u128 },
+    { head := 6975144#u128, tail := 0#u128 },
+    { head := 30676995483119200698#u128, tail := 0#u128 },
+    { head := 6991346#u128, tail := 0#u128 },
+    { head := 464335127760022440#u128, tail := 0#u128 },
+    { head := 7002540#u128, tail := 0#u128 },
+    { head := 117483140961958#u128, tail := 0#u128 },
+    { head := 7003246#u128, tail := 0#u128 },
+    { head := 26332940757692212339703905945752334062#u128, tail := 0#u128 },
+    { head := 7003253#u128, tail := 0#u128 },
+    { head := 520021234411254218418974446#u128, tail := 0#u128 },
+    { head := 7003389#u128, tail := 0#u128 },
+    { head := 481272375378373043#u128, tail := 0#u128 },
+    { head := 7020009#u128, tail := 0#u128 },
+    { head := 6220212#u128, tail := 0#u128 },
+    { head := 7044718#u128, tail := 0#u128 },
+    { head := 26332940757692212339703905945922231206#u128, tail := 51#u128 },
+    { head := 7535852#u128, tail := 0#u128 },
+    { head := 30781893868#u128, tail := 0#u128 },
+    { head := 7555948#u128, tail := 0#u128 },
+    { head := 359899716641716465426157478#u128, tail := 0#u128 },
+    { head := 7580919#u128, tail := 0#u128 },
+    { head := 485178280#u128, tail := 0#u128 },
+    { head := 7761079#u128, tail := 0#u128 },
+    { head := 8333377803098547#u128, tail := 0#u128 },
+    { head := 7761383#u128, tail := 0#u128 },
+    { head := 2042167503536550573817955543475#u128, tail := 0#u128 },
+    { head := 7761591#u128, tail := 0#u128 },
+    { head := 533372513912593894#u128, tail := 0#u128 },
+    { head := 7785724#u128, tail := 0#u128 },
+    { head := 34275997491967487212#u128, tail := 0#u128 },
+    { head := 7788988#u128, tail := 0#u128 },
+    { head := 2041836399027#u128, tail := 0#u128 },
+    { head := 7790057#u128, tail := 0#u128 },
+    { head := 2041835317862#u128, tail := 0#u128 },
+    { head := 7793257#u128, tail := 0#u128 },
+    { head := 2042955749810#u128, tail := 0#u128 },
+    { head := 7793897#u128, tail := 0#u128 },
+    { head := 6112917010410094#u128, tail := 0#u128 },
+    { head := 7793901#u128, tail := 0#u128 },
+    { head := 2043124542566#u128, tail := 0#u128 },
+    { head := 7818025#u128, tail := 0#u128 },
+    { head := 2049448536499#u128, tail := 0#u128 },
+    { head := 7818036#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_2]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 1278:0-1535:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_2
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 5697144#u128, tail := 0#u128 },
+    { head := 7046782543543566233513168945999225#u128, tail := 0#u128 },
+    { head := 5716582#u128, tail := 0#u128 },
+    { head := 1484780366438#u128, tail := 0#u128 },
+    { head := 5741422#u128, tail := 0#u128 },
+    { head := 23198407534#u128, tail := 0#u128 },
+    { head := 5926118#u128, tail := 0#u128 },
+    { head := 134602756381106#u128, tail := 0#u128 },
+    { head := 5926196#u128, tail := 0#u128 },
+    { head := 92596#u128, tail := 0#u128 },
+    { head := 5926515#u128, tail := 0#u128 },
+    { head := 379296691#u128, tail := 0#u128 },
+    { head := 5942632#u128, tail := 0#u128 },
+    { head := 24341023590#u128, tail := 0#u128 },
+    { head := 5958823#u128, tail := 0#u128 },
+    { head := 381364730#u128, tail := 0#u128 },
+    { head := 5958886#u128, tail := 0#u128 },
+    { head := 99973594839371#u128, tail := 0#u128 },
+    { head := 5958887#u128, tail := 0#u128 },
+    { head := 99973594839372#u128, tail := 0#u128 },
+    { head := 5959226#u128, tail := 0#u128 },
+    { head := 6023726#u128, tail := 0#u128 },
+    { head := 24673184179#u128, tail := 0#u128 },
+    { head := 6023790#u128, tail := 0#u128 },
+    { head := 24673446323#u128, tail := 0#u128 },
+    { head := 6187887#u128, tail := 0#u128 },
+    { head := 103815378267374#u128, tail := 0#u128 },
+    { head := 6188070#u128, tail := 0#u128 },
+    { head := 1622165653943#u128, tail := 0#u128 },
+    { head := 6188265#u128, tail := 0#u128 },
+    { head := 1622216698792#u128, tail := 0#u128 },
+    { head := 6188270#u128, tail := 0#u128 },
+    { head := 425254720015870387#u128, tail := 0#u128 },
+    { head := 6188520#u128, tail := 0#u128 },
+    { head := 1622283573939#u128, tail := 0#u128 },
+    { head := 6204011#u128, tail := 0#u128 },
+    { head := 27285527531876744115#u128, tail := 0#u128 },
+    { head := 6204649#u128, tail := 0#u128 },
+    { head := 111773031683628941905582#u128, tail := 0#u128 },
+    { head := 6204904#u128, tail := 0#u128 },
+    { head := 29301890808179107840726855402#u128, tail := 0#u128 },
+    { head := 6204916#u128, tail := 0#u128 },
+    { head := 491604151297235464475939614601468792#u128, tail := 0#u128 },
+    { head := 6234034#u128, tail := 0#u128 },
+    { head := 6644459338668466#u128, tail := 0#u128 },
+    { head := 6244974#u128, tail := 0#u128 },
+    { head := 6245612#u128, tail := 0#u128 },
+    { head := 6706175706327475#u128, tail := 0#u128 },
+    { head := 6257972#u128, tail := 0#u128 },
+    { head := 97780#u128, tail := 0#u128 },
+    { head := 6265518#u128, tail := 0#u128 },
+    { head := 1746295994705011010224#u128, tail := 0#u128 },
+    { head := 6270073#u128, tail := 0#u128 },
+    { head := 1643662175470#u128, tail := 0#u128 },
+    { head := 6286519#u128, tail := 0#u128 },
+    { head := 1647771068855#u128, tail := 0#u128 },
+    { head := 6449970#u128, tail := 0#u128 },
+    { head := 28367212524312358382#u128, tail := 0#u128 },
+    { head := 6450409#u128, tail := 0#u128 },
+    { head := 28369202014149832174#u128, tail := 0#u128 },
+    { head := 6450663#u128, tail := 0#u128 },
+    { head := 2042167479921259394955908934067#u128, tail := 0#u128 },
+    { head := 6453689#u128, tail := 0#u128 },
+    { head := 6925247036697011#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_1]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 1019:0-1276:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_1
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 65616125094323#u128, tail := 0#u128 },
+    { head := 4116405#u128, tail := 0#u128 },
+    { head := 326135275778610320783200142231296888#u128, tail := 0#u128 },
+    { head := 4135398#u128, tail := 0#u128 },
+    { head := 1084070005171#u128, tail := 0#u128 },
+    { head := 4136882#u128, tail := 0#u128 },
+    { head := 1084458953640#u128, tail := 0#u128 },
+    { head := 4168558#u128, tail := 0#u128 },
+    { head := 69936811826088#u128, tail := 0#u128 },
+    { head := 4631863#u128, tail := 0#u128 },
+    { head := 77709777758643#u128, tail := 0#u128 },
+    { head := 4659628#u128, tail := 0#u128 },
+    { head := 320207254613367720#u128, tail := 0#u128 },
+    { head := 4672748#u128, tail := 0#u128 },
+    { head := 84619531421554241124974#u128, tail := 0#u128 },
+    { head := 4672754#u128, tail := 0#u128 },
+    { head := 111483598008332523354734#u128, tail := 0#u128 },
+    { head := 4673133#u128, tail := 0#u128 },
+    { head := 19141155752#u128, tail := 0#u128 },
+    { head := 4684211#u128, tail := 0#u128 },
+    { head := 1227938044774#u128, tail := 0#u128 },
+    { head := 4684464#u128, tail := 0#u128 },
+    { head := 299805360#u128, tail := 0#u128 },
+    { head := 4697079#u128, tail := 0#u128 },
+    { head := 78803638316654#u128, tail := 0#u128 },
+    { head := 4697594#u128, tail := 0#u128 },
+    { head := 78812430404462#u128, tail := 0#u128 },
+    { head := 4877548#u128, tail := 0#u128 },
+    { head := 19978440369#u128, tail := 0#u128 },
+    { head := 4877550#u128, tail := 0#u128 },
+    { head := 76211#u128, tail := 0#u128 },
+    { head := 4877556#u128, tail := 0#u128 },
+    { head := 1278623825204#u128, tail := 0#u128 },
+    { head := 4877943#u128, tail := 0#u128 },
+    { head := 19980057011#u128, tail := 0#u128 },
+    { head := 4893175#u128, tail := 0#u128 },
+    { head := 20042447548#u128, tail := 0#u128 },
+    { head := 4910566#u128, tail := 0#u128 },
+    { head := 82385638157542#u128, tail := 0#u128 },
+    { head := 4923068#u128, tail := 0#u128 },
+    { head := 15693361423576062147737360613798271864#u128, tail := 0#u128 },
+    { head := 4926700#u128, tail := 0#u128 },
+    { head := 1963094011838106127596#u128, tail := 0#u128 },
+    { head := 4926709#u128, tail := 0#u128 },
+    { head := 33204285912059381222950164771401051443#u128, tail := 44#u128 },
+    { head := 4947001#u128, tail := 0#u128 },
+    { head := 448776736334718112855524127295040742#u128, tail := 0#u128 },
+    { head := 4959468#u128, tail := 0#u128 },
+    { head := 121722665549810802551219#u128, tail := 0#u128 },
+    { head := 5216689#u128, tail := 0#u128 },
+    { head := 464335120491027368#u128, tail := 0#u128 },
+    { head := 5402342#u128, tail := 0#u128 },
+    { head := 90636272184874#u128, tail := 0#u128 },
+    { head := 5663854#u128, tail := 0#u128 },
+    { head := 95037538325934#u128, tail := 0#u128 },
+    { head := 5663974#u128, tail := 0#u128 },
+    { head := 95032170409190#u128, tail := 0#u128 },
+    { head := 5664558#u128, tail := 0#u128 },
+    { head := 5691831#u128, tail := 0#u128 },
+    { head := 391139704775875438#u128, tail := 0#u128 },
+    { head := 5692599#u128, tail := 0#u128 },
+    { head := 364325559#u128, tail := 0#u128 },
+    { head := 5692719#u128, tail := 0#u128 },
+    { head := 23317380142#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_0]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 760:0-1017:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_0
+  : Array check.regex.property_data.Word 64#usize :=
+  Array.make 64#usize [
+    { head := 3054706#u128, tail := 0#u128 },
+    { head := 195500466#u128, tail := 0#u128 },
+    { head := 3066727#u128, tail := 0#u128 },
+    { head := 69001087374899829632100522191283#u128, tail := 0#u128 },
+    { head := 3071282#u128, tail := 0#u128 },
+    { head := 3111335#u128, tail := 0#u128 },
+    { head := 12744031144#u128, tail := 0#u128 },
+    { head := 3112110#u128, tail := 0#u128 },
+    { head := 24504222120632691313089342376#u128, tail := 0#u128 },
+    { head := 3112115#u128, tail := 0#u128 },
+    { head := 52212488137139#u128, tail := 0#u128 },
+    { head := 3128889#u128, tail := 0#u128 },
+    { head := 819984570803#u128, tail := 0#u128 },
+    { head := 3304558#u128, tail := 0#u128 },
+    { head := 55441296895530#u128, tail := 0#u128 },
+    { head := 3304634#u128, tail := 0#u128 },
+    { head := 211496626#u128, tail := 0#u128 },
+    { head := 3305016#u128, tail := 0#u128 },
+    { head := 3548734555556269#u128, tail := 0#u128 },
+    { head := 3305072#u128, tail := 0#u128 },
+    { head := 211524016#u128, tail := 0#u128 },
+    { head := 3321068#u128, tail := 0#u128 },
+    { head := 870598208622#u128, tail := 0#u128 },
+    { head := 3333176#u128, tail := 0#u128 },
+    { head := 3578273365994542#u128, tail := 0#u128 },
+    { head := 3362164#u128, tail := 0#u128 },
+    { head := 56407764978420#u128, tail := 0#u128 },
+    { head := 3373485#u128, tail := 0#u128 },
+    { head := 13817797806#u128, tail := 0#u128 },
+    { head := 3373486#u128, tail := 0#u128 },
+    { head := 884339317866#u128, tail := 0#u128 },
+    { head := 3386158#u128, tail := 0#u128 },
+    { head := 56810317721130#u128, tail := 0#u128 },
+    { head := 3386217#u128, tail := 0#u128 },
+    { head := 216718249#u128, tail := 0#u128 },
+    { head := 3566642#u128, tail := 0#u128 },
+    { head := 14723779750#u128, tail := 0#u128 },
+    { head := 3566840#u128, tail := 0#u128 },
+    { head := 4415512573945199165245407727663537#u128, tail := 0#u128 },
+    { head := 3567086#u128, tail := 0#u128 },
+    { head := 14610786739#u128, tail := 0#u128 },
+    { head := 3594674#u128, tail := 0#u128 },
+    { head := 3594935#u128, tail := 0#u128 },
+    { head := 60313014831786#u128, tail := 0#u128 },
+    { head := 3595768#u128, tail := 0#u128 },
+    { head := 247086074320054707#u128, tail := 0#u128 },
+    { head := 3624313#u128, tail := 0#u128 },
+    { head := 14845189032#u128, tail := 0#u128 },
+    { head := 7236008#u128, tail := 0#u128 },
+    { head := 3628211#u128, tail := 0#u128 },
+    { head := 1031682300629763443123#u128, tail := 0#u128 },
+    { head := 3628537#u128, tail := 0#u128 },
+    { head := 960828992825#u128, tail := 0#u128 },
+    { head := 3665393#u128, tail := 0#u128 },
+    { head := 61495052802984#u128, tail := 0#u128 },
+    { head := 3845862#u128, tail := 0#u128 },
+    { head := 264285679648927214#u128, tail := 0#u128 },
+    { head := 3860912#u128, tail := 0#u128 },
+    { head := 16986359025727942138#u128, tail := 0#u128 },
+    { head := 3885879#u128, tail := 0#u128 },
+    { head := 248696294#u128, tail := 0#u128 },
+    { head := 3902969#u128, tail := 0#u128 },
+    { head := 1008120593081#u128, tail := 0#u128 },
+    { head := 3911025#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::script]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 2074:0-2081:1 -/
+def check.regex.property_data.script
+  (word : check.regex.property_data.Word) : Result Bool := do
+  let s ← lift (Array.to_slice check.regex.property_data.SCRIPT_0)
+  let b ← check.regex.property.listed s word
+  if b
+  then ok true
+  else
+    let s1 ← lift (Array.to_slice check.regex.property_data.SCRIPT_1)
+    let b1 ← check.regex.property.listed s1 word
+    if b1
+    then ok true
+    else
+      let s2 ← lift (Array.to_slice check.regex.property_data.SCRIPT_2)
+      let b2 ← check.regex.property.listed s2 word
+      if b2
+      then ok true
+      else
+        let s3 ← lift (Array.to_slice check.regex.property_data.SCRIPT_3)
+        let b3 ← check.regex.property.listed s3 word
+        if b3
+        then ok true
+        else
+          let s4 ← lift (Array.to_slice check.regex.property_data.SCRIPT_4)
+          let b4 ← check.regex.property.listed s4 word
+          if b4
+          then ok true
+          else
+            let s5 ← lift (Array.to_slice check.regex.property_data.SCRIPT_5)
+            check.regex.property.listed s5 word
+
+/-- [seedbed_typescript::check::regex::property::accepts]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 70:0-76:1 -/
+def check.regex.property.accepts
+  (kind : check.regex.property.Property)
+  (word : check.regex.property_data.Word) :
+  Result Bool
+  := do
+  match kind with
+  | check.regex.property.Property.Category =>
+    check.regex.property_data.category word
+  | check.regex.property.Property.Script =>
+    check.regex.property_data.script word
+  | check.regex.property.Property.Unknown => ok true
+
+/-- [seedbed_typescript::check::regex::property_data::SCRIPT_NAMES]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 20:0-37:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.SCRIPT_NAMES
+  : Array check.regex.property_data.Word 4#usize :=
+  Array.make 4#usize [
+    { head := 31824211321#u128, tail := 0#u128 },
+    { head := 3624#u128, tail := 0#u128 },
+    { head := 2348212326387494419267220884728#u128, tail := 0#u128 },
+    { head := 231997#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property_data::CATEGORY_NAMES]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 9:0-18:2 -/
+@[global_simps, irreducible]
+def check.regex.property_data.CATEGORY_NAMES
+  : Array check.regex.property_data.Word 2#usize :=
+  Array.make 2#usize [
+    { head := 21872995065212755865893031422#u128, tail := 0#u128 },
+    { head := 2856#u128, tail := 0#u128 }
+    ]
+
+/-- [seedbed_typescript::check::regex::property::property]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 60:0-68:1 -/
+def check.regex.property.property
+  (word : check.regex.property_data.Word) :
+  Result check.regex.property.Property
+  := do
+  let s ← lift (Array.to_slice check.regex.property_data.CATEGORY_NAMES)
+  let b ← check.regex.property.listed s word
+  if b
+  then ok check.regex.property.Property.Category
+  else
+    let s1 ← lift (Array.to_slice check.regex.property_data.SCRIPT_NAMES)
+    let b1 ← check.regex.property.listed s1 word
+    if b1
+    then ok check.regex.property.Property.Script
+    else ok check.regex.property.Property.Unknown
+
+/-- [seedbed_typescript::check::regex::property::letter]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 6:0-14:1 -/
+def check.regex.property.letter
+  (code : Std.U32) : Result (Option Std.U32) := do
+  if 48#u32 <= code
+  then
+    if code <= 57#u32
+    then let i ← code - 47#u32
+         ok (some i)
+    else
+      if 65#u32 <= code
+      then
+        if code <= 90#u32
+        then let i ← code - 54#u32
+             ok (some i)
+        else
+          match code with
+          | 95#uscalar => ok (some 37#u32)
+          | _ =>
+            if 97#u32 <= code
+            then
+              if code <= 122#u32
+              then let i ← code - 59#u32
+                   ok (some i)
+              else ok none
+            else ok none
+      else
+        match code with
+        | 95#uscalar => ok (some 37#u32)
+        | _ =>
+          if 97#u32 <= code
+          then
+            if code <= 122#u32
+            then let i ← code - 59#u32
+                 ok (some i)
+            else ok none
+          else ok none
+  else
+    if 65#u32 <= code
+    then
+      if code <= 90#u32
+      then let i ← code - 54#u32
+           ok (some i)
+      else
+        match code with
+        | 95#uscalar => ok (some 37#u32)
+        | _ =>
+          if 97#u32 <= code
+          then
+            if code <= 122#u32
+            then let i ← code - 59#u32
+                 ok (some i)
+            else ok none
+          else ok none
+    else
+      match code with
+      | 95#uscalar => ok (some 37#u32)
+      | _ =>
+        if 97#u32 <= code
+        then
+          if code <= 122#u32
+          then let i ← code - 59#u32
+               ok (some i)
+          else ok none
+        else ok none
+
+/-- [seedbed_typescript::check::regex::property::read_word]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 25:4-35:5 -/
+@[rust_loop]
+def check.regex.property.read_word_loop
+  (v : check.regex.view.View) (start : Std.Usize) (head : Std.U128)
+  (tail : Std.U128) (pos : Std.Usize) :
+  Result (Std.U128 × Std.U128 × Std.Usize)
+  := do
+  let i ← check.regex.view.code v pos
+  let o ← check.regex.property.letter i
+  match o with
+  | none => ok (head, tail, pos)
+  | some found =>
+    let count ← pos - start
+    let (head1, tail1) ←
+      if count < 21#usize
+      then
+        do
+        let i1 ← head * 64#u128
+        let i2 ← lift (core.convert.num.FromU128U32.from found)
+        let head2 ← i1 + i2
+        ok (head2, tail)
+      else
+        if count < 42#usize
+        then
+          do
+          let i1 ← tail * 64#u128
+          let i2 ← lift (core.convert.num.FromU128U32.from found)
+          let tail2 ← i1 + i2
+          ok (head, tail2)
+        else ok (0#u128, tail)
+    let pos1 ← pos + 1#usize
+    check.regex.property.read_word_loop v start head1 tail1 pos1
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::property::read_word]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 21:0-40:1 -/
+def check.regex.property.read_word
+  (v : check.regex.view.View) (start : Std.Usize) :
+  Result check.regex.property.Key
+  := do
+  let (head, tail, pos) ←
+    check.regex.property.read_word_loop v start 0#u128 0#u128 start
+  ok { word := { head, tail }, next := pos }
+
+/-- [seedbed_typescript::check::regex::property::pair]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 85:0-100:1 -/
+def check.regex.property.pair
+  (v : check.regex.view.View) (start : Std.Usize)
+  (key : check.regex.property.Key) (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let kind ← check.regex.property.property key.word
+  let log1 ←
+    if start = key.next
+    then
+      check.regex.log.note log v check.regex.log.Fault.NameMissing start start
+    else
+      do
+      let b ← check.regex.property.unknown kind
+      if b
+      then
+        check.regex.log.note log v check.regex.log.Fault.NameInvalid start
+          key.next
+      else ok log
+  let first ← key.next + 1#usize
+  let value ← check.regex.property.read_word v first
+  if value.next = first
+  then
+    let log2 ←
+      check.regex.log.note log1 v check.regex.log.Fault.ValueMissing first
+        first
+    ok (value.next, log2)
+  else
+    let b ← check.regex.property.accepts kind value.word
+    if b
+    then ok (value.next, log1)
+    else
+      let log2 ←
+        check.regex.log.note log1 v check.regex.log.Fault.ValueInvalid first
+          value.next
+      ok (value.next, log2)
+
+/-- [seedbed_typescript::check::regex::property::braced]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 131:0-147:1 -/
+def check.regex.property.braced
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (negated : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let start ← pos + 3#usize
+  let key ← check.regex.property.read_word ctx.input start
+  let i ← check.regex.view.code ctx.input key.next
+  let (log1, value) ←
+    if i = 61#u32
+    then ok (log, false)
+    else
+      do
+      let (value1, log2) ←
+        check.regex.property.single ctx negated start key log
+      ok (log2, value1)
+  let (log2, stop) ←
+    if i = 61#u32
+    then
+      do
+      let (stop1, log3) ← check.regex.property.pair ctx.input start key log1
+      ok (log3, stop1)
+    else ok (log1, key.next)
+  let (next, log3) ← check.regex.context.expect ctx.input 125#u32 stop log2
+  let b ← check.regex.context.wide ctx.mode
+  if b
+  then ok ({ value, next }, log3)
+  else
+    let log4 ←
+      check.regex.log.note log3 ctx.input check.regex.log.Fault.PropertyMode
+        pos next
+    ok ({ value, next }, log4)
+
+/-- [seedbed_typescript::check::regex::property::class_escape]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 149:0-172:1 -/
+def check.regex.property.class_escape
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result ((Option check.regex.context.Found) × check.regex.log.Log)
+  := do
+  let found ← check.regex.view.ahead ctx.input pos 1#usize
+  let b ←
+    match found with
+    | 68#uscalar => ok true
+    | 83#uscalar => ok true
+    | 87#uscalar => ok true
+    | 100#uscalar => ok true
+    | 115#uscalar => ok true
+    | 119#uscalar => ok true
+    | _ => ok false
+  if b
+  then let i ← pos + 2#usize
+       ok (some { value := false, next := i }, log)
+  else
+    let b1 ←
+      match found with
+      | 80#uscalar => ok true
+      | 112#uscalar => ok true
+      | _ => ok false
+    if b1
+    then
+      let i ← check.regex.view.ahead ctx.input pos 2#usize
+      if i = 123#u32
+      then
+        let (f, log1) ←
+          check.regex.property.braced ctx pos (found = 80#u32) log
+        ok (some f, log1)
+      else
+        let b2 ← check.regex.context.wide ctx.mode
+        if b2
+        then
+          let i1 ← pos + 2#usize
+          let log1 ←
+            check.regex.log.note log ctx.input
+              check.regex.log.Fault.PropertyBraces pos i1
+          ok (some { value := false, next := i1 }, log1)
+        else ok (none, log)
+    else ok (none, log)
+
+/-- [seedbed_typescript::check::regex::pattern::escape]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 22:0-42:1 -/
+def check.regex.pattern.escape
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.groups.Groups ×
+    check.regex.log.Log)
+  := do
+  let found ← check.regex.view.ahead ctx.input pos 1#usize
+  let b ←
+    match found with
+    | 66#uscalar => ok true
+    | 98#uscalar => ok true
+    | _ => ok false
+  if b
+  then
+    let i ← pos + 2#usize
+    let f ← check.regex.pattern.boundary i
+    ok (f, g, log)
+  else
+    if found = 107#u32
+    then
+      let (i, g1, log1) ← check.regex.groups.named_reference ctx g pos log
+      let f ← check.regex.pattern.atom i
+      ok (f, g1, log1)
+    else
+      if found = 113#u32
+      then
+        let b1 ← check.regex.context.sets ctx.mode
+        if b1
+        then
+          let i ← pos + 2#usize
+          let log1 ←
+            check.regex.log.note log ctx.input check.regex.log.Fault.StringAtom
+              pos i
+          let f ← check.regex.pattern.atom i
+          ok (f, g, log1)
+        else
+          let (o, log1) ← check.regex.property.class_escape ctx pos log
+          match o with
+          | none =>
+            let (log2, b2) ←
+              if 49#u32 <= found
+              then
+                do
+                let b3 ← if found <= 57#u32
+                           then ok true
+                           else ok false
+                ok (log1, b3)
+              else ok (log1, false)
+            if b2
+            then
+              let (i, g1) ←
+                check.regex.groups.decimal_reference ctx.input g pos
+              let f ← check.regex.pattern.atom i
+              ok (f, g1, log2)
+            else
+              let (p, log3) ←
+                check.regex.escape.character_escape ctx pos true log2
+              let f ← check.regex.pattern.atom p.next
+              ok (f, g, log3)
+          | some «class» =>
+            let f ← check.regex.pattern.atom «class».next
+            ok (f, g, log1)
+      else
+        let (o, log1) ← check.regex.property.class_escape ctx pos log
+        match o with
+        | none =>
+          let (log2, b1) ←
+            if 49#u32 <= found
+            then
+              do
+              let b2 ← if found <= 57#u32
+                         then ok true
+                         else ok false
+              ok (log1, b2)
+            else ok (log1, false)
+          if b1
+          then
+            let (i, g1) ←
+              check.regex.groups.decimal_reference ctx.input g pos
+            let f ← check.regex.pattern.atom i
+            ok (f, g1, log2)
+          else
+            let (p, log3) ←
+              check.regex.escape.character_escape ctx pos true log2
+            let f ← check.regex.pattern.atom p.next
+            ok (f, g, log3)
+        | some «class» =>
+          let f ← check.regex.pattern.atom «class».next
+          ok (f, g, log1)
+
+/-- [seedbed_typescript::check::regex::pattern::close]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 44:0-53:1 -/
+def check.regex.pattern.close
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.groups.Groups ×
+    check.regex.log.Log)
+  := do
+  let (o, g1) ← check.regex.groups.leave g
+  match o with
+  | none =>
+    let i ← pos + 1#usize
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.Unexpected pos i
+    let f ← check.regex.pattern.atom i
+    ok (f, g1, log1)
+  | some value => let i ← pos + 1#usize
+                  ok ({ value, next := i }, g1, log)
+
+/-- [seedbed_typescript::check::regex::pattern::stray]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 55:0-60:1 -/
+def check.regex.pattern.stray
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let b ← check.regex.context.wide ctx.mode
+  let log1 ←
+    if b
+    then
+      do
+      let i ← pos + 1#usize
+      check.regex.log.note log ctx.input check.regex.log.Fault.Unexpected pos i
+    else ok log
+  let i ← pos + 1#usize
+  let f ← check.regex.pattern.atom i
+  ok (f, log1)
+
+/-- [seedbed_typescript::check::regex::set::low_end]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 378:0-387:1 -/
+def check.regex.set.low_end
+  (ctx : check.regex.context.Context) (frame : check.regex.set.Frame)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  match frame.wait with
+  | check.regex.set.Wait.First => ok log
+  | check.regex.set.Wait.Chain _ _ _ => ok log
+  | check.regex.set.Wait.Right start left _ =>
+    let b := core.option.Option.is_none left.character
+    if b
+    then
+      check.regex.log.note log ctx.input check.regex.log.Fault.Endpoint start
+        left.next
+    else ok log
+  | check.regex.set.Wait.Item _ _ => ok log
+
+/-- [seedbed_typescript::check::regex::set::class_end]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 74:0-76:1 -/
+def check.regex.set.class_end
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Bool := do
+  let i ← check.regex.view.size v
+  if pos >= i
+  then ok true
+  else let i1 ← check.regex.view.code v pos
+       ok (i1 = 93#u32)
+
+/-- [seedbed_typescript::check::regex::set::ranged]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 239:0-241:1 -/
+def check.regex.set.ranged
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Bool := do
+  let i ← check.regex.view.code v pos
+  if i = 45#u32
+  then
+    let i1 ← check.regex.view.ahead v pos 1#usize
+    if i1 != 45#u32
+    then
+      let i2 ← pos + 1#usize
+      let b ← check.regex.set.class_end v i2
+      ok (¬ b)
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::check::regex::set::set_operator]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 78:0-81:1 -/
+def check.regex.set.set_operator
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Bool := do
+  let found ← check.regex.view.code v pos
+  let b ←
+    match found with
+    | 38#uscalar => ok true
+    | 45#uscalar => ok true
+    | _ => ok false
+  if b
+  then let i ← check.regex.view.ahead v pos 1#usize
+       ok (i = found)
+  else ok false
+
+/-- [seedbed_typescript::check::regex::set::joined]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 226:0-237:1 -/
+def check.regex.set.joined
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let b ← check.regex.set.set_operator ctx.input pos
+  if b
+  then
+    let i ← pos + 2#usize
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.MixedOperators
+        pos i
+    ok (i, log1)
+  else
+    let i ← check.regex.view.code ctx.input pos
+    if i = 38#u32
+    then
+      let i1 ← pos + 1#usize
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.Unexpected pos
+          i1
+      ok (i1, log1)
+    else
+      if i = 45#u32
+      then let pos1 ← pos + 1#usize
+           ok (pos1, log)
+      else ok (pos, log)
+
+/-- [seedbed_typescript::check::regex::set::after]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 184:0-186:1 -/
+def check.regex.set.after
+  (start : Std.Usize) (next : Std.Usize) : Result Std.Usize := do
+  if next > start
+  then ok next
+  else start + 1#usize
+
+/-- [seedbed_typescript::check::regex::set::close]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 109:0-116:1 -/
+def check.regex.set.close
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (strings : Bool) (pos : Std.Usize) (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let (next, log1) ← check.regex.context.expect ctx.input 93#u32 pos log
+  if «class».invert
+  then
+    ok (check.regex.set.Action.Give
+      { character := none, strings := false, next }, log1)
+  else
+    ok (check.regex.set.Action.Give { character := none, strings, next }, log1)
+
+/-- [seedbed_typescript::check::regex::set::follow]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 200:0-224:1 -/
+def check.regex.set.follow
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (start : Std.Usize) (found : check.regex.context.Found)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Union × check.regex.log.Log)
+  := do
+  let pos ← check.regex.set.after start found.next
+  let b ← check.regex.set.class_end ctx.input pos
+  if b
+  then
+    let (a, log1) ← check.regex.set.close ctx «class» found.value pos log
+    ok (check.regex.set.Union.Done a, log1)
+  else
+    let b1 ← check.regex.set.set_operator ctx.input pos
+    if b1
+    then
+      let i ← pos + 2#usize
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.MixedOperators
+          pos i
+      ok (check.regex.set.Union.Next
+        {
+          start := pos,
+          left :=
+            {
+              character := (some check.regex.view.BEYOND),
+              strings := false,
+              next := i
+            },
+          strings := found.value
+        }, log1)
+    else
+      ok (check.regex.set.Union.Done (check.regex.set.Action.Ask
+        { «class», wait := (check.regex.set.Wait.Item pos found.value) }
+        pos), log)
+
+/-- [seedbed_typescript::check::regex::set::union_step]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 243:0-262:1 -/
+def check.regex.set.union_step
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (item : check.regex.set.Item) (log : check.regex.log.Log) :
+  Result (check.regex.set.Union × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.size ctx.input
+  if item.start >= i
+  then
+    let (a, log1) ←
+      check.regex.set.close ctx «class» item.strings item.start log
+    ok (check.regex.set.Union.Done a, log1)
+  else
+    let b ← check.regex.set.ranged ctx.input item.left.next
+    if b
+    then
+      let i1 ← item.left.next + 1#usize
+      ok (check.regex.set.Union.Done (check.regex.set.Action.Ask
+        {
+          «class»,
+          wait :=
+            (check.regex.set.Wait.Right item.start item.left item.strings)
+        } i1), log)
+    else
+      let (i1, log1) ← check.regex.set.joined ctx item.left.next log
+      check.regex.set.follow ctx «class» item.start
+        { value := item.strings, next := i1 } log1
+
+/-- [seedbed_typescript::check::regex::set::union]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 267:8-268:74 -/
+@[rust_loop]
+def check.regex.set.union_loop
+  (state : check.regex.set.Union) (ctx : check.regex.context.Context)
+  («class» : check.regex.set.Class) (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  match state with
+  | check.regex.set.Union.Next item =>
+    let (state1, log1) ← check.regex.set.union_step ctx «class» item log
+    check.regex.set.union_loop state1 ctx «class» log1
+  | check.regex.set.Union.Done a => ok (a, log)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::set::union]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 264:0-272:1 -/
+@[reducible]
+def check.regex.set.union
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (first : check.regex.set.Union) (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  check.regex.set.union_loop first ctx «class» log
+
+/-- [seedbed_typescript::check::regex::set::complement]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 178:0-182:1 -/
+def check.regex.set.complement
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (start : Std.Usize) (found : check.regex.set.Operand)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  if «class».invert
+  then
+    if found.strings
+    then
+      check.regex.log.note log ctx.input check.regex.log.Fault.StringComplement
+        start found.next
+    else ok log
+  else ok log
+
+/-- [seedbed_typescript::check::regex::set::finish_chain]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 143:0-154:1 -/
+def check.regex.set.finish_chain
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (op : Std.U32) (found : check.regex.context.Found)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let (ctx1, class1, found1, log1) ←
+    if op != 45#u32
+    then
+      do
+      let (c, f, l) ←
+        if «class».invert
+        then
+          do
+          let (c1, l1) ←
+            if found.value
+            then
+              do
+              let log2 ←
+                check.regex.log.note log ctx.input
+                  check.regex.log.Fault.StringComplement «class».start
+                  found.next
+              ok (ctx, log2)
+            else ok (ctx, log)
+          ok (c1, found, l1)
+        else ok (ctx, found, log)
+      ok (c, «class», f, l)
+    else ok (ctx, «class», found, log)
+  check.regex.set.close ctx1 class1 found1.value found1.next log1
+
+/-- [seedbed_typescript::check::regex::set::separator]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 118:0-141:1 -/
+def check.regex.set.separator
+  (v : check.regex.view.View) (op : Std.U32) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let found ← check.regex.view.code v pos
+  let b ←
+    match found with
+    | 38#uscalar => ok true
+    | 45#uscalar => ok true
+    | _ => ok false
+  if b
+  then
+    let i ← check.regex.view.ahead v pos 1#usize
+    if i != found
+    then
+      let fault ←
+        if found = 38#u32
+        then ok check.regex.log.Fault.Unexpected
+        else ok check.regex.log.Fault.MixedOperators
+      let i1 ← pos + 1#usize
+      let log1 ← check.regex.log.note log v fault pos i1
+      ok (i1, log1)
+    else
+      let log1 ←
+        if found != op
+        then
+          do
+          let i1 ← pos + 2#usize
+          check.regex.log.note log v check.regex.log.Fault.MixedOperators pos
+            i1
+        else ok log
+      if found = 38#u32
+      then
+        let i1 ← check.regex.view.ahead v pos 2#usize
+        if i1 = 38#u32
+        then
+          let i2 ← pos + 2#usize
+          let i3 ← pos + 3#usize
+          let log2 ←
+            check.regex.log.note log1 v check.regex.log.Fault.Unexpected i2 i3
+          ok (i3, log2)
+        else let pos1 ← pos + 2#usize
+             ok (pos1, log1)
+      else let pos1 ← pos + 2#usize
+           ok (pos1, log1)
+  else let log1 ← check.regex.log.missing log v pos
+       ok (pos, log1)
+
+/-- [seedbed_typescript::check::regex::set::chain]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 156:0-176:1 -/
+def check.regex.set.chain
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (op : Std.U32) (found : check.regex.context.Found)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let b ← check.regex.set.class_end ctx.input found.next
+  if b
+  then check.regex.set.finish_chain ctx «class» op found log
+  else
+    let (next, log1) ← check.regex.set.separator ctx.input op found.next log
+    let b1 ← check.regex.set.class_end ctx.input next
+    if b1
+    then
+      let log2 ←
+        check.regex.log.note log1 ctx.input check.regex.log.Fault.SetOperand
+          next next
+      check.regex.set.finish_chain ctx «class» op { found with next } log2
+    else
+      ok (check.regex.set.Action.Ask
+        {
+          «class»,
+          wait := (check.regex.set.Wait.Chain op found.next found.value)
+        } next, log1)
+
+/-- [seedbed_typescript::check::regex::set::after_first]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 274:0-297:1 -/
+def check.regex.set.after_first
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (first : check.regex.set.Operand) (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let op ← check.regex.view.code ctx.input first.next
+  let b ← check.regex.set.set_operator ctx.input first.next
+  if b
+  then
+    let (class1, log1) ←
+      if op = 45#u32
+      then
+        do
+        let log2 ←
+          check.regex.set.complement ctx «class» «class».start first log
+        ok («class», log2)
+      else ok («class», log)
+    check.regex.set.chain ctx class1 op
+      { value := first.strings, next := first.next } log1
+  else
+    let b1 ←
+      match op with
+      | 38#uscalar => ok true
+      | 45#uscalar => ok true
+      | _ => ok false
+    let (class1, log1) ←
+      if ¬ b1
+      then
+        do
+        let log2 ←
+          check.regex.set.complement ctx «class» «class».start first log
+        ok («class», log2)
+      else ok («class», log)
+    let b2 ← if ¬ b1
+               then ok first.strings
+               else ok false
+    check.regex.set.union ctx class1 (check.regex.set.Union.Next
+      { start := class1.start, left := first, strings := b2 }) log1
+
+/-- [seedbed_typescript::check::regex::set::open]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 299:0-318:1 -/
+def check.regex.set.open
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 1#usize
+  let start ← if i = 94#u32
+                then pos + 2#usize
+                else pos + 1#usize
+  let b ← check.regex.set.class_end ctx.input start
+  if b
+  then
+    check.regex.set.close ctx { invert := (i = 94#u32), start } false start log
+  else
+    let b1 ← check.regex.set.set_operator ctx.input start
+    if b1
+    then
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.SetOperand
+          start start
+      check.regex.set.after_first ctx { invert := (i = 94#u32), start }
+        { character := none, strings := false, next := start } log1
+    else
+      ok (check.regex.set.Action.Ask
+        {
+          «class» := { invert := (i = 94#u32), start },
+          wait := check.regex.set.Wait.First
+        } start, log)
+
+/-- [seedbed_typescript::check::regex::set_character::syntax_character]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 17:0-19:1 -/
+def check.regex.set_character.syntax_character
+  (code : Std.U32) : Result Bool := do
+  match code with
+  | 40#uscalar => ok true
+  | 41#uscalar => ok true
+  | 45#uscalar => ok true
+  | 47#uscalar => ok true
+  | 91#uscalar => ok true
+  | 93#uscalar => ok true
+  | _ =>
+    if 123#u32 <= code
+    then if code <= 125#u32
+         then ok true
+         else ok false
+    else ok false
+
+/-- [seedbed_typescript::check::regex::set_character::reserved_double]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 10:0-15:1 -/
+def check.regex.set_character.reserved_double
+  (code : Std.U32) : Result Bool := do
+  match code with
+  | 33#uscalar => ok true
+  | 35#uscalar => ok true
+  | 37#uscalar => ok true
+  | 38#uscalar => ok true
+  | 46#uscalar => ok true
+  | 96#uscalar => ok true
+  | 126#uscalar => ok true
+  | _ =>
+    if 42#u32 <= code
+    then
+      if code <= 44#u32
+      then ok true
+      else
+        if 58#u32 <= code
+        then if code <= 64#u32
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 58#u32 <= code
+      then if code <= 64#u32
+           then ok true
+           else ok false
+      else ok false
+
+/-- [seedbed_typescript::check::regex::set_character::escaped_punctuation]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 6:0-8:1 -/
+def check.regex.set_character.escaped_punctuation
+  (code : Std.U32) : Result Bool := do
+  match code with
+  | 33#uscalar => ok true
+  | 35#uscalar => ok true
+  | 37#uscalar => ok true
+  | 38#uscalar => ok true
+  | 44#uscalar => ok true
+  | 45#uscalar => ok true
+  | 64#uscalar => ok true
+  | 96#uscalar => ok true
+  | 126#uscalar => ok true
+  | _ =>
+    if 58#u32 <= code
+    then if code <= 62#u32
+         then ok true
+         else ok false
+    else ok false
+
+/-- [seedbed_typescript::check::regex::set_character::set_character]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 21:0-55:1 -/
+def check.regex.set_character.set_character
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.view.Point × check.regex.log.Log)
+  := do
+  let found ← check.regex.view.code ctx.input pos
+  if found = check.regex.view.BEYOND
+  then ok ({ value := check.regex.view.BEYOND, next := pos }, log)
+  else
+    let later ← check.regex.view.ahead ctx.input pos 1#usize
+    if found = 92#u32
+    then
+      let b ← check.regex.set_character.escaped_punctuation later
+      if b
+      then let i ← pos + 2#usize
+           ok ({ value := later, next := i }, log)
+      else check.regex.escape.character_escape ctx pos false log
+    else
+      if found = later
+      then
+        let b ← check.regex.set_character.reserved_double found
+        if b
+        then
+          let i ← pos + 2#usize
+          let log1 ←
+            check.regex.log.note log ctx.input
+              check.regex.log.Fault.DoublePunctuator pos i
+          ok ({ value := check.regex.view.BEYOND, next := i }, log1)
+        else
+          let b1 ← check.regex.set_character.syntax_character found
+          if b1
+          then
+            let i ← pos + 1#usize
+            let log1 ←
+              check.regex.log.note log ctx.input
+                check.regex.log.Fault.Unexpected pos i
+            ok ({ value := found, next := i }, log1)
+          else let p ← check.regex.context.source_point ctx pos
+               ok (p, log)
+      else
+        let b ← check.regex.set_character.syntax_character found
+        if b
+        then
+          let i ← pos + 1#usize
+          let log1 ←
+            check.regex.log.note log ctx.input check.regex.log.Fault.Unexpected
+              pos i
+          ok ({ value := found, next := i }, log1)
+        else let p ← check.regex.context.source_point ctx pos
+             ok (p, log)
+
+/-- [seedbed_typescript::check::regex::set_character::string_contents]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 62:4-85:1 -/
+@[rust_loop]
+def check.regex.set_character.string_contents_loop
+  (v : check.regex.view.View) (m : check.regex.context.Mode) (b : Bool)
+  (log : check.regex.log.Log) (v1 : check.regex.view.View) (pos : Std.Usize)
+  (count : Std.Usize) (strings : Bool) :
+  Result (Bool × Std.Usize × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.size v1
+  if pos < i
+  then
+    let found ← check.regex.view.code v1 pos
+    if found = 125#u32
+    then
+      let b1 ← if strings
+                 then ok true
+                 else ok (count != 1#usize)
+      let i1 ← pos + 1#usize
+      ok (b1, i1, log)
+    else
+      if found = 124#u32
+      then
+        let strings1 ← if strings
+                         then ok true
+                         else ok (count != 1#usize)
+        let pos1 ← pos + 1#usize
+        check.regex.set_character.string_contents_loop v m b log v1 pos1
+          0#usize strings1
+      else
+        let (p, log1) ←
+          check.regex.set_character.set_character
+            { input := v, mode := m, named := b } pos log
+        let count1 ← count + 1#usize
+        if p.next > pos
+        then
+          check.regex.set_character.string_contents_loop v m b log1 v1 
+            p.next count1 strings
+        else
+          let next ← pos + 1#usize
+          check.regex.set_character.string_contents_loop v m b log1 v1 next
+            count1 strings
+  else let log1 ← check.regex.log.missing log v1 pos
+       ok (strings, pos, log1)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::set_character::string_contents]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 57:0-85:1 -/
+def check.regex.set_character.string_contents
+  (ctx : check.regex.context.Context) (start : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let (b, i, log1) ←
+    check.regex.set_character.string_contents_loop ctx.input ctx.mode 
+      ctx.named log ctx.input start 0#usize false
+  ok ({ value := b, next := i }, log1)
+
+/-- [seedbed_typescript::check::regex::set_character::string_disjunction]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set_character.rs', lines 87:0-96:1 -/
+def check.regex.set_character.string_disjunction
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input pos 2#usize
+  if i = 123#u32
+  then
+    let i1 ← pos + 3#usize
+    check.regex.set_character.string_contents ctx i1 log
+  else
+    let i1 ← pos + 2#usize
+    let log1 ←
+      check.regex.log.note log ctx.input check.regex.log.Fault.StringBrace pos
+        i1
+    ok ({ value := false, next := i1 }, log1)
+
+/-- [seedbed_typescript::check::regex::set::class_value]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 83:0-89:1 -/
+def check.regex.set.class_value
+  (found : check.regex.context.Found) : Result check.regex.set.Operand := do
+  ok { character := none, strings := found.value, next := found.next }
+
+/-- [seedbed_typescript::check::regex::set::leaf]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 91:0-107:1 -/
+def check.regex.set.leaf
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Operand × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code ctx.input pos
+  if i = 92#u32
+  then
+    let (o, log1) ← check.regex.property.class_escape ctx pos log
+    match o with
+    | none =>
+      let i1 ← check.regex.view.ahead ctx.input pos 1#usize
+      if i1 = 113#u32
+      then
+        let (f, log2) ←
+          check.regex.set_character.string_disjunction ctx pos log1
+        let o1 ← check.regex.set.class_value f
+        ok (o1, log2)
+      else
+        let (found, log2) ←
+          check.regex.set_character.set_character ctx pos log1
+        ok
+          ({
+             character := (some found.value),
+             strings := false,
+             next := found.next
+           }, log2)
+    | some found => let o1 ← check.regex.set.class_value found
+                    ok (o1, log1)
+  else
+    let (found, log1) ← check.regex.set_character.set_character ctx pos log
+    ok
+      ({ character := (some found.value), strings := false, next := found.next
+       }, log1)
+
+/-- [seedbed_typescript::check::regex::set::ask]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 371:0-376:1 -/
+def check.regex.set.ask
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code ctx.input pos
+  if i = 91#u32
+  then check.regex.set.open ctx pos log
+  else
+    let (o, log1) ← check.regex.set.leaf ctx pos log
+    ok (check.regex.set.Action.Give o, log1)
+
+/-- [seedbed_typescript::check::regex::ranges::reversed]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 52:0-59:1 -/
+def check.regex.ranges.reversed
+  (low : Option Std.U32) (high : Option Std.U32) : Result Bool := do
+  match low with
+  | none => ok false
+  | some a =>
+    match high with
+    | none => ok false
+    | some b => if a < check.regex.view.BEYOND
+                then ok (b < a)
+                else ok false
+
+/-- [seedbed_typescript::check::regex::set::range_end]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 320:0-329:1 -/
+def check.regex.set.range_end
+  (ctx : check.regex.context.Context) («class» : check.regex.set.Class)
+  (item : check.regex.set.Item) (right : check.regex.set.Operand)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  let second ← item.left.next + 1#usize
+  let log1 ← check.regex.set.complement ctx «class» second right log
+  let b := core.option.Option.is_none right.character
+  if b
+  then
+    check.regex.log.note log1 ctx.input check.regex.log.Fault.Endpoint second
+      right.next
+  else
+    let b1 ← check.regex.ranges.reversed item.left.character right.character
+    if b1
+    then
+      check.regex.log.note log1 ctx.input check.regex.log.Fault.ReversedRange
+        item.start right.next
+    else ok log1
+
+/-- [seedbed_typescript::check::regex::set::resume]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 331:0-369:1 -/
+def check.regex.set.resume
+  (ctx : check.regex.context.Context) (frame : check.regex.set.Frame)
+  (found : check.regex.set.Operand) (log : check.regex.log.Log) :
+  Result (check.regex.set.Action × check.regex.log.Log)
+  := do
+  match frame.wait with
+  | check.regex.set.Wait.First =>
+    check.regex.set.after_first ctx frame.class found log
+  | check.regex.set.Wait.Chain op pos strings =>
+    let (found1, b) ←
+      if strings
+      then if op = 45#u32
+           then ok (found, true)
+           else ok (found, found.strings)
+      else ok (found, false)
+    let i ← check.regex.set.after pos found1.next
+    check.regex.set.chain ctx frame.class op { value := b, next := i } log
+  | check.regex.set.Wait.Right start left strings =>
+    let log1 ←
+      check.regex.set.range_end ctx frame.class { start, left, strings } found
+        log
+    let (found1, b) ←
+      if strings
+      then ok (found, true)
+      else ok (found, found.strings)
+    let (first, log2) ←
+      check.regex.set.follow ctx frame.class start
+        { value := b, next := found1.next } log1
+    check.regex.set.union ctx frame.class first log2
+  | check.regex.set.Wait.Item start strings =>
+    check.regex.set.union ctx frame.class (check.regex.set.Union.Next
+      { start, left := found, strings }) log
+
+/-- [seedbed_typescript::check::regex::set::pop]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 66:0-72:1 -/
+def check.regex.set.pop
+  (stack : check.regex.set.Stack) :
+  Result ((Option check.regex.set.Frame) × check.regex.set.Stack)
+  := do
+  if stack.live = 0#usize
+  then ok (none, stack)
+  else
+    let i ← stack.live - 1#usize
+    let f ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        check.regex.set.Frame) stack.slots i
+    ok (some f, { stack with live := i })
+
+/-- [seedbed_typescript::check::regex::set::push]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 57:0-64:1 -/
+def check.regex.set.push
+  (stack : check.regex.set.Stack) (frame : check.regex.set.Frame) :
+  Result check.regex.set.Stack
+  := do
+  let i := alloc.vec.Vec.len stack.slots
+  let v ←
+    if stack.live < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          check.regex.set.Frame) stack.slots stack.live
+      ok (index_mut_back frame)
+    else alloc.vec.Vec.push stack.slots frame
+  let i1 ← stack.live + 1#usize
+  ok { slots := v, live := i1 }
+
+/-- [seedbed_typescript::check::regex::set::class_set]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 395:4-407:5 -/
+@[rust_loop]
+def check.regex.set.class_set_loop
+  (action : check.regex.set.Action) (ctx : check.regex.context.Context)
+  (log : check.regex.log.Log) (stack : check.regex.set.Stack) :
+  Result (check.regex.log.Log × check.regex.set.Operand)
+  := do
+  match action with
+  | check.regex.set.Action.Ask frame pos =>
+    let log1 ← check.regex.set.low_end ctx frame log
+    let stack1 ← check.regex.set.push stack frame
+    let (action1, log2) ← check.regex.set.ask ctx pos log1
+    check.regex.set.class_set_loop action1 ctx log2 stack1
+  | check.regex.set.Action.Give found =>
+    let (o, stack1) ← check.regex.set.pop stack
+    match o with
+    | none => ok (log, found)
+    | some frame =>
+      let (action1, log1) ← check.regex.set.resume ctx frame found log
+      check.regex.set.class_set_loop action1 ctx log1 stack1
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::set::class_set]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 389:0-408:1 -/
+def check.regex.set.class_set
+  (ctx : check.regex.context.Context) (start : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let (action, log1) ← check.regex.set.open ctx start log
+  let (log2, found) ←
+    check.regex.set.class_set_loop action ctx log1
+      { slots := (alloc.vec.Vec.new check.regex.set.Frame), live := 0#usize }
+  ok (found.next, log2)
+
+/-- [seedbed_typescript::check::regex::ranges::endpoint]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 46:0-50:1 -/
+def check.regex.ranges.endpoint
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (atom : check.regex.ranges.Atom) (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  let b ← check.regex.context.wide ctx.mode
+  if b
+  then
+    let b1 := core.option.Option.is_none atom.character
+    if b1
+    then
+      check.regex.log.note log ctx.input check.regex.log.Fault.Endpoint pos
+        atom.next
+    else ok log
+  else ok log
+
+/-- [seedbed_typescript::check::regex::ranges::class_exit]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 42:0-44:1 -/
+def check.regex.ranges.class_exit
+  (v : check.regex.view.View) (pos : Std.Usize) : Result Bool := do
+  let i ← check.regex.view.size v
+  if pos >= i
+  then ok true
+  else let i1 ← check.regex.view.code v pos
+       ok (i1 = 93#u32)
+
+/-- [seedbed_typescript::check::regex::ranges::known]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 12:0-17:1 -/
+def check.regex.ranges.known
+  (value : Std.U32) (next : Std.Usize) : Result check.regex.ranges.Atom := do
+  ok { character := (some value), next }
+
+/-- [seedbed_typescript::check::regex::ranges::class_atom]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 19:0-40:1 -/
+def check.regex.ranges.class_atom
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.ranges.Atom × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code ctx.input pos
+  if i != 92#u32
+  then
+    let found ← check.regex.context.source_point ctx pos
+    let a ← check.regex.ranges.known found.value found.next
+    ok (a, log)
+  else
+    let i1 ← pos + 1#usize
+    let i2 ← check.regex.view.size ctx.input
+    if i1 >= i2
+    then
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.UnexpectedEnd
+          pos i1
+      let a ← check.regex.ranges.known 92#u32 i1
+      ok (a, log1)
+    else
+      let i3 ← check.regex.view.ahead ctx.input pos 1#usize
+      if i3 = 45#u32
+      then
+        let i4 ← pos + 2#usize
+        let a ← check.regex.ranges.known 45#u32 i4
+        ok (a, log)
+      else
+        let (o, log1) ← check.regex.property.class_escape ctx pos log
+        match o with
+        | none =>
+          let (found, log2) ←
+            check.regex.escape.character_escape ctx pos false log1
+          let a ← check.regex.ranges.known found.value found.next
+          ok (a, log2)
+        | some found => ok ({ character := none, next := found.next }, log1)
+
+/-- [seedbed_typescript::check::regex::ranges::range_item]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 61:0-78:1 -/
+def check.regex.ranges.range_item
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let (low, log1) ← check.regex.ranges.class_atom ctx pos log
+  let i ← check.regex.view.code ctx.input low.next
+  if i != 45#u32
+  then ok (low.next, log1)
+  else
+    let second ← low.next + 1#usize
+    let b ← check.regex.ranges.class_exit ctx.input second
+    if b
+    then ok (second, log1)
+    else
+      let log2 ← check.regex.ranges.endpoint ctx pos low log1
+      let (high, log3) ← check.regex.ranges.class_atom ctx second log2
+      let log4 ← check.regex.ranges.endpoint ctx second high log3
+      let b1 ← check.regex.ranges.reversed low.character high.character
+      if b1
+      then
+        let log5 ←
+          check.regex.log.note log4 ctx.input
+            check.regex.log.Fault.ReversedRange pos high.next
+        ok (high.next, log5)
+      else ok (high.next, log4)
+
+/-- [seedbed_typescript::check::regex::ranges::class_ranges]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 87:4-96:1 -/
+@[rust_loop]
+def check.regex.ranges.class_ranges_loop
+  (v : check.regex.view.View) (m : check.regex.context.Mode) (b : Bool)
+  (log : check.regex.log.Log) (v1 : check.regex.view.View) (pos : Std.Usize) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.size v1
+  if pos < i
+  then
+    let i1 ← check.regex.view.code v1 pos
+    if i1 = 93#u32
+    then let pos1 ← pos + 1#usize
+         ok (pos1, log)
+    else
+      let (next, log1) ←
+        check.regex.ranges.range_item { input := v, mode := m, named := b } pos
+          log
+      if next > pos
+      then check.regex.ranges.class_ranges_loop v m b log1 v1 next
+      else
+        let next1 ← pos + 1#usize
+        check.regex.ranges.class_ranges_loop v m b log1 v1 next1
+  else let log1 ← check.regex.log.missing log v1 pos
+       ok (pos, log1)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::ranges::class_ranges]:
+    Source: 'crates/seedbed_typescript/src/check/regex/ranges.rs', lines 80:0-96:1 -/
+def check.regex.ranges.class_ranges
+  (ctx : check.regex.context.Context) (start : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (Std.Usize × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.ahead ctx.input start 1#usize
+  let pos ← if i = 94#u32
+              then start + 2#usize
+              else start + 1#usize
+  check.regex.ranges.class_ranges_loop ctx.input ctx.mode ctx.named log
+    ctx.input pos
+
+/-- [seedbed_typescript::check::regex::pattern::class]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 62:0-67:1 -/
+def check.regex.pattern.class
+  (ctx : check.regex.context.Context) (pos : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let b ← check.regex.context.sets ctx.mode
+  if b
+  then
+    let (i, log1) ← check.regex.set.class_set ctx pos log
+    let f ← check.regex.pattern.atom i
+    ok (f, log1)
+  else
+    let (i, log1) ← check.regex.ranges.class_ranges ctx pos log
+    let f ← check.regex.pattern.atom i
+    ok (f, log1)
+
+/-- [seedbed_typescript::check::regex::quantifier::read_counts]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 85:0-101:1 -/
+def check.regex.quantifier.read_counts
+  (v : check.regex.view.View) (start : Std.Usize) (lower : Std.Usize) :
+  Result check.regex.quantifier.Counts
+  := do
+  let i ← check.regex.view.code v lower
+  if i = 44#u32
+  then
+    let i1 ← lower + 1#usize
+    let stop ← check.regex.quantifier.digits_end v i1
+    ok { start, lower, stop, upper := (stop > i1) }
+  else ok { start, lower, stop := lower, upper := false }
+
+/-- [seedbed_typescript::check::regex::quantifier::digit_value]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 7:0-20:1 -/
+def check.regex.quantifier.digit_value (code : Std.U32) : Result Std.I128 := do
+  match code with
+  | 49#uscalar => ok 1#i128
+  | 50#uscalar => ok 2#i128
+  | 51#uscalar => ok 3#i128
+  | 52#uscalar => ok 4#i128
+  | 53#uscalar => ok 5#i128
+  | 54#uscalar => ok 6#i128
+  | 55#uscalar => ok 7#i128
+  | 56#uscalar => ok 8#i128
+  | 57#uscalar => ok 9#i128
+  | _ => ok 0#i128
+
+/-- [seedbed_typescript::check::regex::quantifier::count_value]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 26:4-32:5 -/
+@[rust_loop]
+def check.regex.quantifier.count_value_loop
+  (v : check.regex.view.View) (stop : Std.Usize)
+  (limit : check.number_key.big.Big) (value : check.number_key.big.Big)
+  (pos : Std.Usize) :
+  Result check.number_key.big.Big
+  := do
+  if pos < stop
+  then
+    let i ← check.regex.view.code v pos
+    let i1 ← check.regex.quantifier.digit_value i
+    let value1 ← check.number_key.big.scaled value 10#i128 i1
+    let b ← check.number_key.big.less limit value1
+    let value2 ←
+      if b
+      then check.number_key.big.scaled limit 1#i128 0#i128
+      else ok value1
+    let pos1 ← pos + 1#usize
+    check.regex.quantifier.count_value_loop v stop limit value2 pos1
+  else ok value
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::quantifier::count_value]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 22:0-34:1 -/
+def check.regex.quantifier.count_value
+  (v : check.regex.view.View) (start : Std.Usize) (stop : Std.Usize) :
+  Result check.number_key.big.Big
+  := do
+  let b ← check.number_key.big.small 1#i128
+  let limit ← check.number_key.big.doubled b 1024#i128
+  let value ← check.number_key.big.small 0#i128
+  check.regex.quantifier.count_value_loop v stop limit value start
+
+/-- [seedbed_typescript::check::regex::quantifier::descending]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 36:0-43:1 -/
+def check.regex.quantifier.descending
+  (v : check.regex.view.View) (counts : check.regex.quantifier.Counts) :
+  Result Bool
+  := do
+  let low ← check.regex.quantifier.count_value v counts.start counts.lower
+  let i ← counts.lower + 1#usize
+  let high ← check.regex.quantifier.count_value v i counts.stop
+  let b ← check.number_key.big.less high low
+  if b
+  then
+    let b1 ← check.number_key.big.small 1#i128
+    let b2 ← check.number_key.rounding.units high b1
+    let b3 ← check.number_key.rounding.units low b1
+    check.number_key.big.less b2 b3
+  else ok false
+
+/-- [seedbed_typescript::check::regex::quantifier::order]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 77:0-83:1 -/
+def check.regex.quantifier.order
+  (v : check.regex.view.View) (counts : check.regex.quantifier.Counts)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  if counts.lower = counts.start
+  then
+    check.regex.log.note log v check.regex.log.Fault.CountMinimum counts.start
+      counts.start
+  else
+    if counts.upper
+    then
+      let b ← check.regex.quantifier.descending v counts
+      if b
+      then
+        check.regex.log.note log v check.regex.log.Fault.CountOrder
+          counts.start counts.stop
+      else ok log
+    else ok log
+
+/-- [seedbed_typescript::check::regex::quantifier::literal]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 73:0-75:1 -/
+def check.regex.quantifier.literal
+  (ctx : check.regex.context.Context) (complete : Bool) : Result Bool := do
+  if complete
+  then ok false
+  else let b ← check.regex.context.wide ctx.mode
+       ok (¬ b)
+
+/-- [seedbed_typescript::check::regex::quantifier::vague]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 69:0-71:1 -/
+def check.regex.quantifier.vague
+  (v : check.regex.view.View) (counts : check.regex.quantifier.Counts)
+  (closed : Bool) :
+  Result Bool
+  := do
+  if counts.lower = counts.start
+  then
+    let i ← check.regex.view.code v counts.lower
+    let closed1 ←
+      if i = 44#u32
+      then if counts.upper
+           then ok true
+           else ok closed
+      else ok false
+    ok (¬ closed1)
+  else ok false
+
+/-- [seedbed_typescript::check::regex::quantifier::finish]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 53:0-59:1 -/
+def check.regex.quantifier.finish
+  (v : check.regex.view.View) (pos : Std.Usize) (stop : Std.Usize)
+  (available : Bool) (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code v stop
+  let next ← if i = 63#u32
+               then stop + 1#usize
+               else ok stop
+  if available
+  then ok ({ value := false, next }, log)
+  else
+    let log1 ←
+      check.regex.log.note log v check.regex.log.Fault.Repetition pos next
+    ok ({ value := false, next }, log1)
+
+/-- [seedbed_typescript::check::regex::quantifier::bounds]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 103:0-131:1 -/
+def check.regex.quantifier.bounds
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (available : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let start ← pos + 1#usize
+  let lower ← check.regex.quantifier.digits_end ctx.input start
+  let b ← check.regex.quantifier.literal ctx (lower != start)
+  if b
+  then ok ({ value := true, next := start }, log)
+  else
+    let counts ← check.regex.quantifier.read_counts ctx.input start lower
+    let i ← check.regex.view.code ctx.input counts.stop
+    let b1 ← check.regex.quantifier.vague ctx.input counts (i = 125#u32)
+    if b1
+    then
+      let log1 ←
+        check.regex.log.note log ctx.input check.regex.log.Fault.Unexpected pos
+          start
+      ok ({ value := true, next := counts.stop }, log1)
+    else
+      let b2 ← check.regex.quantifier.literal ctx (i = 125#u32)
+      if b2
+      then ok ({ value := true, next := counts.stop }, log)
+      else
+        let log1 ← check.regex.quantifier.order ctx.input counts log
+        let (next, log2) ←
+          check.regex.context.expect ctx.input 125#u32 counts.stop log1
+        check.regex.quantifier.finish ctx.input pos next available log2
+
+/-- [seedbed_typescript::check::regex::quantifier::quantifier]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 133:0-138:1 -/
+def check.regex.quantifier.quantifier
+  (ctx : check.regex.context.Context) (pos : Std.Usize) (available : Bool)
+  (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code ctx.input pos
+  if i != 123#u32
+  then
+    let i1 ← pos + 1#usize
+    check.regex.quantifier.finish ctx.input pos i1 available log
+  else check.regex.quantifier.bounds ctx pos available log
+
+/-- [seedbed_typescript::check::regex::pattern::term]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 69:0-85:1 -/
+def check.regex.pattern.term
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (state : check.regex.context.Found) (log : check.regex.log.Log) :
+  Result (check.regex.context.Found × check.regex.groups.Groups ×
+    check.regex.log.Log)
+  := do
+  let i ← check.regex.view.code ctx.input state.next
+  match i with
+  | 124#uscalar =>
+    let g1 ← check.regex.groups.branch g
+    let i1 ← state.next + 1#usize
+    let f ← check.regex.pattern.boundary i1
+    ok (f, g1, log)
+  | 36#uscalar =>
+    let i1 ← state.next + 1#usize
+    let f ← check.regex.pattern.boundary i1
+    ok (f, g, log)
+  | 94#uscalar =>
+    let i1 ← state.next + 1#usize
+    let f ← check.regex.pattern.boundary i1
+    ok (f, g, log)
+  | 92#uscalar => check.regex.pattern.escape ctx g state.next log
+  | 40#uscalar =>
+    let (i1, g1, log1) ← check.regex.groups.open_group ctx g state.next log
+    let f ← check.regex.pattern.boundary i1
+    ok (f, g1, log1)
+  | 41#uscalar => check.regex.pattern.close ctx g state.next log
+  | 42#uscalar =>
+    let (f, log1) ←
+      check.regex.quantifier.quantifier ctx state.next state.value log
+    ok (f, g, log1)
+  | 43#uscalar =>
+    let (f, log1) ←
+      check.regex.quantifier.quantifier ctx state.next state.value log
+    ok (f, g, log1)
+  | 63#uscalar =>
+    let (f, log1) ←
+      check.regex.quantifier.quantifier ctx state.next state.value log
+    ok (f, g, log1)
+  | 123#uscalar =>
+    let (f, log1) ←
+      check.regex.quantifier.quantifier ctx state.next state.value log
+    ok (f, g, log1)
+  | 91#uscalar =>
+    let (f, log1) ← check.regex.pattern.class ctx state.next log
+    ok (f, g, log1)
+  | 93#uscalar =>
+    let (f, log1) ← check.regex.pattern.stray ctx state.next log
+    ok (f, g, log1)
+  | 125#uscalar =>
+    let (f, log1) ← check.regex.pattern.stray ctx state.next log
+    ok (f, g, log1)
+  | _ =>
+    let p ← check.regex.context.source_point ctx state.next
+    let f ← check.regex.pattern.atom p.next
+    ok (f, g, log)
+
+/-- [seedbed_typescript::check::regex::pattern::clamp]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 87:0-92:1 -/
+def check.regex.pattern.clamp
+  (pos : Std.Usize) (next : Std.Usize) (limit : Std.Usize) :
+  Result Std.Usize
+  := do
+  if next <= pos
+  then pos + 1#usize
+  else if next > limit
+       then ok limit
+       else ok next
+
+/-- [seedbed_typescript::check::regex::pattern::disjunction]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 100:4-106:5 -/
+@[rust_loop]
+def check.regex.pattern.disjunction_loop
+  (v : check.regex.view.View) (m : check.regex.context.Mode) (b : Bool)
+  (g : check.regex.groups.Groups) (log : check.regex.log.Log)
+  (limit : Std.Usize) (b1 : Bool) (i : Std.Usize) :
+  Result (check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  if i < limit
+  then
+    let (found, g1, log1) ←
+      check.regex.pattern.term { input := v, mode := m, named := b } g
+        { value := b1, next := i } log
+    let i1 ← check.regex.pattern.clamp i found.next limit
+    check.regex.pattern.disjunction_loop v m b g1 log1 limit found.value i1
+  else ok (g, log)
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::pattern::disjunction]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 94:0-107:1 -/
+def check.regex.pattern.disjunction
+  (ctx : check.regex.context.Context) (g : check.regex.groups.Groups)
+  (log : check.regex.log.Log) :
+  Result (check.regex.groups.Groups × check.regex.log.Log)
+  := do
+  let limit ← check.regex.view.size ctx.input
+  check.regex.pattern.disjunction_loop ctx.input ctx.mode ctx.named g log limit
+    false 0#usize
+
+/-- [seedbed_typescript::check::regex::pattern::unclosed]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 111:4-114:5 -/
+@[rust_loop]
+def check.regex.pattern.unclosed_loop
+  (ctx : check.regex.context.Context) (log : check.regex.log.Log)
+  (left : Std.Usize) :
+  Result check.regex.log.Log
+  := do
+  if left > 0#usize
+  then
+    let i ← check.regex.view.size ctx.input
+    let log1 ← check.regex.log.missing log ctx.input i
+    let left1 ← left - 1#usize
+    check.regex.pattern.unclosed_loop ctx log1 left1
+  else ok log
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::pattern::unclosed]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 109:0-115:1 -/
+@[reducible]
+def check.regex.pattern.unclosed
+  (ctx : check.regex.context.Context) (count : Std.Usize)
+  (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  check.regex.pattern.unclosed_loop ctx log count
+
+/-- [seedbed_typescript::check::regex::pattern::pattern]:
+    Source: 'crates/seedbed_typescript/src/check/regex/pattern.rs', lines 117:0-122:1 -/
+def check.regex.pattern.pattern
+  (ctx : check.regex.context.Context) (log : check.regex.log.Log) :
+  Result check.regex.log.Log
+  := do
+  let groups ← check.regex.groups.no_groups
+  let (groups1, log1) ← check.regex.pattern.disjunction ctx groups log
+  let i ← check.regex.groups.open_count groups1
+  let log2 ← check.regex.pattern.unclosed ctx i log1
+  check.regex.groups.resolve ctx.input groups1 log2
+
+/-- [seedbed_typescript::check::regex::property::{impl core::clone::Clone for seedbed_typescript::check::regex::property::Property}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 53:9-53:14
+    Visibility: public -/
+def check.regex.property.Property.Insts.CoreCloneClone.clone
+  (self : check.regex.property.Property) :
+  Result check.regex.property.Property
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::property::{impl core::clone::Clone for seedbed_typescript::check::regex::property::Property}]
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 53:9-53:14 -/
+@[reducible]
+def check.regex.property.Property.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.property.Property := {
+  clone := check.regex.property.Property.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::property::{impl core::marker::Copy for seedbed_typescript::check::regex::property::Property}]
+    Source: 'crates/seedbed_typescript/src/check/regex/property.rs', lines 53:16-53:20 -/
+@[reducible]
+def check.regex.property.Property.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.property.Property := {
+  cloneInst := check.regex.property.Property.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::property_data::{impl core::clone::Clone for seedbed_typescript::check::regex::property_data::Word}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 3:9-3:14
+    Visibility: public -/
+def check.regex.property_data.Word.Insts.CoreCloneClone.clone
+  (self : check.regex.property_data.Word) :
+  Result check.regex.property_data.Word
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::property_data::{impl core::clone::Clone for seedbed_typescript::check::regex::property_data::Word}]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 3:9-3:14 -/
+@[reducible]
+def check.regex.property_data.Word.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.property_data.Word := {
+  clone := check.regex.property_data.Word.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::property_data::{impl core::marker::Copy for seedbed_typescript::check::regex::property_data::Word}]
+    Source: 'crates/seedbed_typescript/src/check/regex/property_data.rs', lines 3:16-3:20 -/
+@[reducible]
+def check.regex.property_data.Word.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.property_data.Word := {
+  cloneInst := check.regex.property_data.Word.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::quantifier::{impl core::clone::Clone for seedbed_typescript::check::regex::quantifier::Counts}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 61:9-61:14
+    Visibility: public -/
+def check.regex.quantifier.Counts.Insts.CoreCloneClone.clone
+  (self : check.regex.quantifier.Counts) :
+  Result check.regex.quantifier.Counts
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::quantifier::{impl core::clone::Clone for seedbed_typescript::check::regex::quantifier::Counts}]
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 61:9-61:14 -/
+@[reducible]
+def check.regex.quantifier.Counts.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.quantifier.Counts := {
+  clone := check.regex.quantifier.Counts.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::quantifier::{impl core::marker::Copy for seedbed_typescript::check::regex::quantifier::Counts}]
+    Source: 'crates/seedbed_typescript/src/check/regex/quantifier.rs', lines 61:16-61:20 -/
+@[reducible]
+def check.regex.quantifier.Counts.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.quantifier.Counts := {
+  cloneInst := check.regex.quantifier.Counts.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Operand}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 9:9-9:14
+    Visibility: public -/
+def check.regex.set.Operand.Insts.CoreCloneClone.clone
+  (self : check.regex.set.Operand) : Result check.regex.set.Operand := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Operand}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 9:9-9:14 -/
+@[reducible]
+def check.regex.set.Operand.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.set.Operand := {
+  clone := check.regex.set.Operand.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::marker::Copy for seedbed_typescript::check::regex::set::Operand}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 9:16-9:20 -/
+@[reducible]
+def check.regex.set.Operand.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.set.Operand := {
+  cloneInst := check.regex.set.Operand.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Wait}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 16:9-16:14
+    Visibility: public -/
+def check.regex.set.Wait.Insts.CoreCloneClone.clone
+  (self : check.regex.set.Wait) : Result check.regex.set.Wait := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Wait}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 16:9-16:14 -/
+@[reducible]
+def check.regex.set.Wait.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.set.Wait := {
+  clone := check.regex.set.Wait.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::marker::Copy for seedbed_typescript::check::regex::set::Wait}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 16:16-16:20 -/
+@[reducible]
+def check.regex.set.Wait.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.set.Wait := {
+  cloneInst := check.regex.set.Wait.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Class}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 35:9-35:14
+    Visibility: public -/
+def check.regex.set.Class.Insts.CoreCloneClone.clone
+  (self : check.regex.set.Class) : Result check.regex.set.Class := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Class}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 35:9-35:14 -/
+@[reducible]
+def check.regex.set.Class.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.set.Class := {
+  clone := check.regex.set.Class.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::marker::Copy for seedbed_typescript::check::regex::set::Class}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 35:16-35:20 -/
+@[reducible]
+def check.regex.set.Class.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.set.Class := {
+  cloneInst := check.regex.set.Class.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Frame}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 41:9-41:14
+    Visibility: public -/
+def check.regex.set.Frame.Insts.CoreCloneClone.clone
+  (self : check.regex.set.Frame) : Result check.regex.set.Frame := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Frame}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 41:9-41:14 -/
+@[reducible]
+def check.regex.set.Frame.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.set.Frame := {
+  clone := check.regex.set.Frame.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::marker::Copy for seedbed_typescript::check::regex::set::Frame}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 41:16-41:20 -/
+@[reducible]
+def check.regex.set.Frame.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.set.Frame := {
+  cloneInst := check.regex.set.Frame.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Item}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 188:9-188:14
+    Visibility: public -/
+def check.regex.set.Item.Insts.CoreCloneClone.clone
+  (self : check.regex.set.Item) : Result check.regex.set.Item := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::clone::Clone for seedbed_typescript::check::regex::set::Item}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 188:9-188:14 -/
+@[reducible]
+def check.regex.set.Item.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.set.Item := {
+  clone := check.regex.set.Item.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::set::{impl core::marker::Copy for seedbed_typescript::check::regex::set::Item}]
+    Source: 'crates/seedbed_typescript/src/check/regex/set.rs', lines 188:16-188:20 -/
+@[reducible]
+def check.regex.set.Item.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.set.Item := {
+  cloneInst := check.regex.set.Item.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::view::scalar]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 20:0-34:1 -/
+def check.regex.view.scalar
+  (src : Slice Std.U8) (pos : Std.Usize) (limit : Std.Usize) :
+  Result (Option scanner.utf8.ScalarStep)
+  := do
+  if pos >= limit
+  then ok none
+  else
+    let r ← scanner.utf8.scan_source_character src pos
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none => ok none
+      | some step => if step.next <= limit
+                     then ok o
+                     else ok none
+    | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::check::regex::view::single]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 36:0-43:1 -/
+def check.regex.view.single
+  (value : Std.U32) (span : text.Span) : Result check.regex.view.Unit := do
+  ok { code := value, point := value, width := 1#usize, span }
+
+/-- [seedbed_typescript::check::regex::view::encode]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 45:0-58:1 -/
+def check.regex.view.encode
+  (units : alloc.vec.Vec check.regex.view.Unit) (value : Std.U32)
+  (span : text.Span) :
+  Result (alloc.vec.Vec check.regex.view.Unit)
+  := do
+  let uu ← scanner.string.utf16 value
+  match uu with
+  | scanner.string.Utf16Units.Empty =>
+    let u ← check.regex.view.single value span
+    alloc.vec.Vec.push units u
+  | scanner.string.Utf16Units.Single _ =>
+    let u ← check.regex.view.single value span
+    alloc.vec.Vec.push units u
+  | scanner.string.Utf16Units.Pair high low =>
+    let units1 ←
+      alloc.vec.Vec.push units
+        ({ code := high, point := value, width := 2#usize, span } :
+        check.regex.view.Unit)
+    let u ← check.regex.view.single low span
+    alloc.vec.Vec.push units1 u
+
+/-- [seedbed_typescript::check::regex::view::view]: loop 0:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 63:4-70:5 -/
+@[rust_loop]
+def check.regex.view.view_loop
+  (stop : Std.Usize) (src : Slice Std.U8)
+  (units : alloc.vec.Vec check.regex.view.Unit) (pos : Std.Usize) :
+  Result (alloc.vec.Vec check.regex.view.Unit)
+  := do
+  let o ← check.regex.view.scalar src pos stop
+  match o with
+  | none => ok units
+  | some step =>
+    let units1 ←
+      check.regex.view.encode units step.value
+        { start := pos, stop := step.next }
+    check.regex.view.view_loop stop src units1 step.next
+partial_fixpoint
+
+/-- [seedbed_typescript::check::regex::view::view]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 60:0-75:1 -/
+def check.regex.view.view
+  (src : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result check.regex.view.View
+  := do
+  let units ←
+    check.regex.view.view_loop stop src (alloc.vec.Vec.new
+      check.regex.view.Unit) start
+  ok { span := { start, stop }, units }
+
+/-- [seedbed_typescript::check::regex::view::{impl core::clone::Clone for seedbed_typescript::check::regex::view::Point}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 95:9-95:14
+    Visibility: public -/
+def check.regex.view.Point.Insts.CoreCloneClone.clone
+  (self : check.regex.view.Point) : Result check.regex.view.Point := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::regex::view::{impl core::clone::Clone for seedbed_typescript::check::regex::view::Point}]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 95:9-95:14 -/
+@[reducible]
+def check.regex.view.Point.Insts.CoreCloneClone : core.clone.Clone
+  check.regex.view.Point := {
+  clone := check.regex.view.Point.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::regex::view::{impl core::marker::Copy for seedbed_typescript::check::regex::view::Point}]
+    Source: 'crates/seedbed_typescript/src/check/regex/view.rs', lines 95:16-95:20 -/
+@[reducible]
+def check.regex.view.Point.Insts.CoreMarkerCopy : core.marker.Copy
+  check.regex.view.Point := {
+  cloneInst := check.regex.view.Point.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::check::regex::literal_problem]:
+    Source: 'crates/seedbed_typescript/src/check/regex.rs', lines 29:0-44:1 -/
+def check.regex.literal_problem
+  (src : Slice Std.U8) (span : text.Span) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let r ← scanner.regexp.scan_regexp_literal src span.start
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok none
+    | some literal =>
+      if literal.span.stop != span.stop
+      then ok none
+      else
+        let log ← check.regex.log.empty
+        let i ← literal.close + 1#usize
+        let flags ← check.regex.view.view src i literal.span.stop
+        let (mode, log1) ← check.regex.flags.read_flags flags log
+        let i1 ← span.start + 1#usize
+        let input ← check.regex.view.view src i1 literal.close
+        let named ← check.regex.name.has_named_capture input
+        let log2 ← check.regex.pattern.pattern { input, mode, named } log1
+        ok log2.best
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::check::regex::check_regex]:
+    Source: 'crates/seedbed_typescript/src/check/regex.rs', lines 46:0-53:1 -/
+def check.regex.check_regex
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let o ← parser.full.check_view.header file node
+  match o with
+  | none => ok none
+  | some info =>
+    let b ←
+      match info.tag with
+      | parser.full.check_view.Tag.SourceFile => ok false
+      | parser.full.check_view.Tag.EndOfFileToken => ok false
+      | parser.full.check_view.Tag.ExpressionStatement => ok false
+      | parser.full.check_view.Tag.Block => ok false
+      | parser.full.check_view.Tag.EmptyStatement => ok false
+      | parser.full.check_view.Tag.ModuleBlock => ok false
+      | parser.full.check_view.Tag.ModuleDeclaration => ok false
+      | parser.full.check_view.Tag.EnumDeclaration => ok false
+      | parser.full.check_view.Tag.EnumMember => ok false
+      | parser.full.check_view.Tag.VariableStatement => ok false
+      | parser.full.check_view.Tag.VariableDeclarationList => ok false
+      | parser.full.check_view.Tag.VariableDeclaration => ok false
+      | parser.full.check_view.Tag.IfStatement => ok false
+      | parser.full.check_view.Tag.LabeledStatement => ok false
+      | parser.full.check_view.Tag.BreakStatement => ok false
+      | parser.full.check_view.Tag.ContinueStatement => ok false
+      | parser.full.check_view.Tag.ReturnStatement => ok false
+      | parser.full.check_view.Tag.ThrowStatement => ok false
+      | parser.full.check_view.Tag.WithStatement => ok false
+      | parser.full.check_view.Tag.DebuggerStatement => ok false
+      | parser.full.check_view.Tag.WhileStatement => ok false
+      | parser.full.check_view.Tag.DoStatement => ok false
+      | parser.full.check_view.Tag.ForStatement => ok false
+      | parser.full.check_view.Tag.ForInStatement => ok false
+      | parser.full.check_view.Tag.ForOfStatement => ok false
+      | parser.full.check_view.Tag.AwaitKeyword => ok false
+      | parser.full.check_view.Tag.SwitchStatement => ok false
+      | parser.full.check_view.Tag.CaseBlock => ok false
+      | parser.full.check_view.Tag.CaseClause => ok false
+      | parser.full.check_view.Tag.DefaultClause => ok false
+      | parser.full.check_view.Tag.TryStatement => ok false
+      | parser.full.check_view.Tag.CatchClause => ok false
+      | parser.full.check_view.Tag.ImportSpecifier => ok false
+      | parser.full.check_view.Tag.ExportSpecifier => ok false
+      | parser.full.check_view.Tag.NamedImports => ok false
+      | parser.full.check_view.Tag.NamedExports => ok false
+      | parser.full.check_view.Tag.NamespaceImport => ok false
+      | parser.full.check_view.Tag.NamespaceExport => ok false
+      | parser.full.check_view.Tag.ImportClause => ok false
+      | parser.full.check_view.Tag.ImportDeclaration => ok false
+      | parser.full.check_view.Tag.ImportEqualsDeclaration => ok false
+      | parser.full.check_view.Tag.ExternalModuleReference => ok false
+      | parser.full.check_view.Tag.ExportDeclaration => ok false
+      | parser.full.check_view.Tag.NamespaceExportDeclaration => ok false
+      | parser.full.check_view.Tag.ExportAssignment => ok false
+      | parser.full.check_view.Tag.Identifier => ok false
+      | parser.full.check_view.Tag.PrivateIdentifier => ok false
+      | parser.full.check_view.Tag.QuestionDotToken => ok false
+      | parser.full.check_view.Tag.QuestionToken => ok false
+      | parser.full.check_view.Tag.StringKeyword => ok false
+      | parser.full.check_view.Tag.VoidKeyword => ok false
+      | parser.full.check_view.Tag.DeclareKeyword => ok false
+      | parser.full.check_view.Tag.AbstractKeyword => ok false
+      | parser.full.check_view.Tag.AccessorKeyword => ok false
+      | parser.full.check_view.Tag.AsyncKeyword => ok false
+      | parser.full.check_view.Tag.ConstKeyword => ok false
+      | parser.full.check_view.Tag.DefaultKeyword => ok false
+      | parser.full.check_view.Tag.ExportKeyword => ok false
+      | parser.full.check_view.Tag.OutKeyword => ok false
+      | parser.full.check_view.Tag.OverrideKeyword => ok false
+      | parser.full.check_view.Tag.PrivateKeyword => ok false
+      | parser.full.check_view.Tag.ProtectedKeyword => ok false
+      | parser.full.check_view.Tag.PublicKeyword => ok false
+      | parser.full.check_view.Tag.ReadonlyKeyword => ok false
+      | parser.full.check_view.Tag.StaticKeyword => ok false
+      | parser.full.check_view.Tag.NullKeyword => ok false
+      | parser.full.check_view.Tag.TrueKeyword => ok false
+      | parser.full.check_view.Tag.FalseKeyword => ok false
+      | parser.full.check_view.Tag.ThisKeyword => ok false
+      | parser.full.check_view.Tag.SuperKeyword => ok false
+      | parser.full.check_view.Tag.ImportKeyword => ok false
+      | parser.full.check_view.Tag.MetaProperty => ok false
+      | parser.full.check_view.Tag.NumericLiteral => ok false
+      | parser.full.check_view.Tag.BigIntLiteral => ok false
+      | parser.full.check_view.Tag.StringLiteral => ok false
+      | parser.full.check_view.Tag.RegularExpressionLiteral => ok true
+      | parser.full.check_view.Tag.NoSubstitutionTemplateLiteral => ok false
+      | parser.full.check_view.Tag.TemplateHead => ok false
+      | parser.full.check_view.Tag.TemplateMiddle => ok false
+      | parser.full.check_view.Tag.TemplateTail => ok false
+      | parser.full.check_view.Tag.TemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateSpan => ok false
+      | parser.full.check_view.Tag.TaggedTemplateExpression => ok false
+      | parser.full.check_view.Tag.TemplateLiteralType => ok false
+      | parser.full.check_view.Tag.TemplateLiteralTypeSpan => ok false
+      | parser.full.check_view.Tag.ElementAccessExpression => ok false
+      | parser.full.check_view.Tag.CallExpression => ok false
+      | parser.full.check_view.Tag.NewExpression => ok false
+      | parser.full.check_view.Tag.ExpressionWithTypeArguments => ok false
+      | parser.full.check_view.Tag.PropertyAccessExpression => ok false
+      | parser.full.check_view.Tag.NonNullExpression => ok false
+      | parser.full.check_view.Tag.ArrayLiteralExpression => ok false
+      | parser.full.check_view.Tag.OmittedExpression => ok false
+      | parser.full.check_view.Tag.TypeAliasDeclaration => ok false
+      | parser.full.check_view.Tag.TupleType => ok false
+      | parser.full.check_view.Tag.NamedTupleMember => ok false
+      | parser.full.check_view.Tag.OptionalType => ok false
+      | parser.full.check_view.Tag.RestType => ok false
+      | parser.full.check_view.Tag.IntrinsicKeyword => ok false
+      | parser.full.check_view.Tag.InterfaceDeclaration => ok false
+      | parser.full.check_view.Tag.HeritageClause => ok false
+      | parser.full.check_view.Tag.ClassDeclaration => ok false
+      | parser.full.check_view.Tag.ClassExpression => ok false
+      | parser.full.check_view.Tag.ClassStaticBlockDeclaration => ok false
+      | parser.full.check_view.Tag.SemicolonClassElement => ok false
+      | parser.full.check_view.Tag.Constructor => ok false
+      | parser.full.check_view.Tag.PropertyDeclaration => ok false
+      | parser.full.check_view.Tag.AnyKeyword => ok false
+      | parser.full.check_view.Tag.UnknownKeyword => ok false
+      | parser.full.check_view.Tag.NumberKeyword => ok false
+      | parser.full.check_view.Tag.BigIntKeyword => ok false
+      | parser.full.check_view.Tag.SymbolKeyword => ok false
+      | parser.full.check_view.Tag.BooleanKeyword => ok false
+      | parser.full.check_view.Tag.UndefinedKeyword => ok false
+      | parser.full.check_view.Tag.NeverKeyword => ok false
+      | parser.full.check_view.Tag.ObjectKeyword => ok false
+      | parser.full.check_view.Tag.ThisType => ok false
+      | parser.full.check_view.Tag.LiteralType => ok false
+      | parser.full.check_view.Tag.ParenthesizedType => ok false
+      | parser.full.check_view.Tag.TypePredicate => ok false
+      | parser.full.check_view.Tag.AssertsKeyword => ok false
+      | parser.full.check_view.Tag.TypeReference => ok false
+      | parser.full.check_view.Tag.QualifiedName => ok false
+      | parser.full.check_view.Tag.TypeQuery => ok false
+      | parser.full.check_view.Tag.ImportType => ok false
+      | parser.full.check_view.Tag.ImportAttribute => ok false
+      | parser.full.check_view.Tag.ImportAttributes => ok false
+      | parser.full.check_view.Tag.UnionType => ok false
+      | parser.full.check_view.Tag.IntersectionType => ok false
+      | parser.full.check_view.Tag.ConditionalType => ok false
+      | parser.full.check_view.Tag.InferType => ok false
+      | parser.full.check_view.Tag.TypeParameter => ok false
+      | parser.full.check_view.Tag.FunctionType => ok false
+      | parser.full.check_view.Tag.ConstructorType => ok false
+      | parser.full.check_view.Tag.ArrayType => ok false
+      | parser.full.check_view.Tag.IndexedAccessType => ok false
+      | parser.full.check_view.Tag.TypeOperator => ok false
+      | parser.full.check_view.Tag.JSDocNullableType => ok false
+      | parser.full.check_view.Tag.JSDocNonNullableType => ok false
+      | parser.full.check_view.Tag.JSDocAllType => ok false
+      | parser.full.check_view.Tag.JSDocUnknownType => ok false
+      | parser.full.check_view.Tag.JSDocOptionalType => ok false
+      | parser.full.check_view.Tag.JSDocVariadicType => ok false
+      | parser.full.check_view.Tag.JSDocFunctionType => ok false
+      | parser.full.check_view.Tag.JSDocNamepathType => ok false
+      | parser.full.check_view.Tag.FunctionDeclaration => ok false
+      | parser.full.check_view.Tag.FunctionExpression => ok false
+      | parser.full.check_view.Tag.MethodDeclaration => ok false
+      | parser.full.check_view.Tag.ArrowFunction => ok false
+      | parser.full.check_view.Tag.EqualsGreaterThanToken => ok false
+      | parser.full.check_view.Tag.Parameter => ok false
+      | parser.full.check_view.Tag.Decorator => ok false
+      | parser.full.check_view.Tag.CallSignature => ok false
+      | parser.full.check_view.Tag.ConstructSignature => ok false
+      | parser.full.check_view.Tag.PropertySignature => ok false
+      | parser.full.check_view.Tag.MethodSignature => ok false
+      | parser.full.check_view.Tag.IndexSignature => ok false
+      | parser.full.check_view.Tag.GetAccessor => ok false
+      | parser.full.check_view.Tag.SetAccessor => ok false
+      | parser.full.check_view.Tag.TypeLiteral => ok false
+      | parser.full.check_view.Tag.MappedType => ok false
+      | parser.full.check_view.Tag.JsxElement => ok false
+      | parser.full.check_view.Tag.JsxSelfClosingElement => ok false
+      | parser.full.check_view.Tag.JsxOpeningElement => ok false
+      | parser.full.check_view.Tag.JsxClosingElement => ok false
+      | parser.full.check_view.Tag.JsxAttributes => ok false
+      | parser.full.check_view.Tag.JsxText => ok false
+      | parser.full.check_view.Tag.JsxNamespacedName => ok false
+      | parser.full.check_view.Tag.JsxAttribute => ok false
+      | parser.full.check_view.Tag.JsxSpreadAttribute => ok false
+      | parser.full.check_view.Tag.JsxExpression => ok false
+      | parser.full.check_view.Tag.JsxFragment => ok false
+      | parser.full.check_view.Tag.JsxOpeningFragment => ok false
+      | parser.full.check_view.Tag.JsxClosingFragment => ok false
+      | parser.full.check_view.Tag.ParenthesizedExpression => ok false
+      | parser.full.check_view.Tag.BinaryExpression => ok false
+      | parser.full.check_view.Tag.ConditionalExpression => ok false
+      | parser.full.check_view.Tag.ColonToken => ok false
+      | parser.full.check_view.Tag.PrefixUnaryExpression => ok false
+      | parser.full.check_view.Tag.PostfixUnaryExpression => ok false
+      | parser.full.check_view.Tag.TypeAssertionExpression => ok false
+      | parser.full.check_view.Tag.AsExpression => ok false
+      | parser.full.check_view.Tag.SatisfiesExpression => ok false
+      | parser.full.check_view.Tag.DeleteExpression => ok false
+      | parser.full.check_view.Tag.TypeOfExpression => ok false
+      | parser.full.check_view.Tag.VoidExpression => ok false
+      | parser.full.check_view.Tag.AwaitExpression => ok false
+      | parser.full.check_view.Tag.YieldExpression => ok false
+      | parser.full.check_view.Tag.SpreadElement => ok false
+      | parser.full.check_view.Tag.ObjectLiteralExpression => ok false
+      | parser.full.check_view.Tag.ComputedPropertyName => ok false
+      | parser.full.check_view.Tag.PropertyAssignment => ok false
+      | parser.full.check_view.Tag.ShorthandPropertyAssignment => ok false
+      | parser.full.check_view.Tag.SpreadAssignment => ok false
+      | parser.full.check_view.Tag.ExclamationToken => ok false
+      | parser.full.check_view.Tag.ArrayBindingPattern => ok false
+      | parser.full.check_view.Tag.ObjectBindingPattern => ok false
+      | parser.full.check_view.Tag.BindingElement => ok false
+      | parser.full.check_view.Tag.DotDotDotToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskToken => ok false
+      | parser.full.check_view.Tag.AsteriskToken => ok false
+      | parser.full.check_view.Tag.SlashToken => ok false
+      | parser.full.check_view.Tag.PercentToken => ok false
+      | parser.full.check_view.Tag.PlusToken => ok false
+      | parser.full.check_view.Tag.MinusToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanToken =>
+        ok false
+      | parser.full.check_view.Tag.LessThanToken => ok false
+      | parser.full.check_view.Tag.GreaterThanToken => ok false
+      | parser.full.check_view.Tag.LessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanEqualsToken => ok false
+      | parser.full.check_view.Tag.InstanceOfKeyword => ok false
+      | parser.full.check_view.Tag.InKeyword => ok false
+      | parser.full.check_view.Tag.EqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsToken => ok false
+      | parser.full.check_view.Tag.EqualsEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.ExclamationEqualsEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandToken => ok false
+      | parser.full.check_view.Tag.CaretToken => ok false
+      | parser.full.check_view.Tag.BarToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandToken => ok false
+      | parser.full.check_view.Tag.BarBarToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionToken => ok false
+      | parser.full.check_view.Tag.CommaToken => ok false
+      | parser.full.check_view.Tag.EqualsToken => ok false
+      | parser.full.check_view.Tag.PlusEqualsToken => ok false
+      | parser.full.check_view.Tag.MinusEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.AsteriskAsteriskEqualsToken => ok false
+      | parser.full.check_view.Tag.SlashEqualsToken => ok false
+      | parser.full.check_view.Tag.PercentEqualsToken => ok false
+      | parser.full.check_view.Tag.LessThanLessThanEqualsToken => ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanEqualsToken =>
+        ok false
+      | parser.full.check_view.Tag.GreaterThanGreaterThanGreaterThanEqualsToken
+        =>
+        ok false
+      | parser.full.check_view.Tag.AmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarEqualsToken => ok false
+      | parser.full.check_view.Tag.CaretEqualsToken => ok false
+      | parser.full.check_view.Tag.AmpersandAmpersandEqualsToken => ok false
+      | parser.full.check_view.Tag.BarBarEqualsToken => ok false
+      | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
+    if b
+    then check.regex.literal_problem src info.span
+    else ok none
+
 /-- [seedbed_typescript::check::reserved_type_name::marks::emit_class]:
     Source: 'crates/seedbed_typescript/src/check/reserved_type_name/marks.rs', lines 4:0-9:1 -/
 def check.reserved_type_name.marks.emit_class
@@ -142660,14 +147536,14 @@ def check.write.check_update_target
     else check.reference.empty
 
 /-- [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}::clone]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 83:9-83:14
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 84:9-84:14
     Visibility: public -/
 def check.CheckError.Insts.CoreCloneClone.clone
   (self : check.CheckError) : Result check.CheckError := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 83:9-83:14 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 84:9-84:14 -/
 @[reducible]
 def check.CheckError.Insts.CoreCloneClone : core.clone.Clone check.CheckError
   := {
@@ -142675,7 +147551,7 @@ def check.CheckError.Insts.CoreCloneClone : core.clone.Clone check.CheckError
 }
 
 /-- Trait implementation: [seedbed_typescript::check::{impl core::marker::Copy for seedbed_typescript::check::CheckError}]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 83:16-83:20 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 84:16-84:20 -/
 @[reducible]
 def check.CheckError.Insts.CoreMarkerCopy : core.marker.Copy check.CheckError
   := {
@@ -142683,7 +147559,7 @@ def check.CheckError.Insts.CoreMarkerCopy : core.marker.Copy check.CheckError
 }
 
 /-- [seedbed_typescript::check::earlier]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 90:0-98:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 91:0-99:1 -/
 def check.earlier
   (a : Option Std.Usize) (b : Option Std.Usize) :
   Result (Option Std.Usize)
@@ -142712,7 +147588,7 @@ def tree.Arena.node
   else ok none
 
 /-- [seedbed_typescript::check::attribute_name]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 100:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 101:0-116:1 -/
 def check.attribute_name
   (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
   Result (core.result.Result (Option text.Span) check.CheckError)
@@ -142770,7 +147646,7 @@ def check.attribute_name
     | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::check::seen]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 129:4-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 130:4-139:1 -/
 @[rust_loop]
 def check.seen_loop
   (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
@@ -142804,7 +147680,7 @@ def check.seen_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::seen]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 121:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 122:0-139:1 -/
 @[reducible]
 def check.seen
   (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
@@ -142814,7 +147690,7 @@ def check.seen
   check.seen_loop src arena attrs limit key 0#usize
 
 /-- [seedbed_typescript::check::duplicate_at]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 140:0-154:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 141:0-155:1 -/
 def check.duplicate_at
   (src : Slice Std.U8) (arena : tree.Arena) (attrs : tree.Items)
   (i : Std.Usize) :
@@ -142845,7 +147721,7 @@ def check.duplicate_at
       (Option Std.Usize) (core.convert.FromSame check.CheckError) residual
 
 /-- [seedbed_typescript::check::is_enum_member]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 156:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 157:0-159:1 -/
 def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
   | parser.full.check_view.Tag.SourceFile => ok false
@@ -143093,7 +147969,7 @@ def check.is_enum_member (tag : parser.full.check_view.Tag) : Result Bool := do
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::is_private_identifier]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 160:0-162:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 161:0-163:1 -/
 def check.is_private_identifier
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -143342,7 +148218,7 @@ def check.is_private_identifier
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::check_enum_member_check]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 164:0-174:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 165:0-175:1 -/
 def check.check_enum_member_check
   (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle) :
@@ -143370,7 +148246,7 @@ def check.check_enum_member_check
     else ok none
 
 /-- [seedbed_typescript::check::check_duplicate_jsx_attribute]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 189:4-195:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 190:4-196:1 -/
 @[rust_loop]
 def check.check_duplicate_jsx_attribute_loop
   (src : Slice Std.U8) (arena : tree.Arena) (properties : tree.Items)
@@ -143394,7 +148270,7 @@ def check.check_duplicate_jsx_attribute_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::check_duplicate_jsx_attribute]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 176:0-195:1 -/
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 177:0-196:1 -/
 def check.check_duplicate_jsx_attribute
   (src : Slice Std.U8) (arena : tree.Arena) (id : tree.NodeId) :
   Result (core.result.Result (Option Std.Usize) check.CheckError)
@@ -143732,7 +148608,7 @@ def tree.walk.Walk.from_root (root : tree.NodeId) : Result tree.walk.Walk := do
     }
 
 /-- [seedbed_typescript::check::check]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 200:4-215:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 201:4-216:1
     Visibility: public -/
 @[rust_loop]
 def check.check_loop
@@ -143768,7 +148644,7 @@ def check.check_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::check]:
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 197:0-215:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 198:0-216:1
     Visibility: public -/
 def check.check
   (src : Slice Std.U8) (file : tree.Tree) :
@@ -205395,28 +210271,6 @@ def parser.full.check_stack.Issue.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.check_stack.Issue.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::parser::full::check_stack::earlier]:
-    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 81:0-100:1
-    Visibility: public -/
-def parser.full.check_stack.earlier
-  (best : Option parser.full.check_stack.Issue)
-  (hit : Option parser.full.check_stack.Issue) :
-  Result (Option parser.full.check_stack.Issue)
-  := do
-  match best with
-  | none => ok hit
-  | some l =>
-    match hit with
-    | none => ok best
-    | some r =>
-      if l.span.start = r.span.start
-      then if l.priority <= r.priority
-           then ok best
-           else ok hit
-      else if l.span.start < r.span.start
-           then ok best
-           else ok hit
-
 /-- [seedbed_typescript::parser::full::check_stack::resume]: loop 0:
     Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 132:8-153:13 -/
 @[rust_loop]
@@ -205535,589 +210389,589 @@ def parser.full.check_view.Value.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::checked::DIRECTIVE_PARAMETER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 71:0-71:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 72:0-72:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DIRECTIVE_PARAMETER : Std.Usize := 0#usize
 
 /-- [seedbed_typescript::parser::full::checked::DIRECTIVE_STATEMENT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 72:0-72:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 73:0-73:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DIRECTIVE_STATEMENT : Std.Usize := 1#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_RESERVED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 73:0-73:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 74:0-74:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_RESERVED : Std.Usize := 2#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_CONTEXTUAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 74:0-74:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 75:0-75:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_CONTEXTUAL : Std.Usize := 3#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_RESTRICTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 75:0-75:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 76:0-76:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_RESTRICTED : Std.Usize := 4#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_WITH]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 76:0-76:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 77:0-77:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_WITH : Std.Usize := 5#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_DELETE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 77:0-77:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 78:0-78:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_DELETE : Std.Usize := 6#usize
 
 /-- [seedbed_typescript::parser::full::checked::STRICT_LABEL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 78:0-78:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 79:0-79:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STRICT_LABEL : Std.Usize := 7#usize
 
 /-- [seedbed_typescript::parser::full::checked::UNBOUND_BREAK]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 79:0-79:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 80:0-80:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UNBOUND_BREAK : Std.Usize := 8#usize
 
 /-- [seedbed_typescript::parser::full::checked::UNBOUND_CONTINUE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 80:0-80:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 81:0-81:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UNBOUND_CONTINUE : Std.Usize := 9#usize
 
 /-- [seedbed_typescript::parser::full::checked::CROSS_FUNCTION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 81:0-81:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 82:0-82:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.CROSS_FUNCTION : Std.Usize := 10#usize
 
 /-- [seedbed_typescript::parser::full::checked::DUPLICATE_LABEL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 82:0-82:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 83:0-83:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DUPLICATE_LABEL : Std.Usize := 11#usize
 
 /-- [seedbed_typescript::parser::full::checked::BREAK_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 83:0-83:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 84:0-84:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BREAK_TARGET : Std.Usize := 12#usize
 
 /-- [seedbed_typescript::parser::full::checked::CONTINUE_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 84:0-84:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 85:0-85:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.CONTINUE_TARGET : Std.Usize := 13#usize
 
 /-- [seedbed_typescript::parser::full::checked::DUPLICATE_DEFAULT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 85:0-85:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 86:0-86:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DUPLICATE_DEFAULT : Std.Usize := 14#usize
 
 /-- [seedbed_typescript::parser::full::checked::THROW_LINE_BREAK]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 86:0-86:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 87:0-87:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.THROW_LINE_BREAK : Std.Usize := 15#usize
 
 /-- [seedbed_typescript::parser::full::checked::RETURN_OUTSIDE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 87:0-87:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 88:0-88:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RETURN_OUTSIDE : Std.Usize := 16#usize
 
 /-- [seedbed_typescript::parser::full::checked::STATIC_RETURN]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 88:0-88:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 89:0-89:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STATIC_RETURN : Std.Usize := 17#usize
 
 /-- [seedbed_typescript::parser::full::checked::SETTER_VALUE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 89:0-89:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 90:0-90:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SETTER_VALUE : Std.Usize := 18#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_MULTIPLE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 91:0-91:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 92:0-92:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_MULTIPLE : Std.Usize := 19#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 92:0-92:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 93:0-93:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_INITIALIZER : Std.Usize := 20#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_ANNOTATION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 93:0-93:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 94:0-94:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_ANNOTATION : Std.Usize := 21#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_ASYNC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 94:0-94:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 95:0-95:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_ASYNC : Std.Usize := 22#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_AWAIT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 95:0-95:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 96:0-96:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_AWAIT : Std.Usize := 23#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_STATIC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 96:0-96:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 97:0-97:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_STATIC : Std.Usize := 24#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_DESTRUCTURED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 97:0-97:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 98:0-98:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_DESTRUCTURED : Std.Usize := 25#usize
 
 /-- [seedbed_typescript::parser::full::checked::ASSIGNMENT_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 98:0-98:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 99:0-99:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ASSIGNMENT_INVALID : Std.Usize := 26#usize
 
 /-- [seedbed_typescript::parser::full::checked::ASSIGNMENT_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 99:0-99:42
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 100:0-100:42
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ASSIGNMENT_OPTIONAL : Std.Usize := 27#usize
 
 /-- [seedbed_typescript::parser::full::checked::UPDATE_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 100:0-100:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 101:0-101:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UPDATE_INVALID : Std.Usize := 28#usize
 
 /-- [seedbed_typescript::parser::full::checked::UPDATE_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 101:0-101:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 102:0-102:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.UPDATE_OPTIONAL : Std.Usize := 29#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_INVALID]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 102:0-102:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 103:0-103:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_INVALID : Std.Usize := 30#usize
 
 /-- [seedbed_typescript::parser::full::checked::LOOP_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 103:0-103:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 104:0-104:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.LOOP_OPTIONAL : Std.Usize := 31#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_COALESCING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 104:0-104:42
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 105:0-105:42
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_COALESCING : Std.Usize := 32#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_OPTIONAL_TAG]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 105:0-105:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 106:0-106:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_OPTIONAL_TAG : Std.Usize := 33#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_OPERAND]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 106:0-106:46
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 107:0-107:46
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_DELETE_OPERAND : Std.Usize := 34#usize
 
 /-- [seedbed_typescript::parser::full::checked::OPERATOR_DELETE_PRIVATE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 107:0-107:46
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 108:0-108:46
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OPERATOR_DELETE_PRIVATE : Std.Usize := 35#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_WRONG]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 108:0-108:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 109:0-109:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_WRONG : Std.Usize := 36#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_DEFER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 109:0-109:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 110:0-110:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_DEFER : Std.Usize := 37#usize
 
 /-- [seedbed_typescript::parser::full::checked::META_NEW_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 110:0-110:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 111:0-111:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.META_NEW_TARGET : Std.Usize := 38#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_RESERVED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 111:0-111:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 112:0-112:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_RESERVED : Std.Usize := 39#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_OUTSIDE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 112:0-112:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 113:0-113:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_OUTSIDE : Std.Usize := 40#usize
 
 /-- [seedbed_typescript::parser::full::checked::PRIVATE_MISPLACED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 113:0-113:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 114:0-114:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.PRIVATE_MISPLACED : Std.Usize := 41#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_COMPUTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 114:0-114:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 115:0-115:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_COMPUTED : Std.Usize := 42#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_CALL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 115:0-115:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 116:0-116:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_CALL : Std.Usize := 43#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_MEMBER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 116:0-116:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 117:0-117:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_MEMBER : Std.Usize := 44#usize
 
 /-- [seedbed_typescript::parser::full::checked::SUPER_BASE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 117:0-117:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 118:0-118:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SUPER_BASE : Std.Usize := 45#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_LAST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 118:0-118:32
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 119:0-119:32
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_LAST : Std.Usize := 46#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_COMMA]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 119:0-119:33
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 120:0-120:33
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_COMMA : Std.Usize := 47#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_RENAMED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 120:0-120:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 121:0-121:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_RENAMED : Std.Usize := 48#usize
 
 /-- [seedbed_typescript::parser::full::checked::REST_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 121:0-121:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 122:0-122:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.REST_INITIALIZER : Std.Usize := 49#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_LAST_ARRAY]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 122:0-122:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 123:0-123:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_LAST_ARRAY : Std.Usize := 50#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_LAST_OBJECT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 123:0-123:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 124:0-124:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_LAST_OBJECT : Std.Usize := 51#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 124:0-124:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 125:0-125:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_INITIALIZER : Std.Usize := 52#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_NESTED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 125:0-125:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 126:0-126:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_NESTED : Std.Usize := 53#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_TARGET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 126:0-126:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 127:0-127:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_TARGET : Std.Usize := 54#usize
 
 /-- [seedbed_typescript::parser::full::checked::SPREAD_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 127:0-127:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 128:0-128:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.SPREAD_OPTIONAL : Std.Usize := 55#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_COVER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 128:0-128:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 129:0-129:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_COVER : Std.Usize := 56#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 129:0-129:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 130:0-130:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_OPTIONAL : Std.Usize := 61#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_DEFINITE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 130:0-130:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 131:0-131:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_DEFINITE : Std.Usize := 62#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_PRIVATE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 131:0-131:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 132:0-132:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_PRIVATE : Std.Usize := 63#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_BIGINT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 132:0-132:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 133:0-133:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_BIGINT : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::parser::full::checked::OBJECT_COMMA]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 133:0-133:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 134:0-134:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.OBJECT_COMMA : Std.Usize := 65#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_UNBLOCKED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 134:0-134:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 135:0-135:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_UNBLOCKED : Std.Usize := 66#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_MODIFIERS]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 135:0-135:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 136:0-136:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_MODIFIERS : Std.Usize := 67#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_USING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 136:0-136:34
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 137:0-137:34
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_USING : Std.Usize := 68#usize
 
 /-- [seedbed_typescript::parser::full::checked::STATIC_RESOURCE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 137:0-137:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 138:0-138:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.STATIC_RESOURCE : Std.Usize := 69#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 138:0-138:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 139:0-139:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_CONTEXT : Std.Usize := 86#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_STATIC]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 139:0-139:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 140:0-140:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_STATIC : Std.Usize := 87#usize
 
 /-- [seedbed_typescript::parser::full::checked::AWAIT_SCRIPT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 140:0-140:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 141:0-141:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.AWAIT_SCRIPT : Std.Usize := 88#usize
 
 /-- [seedbed_typescript::parser::full::checked::YIELD_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 141:0-141:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 142:0-142:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.YIELD_CONTEXT : Std.Usize := 89#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFAULT_AWAIT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 142:0-142:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 143:0-143:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFAULT_AWAIT : Std.Usize := 90#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFAULT_YIELD]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 143:0-143:36
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 144:0-144:36
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFAULT_YIELD : Std.Usize := 91#usize
 
 /-- [seedbed_typescript::parser::full::checked::FIELD_ABSTRACT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 144:0-144:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 145:0-145:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.FIELD_ABSTRACT : Std.Usize := 131#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_REQUIRED]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 145:0-145:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 146:0-146:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_REQUIRED : Std.Usize := 187#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_REPEATED_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 146:0-146:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 147:0-147:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_REPEATED_REST : Std.Usize := 188#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_AFTER_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 147:0-147:49
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 148:0-148:49
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_OPTIONAL_AFTER_REST : Std.Usize := 189#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_OPTIONAL_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 148:0-148:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 149:0-149:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_OPTIONAL_REST : Std.Usize := 190#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_TRAILING_OPTIONAL]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 149:0-149:47
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 150:0-150:47
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_TRAILING_OPTIONAL : Std.Usize := 191#usize
 
 /-- [seedbed_typescript::parser::full::checked::TUPLE_MISPLACED_REST]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 150:0-150:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 151:0-151:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.TUPLE_MISPLACED_REST : Std.Usize := 192#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_EMPTY]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 151:0-151:38
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 152:0-152:38
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_EMPTY : Std.Usize := 312#usize
 
 /-- [seedbed_typescript::parser::full::checked::VARIABLE_TRAILING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 152:0-152:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 153:0-153:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.VARIABLE_TRAILING : Std.Usize := 313#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_IN]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 153:0-153:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 154:0-154:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_IN : Std.Usize := 314#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_AMBIENT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 154:0-154:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 155:0-155:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_AMBIENT : Std.Usize := 315#usize
 
 /-- [seedbed_typescript::parser::full::checked::RESOURCE_CASE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 155:0-155:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 156:0-156:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.RESOURCE_CASE : Std.Usize := 316#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_MISSING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 156:0-156:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 157:0-157:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_MISSING : Std.Usize := 317#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_DESTRUCTURING]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 157:0-157:45
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 158:0-158:45
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_DESTRUCTURING : Std.Usize := 318#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_RESOURCE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 158:0-158:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 159:0-159:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_RESOURCE : Std.Usize := 319#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_INITIALIZER]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 159:0-159:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 160:0-160:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_INITIALIZER : Std.Usize := 320#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_TYPE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 160:0-160:37
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 161:0-161:37
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_TYPE : Std.Usize := 321#usize
 
 /-- [seedbed_typescript::parser::full::checked::DEFINITE_CONTEXT]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 161:0-161:40
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 162:0-162:40
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.DEFINITE_CONTEXT : Std.Usize := 322#usize
 
 /-- [seedbed_typescript::parser::full::checked::BINDING_LET]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 162:0-162:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 163:0-163:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.BINDING_LET : Std.Usize := 323#usize
 
 /-- [seedbed_typescript::parser::full::checked::ENUM_MEMBER_PRIVATE_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 163:0-163:48
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 164:0-164:48
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ENUM_MEMBER_PRIVATE_NAME : Std.Usize := 328#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_REPEATED_NAME]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 164:0-164:41
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 165:0-165:41
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_REPEATED_NAME : Std.Usize := 329#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_EMPTY_ATTRIBUTE]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 165:0-165:43
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 166:0-166:43
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_EMPTY_ATTRIBUTE : Std.Usize := 330#usize
 
 /-- [seedbed_typescript::parser::full::checked::JSX_COMMA_EXPRESSION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 166:0-166:44
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 167:0-167:44
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.JSX_COMMA_EXPRESSION : Std.Usize := 331#usize
 
 /-- [seedbed_typescript::parser::full::checked::ANGLE_ASSERTION]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 167:0-167:39
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 168:0-168:39
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ANGLE_ASSERTION : Std.Usize := 332#usize
 
 /-- [seedbed_typescript::parser::full::checked::ANGLE_ARROW]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 168:0-168:35
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 169:0-169:35
     Visibility: public -/
 @[global_simps, irreducible]
 def parser.full.checked.ANGLE_ARROW : Std.Usize := 333#usize
 
 /-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::new]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 248:4-250:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 254:4-256:5
     Visibility: public -/
 def parser.full.checked.Suite.new
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile) :
@@ -206125,64 +210979,8 @@ def parser.full.checked.Suite.new
   := do
   ok { src, file }
 
-/-- [seedbed_typescript::parser::full::checked::member_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 417:0-424:1 -/
-def parser.full.checked.member_candidates
-  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
-  Result parser.full.checked.Members
-  := do
-  let o ← check.modifier_check.check_modifier_check src file node path
-  let o1 ← check.member_modifier.check_member_modifier src file node path
-  let o2 ←
-    check.class_member_check.check_class_member_check src file node path
-  let o3 ← check.overload_check.check_overload_check src file node path
-  ok
-    { modifiers := o, member_modifier := o1, class_member := o2, overload := o3
-    }
-
-/-- [seedbed_typescript::parser::full::checked::abrupt_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 404:0-415:1 -/
-def parser.full.checked.abrupt_candidates
-  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
-  Result parser.full.checked.Abrupt
-  := do
-  let duplicate ← check.flow.check_switch src file node
-  let line ← check.flow.check_throw file node
-  let control ← check.flow.check_control_flow src file node path
-  let labels ← check.flow.check_labels src file node path control
-  ok { duplicate, line, control, labels }
-
-/-- [seedbed_typescript::parser::full::checked::pair]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 384:0-397:1 -/
-def parser.full.checked.pair
-  (priority : Std.Usize) (problem : Option parser.full.check_stack.Issue)
-  (separate : Option parser.full.check_stack.Issue) :
-  Result parser.full.checked.Pair
-  := do
-  match problem with
-  | none => ok { first := separate, second := none }
-  | some issue =>
-    if issue.priority < priority
-    then ok { first := problem, second := separate }
-    else ok { first := separate, second := problem }
-
-/-- [seedbed_typescript::parser::full::checked::index_candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 399:0-402:1 -/
-def parser.full.checked.index_candidates
-  (file : parser.full.source_file.SourceFile)
-  (node : parser.full.check_stack.Handle)
-  (path : parser.full.check_stack.Stack) :
-  Result parser.full.checked.Pair
-  := do
-  let result ← check.index.check_index_check file node path
-  parser.full.checked.pair 202#usize result.problem result.comma
-
 /-- [seedbed_typescript::parser::full::checked::record]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 357:0-362:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 361:0-366:1 -/
 def parser.full.checked.record
   (best : Option parser.full.check_stack.Issue) (priority : Std.Usize)
   (result : Option text.Span) :
@@ -206193,7 +210991,7 @@ def parser.full.checked.record
   | some span => parser.full.check_stack.earlier best (some { priority, span })
 
 /-- [seedbed_typescript::parser::full::checked::jsx]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 364:0-369:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 368:0-373:1 -/
 def parser.full.checked.jsx
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -206211,7 +211009,7 @@ def parser.full.checked.jsx
     hit.comma
 
 /-- [seedbed_typescript::parser::full::checked::evaluate]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 371:0-382:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 375:0-386:1 -/
 def parser.full.checked.evaluate
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -206232,8 +211030,76 @@ def parser.full.checked.evaluate
     check.dialect.check_angle_check file node check.dialect.Angle.Arrow
   parser.full.checked.record best3 parser.full.checked.ANGLE_ARROW arrow
 
+/-- [seedbed_typescript::parser::full::checked::leaf_candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 430:0-436:1 -/
+def parser.full.checked.leaf_candidates
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle) :
+  Result parser.full.checked.Leaves
+  := do
+  let o ← check.jsdoc_type_check.check_jsdoc_type_check src file node
+  let o1 ← parser.full.checked.evaluate src file node none
+  let o2 ← check.regex.check_regex src file node
+  ok { jsdoc := o, dialect := o1, regex := o2 }
+
+/-- [seedbed_typescript::parser::full::checked::member_candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 421:0-428:1 -/
+def parser.full.checked.member_candidates
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result parser.full.checked.Members
+  := do
+  let o ← check.modifier_check.check_modifier_check src file node path
+  let o1 ← check.member_modifier.check_member_modifier src file node path
+  let o2 ←
+    check.class_member_check.check_class_member_check src file node path
+  let o3 ← check.overload_check.check_overload_check src file node path
+  ok
+    { modifiers := o, member_modifier := o1, class_member := o2, overload := o3
+    }
+
+/-- [seedbed_typescript::parser::full::checked::abrupt_candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 408:0-419:1 -/
+def parser.full.checked.abrupt_candidates
+  (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result parser.full.checked.Abrupt
+  := do
+  let duplicate ← check.flow.check_switch src file node
+  let line ← check.flow.check_throw file node
+  let control ← check.flow.check_control_flow src file node path
+  let labels ← check.flow.check_labels src file node path control
+  ok { duplicate, line, control, labels }
+
+/-- [seedbed_typescript::parser::full::checked::pair]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 388:0-401:1 -/
+def parser.full.checked.pair
+  (priority : Std.Usize) (problem : Option parser.full.check_stack.Issue)
+  (separate : Option parser.full.check_stack.Issue) :
+  Result parser.full.checked.Pair
+  := do
+  match problem with
+  | none => ok { first := separate, second := none }
+  | some issue =>
+    if issue.priority < priority
+    then ok { first := problem, second := separate }
+    else ok { first := separate, second := problem }
+
+/-- [seedbed_typescript::parser::full::checked::index_candidates]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 403:0-406:1 -/
+def parser.full.checked.index_candidates
+  (file : parser.full.source_file.SourceFile)
+  (node : parser.full.check_stack.Handle)
+  (path : parser.full.check_stack.Stack) :
+  Result parser.full.checked.Pair
+  := do
+  let result ← check.index.check_index_check file node path
+  parser.full.checked.pair 202#usize result.problem result.comma
+
 /-- [seedbed_typescript::parser::full::checked::{seedbed_typescript::parser::full::checked::Suite<'a>}::candidates]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 253:4-354:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 259:4-358:5
     Visibility: public -/
 def parser.full.checked.Suite.candidates
   (self : parser.full.checked.Suite) (node : parser.full.check_stack.Handle)
@@ -206328,9 +211194,7 @@ def parser.full.checked.Suite.candidates
     check.variable_list.check_variable_list self.file node path
   let binding ←
     check.variable_binding.check_variable_binding self.src self.file node path
-  let jsdoc ←
-    check.jsdoc_type_check.check_jsdoc_type_check self.src self.file node
-  let dialect ← parser.full.checked.evaluate self.src self.file node none
+  let leaves ← parser.full.checked.leaf_candidates self.src self.file node
   ok
     {
       directives,
@@ -206380,12 +211244,22 @@ def parser.full.checked.Suite.candidates
       attributes,
       «variables»,
       binding,
-      jsdoc,
-      dialect
+      leaves
     }
 
+/-- [seedbed_typescript::parser::full::checked::leaves]:
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 438:0-442:1 -/
+def parser.full.checked.leaves
+  (hits : parser.full.checked.Leaves)
+  (best : Option parser.full.check_stack.Issue) :
+  Result (Option parser.full.check_stack.Issue)
+  := do
+  let best1 ← parser.full.check_stack.earlier best hits.jsdoc
+  let best2 ← parser.full.check_stack.earlier best1 hits.dialect
+  parser.full.check_stack.earlier best2 hits.regex
+
 /-- [seedbed_typescript::parser::full::checked::openings]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 426:0-435:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 444:0-453:1 -/
 def parser.full.checked.openings
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206416,7 +211290,7 @@ def parser.full.checked.openings
     hits.names.labelled_declaration
 
 /-- [seedbed_typescript::parser::full::checked::jumps]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 437:0-444:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 455:0-462:1 -/
 def parser.full.checked.jumps
   (hits : parser.full.checked.Abrupt)
   (best : Option parser.full.check_stack.Issue) :
@@ -206441,7 +211315,7 @@ def parser.full.checked.jumps
     hits.labels.continue_target
 
 /-- [seedbed_typescript::parser::full::checked::abrupt]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 446:0-453:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 464:0-471:1 -/
 def parser.full.checked.abrupt
   (hits : parser.full.checked.Abrupt)
   (best : Option parser.full.check_stack.Issue) :
@@ -206463,7 +211337,7 @@ def parser.full.checked.abrupt
     hits.control.returns.setter
 
 /-- [seedbed_typescript::parser::full::checked::loop_heads]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 455:0-463:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 473:0-481:1 -/
 def parser.full.checked.loop_heads
   (hits : check.loop_head.Hits) (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
@@ -206490,7 +211364,7 @@ def parser.full.checked.loop_heads
     hits.destructured
 
 /-- [seedbed_typescript::parser::full::checked::writes]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 465:0-470:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 483:0-488:1 -/
 def parser.full.checked.writes
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206509,7 +211383,7 @@ def parser.full.checked.writes
     hits.update_target.optional
 
 /-- [seedbed_typescript::parser::full::checked::loop_targets]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 472:0-475:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 490:0-493:1 -/
 def parser.full.checked.loop_targets
   (hits : check.reference.Slots) (best : Option parser.full.check_stack.Issue)
   :
@@ -206522,7 +211396,7 @@ def parser.full.checked.loop_targets
     hits.optional
 
 /-- [seedbed_typescript::parser::full::checked::operators]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 477:0-482:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 495:0-500:1 -/
 def parser.full.checked.operators
   (slots : check.operator.Slots) (best : Option parser.full.check_stack.Issue)
   :
@@ -206541,7 +211415,7 @@ def parser.full.checked.operators
     slots.delete_private
 
 /-- [seedbed_typescript::parser::full::checked::classes]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 484:0-490:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 502:0-508:1 -/
 def parser.full.checked.classes
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206556,7 +211430,7 @@ def parser.full.checked.classes
   parser.full.check_stack.earlier best4 hits.decorator
 
 /-- [seedbed_typescript::parser::full::checked::members]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 492:0-497:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 510:0-515:1 -/
 def parser.full.checked.members
   (hits : parser.full.checked.Members)
   (best : Option parser.full.check_stack.Issue) :
@@ -206568,7 +211442,7 @@ def parser.full.checked.members
   parser.full.check_stack.earlier best3 hits.overload
 
 /-- [seedbed_typescript::parser::full::checked::modules]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 499:0-507:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 517:0-525:1 -/
 def parser.full.checked.modules
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206583,7 +211457,7 @@ def parser.full.checked.modules
   parser.full.check_stack.earlier best6 hits.attributes
 
 /-- [seedbed_typescript::parser::full::checked::generics]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 509:0-513:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 527:0-531:1 -/
 def parser.full.checked.generics
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206594,7 +211468,7 @@ def parser.full.checked.generics
   parser.full.check_stack.earlier best2 hits.angles
 
 /-- [seedbed_typescript::parser::full::checked::tuples]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 515:0-522:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 533:0-540:1 -/
 def parser.full.checked.tuples
   (hits : check.tuple.Hits) (best : Option parser.full.check_stack.Issue) :
   Result (Option parser.full.check_stack.Issue)
@@ -206618,7 +211492,7 @@ def parser.full.checked.tuples
     hits.misplaced
 
 /-- [seedbed_typescript::parser::full::checked::type_positions]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 524:0-527:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 542:0-545:1 -/
 def parser.full.checked.type_positions
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206628,7 +211502,7 @@ def parser.full.checked.type_positions
   parser.full.check_stack.earlier best1 hits.predicate
 
 /-- [seedbed_typescript::parser::full::checked::indices]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 529:0-532:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 547:0-550:1 -/
 def parser.full.checked.indices
   (hits : parser.full.checked.Pair)
   (best : Option parser.full.check_stack.Issue) :
@@ -206638,7 +211512,7 @@ def parser.full.checked.indices
   parser.full.check_stack.earlier best1 hits.second
 
 /-- [seedbed_typescript::parser::full::checked::contexts]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 534:0-545:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 552:0-563:1 -/
 def parser.full.checked.contexts
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206675,7 +211549,7 @@ def parser.full.checked.contexts
     hits.super_use.base
 
 /-- [seedbed_typescript::parser::full::checked::patterns]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 547:0-558:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 565:0-576:1 -/
 def parser.full.checked.patterns
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206712,7 +211586,7 @@ def parser.full.checked.patterns
     hits.spread.optional
 
 /-- [seedbed_typescript::parser::full::checked::objects]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 560:0-568:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 578:0-586:1 -/
 def parser.full.checked.objects
   (hits : check.object_check.Hits)
   (best : Option parser.full.check_stack.Issue) :
@@ -206737,7 +211611,7 @@ def parser.full.checked.objects
     hits.computed_comma
 
 /-- [seedbed_typescript::parser::full::checked::resources]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 570:0-575:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 588:0-593:1 -/
 def parser.full.checked.resources
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206756,7 +211630,7 @@ def parser.full.checked.resources
     hits.resources.static_resource
 
 /-- [seedbed_typescript::parser::full::checked::variables]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 577:0-594:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 595:0-612:1 -/
 def parser.full.checked.variables
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206799,7 +211673,7 @@ def parser.full.checked.variables
     hits.binding.let_name
 
 /-- [seedbed_typescript::parser::full::checked::suspensions]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 596:0-603:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 614:0-621:1 -/
 def parser.full.checked.suspensions
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206824,7 +211698,7 @@ def parser.full.checked.suspensions
     hits.defaults.yields
 
 /-- [seedbed_typescript::parser::full::checked::signatures]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 605:0-611:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 623:0-629:1 -/
 def parser.full.checked.signatures
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206837,7 +211711,7 @@ def parser.full.checked.signatures
   parser.full.check_stack.earlier best4 hits.accessor
 
 /-- [seedbed_typescript::parser::full::checked::methods]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 613:0-617:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 631:0-635:1 -/
 def parser.full.checked.methods
   (hits : parser.full.checked.Candidates)
   (best : Option parser.full.check_stack.Issue) :
@@ -206848,7 +211722,7 @@ def parser.full.checked.methods
   parser.full.check_stack.earlier best2 hits.generator
 
 /-- [seedbed_typescript::parser::full::checked::merge_local]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 620:0-645:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 638:0-662:1
     Visibility: public -/
 def parser.full.checked.merge_local
   (hits : parser.full.checked.Candidates)
@@ -206877,11 +211751,10 @@ def parser.full.checked.merge_local
   let best20 ← parser.full.check_stack.earlier best19 hits.type_operator
   let best21 ← parser.full.checked.modules hits best20
   let best22 ← parser.full.checked.variables hits best21
-  let best23 ← parser.full.check_stack.earlier best22 hits.jsdoc
-  parser.full.check_stack.earlier best23 hits.dialect
+  parser.full.checked.leaves hits.leaves best22
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::visit]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 652:4-654:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 669:4-671:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.visit
@@ -206894,7 +211767,7 @@ def
   parser.full.checked.merge_local c best
 
 /-- [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}::next]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 648:4-650:5
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 665:4-667:5
     Visibility: public -/
 def
   parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView.next
@@ -206905,7 +211778,7 @@ def
   parser.full.check_view.next self.file parent cursor
 
 /-- Trait implementation: [seedbed_typescript::parser::full::checked::{impl seedbed_typescript::parser::full::check_stack::View for seedbed_typescript::parser::full::checked::Suite<'_0>}]
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 647:0-655:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 664:0-672:1 -/
 @[reducible]
 def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
   : parser.full.check_stack.View parser.full.checked.Suite := {
@@ -206916,7 +211789,7 @@ def parser.full.checked.Suite.Insts.Seedbed_typescriptParserFullCheck_stackView
 }
 
 /-- [seedbed_typescript::parser::full::checked::run]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 657:0-660:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 674:0-677:1
     Visibility: public -/
 def parser.full.checked.run
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
@@ -214486,7 +219359,7 @@ def parser.full.source_file.parse_source_file
   | core.result.Result.Err why => ok (core.result.Result.Err why)
 
 /-- [seedbed_typescript::parser::full::checked::read]:
-    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 668:0-678:1
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 685:0-695:1
     Visibility: public -/
 def parser.full.checked.read
   (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize)

@@ -2407,10 +2407,19 @@ theorem coverage.full_check_candidates : ∀ (src : Slice U8) {x : source_file.S
     (_ : (check_view.projection (specSource src) x).Path s fs),
     checked.Suite.candidates ⟨src, x⟩ h s ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
-      ∃ tail, check_stack.Winner r.dialect tail ∧ tail.toList =
+      ∃ tail, check_stack.Winner r.leaves.dialect tail ∧ tail.toList =
         (Full.rankedChecks Full.DialectCheck.active).filterMap
           (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
   @parser.full.checked.full_check_candidates_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_regex : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.regex.check_regex src x h ⦃ r => check_stack.Winner r
+      (Full.visitBest check.regex.log.entries f.env none ⟨n, path⟩) ⦄ :=
+  @check.regex.check_regex_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFile) (limit : Usize)
@@ -2418,7 +2427,7 @@ theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFi
     (_ : Full.parseFile (specSource src) kind.spec = .ok f)
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.FlowCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseChecked (specSource src) kind.spec) r ⦄ :=
   @parser.full.checked.full_check_run_spec
 
 open Spec.TypeScript parser.full in
@@ -2426,8 +2435,8 @@ theorem coverage.full_check_limit : ∀ (src : Slice U8) (x : source_file.Source
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.FlowCheck.active
-        f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
+      (∃ best, r = .Ok best ∧ check_stack.Winner best f.check) ↔
+        ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
   @parser.full.checked.full_check_limit
 
 theorem coverage.full_check_read : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
@@ -2491,7 +2500,8 @@ run_cmd do
   let mut seenProof : NameSet := {}
   let mut seenWitness : NameSet := {}
   for (_, impl) in registry do
-    if impl.choices.isEmpty || seenImpl.contains impl.functionName then
+    if impl.choices.isEmpty || (seenImpl.contains impl.functionName &&
+        !Proofs.TypeScript.shared impl.functionName) then
       throwError "Empty or duplicate implementation {impl.functionName}"
     seenImpl := seenImpl.insert impl.functionName
     let .defnInfo _ ← getConstInfo impl.functionName
@@ -2505,7 +2515,8 @@ run_cmd do
         throwError "Unexpected assumption {dep} in {decl}"
     return info
   for (late, task) in tasks do
-    if seenProof.contains task.proofName || seenWitness.contains task.witnessName then
+    if (seenProof.contains task.proofName || seenWitness.contains task.witnessName) &&
+        !(task.scope.isSome && task.shared) then
       throwError "Duplicate proof or witness for {task.proofName}"
     seenProof := seenProof.insert task.proofName
     seenWitness := seenWitness.insert task.witnessName

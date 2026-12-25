@@ -2,7 +2,7 @@ import Spec.TypeScript.Regex.Hex
 
 namespace Spec.TypeScript.Regex
 
-private def namePart (v : View) (pos : Nat) : Option (Read (List Nat)) := do
+def namePart (v : View) (pos : Nat) : Option (Read (List Nat)) := do
   let c := v.point pos
   if identifierPartCode c then return ⟨[c], pos + v.width pos, []⟩
   guard (c == 92 && v.code (pos + 1) == 117)
@@ -16,7 +16,7 @@ private def namePart (v : View) (pos : Nat) : Option (Read (List Nat)) := do
   let fault := if r.next ≥ v.size then Fault.unexpectedEnd else .escapeBrace
   return ⟨v.slice pos r.next, r.next, [⟨fault, r.next, r.next⟩]⟩
 
-private def nameParts (v : View) (pos : Nat) : Read (List Nat) :=
+def nameParts (v : View) (pos : Nat) : Read (List Nat) :=
   if _h : pos < v.size then
     match namePart v pos with
     | none => ⟨[], pos, []⟩
@@ -34,11 +34,11 @@ def groupName (v : View) (pos : Nat) : Read (List Nat) :=
     {tail with value := first :: tail.value}
   else ⟨[], pos, [⟨.groupName, pos, pos⟩]⟩
 
-private def namedHead (v : View) (pos : Nat) : Bool :=
+def namedHead (v : View) (pos : Nat) : Bool :=
   v.code pos == 40 && v.code (pos + 1) == 63 && v.code (pos + 2) == 60 &&
     v.code (pos + 3) != 61 && v.code (pos + 3) != 33
 
-private def scanNamed (v : View) (pos : Nat) (escaped inClass : Bool) : Bool :=
+def scanNamed (v : View) (pos : Nat) (escaped inClass : Bool) : Bool :=
   if _h : pos < v.size then
     let c := v.code pos
     if escaped then scanNamed v (pos + 1) false inClass

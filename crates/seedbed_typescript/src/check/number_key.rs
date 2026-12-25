@@ -6,9 +6,9 @@ use big::{Big, doubled, less, scaled, small, tens};
 use render::render;
 use rounding::{Rounded, rounded};
 
-mod big;
+pub(crate) mod big;
 mod render;
-mod rounding;
+pub(crate) mod rounding;
 
 const KEPT: i128 = 1100;
 

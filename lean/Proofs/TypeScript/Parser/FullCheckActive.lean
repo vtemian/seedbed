@@ -327,33 +327,43 @@ theorem parser.full.checked.full_check_candidates_spec (src : Slice U8)
     (path : (check_view.projection (specSource src) x).Path s fs) :
     checked.Suite.candidates ⟨src, x⟩ h s ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
-      ∃ tail, check_stack.Winner r.dialect tail ∧ tail.toList =
+      ∃ tail, check_stack.Winner r.leaves.dialect tail ∧ tail.toList =
         (Full.rankedChecks Full.DialectCheck.active).filterMap
           (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   apply WP.spec_mono (checked.candidates_spec (check_view.complete_file valid) incoming path f.env
     rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq)
   exact fun _ rel => ⟨rel, rel.suffix⟩
 
+theorem check.regex.check_regex_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.regex.check_regex src x h ⦃ r => check_stack.Winner r
+      (Full.visitBest check.regex.log.entries f.env none ⟨n, path⟩) ⦄ := by
+  rw [check.regex.log.visit_entries f.env ⟨n, path⟩ rfl]
+  exact check.regex.check_regex_using src (check_view.complete_file valid) incoming f.env rfl
+
 theorem parser.full.checked.full_check_run_spec (src : Slice U8) (x : source_file.SourceFile) (limit : Usize)
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
     (valid : x.Valid (specSource src) kind f) :
     checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.FlowCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseChecked (specSource src) kind.spec) r ⦄ :=
   checked.run_using src x limit (check_view.complete_file valid) parsed valid
 
 theorem parser.full.checked.full_check_limit (src : Slice U8) (x : source_file.SourceFile)
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) :
     checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.FlowCheck.active
-        f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ := by
+      (∃ best, r = .Ok best ∧ check_stack.Winner best f.check) ↔
+        ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ := by
   obtain ⟨loop, unroll, eq⟩ := checked.run_generates src x limit
   rw [eq]
-  have result := check_stack.walk_spec unroll
-    (checked.group_sound (check_view.complete_file valid) f.env rfl
-      (congrArg file.FileKind.spec valid.fileKind) valid.external_eq)
-    (check_view.root valid)
+  have sound := checked.group_sound (check_view.complete_file valid) f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind) valid.external_eq rfl
+  rw [← Full.rankedChecks_all] at sound
+  have result := check_stack.walk_spec unroll sound (check_view.root valid)
+  rw [Full.checkActive_all] at result
   exact WP.spec_mono result fun _ post => post.bounded
 
 end seedbed_typescript

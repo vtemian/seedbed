@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import Spec.TypeScript.Regex.Validate
+import Spec.TypeScript.Full.CheckRegex
 
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Regex
@@ -49,8 +49,11 @@ private def code : Fault → Nat
   | .propertyMode => 1530
   | .propertyBraces => 1531
 
+private def priority (f : Fault) : Nat :=
+  269 + Full.regexFaults.findIdx (· == f)
+
 private def row (item : Located) : Json :=
-  toJson [code item.1, item.2.start, item.2.stop]
+  toJson [code item.1, item.2.start, item.2.stop, priority item.1]
 
 def main : IO Unit := do
   for line in ← (← IO.getStdin).lines do

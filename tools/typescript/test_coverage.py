@@ -61,6 +61,14 @@ class ImplementationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Mismatched function"):
             implemented(registry.replace("check_labels", "check_other"), {outer})
 
+    def test_regex_rules_share_one_function(self) -> None:
+        shared = "seedbed_typescript.check.regex.check_regex"
+        rows = f"regex_flag.unknown\t{shared}\nregex_group.name\t{shared}\n"
+        self.assertEqual(implemented(self.header + rows, {shared}, {"regex_flag", "regex_group"}),
+                         {"regex_flag.unknown", "regex_group.name"})
+        with self.assertRaisesRegex(ValueError, "Mismatched function"):
+            implemented(self.header + f"label_check.name\t{shared}\n", {shared})
+
     def test_invalid_registry_data(self) -> None:
         wrong_name = PRIMARY.replace("parse_primary_expression", "parse_expression")
         wrong_module = PRIMARY.replace(".parser.", ".scanner.")

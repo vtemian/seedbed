@@ -3,7 +3,7 @@ import Spec.TypeScript.Regex.Property
 
 namespace Spec.TypeScript.Regex
 
-private def classAtom (ctx : Context) (pos : Nat) : Read (Option Nat) :=
+def classAtom (ctx : Context) (pos : Nat) : Read (Option Nat) :=
   let v := ctx.input
   if v.code pos != 92 then
     let c := ctx.sourcePoint pos
@@ -15,14 +15,14 @@ private def classAtom (ctx : Context) (pos : Nat) : Read (Option Nat) :=
     let c := characterEscape ctx pos false
     ⟨some c.value, c.next, c.issues⟩
 
-private def classExit (v : View) (pos : Nat) : Bool :=
+def classExit (v : View) (pos : Nat) : Bool :=
   pos ≥ v.size || v.code pos == 93
 
-private def endpointIssues (ctx : Context) (pos : Nat) (a : Read (Option Nat)) : List Issue :=
+def endpointIssues (ctx : Context) (pos : Nat) (a : Read (Option Nat)) : List Issue :=
   if ctx.mode.wide && a.value.isNone then a.issues ++ [⟨.endpoint, pos, a.next⟩]
   else a.issues
 
-private def rangeItem (ctx : Context) (pos : Nat) : Read Unit :=
+def rangeItem (ctx : Context) (pos : Nat) : Read Unit :=
   let lo := classAtom ctx pos
   if ctx.input.code lo.next != 45 then ⟨(), lo.next, lo.issues⟩
   else if classExit ctx.input (lo.next + 1) then ⟨(), lo.next + 1, lo.issues⟩
@@ -35,7 +35,7 @@ private def rangeItem (ctx : Context) (pos : Nat) : Read Unit :=
       | _, _ => []
     ⟨(), hi.next, issues ++ order⟩
 
-private def ranges (ctx : Context) (pos : Nat) : Read Unit :=
+def ranges (ctx : Context) (pos : Nat) : Read Unit :=
   if _h : pos < ctx.input.size then
     if ctx.input.code pos == 93 then ⟨(), pos + 1, []⟩
     else

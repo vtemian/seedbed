@@ -34,7 +34,7 @@ def Groups.leave (g : Groups) : Option (Groups × Bool) := do
   let frame :: rest := g.stack | none
   return ({g with scope := frame.scope, stack := rest}, frame.quantifiable)
 
-private def namedGroup (v : View) (g : Groups) (start : Nat) : Read Groups :=
+def namedGroup (v : View) (g : Groups) (start : Nat) : Read Groups :=
   let name := groupName v start
   let endName := v.expectCode 62 name.next
   let seen := g.scope.contains name.value || g.stack.any (·.scope.contains name.value)

@@ -11,6 +11,7 @@ TS_LAYOUTS := $(PYTHON) -B tools/typescript/check_layouts/generate.py
 TS_CHOICES := $(PYTHON) -B -m tools.typescript.check_choices.generate
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
+                crates/seedbed_typescript/src/check/regex/property_data.rs \
                 crates/seedbed_typescript/src/parser/rule.rs \
                 crates/seedbed_typescript/src/parser/recursive.rs \
                 lean/Proofs/TypeScript/Parser/DriverEntries.lean lean/Proofs/TypeScript/RecursiveCoverage.lean \
@@ -152,6 +153,7 @@ ts-generate: ts-inventory ts-lexical
 	node tools/typescript/gen_punctuation.mjs
 	node tools/typescript/gen_unicode.mjs
 	node tools/typescript/gen_words.mjs
+	node tools/typescript/gen_properties.mjs
 
 ts-grammar: ts-inventory
 	$(TS_LAYOUTS) --check
