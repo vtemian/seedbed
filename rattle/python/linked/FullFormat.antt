@@ -7,7 +7,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, ite, Nat-Leᵖ, Nat-dec_le
 from ml.Proofs.Parser.FstringFullStep use parse-fstring_full_format_spec_eq
 from ml.Proofs.Parser.TstringFullStep use parse-tstring_full_format_spec_eq
-from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-string-format-raw as format_raw,
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-string-format-raw as format_raw, prepare_format,
     text_pieces, node-range, add-literal, joined-values, nodes-items
 from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
 from ml.SeedbedPython.FunsPart023 use parse-tstring_full_format_spec
@@ -30,6 +30,7 @@ from Rattle.seedbed_python.specs.FoldRun use Out
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, Node, prove, depth
 from Rattle.seedbed_python.specs.ItemJoin use joined, After, fold, compare_fold
 from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Openers use Prepared
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.StringPieces use f_format, t_format
 from Rattle.seedbed_python.specs.RepeatStep use Program
@@ -127,8 +128,16 @@ complete xs mid new i r v h src p q s bytes pos seq same =
                   (Run match_code) op x (collect src p q s raw) ∙ z.1, z.2)
         ]))
 
+abbrev prepared_tail : Tail
+prepared_tail = (
+    (λ src p q s. bind ⦃cα = model.Parser-coded⦄ ⦃cβ = state_code step_code⦄ (prepare_format s p) (finish src p q)),
+    (λ xs mid new i r v. (ready : Parser) × Prepared mid i ready × End xs ready new i r v),
+    λ xs mid new i r v h src p q s bytes pos seq same.
+      with_value model.Parser-coded project.parser-Parser match_code hit (prepare_format s p) (finish src p q)
+          h.0 r new (h.1 s p same pos) (λ t ready. complete xs h.0 new i r v h.2 src p q t bytes pos seq ready))
+
 abbrev pub plan : Program → Domain → Node
-plan k P = depth word_code project.tree-NodeId (sequence (finish, End, complete) colon k P)
+plan k P = depth word_code project.tree-NodeId (sequence prepared_tail colon k P)
 
 abbrev pub Formatted : Domain → Evidence
 Formatted P = Claim word_code project.tree-NodeId parse-fstring_full_format_spec (plan f_format P).1

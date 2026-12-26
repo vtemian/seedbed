@@ -98,7 +98,7 @@ theorem format_raw_eq (toks : alloc.vec.Vec token.Token) (source : Slice U8) (s 
   dsimp only
   split
   · step as ⟨top, htop⟩
-    have hop := opener_raw_code s.tokens s.openers hg.2.2.openers pos.val (by scalar_tac)
+    have hop := opener_raw_code s.tokens s.openers (hg.2.2.openers (by scalar_tac)) pos.val (by scalar_tac)
     dsimp only at hop
     rw [← htop] at hop
     have hle := hop.1

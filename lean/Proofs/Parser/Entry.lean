@@ -1,5 +1,4 @@
 import Proofs.Parser.Top
-import Proofs.Parser.StringOpeners
 import Proofs.Parser.Step
 import Proofs.Tokenize
 open Aeneas Aeneas.Std Result
@@ -81,7 +80,7 @@ abbrev emptyTree : tree.Tree :=
 
 theorem start_state (src : Slice U8)
     (tokens : alloc.vec.Vec token.Token) (openers : alloc.vec.Vec Usize) (memo : MemoTable)
-    (hop : string.string_openers tokens.deref = ok openers)
+    (hop : 0 < openers.val.length → string.string_openers tokens.deref = ok openers)
     (hu : AllUnknown memo.val) (hv : memo.Valid)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max)
     (h3 : 3 * tokens.val.length ≤ U32.max) :
@@ -110,7 +109,7 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
   step*
   intro p hp
   cases hp
-  refine ⟨⟨rfl, fun i hi rule => ?_, ⟨memo_post2 (by scalar_tac), openers_post⟩⟩,
+  refine ⟨⟨rfl, fun i hi rule => ?_, ⟨memo_post2 (by scalar_tac), by simp⟩⟩,
     ⟨h32, by scalar_tac, by scalar_tac⟩⟩
   simp only [] at hi ⊢
   rw [memo_post1 i hi rule]

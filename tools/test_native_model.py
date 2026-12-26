@@ -4166,7 +4166,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"is_string_{edge}-returns-clause-model known = string_{edge}_model known.args.kind",
                           self.lib.read_text())
 
-    def test_openers_link_the_width_probe_and_the_optional_stack(self):
+    def test_openers_link_the_bounded_probe_and_lazy_preparation(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
         source.write_text(original)
@@ -4176,15 +4176,19 @@ class ImplementationLinks(unittest.TestCase):
         linked = source.read_text()
         self.assertEqual(port_runtime.erase("parser/string", original).split(),
                          port_runtime.erase("parser/string", linked).split())
-        self.assertIn("openers.Wide tokens.now result", linked)
-        self.assertIn("setup.Openers tokens.now result", linked)
-        self.assertIn("WalkWide now.tokens.now now.i now.depth now.start", inv.read_text())
+        self.assertIn("openers.Wide tokens.now pos result", linked)
+        self.assertIn("openers.Openers tokens.now result", linked)
+        self.assertIn("openers.Prepared state.old pos state.new", linked)
+        self.assertIn("WalkWide now.tokens.now now.args.pos now.i", inv.read_text())
         self.assertIn("WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
         proof = self.lib.read_text()
-        for function, early in (("has_wide_format", "-then-sub-ge64"), ("string_openers", "-then-not-has_wide_format")):
-            for label in ("loop-i-init", "loop-i-preserved", f"returns{early}-clause-model", "returns-clause-model"):
+        for function in ("has_wide_format", "string_openers"):
+            for label in ("loop-i-init", "loop-i-preserved", "returns-clause-model"):
                 self.assertEqual(1, proof.count(f"parser-string-{function}-{label} known ="))
-        self.assertEqual(2, proof.count("known.has_wide_format.ensures.model"))
+        for branch in ("pos-len", "is_string_start", "is_string_end"):
+            self.assertEqual(1, proof.count(f"has_wide_format-returns-then-{branch}-clause-model known ="))
+        self.assertIn("prepare_format-returns-clause-model known = prepare_model", proof)
+        self.assertIn("skip.not-then-is_empty.branch", proof)
         self.assertIn("way.is_string_end.ensures.model", proof)
 
     def test_enclosing_raw_tracks_both_the_reverse_cursor_and_nesting_depth(self):
@@ -4333,14 +4337,19 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for kind in ("f", "t"):
             prefix = f"parser-string-parse_{kind}string_full_format_spec-returns"
+            failure = proof.split(f"{prefix}-in_err-sequence-clause-model known = ")[1].split("\n\n")[0]
+            self.assertNotIn("prepare_format", failure)
             literal = proof.split(f"{prefix}-then-text_pieces-ge2-clause-model known = ")[1].split("\n\n")[0]
             child = "repeat_format_spec" if kind == "f" else "repeat_tstring_format_spec"
-            self.assertIn(f"known.{child}-sequence.ensures.model level", literal)
+            joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
+            for path in (literal, joined):
+                prepared = path.index("known.borrow-prepare_format.new, known.prepare_format.ensures.model")
+                self.assertLess(path.index(f"known.{child}-sequence.ensures.model level"), prepared)
+                self.assertLess(prepared, path.index("known.format_raw-raw.ensures.model"))
             self.assertIn("known.node_range-range.ensures.model", literal)
             self.assertIn("known.add_literal-node.ensures.model.0", literal)
             self.assertNotIn("known.joined_values-nodes", literal)
-            joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
-            for call in ("format_raw-raw", "text_pieces", "joined_values-nodes", "nodes_items-items",
+            for call in ("text_pieces", "joined_values-nodes", "nodes_items-items",
                          "fold_items-values", "add_list-list", "finish"):
                 self.assertIn(f"known.{call}.ensures.model", joined)
 
@@ -6339,10 +6348,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
-        self.assertEqual(proof.count("known.string_openers-openers.ensures.model"), 1)
-        success = proof.split("parser-start_parser-returns-clause-model known =", 1)[1]
-        self.assertIn("known.string_openers-openers.ensures.model ts", success)
-        self.assertIn("known.deref-2.ensures.value", success)
+        self.assertNotIn("string_openers", proof)
+        self.assertNotIn("prepare_format", proof)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
         self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
 

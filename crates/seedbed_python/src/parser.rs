@@ -159,11 +159,10 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
         return Err(ParseError::InvalidSyntax { offset: 0 });
     }
     let count = significant.len();
-    let openers = string::string_openers(&significant);
     let memo = empty_memo(count);
     Ok(Parser {
         tokens: significant,
-        openers,
+        openers: Vec::new(),
         arena: Tree {
             nodes: Vec::with_capacity(count + count / 8),
             lists: Vec::new(),

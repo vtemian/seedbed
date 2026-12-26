@@ -667,8 +667,8 @@ parser-string-any_joined = record {
 
 abbrev pub parser-string-has_wide_format {𝓁} : parser_frames.parser-string-has_wide_format-given {𝓁, _}
 parser-string-has_wide_format = record {
-  loop-i = λ now. now.depth ≤ now.i × now.start ≤ now.i;
-  loop-i-measure = λ now. length now.tokens - now.i;
+  loop-i = λ now. now.i ≤ length now.tokens.now;
+  loop-i-measure = λ now. now.i;
 }
 
 abbrev pub parser-string-string_openers {𝓁} : parser_frames.parser-string-string_openers-given {𝓁, _}

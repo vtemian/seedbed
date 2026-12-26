@@ -760,7 +760,7 @@ structure parser.string.Template where
   close : Std.Usize
 
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 638:0-642:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 637:0-641:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool

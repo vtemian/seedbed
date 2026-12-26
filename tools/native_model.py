@@ -40,7 +40,6 @@ ROOTS = (
     ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
     ("Proofs.CheckedFile", "CheckedAgrees"),
     ("Proofs.Parser.File", "parse-file_correct"),
-    ("Proofs.Parser.FstringEnclosing", "tokenkind_eq-colon"),
     ("SeedbedPython.FunsPart022", "plain-block-loop-eq_def"),
     ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
@@ -2205,12 +2204,8 @@ def attributes(target):
 
 
 def start_parser(target):
-    branches = ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file")
-    evidence = dict.fromkeys(branches, "(grind default_tactic)")
-    evidence[""] = """(grind default_tactic, λ ts same.
-        known.string_openers-openers.ensures.model ts (grind only (known.deref-2.ensures.value, same)))"""
     paths(target, "parser", "start_parser", "fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>",
-          "Setup", "Start", "start_model", branches, evidence=evidence)
+          "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
 
 
 def rule_values(target):
@@ -5766,34 +5761,38 @@ def string_edges(target):
 def openers(target):
     module = "Rattle.seedbed_python.specs.Openers"
     inv = target / "proofs/Invariants.antt"
-    text = link.replace_once(inv.read_text(), "now.depth ≤ now.i × now.start ≤ now.i;",
-                             """now.depth ≤ now.i × now.start ≤ now.i ×
-      WalkWide now.tokens.now now.i now.depth now.start;""")
+    text = link.replace_once(inv.read_text(), "now.i ≤ length now.tokens.now;",
+                             """now.i ≤ length now.tokens.now ×
+      WalkWide now.tokens.now now.args.pos now.i;""")
     text = link.replace_once(text, "get_elem? now.openers j ≡ some k → k ≤ j);",
                              """get_elem? now.openers j ≡ some k → k ≤ j) ×
       WalkOpeners now.tokens.now now.i now.top now.openers;""")
     inv.write_text(f"from {module} use WalkWide, Walk as WalkOpeners\n" + text)
     xs = "known.args.tokens.now"
-    wide = ("loop-i.i", "loop-i.depth", "loop-i.start", "loop-i.invariant.2")
-    track = " ".join(f"known.{w}" for w in wide)
+    track = "known.loop-i.i known.loop-i.invariant.1"
     read = "(grind default_tactic, known.element-tokens.is)"
-    tests = "known.loop-i.invariant.0 known.loop-i.invariant.1"
-    paths(target, "parser/string", "has_wide_format", "fn has_wide_format(tokens: &[Token]) -> bool",
-          "Openers", "Wide", "wide_model", ("-then-sub-ge64",), ("tokens.now",), witnesses=wide, evidence={
-              "-then-sub-ge64": f"""(inr (known.i.result, known.element-tokens.value, {read}, known.i.is,
-        known.loop-i.invariant.0, known.loop-i.invariant.1,
-        inr (grind default_tactic, refl, inr (grind default_tactic, inr (grind default_tactic, refl,
-          inr (grind default_tactic, inl (grind default_tactic, refl))))), refl))""",
-              "": "(inl (grind default_tactic, refl))",
-          })
-    enabled = "known.has_wide_format.result known.has_wide_format.ensures.model"
-    paths(target, "parser/string", "string_openers", "pub(super) fn string_openers(tokens: &[Token]) -> Vec<usize>",
-          "Setup", "Openers", "openers_model", ("-then-not-has_wide_format",), ("tokens.now",),
-          proof_module="Openers", evidence={
-              "-then-not-has_wide_format": """(inl (known.has_wide_format.result, known.has_wide_format.ensures.model,
-        grind default_tactic, grind default_tactic))""",
-              "": "(inr (known.loop-i.i, known.loop-i.top, known.loop-i.invariant.3, grind default_tactic))",
-          })
+    seen = f"(grind default_tactic, known.i.is, {read})"
+    scanned = "(inr (known.loop-i.i, known.loop-i.invariant.1, "
+    found = scanned + f"inr (known.i.result, known.element-tokens.value, {seen},\n        "
+    exits = {
+        "-then-pos-len": "(inl (grind default_tactic, refl))",
+        "-then-is_string_start": found + "inl (grind default_tactic, refl))))",
+        "-then-is_string_end": found + "inr (grind default_tactic, grind default_tactic, refl))))",
+        "": scanned + "inl (grind default_tactic, refl)))",
+    }
+    paths(target, "parser/string", "has_wide_format", "fn has_wide_format(tokens: &[Token], pos: usize) -> bool",
+          "Openers", "Wide", "wide_model", tuple(branch for branch in exits if branch), ("tokens.now", "pos"),
+          evidence=exits)
+    paths(target, "parser/string", "string_openers", "fn string_openers(tokens: &[Token]) -> Vec<usize>",
+          "Openers", "Openers", "openers_model", (), witnesses=("loop-i.i", "loop-i.top", "loop-i.invariant.3"))
+    paths(target, "parser/string", "prepare_format", "fn prepare_format(state: &mut Parser, pos: usize)",
+          "Openers", "Prepared", "prepare_model", (), ("state.old", "pos", "state.new"), unit=True,
+          evidence="""(elim known.after-if-is_empty.branch [
+      | inl wide ↦ inr (grind default_tactic, inr (grind default_tactic, grind default_tactic, grind default_tactic))
+      | inr skip ↦ elim skip.not-then-is_empty.branch [
+          | inl existing ↦ inl (grind default_tactic, grind default_tactic)
+          | inr small ↦ inr (grind default_tactic, inl (grind default_tactic, grind default_tactic)) ]
+    ])""")
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs,
@@ -5802,19 +5801,12 @@ def openers(target):
                              "from std.List use ◌∷◌, ◌++◌\n"
                              f"from {module} use begin_wide, more_wide, begin_openers, more_openers\n" + needs)
     for role, proof in (
-        ("has_wide_format-loop-i-init", f"(grind, grind, begin_wide {xs})"),
-        ("has_wide_format-loop-i-preserved", f"""(grind default_tactic, grind default_tactic,
-    more_wide {xs} {track} {tests}
-        known.i.result known.if-is_string_start.depth known.if-is_string_start.start known.element-tokens.value
-        false {read} known.i.is (elim known.if-is_string_start.branch [
-          | inl way ↦ inl (grind default_tactic)
-          | inr way ↦ inr (grind default_tactic, grind default_tactic, elim way.if-depth-gt0.branch [
-            | inl nested ↦ inr (grind default_tactic, elim nested.if-is_string_end.branch [
-              | inl closer ↦ inl (grind default_tactic)
-              | inr other ↦ inr (grind default_tactic) ])
-            | inr idle ↦ inl (grind default_tactic) ]) ]))"""),
-        ("string_openers-loop-i-init", f"""(grind, grind, grind,
-    begin_openers {xs} {enabled} (grind default_tactic) _ (grind default_tactic))"""),
+        ("has_wide_format-loop-i-init", f"""(grind default_tactic,
+    begin_wide {xs} known.args.pos (grind default_tactic) (grind default_tactic))"""),
+        ("has_wide_format-loop-i-preserved", f"""(grind default_tactic,
+    more_wide {xs} known.args.pos {track} known.i.result known.element-tokens.value
+        {seen} (grind default_tactic) (grind default_tactic))"""),
+        ("string_openers-loop-i-init", f"(grind, grind, grind, begin_openers {xs} _ (grind default_tactic))"),
         ("string_openers-loop-i-preserved", f"""
     let xs = known.loop-i.openers in
     let t = known.loop-i.top in
@@ -6196,9 +6188,10 @@ def full_format(target):
             {tail})))"""
 
         def finish(branch):
-            return sequence("ok", "Ok", f"""(known.format_raw-raw.result, known.format_raw-raw.ensures.model,
+            return sequence("ok", "Ok", f"""(known.borrow-prepare_format.new, known.prepare_format.ensures.model,
+            (known.format_raw-raw.result, known.format_raw-raw.ensures.model,
             known.text_pieces.result, grind only (known.deref.ensures.value, known.text_pieces.ensures.model),
-            {branch})""")
+            {branch}))""")
 
         test = "grind only (known.if-text_pieces-ge2.is)"
         literal = finish(f"""inl ({test}, (known.node_range-range.result, known.node_range-range.ensures.model,

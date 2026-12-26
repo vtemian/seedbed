@@ -17,7 +17,9 @@ def fullBody : RuleFn := fun source state pos val => do
       string.repeat_format_spec source state val { items := (alloc.vec.Vec.new tree.NodeId), «end» := i }
     let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
     match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 => fullTail source state1 pos val1
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let state2 ← string.prepare_format state1 pos
+      fullTail source state2 pos val1
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r2 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -105,10 +107,13 @@ theorem full_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
         rcases c3 with h | h
         · exact Or.inl (by rw [h, hi1])
         · exact Or.inr h
-      refine WP.spec_mono (full_tail_spec h32 toks src seeds hr pos f s1 q acc' g1 hpl
+      step with prepare_format_spec toks s1 g1 pos as ⟨s2, hg2, hgrow, hv, hmem⟩
+      rw [← hv] at hmeans c4
+      rw [← hmem] at c4 c5
+      refine WP.spec_mono (full_tail_spec h32 toks src seeds hr pos f s2 q acc' hg2 hpl
         (by simpa [ht] using hkk) c1.2 (by have := c2; rw [hi1] at this; scalar_tac) hsol hmeans hev c4 c5) ?_
       rintro ⟨r', s'⟩ h
-      exact AltPost.lift g2 h
+      exact AltPost.lift (g2.trans hgrow) h
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Colon ht (fun h => hb (hbb.mpr h))
     step*

@@ -135,33 +135,26 @@ fn is_string_end(kind: TokenKind) -> bool {
     kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
 }
 
-fn has_wide_format(tokens: &[Token]) -> bool {
-    let mut depth: usize = 0;
-    let mut start = 0;
-    let mut i = 0;
-    while i < tokens.len() {
+fn has_wide_format(tokens: &[Token], pos: usize) -> bool {
+    if pos < 64 || pos >= tokens.len() {
+        return false;
+    }
+    let stop = pos - 63;
+    let mut i = pos;
+    while i > stop {
+        i -= 1;
         let kind = tokens[i].kind;
-        i += 1;
         if is_string_start(kind) {
-            if depth == 0 {
-                start = i;
-            }
-            depth += 1;
-        } else if depth > 0 {
-            if is_string_end(kind) {
-                depth -= 1;
-            } else if kind == TokenKind::Colon && i - start >= 64 {
-                return true;
-            }
+            return false;
+        }
+        if is_string_end(kind) {
+            return true;
         }
     }
-    false
+    true
 }
 
-pub(super) fn string_openers(tokens: &[Token]) -> Vec<usize> {
-    if !has_wide_format(tokens) {
-        return Vec::new();
-    }
+fn string_openers(tokens: &[Token]) -> Vec<usize> {
     let mut openers = Vec::with_capacity(tokens.len());
     let mut i = 0;
     let mut top = 0;
@@ -176,6 +169,12 @@ pub(super) fn string_openers(tokens: &[Token]) -> Vec<usize> {
         i += 1;
     }
     openers
+}
+
+fn prepare_format(state: &mut Parser, pos: usize) {
+    if state.openers.is_empty() && has_wide_format(&state.tokens, pos) {
+        state.openers = string_openers(&state.tokens);
+    }
 }
 
 fn format_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
@@ -1029,6 +1028,7 @@ pub(super) fn parse_fstring_full_format_spec(
         end: pos + 1,
     };
     let sequence = repeat_format_spec(source, state, budget, empty)?;
+    prepare_format(state, pos);
     let raw = format_raw(source, state, pos);
     if text_pieces(source, state, &sequence.items, raw) >= 2 {
         let range = node_range(state, pos, sequence.end);
@@ -1271,6 +1271,7 @@ pub(super) fn parse_tstring_full_format_spec(
         end: pos + 1,
     };
     let sequence = repeat_tstring_format_spec(source, state, budget, empty)?;
+    prepare_format(state, pos);
     let raw = format_raw(source, state, pos);
     if text_pieces(source, state, &sequence.items, raw) >= 2 {
         let range = node_range(state, pos, sequence.end);
@@ -1361,7 +1362,7 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
 
 #[cfg(test)]
 mod tests {
-    use super::{Parser, TokenKind, format_raw};
+    use super::{Parser, TokenKind, format_raw, prepare_format};
     use crate::lexer::tokenize;
     use crate::parser::{parse, start_parser};
     use alloc::format;
@@ -1380,23 +1381,29 @@ mod tests {
     #[test]
     fn opener_index_starts_at_a_colon_64_tokens_from_the_quote() {
         let sum = "x+".repeat(30);
-        let short = prepared(&format!("f'{{{sum}x:}}'\n"));
+        let mut short = prepared(&format!("f'{{{sum}x:}}'\n"));
         assert!(short.tokens[63].kind == TokenKind::Colon);
+        prepare_format(&mut short, 63);
         assert_eq!(short.openers.capacity(), 0);
 
-        let wide = prepared(&format!("f'{{+{sum}x:}}'\n"));
+        let mut wide = prepared(&format!("f'{{+{sum}x:}}'\n"));
         assert!(wide.tokens[64].kind == TokenKind::Colon);
+        assert_eq!(wide.openers.capacity(), 0);
+        prepare_format(&mut wide, 64);
         assert_eq!(wide.openers.len(), wide.tokens.len());
         assert_eq!(wide.openers[64], 1);
 
-        let separate = prepared(&format!("f'{}'\nt'{{x:}}'\n", "{x}".repeat(64)));
+        let text = format!("f'{}'\nt'{{x:}}'\n", "{x}".repeat(64));
+        let mut separate = prepared(&text);
+        assert_eq!(raw_flags(&text, &mut separate), [false]);
         assert_eq!(separate.openers.capacity(), 0);
     }
 
-    fn raw_flags(text: &str, state: &Parser) -> Vec<bool> {
+    fn raw_flags(text: &str, state: &mut Parser) -> Vec<bool> {
         let mut flags = Vec::new();
-        for (pos, token) in state.tokens.iter().enumerate() {
-            if token.kind == TokenKind::Colon {
+        for pos in 0..state.tokens.len() {
+            if state.tokens[pos].kind == TokenKind::Colon {
+                prepare_format(state, pos);
                 flags.push(format_raw(text.as_bytes(), state, pos));
             }
         }
@@ -1414,9 +1421,10 @@ mod tests {
             for count in [0, 22] {
                 let pad = "{x}".repeat(count);
                 let text = format!("{outer}\"{pad}{{{inner}'{{y:\\\n}}':\\\n}}\"\n");
-                let state = prepared(&text);
+                let mut state = prepared(&text);
+                assert!(state.openers.is_empty());
+                assert_eq!(raw_flags(&text, &mut state), [!raw, raw], "{text}");
                 assert_eq!(state.openers.is_empty(), count == 0);
-                assert_eq!(raw_flags(&text, &state), [!raw, raw], "{text}");
             }
         }
     }

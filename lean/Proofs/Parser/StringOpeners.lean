@@ -4,13 +4,24 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-private theorem has_wide_format_loop_spec (tokens : Slice token.Token) (depth start i : Usize)
-    (hd : depth.val ≤ i.val) (hs : start.val ≤ i.val) :
-    string.has_wide_format_loop tokens depth start i ⦃ _ => True ⦄ := by
+private theorem has_wide_format_loop_spec (tokens : Slice token.Token) (stop i : Usize)
+    (hi : i.val ≤ tokens.length) :
+    string.has_wide_format_loop tokens stop i ⦃ _ => True ⦄ := by
   unfold string.has_wide_format_loop
   auto_str
-termination_by tokens.length - i.val
-decreasing_by all_goals scalar_decr_tac
+termination_by i.val
+decreasing_by scalar_decr_tac
+
+private theorem has_wide_format_spec (tokens : Slice token.Token) (pos : Usize) :
+    string.has_wide_format tokens pos ⦃ _ => True ⦄ := by
+  unfold string.has_wide_format
+  split
+  · simp
+  · dsimp only
+    split
+    · simp
+    · step as ⟨stop, hstop⟩
+      exact has_wide_format_loop_spec tokens stop pos (by scalar_tac)
 
 private def rawDepth (ts : List Spec.Tok) (i : Nat) (src : List Nat) (d : Nat) : Bool :=
   Spec.enclosingRawLoop src ts (i + 1) i d
@@ -125,20 +136,32 @@ decreasing_by scalar_decr_tac
 
 private theorem string_openers_valid (tokens : Slice token.Token) :
     string.string_openers tokens ⦃ v => Indexed (tokens.val.map specTok) v.val ⦄ := by
-  unfold string.string_openers string.has_wide_format alloc.vec.Vec.with_capacity
-  step with has_wide_format_loop_spec tokens 0#usize 0#usize 0#usize le_rfl le_rfl as ⟨wide⟩
-  split
-  · apply string_openers_loop_eq
-    · rfl
-    · simp [Indexed, alloc.vec.Vec.new]
-    · simp [Opener, rawDepth, Spec.enclosingRawLoop]
+  unfold string.string_openers alloc.vec.Vec.with_capacity
+  apply string_openers_loop_eq
+  · rfl
   · simp [Indexed, alloc.vec.Vec.new]
+  · simp [Opener, rawDepth, Spec.enclosingRawLoop]
 
 @[step]
 theorem string_openers_spec (tokens : Slice token.Token) :
     string.string_openers tokens ⦃ v => string.string_openers tokens = ok v ⦄ := by
   obtain ⟨v, hv, _⟩ := result_witness (string_openers_valid tokens)
   rw [hv, WP.spec_ok]
+
+@[step]
+theorem prepare_format_spec (toks : alloc.vec.Vec token.Token) (s : Parser)
+    (hg : Good toks s) (pos : Usize) :
+    string.prepare_format s pos ⦃ s' => Good toks s' ∧ Grow s s' ∧
+      viewOf s' = viewOf s ∧ s'.memo = s.memo ⦄ := by
+  unfold string.prepare_format
+  simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
+  split
+  · step with has_wide_format_spec s.tokens.deref pos as ⟨wide⟩
+    split
+    · step with string_openers_spec s.tokens.deref as ⟨xs, hx⟩
+      exact ⟨⟨hg.1, hg.2.1, hg.2.2.memo, fun _ => hx⟩, ⟨rfl, View.Sub.refl _, id⟩, rfl⟩
+    · exact (WP.spec_ok _).mpr ⟨hg, Grow.refl _, rfl, rfl⟩
+  · exact (WP.spec_ok _).mpr ⟨hg, Grow.refl _, rfl, rfl⟩
 
 theorem opener_raw_code (toks : alloc.vec.Vec token.Token) (openers : alloc.vec.Vec Usize)
     (ho : string.string_openers (alloc.vec.Vec.deref toks) = ok openers)

@@ -102,7 +102,6 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
   rw [hd] at hb
   split
   · rename_i hbt
-    step as ⟨openers, hop⟩
     step as ⟨memo, hml, hmu, hvalid⟩
     step*
     have hc : Spec.endsWithEndOfFile (specToks sig) = true := by rw [← hbt]; exact hb.symm
@@ -110,7 +109,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
       rw [hsig]; exact List.length_filter_le _ _
     have hmlen : memo.val.length = sig.val.length := by
       simpa using hml
-    refine ⟨hsig, hc, ⟨rfl, fun i hi rule => ?_, ⟨hvalid (by scalar_tac), hop⟩⟩,
+    refine ⟨hsig, hc, ⟨rfl, fun i hi rule => ?_, ⟨hvalid (by scalar_tac), by simp⟩⟩,
       ⟨h32, by scalar_tac, by scalar_tac⟩, hmu, hmlen⟩
     simp only [] at hi ⊢
     rw [hmu i hi rule]

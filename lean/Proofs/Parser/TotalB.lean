@@ -1,4 +1,5 @@
 import Proofs.Parser.TotalA
+import Proofs.Parser.StringOpeners
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser

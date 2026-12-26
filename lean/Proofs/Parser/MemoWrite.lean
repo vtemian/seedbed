@@ -71,7 +71,7 @@ private theorem update_extra (m : MemoTable) (pos j k : Usize) (rule : Memoized)
 
 structure StorageValid (s : Parser) : Prop where
   memo : s.memo.Valid
-  openers : string.string_openers (alloc.vec.Vec.deref s.tokens) = ok s.openers
+  openers : 0 < s.openers.val.length → string.string_openers (alloc.vec.Vec.deref s.tokens) = ok s.openers
 
 theorem memo_put_stored (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
     (hv : StorageValid s) :

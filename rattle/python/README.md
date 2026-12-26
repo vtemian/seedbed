@@ -3274,10 +3274,13 @@ first allocation error and the parser state at that error.
 for formatted strings and template strings. Each test checks the formatted token first
 and tries the template token only on a mismatch.
 
-`linked/Openers.antt` checks the threshold scan and the construction of the string
-opener index. A colon at least 64 tokens from the outermost string start triggers one
-index for the file. The index stores the position just after the innermost opening
-delimiter, with zero outside strings. Closing a string restores the previous position.
+`linked/Openers.antt` checks when a format field needs the string opener index.
+Both parser entry points start with an empty index. Before token 64 the backward
+scan is already bounded. At later positions, `prepare_format` builds the index if
+the previous 63 tokens contain no string delimiter or the nearest delimiter closes
+a string. The parser reuses the index for the rest of the file. Each entry stores
+the position just after the innermost opening delimiter, with zero outside strings.
+Closing a string restores the previous position.
 `linked/FormatRaw.antt` checks the indexed prefix test and the fallback for an empty
 index or a position past its end.
 
