@@ -240,8 +240,13 @@ executable for `rattle` and add `--binary baseline rattle/bazel-bin/python/proje
 to keep the original O3 result. Use a multiple of the number of variants
 for balanced rotation. Record how each binary was trained.
 
-The default order is by path. With `--compact`, all variants process the
-largest files first, breaking ties by path. The extra `rattle-compact` row
+The default order is by path, or largest first with `--compact`.
+Use `--order path`, `reverse`, `size` (largest first), `smallest`, `alternating`
+(largest then smallest remaining) or `shuffle` to set the same order for all
+binaries. With `--order shuffle`, pass `--seed N` to vary the permutation.
+The JSON records the order and any shuffle seed (default zero).
+
+The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
 cached allocations immediately after parsing each file of at least 256 KiB,
 before reading the next file. For smaller files it reuses buffers in the same
