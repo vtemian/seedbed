@@ -2,6 +2,7 @@ use seedbed_python_ast::NodeType;
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
+use crate::ruff::resolved_names;
 use crate::ruff::sites;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -27,8 +28,9 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             continue;
         }
         let is_probe = (rest.is_empty()
-            && shared::is_named_at(file, site, func, "builtins.hasattr"))
-            || (rest.len() <= 1 && shared::is_named_at(file, site, func, "builtins.getattr"));
+            && resolved_names::is_builtin_named(file, site.place(func), "hasattr"))
+            || (rest.len() <= 1
+                && resolved_names::is_builtin_named(file, site.place(func), "getattr"));
         if is_probe {
             let message = "using `hasattr(x, \"__call__\")` to test if x is callable is \
                            unreliable; use `callable(x)`";

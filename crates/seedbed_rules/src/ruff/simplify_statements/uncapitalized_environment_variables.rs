@@ -3,7 +3,7 @@ use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::{BindingKind, Import};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -66,15 +66,10 @@ fn is_os_environ(ast: &Ast, node: NodeId) -> bool {
 }
 
 fn reads_environment(file: &FileContext<'_>, site: Site<'_>) -> bool {
-    let NodeKind::Expr(Expr::Call { func, .. }) = site.ast.kind(site.node) else {
+    if !matches!(site.ast.kind(site.node), NodeKind::Expr(Expr::Call { .. })) {
         return true;
-    };
-    if site.quoted.is_none() {
-        return called::path(file, site.node)
-            .is_some_and(|path| matches!(path.as_str(), "os.environ.get" | "os.getenv"));
     }
-    file.semantic
-        .qualified_name(file.ast, site.place(*func))
+    seen_name::callee(file, site)
         .is_some_and(|name| name.is("os.environ.get") || name.is("os.getenv"))
 }
 

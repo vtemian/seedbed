@@ -8,7 +8,7 @@ use crate::diagnostic::Diagnostics;
 use crate::ruff::assigned_call;
 use crate::ruff::binding_facts;
 use crate::ruff::call_arguments;
-use crate::ruff::ruff_collections::names;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -66,7 +66,7 @@ fn is_task(file: &FileContext<'_>, site: Site<'_>) -> bool {
     let Some(call) = call_arguments::call(site.ast, site.node) else {
         return false;
     };
-    if names::resolved(file, site.place(call.func))
+    if seen_name::qualified_name(file, site.place(call.func))
         .is_some_and(|name| name.is("asyncio.create_task") || name.is("asyncio.ensure_future"))
     {
         return true;

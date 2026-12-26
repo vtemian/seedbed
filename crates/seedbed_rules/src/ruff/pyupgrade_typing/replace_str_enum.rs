@@ -1,8 +1,11 @@
 use seedbed_python::{NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{star_builtins, target_version};
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name;
+use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -29,9 +32,11 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         }
         let named: Vec<_> = bases
             .iter()
-            .filter_map(|base| star_builtins::qualified_name(file, *base))
+            .filter_map(|base| seen_name::qualified_name(file, Place::file(*base)))
             .collect();
-        if named.iter().any(|base| base.is("builtins.str"))
+        if named
+            .iter()
+            .any(|base| resolved_names::builtin_member(base) == Some("str"))
             && named.iter().any(|base| base.is("enum.Enum"))
         {
             let message = format!(

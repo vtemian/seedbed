@@ -56,7 +56,7 @@ fn is_os_error(_: &FileContext<'_>, name: &QualifiedName) -> bool {
         return false;
     };
     let is_alias = match module {
-        "builtins" => matches!(member, "EnvironmentError" | "IOError" | "WindowsError"),
+        "" | "builtins" => matches!(member, "EnvironmentError" | "IOError" | "WindowsError"),
         "mmap" | "resource" | "select" | "socket" | "os" => member == "error",
         _ => false,
     };

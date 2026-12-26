@@ -3,6 +3,7 @@ use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -27,7 +28,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let Some(call) = call_arguments::call(site.ast, site.node) else {
             continue;
         };
-        let Some(name) = site.callee(file) else {
+        let Some(name) = seen_name::callee(file, site) else {
             continue;
         };
         let form = FORMS.iter().find(|(path, _, _)| name.is(path));

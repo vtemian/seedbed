@@ -2,7 +2,8 @@ use seedbed_python::{NodeKind, Stmt};
 
 use super::parameters;
 use crate::diagnostic::Diagnostics;
-use crate::ruff::immutability::{self, Seen};
+use crate::ruff::immutability;
+use crate::ruff::seen_name::When;
 use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -30,9 +31,9 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             continue;
         };
         for parameter in parameters::with_defaults(file.ast, arguments) {
-            if immutability::is_mutable_value(file, parameter.default)
+            if immutability::is_mutable_value(file, parameter.default, When::After(function))
                 && !parameter.annotation.is_some_and(|node| {
-                    immutability::is_immutable_annotation(file, node, Seen::AtDefinition)
+                    immutability::is_immutable_annotation(file, node, When::After(function))
                 })
             {
                 let message = "do not use mutable data structures for argument defaults";

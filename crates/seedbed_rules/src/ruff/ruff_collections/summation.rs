@@ -3,8 +3,8 @@ use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -33,7 +33,7 @@ fn check_call(file: &FileContext<'_>, site: Site<'_>, found: &mut Diagnostics) {
     if call.args.is_empty() || !is_empty_list(file, site, start) {
         return;
     }
-    if star_builtins::name_at(file, site, call.func).is_some_and(|name| name.is("builtins.sum")) {
+    if resolved_names::is_builtin_named(file, site.place(call.func), "sum") {
         let message = "joining lists with sum() takes quadratic time".to_owned();
         found.push_range(&file.place, site.range(site.node), message);
     }
@@ -46,7 +46,6 @@ fn is_empty_list(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
     call_arguments::call(site.ast, node).is_some_and(|call| {
         call.args.is_empty()
             && call.keywords.is_empty()
-            && star_builtins::name_at(file, site, call.func)
-                .is_some_and(|name| name.is("builtins.list"))
+            && resolved_names::is_builtin_named(file, site.place(call.func), "list")
     })
 }

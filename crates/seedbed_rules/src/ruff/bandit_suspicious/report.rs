@@ -1,12 +1,12 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt, TextRange, TokenKind};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{QualifiedName, Root};
+use seedbed_python_semantic::QualifiedName;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::bandit_suspicious::usage_of::{Usage, usage_of};
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, own_names, typed_bindings};
+use crate::ruff::{constant_values, seen_name, typed_bindings};
 use crate::run::FileContext;
 
 pub(super) fn report(file: &FileContext<'_>, found: &mut Diagnostics, usage: Usage, message: &str) {
@@ -37,13 +37,11 @@ fn matches_in(file: &FileContext<'_>) -> Vec<(Usage, TextRange)> {
 }
 
 fn usage_of_name(name: &QualifiedName) -> Option<Usage> {
-    (name.root == Root::Absolute)
-        .then(|| usage_of(&name.path))
-        .flatten()
+    usage_of(&name.path)
 }
 
 fn usage_of_call<'file>(file: &FileContext<'file>, site: Site<'file>) -> Option<Usage> {
-    usage_of_name(&*own_names::callee(file, site)?)
+    usage_of_name(&*seen_name::callee(file, site)?)
 }
 
 fn match_decorators(file: &FileContext<'_>, matches: &mut Vec<(Usage, TextRange)>) {
@@ -64,7 +62,7 @@ fn match_decorators(file: &FileContext<'_>, matches: &mut Vec<(Usage, TextRange)
                 continue;
             }
             let site = sites::written(file, *decorator);
-            let name = own_names::name_of(file, site, *decorator);
+            let name = seen_name::qualified_name(file, site.place(*decorator));
             let usage = name.as_ref().and_then(usage_of_name);
             if let Some(usage) = usage {
                 matches.push((usage, decorator_range(ast, *decorator)));
@@ -121,7 +119,7 @@ fn is_excused<'file>(
 }
 
 fn opens_a_web_url<'file>(file: &FileContext<'file>, site: Site<'file>, call: Call<'file>) -> bool {
-    let Some(name) = own_names::callee(file, site) else {
+    let Some(name) = seen_name::callee(file, site) else {
         return false;
     };
     let function = name.path.rsplit('.').next().unwrap_or_default();
@@ -145,7 +143,7 @@ fn opens_a_web_url<'file>(file: &FileContext<'file>, site: Site<'file>, call: Ca
     let Some(request) = call_arguments::call(site.ast, url) else {
         return starts_with_web_scheme(file, site, url);
     };
-    let is_to_request = own_names::name_of(file, site, request.func)
+    let is_to_request = seen_name::qualified_name(file, site.place(request.func))
         .is_some_and(|name| name.is("urllib.request.Request"));
     is_to_request
         && request

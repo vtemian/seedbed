@@ -6,8 +6,8 @@ use seedbed_python_semantic::Place;
 use crate::diagnostic::Diagnostics;
 use crate::measures;
 use crate::ruff::binding_facts;
-use crate::ruff::called_names;
 use crate::ruff::pylint_refactor::names;
+use crate::ruff::seen_name;
 use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -156,8 +156,8 @@ fn counted(file: &FileContext<'_>, function: &Function<'_>, keyword_only: bool) 
 
 fn is_declared_elsewhere(file: &FileContext<'_>, function: &Function<'_>) -> bool {
     function.decorators.iter().any(|decorator| {
-        called_names::path(file, Place::file(*decorator)).is_some_and(|name| {
-            name.rsplit_once('.').is_some_and(|(module, member)| {
+        seen_name::qualified_name(file, Place::file(*decorator)).is_some_and(|name| {
+            name.path.rsplit_once('.').is_some_and(|(module, member)| {
                 matches!(module, "typing" | "typing_extensions" | "_typeshed")
                     && matches!(member, "override" | "overload")
             })
@@ -189,12 +189,15 @@ fn is_static_method(file: &FileContext<'_>, decorators: &[NodeId]) -> bool {
         ) {
             return false;
         }
-        called_names::path(file, Place::file(callable)).is_some_and(|name| {
-            matches!(
-                name.as_str(),
-                "builtins.staticmethod" | "abc.abstractstaticmethod"
-            )
-        })
+        seen_name::is_any(
+            file,
+            Place::file(callable),
+            &[
+                ".staticmethod",
+                "builtins.staticmethod",
+                "abc.abstractstaticmethod",
+            ],
+        )
     })
 }
 

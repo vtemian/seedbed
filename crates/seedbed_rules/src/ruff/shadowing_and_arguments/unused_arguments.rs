@@ -7,6 +7,9 @@ use seedbed_python_semantic::{BindingId, BindingKind, Place, ScopeId, ScopeKind,
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts;
+use crate::ruff::method_kind::{self, MethodKind};
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::target_version;
 use crate::ruff::typing_context::{callable, decorators};
 use crate::rule::{Check, Origin, Rule};
@@ -238,53 +241,16 @@ fn classify(file: &FileContext<'_>, function: NodeId, in_class: bool) -> Kind {
     if !in_class {
         return Kind::Function;
     }
-    let is_decorated = |names: [&str; 2]| {
-        decorators(file.ast, function)
-            .iter()
-            .any(|decorator| denotes(file, callable(file.ast, *decorator), &names))
-    };
-    if is_decorated(["builtins.staticmethod", "abc.abstractstaticmethod"]) {
-        Kind::StaticMethod
-    } else if is_decorated(["builtins.classmethod", "abc.abstractclassmethod"]) {
-        Kind::ClassMethod
-    } else {
-        match file.ast.function_name(function).as_deref() {
-            Some("__new__") => Kind::NewMethod,
-            Some("__init_subclass__" | "__class_getitem__") => Kind::ClassMethod,
-            _ => Kind::Method,
-        }
+    match method_kind::method_kind(file, function) {
+        Some(MethodKind::Static) => Kind::StaticMethod,
+        Some(MethodKind::Class) => Kind::ClassMethod,
+        Some(MethodKind::New) => Kind::NewMethod,
+        Some(MethodKind::Instance) | None => Kind::Method,
     }
 }
 
-fn denotes(file: &FileContext<'_>, node: NodeId, names: &[&str]) -> bool {
-    let qualified = file.semantic.qualified_name(file.ast, Place::file(node));
-    if let Some(found) = qualified {
-        return names.iter().any(|name| found.is(name));
-    }
-    let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(node) else {
-        return false;
-    };
-    let text = &*file.ast.identifier(*id);
-    let is_listed = names
-        .iter()
-        .any(|name| name.strip_prefix("builtins.") == Some(text));
-    is_listed && is_unbound_builtin(file, node)
-}
-
-fn is_unbound_builtin(file: &FileContext<'_>, node: NodeId) -> bool {
-    let name = file.ast.text(file.ast.range(node));
-    let mut next = file.semantic.scope_of(Place::file(node));
-    while let Some(id) = next {
-        if file
-            .semantic
-            .symbol_named(id, name)
-            .is_some_and(|symbol| !file.semantic.symbol(symbol).bindings.is_empty())
-        {
-            return false;
-        }
-        next = file.semantic.scope(id).parent;
-    }
-    true
+fn is_builtin(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
+    resolved_names::is_builtin_when(file, (Place::file(node), When::End), name)
 }
 
 fn is_skipped(file: &FileContext<'_>, function: NodeId, kind: Kind) -> bool {
@@ -308,9 +274,9 @@ fn is_skipped(file: &FileContext<'_>, function: NodeId, kind: Kind) -> bool {
         && name.ends_with("__")
         && !matches!(&*name, "__init__" | "__call__");
     let is_abstract = decorators(file.ast, function).iter().any(|decorator| {
-        denotes(
+        seen_name::is_any(
             file,
-            *decorator,
+            Place::file(*decorator),
             &[
                 "abc.abstractmethod",
                 "abc.abstractclassmethod",
@@ -346,11 +312,10 @@ fn is_stub_statement(file: &FileContext<'_>, statement: NodeId) -> bool {
         );
     }
     if let NodeKind::Stmt(Stmt::Raise { exc: Some(exc), .. }) = kind {
-        return denotes(
-            file,
-            callable(file.ast, *exc),
-            &["builtins.NotImplementedError", "builtins.NotImplemented"],
-        );
+        let raised = callable(file.ast, *exc);
+        return ["NotImplementedError", "NotImplemented"]
+            .iter()
+            .any(|name| is_builtin(file, raised, name));
     }
     matches!(kind, NodeKind::Stmt(Stmt::Pass))
 }
@@ -391,7 +356,5 @@ fn is_stub_with_variable(file: &FileContext<'_>, function: NodeId) -> bool {
         };
         Some(file.ast.identifier(*id))
     };
-    is_text
-        && denotes(file, *func, &["builtins.NotImplementedError"])
-        && named(*argument) == named(*target)
+    is_text && is_builtin(file, *func, "NotImplementedError") && named(*argument) == named(*target)
 }

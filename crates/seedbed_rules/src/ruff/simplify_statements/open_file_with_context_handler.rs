@@ -2,12 +2,12 @@ use std::borrow::Cow;
 
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{Place, Root, ScopeKind};
+use seedbed_python_semantic::{Place, ScopeKind};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{called, own_names};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -21,6 +21,7 @@ pub(super) const OPEN_FILE_WITH_CONTEXT_HANDLER: Rule = Rule {
 };
 
 const OPENERS: &[&str] = &[
+    ".open",
     "builtins.open",
     "bz2.open",
     "codecs.open",
@@ -70,8 +71,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn path(file: &FileContext<'_>, site: Site<'_>, call: NodeId) -> Option<String> {
     let func = call_arguments::call(site.ast, call)?.func;
-    let name = own_names::name_of(file, site, func)?;
-    (name.root == Root::Absolute).then_some(name.path)
+    seen_name::qualified_name(file, site.place(func)).map(|name| name.path)
 }
 
 fn is_open_call(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
@@ -205,7 +205,7 @@ fn enters(file: &FileContext<'_>, item: NodeId, stack: &str) -> bool {
     matches!(
         file.ast.kind(item.context_expr),
         NodeKind::Expr(Expr::Call { .. })
-    ) && called::is(file, item.context_expr, stack)
+    ) && seen_name::calls(file, sites::written(file, item.context_expr), stack)
 }
 
 fn is_in_enter(file: &FileContext<'_>, node: NodeId) -> bool {

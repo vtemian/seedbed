@@ -1,10 +1,10 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::Resolution;
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::comparable;
+use crate::ruff::reached_binding;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -87,14 +87,8 @@ fn refers_inside(file: &FileContext<'_>, site: Site<'_>, value: NodeId) -> bool 
         if !matches!(site.ast.kind(node), NodeKind::Expr(Expr::Name { .. })) {
             return false;
         }
-        let Some(reference) = file.semantic.reference_at(site.place(node)) else {
-            return false;
-        };
-        let Resolution::Symbol(symbol) = file.semantic.reference(reference).resolution else {
-            return false;
-        };
-        file.semantic.symbol(symbol).bindings.iter().any(|binding| {
-            let binding = file.semantic.binding(*binding);
+        reached_binding::resolve(file, site.place(node)).is_some_and(|found| {
+            let binding = file.semantic.binding(found.id);
             binding.place.quoted == site.quoted
                 && binding.range.start >= whole.start
                 && binding.range.end <= whole.end

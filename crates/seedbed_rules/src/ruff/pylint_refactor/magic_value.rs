@@ -3,8 +3,8 @@ use seedbed_python::{Expr, NodeId, NodeKind, UnaryOperator};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::pylint_refactor::names;
+use crate::ruff::seen_name;
 use crate::ruff::trees::{self, Tree};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -114,8 +114,8 @@ fn is_interpreter_version(file: &FileContext<'_>, tree: Tree<'_>, node: NodeId) 
     ) {
         return false;
     }
-    called_names::path(file, tree.place(node)).is_some_and(|name| {
-        let mut parts = name.split('.');
+    seen_name::qualified_name(file, tree.place(node)).is_some_and(|name| {
+        let mut parts = name.path.split('.');
         parts.next() == Some("sys")
             && match parts.next() {
                 Some("version" | "version_info") => true,

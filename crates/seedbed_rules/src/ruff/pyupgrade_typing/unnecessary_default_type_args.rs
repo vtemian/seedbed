@@ -3,7 +3,7 @@ use seedbed_python_ast::NodeType;
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{literals, target_version, typing_places};
+use crate::ruff::{literals, seen_name, target_version, typing_places};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -45,17 +45,12 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn takes_defaults(file: &FileContext<'_>, value: Place, count: usize) -> bool {
-    let names = file.semantic.qualified_names(file.ast, value);
-    !names.is_empty()
-        && names.iter().all(|name| {
-            let member = typing_places::typing_member(name).or_else(|| {
-                let abc = name.path.strip_prefix("collections.abc.");
-                abc.filter(|_| name.is(&name.path))
-            });
-            match member {
-                Some("Generator") => count == 2 || count == 3,
-                Some("AsyncGenerator") => count == 2,
-                _ => false,
-            }
-        })
+    seen_name::qualified_name(file, value).is_some_and(|name| {
+        let abc = || name.path.strip_prefix("collections.abc.");
+        match typing_places::typing_member(&name).or_else(abc) {
+            Some("Generator") => count == 2 || count == 3,
+            Some("AsyncGenerator") => count == 2,
+            _ => false,
+        }
+    })
 }

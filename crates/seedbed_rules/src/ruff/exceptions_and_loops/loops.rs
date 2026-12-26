@@ -6,7 +6,8 @@ use seedbed_python_semantic::{Place, Target};
 use super::statements;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::seen_name;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites::{self, Site};
 use crate::ruff::typed_bindings;
 use crate::rule::{Check, Origin, Rule};
@@ -130,12 +131,11 @@ fn check_list_cast(file: &FileContext<'_>, found: &mut Diagnostics) {
         let [arg] = call.args else {
             continue;
         };
-        let end = site.range(site.node).end;
-        let is_rebound = matches!(ast.kind(call.func), NodeKind::Expr(Expr::Name { .. }))
-            && seen_name::target_after(file, site.place(call.func), end, "list") != Target::Builtin;
-        if is_rebound || !statements::is_builtin(file, site, call.func, &["list"]) {
+        let read = (site.place(call.func), When::After(site.node));
+        if !resolved_names::is_builtin_when(file, read, "list") {
             continue;
         }
+        let end = site.range(site.node).end;
         let kind = ast.kind(*arg);
         let is_needless = matches!(
             kind,

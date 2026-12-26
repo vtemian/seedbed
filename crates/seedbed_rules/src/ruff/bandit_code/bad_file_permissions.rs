@@ -1,10 +1,9 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, TokenKind};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::Root;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{call_arguments, constant_values};
+use crate::ruff::{call_arguments, constant_values, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -19,7 +18,7 @@ pub(super) const BAD_FILE_PERMISSIONS: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for site in sites::of_kind(file, NodeType::Call) {
-        if !site.calls(file, "os.chmod") {
+        if !seen_name::calls(file, site, "os.chmod") {
             continue;
         }
         let Some(mode) =
@@ -149,8 +148,7 @@ fn leaf(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> Bits {
     let NodeKind::Expr(Expr::Attribute { .. }) = site.ast.kind(node) else {
         return Bits::default();
     };
-    site.name(file, node)
-        .filter(|name| name.root == Root::Absolute)
+    seen_name::qualified_name(file, site.place(node))
         .and_then(|name| name.path.strip_prefix("stat.").and_then(stat_value))
         .map_or_else(Bits::default, Bits::exact)
 }

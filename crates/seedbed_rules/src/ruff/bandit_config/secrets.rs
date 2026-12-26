@@ -1,8 +1,8 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 
-use crate::ruff::bandit_config::calls::{Code, Matches, Target, path_of};
+use crate::ruff::bandit_config::calls::{Code, Matches, Target};
 use crate::ruff::bandit_config::network::written_name;
-use crate::ruff::{constant_values, own_names};
+use crate::ruff::{constant_values, seen_name};
 
 const SAFE_LOADERS: [&str; 5] = [
     "yaml.SafeLoader",
@@ -15,7 +15,7 @@ const SAFE_LOADERS: [&str; 5] = [
 const WEAK_CURVES: [&str; 3] = ["SECP192R1", "SECT163K1", "SECT163R2"];
 
 fn resolved(target: Target<'_, '_>, node: NodeId) -> Option<String> {
-    own_names::name_of(target.file, target.site, node).and_then(path_of)
+    seen_name::qualified_name(target.file, target.site.place(node)).map(|name| name.path)
 }
 
 pub(super) fn yaml_load(target: Target<'_, '_>, function: &str, matches: &mut Matches) {

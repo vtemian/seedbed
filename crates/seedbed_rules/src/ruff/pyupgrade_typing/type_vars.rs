@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Constant;
-use seedbed_python_semantic::{BindingKind, Place, Resolution};
+use seedbed_python_semantic::{BindingKind, Place, Target};
 
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::typing_places;
 use crate::run::FileContext;
 
@@ -35,11 +36,11 @@ impl<'file> Referenced<'file> {
         }
     }
 
-    pub(super) fn read(&mut self, file: &FileContext<'file>, (root, before): (NodeId, usize)) {
+    pub(super) fn read(&mut self, file: &FileContext<'file>, (root, statement): (NodeId, NodeId)) {
         let ast: &'file seedbed_python_ast::Ast = file.ast;
         let mut waiting = vec![root];
         while let Some(node) = waiting.pop() {
-            if is_any_string(file, node, before) {
+            if is_any_string(file, node, statement) {
                 self.variables.push(TypeVar {
                     name: "AnyStr",
                     kind: Kind::Variable,
@@ -53,7 +54,7 @@ impl<'file> Referenced<'file> {
                 ..
             }) = ast.kind(node)
             {
-                self.name(file, node, before);
+                self.name(file, node, statement);
                 continue;
             }
             let from = waiting.len();
@@ -62,8 +63,8 @@ impl<'file> Referenced<'file> {
         }
     }
 
-    fn name(&mut self, file: &FileContext<'file>, node: NodeId, before: usize) {
-        match type_var(file, node, before) {
+    fn name(&mut self, file: &FileContext<'file>, node: NodeId, statement: NodeId) {
+        match type_var(file, node, statement) {
             Some(variable) => self.variables.push(variable),
             None => self.skipped = true,
         }
@@ -91,35 +92,25 @@ pub(super) fn is_nested(file: &FileContext<'_>, statement: NodeId) -> bool {
         || file.ast.enclosing_class(statement).is_some()
 }
 
-fn is_any_string(file: &FileContext<'_>, node: NodeId, before: usize) -> bool {
-    typing_places::is_typing(file, Place::file(node), "AnyStr")
-        && ["bytes", "str"]
-            .iter()
-            .all(|builtin| !is_bound(file, builtin, before))
-}
-
-fn is_bound(file: &FileContext<'_>, name: &str, before: usize) -> bool {
-    let semantic = file.semantic;
-    let Some(symbol) = semantic.symbol_named(semantic.module_scope(), name) else {
-        return false;
-    };
-    semantic.symbol(symbol).bindings.iter().any(|id| {
-        let binding = semantic.binding(*id);
-        binding.written_in == binding.scope && binding.range.start < before
-    })
+fn is_any_string(file: &FileContext<'_>, node: NodeId, statement: NodeId) -> bool {
+    typing_places::annotates(file, (statement, node), "AnyStr")
+        && ["bytes", "str"].iter().all(|builtin| {
+            let read = (Place::file(node), When::After(statement));
+            seen_name::target_when(file, read, builtin) == Target::Builtin
+        })
 }
 
 pub(super) fn type_var<'file>(
     file: &FileContext<'file>,
     name: NodeId,
-    before: usize,
+    statement: NodeId,
 ) -> Option<TypeVar<'file>> {
     let ast: &'file seedbed_python_ast::Ast = file.ast;
     let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(name) else {
         return None;
     };
-    let statement = assigned_by(file, name, before)?;
-    let NodeKind::Stmt(Stmt::Assign { value, .. }) = ast.kind(statement) else {
+    let assignment = assigned_by(file, (name, &ast.identifier(*id)), statement)?;
+    let NodeKind::Stmt(Stmt::Assign { value, .. }) = ast.kind(assignment) else {
         return None;
     };
     let plain = TypeVar {
@@ -180,16 +171,16 @@ fn keyword_name(ast: &seedbed_python_ast::Ast, keyword: NodeId) -> Option<&str> 
     Some(ast.text(keyword.arg?))
 }
 
-fn assigned_by(file: &FileContext<'_>, name: NodeId, before: usize) -> Option<NodeId> {
-    let semantic = file.semantic;
-    let reference = semantic.reference_at(Place::file(name))?;
-    let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
+fn assigned_by(
+    file: &FileContext<'_>,
+    (name, written): (NodeId, &str),
+    statement: NodeId,
+) -> Option<NodeId> {
+    let read = (Place::file(name), When::After(statement));
+    let Target::Binding(id) = seen_name::target_when(file, read, written) else {
         return None;
     };
-    let bindings = semantic.symbol(symbol).bindings.iter().rev();
-    let binding = bindings
-        .map(|binding| semantic.binding(*binding))
-        .find(|binding| binding.range.start < before)?;
+    let binding = file.semantic.binding(id);
     (binding.kind == BindingKind::Assignment)
         .then(|| file.ast.enclosing_statement(binding.place.node))?
 }

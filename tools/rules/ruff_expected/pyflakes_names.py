@@ -4,10 +4,14 @@ import ast
 import re
 
 from ruff_difference import Difference, Predicate
-from ruff_scopes import Module, called_name, own_nodes, read
+from ruff_scopes import FUNCTIONS, Module, called_name, own_nodes, read
 
 WORD = re.compile(r"\w+")
 TYPING_CALLS = ("cast", "NewType", "TypeAliasType")
+REVISITED: tuple[tuple[type[ast.expr | ast.stmt], ...], ...] = (
+    (ast.For, ast.AsyncFor),
+    (ast.Lambda,),
+)
 
 
 def word_at(lines: list[str], difference: Difference) -> str:
@@ -144,6 +148,93 @@ def spread_into_a_typing_call(difference: Difference) -> bool:
     return bool(reads) and all(read in spread for read in reads)
 
 
+def spellings(module: Module, name: str) -> set[str]:
+    aliases = [
+        alias.asname
+        for node in ast.walk(module.tree)
+        if isinstance(node, ast.ImportFrom)
+        for alias in node.names
+        if alias.name == name and alias.asname
+    ]
+    return {name, *aliases}
+
+
+def depth_and_guard(module: Module, node: ast.expr | ast.stmt) -> tuple[int, bool]:
+    around = [scope for scope in module.scopes_at(module.start(node)) if scope is not node]
+    functions = [scope for scope in around if isinstance(scope, FUNCTIONS)]
+    unchecked = spellings(module, "no_type_check")
+    guarded = [
+        scope
+        for scope in functions
+        if not isinstance(scope, ast.Lambda)
+        and any(called_name(decorator) in unchecked for decorator in scope.decorator_list)
+    ]
+    return len(functions), bool(guarded)
+
+
+def after_an_unchecked_function(difference: Difference) -> bool:
+    module = read(difference)
+    if difference.only_in != "seedbed" or module is None:
+        return False
+    for kinds in REVISITED:
+        found = [node for node in ast.walk(module.tree) if isinstance(node, kinds)]
+        if found:
+            places = [(*depth_and_guard(module, node), module.start(node)) for node in found]
+            return max(places, key=lambda place: (place[0], place[2]))[1]
+    return False
+
+
+def is_private(name: str) -> bool:
+    return name.startswith("__") and not name.endswith("__")
+
+
+def is_in_mangling_class(module: Module, node: ast.expr) -> bool:
+    scopes = module.scopes_at(module.start(node))
+    owner = next((scope for scope in scopes if isinstance(scope, ast.ClassDef)), None)
+    return owner is not None and bool(owner.name.strip("_"))
+
+
+def bound_names(node: ast.AST) -> list[str]:
+    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+        return [node.id]
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return [node.name]
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return [alias.asname or alias.name for alias in node.names]
+    return []
+
+
+def a_private_name_read_in_a_class(difference: Difference) -> bool:
+    module = read(difference)
+    if difference.only_in != "seedbed" or module is None:
+        return False
+    place = (difference.line, difference.column)
+    found = [
+        node
+        for node in ast.walk(module.tree)
+        if isinstance(node, ast.Name) and is_private(node.id) and module.start(node) == place
+    ]
+    if not found or not is_in_mangling_class(module, found[0]):
+        return False
+    return any(found[0].id in bound_names(node) for node in own_nodes(module.tree))
+
+
+def a_private_import_read_in_a_class(difference: Difference) -> bool:
+    module = read(difference)
+    if difference.only_in != "seedbed" or module is None:
+        return False
+    place = (difference.line, difference.column)
+    names = [
+        node.asname or node.name
+        for node in ast.walk(module.tree)
+        if isinstance(node, ast.alias) and module.start(node) <= place < module.end(node)
+    ]
+    if not names or not is_private(names[0]):
+        return False
+    reads = [node for node in ast.walk(module.tree) if isinstance(node, ast.Name) and node.id == names[0]]
+    return bool(reads) and all(is_in_mangling_class(module, node) for node in reads)
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "redefined-while-unused": {
         "a-definition-that-declares-itself-global": a_definition_that_declares_itself_global,
@@ -155,9 +246,14 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     "undefined-name": {
         "a-parenthesized-annotation": parenthesized_by_ruff,
         "a-mangled-global": a_mangled_global,
+        "after-an-unchecked-function": after_an_unchecked_function,
+        "a-private-name-read-in-a-class": a_private_name_read_in_a_class,
     },
     "unused-annotation": {
         "a-parenthesized-annotation": annotating_in_parentheses,
+    },
+    "unused-import": {
+        "a-private-name-read-in-a-class": a_private_import_read_in_a_class,
     },
     "unused-variable": {
         "a-dict-spread-into-a-typing-call": spread_into_a_typing_call,

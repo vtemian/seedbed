@@ -2,12 +2,11 @@ use std::borrow::Cow;
 
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::Root;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, seen_module};
+use crate::ruff::{constant_values, seen_module, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -181,13 +180,9 @@ fn constructor(
 ) -> Option<&'static str> {
     let site = assigned.site;
     let func = assigned.call.func;
-    let name = site.name(file, func).or_else(|| {
-        file.semantic
-            .qualified_names(file.ast, site.place(func))
-            .pop()
-    })?;
+    let name = seen_name::qualified_name(file, site.place(func))?;
     let (module, member) = name.path.rsplit_once('.')?;
-    if !matches!(name.root, Root::Absolute) || !MODULES.contains(&module) {
+    if !MODULES.contains(&module) {
         return None;
     }
     let kind = kinds.iter().copied().find(|kind| *kind == member)?;

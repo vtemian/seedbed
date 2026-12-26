@@ -1,55 +1,86 @@
+use std::collections::HashMap;
+
 use seedbed_python::{NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::{Place, ScopeKind};
+use seedbed_python_semantic::Place;
 
+use crate::ruff::seen_name::When;
 use crate::ruff::sites::Site;
-use crate::ruff::{annotation_context, typing_places};
+use crate::ruff::{binding_facts, typing_places};
 use crate::run::FileContext;
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Moment {
+    turn: usize,
+    start: usize,
+}
+
 pub(super) fn is_seen(file: &FileContext<'_>, site: Site<'_>, module: &str) -> bool {
-    is_seen_at(file, site.place(site.node), module)
+    is_seen_when(file, (site.place(site.node), When::Read), module)
 }
 
-pub(super) fn is_seen_at(file: &FileContext<'_>, place: Place, module: &str) -> bool {
-    let start = typing_places::range(file, place).start;
-    let is_deferred = place.quoted.is_some()
-        || annotation_context::is_lazy_type_expression(file, place.node)
-        || annotation_context::is_deferred_in_stub(file, place.node)
-        || is_deferred(file, place.node);
-    file.ast
-        .of_kinds(&[NodeType::Import, NodeType::ImportFrom])
-        .filter(|import| is_deferred || file.ast.range(*import).start < start)
-        .any(|import| imports(file, import, module))
+pub(super) fn is_seen_when(
+    file: &FileContext<'_>,
+    (place, when): (Place, When),
+    module: &str,
+) -> bool {
+    let modules = file.shared.modules.get_or_init(|| modules(file));
+    let Some(first) = modules.get(module) else {
+        return false;
+    };
+    let now = match when {
+        When::Read => moment(file, place),
+        When::Before(from) => moment(file, from),
+        When::After(statement) => Moment {
+            start: file.ast.range(statement).end,
+            ..moment(file, Place::file(statement))
+        },
+        When::End => return true,
+    };
+    *first < now
 }
 
-fn is_deferred(file: &FileContext<'_>, node: NodeId) -> bool {
-    let mut next = file.semantic.scope_of(Place::file(node));
-    while let Some(id) = next {
-        let scope = file.semantic.scope(id);
-        if matches!(
-            scope.kind,
-            ScopeKind::Function | ScopeKind::Lambda | ScopeKind::Annotation | ScopeKind::TypeAlias
-        ) {
-            return true;
-        }
-        next = scope.parent;
+fn moment(file: &FileContext<'_>, place: Place) -> Moment {
+    Moment {
+        turn: binding_facts::linear(file).turn((file.semantic, file.ast), place),
+        start: typing_places::range(file, place).start,
     }
-    false
 }
 
-fn imports(file: &FileContext<'_>, import: NodeId, module: &str) -> bool {
+fn modules(file: &FileContext<'_>) -> HashMap<String, Moment> {
+    let mut modules = HashMap::new();
+    for import in file.ast.of_kinds(&[NodeType::Import, NodeType::ImportFrom]) {
+        let now = moment(file, Place::file(import));
+        for module in imported(file, import) {
+            let first = modules.entry(module).or_insert(now);
+            *first = now.min(*first);
+        }
+    }
+    modules
+}
+
+fn imported(file: &FileContext<'_>, import: NodeId) -> Vec<String> {
     let ast = file.ast;
-    let is_within = |path: &str| path.split('.').next() == Some(module);
+    let outermost = |path: &str| path.split('.').next().unwrap_or(path).to_owned();
     if let NodeKind::Stmt(Stmt::ImportFrom {
         module: Some(name),
         level,
         ..
     }) = ast.kind(import)
+        && level.unwrap_or_default() == 0
     {
-        return level.unwrap_or_default() == 0 && is_within(&ast.identifier(*name));
+        return vec![outermost(&ast.identifier(*name))];
     }
-    matches!(ast.kind(import), NodeKind::Stmt(Stmt::Import { .. }))
-        && ast.children(import).any(|alias| {
-            matches!(ast.kind(alias), NodeKind::Alias(alias) if is_within(&ast.identifier(alias.name)))
+    let NodeKind::Stmt(Stmt::Import { names }) = ast.kind(import) else {
+        return Vec::new();
+    };
+    let names = ast.list(*names).iter();
+    names
+        .filter_map(|alias| {
+            let NodeKind::Alias(alias) = ast.kind(*alias) else {
+                return None;
+            };
+            Some(outermost(&ast.identifier(alias.name)))
         })
+        .collect()
 }

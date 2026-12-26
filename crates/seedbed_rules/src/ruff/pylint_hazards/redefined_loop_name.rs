@@ -3,7 +3,7 @@ use seedbed_python_ast::{Ast, NodeType};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{binding_facts, comparable};
+use crate::ruff::{binding_facts, comparable, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 pub(super) const REDEFINED_LOOP_NAME: Rule = Rule {
@@ -18,8 +18,11 @@ pub(super) const REDEFINED_LOOP_NAME: Rule = Rule {
 const TYPING_CASTS: &[&str] = &["typing.cast", "typing_extensions.cast", "_typeshed.cast"];
 
 const MUTABLE_CALLS: &[&str] = &[
+    ".dict",
     "builtins.dict",
+    ".list",
     "builtins.list",
+    ".set",
     "builtins.set",
     "collections.ChainMap",
     "collections.Counter",
@@ -270,7 +273,6 @@ fn is_mutable(file: &FileContext<'_>, value: NodeId) -> bool {
 }
 
 fn names(file: &FileContext<'_>, node: NodeId, paths: &[&str]) -> bool {
-    file.semantic
-        .qualified_name(file.ast, Place::file(node))
+    seen_name::qualified_name(file, Place::file(node))
         .is_some_and(|name| paths.iter().any(|path| name.is(path)))
 }

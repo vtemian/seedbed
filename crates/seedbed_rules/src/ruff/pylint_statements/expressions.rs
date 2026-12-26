@@ -4,8 +4,9 @@ use seedbed_python_ast::{Ast, Constant, NodeType};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
 use crate::ruff::constant_values;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -186,15 +187,9 @@ fn unraised(file: &FileContext<'_>, found: &mut Diagnostics) {
         ) {
             continue;
         }
-        let name = file
-            .semantic
-            .callee(ast, *value)
-            .cloned()
-            .or_else(|| star_builtins::qualified_name(file, call.func));
+        let name = seen_name::callee(file, sites::written(file, *value));
         let is_builtin = name.is_some_and(|name| {
-            name.path
-                .strip_prefix("builtins.")
-                .is_some_and(|name| is_exception(file, name))
+            resolved_names::builtin_member(&name).is_some_and(|name| is_exception(file, name))
         });
         if is_builtin {
             let message = "missing `raise` statement on exception".to_owned();
@@ -256,10 +251,7 @@ fn nan_library<'file>(
     file: &FileContext<'file>,
     (site, node): (Site<'file>, NodeId),
 ) -> Option<&'static str> {
-    let name = file
-        .semantic
-        .qualified_names(file.ast, site.place(node))
-        .pop()?;
+    let name = seen_name::qualified_name(file, site.place(node))?;
     if name.is("math.nan") {
         return Some("math");
     }
@@ -285,6 +277,5 @@ fn is_nan_float<'file>(file: &FileContext<'file>, (site, node): (Site<'file>, No
     if !is_nan {
         return false;
     }
-    let name = star_builtins::name_at(file, site, call.func);
-    name.is_some_and(|name| name.is("builtins.float"))
+    resolved_names::is_builtin_named(file, site.place(call.func), "float")
 }

@@ -1,11 +1,10 @@
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::Root;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, own_names, seen_module};
+use crate::ruff::{constant_values, seen_module, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -22,8 +21,7 @@ const WEAK: [&str; 4] = ["md4", "md5", "sha", "sha1"];
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for site in sites::of_kind(file, NodeType::Call) {
-        let Some(name) = own_names::callee(file, site).filter(|name| name.root == Root::Absolute)
-        else {
+        let Some(name) = seen_name::callee(file, site) else {
             continue;
         };
         let Some((library, function)) = name.path.split_once('.') else {
@@ -83,11 +81,11 @@ fn weak_method(
         ("method", 0)
     };
     let method = call.argument(name, position)?;
-    let found = site.name(file, method)?;
+    let found = seen_name::qualified_name(file, site.place(method))?;
     let is_weak = ["METHOD_CRYPT", "METHOD_MD5", "METHOD_BLOWFISH"]
         .iter()
         .any(|weak| found.path.strip_prefix("crypt.") == Some(*weak));
-    (is_weak && found.root == Root::Absolute).then_some((method, found.path))
+    is_weak.then_some((method, found.path))
 }
 
 fn is_false(ast: &Ast, node: NodeId) -> bool {

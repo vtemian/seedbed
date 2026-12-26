@@ -1,10 +1,7 @@
-use std::borrow::Cow;
-
 use seedbed_python::{NodeId, TextRange};
 use seedbed_python_ast::Ast;
-use seedbed_python_semantic::{Place, QualifiedName, QuotedId, Semantic};
+use seedbed_python_semantic::{Place, QuotedId, Semantic};
 
-use crate::ruff::call_arguments;
 use crate::run::FileContext;
 
 #[derive(Clone, Copy)]
@@ -14,26 +11,12 @@ pub(super) struct Tree<'file> {
     pub(super) quoted: Option<QuotedId>,
 }
 
-impl<'file> Tree<'file> {
+impl Tree<'_> {
     pub(super) fn place(self, node: NodeId) -> Place {
         Place {
             quoted: self.quoted,
             node,
         }
-    }
-
-    pub(super) fn callee(
-        self,
-        file: &FileContext<'file>,
-        node: NodeId,
-    ) -> Option<Cow<'file, QualifiedName>> {
-        if self.quoted.is_none() {
-            return file.semantic.callee(file.ast, node).map(Cow::Borrowed);
-        }
-        let call = call_arguments::call(self.ast, node)?;
-        file.semantic
-            .qualified_name(file.ast, self.place(call.func))
-            .map(Cow::Owned)
     }
 
     pub(super) fn statement(self, file: &FileContext<'_>, node: NodeId) -> Option<NodeId> {

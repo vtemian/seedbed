@@ -9,7 +9,6 @@ mod first_element;
 mod implicit_optional;
 mod index_type;
 mod key_check;
-mod names;
 mod pairwise;
 mod summation;
 mod text;

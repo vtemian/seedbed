@@ -1,11 +1,12 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_semantic::Place;
 
 use super::{parameters, shared};
 use crate::diagnostic::Diagnostics;
-use crate::ruff::immutability::{self, Seen};
+use crate::ruff::immutability;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -23,24 +24,31 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let NodeKind::Arguments(arguments) = site.ast.kind(site.node) else {
             continue;
         };
+        let when = seen_name::body_start(file, site.place(site.node));
         for parameter in parameters::with_defaults(site.ast, arguments) {
-            if !parameter.annotation.is_some_and(|node| {
-                immutability::is_immutable_annotation(file, node, Seen::FromBody)
-            }) {
-                check_default(file, site, parameter.default, found);
+            if !parameter
+                .annotation
+                .is_some_and(|node| immutability::is_immutable_annotation(file, node, when))
+            {
+                check_default(file, site, (parameter.default, when), found);
             }
         }
     }
 }
 
-fn check_default(file: &FileContext<'_>, site: Site<'_>, default: NodeId, found: &mut Diagnostics) {
+fn check_default(
+    file: &FileContext<'_>,
+    site: Site<'_>,
+    (default, when): (NodeId, When),
+    found: &mut Diagnostics,
+) {
     let mut waiting = vec![default];
     while let Some(node) = waiting.pop() {
         if let NodeKind::Expr(Expr::Lambda { .. }) = site.ast.kind(node) {
             continue;
         }
         if let NodeKind::Expr(Expr::Call { func, .. }) = site.ast.kind(node)
-            && !is_allowed(file, site, *func)
+            && !is_allowed(file, (site.place(*func), when))
         {
             found.push_range(&file.place, site.range(node), message(site.ast, *func));
         }
@@ -48,14 +56,10 @@ fn check_default(file: &FileContext<'_>, site: Site<'_>, default: NodeId, found:
     }
 }
 
-fn is_allowed(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
-    if site.quoted.is_some() {
-        return star_builtins::name_at(file, site, func)
-            .is_some_and(|name| immutability::is_allowed_default(&name));
-    }
-    immutability::is_mutable_callee(file, func, Seen::FromBody)
-        || immutability::is_immutable_callee(file, func, Seen::FromBody)
-        || immutability::is_immutable_newtype_call(file, func, Seen::FromBody)
+fn is_allowed(file: &FileContext<'_>, func: (Place, When)) -> bool {
+    immutability::is_mutable_callee(file, func)
+        || immutability::is_immutable_callee(file, func)
+        || immutability::is_immutable_newtype_call(file, func)
 }
 
 fn message(ast: &Ast, func: NodeId) -> String {

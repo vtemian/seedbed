@@ -11,6 +11,18 @@ star import makes it a name the star may give.
 Inside `class Foo`, `global __x` declares the module name `_Foo__x`. ruff does not mangle the
 declaration and reports a read of `_Foo__x` as undefined.
 
+### after-an-unchecked-function
+
+ruff looks again at every lambda and then every loop once the file is read and stays in the
+context of the last one. When that one is in a `@no_type_check` function, ruff drops every undefined
+name of the file: after `@no_type_check` and `def f(xs): return sorted(xs, key=lambda x: x)`, a bare
+`missing` at module level is not reported.
+
+### a-private-name-read-in-a-class
+
+Inside `class A`, Python reads `__MSG` as `_A__MSG`, so `__MSG = "x"` at module level does not bind it
+and the read raises `NameError`. ruff does not mangle the read and takes the module name.
+
 ## redefined-while-unused
 
 ### a-definition-that-declares-itself-global
@@ -32,6 +44,13 @@ refuses the assignment (`name 'x' is assigned to before global declaration`). Th
 
 `(x): int` in a function neither binds `x` nor makes it local, so there is no unused local. ruff
 reports one.
+
+## unused-import
+
+### a-private-name-read-in-a-class
+
+After `from mod import __helper`, a read of `__helper` inside `class A` is a read of `_A__helper`, so
+nothing uses the import. ruff does not mangle the read and counts it as a use.
 
 ## unused-variable
 

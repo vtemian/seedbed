@@ -1,11 +1,10 @@
 use seedbed_python::TextRange;
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::{QualifiedName, Root};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::bandit_config::{network, secrets, templates};
 use crate::ruff::call_arguments::{self, Call};
-use crate::ruff::own_names;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
 use crate::run::FileContext;
 
@@ -49,10 +48,6 @@ impl Matches {
     }
 }
 
-pub(super) fn path_of(name: QualifiedName) -> Option<String> {
-    (name.root == Root::Absolute).then_some(name.path)
-}
-
 pub(super) fn report(file: &FileContext<'_>, found: &mut Diagnostics, code: Code) {
     let matches = file.shared.config.get_or_init(|| matches_in(file));
     for matched in matches.iter().filter(|matched| matched.code == code) {
@@ -68,8 +63,7 @@ fn matches_in(file: &FileContext<'_>) -> Vec<Match> {
         };
         let target = Target { file, site, call };
         network::host_key(target, &mut matches);
-        let Some(name) = own_names::callee(file, site).filter(|name| name.root == Root::Absolute)
-        else {
+        let Some(name) = seen_name::callee(file, site) else {
             continue;
         };
         let Some((library, rest)) = name.path.split_once('.') else {

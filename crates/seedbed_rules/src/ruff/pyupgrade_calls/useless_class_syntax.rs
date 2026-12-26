@@ -3,6 +3,7 @@ use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::resolved_names;
+use crate::ruff::seen_name::When;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -69,7 +70,7 @@ fn check_object(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn is_object(file: &FileContext<'_>, site: Site<'_>, base: NodeId) -> bool {
-    resolved_names::is_builtin_named_from(file, (site.place(base), site.place(site.node)), "object")
+    resolved_names::is_builtin_when(file, (site.place(base), When::After(site.node)), "object")
 }
 
 fn check_parentheses(file: &FileContext<'_>, found: &mut Diagnostics) {

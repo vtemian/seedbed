@@ -26,7 +26,7 @@ class Module:
                 found.append(node)
         return found[::-1]
 
-    def end(self, node: ast.expr | ast.stmt) -> tuple[int, int]:
+    def end(self, node: ast.expr | ast.stmt | ast.alias) -> tuple[int, int]:
         line, column = node.end_lineno or node.lineno, node.end_col_offset or 0
         return line, len(self.lines[line - 1].encode()[:column].decode()) + 1
 

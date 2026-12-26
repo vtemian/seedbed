@@ -2,7 +2,7 @@ use seedbed_python::{Expr, NodeKind};
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{sites, target_version};
+use crate::ruff::{seen_name, sites, target_version};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -24,8 +24,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             continue;
         };
         if site.ast.identifier(*attr) == "utc"
-            && site
-                .name(file, site.node)
+            && seen_name::qualified_name(file, site.place(site.node))
                 .is_some_and(|name| name.is("datetime.timezone.utc"))
         {
             let message = "use the datetime.UTC alias".to_owned();

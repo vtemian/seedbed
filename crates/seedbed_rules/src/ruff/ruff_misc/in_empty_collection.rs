@@ -3,23 +3,23 @@ use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::ruff_misc::builtin_names::builtin_among;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
 const EMPTY_WHEN_BARE: &[&str] = &[
-    "builtins.list",
-    "builtins.tuple",
-    "builtins.set",
-    "builtins.frozenset",
-    "builtins.dict",
-    "builtins.bytes",
-    "builtins.bytearray",
-    "builtins.str",
+    "list",
+    "tuple",
+    "set",
+    "frozenset",
+    "dict",
+    "bytes",
+    "bytearray",
+    "str",
 ];
 
-const EMPTY_WHEN_GIVEN_EMPTY: &[&str] = &["builtins.set", "builtins.frozenset"];
+const EMPTY_WHEN_GIVEN_EMPTY: &[&str] = &["set", "frozenset"];
 
 pub(super) const IN_EMPTY_COLLECTION: Rule = Rule {
     name: "in-empty-collection",
@@ -70,10 +70,18 @@ fn is_empty(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
             return is_empty_text(ast, node);
         };
         if call.args.is_empty() && call.keywords.is_empty() {
-            return builtin_among(file, site, call.func, EMPTY_WHEN_BARE);
+            return resolved_names::builtin_among(file, site.place(call.func), EMPTY_WHEN_BARE)
+                .is_some();
         }
         match call.positional(0) {
-            Some(first) if builtin_among(file, site, call.func, EMPTY_WHEN_GIVEN_EMPTY) => {
+            Some(first)
+                if resolved_names::builtin_among(
+                    file,
+                    site.place(call.func),
+                    EMPTY_WHEN_GIVEN_EMPTY,
+                )
+                .is_some() =>
+            {
                 node = first;
             }
             _ => return false,

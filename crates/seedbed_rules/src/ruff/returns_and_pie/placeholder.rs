@@ -1,10 +1,11 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, BlockName, Constant, NodeType};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::if_chain;
 use crate::ruff::returns_and_pie::function;
+use crate::ruff::seen_name;
 use crate::ruff::type_checking;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -90,7 +91,7 @@ fn is_keeper(file: &FileContext<'_>, parent: NodeId, child: NodeId) -> bool {
         return ast
             .list(*decorator_list)
             .iter()
-            .any(|decorator| called_names::is_any(file, *decorator, ABSTRACT));
+            .any(|decorator| seen_name::is_any(file, Place::file(*decorator), ABSTRACT));
     }
     let NodeKind::Stmt(Stmt::If { test, .. }) = kind else {
         return false;
@@ -106,5 +107,5 @@ fn is_protocol(file: &FileContext<'_>, base: NodeId) -> bool {
     } else {
         base
     };
-    called_names::is_any(file, class, PROTOCOLS)
+    seen_name::is_any(file, Place::file(class), PROTOCOLS)
 }

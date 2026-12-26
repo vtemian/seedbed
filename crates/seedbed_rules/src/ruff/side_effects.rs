@@ -2,7 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::Ast;
 use seedbed_python_semantic::Place;
 
-use crate::ruff::star_builtins;
+use crate::ruff::seen_name;
 use crate::run::FileContext;
 
 pub(super) fn contains_effect(file: &FileContext<'_>, node: NodeId) -> bool {
@@ -10,7 +10,7 @@ pub(super) fn contains_effect(file: &FileContext<'_>, node: NodeId) -> bool {
 }
 
 pub(super) fn contains_effect_at(file: &FileContext<'_>, place: Place) -> bool {
-    let is_builtin = |node| star_builtins::is_unbound(file, Place { node, ..place });
+    let is_builtin = |node| seen_name::is_builtin(file, Place { node, ..place });
     contains_effect_in(file.semantic.tree(file.ast, place), &is_builtin, place.node)
 }
 

@@ -309,14 +309,6 @@ impl Semantic {
     }
 
     #[must_use]
-    pub fn closest_bindings(&self, reference: &Reference) -> Vec<BindingId> {
-        let Resolution::Symbol(symbol) = reference.resolution else {
-            return Vec::new();
-        };
-        reaching::close(self, symbol, reference, reaching::ENOUGH)
-    }
-
-    #[must_use]
     pub fn may_name(&self, ast: &Ast, place: Place, paths: &[&str]) -> bool {
         qualified::may_name(self, ast, place, paths)
     }

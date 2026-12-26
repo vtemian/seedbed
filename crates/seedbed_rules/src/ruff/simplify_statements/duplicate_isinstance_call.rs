@@ -2,8 +2,9 @@ use seedbed_python::{BoolOperator, Expr, NodeId, NodeKind};
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::comparable;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{called, comparable};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -61,13 +62,6 @@ fn isinstance_target(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> Op
     if keywords.len != 0 {
         return None;
     }
-    let wanted = "builtins.isinstance";
-    let is_wanted = if site.quoted.is_none() {
-        called::is(file, node, wanted)
-    } else {
-        file.semantic
-            .qualified_name(file.ast, site.place(*func))
-            .is_some_and(|name| name.is(wanted))
-    };
+    let is_wanted = resolved_names::is_builtin_named(file, site.place(*func), "isinstance");
     is_wanted.then_some(*target)
 }

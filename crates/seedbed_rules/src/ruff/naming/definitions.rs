@@ -4,9 +4,9 @@ use seedbed_python_semantic::{Place, ScopeKind};
 
 use super::casing::{is_ignored, is_lowercase};
 use crate::diagnostic::Diagnostics;
-use crate::ruff::class_bases::{self, Lookup};
+use crate::ruff::class_bases;
 use crate::ruff::naming::arguments::{enclosing_kind, is_decorated_as};
-use crate::ruff::star_builtins;
+use crate::ruff::seen_name::{self, When};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -118,14 +118,18 @@ fn overrides_by_base(file: &FileContext<'_>, function: &Named<'_>) -> bool {
     let Some(class) = file.ast.parent(function.node) else {
         return false;
     };
-    class_bases::any_base(file, class, Lookup::AsWritten, |base| {
-        star_builtins::qualified_name(file, base)
+    class_bases::any_base(file, (class, When::After(function.node)), |base| {
+        seen_name::qualified_name(file, Place::file(base))
             .is_some_and(|name| bases.iter().any(|path| name.is(path)))
-            || is_own_class(file, base, bases)
+            || is_own_class(file, (base, function.node), bases)
     })
 }
 
-fn is_own_class(file: &FileContext<'_>, base: NodeId, paths: &[&str]) -> bool {
+fn is_own_class(
+    file: &FileContext<'_>,
+    (base, function): (NodeId, NodeId),
+    paths: &[&str],
+) -> bool {
     let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(base) else {
         return false;
     };
@@ -136,7 +140,7 @@ fn is_own_class(file: &FileContext<'_>, base: NodeId, paths: &[&str]) -> bool {
     paths.iter().any(|path| {
         path.rsplit_once('.')
             .is_some_and(|(owner, member)| owner == module.name && member == name)
-    }) && class_bases::local_class(file, base, Lookup::AsWritten).is_some()
+    }) && class_bases::local_class(file, base, When::After(function)).is_some()
 }
 
 fn dunder_names(file: &FileContext<'_>, found: &mut Diagnostics) {

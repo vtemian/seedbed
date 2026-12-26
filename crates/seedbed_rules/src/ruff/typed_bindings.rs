@@ -1,10 +1,12 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Field;
-use seedbed_python_semantic::{Binding, BindingKind, Place, Target};
+use seedbed_python_semantic::{Binding, BindingKind, Place};
 
+use crate::ruff::binding_facts::{self, Flavor};
 use crate::ruff::python_type::{self, PythonType, Resolved};
 use crate::ruff::reached_binding;
-use crate::ruff::{seen_module, seen_name, sites};
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::run::FileContext;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -14,6 +16,7 @@ pub(super) enum Wanted {
     Int,
     List,
     Str,
+    Tuple,
 }
 
 impl Wanted {
@@ -24,6 +27,7 @@ impl Wanted {
             Self::Int => PythonType::Integer,
             Self::List => PythonType::List,
             Self::Str => PythonType::String,
+            Self::Tuple => PythonType::Tuple,
         }
     }
 
@@ -31,6 +35,7 @@ impl Wanted {
         match self {
             Self::Dict => &["typing.Dict", "typing_extensions.Dict", "_typeshed.Dict"],
             Self::List => &["typing.List", "typing_extensions.List", "_typeshed.List"],
+            Self::Tuple => &["typing.Tuple", "typing_extensions.Tuple", "_typeshed.Tuple"],
             Self::Bytes | Self::Int | Self::Str => &[],
         }
     }
@@ -42,6 +47,7 @@ impl Wanted {
             Self::Int => "int",
             Self::List => "list",
             Self::Str => "str",
+            Self::Tuple => "tuple",
         }
     }
 }
@@ -62,7 +68,7 @@ pub(super) fn only_value(file: &FileContext<'_>, place: Place) -> Option<NodeId>
 }
 
 pub(super) fn value_of(file: &FileContext<'_>, binding: &Binding) -> Option<NodeId> {
-    if binding.place.quoted.is_some() {
+    if is_untyped(file, binding) {
         return None;
     }
     match binding.kind {
@@ -84,6 +90,10 @@ pub(super) fn value_of(file: &FileContext<'_>, binding: &Binding) -> Option<Node
         | BindingKind::HandlerEnd
         | BindingKind::Deletion => None,
     }
+}
+
+fn is_untyped(file: &FileContext<'_>, binding: &Binding) -> bool {
+    binding.place.quoted.is_some() || binding_facts::flavor(file, binding) == Flavor::Export
 }
 
 #[derive(Clone, Copy)]
@@ -111,14 +121,12 @@ pub(super) fn is_of(
 
 fn is_sought(sought: Sought<'_, '_>, binding: &Binding) -> bool {
     let Sought { file, wanted, .. } = sought;
-    if binding.place.quoted.is_some() {
+    if is_untyped(file, binding) {
         return false;
     }
     let annotation = match binding.kind {
         BindingKind::Parameter => {
-            if matches!(wanted, Wanted::Dict)
-                && file.ast.field(binding.place.node) == Some(Field::Kwarg)
-            {
+            if packed(file, binding.place.node) == Some(wanted) {
                 return true;
             }
             parameter_annotation(file, binding.place.node)
@@ -169,20 +177,24 @@ fn names_any(sought: Sought<'_, '_>, node: NodeId, paths: &[&str]) -> bool {
         wanted,
         place,
     } = sought;
-    let builtin = wanted.builtin();
-    let now = place.quoted.map_or(place.node, |_| node);
-    let sees_builtins = seen_module::is_seen(file, sites::written(file, now), "builtins");
-    let is_plain = matches!(
-        file.ast.kind(node),
-        NodeKind::Expr(Expr::Name { id, .. }) if file.ast.identifier(*id) == builtin
-    );
-    if is_plain && !sees_builtins {
-        return seen_name::target(file, place, builtin) == Target::Builtin;
+    let when = When::Before(place);
+    let read = Place::file(node);
+    resolved_names::is_builtin_when(file, (read, when), wanted.builtin())
+        || !paths.is_empty()
+            && seen_name::qualified_name_when(file, read, when)
+                .is_some_and(|name| paths.iter().any(|path| name.is(path)))
+}
+
+fn packed(file: &FileContext<'_>, parameter: NodeId) -> Option<Wanted> {
+    let owner = file.ast.parent(file.ast.parent(parameter)?)?;
+    if let NodeKind::Expr(_) = file.ast.kind(owner) {
+        return None;
     }
-    seen_name::qualified_name_from(file, Place::file(node), Some(place)).is_some_and(|name| {
-        let is_builtin = name.path.strip_prefix("builtins.") == Some(builtin);
-        name.is(&name.path) && (is_builtin && sees_builtins || paths.contains(&name.path.as_str()))
-    })
+    match file.ast.field(parameter) {
+        Some(Field::Kwarg) => Some(Wanted::Dict),
+        Some(Field::Vararg) => Some(Wanted::Tuple),
+        Some(_) | None => None,
+    }
 }
 
 fn parameter_annotation(file: &FileContext<'_>, node: NodeId) -> Option<NodeId> {

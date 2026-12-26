@@ -1,8 +1,11 @@
 use seedbed_python::{NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{call_arguments, star_builtins};
+use crate::ruff::call_arguments;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::When;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -25,8 +28,11 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
                 continue;
             };
             if file.ast.identifier(arg) == "metaclass"
-                && star_builtins::qualified_name(file, value)
-                    .is_some_and(|name| name.is("builtins.type"))
+                && resolved_names::is_builtin_when(
+                    file,
+                    (Place::file(value), When::After(class)),
+                    "type",
+                )
             {
                 let name = file.ast.identifier(*name);
                 let message = format!("class {name} uses metaclass=type, which is redundant");

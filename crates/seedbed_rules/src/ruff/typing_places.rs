@@ -4,7 +4,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
 use seedbed_python_ast::{Ast, NodeType};
 use seedbed_python_semantic::{Place, QualifiedName};
 
-use crate::ruff::seen_name;
+use crate::ruff::seen_name::{self, When};
 use crate::run::FileContext;
 
 const TYPING: [&str; 3] = ["typing", "typing_extensions", "_typeshed"];
@@ -52,6 +52,28 @@ pub(super) fn typing_member(name: &QualifiedName) -> Option<&str> {
 pub(super) fn is_typing(file: &FileContext<'_>, place: Place, member: &str) -> bool {
     may_end_with(file, place, member)
         && name_of(file, place).is_some_and(|name| typing_member(&name) == Some(member))
+}
+
+pub(super) fn annotates(
+    file: &FileContext<'_>,
+    (statement, annotation): (NodeId, NodeId),
+    member: &str,
+) -> bool {
+    is_typing_when(
+        file,
+        (Place::file(annotation), When::After(statement)),
+        member,
+    )
+}
+
+pub(super) fn is_typing_when(
+    file: &FileContext<'_>,
+    (place, when): (Place, When),
+    member: &str,
+) -> bool {
+    may_end_with(file, place, member)
+        && seen_name::qualified_name_when(file, place, when)
+            .is_some_and(|name| typing_member(&name) == Some(member))
 }
 
 fn may_end_with(file: &FileContext<'_>, place: Place, member: &str) -> bool {

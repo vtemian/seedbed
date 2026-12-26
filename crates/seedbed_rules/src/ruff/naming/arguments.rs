@@ -7,15 +7,17 @@ use seedbed_python_semantic::{Place, QualifiedName, ScopeKind};
 use super::casing::{is_ignored, is_lowercase};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::class_bases::{self, Lookup};
-use crate::ruff::method_kind::is_marked;
+use crate::ruff::class_bases;
+use crate::ruff::method_kind::{MethodKind, method_kind};
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites;
-use crate::ruff::star_builtins;
 use crate::ruff::typing_places;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const METACLASSES: [&str; 4] = [
+const METACLASSES: [&str; 5] = [
+    ".type",
     "builtins.type",
     "abc.ABCMeta",
     "enum.EnumMeta",
@@ -90,10 +92,8 @@ fn decorators(ast: &Ast, function: NodeId) -> &[NodeId] {
 
 pub(super) fn is_decorated_as(file: &FileContext<'_>, function: NodeId, members: &[&str]) -> bool {
     decorators(file.ast, function).iter().any(|decorator| {
-        let names = file
-            .semantic
-            .qualified_names(file.ast, Place::file(*decorator));
-        let member = names.last().and_then(typing_places::typing_member);
+        let name = seen_name::qualified_name(file, Place::file(*decorator));
+        let member = name.as_ref().and_then(typing_places::typing_member);
         member.is_some_and(|member| members.contains(&member))
     })
 }
@@ -210,24 +210,10 @@ fn receiver(
     class: NodeId,
     metaclasses: &mut HashMap<u32, Metaclass>,
 ) -> Option<Receiver> {
-    if is_marked(
-        file,
-        function,
-        &["builtins.staticmethod", "abc.abstractstaticmethod"],
-    ) {
-        return None;
-    }
-    if is_marked(
-        file,
-        function,
-        &["builtins.classmethod", "abc.abstractclassmethod"],
-    ) {
-        return Some(Receiver::Class);
-    }
-    match file.ast.function_name(function).as_deref() {
-        Some("__new__") => None,
-        Some("__init_subclass__" | "__class_getitem__") => Some(Receiver::Class),
-        _ => match *metaclasses
+    match method_kind(file, function)? {
+        MethodKind::Static | MethodKind::New => None,
+        MethodKind::Class => Some(Receiver::Class),
+        MethodKind::Instance => match *metaclasses
             .entry(class.0)
             .or_insert_with(|| metaclass(file, class))
         {
@@ -239,23 +225,20 @@ fn receiver(
 }
 
 fn named(file: &FileContext<'_>, node: NodeId) -> Option<QualifiedName> {
-    star_builtins::qualified_name(file, node).or_else(|| {
-        let mut names = file.semantic.qualified_names(file.ast, Place::file(node));
-        names.pop()
-    })
+    seen_name::qualified_name_when(file, Place::file(node), When::End)
 }
 
 fn metaclass(file: &FileContext<'_>, class: NodeId) -> Metaclass {
     let mut is_called = false;
-    let is_derived = class_bases::any_base(file, class, Lookup::FromModule, |base| {
+    let is_derived = class_bases::any_base(file, (class, When::End), |base| {
         if let Some(call) = call_arguments::call(file.ast, base) {
             is_called = true;
             return call.args.len() + call.keywords.len() == 1
-                && is_builtin(file, call.func, "builtins.type");
+                && is_builtin(file, call.func, "type");
         }
         let subscripted = class_bases::subscripted(file.ast, base);
         if subscripted.0 != base.0 {
-            return is_builtin(file, subscripted, "builtins.type");
+            return is_builtin(file, subscripted, "type");
         }
         named(file, base).is_some_and(|name| METACLASSES.iter().any(|path| name.is(path)))
     });
@@ -267,8 +250,8 @@ fn metaclass(file: &FileContext<'_>, class: NodeId) -> Metaclass {
     }
 }
 
-fn is_builtin(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
-    named(file, node).is_some_and(|name| name.is(path))
+fn is_builtin(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
+    resolved_names::is_builtin_when(file, (Place::file(node), When::End), name)
 }
 
 fn has_metaclass_constructor(file: &FileContext<'_>, class: NodeId) -> bool {
@@ -304,7 +287,7 @@ fn is_constructor_signature(file: &FileContext<'_>, arguments: NodeId) -> bool {
         && parameters
             .iter()
             .skip(1)
-            .zip(["builtins.str", "builtins.tuple", "builtins.dict"])
+            .zip(["str", "tuple", "dict"])
             .all(|(parameter, wanted)| is_annotated(file, *parameter, wanted))
 }
 

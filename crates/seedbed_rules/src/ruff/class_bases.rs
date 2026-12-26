@@ -2,20 +2,40 @@ use std::collections::HashSet;
 
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Ast;
-use seedbed_python_semantic::{BindingId, BindingKind, Place, Resolution};
+use seedbed_python_semantic::{Binding, BindingKind, Place, Target};
 
+use crate::ruff::seen_name::{self, When};
 use crate::run::FileContext;
 
-#[derive(Clone, Copy)]
-pub(super) enum Lookup {
-    AsWritten,
-    FromModule,
+const ENUMS: [&str; 7] = [
+    "enum.Enum",
+    "enum.Flag",
+    "enum.IntEnum",
+    "enum.IntFlag",
+    "enum.StrEnum",
+    "enum.ReprEnum",
+    "enum.CheckEnum",
+];
+
+pub(super) fn is_enumeration(file: &FileContext<'_>, class: NodeId, when: When) -> bool {
+    any_named_base(file, (class, when), &ENUMS)
+}
+
+pub(super) fn any_named_base(
+    file: &FileContext<'_>,
+    (class, when): (NodeId, When),
+    paths: &[&str],
+) -> bool {
+    any_base(file, (class, when), |base| {
+        let base = Place::file(subscripted(file.ast, base));
+        seen_name::qualified_name_when(file, base, when)
+            .is_some_and(|name| paths.iter().any(|path| name.is(path)))
+    })
 }
 
 pub(super) fn any_base(
     file: &FileContext<'_>,
-    class: NodeId,
-    lookup: Lookup,
+    (class, when): (NodeId, When),
     mut holds: impl FnMut(NodeId) -> bool,
 ) -> bool {
     let mut waiting: Vec<NodeId> = bases(file, class).iter().rev().copied().collect();
@@ -24,7 +44,7 @@ pub(super) fn any_base(
         if holds(base) {
             return true;
         }
-        if let Some(class) = local_class(file, base, lookup)
+        if let Some(class) = local_class(file, base, when)
             && seen.insert(class.0)
         {
             waiting.extend(bases(file, class).iter().rev());
@@ -47,54 +67,66 @@ pub(super) fn subscripted(ast: &Ast, node: NodeId) -> NodeId {
     node
 }
 
-pub(super) fn local_class(file: &FileContext<'_>, base: NodeId, lookup: Lookup) -> Option<NodeId> {
-    let mut node = subscripted(file.ast, base);
+pub(super) fn local_class(file: &FileContext<'_>, base: NodeId, when: When) -> Option<NodeId> {
+    let base = Place::file(subscripted(file.ast, base));
+    class_of(attribute(file, base, when)?)
+}
+
+pub(super) fn attribute<'file>(
+    file: &FileContext<'file>,
+    node: Place,
+    when: When,
+) -> Option<&'file Binding> {
+    attribute_from(file, node, |head, name| {
+        seen_name::target_when(file, (head, when), name)
+    })
+}
+
+pub(super) fn attribute_from<'file>(
+    file: &FileContext<'file>,
+    node: Place,
+    lookup: impl FnOnce(Place, &str) -> Target,
+) -> Option<&'file Binding> {
+    let ast = file.semantic.tree(file.ast, node);
     let mut attributes = Vec::new();
-    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(node) {
+    let mut head = node;
+    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(head.node) {
         attributes.push(*attr);
-        node = *value;
+        head.node = *value;
     }
-    let mut found = head_binding(file, node, lookup);
-    while let Some(attribute) = attributes.pop() {
-        let class = class_of(file, found?)?;
-        let NodeKind::Stmt(Stmt::ClassDef { body, .. }) = file.ast.kind(class) else {
-            return None;
-        };
-        let first = *file.ast.list(*body).first()?;
-        let scope = file.semantic.scope_of(Place::file(first))?;
-        let name = file.ast.identifier(attribute);
-        let symbol = file.semantic.symbol_named(scope, &name)?;
-        found = file.semantic.symbol(symbol).bindings.last().copied();
+    let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(head.node) else {
+        return None;
+    };
+    let Target::Binding(id) = lookup(head, &ast.identifier(*id)) else {
+        return None;
+    };
+    let mut binding = file.semantic.binding(id);
+    for attribute in attributes.into_iter().rev() {
+        binding = member(file, class_of(binding)?, &ast.identifier(attribute))?;
     }
-    class_of(file, found?)
+    Some(binding)
 }
 
-fn head_binding(file: &FileContext<'_>, head: NodeId, lookup: Lookup) -> Option<BindingId> {
+pub(super) fn member<'file>(
+    file: &FileContext<'file>,
+    class: NodeId,
+    name: &str,
+) -> Option<&'file Binding> {
     let semantic = file.semantic;
-    match lookup {
-        Lookup::FromModule => {
-            let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(head) else {
-                return None;
-            };
-            let name = file.ast.identifier(*id);
-            let symbol = semantic.symbol_named(semantic.module_scope(), &name)?;
-            semantic.symbol(symbol).bindings.last().copied()
-        }
-        Lookup::AsWritten => {
-            let reference = semantic.reference_at(Place::file(head))?;
-            let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
-                return None;
-            };
-            let start = file.ast.range(head).start;
-            let mut bindings = semantic.symbol(symbol).bindings.iter().rev();
-            bindings
-                .find(|binding| semantic.binding(**binding).range.start < start)
-                .copied()
-        }
-    }
+    let NodeKind::Stmt(Stmt::ClassDef { body, .. }) = file.ast.kind(class) else {
+        return None;
+    };
+    let first = file.ast.list(*body).first()?;
+    let symbol = semantic.symbol_named(semantic.scope_of(Place::file(*first))?, name)?;
+    let bindings = semantic.symbol(symbol).bindings.iter();
+    let mut found = bindings.map(|id| semantic.binding(*id));
+    found
+        .clone()
+        .rfind(|binding| binding.kind != BindingKind::Declaration)
+        .or_else(|| found.next_back())
 }
 
-fn class_of(file: &FileContext<'_>, binding: BindingId) -> Option<NodeId> {
-    let binding = file.semantic.binding(binding);
-    (binding.kind == BindingKind::Class).then_some(binding.place.node)
+pub(super) fn class_of(binding: &Binding) -> Option<NodeId> {
+    let is_class = binding.kind == BindingKind::Class && binding.place.quoted.is_none();
+    is_class.then_some(binding.place.node)
 }

@@ -4,7 +4,7 @@ use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::{own_module, target_version, typing_places};
+use crate::ruff::{seen_name, target_version, typing_places};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -63,11 +63,11 @@ fn abstract_classes<'run>(
             }
             let is_abstract = bases
                 .iter()
-                .any(|base| own_module::names(file, *base, "abc.ABC"))
+                .any(|base| seen_name::is_any(file, Place::file(*base), &["abc.ABC"]))
                 || keywords.iter().any(|keyword| {
                     call_arguments::keyword_parts(ast, *keyword).is_some_and(|(arg, value)| {
                         arg.is_some_and(|arg| ast.identifier(arg) == "metaclass")
-                            && own_module::names(file, value, "abc.ABCMeta")
+                            && seen_name::is_any(file, Place::file(value), &["abc.ABCMeta"])
                     })
                 });
             is_abstract.then_some(AbstractClass {
@@ -115,7 +115,7 @@ fn has_abstract_decorator(file: &FileContext<'_>, method: &Method<'_>) -> bool {
     method.decorators.iter().any(|decorator| {
         ABSTRACT
             .iter()
-            .any(|path| own_module::names(file, *decorator, path))
+            .any(|path| seen_name::is_any(file, Place::file(*decorator), &[path]))
     })
 }
 

@@ -4,8 +4,9 @@ use seedbed_python_ast::{Ast, Field, NodeType};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
 use crate::ruff::comparable;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -110,8 +111,7 @@ fn is_tested(file: &FileContext<'_>, site: Site<'_>, (parent, child): (NodeId, N
     }
     call_arguments::call(ast, parent).is_some_and(|call| {
         call.args.first().is_some_and(|first| first.0 == child.0)
-            && star_builtins::name_at(file, site, call.func)
-                .is_some_and(|name| name.is("builtins.bool"))
+            && resolved_names::is_builtin_named(file, site.place(call.func), "bool")
     })
 }
 
@@ -153,10 +153,11 @@ fn acts(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
 }
 
 fn builds_empty(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
-    matches!(site.ast.kind(func), NodeKind::Expr(Expr::Name { .. }))
-        && EMPTY_BUILDERS
-            .iter()
-            .any(|builder| star_builtins::is_builtin(file, site, func, builder))
+    let NodeKind::Expr(Expr::Name { id, .. }) = site.ast.kind(func) else {
+        return false;
+    };
+    EMPTY_BUILDERS.contains(&&*site.ast.identifier(*id))
+        && seen_name::is_builtin(file, site.place(func))
 }
 
 fn is_safe_operand(ast: &Ast, node: NodeId) -> bool {

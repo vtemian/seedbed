@@ -1,9 +1,9 @@
 use seedbed_python::{ExceptHandler, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::Resolution;
 
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::run::FileContext;
 
 pub(super) fn walk(ast: &Ast, roots: &[NodeId], mut visit: impl FnMut(NodeId) -> bool) {
@@ -119,20 +119,7 @@ pub(super) fn is_builtin(
     node: NodeId,
     names: &[&str],
 ) -> bool {
-    if !matches!(
-        site.ast.kind(node),
-        NodeKind::Expr(Expr::Name { .. } | Expr::Attribute { .. })
-    ) {
-        return false;
-    }
-    let resolved = site.name(file, node).is_some_and(|name| {
-        let found = name.path.strip_prefix("builtins.");
-        found.is_some_and(|found| names.contains(&found) && name.is(&name.path))
-    });
-    resolved
-        || names
-            .iter()
-            .any(|name| star_builtins::is_builtin(file, site, node, name))
+    resolved_names::builtin_among(file, site.place(node), names).is_some()
 }
 
 pub(super) fn is_bare_builtin(
@@ -145,14 +132,5 @@ pub(super) fn is_bare_builtin(
         return false;
     };
     let written = site.ast.identifier(*id);
-    let is_imported = file
-        .semantic
-        .reference_at(site.place(node))
-        .is_some_and(|reference| {
-            matches!(
-                file.semantic.reference(reference).resolution,
-                Resolution::Symbol(_)
-            )
-        });
-    names.contains(&&*written) && !is_imported && is_builtin(file, site, node, names)
+    names.contains(&&*written) && seen_name::is_builtin(file, site.place(node))
 }

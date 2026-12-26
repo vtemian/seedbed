@@ -2,7 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Constant, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::{self, Tree};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -110,7 +110,6 @@ fn zero_start(file: &FileContext<'_>, tree: Tree<'_>, call: NodeId) -> Option<No
         return None;
     };
     let is_range = value.small() == Some(0)
-        && called_names::builtin_or_path(file, tree.place(*func)).as_deref()
-            == Some("builtins.range");
+        && resolved_names::is_builtin_named(file, tree.place(*func), "range");
     is_range.then_some(*start)
 }

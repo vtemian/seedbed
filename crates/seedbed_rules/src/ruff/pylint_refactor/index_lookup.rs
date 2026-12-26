@@ -2,8 +2,7 @@ use seedbed_python::{Comprehension, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
-use crate::ruff::pylint_refactor::names;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::{self, Tree};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -32,12 +31,6 @@ enum Source {
     Sequence,
 }
 
-#[derive(Clone, Copy)]
-struct Lookup {
-    source: Source,
-    imports: names::Imports,
-}
-
 struct Looped<'ast> {
     sequence: std::borrow::Cow<'ast, str>,
     index: std::borrow::Cow<'ast, str>,
@@ -60,12 +53,8 @@ fn check_lookups(file: &FileContext<'_>, source: Source, found: &mut Diagnostics
     if !file.ast.source().contains(wanted) {
         return;
     }
-    let lookup = Lookup {
-        source,
-        imports: names::Imports::of(file),
-    };
     for node in file.ast.of_kinds(&[NodeType::For, NodeType::AsyncFor]) {
-        check_loop(file, lookup, node, found);
+        check_loop(file, source, node, found);
     }
     let kinds = [
         NodeType::ListComp,
@@ -75,13 +64,12 @@ fn check_lookups(file: &FileContext<'_>, source: Source, found: &mut Diagnostics
     ];
     for tree in trees::with_quoted(file) {
         for node in tree.ast.of_kinds(&kinds) {
-            check_comprehension(file, lookup, (tree, node), found);
+            check_comprehension(file, source, (tree, node), found);
         }
     }
 }
 
-fn check_loop(file: &FileContext<'_>, lookup: Lookup, node: NodeId, found: &mut Diagnostics) {
-    let source = lookup.source;
+fn check_loop(file: &FileContext<'_>, source: Source, node: NodeId, found: &mut Diagnostics) {
     let ast = file.ast;
     let NodeKind::Stmt(
         Stmt::For {
@@ -103,7 +91,7 @@ fn check_loop(file: &FileContext<'_>, lookup: Lookup, node: NodeId, found: &mut 
         return;
     };
     let tree = trees::with_quoted(file).next();
-    let Some(looped) = tree.and_then(|tree| looped(file, lookup, tree, (*iter, *target))) else {
+    let Some(looped) = tree.and_then(|tree| looped(file, source, tree, (*iter, *target))) else {
         return;
     };
     let mut roots = ast.list(*body).to_vec();
@@ -117,11 +105,10 @@ fn check_loop(file: &FileContext<'_>, lookup: Lookup, node: NodeId, found: &mut 
 
 fn check_comprehension(
     file: &FileContext<'_>,
-    lookup: Lookup,
+    source: Source,
     (tree, node): (Tree<'_>, NodeId),
     found: &mut Diagnostics,
 ) {
-    let source = lookup.source;
     let ast = tree.ast;
     let NodeKind::Expr(
         Expr::ListComp { elt, generators }
@@ -143,7 +130,7 @@ fn check_comprehension(
         else {
             continue;
         };
-        let Some(looped) = looped(file, lookup, tree, (*iter, *target)) else {
+        let Some(looped) = looped(file, source, tree, (*iter, *target)) else {
             match source {
                 Source::Dict => continue,
                 Source::Sequence => return,
@@ -175,7 +162,7 @@ fn name(ast: &Ast, node: NodeId) -> Option<std::borrow::Cow<'_, str>> {
 
 fn looped<'tree>(
     file: &FileContext<'_>,
-    lookup: Lookup,
+    source: Source,
     tree: Tree<'tree>,
     (iter, target): (NodeId, NodeId),
 ) -> Option<Looped<'tree>> {
@@ -198,7 +185,7 @@ fn looped<'tree>(
     if index == "_" || value == "_" {
         return None;
     }
-    let sequence = match lookup.source {
+    let sequence = match source {
         Source::Dict => {
             let NodeKind::Expr(Expr::Attribute {
                 value: dict, attr, ..
@@ -214,8 +201,7 @@ fn looped<'tree>(
         Source::Sequence => {
             let sequence = name(ast, *ast.list(*args).first()?)?;
             if !starts_at_zero(ast, ast.list(*args), ast.list(*keywords))
-                || !lookup.imports.may_be_builtin(ast, *func, &["enumerate"])
-                || called_names::builtin(file, tree.place(*func)).as_deref() != Some("enumerate")
+                || !resolved_names::is_builtin_named(file, tree.place(*func), "enumerate")
             {
                 return None;
             }

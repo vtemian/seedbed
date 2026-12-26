@@ -2,7 +2,7 @@ use seedbed_python::{NodeId, NodeKind, Stmt};
 use seedbed_python_semantic::{Place, ScopeKind};
 
 use crate::ruff::call_arguments;
-use crate::ruff::star_builtins;
+use crate::ruff::seen_name;
 use crate::run::FileContext;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -20,14 +20,22 @@ pub(super) fn method_kind(file: &FileContext<'_>, function: NodeId) -> Option<Me
     if is_marked(
         file,
         function,
-        &["builtins.staticmethod", "abc.abstractstaticmethod"],
+        &[
+            ".staticmethod",
+            "builtins.staticmethod",
+            "abc.abstractstaticmethod",
+        ],
     ) {
         return Some(MethodKind::Static);
     }
     if is_marked(
         file,
         function,
-        &["builtins.classmethod", "abc.abstractclassmethod"],
+        &[
+            ".classmethod",
+            "builtins.classmethod",
+            "abc.abstractclassmethod",
+        ],
     ) {
         return Some(MethodKind::Class);
     }
@@ -50,7 +58,7 @@ pub(super) fn parent_scope(file: &FileContext<'_>, function: NodeId) -> Option<S
     None
 }
 
-pub(super) fn is_marked(file: &FileContext<'_>, function: NodeId, paths: &[&str]) -> bool {
+fn is_marked(file: &FileContext<'_>, function: NodeId, paths: &[&str]) -> bool {
     let NodeKind::Stmt(
         Stmt::FunctionDef { decorator_list, .. } | Stmt::AsyncFunctionDef { decorator_list, .. },
     ) = file.ast.kind(function)
@@ -60,11 +68,7 @@ pub(super) fn is_marked(file: &FileContext<'_>, function: NodeId, paths: &[&str]
     file.ast.list(*decorator_list).iter().any(|decorator| {
         let callable =
             call_arguments::call(file.ast, *decorator).map_or(*decorator, |call| call.func);
-        let name = star_builtins::qualified_name(file, callable).or_else(|| {
-            file.semantic
-                .qualified_names(file.ast, Place::file(callable))
-                .pop()
-        });
+        let name = seen_name::qualified_name(file, Place::file(callable));
         name.is_some_and(|name| paths.iter().any(|path| name.is(path)))
     })
 }

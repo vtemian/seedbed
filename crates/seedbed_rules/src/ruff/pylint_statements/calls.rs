@@ -1,10 +1,12 @@
 use seedbed_python::{Arguments, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{Resolution, ScopeKind};
+use seedbed_python_semantic::{ScopeKind, Target};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::method_kind::{self, MethodKind};
+use crate::ruff::reached_binding;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -47,13 +49,7 @@ fn bare_super(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn is_in_method(file: &FileContext<'_>, site: Site<'_>, name: NodeId) -> bool {
     let place = site.place(name);
-    let is_builtin = file.semantic.reference_at(place).is_some_and(|reference| {
-        matches!(
-            file.semantic.reference(reference).resolution,
-            Resolution::Builtin | Resolution::BuiltinOrStar
-        )
-    });
-    if !is_builtin {
+    if seen_name::target(file, place, "super") != Target::Builtin {
         return false;
     }
     let Some(scope) = file.semantic.scope_of(place) else {
@@ -161,13 +157,8 @@ fn uses_own_names(file: &FileContext<'_>, site: Site<'_>, (body, func): (NodeId,
     let own = file.semantic.scope_of(site.place(body));
     let mut waiting = vec![func];
     while let Some(node) = waiting.pop() {
-        let symbol = file
-            .semantic
-            .reference_at(site.place(node))
-            .map(|reference| file.semantic.reference(reference).resolution);
-        if let Some(Resolution::Symbol(symbol)) = symbol
-            && matches!(site.ast.kind(node), NodeKind::Expr(Expr::Name { .. }))
-            && Some(file.semantic.symbol(symbol).scope) == own
+        if reached_binding::resolve(file, site.place(node))
+            .is_some_and(|found| Some(file.semantic.binding(found.id).scope) == own)
         {
             return true;
         }

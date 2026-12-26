@@ -3,9 +3,11 @@ use std::cmp::Ordering;
 use seedbed_project::PythonVersion;
 use seedbed_python::{CmpOperator, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Integer, NodeType};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{constant_values, star_builtins};
+use crate::ruff::constant_values;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -108,7 +110,7 @@ fn is_version(file: &FileContext<'_>, node: NodeId) -> bool {
         matches!(
             file.ast.kind(node),
             NodeKind::Expr(Expr::Name { .. } | Expr::Attribute { .. })
-        ) && star_builtins::qualified_name(file, node).is_some_and(|name| name.is(path))
+        ) && seen_name::qualified_name(file, Place::file(node)).is_some_and(|name| name.is(path))
     };
     names(sliced, "sys.version_info") || names(node, "sys.version_info.major")
 }

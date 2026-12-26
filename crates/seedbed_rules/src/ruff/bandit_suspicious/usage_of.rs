@@ -48,7 +48,7 @@ fn standard(path: &str) -> Option<Usage> {
         | "pandas.read_pickle" => Some(Usage::Pickle),
         "marshal.load" | "marshal.loads" => Some(Usage::Marshal),
         "tempfile.mktemp" => Some(Usage::Mktemp),
-        "builtins.eval" => Some(Usage::Eval),
+        ".eval" | "builtins.eval" => Some(Usage::Eval),
         "django.utils.safestring.mark_safe" | "django.utils.html.mark_safe" => {
             Some(Usage::MarkSafe)
         }

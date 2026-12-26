@@ -1,9 +1,11 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_semantic::Place;
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::identifiers;
+use crate::ruff::resolved_names;
 use crate::ruff::sites;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -32,7 +34,7 @@ fn check_get(file: &FileContext<'_>, found: &mut Diagnostics) {
             continue;
         };
         if constant_name(site.ast, (*object, *name)).is_some()
-            && shared::is_named_at(file, site, func, "builtins.getattr")
+            && resolved_names::is_builtin_named(file, site.place(func), "getattr")
         {
             let message = "do not call `getattr` with a constant attribute value; it is not any \
                            safer than normal property access";
@@ -51,7 +53,7 @@ fn check_set(file: &FileContext<'_>, found: &mut Diagnostics) {
         });
         if is_statement
             && constant_name(file.ast, (*object, *name)).is_some_and(|name| name != "__debug__")
-            && shared::is_named(file, func, "builtins.setattr")
+            && resolved_names::is_builtin_named(file, Place::file(func), "setattr")
         {
             let message = "do not call `setattr` with a constant attribute value; it is not any \
                            safer than normal property access";

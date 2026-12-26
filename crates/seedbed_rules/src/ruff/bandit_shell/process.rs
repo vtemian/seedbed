@@ -1,11 +1,10 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, Constant, NodeType};
-use seedbed_python_semantic::Root;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, own_names, truthiness};
+use crate::ruff::{constant_values, seen_name, truthiness};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -219,7 +218,7 @@ fn processes<'file>(file: &'file FileContext<'file>) -> impl Iterator<Item = Pro
 }
 
 fn kind_of<'file>(file: &FileContext<'file>, site: Site<'file>) -> Option<Kind> {
-    let name = own_names::callee(file, site).filter(|name| name.root == Root::Absolute)?;
+    let name = seen_name::callee(file, site)?;
     let (module, function) = name.path.split_once('.')?;
     match module {
         "os" => match function {
@@ -264,8 +263,7 @@ fn is_trusted(file: &FileContext<'_>, site: Site<'_>, command: NodeId) -> bool {
     }
     let is_trusted_element = |element: NodeId| {
         constant_values::text(site.ast, element).is_some()
-            || site
-                .name(file, element)
+            || seen_name::qualified_name(file, site.place(element))
                 .is_some_and(|name| name.is("sys.executable"))
     };
     if let NodeKind::Expr(Expr::List { elts, .. } | Expr::Tuple { elts, .. }) = site.ast.kind(node)

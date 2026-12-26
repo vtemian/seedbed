@@ -3,7 +3,7 @@ use seedbed_python_ast::{Field, NodeType};
 use seedbed_python_semantic::{Place, ScopeKind};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::seen_name;
+use crate::ruff::seen_name::{self, When};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -66,11 +66,8 @@ fn is_dataclass(file: &FileContext<'_>, (class, function): (NodeId, NodeId)) -> 
             } else {
                 decorator
             };
-            let name = seen_name::qualified_name_from(
-                file,
-                Place::file(func),
-                Some(Place::file(function)),
-            )?;
+            let name =
+                seen_name::qualified_name_when(file, Place::file(func), When::After(function))?;
             if name.is("dataclasses.dataclass") {
                 return Some(true);
             }

@@ -1,8 +1,10 @@
 use seedbed_python::{CmpOperator, Expr, NodeId, NodeKind};
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::{Place, QuotedId, Resolution};
+use seedbed_python_semantic::{Place, QuotedId};
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -153,11 +155,11 @@ fn is_type(file: &FileContext<'_>, side: Place) -> bool {
     let ast = file.semantic.tree(file.ast, side);
     match ast.kind(side.node) {
         NodeKind::Expr(Expr::Call { func, .. }) => {
-            is_named(file, place(side.quoted, *func), "builtins.type")
+            resolved_names::is_builtin_named(file, place(side.quoted, *func), "type")
         }
         NodeKind::Expr(Expr::Name { id, .. }) => {
             let written = &*ast.identifier(*id);
-            TYPES.contains(&written) && is_named(file, side, &format!("builtins.{written}"))
+            TYPES.contains(&written) && seen_name::is_builtin(file, side)
         }
         NodeKind::Mod(_)
         | NodeKind::Stmt(_)
@@ -201,23 +203,5 @@ fn is_dtype(file: &FileContext<'_>, side: Place) -> bool {
 }
 
 fn is_named(file: &FileContext<'_>, expression: Place, path: &str) -> bool {
-    let named = file.semantic.qualified_name(file.ast, expression);
-    named.is_some_and(|name| name.is(path)) || is_hidden_by_star(file, expression, path)
-}
-
-fn is_hidden_by_star(file: &FileContext<'_>, expression: Place, path: &str) -> bool {
-    let ast = file.semantic.tree(file.ast, expression);
-    let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(expression.node) else {
-        return false;
-    };
-    let through_star = file
-        .semantic
-        .reference_at(expression)
-        .is_some_and(|reference| {
-            matches!(
-                file.semantic.reference(reference).resolution,
-                Resolution::BuiltinOrStar
-            )
-        });
-    through_star && path.strip_prefix("builtins.") == Some(&*ast.identifier(*id))
+    seen_name::qualified_name(file, expression).is_some_and(|name| name.is(path))
 }

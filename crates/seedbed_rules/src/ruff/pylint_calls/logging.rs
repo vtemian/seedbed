@@ -1,10 +1,11 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::{BindingKind, Root, Target};
+use seedbed_python_semantic::{BindingKind, Target};
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{call_arguments, constant_values, percent_format, seen_name};
+use crate::ruff::{call_arguments, constant_values, percent_format};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -118,11 +119,9 @@ fn is_logging_call(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool
         return is_logger(file, site, *value);
     }
     seen_name::qualified_name(file, site.place(func)).is_some_and(|name| {
-        name.root == Root::Absolute
-            && name
-                .path
-                .strip_prefix("logging.")
-                .is_some_and(|level| LEVELS.contains(&level))
+        name.path
+            .strip_prefix("logging.")
+            .is_some_and(|level| LEVELS.contains(&level))
     })
 }
 
@@ -142,7 +141,7 @@ fn is_logger(file: &FileContext<'_>, site: Site<'_>, value: NodeId) -> bool {
     };
     let tail = site.ast.identifier(last.unwrap_or(*id));
     let head = site.place(head);
-    let kind = match seen_name::reached(file, head, head) {
+    let kind = match seen_name::reached(file, head, When::Read) {
         Some(Target::Binding(id)) => file.semantic.binding(id).kind,
         Some(Target::Builtin) => return false,
         Some(Target::Implicit | Target::Undefined | Target::Starred) | None => {

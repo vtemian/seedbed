@@ -35,6 +35,7 @@ pub(super) struct Schedule {
     pub(super) deferrals: Vec<Option<Place>>,
     pub(super) regions: Vec<usize>,
     pub(super) scopes: Vec<usize>,
+    pub(super) ranks: Vec<usize>,
 }
 
 struct Annotated {
@@ -89,6 +90,7 @@ pub(super) fn schedule(model: &Semantic, ast: &Ast, is_stub: bool) -> Schedule {
         deferrals,
         regions: found,
         scopes: ids.map(|scope| regions.of_scope(scope)).collect(),
+        ranks,
     }
 }
 

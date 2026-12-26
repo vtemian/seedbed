@@ -2,7 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Stmt};
 use seedbed_python_ast::Ast;
 use seedbed_python_semantic::{Place, ScopeKind};
 
-use crate::ruff::{annotation_context, binding_facts, target_version, type_checking};
+use crate::ruff::{annotation_context, binding_facts, seen_name, target_version, type_checking};
 use crate::run::FileContext;
 
 #[derive(Clone, Copy)]
@@ -123,8 +123,7 @@ fn is_dataclass_field(file: &FileContext<'_>, class: NodeId, annotation: NodeId)
         return false;
     };
     let is_dataclass = file.ast.list(*decorator_list).iter().any(|decorator| {
-        file.semantic
-            .qualified_name(file.ast, Place::file(callable(file.ast, *decorator)))
+        seen_name::qualified_name(file, Place::file(callable(file.ast, *decorator)))
             .is_some_and(|name| name.is("dataclasses.dataclass"))
     });
     if !is_dataclass || !is_bound_before(file, annotation) {
@@ -136,9 +135,7 @@ fn is_dataclass_field(file: &FileContext<'_>, class: NodeId, annotation: NodeId)
         annotation
     };
     binding_facts::is_typing(file, head, "ClassVar")
-        || file
-            .semantic
-            .qualified_name(file.ast, Place::file(head))
+        || seen_name::qualified_name(file, Place::file(head))
             .is_some_and(|name| name.is("dataclasses.InitVar") || name.is("dataclasses.KW_ONLY"))
 }
 

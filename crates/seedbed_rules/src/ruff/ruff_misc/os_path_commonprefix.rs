@@ -1,7 +1,7 @@
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{call_arguments, sites};
+use crate::ruff::{call_arguments, seen_name, sites};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -16,7 +16,7 @@ pub(super) const OS_PATH_COMMONPREFIX: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for site in sites::of_kind(file, NodeType::Call) {
-        if !site.calls(file, "os.path.commonprefix") {
+        if !seen_name::calls(file, site, "os.path.commonprefix") {
             continue;
         }
         let Some(call) = call_arguments::call(site.ast, site.node) else {

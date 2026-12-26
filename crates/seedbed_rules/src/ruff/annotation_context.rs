@@ -1,7 +1,9 @@
 use seedbed_python::{NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Constant, Field};
-use seedbed_python_semantic::{BindingKind, Place, Resolution, ScopeKind};
+use seedbed_python_semantic::{BindingKind, Place, ScopeKind};
 
+use crate::ruff::class_bases;
+use crate::ruff::seen_name::When;
 use crate::ruff::target_version;
 use crate::ruff::type_checking;
 use crate::ruff::typing_places;
@@ -81,17 +83,8 @@ pub(super) fn is_registered_implementation(file: &FileContext<'_>, function: Nod
 }
 
 fn is_dispatcher(file: &FileContext<'_>, name: NodeId) -> bool {
-    let semantic = file.semantic;
-    let Some(reference) = semantic.reference_at(Place::file(name)) else {
-        return false;
-    };
-    let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
-        return false;
-    };
-    let bindings = semantic.symbol(symbol).bindings.iter().rev();
-    let definition = bindings
-        .map(|binding| semantic.binding(*binding))
-        .find(|binding| binding.kind == BindingKind::Function);
+    let definition = class_bases::attribute(file, Place::file(name), When::Read)
+        .filter(|binding| binding.kind == BindingKind::Function);
     definition.is_some_and(|binding| {
         decorators(file, binding.place.node).any(|decorator| {
             typing_places::name_of(file, Place::file(decorator)).is_some_and(|name| {
@@ -153,27 +146,6 @@ fn starts_a_type(file: &FileContext<'_>, node: NodeId) -> bool {
         current = parent;
     }
     true
-}
-
-pub(super) fn is_deferred_in_stub(file: &FileContext<'_>, node: NodeId) -> bool {
-    if !target_version::is_stub(file) {
-        return false;
-    }
-    let mut current = node;
-    loop {
-        if file.semantic.in_type_definition(Place::file(current)) {
-            return true;
-        }
-        let Some(parent) = file.ast.parent(current) else {
-            return false;
-        };
-        if matches!(file.ast.kind(parent), NodeKind::Stmt(_)) {
-            let is_class = matches!(file.ast.kind(parent), NodeKind::Stmt(Stmt::ClassDef { .. }));
-            let field = file.ast.field(current);
-            return is_class && matches!(field, Some(Field::Bases | Field::Keywords));
-        }
-        current = parent;
-    }
 }
 
 pub(super) fn is_lazy_type_expression(file: &FileContext<'_>, node: NodeId) -> bool {

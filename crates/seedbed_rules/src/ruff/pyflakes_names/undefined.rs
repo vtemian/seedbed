@@ -5,6 +5,7 @@ use seedbed_python_semantic::{Place, Reference, ReferenceId, Target};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts;
 use crate::ruff::pyflakes_names::forward_errors;
+use crate::ruff::resolved_names;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -196,9 +197,7 @@ fn handles_name_error(file: &FileContext<'_>, handlers: NodeList) -> bool {
 }
 
 fn is_name_error(file: &FileContext<'_>, node: NodeId) -> bool {
-    file.semantic
-        .qualified_name(file.ast, Place::file(node))
-        .is_some_and(|name| name.is("NameError") || name.is("builtins.NameError"))
+    resolved_names::is_builtin_named(file, Place::file(node), "NameError")
 }
 
 fn forward_annotations(file: &FileContext<'_>, found: &mut Diagnostics) {

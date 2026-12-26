@@ -2,12 +2,13 @@ use std::collections::HashMap;
 
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Operator};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{BindingKind, Place, QualifiedName, QuotedId, Resolution, Root};
+use seedbed_python_semantic::{Place, QualifiedName, QuotedId};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::known_stdlib;
 use crate::ruff::literals;
-use crate::ruff::ruff_collections::names;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::typing_places;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -39,6 +40,7 @@ enum Target {
 struct Hints<'file> {
     file: &'file FileContext<'file>,
     quoted: HashMap<(Option<QuotedId>, u32), QuotedId>,
+    when: When,
 }
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
@@ -46,6 +48,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for arguments in file.ast.of_kind(NodeType::Arguments) {
         for annotation in defaulted(file.ast, arguments) {
             let hints = hints.get_or_insert_with(|| Hints::of(file));
+            hints.when = seen_name::body_start(file, Place::file(arguments));
             if let Some(place) = hints.implicit(Place::file(annotation)) {
                 let message = "the None default needs `| None` in the annotation".to_owned();
                 found.push_range(&file.place, typing_places::range(file, place), message);
@@ -90,7 +93,11 @@ impl<'file> Hints<'file> {
             .quoted()
             .map(|(id, quoted)| ((quoted.place.quoted, quoted.place.node.0), id))
             .collect();
-        Self { file, quoted }
+        Self {
+            file,
+            quoted,
+            when: When::Read,
+        }
     }
 
     fn parsed(&self, place: Place) -> Option<Place> {
@@ -181,7 +188,7 @@ impl<'file> Hints<'file> {
     }
 
     fn subscripted(&self, value: Place, slice: Place) -> Target {
-        let Some(name) = names::resolved(self.file, value) else {
+        let Some(name) = seen_name::qualified_name_when(self.file, value, self.when) else {
             return Target::Open;
         };
         match typing_places::typing_member(&name) {
@@ -189,12 +196,12 @@ impl<'file> Hints<'file> {
             Some("Literal") => Target::Literal(Some(slice)),
             Some("Union") => Target::Union(Some(slice)),
             Some("Annotated") => Target::Annotated(self.elements(slice).first().copied()),
-            _ => self.plain(value, &name),
+            _ => self.plain(&name),
         }
     }
 
     fn named(&self, place: Place) -> Target {
-        let Some(name) = names::resolved(self.file, place) else {
+        let Some(name) = seen_name::qualified_name_when(self.file, place, self.when) else {
             return Target::Open;
         };
         match typing_places::typing_member(&name) {
@@ -204,20 +211,21 @@ impl<'file> Hints<'file> {
             Some("Annotated") => Target::Annotated(None),
             Some("Any") => Target::Any,
             Some("Hashable") => Target::Open,
-            _ if name.is("builtins.object") || name.is("collections.abc.Hashable") => Target::Open,
-            _ => self.plain(place, &name),
+            _ if resolved_names::builtin_member(&name) == Some("object")
+                || name.is("collections.abc.Hashable") =>
+            {
+                Target::Open
+            }
+            _ => self.plain(&name),
         }
     }
 
-    fn plain(&self, place: Place, name: &QualifiedName) -> Target {
-        let module = match name.root {
-            Root::Absolute => name.path.split('.').next(),
-            Root::Relative(_) => self.module(),
-            Root::Local => self.module().filter(|_| self.is_definition(place)),
-        };
+    fn plain(&self, name: &QualifiedName) -> Target {
+        let module = name.path.split('.').next();
         let minor = lowest_minor(self.file.config);
         let is_known = module.is_some_and(|module| {
-            module == "builtins"
+            module.is_empty()
+                || module == "builtins"
                 || module == "typing_extensions"
                 || known_stdlib::is_known(minor, module)
         });
@@ -226,37 +234,6 @@ impl<'file> Hints<'file> {
         } else {
             Target::Open
         }
-    }
-
-    fn module(&self) -> Option<&'file str> {
-        let file = self.file;
-        match file.module {
-            Some(module) => module.name.split('.').next(),
-            None => std::path::Path::new(&file.place.path)
-                .file_stem()
-                .and_then(|stem| stem.to_str()),
-        }
-    }
-
-    fn is_definition(&self, place: Place) -> bool {
-        let semantic = self.file.semantic;
-        let tree = semantic.tree(self.file.ast, place);
-        let mut node = place.node;
-        while let NodeKind::Expr(Expr::Attribute { value, .. }) = tree.kind(node) {
-            node = *value;
-        }
-        let Some(reference) = semantic.reference_at(Place { node, ..place }) else {
-            return false;
-        };
-        let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
-            return false;
-        };
-        semantic.symbol(symbol).bindings.last().is_some_and(|last| {
-            matches!(
-                semantic.binding(*last).kind,
-                BindingKind::Class | BindingKind::Function
-            )
-        })
     }
 
     fn elements(&self, slice: Place) -> Vec<Place> {

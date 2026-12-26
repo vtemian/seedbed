@@ -3644,13 +3644,18 @@ the pinned ruff reports: same path, line and column. The message is ours.
 - `ruff/trees.rs` gives a rule the file and its quoted annotations as separate trees, for the codes
   that ruff also reports inside a quoted annotation.
 - `Semantic::linear` replays the order in which ruff visits a file: which binding a read sees, what a
-  binding shadows and whether it is used. `ruff/seen_name.rs` resolves a name or a callee through it. `Semantic::in_type_definition` says whether an expression or
+  binding shadows and whether it is used. `Semantic::in_type_definition` says whether an expression or
   a string is a type to ruff. Rules ask these two instead of deciding it themselves.
 - `ruff/shared.rs`: rules that walk the same nodes compute their matches once per file and filter by
   code.
-- Before a new helper, look in `ruff.rs`: `star_builtins` (a builtin, also after a star import),
-  `reached_binding` and `typed_bindings` (the binding and the value behind a name), `python_type`,
-  `comparable` (same code), `call_arguments`, `side_effects`, `truthiness`, `immutability`.
+- `ruff/seen_name.rs` answers what a name or a callee refers to where ruff looks it up, and
+  `resolved_names` whether it is a given builtin. No rule asks the semantic model itself. The caller
+  says when the lookup happens (`When`), because a later binding or a `del` changes the answer.
+  The path of a name is `.int` for the true builtin and `builtins.int` for an imported one: list both
+  only where ruff's table does.
+- Before a new helper, look in `ruff.rs`: `reached_binding` and `typed_bindings` (the binding and the
+  value behind a name), `class_bases`, `method_kind`, `decorators`, `python_type`, `comparable` (same
+  code), `call_arguments`, `side_effects`, `truthiness`, `immutability`.
 - `target_version::targets` is false for a project without `requires-python`, where ruff assumes 3.11:
   seedbed has no default version, so a rule that asks for a version stays silent there. Only
   `Semantic::new`, whose `Dialect` holds the lowest version, reads such a project as 3.11.

@@ -8,7 +8,7 @@ use crate::diagnostic::Diagnostics;
 use crate::ruff::brace_format::{self, Accessor, Argument, Field, Part};
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, identifiers, side_effects, string_parts};
+use crate::ruff::{constant_values, identifiers, seen_name, side_effects, string_parts};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -159,7 +159,7 @@ fn is_translated<'file>(file: &FileContext<'file>, site: Site<'file>) -> bool {
     let mut current = Some(site.node);
     while let Some(node) = current {
         if let Some(call) = call_arguments::call(site.ast, node)
-            && site.name(file, call.func).is_some_and(|name| {
+            && seen_name::qualified_name(file, site.place(call.func)).is_some_and(|name| {
                 name.is("django.utils.translation.gettext")
                     || name.is("django.utils.translation.gettext_lazy")
             })

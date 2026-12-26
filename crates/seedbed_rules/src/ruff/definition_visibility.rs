@@ -7,7 +7,8 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
 use seedbed_python_semantic::Place;
 
-use crate::ruff::{exported_names, star_builtins, typing_places};
+use crate::ruff::seen_name::When;
+use crate::ruff::{exported_names, resolved_names, typing_places};
 use crate::run::FileContext;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -190,11 +191,7 @@ fn is_setter_or_deleter(ast: &Ast, node: NodeId, name: &str) -> bool {
 
 pub(super) fn is_builtin_decorated(file: &FileContext<'_>, node: NodeId, builtin: &str) -> bool {
     decorators(file.ast, node).iter().any(|decorator| {
-        star_builtins::qualified_name(file, *decorator).is_some_and(|name| {
-            name.path
-                .strip_prefix("builtins.")
-                .is_some_and(|found| found == builtin && name.is(&name.path))
-        })
+        resolved_names::is_builtin_when(file, (Place::file(*decorator), When::End), builtin)
     })
 }
 

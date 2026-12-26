@@ -4,9 +4,10 @@ use seedbed_python_ast::{Ast, Constant};
 use super::nodes::{Kind, Slot};
 use super::visit::Visitor;
 use super::{Exported, Target};
-use crate::Semantic;
-use crate::binding::Binding;
+use crate::binding::{Binding, BindingKind};
+use crate::id::BindingId;
 use crate::scope::Place;
+use crate::{Root, Semantic};
 
 const NAME: &str = "__all__";
 
@@ -155,15 +156,40 @@ impl Reader<'_> {
     }
 
     fn is_converter(&self, func: NodeId) -> bool {
-        let place = Place::file(func);
-        if let NodeKind::Expr(Expr::Name { id, .. }) = self.ast.kind(func)
-            && matches!(&*self.ast.identifier(*id), "list" | "tuple")
-        {
-            let reference = self.model.reference_at(place);
-            return reference.is_some_and(|id| self.targets[id.at()] == Target::Builtin);
+        self.path(func).is_some_and(|path| {
+            matches!(
+                &*path,
+                ".list" | ".tuple" | "builtins.list" | "builtins.tuple"
+            )
+        })
+    }
+
+    fn path(&self, func: NodeId) -> Option<String> {
+        let (mut head, mut member) = (func, None);
+        if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = self.ast.kind(func) {
+            (head, member) = (*value, Some(*attr));
         }
-        self.model
-            .qualified_name(self.ast, place)
-            .is_some_and(|name| name.is("builtins.list") || name.is("builtins.tuple"))
+        let NodeKind::Expr(Expr::Name { id, .. }) = self.ast.kind(head) else {
+            return None;
+        };
+        let reference = self.model.reference_at(Place::file(head))?;
+        let mut path = match self.targets[reference.at()] {
+            Target::Builtin => format!(".{}", self.ast.identifier(*id)),
+            Target::Binding(binding) => self.imported(binding)?,
+            Target::Implicit | Target::Undefined | Target::Starred => return None,
+        };
+        if let Some(member) = member {
+            path.push('.');
+            path.push_str(&self.ast.identifier(member));
+        }
+        Some(path)
+    }
+
+    fn imported(&self, binding: BindingId) -> Option<String> {
+        let BindingKind::Import(import) = self.model.binding(binding).kind else {
+            return None;
+        };
+        let name = self.model.imported_name(import);
+        (name.root == Root::Absolute).then_some(name.path)
     }
 }

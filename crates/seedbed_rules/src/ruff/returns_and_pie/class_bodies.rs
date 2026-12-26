@@ -4,10 +4,11 @@ use std::hash::{Hash, Hasher};
 
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
 use seedbed_python_ast::{Ast, Constant, NodeType};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::comparable;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -94,11 +95,11 @@ fn check_enums(file: &FileContext<'_>, found: &mut Diagnostics) {
         let NodeKind::Stmt(Stmt::ClassDef { bases, body, .. }) = ast.kind(class) else {
             continue;
         };
-        if ast
-            .list(*bases)
-            .iter()
-            .any(|base| called_names::is_any(file, *base, &["enum.Enum"]))
-        {
+        let is_enum = ast.list(*bases).iter().any(|base| {
+            seen_name::qualified_name_when(file, Place::file(*base), When::After(class))
+                .is_some_and(|name| name.is("enum.Enum"))
+        });
+        if is_enum {
             check_members(file, ast.list(*body), found);
         }
     }
@@ -142,7 +143,7 @@ fn is_automatic(file: &FileContext<'_>, value: NodeId) -> bool {
 fn is_auto_call(file: &FileContext<'_>, node: NodeId) -> bool {
     matches!(
         file.ast.kind(node),
-        NodeKind::Expr(Expr::Call { func, .. }) if called_names::is_any(file, *func, &["enum.auto"])
+        NodeKind::Expr(Expr::Call { func, .. }) if seen_name::is_any(file, Place::file(*func), &["enum.auto"])
     )
 }
 
@@ -164,7 +165,11 @@ fn is_unknown(file: &FileContext<'_>, value: NodeId) -> bool {
     };
     keywords.len == 0
         && matches!(ast.constant(*placeholder), Some(Constant::Ellipsis))
-        && called_names::is_any(file, *func, &["typing.cast", "typing_extensions.cast"])
+        && seen_name::is_any(
+            file,
+            Place::file(*func),
+            &["typing.cast", "typing_extensions.cast"],
+        )
 }
 
 fn fingerprint(ast: &Ast, value: NodeId) -> u64 {

@@ -5,7 +5,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, NodeList, OptionalNodeList};
 use seedbed_python_ast::{Ast, Constant};
 use seedbed_python_semantic::Place;
 
-use crate::ruff::star_builtins;
+use crate::ruff::seen_name;
 use crate::run::FileContext;
 
 const NO_CONVERSION: u32 = u32::MAX;
@@ -115,7 +115,7 @@ fn is_initializer(file: &FileContext<'_>, ast: &Ast, func: Place) -> bool {
     matches!(
         &*ast.identifier(*id),
         "list" | "tuple" | "set" | "dict" | "frozenset"
-    ) && star_builtins::is_unbound(file, func)
+    ) && seen_name::is_builtin(file, func)
 }
 
 fn is_never_iterated(ast: &Ast, node: NodeId) -> bool {

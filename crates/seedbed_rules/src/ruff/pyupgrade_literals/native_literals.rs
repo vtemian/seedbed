@@ -1,9 +1,9 @@
-use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, TextRange, UnaryOperator};
+use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, UnaryOperator};
 use seedbed_python_ast::{Ast, Field, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
-use crate::ruff::seen_name;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -65,7 +65,6 @@ impl Native {
 }
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let may_import = file.ast.source().contains("builtins");
     for site in sites::of_kind(file, NodeType::Call) {
         let Some(call) = call_arguments::call(site.ast, site.node) else {
             continue;
@@ -73,7 +72,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         if call.args.len() + call.keywords.len() > 1 {
             continue;
         }
-        let Some(native) = builtin(file, site, call.func, may_import) else {
+        let Some(native) = builtin(file, site, call.func) else {
             continue;
         };
         if is_replaceable(site.ast, call, native) && !is_in_nested_f_string(site.ast, site.node) {
@@ -84,30 +83,10 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     }
 }
 
-fn written_name(ast: &Ast, func: NodeId) -> Option<TextRange> {
-    if let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(func) {
-        return Some(*id);
-    }
-    if let NodeKind::Expr(Expr::Attribute { attr, .. }) = ast.kind(func) {
-        return Some(*attr);
-    }
-    None
-}
-
-fn builtin(
-    file: &FileContext<'_>,
-    site: Site<'_>,
-    func: NodeId,
-    may_import: bool,
-) -> Option<Native> {
-    let written = written_name(site.ast, func)?;
-    let is_plain = Native::named(&site.ast.identifier(written)).is_some();
-    if !is_plain && !may_import {
-        return None;
-    }
-    let name = seen_name::qualified_name(file, site.place(func))?;
-    let plain = name.path.strip_prefix("builtins.")?;
-    Native::named(plain).filter(|_| name.is(&name.path))
+fn builtin(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> Option<Native> {
+    const NAMES: [&str; 6] = ["str", "bytes", "int", "float", "bool", "complex"];
+    let name = resolved_names::builtin_among(file, site.place(func), &NAMES)?;
+    Native::named(name)
 }
 
 fn is_replaceable(ast: &Ast, call: Call<'_>, native: Native) -> bool {

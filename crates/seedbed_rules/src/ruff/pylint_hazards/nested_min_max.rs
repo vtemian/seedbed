@@ -3,6 +3,7 @@ use seedbed_python::NodeId;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::pylint_hazards::calls;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::Tree;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -52,9 +53,5 @@ fn extremum(file: &FileContext<'_>, tree: Tree<'_>, node: NodeId) -> Option<&'st
     if !call.keywords.is_empty() {
         return None;
     }
-    match calls::path(file, tree, node)?.as_str() {
-        "builtins.min" => Some("min"),
-        "builtins.max" => Some("max"),
-        _ => None,
-    }
+    resolved_names::builtin_among(file, tree.place(call.func), &["min", "max"])
 }

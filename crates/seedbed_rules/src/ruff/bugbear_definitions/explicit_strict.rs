@@ -4,7 +4,7 @@ use seedbed_python_ast::NodeType;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{infinite_iterables, star_builtins, target_version};
+use crate::ruff::{infinite_iterables, resolved_names, seen_name, target_version};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -65,7 +65,9 @@ fn check_builtin(
     if call.args.len() < at_least && !has_starred(site, call) {
         return;
     }
-    if call.keyword("strict").is_some() || !is_builtin(file, site, call.func, name) {
+    if call.keyword("strict").is_some()
+        || !resolved_names::is_builtin_named(file, site.place(call.func), name)
+    {
         return;
     }
     if any_infinite(file, site, call.args.iter().skip(functions)) {
@@ -79,14 +81,6 @@ fn has_starred(site: Site<'_>, call: Call<'_>) -> bool {
     call.args
         .iter()
         .any(|arg| matches!(site.ast.kind(*arg), NodeKind::Expr(Expr::Starred { .. })))
-}
-
-fn is_builtin(file: &FileContext<'_>, site: Site<'_>, func: NodeId, name: &str) -> bool {
-    let resolved = site.callee(file).is_some_and(|found| {
-        found.root == seedbed_python_semantic::Root::Absolute
-            && found.path.strip_prefix("builtins.") == Some(name)
-    });
-    resolved || star_builtins::is_builtin(file, site, func, name)
 }
 
 fn any_infinite<'call>(
@@ -111,7 +105,7 @@ fn check_batched(file: &FileContext<'_>, found: &mut Diagnostics) {
         let Some(iterable) = call.positional(0) else {
             continue;
         };
-        if !site.calls(file, "itertools.batched")
+        if !seen_name::calls(file, site, "itertools.batched")
             || infinite_iterables::is_infinite(file, site, iterable)
         {
             continue;

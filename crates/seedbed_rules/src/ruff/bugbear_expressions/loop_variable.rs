@@ -9,13 +9,7 @@ use crate::ruff::binding_facts;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const INTROSPECTION: &[&str] = &[
-    "builtins.locals",
-    "builtins.globals",
-    "builtins.vars",
-    "builtins.exec",
-    "builtins.eval",
-];
+const INTROSPECTION: &[&str] = &[".locals", ".globals", ".vars", ".exec", ".eval"];
 
 pub(super) const UNUSED_LOOP_CONTROL_VARIABLE: Rule = Rule {
     name: "unused-loop-control-variable",

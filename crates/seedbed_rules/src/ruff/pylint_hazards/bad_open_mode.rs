@@ -4,6 +4,7 @@ use seedbed_python_ast::{Ast, Constant};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::pylint_hazards::calls;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::Tree;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -26,7 +27,7 @@ fn check_call(file: &FileContext<'_>, (tree, node): (Tree<'_>, NodeId), found: &
     let Some(call) = call_arguments::call(tree.ast, node) else {
         return;
     };
-    let Some(position) = mode_position(file, (tree, node), call) else {
+    let Some(position) = mode_position(file, tree, call) else {
         return;
     };
     let Some(mode) = call.argument("mode", position) else {
@@ -41,11 +42,7 @@ fn check_call(file: &FileContext<'_>, (tree, node): (Tree<'_>, NodeId), found: &
     }
 }
 
-fn mode_position(
-    file: &FileContext<'_>,
-    (tree, node): (Tree<'_>, NodeId),
-    call: Call<'_>,
-) -> Option<usize> {
+fn mode_position(file: &FileContext<'_>, tree: Tree<'_>, call: Call<'_>) -> Option<usize> {
     let NodeKind::Expr(expression) = tree.ast.kind(call.func) else {
         return None;
     };
@@ -59,8 +56,7 @@ fn mode_position(
     if call.args.len() < 2 && call.keyword("mode").is_none() {
         return None;
     }
-    let path = calls::path(file, tree, node)?;
-    (path == "builtins.open").then_some(1)
+    resolved_names::is_builtin_named(file, tree.place(call.func), "open").then_some(1)
 }
 
 fn string(ast: &Ast, node: NodeId) -> Option<String> {

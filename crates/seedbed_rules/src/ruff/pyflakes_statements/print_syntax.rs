@@ -1,9 +1,9 @@
 use seedbed_python::{Expr, NodeKind, Operator};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{BindingKind, Place, QuotedId, Target};
+use seedbed_python_semantic::{Place, QuotedId};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::binding_facts;
+use crate::ruff::resolved_names;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -41,7 +41,7 @@ fn check_tree(
             quoted,
             node: *left,
         };
-        if !is_builtin_print(file, tree, place) {
+        if !resolved_names::is_builtin_named(file, place, "print") {
             continue;
         }
         let range = match quoted {
@@ -51,34 +51,4 @@ fn check_tree(
         let message = "`>>` does not redirect the print function";
         found.push_range(&file.place, range, message.to_owned());
     }
-}
-
-fn is_builtin_print(file: &FileContext<'_>, tree: &Ast, place: Place) -> bool {
-    if matches!(
-        tree.kind(place.node),
-        NodeKind::Expr(Expr::Attribute { .. })
-    ) {
-        return is_named_print(file, place);
-    }
-    let NodeKind::Expr(Expr::Name { id, .. }) = tree.kind(place.node) else {
-        return false;
-    };
-    let Some(reference) = file.semantic.reference_at(place) else {
-        return false;
-    };
-    match binding_facts::linear(file).target(reference) {
-        Target::Builtin | Target::Starred => tree.identifier(*id) == "print",
-        Target::Binding(binding) => {
-            matches!(file.semantic.binding(binding).kind, BindingKind::Import(_))
-                && is_named_print(file, place)
-        }
-        Target::Implicit | Target::Undefined => false,
-    }
-}
-
-fn is_named_print(file: &FileContext<'_>, place: Place) -> bool {
-    file.semantic
-        .qualified_names(file.ast, place)
-        .last()
-        .is_some_and(|name| name.is("builtins.print"))
 }
