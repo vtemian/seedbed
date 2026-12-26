@@ -173,13 +173,14 @@ private theorem present_eq (on : Bool) (span : text.Span) :
 
 theorem check_rest_pattern_using (bytes : Slice U8)
     (all : Complete (specSource bytes) x) (seen : At (specSource bytes) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource bytes) x).Path s fs)
     (env : Full.CheckEnv) (source : env.src = specSource bytes)
     (kind : x.source_kind.spec = env.kind) :
-    check_rest_pattern bytes x h info s ⦃ r =>
+    check_rest_pattern bytes x h s ⦃ r =>
       r.view = Full.PatternCheck.restRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_rest_pattern, Full.PatternCheck.rest_eq, Full.PatternCheck.rest]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (position_spec all seen path hdr)
   intro place eq
   dsimp only
@@ -321,13 +322,14 @@ private theorem object_spec (bytes : Slice U8) (all : Complete (specSource bytes
 
 theorem check_spread_pattern_using (bytes : Slice U8)
     (all : Complete (specSource bytes) x) (seen : At (specSource bytes) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource bytes) x).Path s fs)
     (env : Full.CheckEnv) (source : env.src = specSource bytes)
     (kind : x.source_kind.spec = env.kind) :
-    check_spread_pattern bytes x h info s ⦃ r =>
+    check_spread_pattern bytes x h s ⦃ r =>
       r.view = Full.PatternCheck.spreadRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_spread_pattern, Full.PatternCheck.spread_eq, Full.PatternCheck.spread]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (position_spec all seen path hdr)
   intro place eq
   dsimp only

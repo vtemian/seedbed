@@ -149,13 +149,10 @@ fn parameters(file: &SourceFile, node: Handle, span: Span, list: &ListMeta) -> R
     }
 }
 
-pub(crate) fn check_index_check(
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-    path: &Stack,
-) -> Report {
-    if signature(info.tag) {
+pub(crate) fn check_index_check(file: &SourceFile, node: Handle, path: &Stack) -> Report {
+    if let Some(info) = header(file, node)
+        && signature(info.tag)
+    {
         if let Some(m) = bad(file, node, Policy::Owner(in_class(file, path))) {
             let problem = if decorator(m.tag) {
                 None

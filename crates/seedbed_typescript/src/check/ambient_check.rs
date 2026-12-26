@@ -354,14 +354,15 @@ pub(crate) fn check_ambient_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if source_file(info.tag) {
-        return root(src, file, node);
-    }
-    if info.flags.ambient {
-        return inside(src, file, node, info, path);
+    if let Some(info) = header(file, node) {
+        if source_file(info.tag) {
+            return root(src, file, node);
+        }
+        if info.flags.ambient {
+            return inside(src, file, node, &info, path);
+        }
     }
     None
 }

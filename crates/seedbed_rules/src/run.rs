@@ -1,17 +1,11 @@
 use std::cmp::Ordering;
-use std::iter::Enumerate;
 use std::mem::take;
-use std::num::NonZero;
-use std::panic::resume_unwind;
 use std::path::Path;
-use std::slice::Iter;
-use std::sync::{Mutex, PoisonError};
-use std::thread::{self, ScopedJoinHandle, available_parallelism};
 use std::time::Duration;
 
 use seedbed_project::{
     AllowEntry, Allowances, Config, FileFacts, Module, ModuleRoots, ProjectError, ProjectIndex,
-    PythonVersion, Role, SourceFile, read_file,
+    PythonVersion, Role, SourceFile, in_parallel, read_file, worker_count,
 };
 use seedbed_python::TextRange;
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
@@ -167,8 +161,6 @@ pub struct Runner<'run> {
     pub rules: &'run [&'static Rule],
 }
 
-type Queue<'run> = Mutex<Enumerate<Iter<'run, SourceFile>>>;
-
 struct Parsed {
     ast: Ast,
     semantic: Semantic,
@@ -195,7 +187,7 @@ impl Runner<'_> {
         let names: Vec<&str> = self.rules.iter().map(|rule| rule.name).collect();
         let allowances = Allowances::new(self.config, &names)?;
         files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-        let workers = workers(files.len());
+        let workers = worker_count(files.len());
         let mut analysed = self.analyse_all(&files, workers, scope)?;
         let mut timings = Timings {
             workers,
@@ -217,9 +209,12 @@ impl Runner<'_> {
             let mut watch = Stopwatch::start();
             let facts = analysed.iter_mut().filter_map(|file| file.facts.take());
             let index = ProjectIndex::new(facts.collect());
-            timings.index += watch.lap();
-            diagnostics.extend(self.check_project(&files, &analysed, &index));
-            timings.rules += watch.lap();
+            timings.index += watch.lap() + index.saved_by_workers();
+            let project = self.project(&files, &analysed, &index);
+            for (found, spent) in self.check_project(&project, workers) {
+                diagnostics.extend(found);
+                timings.rules += spent;
+            }
         }
         let mut report = Report {
             files,
@@ -313,29 +308,9 @@ impl Runner<'_> {
         workers: usize,
         scope: Scope,
     ) -> Result<Vec<Analysed>, ProjectError> {
-        let roots = &ModuleRoots::new(self.root, self.config);
-        let queue = Mutex::new(files.iter().enumerate());
-        let mut done = thread::scope(|threads| {
-            let running: Vec<_> = (0..workers)
-                .map(|_| threads.spawn(|| self.work(&queue, roots, scope)))
-                .collect();
-            running.into_iter().flat_map(finished).collect::<Vec<_>>()
-        });
-        done.sort_unstable_by_key(|(at, _)| *at);
-        done.into_iter().map(|(_, analysed)| analysed).collect()
-    }
-
-    fn work(
-        &self,
-        queue: &Queue<'_>,
-        roots: &ModuleRoots,
-        scope: Scope,
-    ) -> Vec<(usize, Result<Analysed, ProjectError>)> {
-        let mut done = Vec::new();
-        while let Some((at, file)) = next(queue) {
-            done.push((at, self.analyse(at, file, roots, scope)));
-        }
-        done
+        let roots = ModuleRoots::new(self.root, self.config);
+        let run = |at, file: &_| self.analyse(at, file, &roots, scope);
+        in_parallel(files, workers, run).into_iter().collect()
     }
 
     fn analyse(
@@ -424,14 +399,14 @@ impl Runner<'_> {
         })
     }
 
-    fn check_project(
-        &self,
-        files: &[SourceFile],
-        analysed: &[Analysed],
-        index: &ProjectIndex,
-    ) -> Vec<Diagnostic> {
+    fn project<'run>(
+        &'run self,
+        files: &'run [SourceFile],
+        analysed: &'run [Analysed],
+        index: &'run ProjectIndex,
+    ) -> ProjectContext<'run> {
         let parsed = files.iter().zip(analysed).enumerate();
-        let project = ProjectContext {
+        ProjectContext {
             root: self.root,
             files: parsed
                 .filter_map(|(at, (file, analysed))| {
@@ -441,11 +416,18 @@ impl Runner<'_> {
                 .collect(),
             index,
             config: self.config,
-        };
-        self.collect(|check, found| {
-            if let Check::Project(check) | Check::FileAndProject { project: check, .. } = check {
-                found.as_project(|found| check(&project, found));
-            }
+        }
+    }
+
+    fn check_project(
+        &self,
+        project: &ProjectContext<'_>,
+        workers: usize,
+    ) -> Vec<(Vec<Diagnostic>, Duration)> {
+        in_parallel(self.rules, workers, |_, rule| {
+            let mut watch = Stopwatch::start();
+            let found = found_in_project(rule, project);
+            (found, watch.lap())
         })
     }
 
@@ -455,6 +437,15 @@ impl Runner<'_> {
             .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
             .collect()
     }
+}
+
+fn found_in_project(rule: &'static Rule, project: &ProjectContext<'_>) -> Vec<Diagnostic> {
+    let (Check::Project(check) | Check::FileAndProject { project: check, .. }) = rule.check else {
+        return Vec::new();
+    };
+    Diagnostics::of(rule, |found| {
+        found.as_project(|found| check(project, found));
+    })
 }
 
 fn named_instead(report: &Report, entry: AllowEntry<'_>) -> Option<String> {
@@ -479,16 +470,4 @@ fn annotations(config: &Config) -> Annotations {
         Some(target) if target >= DEFERRED_ANNOTATIONS => Annotations::Deferred,
         Some(_) | None => Annotations::Evaluated,
     }
-}
-
-fn workers(files: usize) -> usize {
-    available_parallelism().map_or(1, NonZero::get).min(files)
-}
-
-fn next<'run>(queue: &Queue<'run>) -> Option<(usize, &'run SourceFile)> {
-    queue.lock().unwrap_or_else(PoisonError::into_inner).next()
-}
-
-fn finished<T>(worker: ScopedJoinHandle<'_, T>) -> T {
-    worker.join().unwrap_or_else(|panic| resume_unwind(panic))
 }

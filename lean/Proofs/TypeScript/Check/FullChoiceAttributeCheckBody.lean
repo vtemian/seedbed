@@ -481,14 +481,16 @@ private theorem called_spec (all : Complete (specSource src) x)
         exact (WP.spec_ok _).mpr .none
 
 theorem check_attribute_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_attribute_check src x h info s ⦃ r => Found r
+    check_attribute_check src x h s ⦃ r => Found r
       (Full.ChoiceAttributeCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.attributeIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_attribute_check, Full.Attributes.steps_eq, Full.Attributes.steps]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [site_eq, hdr.tag, Std.bind_ok]
   by_cases a : n.kind = .callExpression
   · rw [a]
@@ -509,11 +511,10 @@ theorem check_attribute_check_ready (all : Complete (specSource src) x)
 
 theorem check_attribute_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_attribute_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_attribute_check src x h s ⦃ r => Found r
       (Full.ChoiceAttributeCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_attribute_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_attribute_check_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.attribute_check

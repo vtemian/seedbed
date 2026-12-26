@@ -65,13 +65,15 @@ private theorem classify {tag : Tag} (ht : tag.view = n.kind)
     exact ⟨_, rfl, rfl⟩
 
 theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (_path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_reserved_type_name src x h info s ⦃ r => Found r
+    check_reserved_type_name src x h s ⦃ r => Found r
       (Full.ChoiceReservedTypeName.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.reservedDeclaration env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_reserved_type_name]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   obtain ⟨opt, htarget, eq⟩ := classify hdr.tag env (Full.CheckCursor.path fs)
   simp only [eq, htarget, Std.bind_ok]
   cases opt with
@@ -99,10 +101,9 @@ theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
 
 theorem check_reserved_type_name_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_reserved_type_name src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_reserved_type_name src x h s ⦃ r => Found r
       (Full.ChoiceReservedTypeName.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_reserved_type_name_ready (complete_file valid) incoming hdr path f.env rfl
+  check_reserved_type_name_ready (complete_file valid) incoming path f.env rfl
 
 end seedbed_typescript.check.reserved_type_name

@@ -96,14 +96,9 @@ fn meta(tag: Tag) -> bool {
     matches!(tag, Tag::MetaProperty)
 }
 
-pub(crate) fn check_meta_check(
-    src: &[u8],
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-    stack: &Stack,
-) -> Hits {
-    if meta(info.tag)
+pub(crate) fn check_meta_check(src: &[u8], file: &SourceFile, node: Handle, stack: &Stack) -> Hits {
+    if let Some(info) = header(file, node)
+        && meta(info.tag)
         && let Some(key) = roles::read(file, node, 4)
     {
         return match site::token(file, node) {

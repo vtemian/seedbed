@@ -2,7 +2,7 @@ use super::modifiers::collect;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_keys::{Key, Spelling, equal, read as spelled};
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, child, header};
+use crate::parser::full::check_view::{Tag, child, header};
 use crate::parser::full::roles::{locate, read};
 use crate::text::Span;
 
@@ -127,10 +127,10 @@ pub(crate) fn check_class_private(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     _path: &Stack,
 ) -> Option<Issue> {
-    if class(info.tag)
+    if let Some(info) = header(file, node)
+        && class(info.tag)
         && let Some(slot) = locate(file, node, 8)
     {
         let all = Members { owner: node, slot };

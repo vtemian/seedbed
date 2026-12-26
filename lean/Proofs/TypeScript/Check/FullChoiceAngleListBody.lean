@@ -133,14 +133,16 @@ private theorem report_list {key : Usize} {role : String} (all : Complete (specS
     | some shape count trailing => exact diagnose_spec bytes kind shape count trailing params
 
 theorem check_angle_list_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (_path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_angle_list src x h info s ⦃ r => Found r
+    check_angle_list src x h s ⦃ r => Found r
       (Full.ChoiceAngleList.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.angleIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_angle_list, Full.Angles.classifier]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   have parameters := report_list (key := 19#usize) (role := "typeParameters")
     all incoming bytes kind rfl true
   simp only [accessor_check.class_like_eq, signatures.signature_eq, hdr.tag, Std.bind_ok, bytes]
@@ -160,11 +162,10 @@ theorem check_angle_list_ready (all : Complete (specSource src) x)
 
 theorem check_angle_list_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_angle_list src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_angle_list src x h s ⦃ r => Found r
       (Full.ChoiceAngleList.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_angle_list_ready (complete_file valid) incoming hdr path f.env rfl
+  check_angle_list_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.angle_list

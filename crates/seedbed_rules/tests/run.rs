@@ -2,7 +2,10 @@
 mod tests {
     use std::fmt::Write;
     use std::fs;
+    use std::io;
+    use std::num::NonZero;
     use std::path::{Path, PathBuf};
+    use std::sync::{Condvar, Mutex};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -34,7 +37,12 @@ mod tests {
     const RANGED: Rule = rule("ranged", &[], Check::File(ranged));
     const PATHS: Rule = rule("paths", &[Role::Test], Check::Project(paths));
     const CONSTANTS: Rule = rule("constants", &[], Check::File(constants));
+    const FIRST_TO_MEET: Rule = rule("first-to-meet", &[], Check::Project(meets));
+    const SECOND_TO_MEET: Rule = rule("second-to-meet", &[], Check::Project(meets));
     const ANNOTATED: &[u8] = b"class C:\n    field: build()\n";
+
+    static ARRIVED: Mutex<usize> = Mutex::new(0);
+    static ARRIVAL: Condvar = Condvar::new();
 
     const fn rule(name: &'static str, exempt_roles: &'static [Role], check: Check) -> Rule {
         Rule {
@@ -59,6 +67,17 @@ mod tests {
             let message = format!("one of {}", project.files.len());
             found.push(file, file.ast.root(), message);
         }
+    }
+
+    fn meets(_project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        let mut arrived = ARRIVED.lock().expect("not poisoned");
+        *arrived += 1;
+        ARRIVAL.notify_all();
+        let patience = Duration::from_secs(20);
+        let waited = ARRIVAL.wait_timeout_while(arrived, patience, |arrived| *arrived < 2);
+        let (arrived, _) = waited.expect("not poisoned");
+        let position = Position { line: 1, column: 1 };
+        found.push_path("a.py", position, format!("{arrived} at once"));
     }
 
     fn unordered(file: &FileContext<'_>, found: &mut Diagnostics) {
@@ -250,6 +269,28 @@ mod tests {
         let part = runner.run_part(report.files).expect("readable");
         assert_eq!(rows(&part), [""; 0]);
         assert_eq!(part.timings.index, Duration::ZERO);
+    }
+
+    #[test]
+    fn project_rules_run_beside_each_other_and_report_the_time_each_took() {
+        if thread::available_parallelism().map_or(1, NonZero::get) < 2 {
+            let _unused = io::Write::write_all(
+                &mut io::stderr(),
+                b"skipped: project rules run side by side only on two CPUs or more\n",
+            );
+            return;
+        }
+        let root = project("beside", &[("a.py", b"a\n"), ("b.py", b"b\n")]);
+        let files = ["a.py", "b.py"].map(|path| (path, Role::Production));
+        let report = run(&root, &files, &[&SECOND_TO_MEET, &FIRST_TO_MEET]).expect("readable");
+        assert_eq!(
+            rows(&report),
+            [
+                "a.py:1:1: first-to-meet: 2 at once",
+                "a.py:1:1: second-to-meet: 2 at once"
+            ]
+        );
+        assert_eq!(report.timings.workers, 2);
     }
 
     #[test]

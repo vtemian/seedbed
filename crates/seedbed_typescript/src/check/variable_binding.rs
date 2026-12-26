@@ -216,19 +216,21 @@ pub(crate) fn check_variable_binding(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Hits {
-    if declaration(info.tag) {
-        return match report(file, node, path, info) {
-            Some(issue) => located(&issue),
-            None => empty(),
+    if let Some(info) = header(file, node) {
+        if declaration(info.tag) {
+            return match report(file, node, path, &info) {
+                Some(issue) => located(&issue),
+                None => empty(),
+            };
+        }
+        return Hits {
+            let_name: let_name(src, file, path, &info),
+            ..empty()
         };
     }
-    Hits {
-        let_name: let_name(src, file, path, info),
-        ..empty()
-    }
+    empty()
 }
 
 #[cfg(test)]

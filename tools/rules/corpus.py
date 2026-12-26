@@ -18,7 +18,7 @@ ROOT = HERE.parent.parent
 CORPUS = ROOT / "target" / "rules-corpus"
 PROJECTS = HERE / "projects"
 STDLIB = "stdlib"
-STDLIB_CONFIG = '[tool.seedbed]\nsource = ["."]\n'
+STDLIB_CONFIG = '[tool.seedbed]\nsource = ["."]\n\n[project]\nrequires-python = ">=3.14"\n'
 PYTHON = (".py", ".pyi")
 SNIFFED = 8000
 RELEASE = re.compile(r'#define PY_VERSION\s+"([^"]+)"')

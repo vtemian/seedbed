@@ -169,13 +169,14 @@ private theorem reserved_spec (src : Slice U8) (span : text.Span) :
 
 theorem check_private_check_using (src : Slice U8) {x : SourceFile} {h : Handle} {n : Full.Node}
     {s : Stack} {fs : List Full.CheckCursor.Frame}
-    (all : Complete (specSource src) x) (_seen : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n)
+    (all : Complete (specSource src) x) (seen : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_private_check src x h info s ⦃ r =>
+    check_private_check src x h s ⦃ r =>
       r.view = Full.PrivateCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_private_check]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [private_eq, hdr.tag, Std.bind_ok]
   cases on : n.kind == .privateIdentifier with
   | false =>

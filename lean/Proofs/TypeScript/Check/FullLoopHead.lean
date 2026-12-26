@@ -30,13 +30,14 @@ private theorem initial_spec {src : Source} {x : SourceFile} {h : Handle} {n : F
 
 theorem check_loop_head_using (src : Slice U8) {x : SourceFile} {h : Handle} {n : Full.Node}
     (all : Complete (specSource src) x) (node : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv)
     (bytes : env.src = specSource src) (kind : x.source_kind.spec = env.kind)
     (external : x.external.isSome = env.externalModule) :
-    check_loop_head src x h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    check_loop_head src x h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_loop_head]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (initial_spec all node hdr)
   intro init hi
   apply WP.spec_bind (declarations_spec all n hi env bytes kind)

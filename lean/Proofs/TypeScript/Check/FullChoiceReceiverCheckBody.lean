@@ -82,14 +82,15 @@ private theorem parameter_eq (tag : Tag) : parameter tag = ok (tag.view == .para
 
 theorem check_receiver_check_ready {src : Slice U8} {file : SourceFile}
     (all : Complete (specSource src) file) {h : Handle} {n : Full.Node}
-    (incoming : At (specSource src) file h n)
-    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (incoming : At (specSource src) file h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) file).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_receiver_check src file h info s ⦃ r => Found r
+    check_receiver_check src file h s ⦃ r => Found r
       (Full.ChoiceReceiverCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.receiverIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_receiver_check, Full.Signatures.receiver_eq, Full.Node.receiver]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [parameter_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .parameter with
   | false => exact (WP.spec_ok _).mpr .none
@@ -111,11 +112,10 @@ theorem check_receiver_check_ready {src : Slice U8} {file : SourceFile}
 theorem check_receiver_check_using {src : Slice U8} {file : SourceFile}
     {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : file.Valid (specSource src) kind f) {h : Handle} {n : Full.Node}
-    (incoming : At (specSource src) file h n)
-    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (incoming : At (specSource src) file h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) file).Path s fs) :
-    check_receiver_check src file h info s ⦃ r => Found r
+    check_receiver_check src file h s ⦃ r => Found r
       (Full.ChoiceReceiverCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_receiver_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_receiver_check_ready (complete_file valid) incoming path f.env rfl
 
 end seedbed_typescript.check.receiver_check

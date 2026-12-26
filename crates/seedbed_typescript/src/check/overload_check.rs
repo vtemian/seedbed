@@ -1,15 +1,14 @@
 use super::class_member_check::level;
 use super::modifiers::{Seen, collect};
 use super::operand::token_at;
-use super::property_key::{MemberKey, member_key, member_print, same_member};
+use super::property_key::{MemberKey, member_key, same_member};
 use super::signatures::{has, parent};
 use super::site::role;
 use crate::parser::full::SourceFile;
-use crate::parser::full::check_stack::{Frame, Handle, Issue, Sibling, Siblings, Stack};
+use crate::parser::full::check_stack::{Frame, Handle, Issue, Stack};
 use crate::parser::full::check_view::{Header, Tag, child, header, items};
 use crate::parser::full::roles::{locate, read};
 use crate::text::Span;
-use alloc::vec::Vec;
 
 pub(super) mod marks;
 
@@ -152,116 +151,6 @@ fn gather(src: &[u8], file: &SourceFile, a: &Subject, owner: Handle, slot: usize
         i += 1;
     }
     group
-}
-
-fn print(src: &[u8], file: &SourceFile, member: Handle, tag: Tag) -> u64 {
-    if let Some(sort) = sort(tag)
-        && !constructor(sort)
-        && let Some(key) = member_key(src, file, member)
-    {
-        return member_print(src, &key);
-    }
-    0
-}
-
-fn sibling(src: &[u8], file: &SourceFile, member: Handle) -> Sibling {
-    if let Some(info) = header(file, member) {
-        return Sibling {
-            start: info.span.start,
-            print: print(src, file, member, info.tag),
-        };
-    }
-    Sibling { start: 0, print: 0 }
-}
-
-fn siblings(src: &[u8], file: &SourceFile, owner: Handle, slot: usize) -> Siblings {
-    let mut list = Vec::new();
-    let mut i = 0;
-    while let Some(member) = child(file, owner, slot, i) {
-        list.push(sibling(src, file, member));
-        i += 1;
-    }
-    Siblings {
-        owner: Some(owner),
-        slot,
-        list,
-    }
-}
-
-fn covers(entry: &Siblings, owner: Handle, slot: usize) -> bool {
-    if let Some(known) = entry.owner {
-        return known.same(owner) && entry.slot == slot;
-    }
-    false
-}
-
-fn padded(memo: Vec<Siblings>, level: usize) -> Vec<Siblings> {
-    let mut memo = memo;
-    while memo.len() <= level {
-        memo.push(Siblings {
-            owner: None,
-            slot: 0,
-            list: Vec::new(),
-        });
-    }
-    memo
-}
-
-pub(crate) fn recall(
-    src: &[u8],
-    file: &SourceFile,
-    info: &Header,
-    path: &Stack,
-    memo: Vec<Siblings>,
-) -> Vec<Siblings> {
-    if sort(info.tag).is_some()
-        && let Some(frame) = path.ancestor(0)
-        && let Some(key) = listed(frame)
-        && let Some(slot) = locate(file, frame.parent, key)
-    {
-        let level = path.depth() - 1;
-        let mut memo = padded(memo, level);
-        if !covers(&memo[level], frame.parent, slot) {
-            memo[level] = siblings(src, file, frame.parent, slot);
-        }
-        return memo;
-    }
-    memo
-}
-
-fn relevant(entry: Sibling, mine: u64, start: usize, group: Group) -> bool {
-    entry.print == mine || (group.next.is_none() && start < entry.start)
-}
-
-fn select(src: &[u8], file: &SourceFile, a: &Subject, owner: Handle, entry: &Siblings) -> Group {
-    let mine = print(src, file, a.node, a.info.tag);
-    let mut group = empty();
-    let mut i = 0;
-    while i < entry.list.len() {
-        if relevant(entry.list[i], mine, a.info.span.start, group)
-            && let Some(member) = child(file, owner, entry.slot, i)
-        {
-            group = step(src, file, a, group, member);
-        }
-        i += 1;
-    }
-    group
-}
-
-fn collected(
-    src: &[u8],
-    file: &SourceFile,
-    a: &Subject,
-    place: (Handle, usize),
-    entry: Option<&Siblings>,
-) -> Group {
-    let (owner, slot) = place;
-    if let Some(entry) = entry
-        && covers(entry, owner, slot)
-    {
-        return select(src, file, a, owner, entry);
-    }
-    gather(src, file, a, owner, slot)
 }
 
 fn anonymous(src: &[u8], file: &SourceFile, node: Handle, info: &Header) -> Option<Span> {
@@ -516,20 +405,15 @@ pub(crate) fn check_overload_check(
     file: &SourceFile,
     node: Handle,
     path: &Stack,
-    entry: Option<&Siblings>,
 ) -> Option<Issue> {
     if let Some(a) = subject(src, file, node)
         && let Some(frame) = path.ancestor(0)
         && let Some(key) = listed(frame)
         && let Some(slot) = locate(file, frame.parent, key)
     {
-        let group = collected(src, file, &a, (frame.parent, slot), entry);
+        let group = gather(src, file, &a, frame.parent, slot);
         let implicit = a.info.flags.ambient && opened(file, frame, path, slot);
         return compared(src, file, &a, group, implicit);
     }
     None
 }
-
-#[cfg(test)]
-#[path = "../../tests/unit/check/overload_tests.rs"]
-mod tests;

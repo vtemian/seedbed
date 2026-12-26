@@ -175,23 +175,28 @@ fn destructured(file: &SourceFile, tag: Tag, init: Option<Handle>) -> Option<Spa
     None
 }
 
-pub(crate) fn check_loop_head(
-    src: &[u8],
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-    path: &Stack,
-) -> Hits {
-    let init = initial(file, node, info);
-    let declarations = declarations(src, file, init);
-    let async_name = async_name(src, file, info, init);
-    let waiting = waiting(file, node, info, path);
-    let destructured = destructured(file, info.tag, init);
+pub(crate) fn check_loop_head(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Hits {
+    if let Some(info) = header(file, node) {
+        let init = initial(file, node, &info);
+        let declarations = declarations(src, file, init);
+        let async_name = async_name(src, file, &info, init);
+        let waiting = waiting(file, node, &info, path);
+        let destructured = destructured(file, info.tag, init);
+        return Hits {
+            declarations,
+            async_name,
+            waiting,
+            destructured,
+        };
+    }
     Hits {
-        declarations,
-        async_name,
-        waiting,
-        destructured,
+        declarations: no_declarations(),
+        async_name: None,
+        waiting: Waiting {
+            context: None,
+            in_static: None,
+        },
+        destructured: None,
     }
 }
 

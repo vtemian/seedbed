@@ -5,7 +5,7 @@ use super::signatures::has;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_keys::{Key, present_equal};
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, child, header};
+use crate::parser::full::check_view::{Tag, child, header};
 use crate::parser::full::roles::{locate, read};
 use crate::text::Span;
 
@@ -99,10 +99,10 @@ pub(crate) fn check_predicate_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if predicate(info.tag)
+    if let Some(info) = header(file, node)
+        && predicate(info.tag)
         && let Some(a) = path.ancestor(0)
         && let Some(owner) = header(file, a.parent)
     {

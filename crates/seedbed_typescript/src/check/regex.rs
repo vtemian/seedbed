@@ -1,6 +1,6 @@
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue};
-use crate::parser::full::check_view::{Header, Tag};
+use crate::parser::full::check_view::{Tag, header};
 use crate::scanner::regexp::scan_regexp_literal;
 use crate::text::Span;
 use context::Context;
@@ -43,13 +43,10 @@ fn literal_problem(src: &[u8], span: Span) -> Option<Issue> {
     log.best
 }
 
-pub(crate) fn check_regex(
-    src: &[u8],
-    _file: &SourceFile,
-    _node: Handle,
-    info: &Header,
-) -> Option<Issue> {
-    if matches!(info.tag, Tag::RegularExpressionLiteral) {
+pub(crate) fn check_regex(src: &[u8], file: &SourceFile, node: Handle) -> Option<Issue> {
+    if let Some(info) = header(file, node)
+        && matches!(info.tag, Tag::RegularExpressionLiteral)
+    {
         return literal_problem(src, info.span);
     }
     None

@@ -1,7 +1,7 @@
 use super::signatures::{identifier, parent, signature};
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, header};
+use crate::parser::full::check_view::{Tag, header};
 use crate::parser::full::file_module::Word;
 use crate::parser::full::roles::read;
 use crate::text::Span;
@@ -50,10 +50,10 @@ pub(crate) fn check_receiver_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if parameter(info.tag)
+    if let Some(info) = header(file, node)
+        && parameter(info.tag)
         && let Some(key) = read(file, node, 4)
         && (identifier(src, &key, Word::This) || identifier(src, &key, Word::New))
     {

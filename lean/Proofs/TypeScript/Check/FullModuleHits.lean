@@ -24,29 +24,23 @@ structure MemberHits (env : Full.CheckEnv) (v : Full.Visit) (m : Members) : Prop
     (Full.SyntaxCheck.issue env v))
   pair : AllHits m.class_member (Full.ChoiceClassMemberCheck.group.entries.filterMap
     (Full.SyntaxCheck.issue env v))
-
-def memberRanks : Full.RankedChecks :=
-  Full.ChoiceModifierCheck.group.entries ++ (Full.ChoiceMemberModifier.group.entries ++
-    Full.ChoiceClassMemberCheck.group.entries)
-
-theorem member_entries (rest : Full.RankedChecks) :
-    Full.FlowCheck.members.entries ++ rest =
-      memberRanks ++ (Full.ChoiceOverloadCheck.group.entries ++ rest) := by
-  simp only [Full.FlowCheck.members, memberRanks, Full.CheckSegment.append,
-    Full.CheckSegment.ofGroup, List.append_assoc]
+  overload : AllHits m.overload (Full.ChoiceOverloadCheck.group.entries.filterMap
+    (Full.SyntaxCheck.issue env v))
 
 theorem MemberHits.apply {env : Full.CheckEnv} {v : Full.Visit} {m : Members}
     (hits : MemberHits env v m) :
-    Implements env v memberRanks (members m) := by
+    Implements env v Full.FlowCheck.members.entries (members m) := by
   have modifiers : Implements env v Full.ChoiceModifierCheck.group.entries
       (fun best => earlier best m.modifiers) := AllHits.apply hits.modifiers
   have member : Implements env v Full.ChoiceMemberModifier.group.entries
       (fun best => earlier best m.member_modifier) := AllHits.apply hits.member
   have pair : Implements env v Full.ChoiceClassMemberCheck.group.entries
       (fun best => earlier best m.class_member) := AllHits.apply hits.pair
+  have overload : Implements env v Full.ChoiceOverloadCheck.group.entries
+      (fun best => earlier best m.overload) := AllHits.apply hits.overload
   intro x y previous
   rw [members]
-  exact (modifiers.append (member.append pair)) previous
+  exact (modifiers.append (member.append (pair.append overload))) previous
 
 structure ModuleHits (env : Full.CheckEnv) (v : Full.Visit)
     (a b m c d e t : Option Issue) : Prop where

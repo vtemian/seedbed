@@ -247,14 +247,15 @@ private theorem quoted_spec {src : Source} (all : Complete src x) (node : At src
         | true => exact report_spec (marks.emit_string_export_spec _ _ good.span)
 
 theorem check_import_clause_check_ready (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
+    (node : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_import_clause_check src x h info s ⦃ r => Found r
+    check_import_clause_check src x h s ⦃ r => Found r
       (Full.ChoiceImportClauseCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.importClauseIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Declares.clause_steps, check_import_clause_check, Full.Declares.clauseSteps]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [shape_eq, hdr.tag, Std.bind_ok]
   by_cases a : n.kind = .importClause
   · rw [a]
@@ -291,11 +292,10 @@ theorem check_import_clause_check_ready (all : Complete (specSource src) x)
 
 theorem check_import_clause_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_import_clause_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_import_clause_check src x h s ⦃ r => Found r
       (Full.ChoiceImportClauseCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_import_clause_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_import_clause_check_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.import_clause_check

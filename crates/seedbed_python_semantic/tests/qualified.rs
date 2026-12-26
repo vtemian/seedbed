@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests {
     use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-    use seedbed_python_ast::Ast;
+    use seedbed_python_ast::{Ast, NodeType};
     use seedbed_python_semantic::{Annotations, Place, QualifiedName, Root, Semantic};
 
     fn read(source: &str) -> (Ast, Semantic) {
@@ -177,5 +177,25 @@ mod tests {
         let name = semantic.qualified_name(&ast, place).unwrap();
         assert!(name.is("typing.Any"));
         assert_eq!(ast.text(semantic.range(&ast, place)), "t.Any");
+    }
+
+    #[test]
+    fn a_later_deletion_of_the_module_name_leaves_the_name_of_the_class_certain() {
+        let source = "class C:\n  if c:\n    from p import q as x\n  x\ndel x\n";
+        assert_eq!(one(source).as_deref(), Some("p.q"));
+        assert_eq!(all(source), ["p.q"]);
+    }
+
+    #[test]
+    fn the_name_of_a_callee_is_the_name_of_its_expression() {
+        let source = "import os as o\ndef f(a):\n  a()\n  o.path.join(f(1))\n(lambda: 1)()\n";
+        let (ast, semantic) = read(source);
+        let calls = ast.of_kind(NodeType::Call);
+        let names: Vec<_> = calls
+            .map(|call| semantic.callee(&ast, call).map(show))
+            .collect();
+        let expected = [None, Some("os.path.join"), Some("local:f"), None];
+        assert_eq!(names, expected.map(|name| name.map(str::to_owned)));
+        assert_eq!(semantic.callee(&ast, ast.tree().root), None);
     }
 }

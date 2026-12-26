@@ -159,10 +159,6 @@ fn folded(src: &[u8], key: Key) -> u64 {
     state
 }
 
-pub(super) fn member_print(src: &[u8], member: &MemberKey) -> u64 {
-    fingerprint(src, &member.key) + 1
-}
-
 pub(super) fn fingerprint(src: &[u8], key: &PropertyKey) -> u64 {
     match key {
         PropertyKey::Text(key) => folded(src, *key),

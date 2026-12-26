@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::mem::take;
+use std::time::{Duration, Instant};
 
 use seedbed_python::NodeId;
 
 use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target, VariableFact};
 use crate::graph::{ExternalImport, ImportEdge, ImportGraph, ModuleId};
 use crate::names::{EndKind, Names, Settled};
+use crate::parallel::{in_parallel, worker_count};
 use crate::role::Role;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -119,12 +121,19 @@ pub struct ProjectIndex {
     calls: BTreeMap<String, Vec<CallSite>>,
     names_read: HashSet<String>,
     unread: Vec<Unread>,
+    saved: Duration,
 }
 
 struct Merge {
     names: Names,
-    settled: Settled,
+    settled: Settled<'static>,
     index: ProjectIndex,
+}
+
+struct Reached {
+    values: Vec<Vec<String>>,
+    calls: Vec<Vec<String>>,
+    spent: Duration,
 }
 
 impl ProjectIndex {
@@ -146,7 +155,14 @@ impl ProjectIndex {
             starts.push(merge.index.definitions.len());
             merge.definitions(FileId(at), file);
         }
-        for ((at, mut file), start) in files.into_iter().enumerate().zip(starts) {
+        let started = Instant::now();
+        let reached = in_parallel(&files, worker_count(files.len()), |_, file| {
+            merge.reached_in(file)
+        });
+        let spent: Duration = reached.iter().map(|file| file.spent).sum();
+        merge.index.saved = spent.saturating_sub(started.elapsed());
+        let files = files.into_iter().zip(reached).zip(starts);
+        for (at, ((mut file, reached), start)) in files.enumerate() {
             let unread = take(&mut file.unread).into_iter();
             merge.index.unread.extend(unread.map(|one| Unread {
                 name: one.name,
@@ -154,9 +170,9 @@ impl ProjectIndex {
                 file: FileId(at),
                 node: one.node,
             }));
-            merge.values(FileId(at), &file);
+            merge.values(FileId(at), &file, &reached.values);
             merge.variables(FileId(at), file.variables);
-            merge.calls(FileId(at), file.calls, start);
+            merge.calls(FileId(at), file.calls.into_iter().zip(reached.calls), start);
             merge.index.names_read.extend(file.names);
         }
         let mut index = ProjectIndex {
@@ -166,6 +182,11 @@ impl ProjectIndex {
         let names_read = &index.names_read;
         index.unread.retain(|one| !names_read.contains(&one.name));
         index
+    }
+
+    #[must_use]
+    pub fn saved_by_workers(&self) -> Duration {
+        self.saved
     }
 
     pub fn files(&self) -> impl Iterator<Item = (FileId, &ProjectFile)> + '_ {
@@ -203,8 +224,9 @@ impl ProjectIndex {
 
     #[must_use]
     pub fn is_ambiguous(&self, name: &str) -> bool {
-        let definitions = self.definitions_of(name).map(|(_, one)| one.file);
-        let variables = self.variables_of(name).iter().map(|one| one.file);
+        let named = self.named.get(name).map_or(&[][..], Vec::as_slice);
+        let definitions = files_of(named, |id| self.definition(*id).file);
+        let variables = files_of(self.variables_of(name), |one| one.file);
         let mut stems = definitions.chain(variables).map(|file| {
             let path = self.file(file).path.as_str();
             path.rsplit_once('.').map_or(path, |(stem, _)| stem)
@@ -446,11 +468,33 @@ impl Merge {
         found
     }
 
-    fn reached(&mut self, target: &Target) -> Vec<String> {
+    fn reached_in(&self, file: &FileFacts) -> Reached {
+        let started = Instant::now();
+        let mut settled = Settled::after(&self.settled);
+        let values = file.values_read.iter();
+        let values = values.map(|target| self.reached(target, &mut settled));
+        let values = values.collect();
+        let calls = file.calls.iter().map(|call| {
+            let callees = call.callees.iter();
+            let names = callees.flat_map(|target| self.reached(target, &mut settled));
+            let mut names: Vec<String> = names.collect();
+            names.sort_unstable();
+            names.dedup();
+            names
+        });
+        let calls = calls.collect();
+        Reached {
+            values,
+            calls,
+            spent: started.elapsed(),
+        }
+    }
+
+    fn reached(&self, target: &Target, settled: &mut Settled<'_>) -> Vec<String> {
         if target.path.is_empty() {
             return Vec::new();
         }
-        let mut found = self.names.denoted(target, &mut self.settled);
+        let mut found = self.names.denoted(target, settled);
         let is_loose = |name: &String| {
             !self.index.named.contains_key(name)
                 && !self.names.is_module(name)
@@ -465,9 +509,7 @@ impl Merge {
         found
     }
 
-    fn values(&mut self, file: FileId, facts: &FileFacts) {
-        let targets = facts.values_read.iter();
-        let names: Vec<Vec<String>> = targets.map(|target| self.reached(target)).collect();
+    fn values(&mut self, file: FileId, facts: &FileFacts, names: &[Vec<String>]) {
         for value in &facts.values {
             let site = ValueSite {
                 file,
@@ -486,14 +528,11 @@ impl Merge {
         }
     }
 
-    fn calls(&mut self, file: FileId, calls: Vec<CallFact>, start: usize) {
-        for call in calls {
-            let mut names: Vec<String> = Vec::new();
-            for target in &call.callees {
-                names.extend(self.reached(target));
-            }
-            names.sort_unstable();
-            names.dedup();
+    fn calls<Calls>(&mut self, file: FileId, calls: Calls, start: usize)
+    where
+        Calls: Iterator<Item = (CallFact, Vec<String>)>,
+    {
+        for (call, names) in calls {
             for name in names {
                 self.index.calls.entry(name).or_default().push(CallSite {
                     file,
@@ -504,4 +543,13 @@ impl Merge {
             }
         }
     }
+}
+
+fn files_of<Item>(items: &[Item], file: impl Fn(&Item) -> FileId) -> impl Iterator<Item = FileId> {
+    let mut rest = items;
+    std::iter::from_fn(move || {
+        let next = file(rest.first()?);
+        rest = &rest[rest.partition_point(|item| file(item) <= next)..];
+        Some(next)
+    })
 }

@@ -5,7 +5,7 @@ use super::operand;
 use super::signatures::parent;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, ListMeta, Tag, Value, child, field, header, items};
+use crate::parser::full::check_view::{ListMeta, Tag, Value, child, field, header, items};
 use crate::parser::full::roles::{first, locate};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -245,28 +245,29 @@ pub(crate) fn check_heritage_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if is_clause(info.tag) {
-        if let Some(outer) = parent(path, 0)
-            && let Some(word) = keyword(file, node, info.tag)
-        {
-            return clause(
-                src,
-                file,
-                Lead {
-                    node,
-                    start: info.span.start,
-                    word,
-                },
-                outer,
-            );
+    if let Some(info) = header(file, node) {
+        if is_clause(info.tag) {
+            if let Some(outer) = parent(path, 0)
+                && let Some(word) = keyword(file, node, info.tag)
+            {
+                return clause(
+                    src,
+                    file,
+                    Lead {
+                        node,
+                        start: info.span.start,
+                        word,
+                    },
+                    outer,
+                );
+            }
+            return None;
         }
-        return None;
-    }
-    if applied(info.tag) {
-        return element(src, file, node, path, info.span);
+        if applied(info.tag) {
+            return element(src, file, node, path, info.span);
+        }
     }
     None
 }

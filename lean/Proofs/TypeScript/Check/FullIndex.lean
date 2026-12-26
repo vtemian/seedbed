@@ -8,12 +8,14 @@ open Spec.TypeScript
 open parser.full parser.full.check_stack parser.full.check_view parser.full.source_file
 
 theorem check_index_check_using {src : Source} {file : SourceFile} {h : Handle} {n : Full.Node}
-    (all : Complete src file) (incoming : At src file h n) {info : Header} (hdr : HeaderRel info n)
+    (all : Complete src file) (incoming : At src file h n)
     {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection src file).Path s fs) :
-    check_index_check file h info s ⦃ d => d.Rel (Full.IndexCheck.result ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
+    check_index_check file h s ⦃ d => d.Rel (Full.IndexCheck.result ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   rw [check_index_check, Full.IndexCheck.result]
-  simp only [signature_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨owner, rfl, head⟩
+  simp only [signature_eq, head.tag, Std.bind_ok, beq_iff_eq]
   split
   next on =>
     apply WP.spec_bind (in_class_spec all path)
@@ -36,15 +38,14 @@ theorem check_index_check_using {src : Source} {file : SourceFile} {h : Handle} 
       rintro _ ⟨list, xs, rfl, hit, seq, span, count, last⟩
       rw [hit]
       rw [seq] at count
-      exact parameters_spec all incoming on info.span hdr.span list xs seq span count last
+      exact parameters_spec all incoming on owner.span head.span list xs seq span count last
   next => exact (WP.spec_ok _).mpr ⟨.none, .none⟩
 
 theorem check_index_check_spec {src : Source} {file : SourceFile} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile src kind.spec} (valid : file.Valid src kind f)
     {h : Handle} {n : Full.Node} (incoming : At src file h n)
-    {info : Header} (hdr : HeaderRel info n)
     {s : Stack} {fs : List Full.CheckCursor.Frame} (path : (projection src file).Path s fs) :
-    check_index_check file h info s ⦃ d => d.Rel (Full.IndexCheck.result ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_index_check_using (complete_file valid) incoming hdr path
+    check_index_check file h s ⦃ d => d.Rel (Full.IndexCheck.result ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
+  check_index_check_using (complete_file valid) incoming path
 
 end seedbed_typescript.check.index

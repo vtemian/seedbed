@@ -290,13 +290,14 @@ private theorem named_spec {src : Source} (all : Complete src x) (node : At src 
         | some t => exact method_spec all node t k.span span
 
 theorem check_dynamic_name_ready {src : Slice U8} (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) :
-    check_dynamic_name src x h info s ⦃ r => Found r
+    check_dynamic_name src x h s ⦃ r => Found r
       (Full.ChoiceDynamicName.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.dynamicNameIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_dynamic_name, Full.DynamicName.issue_eq]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [owner_eq, hdr.tag, Std.bind_ok]
   have rest := named_spec all incoming path hdr
   generalize n.kind.nameUse = use at rest ⊢
@@ -306,10 +307,9 @@ theorem check_dynamic_name_ready {src : Slice U8} (all : Complete (specSource sr
 
 theorem check_dynamic_name_using {src : Slice U8} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_dynamic_name src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_dynamic_name src x h s ⦃ r => Found r
       (Full.ChoiceDynamicName.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_dynamic_name_ready (complete_file valid) incoming hdr path f.env
+  check_dynamic_name_ready (complete_file valid) incoming path f.env
 
 end seedbed_typescript.check.dynamic_name

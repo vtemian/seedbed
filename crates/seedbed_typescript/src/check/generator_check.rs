@@ -2,7 +2,7 @@ use super::method_check::object_tag;
 use super::signatures::{has, parent};
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, header};
+use crate::parser::full::check_view::{Tag, header};
 use crate::parser::full::roles::read;
 use crate::text::Span;
 
@@ -38,11 +38,11 @@ fn star_issue(file: &SourceFile, node: Handle, ambient: bool, star: Span) -> Opt
 pub(crate) fn check_generator_check(
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
     method: Option<Issue>,
 ) -> Option<Issue> {
-    if eligible(info.tag)
+    if let Some(info) = header(file, node)
+        && eligible(info.tag)
         && let Some(star) = read(file, node, 23)
     {
         if reported_object(file, path, method) {

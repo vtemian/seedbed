@@ -204,11 +204,10 @@ private theorem member_spec (all : Complete (specSource src) x)
         | false => exact report_spec (marks.emit_type_member_spec _ _ good.span)
 
 theorem check_member_modifier_ready (all : Complete (specSource src) x)
-    (_node : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
+    (node : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_member_modifier src x h info s ⦃ r => Found r
+    check_member_modifier src x h s ⦃ r => Found r
       (Full.ChoiceMemberModifier.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.memberModifierIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Declares.member_eq, check_member_modifier, modifier]
@@ -245,12 +244,14 @@ theorem check_member_modifier_ready (all : Complete (specSource src) x)
           scalar_tac
       by_cases on : label = "modifiers"
       · simp only [same.mpr on, decide_true, Std.bind_ok, ↓reduceIte]
+        apply WP.spec_bind (all.header node)
+        rintro _ ⟨word, rfl, good⟩
         apply WP.spec_bind first
         intro owner found
         cases found with
         | some present =>
           apply WP.spec_bind (all.header present)
-          rintro _ ⟨mark, rfl, good⟩
+          rintro _ ⟨info, rfl, hdr⟩
           apply WP.spec_bind second
           intro above found
           cases up with
@@ -263,7 +264,7 @@ theorem check_member_modifier_ready (all : Complete (specSource src) x)
               apply WP.spec_bind (all.header top)
               rintro _ ⟨outer, rfl, seen⟩
               rw [Full.Declares.memberSteps, on, ← seen.tag]
-              exact member_spec all present good env bytes kind outer.tag n hdr
+              exact member_spec all present hdr env bytes kind outer.tag n good
       · have off : ¬ frame.role = 2#usize := fun eq => on (same.mp eq)
         simp only [off, decide_false, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
         cases up with
@@ -274,11 +275,10 @@ theorem check_member_modifier_ready (all : Complete (specSource src) x)
 
 theorem check_member_modifier_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_member_modifier src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_member_modifier src x h s ⦃ r => Found r
       (Full.ChoiceMemberModifier.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_member_modifier_ready (complete_file valid) incoming hdr path f.env rfl
+  check_member_modifier_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.member_modifier

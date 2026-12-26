@@ -47,13 +47,12 @@ theorem Sound.independent {ops : Operations} {p : Projection}
     (next : ∀ {h n c xs}, p.node h n → p.suffix h c xs →
       ops.read h c ⦃ r => p.EdgeRel h r xs ⦄)
     (independent : Full.IgnoresRegex checks)
-    (localProof : ∀ {h n s fs b a}, p.node h n → p.Path s fs → Winner b.best a →
-      ops.evaluate h s b ⦃ r =>
-        Winner r.best (Full.runRanked checks env ⟨n, Full.CheckCursor.path fs⟩ a) ⦄) :
-    Sound ops p (Full.visitBest checks env) (fun _ => True) := by
+    (localProof : ∀ {h n s fs}, p.node h n → p.Path s fs →
+      Implements env ⟨n, Full.CheckCursor.path fs⟩ checks (ops.evaluate h s)) :
+    Sound ops p (Full.visitBest checks env) := by
   refine ⟨next, ?_⟩
-  intro h n s fs b a node path previous _
+  intro h n s fs b a node path previous
   rw [Full.visitBest_once independent]
-  exact WP.spec_mono (localProof node path previous) fun _ got => ⟨got, trivial⟩
+  exact localProof node path previous
 
 end seedbed_typescript.parser.full.check_stack

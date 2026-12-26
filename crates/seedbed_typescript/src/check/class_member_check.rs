@@ -4,7 +4,7 @@ use super::property_key::{MemberKey, member_key, public_word, same_member};
 use super::signatures::parent;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, child, header};
+use crate::parser::full::check_view::{Tag, child, header};
 use crate::parser::full::roles::{locate, read};
 use crate::text::Span;
 
@@ -114,10 +114,10 @@ pub(crate) fn check_class_member_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(sort) = sort(info.tag)
+    if let Some(info) = header(file, node)
+        && let Some(sort) = sort(info.tag)
         && let Some(owner) = parent(path, 0)
         && let Some(outer) = header(file, owner)
         && class_like(outer.tag)

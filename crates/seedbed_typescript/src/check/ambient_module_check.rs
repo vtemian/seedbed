@@ -241,11 +241,13 @@ pub(crate) fn check_ambient_module_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if ambient_module(file, node, info) {
-        return module(src, file, node, path, info);
+    if let Some(info) = header(file, node) {
+        if ambient_module(file, node, &info) {
+            return module(src, file, node, path, &info);
+        }
+        return contained(src, file, node, path, &info);
     }
-    contained(src, file, node, path, info)
+    None
 }

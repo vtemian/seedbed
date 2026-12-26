@@ -2,7 +2,7 @@ use super::signatures::parent;
 use super::site;
 use crate::parser::full::check_keys::{Spelling, spells};
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Header, Tag, header};
+use crate::parser::full::check_view::{Tag, header};
 use crate::parser::full::{SourceFile, roles};
 use crate::text::Span;
 
@@ -144,11 +144,12 @@ fn located(reserved: Option<Span>, place: &Place, span: Span) -> Hits {
 pub(crate) fn check_private_check(
     src: &[u8],
     file: &SourceFile,
-    _node: Handle,
-    info: &Header,
+    node: Handle,
     path: &Stack,
 ) -> Hits {
-    if private(info.tag) {
+    if let Some(info) = header(file, node)
+        && private(info.tag)
+    {
         let name = reserved(src, info.span);
         let place = place(file, path);
         return located(name, &place, info.span);

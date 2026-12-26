@@ -118,7 +118,6 @@ pub(crate) fn check_rest_pattern(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> RestHits {
     let mut hits = RestHits {
@@ -127,13 +126,15 @@ pub(crate) fn check_rest_pattern(
         renamed: None,
         initializer: None,
     };
-    let place = position(file, node, path, info);
-    hits.comma = comma(place);
-    if let Some(key) = rest_name(file, node, info.tag) {
-        hits.last = early(place, key.span);
-        hits.renamed = present(has(file, node, 46), key.span);
-        if has(file, node, 7) {
-            hits.initializer = word(src, file, key.span.stop, TokenKind::Equal);
+    if let Some(info) = header(file, node) {
+        let place = position(file, node, path, &info);
+        hits.comma = comma(place);
+        if let Some(key) = rest_name(file, node, info.tag) {
+            hits.last = early(place, key.span);
+            hits.renamed = present(has(file, node, 46), key.span);
+            if has(file, node, 7) {
+                hits.initializer = word(src, file, key.span.stop, TokenKind::Equal);
+            }
         }
     }
     hits
@@ -222,12 +223,13 @@ pub(crate) fn check_spread_pattern(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> SpreadHits {
-    if let Some(place) = position(file, node, path, info) {
+    if let Some(info) = header(file, node)
+        && let Some(place) = position(file, node, path, &info)
+    {
         return match spread(info.tag) {
-            Spread::Array => array(file, node, info, place.last),
+            Spread::Array => array(file, node, &info, place.last),
             Spread::Object => object(src, file, node, present(!place.last, info.span)),
             Spread::Other => empty(),
         };

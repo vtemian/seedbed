@@ -5,10 +5,11 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use seedbed_project::{Config, Role, SourceFile, discover, unmatched_pattern};
-    use seedbed_rules::{Report, Rule, Runner, all};
+    use seedbed_rules::{Origin, Report, Rule, Runner, all};
 
     const ROLES: [Role; 4] = [Role::Production, Role::Test, Role::Script, Role::Migration];
     const SYNTAX_ERROR: &str = "syntax-error";
+    const VENDORED: [&str; 2] = ["ruff", "ruff_added"];
 
     #[derive(Default)]
     struct Fixtures {
@@ -79,7 +80,8 @@ mod tests {
 
     fn by_rule() -> BTreeMap<String, Fixtures> {
         let mut found = BTreeMap::new();
-        for group in entries(&resources()) {
+        let groups = entries(&resources()).into_iter();
+        for group in groups.filter(|group| !VENDORED.contains(&group.as_str())) {
             for rule in entries(&resources().join(&group)) {
                 let fixtures = fixtures(&format!("{group}/{rule}"));
                 let earlier = found.insert(rule.clone(), fixtures);
@@ -214,7 +216,10 @@ mod tests {
     #[test]
     fn every_rule_has_a_bad_and_an_ok_fixture() {
         let found = by_rule();
-        for rule in all() {
+        for rule in all()
+            .iter()
+            .filter(|rule| !matches!(rule.origin, Origin::Ruff(_)))
+        {
             let fixtures = found.get(rule.name);
             assert!(
                 fixtures.is_some_and(

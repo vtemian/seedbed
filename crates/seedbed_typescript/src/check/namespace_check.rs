@@ -94,15 +94,16 @@ pub(crate) fn check_namespace_check(
     _src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(outer) = above(file, path, 0) {
+    if let Some(info) = header(file, node)
+        && let Some(outer) = above(file, path, 0)
+    {
         if global_export(info.tag) {
-            return global(file, outer, info);
+            return global(file, outer, &info);
         }
         if module_block(outer) && in_namespace(file, path, 1) {
-            return member(file, node, info);
+            return member(file, node, &info);
         }
     }
     None

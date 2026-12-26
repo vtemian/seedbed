@@ -261,12 +261,13 @@ private theorem let_name_spec (bytes : Slice U8) (all : Complete (specSource byt
 
 theorem check_variable_binding_using (bytes : Slice U8)
     (all : Complete (specSource bytes) x) (seen : At (specSource bytes) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource bytes) x).Path s fs)
     (env : Full.CheckEnv) (text : env.src = specSource bytes) :
-    check_variable_binding bytes x h info s ⦃ r =>
+    check_variable_binding bytes x h s ⦃ r =>
       r.view = Full.VariableCheck.bindingRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_variable_binding, Full.VariableCheck.binding_eq, Full.VariableCheck.binding]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [declaration_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .variableDeclaration with
   | true =>

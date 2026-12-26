@@ -27,9 +27,6 @@ This is a work-in-progress integration checkpoint, not a release or a claim of f
 - `18102b89d` added the last 43 checks (334 of 334), all for regular expressions. The full hook passed on the branch commit. Merged to main as `9e177b1b8`; the merge itself was not rechecked. `full_check_read_spec` now states agreement with `Full.parseChecked` instead of a filtered list. All three pending ledgers are empty.
 - `ca3af5801` made the driver remember failed alternatives and proved `full::sufficient_depth`. The full hook passed on the branch commit. Merged to main as `362a8b9ee`.
 - `a9f750005` added 18 checks (352 in all). The full hook passed on the branch commit, which includes `362a8b9ee`. Merged to main as `3213e2af9`; the merge itself was not rechecked.
-- `1ecd73950` made the parser keep the first token of each rule, so it no longer scans each token about 11 times. The full hook passed on the commit, which covers the merge `3213e2af9`. It is on main.
-- `71f4d4c70` reads each node header once in the checks. The full hook passed on the branch commit.
-- The next commit, `Compare TypeScript overload names by fingerprint first`, keeps a list of sibling name fingerprints per nesting level for the overload check. The answers and the Lean specification do not change.
 - `Full.parseChecked` is reached through `full::checked::read`. The crate's `parse` and `parse_checked` still use the initial grammar.
 - The proofs assume `U32.max < Usize.max`. Depth, traversal, arena and token limits still produce explicit resource errors.
 - The proofs relate Rust to the Lean specification. Agreement of that specification with the TypeScript compiler is tested on fixtures and probes, not proved.
@@ -46,10 +43,9 @@ Measured on 2026-12-25 on Spark (ARM64, 20 cores) against `tests/cases` and `src
 - Nested `a ? (b = c) : d` used to take exponential time and memory. The driver now remembers failed arrow functions, methods, mapped types and type argument lists, with proofs. `tests/cases/compiler/parsingDeepParenthensizedExpression.ts` (9 KB) went from 438 s to 0.25 s. The table needs the depth from `full::sufficient_depth`.
 - Of 3,005 nested shapes compared at 12 and 24 levels, 508 grew more than twelvefold before the table and 28 do now. Most of them put `({b = ...}) => 1` or `({[...]: 1})` inside a type or type argument, for example `f<({b = f<...>(1)}) => 1>(1)`. There a successful lookahead is parsed again, which the table does not remember. They grow by about 1.4 times a level.
 - `a < a < ...` grows quadratically: 320 operands take 0.3 s. The other 17 nesting shapes tried grow about linearly.
-- Release build without PGO on `src` (21.27 MB, best of 7): parsing 2557 ms, checks 1868 ms, both 4426 ms, with a load average of about 2 over one minute and 7 over fifteen. `ts.createSourceFile` takes 415 ms, so parsing alone is about 6.2 times slower than the compiler's parser. Before `71f4d4c70` and the sibling lists, the checks took 3809 ms. Before the parser kept the first token of each rule, parsing took 3616 ms and both 7426 ms.
-- A profile taken before these two changes put 37% of the check time in reading node headers and 24% in comparing names in `overload_check`. No profile has been taken since.
-- With names that share a prefix, a class with 8,000 methods now takes 0.90 s and one with 1,000 takes 0.022 s. A file with 8,000 functions takes 0.11 s. These times are for parsing and checks on Spark. Methods still grow about 3.7 times per doubling at the top of that range.
-- Two shapes remain clearly quadratic in `overload_check`. For each ambient function at file or module level, `reexports` scans all siblings: 8,000 `declare function` lines take 0.91 s. A member without a readable name, such as a computed one, is compared with every other such member: a class with 8,000 of them takes 1.1 s.
+- Release build without PGO on `src` (21.27 MB, best of 7): parsing 2675 ms, checks 3809 ms, both 6492 ms. `ts.createSourceFile` takes 422 ms, so parsing alone is about 6.3 times slower than the compiler's parser. Before the parser kept the first token of each rule, the same machine gave 3616 ms for parsing and 7426 ms for both. It scanned each token about 11 times.
+- In a profile of the checks, reading node headers takes 37% of the time and comparing names in `overload_check` 24%. About fifty checks read the header of the same node again.
+- `overload_check` compares every function or method with all its siblings. A class with 8,000 methods whose names share a prefix takes 28 s, one with 1,000 takes 0.35 s (Apple M1 Max, under load).
 
 ## Resume
 

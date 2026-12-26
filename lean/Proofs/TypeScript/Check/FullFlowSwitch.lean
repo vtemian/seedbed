@@ -63,12 +63,13 @@ private theorem second_spec (all : Complete src x) (node : At src x h n)
   exact found
 
 theorem check_switch_using (src : Slice U8) (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv) (bytes : env.src = specSource src)
+    (node : At (specSource src) x h n) (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) :
-    check_switch src x h info ⦃ r => r.map specSpan =
+    check_switch src x h ⦃ r => r.map specSpan =
       Full.AbruptCheck.duplicate.run env ⟨n, path⟩ ⦄ := by
   rw [check_switch, Full.AbruptCheck.duplicate_run]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [case_block_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   split
   next on =>

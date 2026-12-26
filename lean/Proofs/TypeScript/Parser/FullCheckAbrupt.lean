@@ -65,18 +65,16 @@ theorem abrupt_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Abrupt}
 
 theorem abrupt_candidates_spec {src : Slice U8} {x : SourceFile}
     (all : check_view.Complete (specSource src) x) {h : Handle} {n : Full.Node}
-    (node : check_view.At (specSource src) x h n)
-    {info : check_view.Header} (hdr : check_view.HeaderRel info n)
-    {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (node : check_view.At (specSource src) x h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (check_view.projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    abrupt_candidates src x h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    abrupt_candidates src x h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [abrupt_candidates]
-  apply WP.spec_bind (check.flow.check_switch_using src all node hdr env bytes kind
+  apply WP.spec_bind (check.flow.check_switch_using src all node env bytes kind
     (Full.CheckCursor.path fs))
   intro first dup
-  apply WP.spec_bind (check.flow.check_throw_using all node hdr env (Full.CheckCursor.path fs))
+  apply WP.spec_bind (check.flow.check_throw_using all node env (Full.CheckCursor.path fs))
   intro second line
   apply WP.spec_bind (check.flow.check_control_flow_using src all node path env bytes kind)
   intro control seen

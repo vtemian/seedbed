@@ -258,13 +258,14 @@ private theorem waiting_spec (bytes : Slice U8) (all : Complete (specSource byte
 
 theorem check_variable_context_using (bytes : Slice U8)
     (all : Complete (specSource bytes) x) (seen : At (specSource bytes) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource bytes) x).Path s fs)
     (env : Full.CheckEnv) (text : env.src = specSource bytes)
     (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
-    check_variable_context bytes x h info s ⦃ r =>
+    check_variable_context bytes x h s ⦃ r =>
       r.view = Full.ResourceCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_variable_context, Full.ResourceCheck.result_eq, Full.ResourceCheck.evaluate]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [variable_list.statement_eq, variable_list.list_eq, hdr.tag, Std.bind_ok]
   by_cases on : n.kind = .variableStatement
   · rw [beq_iff_eq.mpr on]

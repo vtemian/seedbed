@@ -153,11 +153,12 @@ fn yielding(tag: Tag) -> bool {
 pub(crate) fn check_await_check(
     src: &[u8],
     file: &SourceFile,
-    _node: Handle,
-    info: &Header,
+    node: Handle,
     path: &Stack,
 ) -> AwaitHits {
-    if waiting(info.tag) {
+    if let Some(info) = header(file, node)
+        && waiting(info.tag)
+    {
         let word = token_at(src, file, info.span.start);
         let fault = fault(file, path, info.flags.await_context);
         return located(&fault, info.span, word);
@@ -165,13 +166,11 @@ pub(crate) fn check_await_check(
     slots(None, None, None)
 }
 
-pub(crate) fn check_yield_check(
-    src: &[u8],
-    file: &SourceFile,
-    _node: Handle,
-    info: &Header,
-) -> Option<Span> {
-    if yielding(info.tag) && !info.flags.yield_context {
+pub(crate) fn check_yield_check(src: &[u8], file: &SourceFile, node: Handle) -> Option<Span> {
+    if let Some(info) = header(file, node)
+        && yielding(info.tag)
+        && !info.flags.yield_context
+    {
         return token_at(src, file, info.span.start);
     }
     None
@@ -201,12 +200,14 @@ fn suspends(tag: Tag) -> bool {
 pub(crate) fn check_parameter_default(
     src: &[u8],
     file: &SourceFile,
-    _node: Handle,
-    info: &Header,
+    node: Handle,
     path: &Stack,
 ) -> DefaultHits {
-    if suspends(info.tag) && inside_default(file, path) {
-        return defaults(src, file, info);
+    if let Some(info) = header(file, node)
+        && suspends(info.tag)
+        && inside_default(file, path)
+    {
+        return defaults(src, file, &info);
     }
     DefaultHits {
         awaits: None,

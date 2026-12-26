@@ -2,7 +2,7 @@ use super::accessor_check::{abstract_member, class_like, last_scalar};
 use super::signatures::{has, identifier, parent};
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag, child, header};
+use crate::parser::full::check_view::{Tag, child, header};
 use crate::parser::full::file_module::Word;
 use crate::parser::full::roles::read;
 use crate::text::Span;
@@ -74,10 +74,10 @@ pub(crate) fn check_method_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if method_tag(info.tag)
+    if let Some(info) = header(file, node)
+        && method_tag(info.tag)
         && let Some(p) = parent(path, 0)
         && let Some(owner) = header(file, p)
     {

@@ -2,7 +2,7 @@ use super::signatures::identifier_tag;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_keys::{Key, Spelling, read, word};
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Header, Tag};
+use crate::parser::full::check_view::{Header, Tag, header};
 use crate::parser::full::roles;
 
 pub(super) mod marks;
@@ -71,9 +71,11 @@ pub(crate) fn check_reserved_type_name(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     _path: &Stack,
 ) -> Option<Issue> {
+    let Some(info) = header(file, node) else {
+        return None;
+    };
     let Some(owner) = target(info.tag) else {
         return None;
     };

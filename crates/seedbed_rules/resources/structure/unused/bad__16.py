@@ -1,4 +1,4 @@
-from app import app, get, table, task
+from app import app, cache_invalidator, get, my_field_validator, table, task
 
 
 @get
@@ -39,3 +39,18 @@ class Seventh:
 @validator_of
 def eighth():
     return 8
+
+
+@cache_invalidator
+def ninth():
+    return 9
+
+
+@app.data_deserializer
+def tenth():
+    return 10
+
+
+@my_field_validator("a")
+def eleventh():
+    return 11

@@ -1,5 +1,5 @@
 use crate::parser::full::check_stack::Handle;
-use crate::parser::full::check_view::{Header, Tag, child, header, is_comma_token, items};
+use crate::parser::full::check_view::{Tag, child, header, is_comma_token, items};
 use crate::parser::full::{FileKind, SourceFile};
 use crate::text::Span;
 
@@ -99,15 +99,14 @@ fn arrow(file: &SourceFile, node: Handle) -> Option<Span> {
     None
 }
 
-pub(crate) fn check_angle_check(
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-    angle: Angle,
-) -> Option<Span> {
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+pub(crate) fn check_angle_check(file: &SourceFile, node: Handle, angle: Angle) -> Option<Span> {
     if !restricted(file.kind()) {
         return None;
     }
+    let Some(info) = header(file, node) else {
+        return None;
+    };
     match angle {
         Angle::Assertion => {
             if assertion_expression(info.tag) {

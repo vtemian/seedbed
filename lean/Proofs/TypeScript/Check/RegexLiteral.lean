@@ -73,12 +73,13 @@ theorem literal_problem_spec (src : Slice U8) (span : text.Span) :
 
 open parser.full in
 theorem check_regex_using (src : Slice U8) {x : source_file.SourceFile}
-    (_all : check_view.Complete (specSource src) x) {h : Handle} {n : Full.Node}
-    (_node : check_view.At (specSource src) x h n)
-    {info : check_view.Header} (hdr : check_view.HeaderRel info n) (env : Full.CheckEnv)
+    (all : check_view.Complete (specSource src) x) {h : Handle} {n : Full.Node}
+    (node : check_view.At (specSource src) x h n) (env : Full.CheckEnv)
     (bytes : env.src = specSource src) :
-    check_regex src x h info ⦃ r => Winner r (regexBest env n) ⦄ := by
+    check_regex src x h ⦃ r => Winner r (regexBest env n) ⦄ := by
   rw [check_regex]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   rw [regexBest, bytes, ← hdr.span, ← hdr.tag]
   obtain ⟨tag, span, marks⟩ := info
   dsimp only

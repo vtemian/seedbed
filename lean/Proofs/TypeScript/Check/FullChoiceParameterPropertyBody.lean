@@ -109,14 +109,15 @@ private theorem classify_spec {bytes : Slice U8} (all : Complete (specSource byt
 
 theorem check_parameter_property_ready {bytes : Slice U8}
     (all : Complete (specSource bytes) x) (node : At (specSource bytes) x h n)
-    {info : Header} (hdr : HeaderRel info n)
     {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource bytes) x).Path s fs)
     (env : Full.CheckEnv) (text : env.src = specSource bytes) :
-    check_parameter_property bytes x h info s ⦃ r => Found r
+    check_parameter_property bytes x h s ⦃ r => Found r
       (Full.ChoiceParameterProperty.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.propertyIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_parameter_property, Full.PropertyCheck.issue_eq, Full.PropertyCheck.issue, text]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [parameter_eq, hdr.tag, Std.bind_ok]
   by_cases on : n.kind = .parameter
   · rw [beq_iff_eq.mpr on]
@@ -154,11 +155,10 @@ theorem check_parameter_property_ready {bytes : Slice U8}
 theorem check_parameter_property_using {src : Slice U8} {file : SourceFile}
     {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : file.Valid (specSource src) kind f) {h : Handle} {n : Full.Node}
-    (incoming : At (specSource src) file h n)
-    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (incoming : At (specSource src) file h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) file).Path s fs) :
-    check_parameter_property src file h info s ⦃ r => Found r
+    check_parameter_property src file h s ⦃ r => Found r
       (Full.ChoiceParameterProperty.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_parameter_property_ready (complete_file valid) incoming hdr path f.env rfl
+  check_parameter_property_ready (complete_file valid) incoming path f.env rfl
 
 end seedbed_typescript.check.parameter_property

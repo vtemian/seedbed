@@ -1,6 +1,6 @@
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue};
-use crate::parser::full::check_view::{Header, Tag, Value, field, items};
+use crate::parser::full::check_view::{Tag, Value, field, header, items};
 use crate::parser::full::roles::read;
 use crate::scanner::scan;
 use crate::text::Span;
@@ -64,21 +64,19 @@ fn dotted(src: &[u8], file: &SourceFile, node: Handle) -> Option<Issue> {
     None
 }
 
-pub(crate) fn check_jsdoc_type_check(
-    src: &[u8],
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-) -> Option<Issue> {
-    match route(info.tag) {
-        Route::Docs => Some(Issue {
-            priority: 324,
-            span: info.span,
-        }),
-        Route::Mark => mark(file, node, info.span),
-        Route::Dotted => dotted(src, file, node),
-        Route::Other => None,
+pub(crate) fn check_jsdoc_type_check(src: &[u8], file: &SourceFile, node: Handle) -> Option<Issue> {
+    if let Some(info) = header(file, node) {
+        return match route(info.tag) {
+            Route::Docs => Some(Issue {
+                priority: 324,
+                span: info.span,
+            }),
+            Route::Mark => mark(file, node, info.span),
+            Route::Dotted => dotted(src, file, node),
+            Route::Other => None,
+        };
     }
+    None
 }
 
 #[cfg(test)]

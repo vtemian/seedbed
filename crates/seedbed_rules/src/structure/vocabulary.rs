@@ -2,14 +2,23 @@ use std::collections::{HashMap, HashSet};
 
 use seedbed_project::{DefinitionId, DefinitionKind, ProjectIndex};
 use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Pattern, Stmt, TextRange};
-use seedbed_python_ast::{Ast, Constant, Field};
-use seedbed_python_semantic::Place;
+use seedbed_python_ast::{Ast, Constant, Field, NodeType};
 
 use crate::diagnostic::{Diagnostics, ProjectDiagnostics};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::{FileContext, ProjectContext};
 
 const WORD_CLASSES: [&str; 2] = ["StrEnum", "TextChoices"];
+
+const READ: [NodeType; 7] = [
+    NodeType::List,
+    NodeType::Tuple,
+    NodeType::Set,
+    NodeType::Dict,
+    NodeType::Compare,
+    NodeType::MatchValue,
+    NodeType::Keyword,
+];
 
 pub(crate) const VOCABULARY: Rule = Rule {
     name: "vocabulary",
@@ -51,7 +60,7 @@ fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
             file,
             at,
         };
-        for node in file.ast.nodes() {
+        for node in file.ast.of_kinds(&READ) {
             reader.check_node(node, found);
         }
     }
@@ -142,12 +151,8 @@ fn assigned(ast: &Ast, statement: NodeId) -> Option<(NodeId, NodeId)> {
 }
 
 fn is_auto(file: &FileContext<'_>, value: NodeId) -> bool {
-    let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(value) else {
-        return false;
-    };
-    file.semantic
-        .qualified_name(file.ast, Place::file(*func))
-        .is_some_and(|name| name.is("enum.auto"))
+    let name = file.semantic.callee(file.ast, value);
+    name.is_some_and(|name| name.is("enum.auto"))
 }
 
 fn text(ast: &Ast, node: NodeId) -> Option<String> {
@@ -160,7 +165,7 @@ fn text(ast: &Ast, node: NodeId) -> Option<String> {
 fn choice_fields(project: &ProjectContext<'_>) -> HashSet<String> {
     let mut fields = HashSet::new();
     for file in &project.files {
-        for node in file.ast.nodes() {
+        for node in file.ast.of_kinds(&[NodeType::Assign, NodeType::AnnAssign]) {
             fields.extend(choice_field(file.ast, node));
         }
     }

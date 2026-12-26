@@ -402,6 +402,65 @@ mod tests {
     }
 
     #[test]
+    fn the_slice_of_a_known_generic_is_a_type_wherever_it_is() {
+        let cases: [(&str, &[&str]); 8] = [
+            ("list['A']()\nx = dict['B', list['C']]\n", &["A", "B", "C"]),
+            (
+                "from typing import List as L\nimport collections.abc as c\nL['A']\nc.Callable[['B'], 'C']\n",
+                &["A", "B", "C"],
+            ),
+            (
+                "from typing import Annotated, Literal\nAnnotated['A', 'n']\nLiteral['l']\nlist[Literal['m']]\n",
+                &["A"],
+            ),
+            (
+                "from typing import TypedDict\nTypedDict[{'f': 'A'}]\n",
+                &["A"],
+            ),
+            ("list['A'] = 1\ndel dict['B']\nlist['C'][0] = 1\n", &[]),
+            ("x['A']\nother.list['B']\nlist = x\nlist['C']\n", &[]),
+            ("def f(list): list['A']\nprint(list[f('B')])\n", &[]),
+            (
+                "from typing import TypedDict\nclass C(TypedDict, extra_items='A'): pass\nclass D(x, extra_items='B'): pass\n",
+                &["A"],
+            ),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn type_form_and_alias_parameters_are_types() {
+        let source = "from typing import TypeForm, TypeAliasType\nTypeForm('A')\nTypeAliasType('N', int, type_params=('B',))\n";
+        assert_eq!(quoted_in(source), ["A", "B"]);
+    }
+
+    #[test]
+    fn the_keyword_fields_of_a_typed_dict_are_types_before_python_3_14() {
+        let source = "from typing import TypedDict\nTypedDict('X', f='A', total='B')\nTypedDict('Y', None, g='C')\nTypedDict('Z', {}, h='D')\n";
+        let eager = read_with(source, Annotations::Evaluated);
+        let quoted: Vec<&str> = eager
+            .semantic
+            .quoted()
+            .map(|(_, quoted)| quoted.annotation.ast().source())
+            .collect();
+        assert_eq!(quoted, ["A", "C"]);
+        assert_eq!(quoted_in(source), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_quoted_annotation_is_found_by_its_id() {
+        let file = read("x: \"'int'\"\n");
+        let nested: Vec<bool> = file
+            .semantic
+            .quoted()
+            .map(|(id, _)| file.semantic.quoted_annotation(id).place.quoted.is_some())
+            .collect();
+        assert_eq!(nested, [false, true]);
+    }
+
+    #[test]
     fn names_in_a_quoted_annotation_are_references() {
         let source =
             "x: 'list[Foo]' = 1\ndef f(a: \"dict[str, 'Foo']\") -> 'Foo': pass\nclass Foo: pass\n";
@@ -448,6 +507,39 @@ mod tests {
     }
 
     #[test]
+    fn the_types_of_a_functional_class_and_an_annotated_alias_are_quoted() {
+        let cases: [(&str, &[&str]); 6] = [
+            (
+                "from typing import NamedTuple\nNamedTuple('X', [('f', 'A'), ('g', int)], h='B', **{'i': 'C'})\n",
+                &["A", "B", "C"],
+            ),
+            (
+                "from typing import TypedDict\nTypedDict('X', {'f': 'A'}, total='B', extra_items='C', **{'g': 'D'})\n",
+                &["A", "C", "g", "D"],
+            ),
+            (
+                "from mypy_extensions import Arg, VarArg\nArg('A', 'n')\nArg(type='B', name='n')\nVarArg('C')\n",
+                &["A", "B", "C"],
+            ),
+            (
+                "from typing import TypeAlias\nx: TypeAlias = 'A'\ny: int = 'B'\n",
+                &["A"],
+            ),
+            (
+                "import typing\ntyping.NamedTuple(typename='X', fields=[('f', 'A')])\n",
+                &["X", "f", "A"],
+            ),
+            (
+                "from other import NamedTuple\nNamedTuple('X', [('f', 'A')])\n",
+                &[],
+            ),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
     fn a_string_given_to_a_typing_call_as_a_type_is_quoted() {
         let cases: [(&str, &[&str]); 22] = [
             ("from .typing import cast\ncast('A', x)\n", &[]),
@@ -481,7 +573,7 @@ mod tests {
             ),
             (
                 "from typing import TypeAliasType as T\nT('N', 'A', type_params=('B',))\nT('N', value='C')\n",
-                &["A", "C"],
+                &["A", "B", "C"],
             ),
             (
                 "from typing import ForwardRef\nForwardRef('A', module='B')\nForwardRef(arg='C')\n",

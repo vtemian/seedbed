@@ -378,13 +378,15 @@ private theorem gated {m : Result Bool} {on : Bool} (strict : m ⦃ r => r = on 
   | false => exact (WP.spec_ok _).mpr rfl
 
 theorem check_strict_names_using (all : Complete (specSource src) x)
-    (seen : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (seen : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
-    check_strict_names src x h info s ⦃ r =>
+    check_strict_names src x h s ⦃ r =>
       r.view = Full.StrictCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_strict_names, Full.StrictCheck.result_eq, Full.StrictCheck.evaluate]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   have mode := strict.strict_spec all seen path env bytes external
   dsimp only
   rw [located, site_eq, hdr.tag, Std.bind_ok]

@@ -1,6 +1,6 @@
 use crate::check::{reference, site};
 use crate::parser::full::check_stack::{Handle, Role, Stack};
-use crate::parser::full::check_view::{Header, Tag, header};
+use crate::parser::full::check_view::{Tag, header};
 use crate::parser::full::{SourceFile, roles};
 use crate::token::TokenKind;
 
@@ -164,13 +164,9 @@ pub(crate) fn check_assignment_target(
     reference::empty()
 }
 
-pub(crate) fn check_update_target(
-    src: &[u8],
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-) -> reference::Slots {
-    if writes(file, node, info.tag)
+pub(crate) fn check_update_target(src: &[u8], file: &SourceFile, node: Handle) -> reference::Slots {
+    if let Some(info) = header(file, node)
+        && writes(file, node, info.tag)
         && let Some(child) = roles::first(file, node, 107)
     {
         return reference::check(src, file, child);

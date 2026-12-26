@@ -201,10 +201,10 @@ pub(crate) fn check_decorator_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if decorator(info.tag)
+    if let Some(info) = header(file, node)
+        && decorator(info.tag)
         && let Some(h) = parent(path, 0)
         && let Some(owner) = header(file, h)
     {

@@ -63,7 +63,7 @@ make ts-bench TS_CORPUS=<folder>   # time the full parser and checks beside crea
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
-make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs and seedbed_python_ast/src/children.rs (tools/gen_tree.py),
+make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs, seedbed_python_ast/src/children.rs and node_type.rs (tools/gen_tree.py),
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
@@ -73,7 +73,8 @@ make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
 make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
-make rules         # rule fixtures, and the inventory against the registered rules
+make rules         # rule fixtures, the inventory against the registered rules, and ruff's codes against ruff
+make rules ONLY=<code>  # the rule tests, and that ruff code against ruff
 make rules-corpus  # rules against their references on sisif, kos, helmut and the python3.14 standard library
                    # (not part of make check: it needs the checkouts named in tools/rules/corpus.tsv)
 make rules-corpus ONLY=<rule>  # only that rule; SEEDBED_STDLIB=<folder> takes another standard library
@@ -87,11 +88,11 @@ make bench-rules   # time a release seedbed check on the three projects, best of
 with warnings denied, Rust tests and the release driver unit tests, `tools/check_core.py`,
 `make grammar`, `make generated`, which runs
 `make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs`,
-`crates/seedbed_python_ast/src/children.rs` or `lean/Spec/Grammar.lean` then differs
+`children.rs` or `node_type.rs` of `crates/seedbed_python_ast/src`, or `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
-`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules` (tests of `seedbed_rules` and `tools/rules/check_rules.py`), and `make verify`, which retranslates the
+`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules` (tests of `seedbed_rules`, `tools/rules/check_rules.py` and `tools/rules/diff_ruff.py`), and `make verify`, which retranslates the
 two crates, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
 `native_decide` appears in `lean/Proofs`, `lean/Spec` or either translation, or if `omega`,
 `set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the four Lean
@@ -500,12 +501,6 @@ and UTF-8 byte range. Success returns the same source file.
 
 Use the original source bytes with `full::checked::run` and `Suite::new`.
 The file stores spans into that input. The `read` entry keeps them together.
-At each node `Suite::survey` reads the header once and passes it to `Suite::candidates`
-and the checks that take it. A few checks still read their own. For a function, method
-or constructor in a statement or member list, `recall` also keeps the start and name
-fingerprint of each sibling. It holds one such list per level and reuses it for the
-later siblings under the same owner. The overload check compares in full only the
-siblings with the same fingerprint and the first one that starts after the node.
 `Suite::candidates` collects operator, tuple and index signature issues,
 one possible issue for each of the six signature and method groups and
 at most one enum, JSX or angle issue at each node. `merge_local` compares
@@ -2474,12 +2469,8 @@ equal names have equal fingerprints, so skipping a pair is sound.
 
 After an overload signature, a neighbour with a body and a name that needs type
 information settles the check without an issue. `class C{f();[x](){}}` passes
-here, while the compiler resolves `x` and reports TS2389. The object and class
-checks scan siblings for each member and can take quadratic time. The overload
-check still passes over the whole sibling list for each member, at a much lower
-cost per sibling. A member without a readable name, such as `[x](){}`, has no
-fingerprint and is compared with every sibling that has none. For an ambient function
-at file or module level, `reexports` scans all siblings. Both cases are quadratic.
+here, while the compiler resolves `x` and reports TS2389. The object, class and
+overload checks scan siblings for each member and can take quadratic time.
 
 `dynamic_name` refuses a computed name that is not a literal, a signed number or
 a dotted name in the places where the compiler reports TS1164 to TS1170.
@@ -3137,10 +3128,28 @@ Vlad confirmed the plan's recommendations for its decisions D1 to D13 on 2026-12
 - D13: `tool_calls` follows sisif: any process start outside the modules listed in
   `[tool.seedbed.owners] processes` is a finding.
 
+Vlad's answers at Gate A (2026-12-24) and Gate B (2026-12-25), after the counts on the three
+projects:
+
+- A file gets the test role from the path patterns in `[tool.seedbed] tests`, never from its name
+  alone.
+- `indirection`: an entry function and all its single-use helpers together score at most 15.
+- `vocabulary` stays as D5 says. A project records what it already has in its baseline.
+- `route-modules` allows functions that build a message in `messages.py`.
+- `shared-fan-in`: a test file is not a reader.
+- `secret-registration` uses helmut's credential pattern, in which any field ending in `_key` is a
+  credential. kos's `clerk_publishable_key`, `clerk_jwt_key` and `posthog_key` are findings, and a
+  key that is public by nature gets an allow entry that says so.
+- `sync-in-async` keeps reporting `asyncio.to_thread`. A project lists those calls in its allow
+  table, each with a reason.
+- `unused` skips tests, and `sync-in-async` reports only `TestClient` there.
+- sisif gets `requires-python = ">=3.11"` when it switches. seedbed assumes no default version: a
+  project without one is a finding of `banned-imports`.
+
 ### Rule template
 
-A house rule is one file under `crates/seedbed_rules/src/house/`, one constant in the registry
-(`registry.rs`) and one fixture folder. This is `nesting.rs`, whole:
+A house rule is one file under `crates/seedbed_rules/src/house/`, one constant in the `RULES` of
+`house.rs` and one fixture folder. Each group owns its `RULES`, and `registry.rs` joins them. This is `nesting.rs`, whole:
 
 ```rust
 use seedbed_python::{NodeId, NodeKind, Stmt};
@@ -3223,6 +3232,11 @@ fn is_control(kind: &NodeKind) -> bool {
   recursion would overflow the stack. Keep a `waiting` stack, as above, or loop over
   `file.ast.nodes()`. `every_rule_survives_a_tree_fifty_thousand_nodes_deep` in `tests/run.rs`
   runs every registered rule on such a tree.
+- Ask for the nodes of a kind instead of walking the file: `file.ast.of_kind(NodeType::Call)`, or
+  `file.ast.of_kinds(&[NodeType::Import, NodeType::ImportFrom])`, both in depth-first order. On all of
+  sisif a walk costs a rule about 2.8 ms and one kind 0.13 ms.
+- `file.semantic.callee(file.ast, call)` is the qualified name of what a call calls, computed once per
+  file for all rules. `qualified_name` computes its answer again each time.
 - `Check::File` sees one file, `Check::Project` all of them after the last file is read, and
   `Check::Refused` a file that does not parse. Project rules need every file: a partial run
   (`seedbed check <path>`) skips them, and so does a run in which a file is refused. Such a run says
@@ -3258,6 +3272,8 @@ fn is_control(kind: &NodeKind) -> bool {
   were pushed without a subject, the second those pushed with that subject, and neither excuses the
   other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
   A bare path entry beside findings that have a subject is told to name one, as `<path>::<name>`.
+  An entry names a dotted name and covers every definition in the file that carries it, such as a
+  property getter and its setter, or the two branches of an `if`.
 - The findings of a refused file cannot be allowed or recorded. An entry under
   `[tool.seedbed.allow.syntax-error]` excuses nothing and is itself a finding.
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
@@ -3272,7 +3288,8 @@ fn is_control(kind: &NodeKind) -> bool {
   `"path::helper" = "<reason>"` keeps it apart.
   It measures the merged function: the lines of the replaced call statement are given back, and a
   parameter whose argument is not a plain name or a constant, or that the helper rebinds, costs one
-  local, one statement and one line. Like its reference it reports no chain that starts in a method
+  local, one statement and one line. The limit on cognitive complexity is over the whole chain: the
+  entry function and every helper below it score at most 15 together. Like its reference it reports no chain that starts in a method
   or at module level.
 
 ### Cross-file index
@@ -3463,8 +3480,9 @@ branches is. A literal message is found through lists, tuples, sets, comprehensi
 `.format`, `dict(...)` and dicts. In a dict only the values under `description`, `detail`, `details`,
 `error`, `errors`, `message`, `messages`, `msg`, `reason`, `text` and `title` are messages, at any
 depth, so `{"code": "not_found"}` is legal. A keyword of a raise or of `error_response` that is not
-one of these names may hold a collection of literals. A function that builds a message does not belong
-in `messages.py`: it holds upper-case names bound to values, and imports, with no lambda in a value.
+one of these names may hold a collection of literals. `messages.py` holds imports, upper-case names
+bound to values, with no lambda in a value, and functions that build a message. An `async def` or a
+class there is a finding.
 In `schemas.py` a lambda bound by an assignment at module level or in a class body, alone or in a
 collection, is a function. A lambda passed to a call, such as `Field(default_factory=lambda: [])`, is
 legal.
@@ -3526,8 +3544,8 @@ seedbed's. The tools differ where:
 `shared-fan-in` reads `owners.shared`. The owner of a file outside those folders is its first folder
 below the `source` entry that covers it, one deeper for a folder below `apps` or `features`. The
 owner of a file outside `source` is the top folder of its path, such as `scripts`, `docs` or `tests`.
-A reader inside a shared folder counts as one owner, `shared`, unless it is a test. Tests elsewhere
-count for their owner. kos's `check_kernel_fan_in.py` also makes each `pipeline/steps/<x>` an owner,
+A reader inside a shared folder counts as one owner, `shared`. A file with the test role is not a
+reader, wherever it is, so a module that only tests import has no owner. kos's `check_kernel_fan_in.py` also makes each `pipeline/steps/<x>` an owner,
 while the rule counts all of `pipeline` as one.
 
 `banned-imports` takes the target from `project.requires-python`. Without a lowest version there it
@@ -3554,13 +3572,16 @@ a test file counts only for the names it reads. Outside tests these are exempt:
 - `revision`, `upgrade` and the other Alembic names at the top of a module that binds `revision` and
   `down_revision`; the hooks of a SQLAlchemy `TypeDecorator`; the thread counts of an onnxruntime session.
 - A function under a decorator that registers it: the skill's 19 patterns, and `fixture` without a dot.
+  Pydantic's validators and serializers are matched by their whole last name, so `cache_invalidator`
+  and `app_validator` register nothing.
 
 ### Fixtures
 
 `crates/seedbed_rules/resources/<group>/<rule>/` holds `bad__<n>.py`, each with a `bad__<n>.txt` of
 `line:column: message` lines, and `ok__<n>.py`, which must give no finding of the rule. The group of
-a house rule is `house`. Every rule needs both kinds: one bad file for each branch of its
-definition, one ok file for each exemption. `tests/fixtures.rs` runs each fixture in every role
+a house rule is `house`. Every house rule needs both kinds: one bad file for each branch of its
+definition, one ok file for each exemption. Ruff codes are compared with ruff instead (see Ruff codes).
+`tests/fixtures.rs` runs each fixture in every role
 and expects nothing in an exempt one.
 
 A rule that needs config or several files uses the folder form, and a rule may mix both.
@@ -3580,6 +3601,32 @@ same origin and is not in `pending.txt`. Names only leave `pending.txt`: the bat
 rule removes it. The script compares both files with their versions at `HEAD`: a name of the
 committed inventory must stay in `inventory.tsv`, and only a rule with a new inventory row may be
 added to `pending.txt`.
+
+### Ruff codes
+
+A rule with the origin `ruff <CODE>` has ruff's own name and lives in
+`crates/seedbed_rules/src/ruff/<group>/`, listed in the `RULES` of `ruff/<group>.rs`. It reports what
+the pinned ruff reports: same path, line and column. The message is ours.
+
+- `tools/rules/ruff_inventory.py` writes the rows of `inventory.tsv` from the union of the three
+  projects' selections. `tools/rules/ruff_groups.py` gives each code its group and batch, and
+  `tools/rules/ruff_dropped.tsv` the codes left out, each with its reason.
+- `resources/ruff/` holds ruff's own fixtures, unmodified, with its licence. `fixtures.tsv` there
+  names the files of each code. `resources/ruff_added/<group>/` holds ours, for a code whose fixtures
+  seedbed cannot read or that show too little. A file there is named after a code of the inventory,
+  or the run fails.
+- `tools/rules/diff_ruff.py` runs ruff with `tools/rules/ruff.toml` (line length 120 and the limits of
+  D2, nothing else) and `--ignore-noqa`, and compares each registered code on every fixture file for
+  Python 3.14 and 3.10. With `--corpus`, a part of `make rules-corpus`, it compares them on the three
+  projects and the standard library. A code for which ruff finds nothing in its own fixtures fails the
+  run. A predicate that explains no difference fails only with `--corpus`, so `make rules` passes with
+  one.
+- A fixture that seedbed or ruff refuses is listed in `tools/rules/ruff_refused.tsv`.
+- `tools/rules/ruff_exempt.tsv` holds the roles of D9. A rule whose `exempt_roles` differ fails.
+- A difference that is meant has a predicate in `tools/rules/ruff_expected/<group>.py` and an entry
+  in `crates/seedbed_rules/differences/<group>.md`, under the same contract as `differences.md`.
+- `ruff/trees.rs` gives a rule the file and its quoted annotations as separate trees, for the codes
+  that ruff also reports inside a quoted annotation.
 
 ### References
 
@@ -3680,7 +3727,8 @@ above the repository, no global ignore file and no `.git/info/exclude` is read.
 the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index),
 `analyse` (the semantic model, with annotations deferred when the lowest `requires-python` version is
 3.14 or later), `index` (the facts of each file and their merge, 0 in a partial run) and `rules` are
-summed over the workers, so together they exceed `total`.
+summed over the workers, so together they exceed `total`. Project rules run on the same number of
+workers after the last file, and `rules` adds the elapsed time of each, not of threads a rule starts.
 
 ## Rules for every crate
 

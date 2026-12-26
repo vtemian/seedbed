@@ -35,11 +35,12 @@ private theorem keyword_eq (t : Tag) : keyword t = ok (t.view == .superKeyword) 
 
 theorem check_super_check_using {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
     {s : Stack} {fs : List Full.CheckCursor.Frame}
-    (all : Complete src x) (_seen : At src x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection src x).Path s fs)
+    (all : Complete src x) (seen : At src x h n) (path : (projection src x).Path s fs)
     (env : Full.CheckEnv) :
-    check_super_check x h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    check_super_check x h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_super_check]
+  apply WP.spec_bind (all.header seen)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [keyword_eq, hdr.tag, Std.bind_ok]
   cases eq : n.kind == .superKeyword with
   | true =>

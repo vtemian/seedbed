@@ -1,0 +1,84 @@
+path	reason
+flake8_bugbear/B035_py315.py	invalid syntax
+flake8_comprehensions/C400_py315.py	invalid syntax
+flake8_comprehensions/C401_py315.py	invalid syntax
+flake8_comprehensions/C403_py315.py	invalid syntax
+flake8_comprehensions/C409_py315.py	invalid syntax
+flake8_comprehensions/C411_py315.py	invalid syntax
+flake8_comprehensions/C418_py315.py	invalid syntax
+flake8_comprehensions/C419_py315.py	invalid syntax
+pep8_naming/N806.py	ruff: name capture `BadName` makes remaining patterns unreachable
+pep8_naming/N815.py	ruff: name capture `fN2` makes remaining patterns unreachable
+pep8_naming/N816.py	ruff: name capture `fN1` makes remaining patterns unreachable
+pycodestyle/E501_4.py	null byte
+pycodestyle/W19.py	invalid syntax
+pyflakes/F401_0.py	invalid syntax
+pyflakes/F407.py	invalid syntax
+pyflakes/F704.py	ruff: yield expression cannot be used within a TypeVar bound
+pyflakes/F821_18.py	ruff: named expression cannot be used within a type annotation
+pyflakes/F821_19.py	ruff: named expression cannot be used within a type annotation
+pylint/invalid_characters.py	null byte
+pylint/invalid_characters_syntax_error.py	unterminated string literal
+pylint/non_ascii_name.py	ruff: name `ápple_count` cannot refer to a parameter and a global variable
+pylint/nonlocal_without_binding.py	ruff: nonlocal declaration not allowed at module level
+pylint/redefined_argument_from_local.py	ruff: assignment expression cannot rebind comprehension variable
+pylint/repeated_keyword_argument.py	ruff: Duplicate keyword argument `a`
+pylint/self_or_cls_assignment.py	ruff: starred assignment target must be in a list or tuple
+pyupgrade/UP007_1.py	ruff: named expression cannot be used within a type annotation
+pyupgrade/UP009_3.py	declares an encoding other than UTF-8
+pyupgrade/UP009_other_other.py	declares an encoding other than UTF-8
+pyupgrade/UP009_other_utf8.py	declares an encoding other than UTF-8
+pyupgrade/UP010_0.py	invalid syntax
+ruff/RUF015_py315.py	invalid syntax
+ruff/RUF033.py	ruff: Duplicate parameter "arg2"
+ruff/RUF053.py	ruff: named expression cannot be used within a TypeVar bound
+fixtures-py310:flake8_annotations/annotation_presence.py	ruff: Cannot use star annotation on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_bandit/S104.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_bandit/S108.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_bandit/S608.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_bugbear/B025.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_bugbear/B029.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_bugbear/B030.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_bugbear/B904.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_comprehensions/C401.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_comprehensions/C403.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_comprehensions/C405.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_comprehensions/C408.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_comprehensions/C417.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_pie/PIE790.py	ruff: Cannot use type parameter lists on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_simplify/SIM105_5.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:flake8_simplify/SIM117.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_simplify/SIM222.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_simplify/SIM223.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:flake8_type_checking/TC004_15.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_type_checking/TC007.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_type_checking/TC010_1.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_type_checking/TC010_2.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:flake8_unused_arguments/ARG.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:pep8_naming/N806.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pycodestyle/W291.py	ruff: Cannot use line breaks in non-triple-quoted f-string replacement fields on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pycodestyle/W605_1.py	ruff: Cannot reuse outer quote character in f-strings on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F401_19.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F401_20.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F541.py	ruff: Cannot reuse outer quote character in f-strings on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F704.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F821_17.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyflakes/F821_18.py	accepted
+fixtures-py310:pyflakes/F821_19.py	accepted
+fixtures-py310:pyflakes/F821_20.py	ruff: Cannot use `type` alias statement on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pylint/assert_on_string_literal.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:pylint/single_string_slots.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:pyupgrade/UP007_1.py	ruff: Cannot use star expression in index on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:pyupgrade/UP012.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:pyupgrade/UP018.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:pyupgrade/UP046_0.py	ruff: Cannot use star expression in index on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:pyupgrade/UP047_0.py	ruff: Cannot use star expression in index on Python 3.10 (syntax was added in Python 3.11)
+fixtures-py310:pyupgrade/UP049_0.py	ruff: Cannot use type parameter lists on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:pyupgrade/UP049_1.py	ruff: Cannot use type parameter lists on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:ruff/RUF010.py	ruff: Cannot use comments in f-strings on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:ruff/RUF016.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:ruff/RUF026.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:ruff/RUF037.py	ruff: Cannot use t-strings on Python 3.10 (syntax was added in Python 3.14)
+fixtures-py310:ruff/RUF053.py	ruff: Cannot use type parameter lists on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:ruff/confusables.py	ruff: Cannot reuse outer quote character in f-strings on Python 3.10 (syntax was added in Python 3.12)
+fixtures-py310:tryceratops/TRY301.py	ruff: Cannot use `except*` on Python 3.10 (syntax was added in Python 3.11)

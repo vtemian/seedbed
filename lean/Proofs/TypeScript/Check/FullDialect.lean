@@ -24,21 +24,22 @@ private theorem arrow_eq (tag : Tag) :
   cases tag <;> rfl
 
 theorem check_angle_check_using {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
-    (all : Complete src x) (incoming : At src x h n)
-    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
+    (all : Complete src x) (incoming : At src x h n) (env : Full.CheckEnv)
     (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) (angle : Angle) :
-    check_angle_check x h info angle ⦃ r => r.map specSpan = angle.entry.run env ⟨n, path⟩ ⦄ := by
-  rw [check_angle_check.eq_def, SourceFile.kind, Std.bind_ok, restricted_eq, kind, Std.bind_ok]
+    check_angle_check x h angle ⦃ r => r.map specSpan = angle.entry.run env ⟨n, path⟩ ⦄ := by
+  rw [check_angle_check, SourceFile.kind, Std.bind_ok, restricted_eq, kind, Std.bind_ok]
   cases active : env.kind.restrictAngles
   · cases angle <;> apply (WP.spec_ok _).mpr
     · rw [Angle.entry, Full.DialectCheck.assertion_run, active]
       rfl
     · rw [Angle.entry, Full.DialectCheck.arrow_run, active]
       rfl
-  · cases angle with
+  · apply WP.spec_bind (all.header incoming)
+    rintro _ ⟨info, rfl, hdr⟩
+    cases angle with
     | Assertion =>
       simp only [Angle.entry, assertion_eq, hdr.tag, Std.bind_ok,
-        Full.DialectCheck.assertion_run, active, Bool.true_and, ↓reduceIte]
+        Full.DialectCheck.assertion_run, active, Bool.true_and]
       split
       · exact (WP.spec_ok _).mpr (congrArg some hdr.span)
       · exact (WP.spec_ok _).mpr rfl

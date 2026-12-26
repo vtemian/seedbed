@@ -49,12 +49,11 @@ theorem next_spec (all : Complete src x) {c : Cursor} {xs : Full.CheckCursor.Edg
   exact next_loop_spec atParent (all.fields atParent) c
 
 theorem sound (all : Complete src x)
-    (evaluate : Handle → Stack → Progress → Result Progress)
-    (run : Full.Best → Full.Visit → Full.Best) (keep : alloc.vec.Vec Siblings → Prop)
+    (evaluate : Handle → Stack → Option Issue → Result (Option Issue))
+    (run : Full.Best → Full.Visit → Full.Best)
     (hit : ∀ {h n s fs b a}, (projection src x).node h n → (projection src x).Path s fs →
-      Winner b.best a → keep b.memo → evaluate h s b ⦃ r =>
-        Winner r.best (run a ⟨n, Full.CheckCursor.path fs⟩) ∧ keep r.memo ⦄) :
-    Sound ⟨next x, evaluate⟩ (projection src x) run keep :=
+      Winner b a → evaluate h s b ⦃ r => Winner r (run a ⟨n, Full.CheckCursor.path fs⟩) ⦄) :
+    Sound ⟨next x, evaluate⟩ (projection src x) run :=
   ⟨fun p c => next_spec all p c, hit⟩
 
 end seedbed_typescript.parser.full.check_view

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind};
-use seedbed_python_ast::{Constant, Field};
+use seedbed_python_ast::{Constant, Field, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::house::reporting::{report, repr};
@@ -28,7 +28,11 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     }
     let mut texts: Vec<(usize, NodeId, String)> = file
         .ast
-        .nodes()
+        .of_kinds(&[
+            NodeType::JoinedStr,
+            NodeType::TemplateStr,
+            NodeType::Constant,
+        ])
         .filter_map(|node| {
             let text = text_of(file, node)?;
             is_sql(&text).then(|| (file.ast.range(node).start, node, text))

@@ -200,10 +200,10 @@ pub(crate) fn check_generic_parameter(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
-    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if parameter(info.tag)
+    if let Some(info) = header(file, node)
+        && parameter(info.tag)
         && let Some(frame) = path.ancestor(0)
         && let Some(owner) = header(file, frame.parent)
     {

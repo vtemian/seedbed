@@ -1,4 +1,4 @@
-use super::check_view::{child, header};
+use super::check_view::child;
 use super::{
     ENUM_MEMBER_PRIVATE_NAME, Error, FileError, FileKind, Handle, Issue, evaluate, read, run,
 };
@@ -58,7 +58,7 @@ fn earlier_or_equal_incoming_candidate_wins() {
     };
     let parent = child(&file, Handle::Source, 0, 0).unwrap();
     let member = child(&file, parent, 2, 0).unwrap();
-    let hit = evaluate(src, &file, member, &header(&file, member).unwrap(), None).unwrap();
+    let hit = evaluate(src, &file, member, None).unwrap();
     assert_eq!((hit.span.start, hit.span.stop), (9, 11));
     for (start, priority, end) in [
         (8, hit.priority + 1, 10),
@@ -71,14 +71,7 @@ fn earlier_or_equal_incoming_candidate_wins() {
             priority,
             span: Span { start, stop: 10 },
         };
-        let best = evaluate(
-            src,
-            &file,
-            member,
-            &header(&file, member).unwrap(),
-            Some(old),
-        )
-        .unwrap();
+        let best = evaluate(src, &file, member, Some(old)).unwrap();
         assert_eq!(best.span.stop, end);
     }
 }

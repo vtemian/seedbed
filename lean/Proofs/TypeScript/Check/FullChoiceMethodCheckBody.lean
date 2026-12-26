@@ -58,13 +58,15 @@ private theorem class_member_spec (all : Complete (specSource src) x)
       first | exact endCheck | exact report_spec (marks.emit_generator_name_spec info.span _ hdr.span)
 
 theorem check_method_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_method_check src x h info s ⦃ r => Found r
+    check_method_check src x h s ⦃ r => Found r
       (Full.ChoiceMethodCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.methodIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_method_check, Full.Methods.method_eq, bytes]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [method_tag_eq, hdr.tag, Std.bind_ok, beq_iff_eq, Full.Methods.owner]
   by_cases on : n.kind = .methodDeclaration
   · simp only [ite_eq_left on]
@@ -89,10 +91,9 @@ theorem check_method_check_ready (all : Complete (specSource src) x)
 
 theorem check_method_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_method_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_method_check src x h s ⦃ r => Found r
       (Full.ChoiceMethodCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_method_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_method_check_ready (complete_file valid) incoming path f.env rfl
 
 end seedbed_typescript.check.method_check

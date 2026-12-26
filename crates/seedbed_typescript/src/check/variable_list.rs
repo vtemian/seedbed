@@ -109,16 +109,12 @@ fn located(empty: Option<Span>, trailing_comma: Option<Span>, fault: &Fault, spa
     hits
 }
 
-pub(crate) fn check_variable_list(
-    file: &SourceFile,
-    node: Handle,
-    info: &Header,
-    path: &Stack,
-) -> Hits {
-    if list(info.tag)
+pub(crate) fn check_variable_list(file: &SourceFile, node: Handle, path: &Stack) -> Hits {
+    if let Some(info) = header(file, node)
+        && list(info.tag)
         && let Some(xs) = items(file, node, 0)
     {
-        let fault = fault(file, path, info);
+        let fault = fault(file, path, &info);
         return located(blank(&xs), trailing(&xs), &fault, info.span);
     }
     located(None, None, &Fault::Allowed, Span { start: 0, stop: 0 })

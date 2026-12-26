@@ -10,14 +10,16 @@ variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
     {s : Stack} {fs : List Full.CheckCursor.Frame}
 
 theorem check_decorator_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_decorator_check src x h info s ⦃ r => Found r
+    check_decorator_check src x h s ⦃ r => Found r
       (Full.ChoiceDecoratorCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.decoratorIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_decorator_check, Full.Decorators.classifier]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [decorator_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .decorator with
   | false => exact (WP.spec_ok _).mpr .none
@@ -52,11 +54,10 @@ theorem check_decorator_check_ready (all : Complete (specSource src) x)
 
 theorem check_decorator_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_decorator_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_decorator_check src x h s ⦃ r => Found r
       (Full.ChoiceDecoratorCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_decorator_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_decorator_check_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.decorator_check

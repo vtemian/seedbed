@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Cursor, Handle};
-use crate::parser::full::check_view::{Header, Tag, Value, child, field, header, next};
+use crate::parser::full::check_view::{Tag, Value, child, field, header, next};
 use crate::text::Span;
 use crate::token::TokenKind;
 
@@ -227,7 +227,10 @@ fn optional_rest(file: &SourceFile, node: Handle, tag: Tag, span: Span) -> Optio
 }
 
 #[must_use]
-pub(crate) fn check_tuple_check(file: &SourceFile, node: Handle, info: &Header) -> Hits {
+pub(crate) fn check_tuple_check(file: &SourceFile, node: Handle) -> Hits {
+    let Some(info) = header(file, node) else {
+        return slots(None, None);
+    };
     if tuple(info.tag) {
         let issue = order(file, node, Cursor { slot: 0, item: 0 }, false, false);
         return slots(issue, None);

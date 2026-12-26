@@ -649,14 +649,15 @@ private theorem inside_spec (all : Complete (specSource src) x)
       | none => exact last rfl present seen hr
 
 theorem check_ambient_check_ready (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
+    (node : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_ambient_check src x h info s ⦃ r => Found r
+    check_ambient_check src x h s ⦃ r => Found r
       (Full.ChoiceAmbientCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.ambientIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Declares.ambient_eq, check_ambient_check, Full.Declares.ambientSteps]
+  apply WP.spec_bind (all.header node)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [source_file_eq, hdr.tag, Std.bind_ok, signatures.ambient_eq hdr]
   by_cases on : n.kind = .sourceFile
   · simp only [beq_iff_eq.mpr on, ↓reduceIte]
@@ -668,11 +669,10 @@ theorem check_ambient_check_ready (all : Complete (specSource src) x)
 
 theorem check_ambient_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_ambient_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_ambient_check src x h s ⦃ r => Found r
       (Full.ChoiceAmbientCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_ambient_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_ambient_check_ready (complete_file valid) incoming path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.ambient_check

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind, NodeList, Operator, Stmt};
-use seedbed_python_ast::{Ast, Field};
+use seedbed_python_ast::{Ast, Field, NodeType};
 use seedbed_python_semantic::{BindingKind, Place, Resolution, Root};
 
 use crate::diagnostic::Diagnostics;
@@ -82,7 +82,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     }
     let mut attributes = None;
     let blocked = async_nodes(file.ast);
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kind(NodeType::Call) {
         let NodeKind::Expr(Expr::Call { func, args, .. }) = file.ast.kind(node) else {
             continue;
         };
@@ -293,7 +293,7 @@ fn class_of(file: &FileContext<'_>, attribute: NodeId, owner: NodeId) -> Option<
 fn path_attributes<'ast>(file: &FileContext<'ast>) -> PathAttributes<'ast> {
     let ast = file.ast;
     let mut found = HashSet::new();
-    for node in ast.nodes() {
+    for node in ast.of_kinds(&[NodeType::AnnAssign, NodeType::Assign]) {
         let kind = ast.kind(node);
         let target = if let NodeKind::Stmt(Stmt::AnnAssign {
             target, annotation, ..
@@ -380,7 +380,10 @@ fn written(ast: &Ast, node: NodeId) -> Option<String> {
 }
 
 fn check_test_clients(file: &FileContext<'_>, found: &mut Diagnostics) {
-    for node in file.ast.nodes() {
+    for node in file
+        .ast
+        .of_kinds(&[NodeType::Import, NodeType::ImportFrom, NodeType::Attribute])
+    {
         if names_test_client(file, node) {
             found.push(file, node, TEST_CLIENT.to_owned());
         }

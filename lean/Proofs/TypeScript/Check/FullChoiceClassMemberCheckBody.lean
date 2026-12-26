@@ -298,13 +298,15 @@ private theorem pair_spec {member : Member} {own other : Full.Node} {seen : modi
     next => exact (WP.spec_ok _).mpr .none
 
 theorem check_class_member_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (incoming : At (specSource src) x h n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_class_member_check src x h info s ⦃ r => Found r
+    check_class_member_check src x h s ⦃ r => Found r
       (Full.ChoiceClassMemberCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.classPairIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_class_member_check, issue_eq, problem, bytes]
+  apply WP.spec_bind (all.header incoming)
+  rintro _ ⟨info, rfl, hdr⟩
   simp only [sort_eq, hdr.tag, Std.bind_ok]
   cases choose n.kind with
   | none => exact (WP.spec_ok _).mpr .none
@@ -382,10 +384,9 @@ theorem check_class_member_check_ready (all : Complete (specSource src) x)
 
 theorem check_class_member_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n)
-    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
-    check_class_member_check src x h info s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    check_class_member_check src x h s ⦃ r => Found r
       (Full.ChoiceClassMemberCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_class_member_check_ready (complete_file valid) incoming hdr path f.env rfl
+  check_class_member_check_ready (complete_file valid) incoming path f.env rfl
 
 end seedbed_typescript.check.class_member_check

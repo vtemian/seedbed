@@ -1,6 +1,6 @@
 use seedbed_project::PythonVersion;
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, Position};
+use seedbed_python_ast::{Ast, NodeType, Position};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::ProjectDiagnostics;
@@ -65,7 +65,7 @@ fn is_deferred(target: PythonVersion) -> bool {
 }
 
 fn check_file(file: &FileContext<'_>, found: &mut ProjectDiagnostics) {
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kinds(&[NodeType::Alias, NodeType::Attribute]) {
         let banned = imported(file.ast, node).or_else(|| used(file, file.ast, Place::file(node)));
         let Some(banned) = banned else {
             continue;
@@ -80,7 +80,7 @@ fn check_file(file: &FileContext<'_>, found: &mut ProjectDiagnostics) {
 fn check_quoted(file: &FileContext<'_>, found: &mut ProjectDiagnostics) {
     for (id, quoted) in file.semantic.quoted() {
         let ast = quoted.annotation.ast();
-        for node in ast.nodes() {
+        for node in ast.of_kind(NodeType::Attribute) {
             let place = Place {
                 quoted: Some(id),
                 node,

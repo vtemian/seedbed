@@ -14,21 +14,30 @@ struct Segment {
 pub struct Annotation {
     ast: Ast,
     segments: Vec<Segment>,
+    rewritten: Option<TextRange>,
 }
 
 impl Annotation {
     pub(crate) fn read(strings: &Strings<'_>, range: TextRange) -> Option<Self> {
-        let (text, segments) = decode(strings.source, &strings.pieces(range));
+        let pieces = strings.pieces(range);
+        let verbatim = strings.is_one_literal(range) && pieces.iter().all(|piece| piece.is_kept());
+        let (text, segments) = decode(strings.source, &pieces);
         let (tokens, tree) = parse(&text)?;
         Some(Self {
             ast: Ast::new(text, tokens, tree),
             segments,
+            rewritten: (!verbatim).then_some(range),
         })
     }
 
     #[must_use]
     pub fn ast(&self) -> &Ast {
         &self.ast
+    }
+
+    #[must_use]
+    pub fn rewritten(&self) -> Option<TextRange> {
+        self.rewritten
     }
 
     #[must_use]
