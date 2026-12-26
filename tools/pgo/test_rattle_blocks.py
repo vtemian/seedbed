@@ -49,7 +49,7 @@ class BlockProfile(unittest.TestCase):
             self.assertEqual(path.read_text(), self.calls)
 
     def test_instrument_only_the_benchmark_entry_point(self):
-        driver = (blocks.ROOT / "rattle/examples/bench/main.rt").read_text()
+        driver = (blocks.ROOT / "rattle/python/examples/bench/main.rt").read_text()
         measured = blocks.instrument(driver)
         self.assertTrue(measured.startswith(driver[:-2]))
         self.assertEqual(measured.count("base::counts::functions"), 1)

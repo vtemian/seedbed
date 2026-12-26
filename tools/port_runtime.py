@@ -9,7 +9,7 @@ from itertools import islice
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "rattle/src"
+SOURCE = ROOT / "rattle/python/src"
 TOOLS = ROOT / ".tools/aeneas"
 TARGET = "x86_64-unknown-linux-gnu"
 DIRECTIVES = {
@@ -232,7 +232,7 @@ def compare_outputs(original, erased):
 def ordinary_library(build):
     before, marker, drivers = build.partition("    rattle_binary(")
     require(drivers.count('":seedbed_python"') == 1, "unexpected example dependencies")
-    return before + marker + drivers.replace('":seedbed_python"', '"//:seedbed_python"')
+    return before + marker + drivers.replace('":seedbed_python"', '"//python:seedbed_python"')
 
 
 def compare(folder, rattle, jobs):
@@ -243,7 +243,7 @@ def compare(folder, rattle, jobs):
         erased_package(inputs, package)
         build = package / "BUILD.bazel"
         peer = build.read_text()
-        targets = [f"//{package.name}:{name}" for name in PROGRAMS]
+        targets = [f"//python/{package.name}:{name}" for name in PROGRAMS]
 
         def run(config):
             build.write_text(config)
@@ -251,7 +251,7 @@ def compare(folder, rattle, jobs):
                 ["bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}", *targets],
                 cwd=workspace, check=True,
             )
-            return checked_outputs(workspace / "bazel-bin" / package.name)
+            return checked_outputs(workspace.parent / "bazel-bin/python" / package.name)
 
         original = run(ordinary_library(peer))
         erased = run(peer)

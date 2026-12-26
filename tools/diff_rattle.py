@@ -11,7 +11,7 @@ from corpus_ast import corpus
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "target/debug/examples"
-RATTLE = ROOT / "rattle/bazel-bin"
+RATTLE = ROOT / "rattle/bazel-bin/python"
 
 
 def dump(binary: Path, path: Path) -> tuple[int, bytes, bytes]:

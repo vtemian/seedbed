@@ -9,7 +9,7 @@ import rattle
 
 class Training(unittest.TestCase):
     def test_coverage(self):
-        project = Path(__file__).resolve().parents[2] / "rattle"
+        project = Path(__file__).resolve().parents[2] / "rattle/python"
         inherited = {"COVERAGE", "TRAIN_REPETITIONS", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES"}
         env = {k: v for k, v in os.environ.items() if k not in inherited}
         for tree, args, expected, repetitions in [

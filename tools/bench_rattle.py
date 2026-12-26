@@ -10,7 +10,7 @@ from pathlib import Path
 from bench import BENCH, REPETITIONS, ROOT, run_seedbed
 from corpus_ast import corpus
 
-RATTLE = ROOT / "rattle/bazel-bin/bench"
+RATTLE = ROOT / "rattle/bazel-bin/python/bench"
 ROUNDS = 6
 STAGES = ("tokenize", "parse", "check", "tokenize + parse_checked")
 

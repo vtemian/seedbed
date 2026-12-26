@@ -65,12 +65,12 @@ def measure(work, tree, compiler, profile, paths, repetitions=0):
             cwd=work, check=True,
         )
 
-    driver = ROOT / "rattle/examples/bench/main.rt"
+    driver = ROOT / "rattle/python/examples/bench/main.rt"
     (work / "main.rt").write_text(instrument(driver.read_text()))
     (work / "lib.rt").write_text('#![dialect(Rust)]\npub mod counts;\n')
     shutil.copyfile(tree / "compiler/base/src/counts.rt", work / "counts.rt")
     roots = {name: tree / "library" / name / "src/lib.rt" for name in LIBRARY}
-    roots.update(seedbed_python=ROOT / "rattle/src/lib.rt", base=work / "lib.rt", bench=work / "main.rt")
+    roots.update(seedbed_python=ROOT / "rattle/python/src/lib.rt", base=work / "lib.rt", bench=work / "main.rt")
     for name, deps in CRATES.items():
         flags = []
         for dep in deps:

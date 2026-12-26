@@ -309,7 +309,7 @@ def grammar(lean):
     grammar_rules = rules[rules.index("namespace Body"):rules.index("def Rule.memoised")]
     iso.extend(["", "open Spec (Tok Rule)", "", semantics, grammar_rules])
     model = "\n".join(iso + proofs + ["", "end Iso", ""])
-    reference = lean.parent / "rattle/reference"
+    reference = lean.parent / "rattle/python/reference"
     evaluator = (reference / "Evaluator.lean.in").read_text()
     original = (lean / "Spec/Actions.lean").read_text()
     actions = port_actions.agreement(original, modules["Actions"], reference)
