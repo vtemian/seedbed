@@ -93,6 +93,9 @@ def batch_parser(src):
 def batch(package):
     batch_lexer(package / "src")
     batch_parser(package / "src")
+    edit(package / "examples/projects/main.rt",
+         ("        return driver::run(move |bytes| seedbed::parse(bytes, &mut buffers));\n",
+          (HERE / "reuse.rt").read_text()))
     edit(package / "examples/projects/seedbed.rt",
          ("ParseBuffers, parse_checked_reusing, tokenize_batched", "ParseBuffers, parse_batch"),
          ("""    let tokens = tokenize_batched(bytes).ok()?;

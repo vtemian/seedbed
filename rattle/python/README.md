@@ -102,6 +102,12 @@ all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence.
 
+The default packed driver tracks the largest file in whole KiB since
+the last reset. Starting at 32 KiB it resets buffers before a new maximum
+and releases unused allocator blocks after parsing. Files of at least
+384 KiB also drop their buffers immediately. The separate `--compact`
+mode retains the original size-band policy.
+
 The generated package has its own Bazel verdict. The original parser’s
 functional correctness proofs apply only to the original package. The packed
 version relies on differential tests for equivalence.
