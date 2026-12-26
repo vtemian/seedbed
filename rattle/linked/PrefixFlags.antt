@@ -2,6 +2,7 @@ from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-Usize-con
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len
 from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
 from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
@@ -15,16 +16,17 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, Quote, Matches
-from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Comments use byte_code, raw
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.FloatMark use select, select_eq, member
-from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Items use increment, slice_size
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Trace use Run
-from RattleGenerated.Prelude use List, [], ◌∷◌, cond, eqb, ◌||◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, cond, eqb, ◌||◌, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev code : Coded (Count × (Bool × Bool))
@@ -55,9 +57,40 @@ push : (m old : Bool) → cond m (flag true) (flag old) ≡ flag (cond m true ol
 push true old = refl
 push false old = refl
 
+abbrev pub Move : List ℕ → ℕ → ℕ → ℕ → Type 0
+Move xs i e j = (i < length xs → j ≡ i + 1) × (¬ (i < length xs) → j ≡ e)
+
+abbrev pub next_text_byte : Bytes → Count → Count → Run index_code
+next_text_byte src p q =
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    ite (Nat-Ltᵖ (count p) n) ⦃h = Nat-dec_lt (count p) n⦄
+        (UScalar-add {ty = UScalarTy-Usize-con} p one) (returned ⦃cα = index_code⦄ q)
+
+pub move : (xs : List ℕ) (i e j : ℕ) (src : Bytes) (p q : Count) →
+    xs ≡ source src → i ≡ count p → e ≡ count q → Move xs i e j →
+    Returns index_code count (next_text_byte src p q) j
+move xs i e j src p q same pos stop h =
+    let bytes = same ∙ raw src in
+    let len = ap length bytes ∙ slice_size byte_code byte src in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let P = Nat-Ltᵖ (count p) n in
+    let d = Nat-dec_lt (count p) n in
+    let plus = UScalar-add {ty = UScalarTy-Usize-con} p one in
+    let last = returned ⦃cα = index_code⦄ q in
+    let c = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    elim (dec_lt i (length xs)) [
+      | yes inside ↦
+          let k = increment byte_code byte src p (grind only (inside, pos, bytes)) in
+          (k.0, ite-eq_left P d (to_lt (count p) n (grind only (inside, pos, len))) (Run index_code) c plus last ∙ k.1,
+              h.0 inside ∙ ap (λ t. t + 1) pos ∙ k.2)
+      | no outside ↦
+          (q, ite-eq_right P d (λ t. outside (grind only (from_lt (count p) n t, pos, len)))
+              (Run index_code) c plus last, h.1 outside ∙ stop)
+    ]
+
 mod _ (src : Bytes) (q p : Count) (r y : Bool) where
   abbrev next : Bool → Bool → Op
-  next u v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (λ j. loop src q j u v)
+  next u v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (next_text_byte src p q) (λ j. loop src q j u v)
 
   abbrev second : Byte → Bool → Op
   second x u = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (select Bool-coded x marks (flag true) (flag y)) (next u)
@@ -115,15 +148,15 @@ pub flags_begin : (xs : List ℕ) (start e : ℕ) → Walk xs start e start fals
 flags_begin xs start e src p q same pos stop = (p, pos, refl)
 
 pub flags_more : (xs : List ℕ) (start e i : ℕ) (r y : Bool) (j b : ℕ) (u v : Bool) →
-    Walk xs start e i r y → Read xs i e b false → e < 18446744073709551616 → j ≡ i + 1 →
+    Walk xs start e i r y → Read xs i e b false → Move xs i e j →
     u ≡ hit b 114 82 r → v ≡ hit b 98 66 y → Walk xs start e j u v
-flags_more xs start e i r y j b u v h read small at raw bytes src p q same pos stop =
+flags_more xs start e i r y j b u v h read at raw bytes src p q same pos stop =
     let a = h src p q same pos stop in
     let s = step xs i e b false src q a.0 r y same stop a.1 read in
-    let n = shift a.0 one (grind only (read.0, small, a.1)) in
+    let n = move xs i e j src a.0 q same a.1 stop at in
     let us = raw ∙ ap (λ k. hit k 114 82 r) s.1 in
     let vs = bytes ∙ ap (λ k. hit k 98 66 y) s.1 in
-    (n.0, at ∙ ap (λ k. k + 1) a.1 ∙ n.2, a.2 ∙ s.2 ∙ letters src q a.0 r y s.0 ∙
+    (n.0, n.2, a.2 ∙ s.2 ∙ letters src q a.0 r y s.0 ∙
         advance index_code code _ n.0 (λ z. loop src q z (hit (byte s.0) 114 82 r) (hit (byte s.0) 98 66 y)) n.1 ∙
         (λ k. loop src q n.0 (sym us k) (sym vs k)))
 

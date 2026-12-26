@@ -603,6 +603,7 @@ class ImplementationLinks(unittest.TestCase):
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         proof = self.lib.read_text()
         self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
+        self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         for name, module, walk, state in (
             ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
             ("check_conversions", "conversionloop", "WalkConversion", "bang"),
@@ -634,6 +635,8 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
         for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
             self.assertEqual(2, invariants.count(walk))
+        self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
+        self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
         self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))

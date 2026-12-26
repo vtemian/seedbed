@@ -204,6 +204,10 @@ fn is_quote(byte: u8) -> bool {
     byte == b'\'' || byte == b'"'
 }
 
+fn next_text_byte(source: &[u8], pos: usize, end: usize) -> usize {
+    if pos < source.len() { pos + 1 } else { end }
+}
+
 fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     let mut pos = start;
     let mut raw = false;
@@ -216,7 +220,7 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
         if letter == b'b' || letter == b'B' {
             bytes = true;
         }
-        pos += 1;
+        pos = next_text_byte(source, pos, end);
     }
     Prefix {
         quote_at: pos,
@@ -354,7 +358,7 @@ fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     }
     let mut pos = from + 1;
     while pos < end && byte_at(source, pos) != b'}' {
-        pos += 1;
+        pos = next_text_byte(source, pos, end);
     }
     if pos < end && pos > from + 1 {
         Escape::Next(pos + 1)
@@ -409,7 +413,7 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
                 Escape::Invalid => return Scan::Bad(pos),
             }
         } else {
-            pos += 1;
+            pos = next_text_byte(source, pos, end);
         }
     }
     Scan::Clean
@@ -1681,6 +1685,28 @@ mod tests {
             kind += 1;
         }
         tokens
+    }
+
+    #[test]
+    fn string_checks_skip_the_zero_padding_past_eof() {
+        let tree = bare_tree();
+        let string = token(TokenKind::String, 0, TOP);
+        assert!(check(b"", &[string], &tree).is_ok());
+        assert!(check(b"'ok'", &[string], &tree).is_ok());
+        let middle = token(TokenKind::FstringMiddle, 0, TOP);
+        assert!(check(b"\\", &[middle], &tree).is_ok());
+        assert!(check(b"\\N{a}", &[middle], &tree).is_ok());
+        assert!(matches!(
+            check(b"x\\N{a", &[middle], &tree),
+            Err(crate::ParseError::InvalidSyntax { offset: 1 })
+        ));
+        let tokens = [
+            string,
+            token(TokenKind::Newline, 4, 5),
+            token(TokenKind::EndOfFile, 5, 5),
+        ];
+        assert!(parse_checked(b"'ok'\n", &tokens).is_ok());
+        assert!(parse_checked(b"'\\x'\n", &tokens).is_err());
     }
 
     #[test]

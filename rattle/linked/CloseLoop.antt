@@ -1,19 +1,16 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
-from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
-from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Data use Bool, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-fea9af04348d as close
+from ml.SeedbedPython.FunsPart001 use closed-fea9af04348d as close
 from ml.SeedbedPython.FunsPart022 use byte_at, named-escape-loop
 from ml.SeedbedPython.FunsPart023 use named-escape-loop-eq_def
 from Rattle.seedbed_python.specs.ByteTests use Byte, source, ByteAt
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.DigitScan use unequal, unequal_eq
-from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
-from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.PrefixFlags use when, Move, move, next_text_byte
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -25,7 +22,7 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 mod _ (src : Bytes) (q p : Count) where
   abbrev next : Run index_code
-  next = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (named-escape-loop src q)
+  next = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (next_text_byte src p q) (named-escape-loop src q)
 
   abbrev here : Run index_code
   here = returned ⦃cα = index_code⦄ p
@@ -60,13 +57,13 @@ CloseWalk xs start e i = (src : Bytes) (p q : Count) → xs ≡ source src → s
 pub close_begin : (xs : List ℕ) (start e i : ℕ) → i ≡ start → CloseWalk xs start e i
 close_begin xs start e i eq src p q same at stop = (p, eq ∙ at, refl)
 
-pub close_more : (xs : List ℕ) (start e i j b : ℕ) → CloseWalk xs start e i → i < e → e < 18446744073709551616 →
-    ByteAt xs i b → ¬ (b ≡ 125) → j ≡ i + 1 → CloseWalk xs start e j
-close_more xs start e i j b h inside big letter other at src p q same begin stop =
+pub close_more : (xs : List ℕ) (start e i j b : ℕ) → CloseWalk xs start e i → i < e →
+    ByteAt xs i b → ¬ (b ≡ 125) → Move xs i e j → CloseWalk xs start e j
+close_more xs start e i j b h inside letter other at src p q same begin stop =
     let a = h src p q same begin stop in
     let g : count a.0 < count q = grind only (inside, a.1, stop) in
-    let k = shift a.0 one (grind only (g, big, stop)) in
-    (k.0, at ∙ ap (λ t. t + 1) a.1 ∙ k.2, a.2 ∙
+    let k = move xs i e j src a.0 q same a.1 stop at in
+    (k.0, k.2, a.2 ∙
         step src q a.0 xs b true same g (subst (λ t. ByteAt xs t b) a.1 letter) (λ _. other) (λ _. refl) ∙
         advance index_code index_code _ k.0 (named-escape-loop src q) k.1)
 
