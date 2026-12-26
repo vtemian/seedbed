@@ -14,6 +14,7 @@ sys.path.insert(0, str(HERE.parent))
 import port_runtime
 from link_rattle import replace_once
 from packed.access import by_value
+from packed.batch import batch
 from packed.direct import direct_writes
 from packed.nodes import pack_nodes
 from packed.tokens import pack_tokens
@@ -70,6 +71,7 @@ def generate(package):
     pack_nodes(package)
     direct_writes(package)
     pack_tokens(package)
+    batch(package)
 
 
 def main():

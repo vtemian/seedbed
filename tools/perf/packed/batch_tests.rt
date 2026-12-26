@@ -1,0 +1,38 @@
+#[cfg(test)]
+mod batch_tests {
+    use super::{is_significant, parse_batch, ParseBuffers};
+    use crate::error::LexError;
+    use crate::lexer::tokenize;
+    use crate::PartialEq;
+
+    fn compare(source: &[u8], buffers: &mut ParseBuffers) -> usize {
+        let Ok(all) = tokenize(source) else { panic!("lexer"); };
+        let Ok(Ok((tree, count))) = parse_batch(source, buffers) else { panic!("batch"); };
+        assert_eq!(count, all.len());
+        assert!(!tree.nodes.is_empty());
+        let Some(kept) = &buffers.tokens else { panic!("no spare"); };
+        let mut i = 0;
+        for token in all {
+            if is_significant(token.kind) {
+                assert!(PartialEq::eq(&kept[i].kind, &token.kind));
+                assert_eq!(kept[i].range().start, token.range().start);
+                assert_eq!(kept[i].range().end, token.range().end);
+                i += 1;
+            }
+        }
+        assert_eq!(kept.len(), i);
+        kept.capacity()
+    }
+
+    #[test]
+    fn count_trivia_but_reuse_only_significant_tokens() {
+        let mut buffers = ParseBuffers::new();
+        let size = compare(b"\xef\xbb\xbf(1 + # comment\n 2 + 3 + 4)\n", &mut buffers);
+        assert_eq!(compare(b"", &mut buffers), size);
+        assert!(matches!(parse_batch(b"\0", &mut buffers), Err(LexError::NullByte { offset: 0 })));
+        assert!(matches!(parse_batch(b"x =", &mut buffers), Ok(Err(_))));
+        compare(b"x = f'{1!r}'\n", &mut buffers);
+        assert!(matches!(parse_batch(b"b'a' 'b'\n", &mut buffers), Ok(Err(_))));
+        compare(b"pass\n", &mut buffers);
+    }
+}

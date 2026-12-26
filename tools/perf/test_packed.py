@@ -34,6 +34,8 @@ class Packed(unittest.TestCase):
             self.assertLess(lexer.index(b"check_length(source.len())?;"), lexer.index(b"check_text(source)"))
             self.assertLess(lexer.index(b"check_text(source)"), lexer.index(b"let mut state = Lexer"))
             self.assertIn(b"Token::new(", lexer)
+            self.assertIn(b"parse_batch(bytes, buffers)", first[Path("examples/projects/seedbed.rt")])
+            self.assertIn(b"parse_batch(source,", first[Path("examples/tree/main.rt")])
             self.assertIn(b"seedbed_python::parse_rule(", first[Path("tests/decoded.rt")])
             self.assertIn(b"crate::decoded::parse_rule(", first[Path("tests/dispatch.rt")])
 

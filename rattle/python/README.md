@@ -97,6 +97,11 @@ longer than 4,294,967,295 bytes with `LexError::SourceTooLarge` before
 scanning. Use the original package for wider offsets. `Token::new` checks
 both offsets of a caller-supplied range and `token.range()` widens them.
 
+The packed projects driver and `tree --owned` use `parse_batch`. It counts
+all tokens, including comments and non-logical newlines, while writing
+only significant tokens into a reusable buffer. Both tokenizer entry
+points still return the complete sequence.
+
 The generated package has its own Bazel verdict. The original parser’s
 functional correctness proofs apply only to the original package. The packed
 version relies on differential tests for equivalence.
