@@ -5,6 +5,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
+theorem tokenkind_eq_Colon (a : token.TokenKind) :
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq a .Colon ⦃ r => r = true ↔ a = .Colon ⦄ := by
+  simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok]
+  cases a <;> simp [token.TokenKind.read_discriminant]
+
 theorem tokenkind_eq_FstringEnd (a : token.TokenKind) :
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq a .FstringEnd ⦃ r => r = true ↔ a = .FstringEnd ⦄ := by
   simp only [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, WP.spec_ok]

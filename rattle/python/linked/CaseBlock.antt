@@ -9,9 +9,10 @@ from ml.Base.Prop use El-prop
 from ml.Init.Prelude use List as LeanList, List-length, List-cons-con as cons, List-nil-con as nil,
     Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.MatchTotal use parse_case_block-eq_def, repeat_case_block-eq_def
-from ml.SeedbedPython.FunsPart001 use closed-7e3e49fe0ab6 as n, closed-d31b149748e2 as a97, closed-dcb83852d1a0 as e101
-from ml.SeedbedPython.FunsPart021 use closed-9babe7272cc1 as c99, closed-dfc7520a96c3 as s115,
-    parse_case_block-proof_2 as size, parse-patterns, parse-guard
+from ml.SeedbedPython.FunsPart001 use closed-7e3e49fe0ab6 as n, closed-2425799e9d8c as a97,
+    closed-dcb83852d1a0 as e101, closed-9b20d53daa3b as s115
+from ml.SeedbedPython.FunsPart021 use closed-9babe7272cc1 as c99, parse_case_block-proof_1 as size,
+    parse-patterns, parse-guard
 from ml.SeedbedPython.FunsPart022 use parse-block, parse_case_block
 from ml.SeedbedPython.FunsPart023 use repeat_case_block, repeat_case_block-loop, repeat_case_block-loop-eq_def
 use ml.SeedbedPython.Types as model

@@ -16,7 +16,7 @@ from Rattle.seedbed_python.specs.Lookahead use Test, settle, done
 from std.Logic use ◌↔◌, ◌⊎◌
 from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
 
-test : (k t : TokenKind) →
+pub test : (k t : TokenKind) →
     WP-Spec ⦃cα = Bool-coded⦄ (equal k t) (λ v. Iffᵖ (Eqᵖ Bool v true) (Eqᵖ TokenKind k t)) →
     Test (equal k t) (project.token-TokenKind k ≡ project.token-TokenKind t)
 test k t proof =

@@ -40,6 +40,7 @@ ROOTS = (
     ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
     ("Proofs.CheckedFile", "CheckedAgrees"),
     ("Proofs.Parser.File", "parse-file_correct"),
+    ("Proofs.Parser.FstringEnclosing", "tokenkind_eq-colon"),
     ("SeedbedPython.FunsPart022", "plain-block-loop-eq_def"),
     ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
@@ -70,7 +71,7 @@ ROOTS = (
     ("Proofs.Lexical.SourceText", "shift_err-zero"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
-    ("SeedbedPython.FunsPart022", "decode"),
+    ("SeedbedPython.FunsPart001", "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -88,7 +89,7 @@ ROOTS = (
     ("SeedbedPython.FunsPart022", "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
     ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
-    ("SeedbedPython.FunsPart022", "is_continuation"),
+    ("SeedbedPython.FunsPart001", "is_continuation"),
     ("SeedbedPython.FunsPart022", "interpolation"),
     ("SeedbedPython.FunsPart022", "prefix_letter"),
     ("SeedbedPython.FunsPart022", "prefix_radix"),
@@ -2204,8 +2205,12 @@ def attributes(target):
 
 
 def start_parser(target):
+    branches = ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file")
+    evidence = dict.fromkeys(branches, "(grind default_tactic)")
+    evidence[""] = """(grind default_tactic, λ ts same.
+        known.string_openers-openers.ensures.model ts (grind only (known.deref-2.ensures.value, same)))"""
     paths(target, "parser", "start_parser", "fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>",
-          "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
+          "Setup", "Start", "start_model", branches, evidence=evidence)
 
 
 def rule_values(target):
@@ -2696,7 +2701,7 @@ def number_words(target):
 def number_tail(target):
     paths(target, "lexer/number", "skip_byte", "fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize",
           "NumberTail", "Skip", "skip_model", (), ("source.now", "pos", "lower", "upper"))
-    paths(target, "lexer/number", "only_zeros", "fn only_zeros(source: &[u8], start: usize, end: usize) -> bool",
+    paths(target, "lexer/number", "only_zeros", "pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool",
           "NumberTail", "Only", "zeros_model", ("-then-source-ne95",), ("source.now", "start", "end"))
     paths(target, "lexer/number", "lex_imaginary", "fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>",
           "NumberTail", "Imaginary", "lex_imaginary_model", (), ("source.now", "start"),
@@ -2893,6 +2898,55 @@ def lex_name(target):
               "-then-width-eq0": "(inl (grind only known.if-width-eq0.is, refl))",
               "": """(inr (grind only known.if-width-eq0.is, grind default_tactic,
         known.scan_name.result, known.scan_name.ensures.model, refl))""",
+          })
+
+
+def conversion_keys(source):
+    body = source.split("fn conversion_scalar(", 1)[1].split("\n}", 1)[0]
+    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return b'(.)';", body)
+    if [label for _, label in groups] != ["a", "r", "s"]:
+        raise ValueError("unexpected conversion_scalar cases")
+    text = "from Prim.Native.Nat use ℕ\nfrom RattleGenerated.Prelude use List, [], ◌∷◌\n"
+    for (keys, _), name in zip(groups, ("ascii", "repr", "str"), strict=True):
+        codes = " ∷ ".join(str(int(k, 0)) for k in keys.split("|"))
+        text += f"\nabbrev pub {name}_keys : List ℕ\n{name}_keys = {codes} ∷ []\n"
+    return text
+
+
+def conversion_letter(target):
+    source = (target / "src/lexer/name.rt").read_text()
+    (target / "specs/ConversionKeys.antt").write_text(conversion_keys(source))
+
+    def scalar_case(index, matched):
+        if index == 3:
+            return "refl"
+        suffix = ("", "-2", "-3")[index]
+        branch = f"known.matches!match-code{suffix}.branch"
+        impossible = f"absurd (grind only (way.value-is, known.if-matches{suffix}.is))"
+        if index == matched:
+            first = (170, 691, 383)[index]
+            return f"""inl (elim {branch} [
+          | inl way ↦ way.matches!in_{first}.is
+          | inr way ↦ {impossible} ], refl)"""
+        other = ("", "-code", "-code-2")[index]
+        return f"""inr (elim {branch} [
+          | inl way ↦ {impossible}
+          | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
+
+    branches = ("-then-matches", "-then-matches-2", "-then-matches-3")
+    paths(target, "lexer/name", "conversion_scalar", "fn conversion_scalar(code: u32, first: u8) -> u8",
+          "ConversionScalar", "Scalar", "scalar_model", branches, ("code", "first"),
+          evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
+    signature = "pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize)"
+    paths(target, "lexer/name", "conversion_letter", signature, "ConversionLetter", "Letter", "letter_model",
+          ("-then-first-lt128",), ("source.now", "start"),
+          witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
+              "-then-first-lt128": "(inl (grind only known.if-first-lt128.is, refl))",
+              "": """(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
+        elim known.match-decode.branch [
+          | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
+              (way.conversion_scalar.result, way.conversion_scalar.ensures.model, way.value-is))
+          | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
           })
 
 
@@ -4860,12 +4914,15 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 def numeric_kind(target):
     early = dict.fromkeys(("-then-end-len", "-then-last-eq74", "-then-base-eq66"), "(grind default_tactic)")
+    leading = """(grind default_tactic, λ _. (grind default_tactic, λ _.
+        (λ _. (grind default_tactic, λ _. (known.only_zeros.result, known.only_zeros.ensures.model,
+         grind default_tactic)), grind default_tactic)))"""
     checked = """(grind default_tactic, λ _. (grind default_tactic, λ _.
         (grind default_tactic, λ _. (known.has_float_mark.result, known.has_float_mark.ensures.model,
          grind default_tactic))))"""
+    cases = {**early, "-then-only_zeros": leading, "-then-source-eq48": leading, "-then-has_float_mark": checked}
     paths(target, "parser/action", "number_kind", "fn number_kind(source: &[u8], range: TextRange) -> LiteralKind",
-          "NumericKind", "Number", "kind_model", (*early, "-then-has_float_mark"), ("source.now", "range"),
-          evidence={**early, "-then-has_float_mark": checked, "": checked})
+          "NumericKind", "Number", "kind_model", tuple(cases), ("source.now", "range"), evidence={**cases, "": checked})
 
 
 def numbers(target):
@@ -5706,6 +5763,82 @@ def string_edges(target):
               "StringEdges", edge.title(), f"string_{edge}_model", (), ("kind",))
 
 
+def openers(target):
+    module = "Rattle.seedbed_python.specs.Openers"
+    inv = target / "proofs/Invariants.antt"
+    text = link.replace_once(inv.read_text(), "now.depth ≤ now.i × now.start ≤ now.i;",
+                             """now.depth ≤ now.i × now.start ≤ now.i ×
+      WalkWide now.tokens.now now.i now.depth now.start;""")
+    text = link.replace_once(text, "get_elem? now.openers j ≡ some k → k ≤ j);",
+                             """get_elem? now.openers j ≡ some k → k ≤ j) ×
+      WalkOpeners now.tokens.now now.i now.top now.openers;""")
+    inv.write_text(f"from {module} use WalkWide, Walk as WalkOpeners\n" + text)
+    xs = "known.args.tokens.now"
+    wide = ("loop-i.i", "loop-i.depth", "loop-i.start", "loop-i.invariant.2")
+    track = " ".join(f"known.{w}" for w in wide)
+    read = "(grind default_tactic, known.element-tokens.is)"
+    tests = "known.loop-i.invariant.0 known.loop-i.invariant.1"
+    paths(target, "parser/string", "has_wide_format", "fn has_wide_format(tokens: &[Token]) -> bool",
+          "Openers", "Wide", "wide_model", ("-then-sub-ge64",), ("tokens.now",), witnesses=wide, evidence={
+              "-then-sub-ge64": f"""(inr (known.i.result, known.element-tokens.value, {read}, known.i.is,
+        known.loop-i.invariant.0, known.loop-i.invariant.1,
+        inr (grind default_tactic, refl, inr (grind default_tactic, inr (grind default_tactic, refl,
+          inr (grind default_tactic, inl (grind default_tactic, refl))))), refl))""",
+              "": "(inl (grind default_tactic, refl))",
+          })
+    enabled = "known.has_wide_format.result known.has_wide_format.ensures.model"
+    paths(target, "parser/string", "string_openers", "pub(super) fn string_openers(tokens: &[Token]) -> Vec<usize>",
+          "Setup", "Openers", "openers_model", ("-then-not-has_wide_format",), ("tokens.now",),
+          proof_module="Openers", evidence={
+              "-then-not-has_wide_format": """(inl (known.has_wide_format.result, known.has_wide_format.ensures.model,
+        grind default_tactic, grind default_tactic))""",
+              "": "(inr (known.loop-i.i, known.loop-i.top, known.loop-i.invariant.3, grind default_tactic))",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs,
+                             "from Prim.Native.Nat use ℕ, ◌≤◌, ◌-◌\n"
+                             "from native.List use get_elem?, length, get_or-append\n"
+                             "from std.List use ◌∷◌, ◌++◌\n"
+                             f"from {module} use begin_wide, more_wide, begin_openers, more_openers\n" + needs)
+    for role, proof in (
+        ("has_wide_format-loop-i-init", f"(grind, grind, begin_wide {xs})"),
+        ("has_wide_format-loop-i-preserved", f"""(grind default_tactic, grind default_tactic,
+    more_wide {xs} {track} {tests}
+        known.i.result known.if-is_string_start.depth known.if-is_string_start.start known.element-tokens.value
+        false {read} known.i.is (elim known.if-is_string_start.branch [
+          | inl way ↦ inl (grind default_tactic)
+          | inr way ↦ inr (grind default_tactic, grind default_tactic, elim way.if-depth-gt0.branch [
+            | inl nested ↦ inr (grind default_tactic, elim nested.if-is_string_end.branch [
+              | inl closer ↦ inl (grind default_tactic)
+              | inr other ↦ inr (grind default_tactic) ])
+            | inr idle ↦ inl (grind default_tactic) ]) ]))"""),
+        ("string_openers-loop-i-init", f"""(grind, grind, grind,
+    begin_openers {xs} {enabled} (grind default_tactic) _ (grind default_tactic))"""),
+        ("string_openers-loop-i-preserved", f"""
+    let xs = known.loop-i.openers in
+    let t = known.loop-i.top in
+    let ys = known.borrow-push.new in
+    let grew : ys ≡ xs ++ [ t ] = grind default_tactic in
+    let kept : (j k : ℕ) → get_elem? ys j ≡ Some k → k ≤ j = λ j k found.
+        grind only (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2 j k,
+          grew, found, with_elements, get_elem?-eq-none ys {{n = j}}, get_elem?-eq-get_or ys 0 {{n = j}},
+          get_elem?-eq-get_or xs 0 {{n = j}}, get_or-append xs [ t ] 0 j) in
+    (grind with_elements, grind (with_elements, kept (t - 1) known.if-is_string_start.top), kept,
+    more_openers {xs} known.loop-i.i known.loop-i.top known.loop-i.openers known.loop-i.invariant.3
+        known.i.result known.if-is_string_start.top known.borrow-push.new known.element-tokens.value {read}
+        known.loop-i.invariant.0 (grind only (known.ranges.tokens-length, known.wide_words.address_space))
+        grew known.i.is (elim known.if-is_string_start.branch [
+          | inl way ↦ inl (grind default_tactic)
+          | inr way ↦ inr (grind default_tactic, way.is_string_end.result, way.is_string_end.ensures.model,
+              grind with_elements, grind default_tactic) ]))"""),
+    ):
+        goal = f"parser-string-{role}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    lib.write_text(text)
+
+
 def enclosing_raw(target):
     module = "Rattle.seedbed_python.specs.EnclosingRaw"
     file = target / "proofs/Invariants.antt"
@@ -5750,6 +5883,20 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = {proof}
 """
     lib.write_text(text)
+
+
+def format_raw(target):
+    header = "fn format_raw(source: &[u8], state: &Parser, pos: usize) -> bool"
+    read = """(inr (known.element-value.value, grind default_tactic,
+        grind only (known.element-value.is, known.deref.ensures.value), """
+    hit = read + """inr (known.element-value-2.value, (grind default_tactic, grind default_tactic),
+        grind only (known.element-value-2.is, known.deref-then-top-len.ensures.value),
+        known.prefix_has.ensures.model)))"""
+    miss = read + """inl (grind default_tactic, refl)))"""
+    paths(target, "parser/string", "format_raw", header, "FormatRaw", "Raw", "format_model",
+          ("-then-top-len", "-then-pos-len"), ("source.now", "state.now", "pos"),
+          evidence={"-then-top-len": hit, "-then-pos-len": miss,
+                    "": "(inl (grind default_tactic, known.enclosing_raw.ensures.model))"})
 
 
 def escape_end(target):
@@ -6049,7 +6196,7 @@ def full_format(target):
             {tail})))"""
 
         def finish(branch):
-            return sequence("ok", "Ok", f"""(known.enclosing_raw-raw.result, known.enclosing_raw-raw.ensures.model,
+            return sequence("ok", "Ok", f"""(known.format_raw-raw.result, known.format_raw-raw.ensures.model,
             known.text_pieces.result, grind only (known.deref.ensures.value, known.text_pieces.ensures.model),
             {branch})""")
 
@@ -6088,9 +6235,14 @@ def full_format(target):
 
 
 def field_info(target):
-    header = "fn first_byte(source: &[u8], start: usize) -> u32"
-    paths(target, "parser/string", "first_byte", header, "FieldInfo", "First", "first_byte_model",
-          (), ("source.now", "start"), evidence="(grind with_elements)")
+    header = "fn conversion_at(source: &[u8], start: usize) -> u32"
+    letter = """(elim known.if-start-len.branch [
+        | inl hit ↦ inl (grind default_tactic, hit.conversion_letter.result,
+            hit.conversion_letter.ensures.model, grind default_tactic)
+        | inr miss ↦ inr (grind default_tactic)
+    ])"""
+    paths(target, "parser/string", "conversion_at", header, "FieldInfo", "First", "conversion_at_model",
+          (), ("source.now", "start"), evidence=letter)
     header = "fn after(source: &[u8], index: usize) -> usize"
     paths(target, "parser/string", "after", header, "FieldInfo", "After", "after_byte_model",
           (), ("source.now", "index"))
@@ -8801,7 +8953,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
+               "PartItems", "StringEdges", "Openers", "EnclosingRaw", "FormatRaw", "EscapeEnd", "PairScan", "StringTrim",
                "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
                "BuildField", "Replacement", "StringChoice", "StringDepth",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
@@ -8821,7 +8973,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
+               "ConversionScalar", "ConversionLetter", "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
     if select_sign:
         modules += ("SignChoice",)
     for module in modules:
@@ -8829,7 +8981,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
                        "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
@@ -9003,7 +9155,9 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     content_range(target)
     part_items(target)
     string_edges(target)
+    openers(target)
     enclosing_raw(target)
+    format_raw(target)
     escape_end(target)
     pair_step(target)
     string_trim(target)
@@ -9155,6 +9309,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     utf8_bytes(target)
     xid_selection(target)
     range_search(target)
+    conversion_letter(target)
     name_widths(target)
     scan_name(target)
     scan_prefix(target)

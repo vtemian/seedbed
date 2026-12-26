@@ -34,7 +34,8 @@ abbrev pub TooLong : List ℕ → Token → Type 0
 TooLong s t =
     let lo = t.range.start in
     let hi = t.range.end in
-    (t.kind ≡ Number) × DecimalBytes s lo hi × 4300 < count s lo (hi - lo) × Nonzero s lo hi
+    (t.kind ≡ Number) × ¬ (get_or s lo 0 ≡ 48) × DecimalBytes s lo hi ×
+    4300 < count s lo (hi - lo) × Nonzero s lo hi
 
 pub count_le : (s : List ℕ) (lo n : ℕ) → count s lo n ≤ n
 unfolding count
@@ -42,7 +43,7 @@ count_le s lo zero = grind
 count_le s lo (suc n) = grind (count_le s lo n)
 
 pub short_span : (s : List ℕ) (t : Token) → t.range.end - t.range.start ≤ 4300 → ¬ TooLong s t
-short_span s t small (_, _, large, _) =
+short_span s t small (_, _, _, large, _) =
     grind only (small, large, count_le s t.range.start (t.range.end - t.range.start))
 
 abbrev pub Valid : List ℕ → List Token → ℕ → Type 0

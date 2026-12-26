@@ -22,9 +22,10 @@ from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 from Rattle.seedbed_python.specs.ParserInput use Compacted, SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
-from native.List use length, take
+from native.List use length, take, get_elem?
 from std.Bool use cond
 from std.List use List, ◌++◌
+from std.Option use some
 from std.Path use ◌≡◌
 
 abbrev Copied : {A : Type 0} → List A → List A → List A → ℕ → Type 0
@@ -662,6 +663,19 @@ abbrev pub parser-string-any_joined {𝓁} : parser_frames.parser-string-any_joi
 parser-string-any_joined = record {
   loop-index = λ _. Unit {0};
   loop-index-measure = λ now. length now.parts - now.index;
+}
+
+abbrev pub parser-string-has_wide_format {𝓁} : parser_frames.parser-string-has_wide_format-given {𝓁, _}
+parser-string-has_wide_format = record {
+  loop-i = λ now. now.depth ≤ now.i × now.start ≤ now.i;
+  loop-i-measure = λ now. length now.tokens - now.i;
+}
+
+abbrev pub parser-string-string_openers {𝓁} : parser_frames.parser-string-string_openers-given {𝓁, _}
+parser-string-string_openers = record {
+  loop-i = λ now. (length now.openers ≡ now.i) × now.top ≤ now.i ×
+      ((j k : ℕ) → get_elem? now.openers j ≡ some k → k ≤ j);
+  loop-i-measure = λ now. length now.tokens - now.i;
 }
 
 abbrev pub parser-string-enclosing_raw {𝓁} : parser_frames.parser-string-enclosing_raw-given {𝓁, _}

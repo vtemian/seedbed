@@ -7,7 +7,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, ite, Nat-Leᵖ, Nat-dec_le
 from ml.Proofs.Parser.FstringFullStep use parse-fstring_full_format_spec_eq
 from ml.Proofs.Parser.TstringFullStep use parse-tstring_full_format_spec_eq
-from ml.SeedbedPython.FunsPart001 use enclosing_raw, text_pieces, node-range, add-literal, joined-values, nodes-items
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-string-format-raw as format_raw,
+    text_pieces, node-range, add-literal, joined-values, nodes-items
 from ml.SeedbedPython.FunsPart022 use parse-fstring_full_format_spec
 from ml.SeedbedPython.FunsPart023 use parse-tstring_full_format_spec
 from ml.SeedbedPython.Types use TokenKind-colon-con as colon, LiteralKind-str-con as str,
@@ -22,7 +23,7 @@ from Rattle.seedbed_python.specs.BatchStep use Seq
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.CollectParts use Joined
 from Rattle.seedbed_python.specs.Constants use done, matched_at, matched_model
-from Rattle.seedbed_python.specs.EnclosingRaw use Raw
+from Rattle.seedbed_python.specs.FormatRaw use Raw
 from Rattle.seedbed_python.specs.Extend use code as ids
 from Rattle.seedbed_python.specs.FileTail use values, deref, hit
 from Rattle.seedbed_python.specs.FoldRun use Out
@@ -83,7 +84,7 @@ mod _ (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) where
   count_text raw = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄ (text_pieces src s parts raw) (choose raw)
 
   abbrev finish : Run match_code
-  finish = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (enclosing_raw src s p) count_text
+  finish = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (format_raw src s p) count_text
 
 pub complete : (xs : List ℕ) (mid new : Parser) (i : ℕ) (r : NativeStep) (v : Seq) → End xs mid new i r v →
     (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) → xs ≡ source src → i ≡ count p →

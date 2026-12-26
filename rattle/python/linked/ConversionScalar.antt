@@ -1,0 +1,115 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U32-con, UScalar-eq_of_val_eq
+from ml.Base.Data use Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ, El, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Primitives use Eq-ndrec-coe
+from ml.Init.Core use dite-eq_left, dite-eq_right
+from ml.Init.Prelude use dite', Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat,
+    inst_decidable_eq_bit_vec
+from ml.SeedbedPython.FunsPart001 use conversion_scalar
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte
+from Rattle.seedbed_python.specs.CheckTests use decided, holds, fails, recast, along
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.ConversionKeys use ascii_keys, repr_keys, str_keys
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.TokenChoice use decide, tested
+use Rattle.seedbed_python.specs.Trace as trace
+from RattleGenerated.Prelude use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev key : ℕ → Word
+key n = record { bv = BitVec-of_nat 32 n }
+
+abbrev Member : ℕ → List ℕ → Type 0
+Member n [] = ⊥
+Member n (k ∷ ks) = (n ≡ word (key k)) ⊎ Member n ks
+
+abbrev select : Word → List ℕ → Run
+select w [] = done false
+select w (k ∷ ks) =
+    let b = BitVec-of_nat 32 k in
+    dite' (Eqᵖ (BitVec 32) w.bv b) ⦃h = inst_decidable_eq_bit_vec {w = 32} w.bv b⦄
+        (Eq-ndrec_symm ⦃cα = BitVec-coded⦄ {a = b} {motive = λ _. Run} (done true) {b = w.bv})
+        (λ _. select w ks)
+
+steady : (x y : BitVec 32) (h : El (Eqᵖ (BitVec 32) y x)) →
+    Eq-ndrec_symm ⦃cα = BitVec-coded⦄ {a = x} {motive = λ _. Run} (done true) {b = y} h ≡ done true
+steady x y h =
+    let p = sym (≡ᵖ_elim (BitVec 32) BitVec-coded y x h) in
+    sym (Eq-ndrec-coe (BitVec 32) BitVec-coded x (λ _. Run) (done true) y p (≡ᵖ_intro (BitVec 32) x y p)) ∙
+        (λ j. coe j 1 (_. Run) (done true))
+
+selection : (w : Word) (n : ℕ) (ks : List ℕ) → n ≡ word w → Test (select w ks) (Member n ks)
+selection w n [] eq = fails (λ h. h)
+selection w n (k ∷ ks) eq =
+    let b = BitVec-of_nat 32 k in
+    let P = Eqᵖ (BitVec 32) w.bv b in
+    let d = inst_decidable_eq_bit_vec {w = 32} w.bv b in
+    let link : El P ↔ (n ≡ word (key k)) =
+        (λ p. eq ∙ ap (BitVec-to_nat {w = 32}) (≡ᵖ_elim (BitVec 32) BitVec-coded w.bv b p),
+         λ e. ≡ᵖ_intro (BitVec 32) w.bv b (ap (λ t. t.bv) (UScalar-eq_of_val_eq UScalarTy-U32-con w (key k) (sym eq ∙ e)))) in
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    elim (decided P d link) [
+      | inl hit ↦ along (dite-eq_left P d (link.1 hit) Run c _ _ ∙ steady b w.bv (link.1 hit))
+          (holds (inl hit))
+      | inr miss ↦ along (dite-eq_right P d (λ p. miss (link.0 p)) Run c _ _)
+          (recast (λ h. inr h, λ h. elim h [ inl a ↦ absurd (miss a) | inr t ↦ t ]) (selection w n ks eq))
+    ]
+
+abbrev symbol : ℕ → Byte
+symbol n = record { bv = BitVec-of_nat 8 n }
+
+abbrev give : Byte → trace.Run byte_code
+give = returned ⦃cα = byte_code⦄
+
+abbrev Hit : ℕ → List ℕ → Type 0
+Hit n [] = ⊥
+Hit n (k ∷ []) = n ≡ word (key k)
+Hit n (k ∷ j ∷ ks) = (n ≡ word (key k)) ⊎ Hit n (j ∷ ks)
+
+abbrev Miss : ℕ → List ℕ → Type 0
+Miss n [] = Unit {0}
+Miss n (k ∷ ks) = (¬ (n ≡ word (key k))) × Miss n ks
+
+included : (n : ℕ) (ks : List ℕ) → Hit n ks → Member n ks
+included n [] h = h
+included n (k ∷ []) h = inl h
+included n (k ∷ j ∷ ks) (inl h) = inl h
+included n (k ∷ j ∷ ks) (inr h) = inr (included n (j ∷ ks) h)
+
+excluded : (n : ℕ) (ks : List ℕ) → Miss n ks → ¬ Member n ks
+excluded n [] h m = m
+excluded n (k ∷ ks) h (inl m) = h.0 m
+excluded n (k ∷ ks) h (inr m) = excluded n ks h.1 m
+
+abbrev Choice : ℕ → List ℕ → Type 0 → Type 0 → Type 0
+Choice n ks P Q = (Hit n ks × P) ⊎ (Miss n ks × Q)
+
+split : (n : ℕ) (ks : List ℕ) {P Q : Type 0} → Choice n ks P Q → (Member n ks → P) × (¬ Member n ks → Q)
+split n ks (inl h) = (λ _. h.1, λ bad. absurd (bad (included n ks h.0)))
+split n ks (inr h) = (λ bad. absurd (excluded n ks h.0 bad), λ _. h.1)
+
+abbrev Cases : ℕ → ℕ → ℕ → Type 0
+Cases n f out = Choice n ascii_keys (out ≡ 97) (Choice n repr_keys (out ≡ 114)
+    (Choice n str_keys (out ≡ 115) (out ≡ f)))
+
+abbrev pub Scalar : ℕ → ℕ → ℕ → Type 0
+Scalar n f out = (w : Word) (x : Byte) → n ≡ word w → f ≡ byte x →
+    Returns byte_code byte (conversion_scalar w x) out
+
+pub scalar_model : (n f out : ℕ) → Cases n f out → Scalar n f out
+scalar_model n f out cases w x same first =
+    let s = decide byte_code (select w str_keys) (give (symbol 115)) (give x) in
+    let r = decide byte_code (select w repr_keys) (give (symbol 114)) s in
+    let h = split n ascii_keys cases in
+    tested byte_code (select w ascii_keys) (give (symbol 97)) r byte out (Member n ascii_keys)
+        (selection w n ascii_keys same) (λ a. (symbol 97, refl, h.0 a)) (λ not_a.
+          let u = split n repr_keys (h.1 not_a) in
+          tested byte_code (select w repr_keys) (give (symbol 114)) s byte out (Member n repr_keys)
+            (selection w n repr_keys same) (λ b. (symbol 114, refl, u.0 b)) (λ not_r.
+              let v = split n str_keys (u.1 not_r) in
+              tested byte_code (select w str_keys) (give (symbol 115)) (give x) byte out (Member n str_keys)
+                (selection w n str_keys same) (λ c. (symbol 115, refl, v.0 c)) (λ not_s. (x, refl, v.1 not_s ∙ first))))

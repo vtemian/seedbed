@@ -118,7 +118,7 @@ fn is_float_tail(byte: u8) -> bool {
     matches!(byte, b'.' | b'e' | b'E' | b'j' | b'J')
 }
 
-fn only_zeros(source: &[u8], start: usize, end: usize) -> bool {
+pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool {
     let mut pos = start;
     while pos < end {
         if source[pos] != b'0' && source[pos] != b'_' {

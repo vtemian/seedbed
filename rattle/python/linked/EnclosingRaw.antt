@@ -8,7 +8,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
 from ml.SeedbedPython.FunsPart001 use enclosing_raw, enclosing_raw-loop as loop, prefix_has,
     seedbed_python-parser-string-is_string-start as opening, seedbed_python-parser-string-is_string-end as closing,
-    closed-4008483fc0ee as zero, closed-07836c1086ad as one, closed-114680827c17 as lower, closed-72223bdeb2a3 as upper
+    closed-4008483fc0ee as zero, closed-07836c1086ad as one, closed-0fe3baa57ea9 as lower, closed-583853fc134c as upper
 from ml.SeedbedPython.FunsPart023 use enclosing_raw-loop-eq_def as unroll
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -2,8 +2,10 @@ import re
 
 import port_actions
 
-SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks")
+SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks", "Lexical.SourceCharacter")
+NUMBER_PROOFS = ("Spec", "Cursor", "Number")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
+MODULES.extend(f"Proofs.{name}" for name in NUMBER_PROOFS)
 PARSER = (
     "SeedPos MemoRow MemoRead MemoLayout MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
     "Memo FirstRound Factor Assign StopGrowth Grow Binary BinaryRound Chain Memoised "
@@ -267,7 +269,7 @@ def parser_proof(lean, name):
 
 
 def grammar(lean):
-    modules = {m: (lean / "Spec" / f"{m}.lean").read_text() for m in SPECS}
+    modules = {m: (lean.joinpath("Spec", *m.split(".")).with_suffix(".lean")).read_text() for m in SPECS}
     iso = ["import Spec.Checks", "", "namespace Iso", ""]
     for sym in (
         "TokenKind",
@@ -302,6 +304,8 @@ def grammar(lean):
     modules["Peg"] = decls + "def Peg.never" + peg_cases(bodies)
     result = {f"Spec.{name}": text for name, text in modules.items()}
     result["Proofs.Grammar"] = peg_cases((lean / "Proofs/Grammar.lean").read_text())
+    for name in NUMBER_PROOFS:
+        result[f"Proofs.{name}"] = (lean / f"Proofs/{name}.lean").read_text()
     for name in PARSER:
         result[f"Proofs.Parser.{name}"] = parser_proof(lean, name)
     peg, rules = modules["Peg"], modules["Grammar"]

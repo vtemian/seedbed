@@ -39,6 +39,21 @@ theorem wide_escape_eq (source : Slice U8) (from_ e : Usize) :
     rw [← hb, Bool.true_and, ← hb2]
     exact hr
 
+theorem seekClose_past (src : List Nat) (stop f pos : Nat)
+    (hp : src.length ≤ pos) (hs : pos ≤ stop) (hf : stop - pos ≤ f) :
+    Spec.Check.seekClose src stop f pos = stop := by
+  induction f generalizing pos with
+  | zero =>
+    rw [Spec.Check.seekClose]
+    scalar_tac
+  | succ f ih =>
+    rw [Spec.Check.seekClose]
+    by_cases h : pos < stop
+    · simp [h, byteAt_past src pos hp]
+      apply ih <;> scalar_tac
+    · simp [h]
+      scalar_tac
+
 theorem named_loop_eq (source : Slice U8) (e : Usize) (n : Nat) :
     ∀ pos : Usize, e.val - pos.val = n →
     check.named_escape_loop source e pos ⦃ r =>
@@ -53,7 +68,7 @@ theorem named_loop_eq (source : Slice U8) (e : Usize) (n : Nat) :
     step with byte_at_eq source pos as ⟨i, hi⟩
     split
     next hne =>
-      step as ⟨pos1, hpos1⟩
+      step with next_text_byte_eq source pos e (by scalar_tac) as ⟨pos1, hnext, hpos1⟩
       step with ih _ (by scalar_tac) pos1 rfl as ⟨r, hr⟩
       rename_i f hf
       obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by scalar_tac⟩
@@ -65,8 +80,13 @@ theorem named_loop_eq (source : Slice U8) (e : Usize) (n : Nat) :
         simp [hb, hlt']
       rw [Spec.Check.seekClose]
       simp only [hc, ↓reduceIte]
-      rw [← hpos1]
-      exact hr f' (by scalar_tac)
+      rcases hpos1 with hpos1 | ⟨hp, hend⟩
+      · rw [← hpos1]
+        exact hr f' (by scalar_tac)
+      · have he := Nat.le_trans hp (Nat.le_of_lt hlt')
+        rw [← hr f' (by scalar_tac), hend,
+          seekClose_past _ e.val f' _ (Nat.le_succ_of_le hp) (by scalar_tac) (by scalar_tac),
+          seekClose_past _ e.val f' _ he (Nat.le_refl _) (by scalar_tac)]
     next hne =>
       simp only [WP.spec_ok]
       intro f hf

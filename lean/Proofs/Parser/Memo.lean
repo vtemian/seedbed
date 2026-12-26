@@ -28,18 +28,18 @@ theorem storable_of_hit {toks : alloc.vec.Vec token.Token} {s : Parser} {pos : U
       h ⟨hf.2.2, hf.1, hf.2.1⟩
 
 theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
-    (hv : s.memo.Valid) (hs : Storable e) :
+    (hv : StorageValid s) (hs : Storable e) :
     memo_put s pos rule e ⦃ s' => s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      s'.patterns = s.patterns ∧ StorageValid s' ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
       ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then e else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
   simpa only [stored_eq hs] using memo_put_stored s pos rule e hv
 
 theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Option (Hit tree.NodeId))
-    (hv : s.memo.Valid) (hs : Storable (entryOf found)) :
+    (hv : StorageValid s) (hs : Storable (entryOf found)) :
     remember s pos rule found ⦃ r s' => r = .Ok found ∧ s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      s'.patterns = s.patterns ∧ StorageValid s' ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
       ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then entryOf found else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
@@ -62,7 +62,7 @@ theorem memo_update (toks : alloc.vec.Vec token.Token)
     (hseed : seeds rule pos.val = none)
     (ha : Agrees (specSrc src) (specToks toks) (specRule rule) pos.val fuel (viewOf s) (.Ok found))
     (e1 : s'.tokens = s.tokens) (e2 : s'.arena = s.arena) (ep : s'.patterns = s.patterns)
-    (hv : s'.memo.Valid) (hl : s'.memo.val.length = s.memo.val.length)
+    (hv : StorageValid s') (hl : s'.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s'.memo.val.length) r, memoAt s'.memo.val[i] r =
       if i = pos.val ∧ r = rule then entryOf found else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s' ∧ Grow s s' ∧

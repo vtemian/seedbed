@@ -1,4 +1,5 @@
 import Proofs.Parser.Top
+import Proofs.Parser.StringOpeners
 import Proofs.Parser.Step
 import Proofs.Tokenize
 open Aeneas Aeneas.Std Result
@@ -79,15 +80,16 @@ abbrev emptyTree : tree.Tree :=
     alloc.vec.Vec.new (Option tree.NodeId), alloc.vec.Vec.new tree.CmpOperator, 0#u32⟩
 
 theorem start_state (src : Slice U8)
-    (tokens : alloc.vec.Vec token.Token) (memo : MemoTable)
+    (tokens : alloc.vec.Vec token.Token) (openers : alloc.vec.Vec Usize) (memo : MemoTable)
+    (hop : string.string_openers tokens.deref = ok openers)
     (hu : AllUnknown memo.val) (hv : memo.Valid)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max)
     (h3 : 3 * tokens.val.length ≤ U32.max) :
-    let s : Parser := ⟨tokens, emptyTree, memo, false⟩
+    let s : Parser := ⟨tokens, openers, emptyTree, memo, false⟩
     Good tokens s ∧ Room tokens ∧
       MemoCorrect (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
-  refine ⟨⟨rfl, fun i hi rule => ?_, hv⟩, ⟨h32, hlen, h3⟩,
+  refine ⟨⟨rfl, fun i hi rule => ?_, ⟨hv, hop⟩⟩, ⟨h32, hlen, h3⟩,
     MemoCorrect.unknown _ _ _ _ hu (by rw [specToks_length]; exact h3),
     fun i hi rule node e he => ?_⟩
   · simp only [] at hi ⊢
@@ -108,7 +110,8 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
   step*
   intro p hp
   cases hp
-  refine ⟨⟨rfl, fun i hi rule => ?_, memo_post2 (by scalar_tac)⟩, ⟨h32, by scalar_tac, by scalar_tac⟩⟩
+  refine ⟨⟨rfl, fun i hi rule => ?_, ⟨memo_post2 (by scalar_tac), openers_post⟩⟩,
+    ⟨h32, by scalar_tac, by scalar_tac⟩⟩
   simp only [] at hi ⊢
   rw [memo_post1 i hi rule]
   trivial

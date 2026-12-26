@@ -13,7 +13,7 @@ from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-
     inst_lt_nat, inst_le_nat, Nat-le_of_ble-eq_true
 from ml.Proofs.Lexical.Decode use decode_two_eq, decode_three_eq, decode_four_eq, lt_of_get_d
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart022 use decode_two, decode_three, decode_four
+from ml.SeedbedPython.FunsPart001 use decode_two, decode_three, decode_four
 from ml.Spec.Lexical.SourceCharacter use Spec-decode
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, read, source

@@ -21,7 +21,9 @@ use interpolated_string::{
     lex_text, strings_closed, text_context,
 };
 use keywords::keyword;
+pub(crate) use name::conversion_letter;
 use name::{lex_name, scan_name, starts_name};
+pub(crate) use number::only_zeros;
 use number::{lex_number, starts_number};
 use string::{interpolation, is_quote, lex_string, prefix_letter, scan_prefix};
 

@@ -210,4 +210,50 @@ theorem decode_spec_eq (source : Slice U8) (pos : Usize) (hp : pos.val < source.
        simp only [Spec.Lexical.drop_getD, Nat.add_zero] at hc
        scalar_tac)
 
+theorem conversion_scalar_eq (code : U32) (first : U8) :
+    conversion_scalar code first ⦃ r => r.val = Spec.conversionScalar code.val first.val ⦄ := by
+  unfold conversion_scalar
+  split
+  rotate_left 17
+  · simp only [bind_ok, Bool.false_eq_true, ↓reduceIte]
+    split
+    rotate_left 16
+    · simp only [bind_ok, Bool.false_eq_true, ↓reduceIte]
+      split
+      rotate_left 17
+      · simp only [bind_ok, Bool.false_eq_true, ↓reduceIte]
+        have eq (a b : U32) : a = b ↔ a.val = b.val :=
+          ⟨fun h => h ▸ rfl, fun h => UScalar.eq_of_val_eq h⟩
+        simp only [eq] at *
+        simp only [WP.spec_ok, Spec.conversionScalar]
+        rw [ite_eq_right, ite_eq_right, ite_eq_right]
+        all_goals
+          simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
+          repeat' constructor
+          all_goals assumption
+      all_goals simp only [bind_ok, ↓reduceIte, WP.spec_ok]; rfl
+    all_goals simp only [bind_ok, ↓reduceIte, WP.spec_ok]; rfl
+  all_goals simp only [bind_ok, ↓reduceIte, WP.spec_ok]; rfl
+
+theorem conversion_letter_eq (source : Slice U8) (start : Usize) :
+    conversion_letter source start ⦃ r =>
+      (r.1.val, r.2.val) = Spec.conversionLetter (specSrc source) start.val ⦄ := by
+  unfold conversion_letter
+  step with byte_at_getD as ⟨first, hf⟩
+  split
+  · have hlt : first.val < 128 := by scalar_tac
+    simp only [Spec.conversionLetter, ← hf, hlt, ↓reduceIte]
+    simp
+  · have high : 128 ≤ first.val := by scalar_tac
+    have hp := lt_of_getD source start.val (by rw [← hf]; scalar_tac)
+    have hb : 128 ≤ (source.val[start.val]!).val := by
+      rw [← specSrc_getD source start.val hp, ← hf]
+      exact high
+    step with decode_spec_eq source start hp hb as ⟨o, ho⟩
+    simp only [Spec.conversionLetter, ← hf, Nat.not_lt.mpr high, ↓reduceIte, ← ho]
+    rcases o with _ | ⟨code, width⟩
+    · simp
+    · step with conversion_scalar_eq code first as ⟨b, hb⟩
+      simp [hb]
+
 end seedbed_python.lexer.name

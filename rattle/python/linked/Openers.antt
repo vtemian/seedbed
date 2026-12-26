@@ -1,0 +1,361 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-new, Vec-push
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
+from ml.Proofs.Parser.FstringEnclosing use tokenkind_eq-colon
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as zero, closed-07836c1086ad as one,
+    TokenKind-core_cmp_partial_eq_token_kind-eq as equal,
+    seedbed_python-parser-string-is_string-start as opening, seedbed_python-parser-string-is_string-end as closing
+from ml.SeedbedPython.FunsPart022 use has_wide_format-loop as scan, string-openers-loop as build,
+    string-openers-loop-eq_def as extend
+from ml.SeedbedPython.FunsPart023 use has_wide_format, has_wide_format-loop-eq_def as unroll, string-openers
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use append_room, vector_size, max64
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Items use item, vector_item, access, increment, decrement, difference, slice_size
+from Rattle.seedbed_python.specs.Lookahead use done, settle
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.ScanName use if_zero, if_zero_eq
+from Rattle.seedbed_python.specs.Setup use Openers, opener_code, opener_view
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringEdges use Start, End, test
+from Rattle.seedbed_python.specs.StringTrim use before, taken, skipped
+from Rattle.seedbed_python.specs.TokenChoice use decide
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, [], ◌∷◌, ◌++◌, Some, eqb, cond, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Tokens : Type 0
+Tokens = Slice model.Token
+
+abbrev size : Tokens → ℕ
+size ts = count (Slice-len ⦃cα = model.Token-coded⦄ ts)
+
+abbrev at : Tokens → Count → Run model.Token-coded
+at = Slice-index_usize ⦃cα = model.Token-coded⦄
+
+abbrev next : Count → Run index_code
+next i = UScalar-add {ty = UScalarTy-Usize-con} i one
+
+abbrev back : Count → Run index_code
+back i = UScalar-sub {ty = UScalarTy-Usize-con} i one
+
+abbrev ret : Count → Run index_code
+ret = returned ⦃cα = index_code⦄
+
+abbrev Read : List rt.token-Token → ℕ → rt.token-Token → Type 0
+Read xs i t = (i < length xs) × (get_elem? xs i ≡ Some t)
+
+abbrev pub Wide : List rt.token-Token → Bool → Type 0
+Wide xs b = (ts : Tokens) → xs ≡ view (source ts) → has_wide_format ts ≡ done b
+
+abbrev Probe : Type 0
+Probe = Run Bool-coded
+
+on_true : (op u v : Probe) → op ≡ done true → decide Bool-coded op u v ≡ u
+on_true op u v eq = advance Bool-coded Bool-coded op true (λ b. when Bool-coded b u v) eq
+
+on_false : (op u v : Probe) → op ≡ done false → decide Bool-coded op u v ≡ v
+on_false op u v eq = advance Bool-coded Bool-coded op false (λ b. when Bool-coded b u v) eq
+
+abbrev colon : model.TokenKind → Probe
+colon k = equal k model.TokenKind-colon-con
+
+colon_eq : (k : model.TokenKind) (b : Bool) → ((b ≡ true) ↔ (project.token-TokenKind k ≡ rt.Colon)) → colon k ≡ done b
+colon_eq k b h =
+    let t = settle (test k model.TokenKind-colon-con (tokenkind_eq-colon k)) b h in
+    t.1 ∙ ap done (sym t.2)
+
+abbrev threshold : Probe → Count → Probe
+threshold rest n = ite (Nat-Leᵖ 64 (count n)) ⦃h = Nat-dec_le 64 (count n)⦄ (done true) rest
+
+abbrev width : Count → Count → Probe → Probe
+width j s rest = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} j s) (threshold rest)
+
+abbrev probe : model.TokenKind → Count → Count → Probe → Probe
+probe k j s rest = decide Bool-coded (colon k) (width j s rest) rest
+
+abbrev Trigger : rt.token-TokenKind → ℕ → ℕ → Bool → Type 0
+Trigger k j s b = ((¬ (k ≡ rt.Colon)) × (b ≡ false)) ⊎
+    ((k ≡ rt.Colon) × ((64 ≤ j - s × (b ≡ true)) ⊎ ((¬ 64 ≤ j - s) × (b ≡ false))))
+
+trigger : (k : model.TokenKind) (j s : Count) (rest : Probe) (b : Bool) → count s ≤ count j →
+    Trigger (project.token-TokenKind k) (count j) (count s) b → probe k j s rest ≡ cond b (done true) rest
+trigger k j s rest b fit (inl miss) =
+    on_false (colon k) (width j s rest) rest (colon_eq k false (grind only miss.0)) ∙
+        ap (λ v. cond v (done true) rest) (sym miss.1)
+trigger k j s rest b fit (inr hit) =
+    let n = difference j s fit in
+    let m = count n.0 in
+    let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    let a = on_true (colon k) (width j s rest) rest (colon_eq k true (λ _. hit.0, λ _. refl)) ∙
+        advance index_code Bool-coded _ n.0 (threshold rest) n.1 in
+    elim hit.1 [
+      | inl long ↦ a ∙ ite-eq_left (Nat-Leᵖ 64 m) (Nat-dec_le 64 m) ((le 64 m).2.1 (grind only (n.2, long.0)))
+          Probe c (done true) rest ∙ ap (λ v. cond v (done true) rest) (sym long.1)
+      | inr short ↦ a ∙ ite-eq_right (Nat-Leᵖ 64 m) (Nat-dec_le 64 m)
+          (λ q. short.0 (grind only ((le 64 m).2.0 q, n.2))) Probe c (done true) rest ∙
+          ap (λ v. cond v (done true) rest) (sym short.1)
+    ]
+
+abbrev grow : Tokens → Count → Count → Count → Probe
+grow ts d j a = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (next d) (λ e. scan ts e a j)
+
+mod _ (ts : Tokens) (d s j : Count) where
+  abbrev again : Probe
+  again = scan ts d s j
+
+  abbrev down : Probe
+  down = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (back d) (λ a. scan ts a s j)
+
+  abbrev inner : model.TokenKind → Probe
+  inner k = decide Bool-coded (closing k) down (probe k j s again)
+
+  abbrev other : model.TokenKind → Probe
+  other k = before Bool-coded 0 (count d) (inner k) again
+
+  abbrev up : Probe
+  up = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (if_zero index_code d (ret j) (ret s)) (grow ts d j)
+
+  abbrev dispatch : model.TokenKind → Probe
+  dispatch k = decide Bool-coded (opening k) up (other k)
+
+abbrev advance_wide : Tokens → Count → Count → Count → model.Token → Probe
+advance_wide ts d s p t = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (next p) (λ j. dispatch ts d s j t.kind)
+
+abbrev read_wide : Tokens → Count → Count → Count → Probe
+read_wide ts d s p = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (at ts p) (advance_wide ts d s p)
+
+abbrev pub WalkWide : List rt.token-Token → ℕ → ℕ → ℕ → Type 0
+WalkWide xs i depth start = (ts : Tokens) → xs ≡ view (source ts) → (p d s : Count) ×
+    (i ≡ count p) × (depth ≡ count d) × (start ≡ count s) × (has_wide_format ts ≡ scan ts d s p)
+
+pub begin_wide : (xs : List rt.token-Token) → WalkWide xs 0 0 0
+begin_wide xs ts same = (zero, zero, zero, refl, refl, refl, refl)
+
+abbrev Step : rt.token-TokenKind → ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Step k j d s u v b =
+    (Start k true × (u ≡ d + 1) × (v ≡ cond (eqb d 0) j s) × (b ≡ false)) ⊎
+    (Start k false × (v ≡ s) × (((d ≡ 0) × (u ≡ d) × (b ≡ false)) ⊎ ((0 < d) ×
+        ((End k true × (u ≡ d - 1) × (b ≡ false)) ⊎ (End k false × (u ≡ d) × Trigger k j s b)))))
+
+choose : (b : Bool) (x y : Count) → (z : Count) × (cond b (ret x) (ret y) ≡ ret z) ×
+    (cond b (count x) (count y) ≡ count z)
+choose true x y = (x, refl, refl)
+choose false x y = (y, refl, refl)
+
+mod _ (ts : Tokens) (d s j : Count) (k : model.TokenKind) (u v : ℕ) (b : Bool) where
+  abbrev Progress : Type 0
+  Progress = (e a : Count) × (u ≡ count e) × (v ≡ count a) ×
+      (dispatch ts d s j k ≡ cond b (done true) (scan ts e a j))
+
+  progress : count d < length (view (source ts)) → count s ≤ count j →
+      Step (project.token-TokenKind k) (count j) (count d) (count s) u v b → Progress
+  progress small fit (inl h) =
+      let a = choose (eqb (count d) 0) j s in
+      let t = increment model.Token-coded project.token-Token ts d small in
+      (t.0, a.0, h.1 ∙ t.2, h.2 ∙ a.2, on_true (opening k) (up ts d s j) (other ts d s j k) (h.0 k refl) ∙
+          advance index_code Bool-coded _ a.0 (grow ts d j) (if_zero_eq index_code d (ret j) (ret s) ∙ a.1) ∙
+          advance index_code Bool-coded _ t.0 (λ m. scan ts m a.0 j) t.1 ∙
+          ap (λ y. cond y (done true) (scan ts t.0 a.0 j)) (sym h.3))
+  progress small fit (inr h) =
+      let m = count d in
+      let stop = scan ts d s j in
+      let path = on_false (opening k) (up ts d s j) (other ts d s j k) (h.0 k refl) in
+      elim h.2 [
+        | inl idle ↦ (d, s, idle.1, h.1, path ∙
+            skipped Bool-coded 0 m (inner ts d s j k) stop (grind only idle.0) ∙
+            ap (λ y. cond y (done true) stop) (sym idle.2))
+        | inr active ↦
+            let a = path ∙ taken Bool-coded 0 m (inner ts d s j k) stop active.0 in
+            let ask = probe k j s stop in
+            elim active.1 [
+              | inl close ↦
+                  let t = decrement d active.0 in
+                  (t.0, s, close.1 ∙ t.2, h.1, a ∙ on_true (closing k) (down ts d s j) ask (close.0 k refl) ∙
+                      advance index_code Bool-coded _ t.0 (λ e. scan ts e s j) t.1 ∙
+                      ap (λ y. cond y (done true) (scan ts t.0 s j)) (sym close.2))
+              | inr check ↦ (d, s, check.1, h.1, a ∙ on_false (closing k) (down ts d s j) ask (check.0 k refl) ∙
+                  trigger k j s stop b fit check.2)
+            ]
+      ]
+
+abbrev Continue : List rt.token-Token → ℕ → ℕ → ℕ → Bool → Type 0
+Continue xs j u v false = WalkWide xs j u v
+Continue xs j u v true = Wide xs true
+
+pub more_wide : (xs : List rt.token-Token) (i depth start : ℕ) → WalkWide xs i depth start →
+    depth ≤ i → start ≤ i → (j u v : ℕ) (t : rt.token-Token) (b : Bool) →
+    Read xs i t → j ≡ i + 1 → Step t.kind j depth start u v b → Continue xs j u v b
+more_wide xs i depth start track small fit j u v t b read step move =
+    let path : (ts : Tokens) → xs ≡ view (source ts) → (p d s : Count) ×
+        (j ≡ count p) × (u ≡ count d) × (v ≡ count s) × (has_wide_format ts ≡ cond b (done true) (scan ts d s p)) =
+        λ ts same.
+          let w = track ts same in
+          let p = w.0 in
+          let g : count p < length (view (source ts)) = grind only (w.3, same, read.0) in
+          let x = item model.Token-coded project.token-Token ts p g in
+          let key : t ≡ project.token-Token x.0 = grind only (read.1, x.2, w.3, same) in
+          let n = increment model.Token-coded project.token-Token ts p g in
+          let eq = step ∙ ap (λ m. m + 1) w.3 ∙ n.2 in
+          let r = progress ts w.1 w.2 n.0 x.0.kind u v b (grind only (small, w.4, w.3, g))
+              (grind only (fit, w.5, step, eq))
+              (subst (λ P. P) (λ a. Step (key a).kind (eq a) (w.4 a) (w.5 a) u v b) move) in
+          (n.0, r.0, r.1, eq, r.2, r.3, w.6 ∙ unroll ts w.1 w.2 p ∙
+              taken Bool-coded (count p) (size ts) (read_wide ts w.1 w.2 p) (done false)
+                  (grind only (g, slice_size model.Token-coded project.token-Token ts)) ∙
+              advance model.Token-coded Bool-coded _ x.0 (advance_wide ts w.1 w.2 p) x.1 ∙
+              advance index_code Bool-coded _ n.0 (λ m. dispatch ts w.1 w.2 m x.0.kind) n.1 ∙ r.4) in
+    elim b as (λ flag. ((ts : Tokens) → xs ≡ view (source ts) → (p d s : Count) ×
+        (j ≡ count p) × (u ≡ count d) × (v ≡ count s) × (has_wide_format ts ≡ cond flag (done true) (scan ts d s p))) →
+        Continue xs j u v flag) [
+      | true ↦ λ h ts same. (h ts same).6
+      | false ↦ λ h. h
+    ] path
+
+pub wide_model : (xs : List rt.token-Token) (b : Bool) (i depth start : ℕ) → WalkWide xs i depth start →
+    ((¬ i < length xs) × (b ≡ false)) ⊎
+    ((j : ℕ) × (t : rt.token-Token) × Read xs i t × (j ≡ i + 1) × (depth ≤ i) × (start ≤ i) ×
+      Step t.kind j depth start depth start true × (b ≡ true)) → Wide xs b
+wide_model xs b i depth start track (inl over) ts same =
+    let w = track ts same in
+    w.6 ∙ unroll ts w.1 w.2 w.0 ∙ skipped Bool-coded (count w.0) (size ts) (read_wide ts w.1 w.2 w.0)
+        (done false) (grind only (over.0, same, w.3, slice_size model.Token-coded project.token-Token ts)) ∙ ap done (sym over.1)
+wide_model xs b i depth start track (inr h) ts same =
+    more_wide xs i depth start track h.4 h.5 h.0 depth start h.1 true h.2 h.3 h.6 ts same ∙ ap done (sym h.7)
+
+abbrev Table : Type 0
+Table = Vec Count
+
+abbrev Making : Type 0
+Making = Run opener_code
+
+abbrev give : Table → Making
+give = returned ⦃cα = opener_code⦄
+
+abbrev empty : Table
+empty = Vec-new Count ⦃cα = index_code⦄
+
+abbrev pub Walk : List rt.token-Token → ℕ → ℕ → List ℕ → Type 0
+Walk xs i top ys = (ts : Tokens) → xs ≡ view (source ts) →
+    (v : Table) × (p q : Count) × (ys ≡ opener_view v) × (i ≡ count p) × (top ≡ count q) ×
+    (string-openers ts ≡ build ts v p q)
+
+pub begin_openers : (xs : List rt.token-Token) (b : Bool) → Wide xs b → b ≡ true →
+    (ys : List ℕ) → ys ≡ [] → Walk xs 0 0 ys
+begin_openers xs b wide enabled ys nil ts same =
+    (empty, zero, zero, nil, refl, refl, advance Bool-coded opener_code (has_wide_format ts) true
+        (λ k. when opener_code k (build ts empty zero zero) (give empty)) (wide ts same ∙ ap done enabled))
+
+abbrev pop : Table → Count → Run index_code
+pop v q = bind ⦃cα = index_code⦄ ⦃cβ = index_code⦄ (back q) (access index_code v)
+
+abbrev check : Table → Count → model.TokenKind → Run index_code
+check v q k = decide index_code (closing k) (before index_code 0 (count q) (pop v q) (ret q)) (ret q)
+
+abbrev resume : Tokens → Table → Count → Count → Making
+resume ts v p z = bind ⦃cα = index_code⦄ ⦃cβ = opener_code⦄ (next p) (λ j. build ts v j z)
+
+mod _ (ts : Tokens) (v : Table) (p q : Count) where
+  abbrev update : model.TokenKind → Bool → Making
+  update k b = bind ⦃cα = index_code⦄ ⦃cβ = opener_code⦄ (when index_code b (next p) (check v q k)) (resume ts v p)
+
+  abbrev visit : model.Token → Making
+  visit t = bind ⦃cα = Bool-coded⦄ ⦃cβ = opener_code⦄ (opening t.kind) (update t.kind)
+
+abbrev inspect : Tokens → Count → Count → Table → Making
+inspect ts p q v = bind ⦃cα = model.Token-coded⦄ ⦃cβ = opener_code⦄ (at ts p) (visit ts v p q)
+
+abbrev push : Tokens → Table → Count → Count → Making
+push ts v p q = bind ⦃cα = opener_code⦄ ⦃cβ = opener_code⦄ (Vec-push ⦃cα = index_code⦄ v q) (inspect ts p q)
+
+abbrev Move : rt.token-TokenKind → ℕ → ℕ → List ℕ → ℕ → Type 0
+Move k top j ys z = (Start k true × (z ≡ j)) ⊎
+    (Start k false × (b : Bool) × End k b ×
+        (((b ≡ true) × (0 < top)) → (top ≤ length ys) × (get_elem? ys (top - 1) ≡ Some z)) ×
+        (¬ ((b ≡ true) × (0 < top)) → z ≡ top))
+
+closed : (v : Table) (q : Count) (k : model.TokenKind) (top z : ℕ) (ys : List ℕ) (b : Bool) →
+    top ≡ count q → ys ≡ opener_view v → closing k ≡ done b →
+    (((b ≡ true) × (0 < top)) → (top ≤ length ys) × (get_elem? ys (top - 1) ≡ Some z)) →
+    (¬ ((b ≡ true) × (0 < top)) → z ≡ top) → Returns index_code count (check v q k) z
+closed v q k top z ys false eq same end pull stay =
+    (q, advance Bool-coded index_code (closing k) false
+        (λ a. when index_code a (before index_code 0 (count q) (pop v q) (ret q)) (ret q)) end, stay (grind) ∙ eq)
+closed v q k top z ys true eq same end pull stay =
+    let m = count q in
+    let a = advance Bool-coded index_code (closing k) true
+        (λ t. when index_code t (before index_code 0 m (pop v q) (ret q)) (ret q)) end in
+    elim (dec_lt 0 m) [
+      | no bad ↦ (q, a ∙ skipped index_code 0 m (pop v q) (ret q) bad, stay (grind only (bad, eq)) ∙ eq)
+      | yes good ↦
+          let found = pull (refl, grind only (good, eq)) in
+          let j = decrement q good in
+          let x = vector_item index_code count v j.0 (grind only (good, eq, j.2, same, found.0)) in
+          (x.0, a ∙ taken index_code 0 m (pop v q) (ret q) good ∙
+              follow index_code index_code _ j.0 (access index_code v) x.0 j.1 x.1,
+              grind only (found.1, x.2, same, eq, j.2))
+    ]
+
+pub more_openers : (xs : List rt.token-Token) (i top : ℕ) (ys : List ℕ) → Walk xs i top ys →
+    (j z : ℕ) (new : List ℕ) (t : rt.token-Token) → Read xs i t → length ys ≡ i →
+    length xs < 18446744073709551616 → new ≡ ys ++ [ top ] → j ≡ i + 1 → Move t.kind top j new z → Walk xs j z new
+more_openers xs i top ys track j z new t read len small grown step move ts same =
+    let w = track ts same in
+    let p = w.1 in
+    let q = w.2 in
+    let fit = vector_size index_code count w.0 in
+    let v = append_room index_code count w.0 q (grind only (fit, w.3, len, read.0, small, max64)) in
+    let g : count p < length (view (source ts)) = grind only (w.4, read.0, same) in
+    let x = item model.Token-coded project.token-Token ts p g in
+    let key : t.kind ≡ project.token-TokenKind x.0.kind =
+        let eq : t ≡ project.token-Token x.0 = grind only (x.2, w.4, same, read.1) in λ a. (eq a).kind in
+    let n = increment model.Token-coded project.token-Token ts p g in
+    let after : j ≡ count n.0 = step ∙ ap (λ k. k + 1) w.4 ∙ n.2 in
+    let held = grown ∙ (λ a. w.3 a ++ [ w.5 a ]) ∙ v.2 in
+    let path = w.6 ∙ extend ts w.0 p q ∙ taken opener_code (count p) (size ts) (push ts w.0 p q) (give w.0)
+        (grind only (g, slice_size model.Token-coded project.token-Token ts)) ∙
+        advance opener_code opener_code _ v.0 (inspect ts p q) v.1 ∙
+        advance model.Token-coded opener_code _ x.0 (visit ts v.0 p q) x.1 in
+    let k = x.0.kind in
+    let u = update ts v.0 p q k in
+    elim move [
+      | inl a ↦ (v.0, n.0, n.0, held, after, a.1 ∙ after, path ∙
+          advance Bool-coded opener_code (opening k) true u (a.0 k key) ∙
+          advance index_code opener_code _ n.0 (resume ts v.0 p) n.1 ∙
+          advance index_code opener_code _ n.0 (λ m. build ts v.0 m n.0) n.1)
+      | inr a ↦
+          let r = closed v.0 q k top z new a.1 w.5 held (a.2 k key) a.3 a.4 in
+          (v.0, n.0, r.0, held, after, r.2, path ∙ advance Bool-coded opener_code (opening k) false u (a.0 k key) ∙
+              advance index_code opener_code _ r.0 (resume ts v.0 p) r.1 ∙
+              advance index_code opener_code _ n.0 (λ m. build ts v.0 m r.0) n.1)
+    ]
+
+pub openers_model : (xs : List rt.token-Token) (out : List ℕ) →
+    (((b : Bool) × Wide xs b × (b ≡ false) × (out ≡ [])) ⊎
+     ((i top : ℕ) × Walk xs i top out × (¬ i < length xs))) → Openers xs out
+openers_model xs out (inl h) ts same =
+    (empty, advance Bool-coded opener_code (has_wide_format ts) false
+        (λ k. when opener_code k (build ts empty zero zero) (give empty)) (h.1 ts same ∙ ap done h.2), h.3)
+openers_model xs out (inr h) ts same =
+    let w = h.2 ts same in
+    (w.0, w.6 ∙ extend ts w.0 w.1 w.2 ∙ skipped opener_code (count w.1) (size ts)
+        (push ts w.0 w.1 w.2) (give w.0)
+        (grind only (w.4, h.3, same, slice_size model.Token-coded project.token-Token ts)), w.3)

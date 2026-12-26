@@ -14,7 +14,7 @@ def TFullQ (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
 
 def tfullTail (source : Slice U8) (state1 : Parser) (pos : Usize) (val1 : Sequence) :
     Result ((core.result.Result (Option (Hit tree.NodeId)) error.ParseError) × Parser) := do
-  let raw ← string.enclosing_raw source state1 pos
+  let raw ← string.format_raw source state1 pos
   let s := alloc.vec.Vec.deref val1.items
   let i1 ← string.text_pieces source state1 s raw
   if i1 >= 2#usize
@@ -80,7 +80,7 @@ theorem tfull_tail_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.
     tfullTail src s1 pos q ⦃ r s' => AltPost toks src seeds pos
       (fun n => cx (specSrc src) (specToks toks) pos.val n tfullAlt) f (TFullQ src toks pos) s1 r s' ⦄ := by
   unfold tfullTail
-  step with enclosing_raw_eq toks src s1 hg.1 pos as ⟨raw, hraw⟩
+  step with format_raw_eq toks src s1 hg pos hp as ⟨raw, hraw⟩
   have hdv : (alloc.vec.Vec.deref q.items).val = q.items.val := by simp [alloc.vec.Vec.deref]
   have hsolf : pos.val < q.«end».val → ∃ h : q.«end».val - 1 < toks.val.length,
       Spec.isLayoutKind (toks.val[q.«end».val - 1]).kind = false := by

@@ -839,8 +839,9 @@ room for the next byte offset.
 
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
-ASCII digits and requires a nonzero digit. A number made of digits and
-underscores is too long exactly when it has a nonzero digit and more than
+ASCII digits. It exempts numbers starting with `0`, including all-zero
+integers and leading-zero floats. Other tokens made of digits and
+underscores exceed the limit when they have a nonzero digit and more than
 4,300 digits. On rejection the proof identifies the first such token and
 requires `InvalidSyntax` at its start. Both paths through `check_tokens`,
 including `check_stream`, establish that a successful `check` or
@@ -3273,6 +3274,13 @@ first allocation error and the parser state at that error.
 for formatted strings and template strings. Each test checks the formatted token first
 and tries the template token only on a mismatch.
 
+`linked/Openers.antt` checks the threshold scan and the construction of the string
+opener index. A colon at least 64 tokens from the outermost string start triggers one
+index for the file. The index stores the position just after the innermost opening
+delimiter, with zero outside strings. Closing a string restores the previous position.
+`linked/FormatRaw.antt` checks the indexed prefix test and the fallback for an empty
+index or a position past its end.
+
 `linked/EnclosingRaw.antt` follows the backward token scan from any position. A closing
 delimiter increases the nesting depth. An opener at positive depth consumes one level.
 Only an opener at depth zero supplies the prefix tested for `r` or `R`. Running out of
@@ -3317,8 +3325,11 @@ At least two text pieces produce a literal over the node range. The
 other path joins the values and folds them before storing the list.
 Both paths keep the end of the sequence and use the enclosing raw flag.
 
-`linked/FieldInfo.antt` compares `first_byte`, `after`, `conversion_code`
-and `debug_end`. An explicit conversion uses the first byte at the name.
+`linked/FieldInfo.antt` compares `conversion_at`, `after`, `conversion_code`
+and `debug_end`. The parser and checker share `conversion_letter`.
+`linked/ConversionLetter.antt` relates its result to a letter and the width
+of the original UTF-8 character. The checker requires the entire name to
+normalize to `a`, `r` or `s`. The tree stores the ASCII value of that letter.
 Without one, only a debug field with no format defaults to `r`. A format
 moves the debug boundary past the colon only within the source.
 
@@ -3418,10 +3429,11 @@ or the end of the source stops the search, whichever comes first.
 `linked/NumericKind.antt` compares `number_kind` on arbitrary byte
 ranges, including empty, reversed and out-of-bounds ranges. It checks
 the imaginary suffix before the binary, octal and hexadecimal prefixes.
-Only the remaining cases consult `has_float_mark`. This accounts for
-the `e` in a hexadecimal digit such as `0xfe` without treating it as
-an exponent. The comparison concerns classification of the supplied
-range. The lexer decides which numeric spellings to accept.
+For a remaining span of at least two bytes starting with `0`, only
+zeros and underscores give an integer. In `x if 09else y`, CPython
+3.14.10 reads `09` as a float. Other spans use `has_float_mark`. The
+prefix test keeps the `e` in `0xfe` from counting as an exponent.
+The lexer decides which numeric spellings to accept.
 
 `linked/NumberNodes.antt` follows `add_number` from the matched token
 through its source range, literal kind and arena allocation. Both

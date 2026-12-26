@@ -8,8 +8,9 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Unit-unit, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt, inst_le_nat, Nat-dec_le, of_decide-eq_true
 from ml.Proofs.Lexical.LineMoves use is_line-end-eq
-from ml.SeedbedPython.FunsPart022 use lex-line-start, scan-indentation, byte_at, is_line-end,
-    final_column, lex-indent, lex_dedents
+from ml.SeedbedPython.FunsPart001 use byte_at
+from ml.SeedbedPython.FunsPart022 use lex-line-start, scan-indentation, is_line-end, final_column, lex-indent,
+    lex_dedents
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, closed-d19d6e79c153 as Output,
     seedbed_python-lexer-indentation-Scan as Scan, seedbed_python-lexer-indentation-Scan-coded as scan_code
 use ml.SeedbedPython.Types as model
