@@ -858,6 +858,20 @@ The filter and `start_parser` terminate on every input. Successful setup
 gives an empty tree and a valid initial memo table with one row per
 retained token.
 
+Call `parse_checked_owned(source, tokens)` when the caller can give up
+the vector returned by `tokenize`. Use `parse_checked(source, &tokens)`
+when the caller still needs the original tokens. Both paths use the
+same grammar. The owned path runs the token checks before overwriting
+any tokens and saves their result until parsing succeeds. A syntax error
+therefore still takes precedence over a later check.
+
+`compact_tokens` moves significant tokens to the front of the same
+vector. The `Compacted` invariant proves that the prefix matches the
+ordinary filter and that all unread tokens are unchanged. The write
+index never passes the read index. At the end, `resize` can only shorten
+the vector or leave its length unchanged, so the fill token never enters
+the parser. The vector keeps its original capacity.
+
 On success, `tokenize` returns a list ending with an EOF token whose
 start and end are the source length. `completed_end` proves that this
 exact token remains last after filtering. The `completed` contract on
