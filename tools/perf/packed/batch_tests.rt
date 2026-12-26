@@ -40,6 +40,7 @@ mod batch_tests {
         for i in 0..kept.len() {
             assert!(PartialEq::eq(&kept[i].kind, &compacted[i].kind));
             assert_eq!(kept[i].range().start, compacted[i].range().start);
+            assert_eq!(kept[i].range().end, compacted[i].range().end);
         }
     }
 

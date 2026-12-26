@@ -16,8 +16,10 @@ GUARD = """fn check_length(len: usize) -> Result<(), LexError> {
 fn packed_length_limit() {
     let top = u32::MAX as usize;
     assert!(check_length(top).is_ok());
-    assert!(matches!(check_length(top + 1),
-        Err(LexError::SourceTooLarge { offset }) if offset == top));
+    if let Some(beyond) = top.checked_add(1) {
+        assert!(matches!(check_length(beyond),
+            Err(LexError::SourceTooLarge { offset }) if offset == top));
+    }
 }
 
 """

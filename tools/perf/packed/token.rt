@@ -31,7 +31,9 @@ mod packed_tests {
         assert_eq!(token.range().end, 0);
         let eof = Token::new(TokenKind::EndOfFile, TextRange { start: top, end: top }).unwrap();
         assert_eq!(eof.range().end, top);
-        assert!(Token::new(TokenKind::Name, TextRange { start: top + 1, end: 0 }).is_none());
-        assert!(Token::new(TokenKind::Name, TextRange { start: 0, end: top + 1 }).is_none());
+        if let Some(beyond) = top.checked_add(1) {
+            assert!(Token::new(TokenKind::Name, TextRange { start: beyond, end: 0 }).is_none());
+            assert!(Token::new(TokenKind::Name, TextRange { start: 0, end: beyond }).is_none());
+        }
     }
 }
