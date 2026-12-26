@@ -125,15 +125,14 @@ theorem check_assignment_target_using (src : Slice U8) (all : Complete (specSour
   · exact reference.check_spec src all incoming env bytes kind
 
 theorem check_update_target_using (src : Slice U8) (all : Complete (specSource src) file)
-    (incoming : At (specSource src) file node n) (env : Full.CheckEnv)
+    (incoming : At (specSource src) file node n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (bytes : env.src = specSource src) (kind : file.source_kind.spec = env.kind)
     (path : List Full.Ancestor) :
-    check_update_target src file node ⦃ r => r.Rel
+    check_update_target src file node info ⦃ r => r.Rel
       (Full.WriteCheck.badUpdate.run env ⟨n, path⟩)
       (Full.WriteCheck.optionalUpdate.run env ⟨n, path⟩) ⦄ := by
   rw [check_update_target, Full.WriteCheck.badUpdate_run, Full.WriteCheck.optionalUpdate_run]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (writes_spec all incoming hdr.tag)
   rintro _ rfl
   unfold Full.WriteCheck.update

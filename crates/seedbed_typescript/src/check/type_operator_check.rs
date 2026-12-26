@@ -173,10 +173,10 @@ pub(crate) fn check_type_operator_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && operator(info.tag)
+    if operator(info.tag)
         && let Some(slot) = field(file, node, 0)
         && let Value::Token(Some(word)) = slot.value
         && let Some(ty) = read(file, node, 6)

@@ -625,13 +625,12 @@ private theorem inspect_spec (all : Complete src x) (node : At src x h n)
           exact last
 
 theorem check_modifier_check_ready {bytes : Slice U8} (all : Complete src x)
-    (node : At src x h n) (path : (projection src x).Path s fs) (env : Full.CheckEnv) :
-    check_modifier_check bytes x h s ⦃ r => Found r
+    (node : At src x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection src x).Path s fs) (env : Full.CheckEnv) :
+    check_modifier_check bytes x h info s ⦃ r => Found r
       (Full.ChoiceModifierCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.modifierCheckIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Modifiers.issue_eq _ _ _ (Full.Modifiers.modifiers_items n), check_modifier_check]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [generic_eq, hdr.tag, Std.bind_ok]
   by_cases on : n.kind = .typeParameter
   · have silent : Full.Modifiers.steps n (Full.CheckCursor.path fs) = none := by
@@ -661,9 +660,10 @@ theorem check_modifier_check_ready {bytes : Slice U8} (all : Complete src x)
 
 theorem check_modifier_check_using {src : Slice U8} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_modifier_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_modifier_check src x h info s ⦃ r => Found r
       (Full.ChoiceModifierCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_modifier_check_ready (complete_file valid) incoming path f.env
+  check_modifier_check_ready (complete_file valid) incoming hdr path f.env
 
 end seedbed_typescript.check.modifier_check

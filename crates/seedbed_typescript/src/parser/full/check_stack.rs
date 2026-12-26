@@ -11,6 +11,24 @@ pub enum Handle {
     Virtual { owner: NodeId, part: usize },
 }
 
+impl Handle {
+    #[must_use]
+    pub fn same(self, other: Self) -> bool {
+        match self {
+            Self::Source => matches!(other, Self::Source),
+            Self::Eof => matches!(other, Self::Eof),
+            Self::Arena(a) => match other {
+                Self::Arena(b) => a.same(b),
+                Self::Source | Self::Eof | Self::Virtual { .. } => false,
+            },
+            Self::Virtual { owner: a, part: i } => match other {
+                Self::Virtual { owner: b, part: j } => i == j && a.same(b),
+                Self::Source | Self::Eof | Self::Arena(_) => false,
+            },
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct Role(pub usize);
 
@@ -99,9 +117,26 @@ pub fn earlier(best: Option<Issue>, hit: Option<Issue>) -> Option<Issue> {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct Sibling {
+    pub(crate) start: usize,
+    pub(crate) print: u64,
+}
+
+pub struct Siblings {
+    pub(crate) owner: Option<Handle>,
+    pub(crate) slot: usize,
+    pub(crate) list: Vec<Sibling>,
+}
+
+pub struct Progress {
+    pub best: Option<Issue>,
+    pub memo: Vec<Siblings>,
+}
+
 pub trait View {
     fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge>;
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue>;
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress;
 }
 
 pub enum Limit {
@@ -118,7 +153,11 @@ pub fn walk<V: View>(view: &V, limit: usize) -> Result<Option<Issue>, Limit> {
         slots: Vec::new(),
         live: 0,
     };
-    resume(view, limit, Task::Enter(Handle::Source), stack, None)
+    let progress = Progress {
+        best: None,
+        memo: Vec::new(),
+    };
+    resume(view, limit, Task::Enter(Handle::Source), stack, progress)
 }
 
 fn resume<V: View>(
@@ -126,12 +165,12 @@ fn resume<V: View>(
     limit: usize,
     mut task: Task,
     mut stack: Stack,
-    mut best: Option<Issue>,
+    mut progress: Progress,
 ) -> Result<Option<Issue>, Limit> {
     loop {
         match task {
             Task::Enter(node) => {
-                best = view.visit(node, &stack, best);
+                progress = view.visit(node, &stack, progress);
                 task = Task::Next(node, Cursor { slot: 0, item: 0 });
             }
             Task::Next(parent, cursor) => match view.next(parent, cursor) {
@@ -148,7 +187,7 @@ fn resume<V: View>(
                 }
                 None => match stack.pop() {
                     Some(top) => task = Task::Next(top.parent, top.rest),
-                    None => return Ok(best),
+                    None => return Ok(progress.best),
                 },
             },
         }

@@ -39,14 +39,13 @@ private theorem subject_spec {o : Handle} {owner : Full.Node}
       exact stop_spec info.span state
 
 theorem check_predicate_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_predicate_check src x h s ⦃ r => Found r
+    check_predicate_check src x h info s ⦃ r => Found r
       (Full.ChoicePredicateCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.predicateIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_predicate_check, Full.Predicate.classifier, bytes]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [predicate_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .typePredicate with
   | false => exact (WP.spec_ok _).mpr .none
@@ -74,9 +73,10 @@ theorem check_predicate_check_ready (all : Complete (specSource src) x)
 
 theorem check_predicate_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_predicate_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_predicate_check src x h info s ⦃ r => Found r
       (Full.ChoicePredicateCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_predicate_check_ready (complete_file valid) incoming path f.env rfl
+  check_predicate_check_ready (complete_file valid) incoming hdr path f.env rfl
 
 end seedbed_typescript.check.predicate_check

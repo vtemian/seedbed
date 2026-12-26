@@ -88,14 +88,13 @@ private theorem expression_eq (t : Tag) :
   cases t <;> simp only [expression, Std.bind_ok] <;> rfl
 
 theorem check_loop_target_using (src : Slice U8) (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) (env : Full.CheckEnv)
+    (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (bytes : env.src = specSource src) (kind : x.source_kind.spec = env.kind)
     (path : List Full.Ancestor) :
-    check_loop_target src x h ⦃ r => r.Rel
+    check_loop_target src x h info ⦃ r => r.Rel
       (Full.LoopCheck.invalid.run env ⟨n, path⟩) (Full.LoopCheck.optional.run env ⟨n, path⟩) ⦄ := by
   rw [check_loop_target, Full.LoopCheck.invalid_run, Full.LoopCheck.optional_run]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [iteration_eq, hdr.tag, Std.bind_ok, Full.LoopCheck.target]
   cases n.kind.iterationBinding with
   | false => exact empty_spec

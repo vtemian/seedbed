@@ -3,7 +3,8 @@ extern crate std;
 use std::sync::Mutex;
 
 use super::{
-    Cursor, Edge, Handle, Issue, Limit, NodeId, Role, Span, Stack, Vec, View, earlier, walk,
+    Cursor, Edge, Handle, Issue, Limit, NodeId, Progress, Role, Span, Stack, Vec, View, earlier,
+    walk,
 };
 
 type Record = (usize, Option<usize>, Option<usize>);
@@ -47,7 +48,7 @@ impl View for Sample {
         }
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
         let role = |i| path.ancestor(i).map(|f| f.role.0);
         let (tag, hit) = match node {
             Handle::Source => (0, None),
@@ -63,7 +64,10 @@ impl View for Sample {
         self.visits.lock().unwrap().push((tag, role(0), role(1)));
         assert!(path.ancestor(path.depth()).is_none());
         assert!(path.ancestor(usize::MAX).is_none());
-        earlier(best, hit)
+        Progress {
+            best: earlier(progress.best, hit),
+            memo: progress.memo,
+        }
     }
 }
 
@@ -118,12 +122,12 @@ impl View for Tree {
         ))
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
         *self.visits.lock().unwrap() += 1;
         if let Handle::Arena(NodeId(n)) = node {
             assert_eq!(path.depth(), n);
         }
-        best
+        progress
     }
 }
 
@@ -150,4 +154,27 @@ fn exhaustion_takes_precedence_over_prefix_diagnostic() {
     };
     assert!(matches!(walk(&sample, 1), Err(Limit::Capacity)));
     assert_eq!(sample.visits.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn handles_are_the_same_only_with_equal_parts() {
+    let arena = |i| Handle::Arena(NodeId(i));
+    let part = |i, part| Handle::Virtual {
+        owner: NodeId(i),
+        part,
+    };
+    let handles = [
+        Handle::Source,
+        Handle::Eof,
+        arena(1),
+        arena(2),
+        part(1, 0),
+        part(1, 1),
+        part(2, 0),
+    ];
+    for (i, a) in handles.into_iter().enumerate() {
+        for (j, b) in handles.into_iter().enumerate() {
+            assert_eq!(a.same(b), i == j);
+        }
+    }
 }

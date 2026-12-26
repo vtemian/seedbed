@@ -38,10 +38,11 @@ private theorem immutable_spec {ty : Header} {operand : Full.Node} (hdr : Header
       | some span => exact method_check.report_spec (marks.emit_readonly_spec span _ rfl)
 
 private theorem operation_spec (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (bytes : env.src = specSource src) (kind : x.source_kind.spec = env.kind)
     (on : n.kind = .typeOperator) :
-    check_type_operator_check src x h s ⦃ r => Found r
+    check_type_operator_check src x h info s ⦃ r => Found r
       (Full.typeOperatorIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   obtain ⟨span, tag, fields, flags⟩ := n
   change tag = .typeOperator at on
@@ -52,8 +53,6 @@ private theorem operation_spec (all : Complete (specSource src) x)
     | child operand last =>
       cases last
       rw [check_type_operator_check, Full.TypeOperator.classifier]
-      apply WP.spec_bind (all.header incoming)
-      rintro _ ⟨info, rfl, hdr⟩
       have equal : info.tag.view = .typeOperator := hdr.tag
       simp only [tuple.operator_eq, equal, Std.bind_ok, beq_self_eq_true, ↓reduceIte]
       apply WP.spec_bind (all.fields incoming 0#usize)
@@ -83,26 +82,26 @@ private theorem operation_spec (all : Complete (specSource src) x)
               | true => exact outside_spec all path info.span
 
 theorem check_type_operator_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_type_operator_check src x h s ⦃ r => Found r
+    check_type_operator_check src x h info s ⦃ r => Found r
       (Full.ChoiceTypeOperatorCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.typeOperatorIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   by_cases on : n.kind = .typeOperator
-  · exact operation_spec all incoming path bytes kind on
+  · exact operation_spec all incoming hdr path bytes kind on
   · rw [check_type_operator_check, Full.TypeOperator.off _ _ _ on]
-    apply WP.spec_bind (all.header incoming)
-    rintro _ ⟨info, rfl, hdr⟩
     simp only [tuple.operator_eq, hdr.tag, Std.bind_ok, beq_eq_false_iff_ne.mpr on]
     exact (WP.spec_ok _).mpr .none
 
 theorem check_type_operator_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_type_operator_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_type_operator_check src x h info s ⦃ r => Found r
       (Full.ChoiceTypeOperatorCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_type_operator_check_ready (complete_file valid) incoming path f.env rfl
+  check_type_operator_check_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.type_operator_check

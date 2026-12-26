@@ -412,17 +412,15 @@ private theorem contained_spec (all : Complete (specSource src) x)
           | true => exact augmented_spec all node env bytes kind hdr
 
 theorem check_ambient_module_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind)
     (external : x.external.isSome = env.externalModule) :
-    check_ambient_module_check src x h s ⦃ r => Found r
+    check_ambient_module_check src x h info s ⦃ r => Found r
       (Full.ChoiceAmbientModuleCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.ambientModuleIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_ambient_module_check, Full.AmbientModules.steps_eq, Full.AmbientModules.steps]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (modifier_check.ambient_module_spec all incoming hdr)
   rintro _ rfl
   cases n.ambientModule with
@@ -431,10 +429,11 @@ theorem check_ambient_module_check_ready (all : Complete (specSource src) x)
 
 theorem check_ambient_module_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_ambient_module_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_ambient_module_check src x h info s ⦃ r => Found r
       (Full.ChoiceAmbientModuleCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_ambient_module_check_ready (complete_file valid) incoming path f.env rfl
+  check_ambient_module_check_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind) valid.external_eq
 
 end seedbed_typescript.check.ambient_module_check

@@ -3,7 +3,9 @@ use std::mem::discriminant;
 use std::sync::{Mutex, PoisonError};
 
 use seedbed_typescript::full;
-use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use seedbed_typescript::full::check_stack::{
+    Cursor, Edge, Handle, Issue, Progress, Stack, View, walk,
+};
 use seedbed_typescript::full::checked::{
     ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, AWAIT_CONTEXT,
     AWAIT_SCRIPT, AWAIT_STATIC, AWAIT_USING, BINDING_DESTRUCTURING, BINDING_LET, BINDING_MISSING,
@@ -556,7 +558,7 @@ impl Log {
         self.hits.extend(values.members.modifiers);
         self.hits.extend(values.members.member_modifier);
         self.hits.extend(values.members.class_member);
-        self.hits.extend(values.members.overload);
+        self.hits.extend(values.overload);
         self.hits.extend(values.generic_parameter);
         self.hits.extend(values.reserved_name);
         self.hits.extend(values.angles);
@@ -630,13 +632,22 @@ impl View for Recording<'_> {
         self.suite.next(parent, cursor)
     }
 
-    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        let hits = self.suite.candidates(node, path);
+    fn visit(&self, node: Handle, path: &Stack, progress: Progress) -> Progress {
+        let (hits, memo) = self.suite.survey(node, path, progress.memo);
+        let Some(hits) = hits else {
+            return Progress {
+                best: progress.best,
+                memo,
+            };
+        };
         let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
         log.record(&hits);
         log.visits.push(position(self.file, node, path));
         drop(log);
-        merge_local(&hits, best)
+        Progress {
+            best: merge_local(&hits, progress.best),
+            memo,
+        }
     }
 }
 

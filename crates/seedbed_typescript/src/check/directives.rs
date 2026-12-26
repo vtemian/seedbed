@@ -3,7 +3,7 @@ use super::site::role;
 use super::strict::prologue;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Tag, child, header};
+use crate::parser::full::check_view::{Header, Tag, child, header};
 use crate::parser::full::roles::{first, locate, read};
 use crate::text::Span;
 
@@ -126,13 +126,16 @@ fn hits(parameter: Option<Span>, statement: Option<Span>) -> Hits {
     }
 }
 
-pub(crate) fn check_directives(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Hits {
-    if let Some(info) = header(file, node) {
-        return match site(info.tag) {
-            Site::Parameter => hits(parameter(src, file, node, path, info.span), None),
-            Site::Statement => hits(None, statement(src, file, path, info.span)),
-            Site::Other => hits(None, None),
-        };
+pub(crate) fn check_directives(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Hits {
+    match site(info.tag) {
+        Site::Parameter => hits(parameter(src, file, node, path, info.span), None),
+        Site::Statement => hits(None, statement(src, file, path, info.span)),
+        Site::Other => hits(None, None),
     }
-    hits(None, None)
 }
