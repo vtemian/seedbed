@@ -1,0 +1,31 @@
+"""Exercise the Linux Rattle project driver across reuse and release boundaries."""
+
+import sys
+import tempfile
+from pathlib import Path
+
+from projects import run
+
+
+def check(binary: Path) -> None:
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        small, medium, large = (root / f"{n}.py" for n in (1, 6000, 44000))
+        counts = {small: 1, medium: 6000, large: 44000}
+        for path, count in counts.items():
+            path.write_bytes(b"x = 1\n" * count)
+        broken = root / "broken.py"
+        broken.write_bytes(b"x =\n")
+        paths = [large, medium, medium, small, broken, small, medium, large, small]
+        size = sum(path.stat().st_size for path in paths if path != broken)
+        expected = sum(4 * counts[path] + 1 for path in paths if path != broken)
+        for compact in (False, True):
+            for batch in (paths, paths[::-1]):
+                tokens, _, _ = run(binary, batch, [broken], size, compact=compact)
+                if tokens != expected:
+                    raise ValueError(f"{binary} counted {tokens} tokens, expected {expected}")
+    print("Both project modes matched the accepted paths, bytes and tokens in both orders")
+
+
+if __name__ == "__main__":
+    check(Path(sys.argv[1]).resolve(strict=True))

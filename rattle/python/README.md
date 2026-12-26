@@ -11,7 +11,7 @@ From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh
 bazel build :tokens :tree :bench
-bazel test :unit :rules
+bazel test :unit :rules :project_batches
 ../bazel-bin/python/tokens ../../tools/diff_tokens.py
 ../bazel-bin/python/tree ../../tools/diff_ast.py
 python3.14 ../../tools/bench.py --binary ../bazel-bin/python/bench
@@ -24,12 +24,36 @@ then compares both implementations' output and exit codes on the same fixtures,
 including rejection offsets. It runs the Rattle tree dumper twice on each
 input. The second run passes `--owned` after the path to exercise the owned
 token vector. It also checks that the benchmarks accept the
-same paths and count the same bytes and tokens. Use `make -C rattle/python corpus` for
+same paths and count the same bytes and tokens. Both project modes process
+a batch with repeated files, size changes and a syntax error in both orders.
+Use `make -C rattle/python corpus` for
 the same Rust comparison over Python's standard library.
 
 For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/checkout/rattle`
 to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
 directory containing `bootstrap.sh`.
+
+## Reusing parser buffers
+
+Create `let mut buffers = ParseBuffers::new();` once per batch. Call
+`parse_checked_reusing(source, tokens, &mut buffers)` on each file. The
+parser resets its memo table before reusing the allocation. It clears
+both the per-token rows and the extra entries for less frequent rules.
+The same buffers are safe to use again after an error. Reuse is optional.
+If parsing fails after taking the buffers, the parser drops the partial
+tree and table. The next parse starts with fresh storage.
+If a later check fails, the parsed tree is dropped and the memo table
+can be reused.
+
+To reuse the tree allocation too, clear the returned tree's `nodes`,
+`lists`, `identifiers`, `optional_lists` and `cmp_operators` vectors once
+the tree is no longer needed. Set `buffers.tree = Some(tree);` before
+the next parse. The parser resets the root. If any vector is nonempty
+it discards the entire spare tree and starts fresh. Drop `buffers` to
+stop retaining capacity from large files.
+
+`parse_checked_owned` uses fresh buffers for the same checks. Both entry
+points consume the tokens. Use `parse_checked` to keep the token stream.
 
 ## Performance
 
@@ -141,21 +165,22 @@ for balanced rotation. Record how each binary was trained.
 
 The default order is by path. With `--compact`, all variants process the
 largest files first, breaking ties by path. The extra `rattle-compact` row
-uses the same binary as `rattle`. It releases cached allocations immediately
-after parsing each file of at least 256 KiB, before reading the next file.
-For smaller files it reuses buffers in the same 32 KiB size band and
-releases them when the next input falls into a lower band. The timer
-includes the cost of releasing those pages.
-These thresholds are heuristics for batches, with no bound on a single
-file's working set.
+uses the same binary as `rattle`. It drops the parser buffers and releases
+cached allocations immediately after parsing each file of at least 256 KiB,
+before reading the next file. For smaller files it reuses buffers in the same
+32 KiB size band and releases them when the next input changes bands,
+including transitions out of the smallest band. These thresholds do not
+bound an individual file's working set.
 
 The project drivers use the same timed loop. Rust keeps its token vector
 and calls `parse_checked`. Rattle records the full token count and passes
-the vector to `parse_checked_owned`. Both release the tree and tokens
-before stopping the timer. The separate `bench` program still trains and
-times the borrowed API.
+the vector to `parse_checked_reusing`. It clears the tree after each
+successful parse and reuses the storage and memo table across the batch.
+The timer includes clearing the tree, any intermediate releases and
+dropping the final parser buffers. The separate `bench` program still
+trains and times the borrowed API.
 
-In both project modes, the owned parser groups initial node allocations
+When there is no spare tree, the owned parser groups initial node allocations
 so that files with similar token counts can reuse the same heap pages.
 For 5,001 to 39,999 significant tokens it rounds the count up to a multiple
 of 2,500 nodes. For 40,000 to 262,144 tokens it rounds up to a multiple of

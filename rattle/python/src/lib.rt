@@ -10,12 +10,12 @@ mod tree;
 
 pub(crate) use std::cmp::{Eq, PartialEq};
 
-pub use check::{check, parse_checked, parse_checked_owned};
+pub use check::{check, parse_checked, parse_checked_owned, parse_checked_reusing};
 pub use error::{LexError, ParseError};
 pub use lexer::tokenize;
 pub use parser::dispatch::{self, Rule};
 pub use parser::{
-    NameDefaultPair, RuleMatch, RuleValue, SlashWithDefault, StarEtc, parse, parse_rule,
+    NameDefaultPair, ParseBuffers, RuleMatch, RuleValue, SlashWithDefault, StarEtc, parse, parse_rule,
 };
 pub use text::TextRange;
 pub use token::{Token, TokenKind};
