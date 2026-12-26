@@ -130,14 +130,14 @@ plain src p e =
     bind ⦃cα = index_code⦄ ⦃cβ = model.LiteralKind-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e p)
         (λ w. at_most 2 (count w) (prefix src p e) (decimal src p e))
 
-choose : (op : Run Bool-coded) (yes no : model.LiteralKind) (k : Kind) (b : Bool) →
-    Returns Bool-coded (λ a. a) op b → k ≡ cond b (project.tree-LiteralKind yes) (project.tree-LiteralKind no) →
-    Answer (decide model.LiteralKind-coded op (give yes) (give no)) k
-choose op yes no k b t eq =
-    tested model.LiteralKind-coded op (give yes) (give no) project.tree-LiteralKind k
+choose : (op : Run Bool-coded) (on_hit on_miss : model.LiteralKind) (k : Kind) (b : Bool) →
+    Returns Bool-coded (λ a. a) op b → k ≡ cond b (project.tree-LiteralKind on_hit) (project.tree-LiteralKind on_miss) →
+    Answer (decide model.LiteralKind-coded op (give on_hit) (give on_miss)) k
+choose op on_hit on_miss k b t eq =
+    tested model.LiteralKind-coded op (give on_hit) (give on_miss) project.tree-LiteralKind k
         (b ≡ true) (t.0, t.1, ((λ z. t.2 ∙ z), λ z. sym t.2 ∙ z))
-        (λ hit. (yes, refl, grind only (eq, hit)))
-        (λ miss. (no, refl, grind only (eq, miss)))
+        (λ hit. (on_hit, refl, grind only (eq, hit)))
+        (λ miss. (on_miss, refl, grind only (eq, miss)))
 
 classify : (xs : List ℕ) (i end : ℕ) (k : Kind) (src : Bytes) (p e : Count) →
     xs ≡ source src → i ≡ count p → end ≡ count e → Valid xs i end → Plain xs i end k → Answer (plain src p e) k
