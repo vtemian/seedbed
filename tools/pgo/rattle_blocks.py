@@ -57,7 +57,7 @@ def checked_profile(calls, paths, lines, repetitions=0):
     return calls + "\n".join(functions) + "\n"
 
 
-def measure(work, tree, compiler, profile, paths, repetitions=0):
+def measure(work, tree, compiler, profile, paths, repetitions=0, projects=None):
     def step(crate, action, *args):
         subprocess.run(
             [compiler, action, "--library-crates", ",".join(LIBRARY), "--crate-name", crate,
@@ -65,39 +65,58 @@ def measure(work, tree, compiler, profile, paths, repetitions=0):
             cwd=work, check=True,
         )
 
-    driver = ROOT / "rattle/python/examples/bench/main.rt"
+    package = projects or ROOT / "rattle/python"
+    target = "projects" if projects else "bench"
+    crates = dict(CRATES)
+    if projects:
+        driver = Path(__file__).with_name("projects.rt")
+        shutil.copyfile(package / "examples/projects/seedbed.rt", work / "seedbed.rt")
+        crates[target] = crates.pop("bench")
+    else:
+        driver = package / "examples/bench/main.rt"
     (work / "main.rt").write_text(instrument(driver.read_text()))
     (work / "lib.rt").write_text('#![dialect(Rust)]\npub mod counts;\n')
     shutil.copyfile(tree / "compiler/base/src/counts.rt", work / "counts.rt")
     roots = {name: tree / "library" / name / "src/lib.rt" for name in LIBRARY}
-    roots.update(seedbed_python=ROOT / "rattle/python/src/lib.rt", base=work / "lib.rt", bench=work / "main.rt")
-    for name, deps in CRATES.items():
+    roots.update(seedbed_python=package / "src/lib.rt", base=work / "lib.rt")
+    roots[target] = work / "main.rt"
+    for name, deps in crates.items():
         flags = []
         for dep in deps:
             flags += ["--interface", f"{dep}.interface", "--codegen-interface", f"{dep}.codegen-interface"]
-        if name != "bench":
+        if name != target:
             step(name, "interface", *flags, roots[name])
             step(name, "codegen-interface", *flags, roots[name])
         step(name, "bodies", *flags, roots[name])
 
-    step("bench", "object", "-O3", "--whole-program", "--profile", profile, "bench.bodies",
-         *(f"{name}.bodies" for name in CRATES if name != "bench"))
-    step("bench", "link", "--unproved", "bench.object")
-    binary = work / "bench.link"
+    step(target, "object", "-O3", "--whole-program", "--profile", profile, f"{target}.bodies",
+         *(f"{name}.bodies" for name in crates if name != target))
+    step(target, "link", "--unproved", f"{target}.object")
+    binary = work / f"{target}.link"
     binary.chmod(0o700)
-    run = subprocess.run([binary, str(repetitions)], cwd=work, input="\n".join(map(str, paths)),
-                         stdout=subprocess.PIPE, text=True, check=True)
+    command = [binary] if projects else [binary, str(repetitions)]
+    listing = "\n".join(map(str, paths))
+    if projects:
+        listing += "\n"  # Match tools/perf/projects.py including the last line terminator.
+    run = subprocess.run(command, cwd=work, input=listing, stdout=subprocess.PIPE, text=True, check=True)
     return run.stdout.splitlines()
 
 
-def train(profile, tree, compiler, repetitions=0):
-    paths = sorted((ROOT / "tools").glob("*.py"))
+def train(profile, tree, compiler, repetitions=0, *, projects=None, training_dir=None):
+    if projects and repetitions:
+        raise ValueError("the projects driver has no timing repetitions")
+    paths = sorted((training_dir or ROOT / "tools").glob("*.py"))
     if not paths:
         raise ValueError("empty training corpus")
+    if projects:
+        # Keep buffers across the second pass to measure steady-state use.
+        paths = paths * 2
     calls = profile.read_text()
     with tempfile.TemporaryDirectory() as folder:
-        lines = measure(Path(folder), tree, compiler, profile, paths, repetitions)
+        lines = measure(Path(folder), tree, compiler, profile, paths, repetitions, projects)
     output = checked_profile(calls, paths, lines, repetitions)
+    if projects:
+        print(*lines[len(paths):len(paths) + 3])
     profile.write_text(output)
     print(f"Added {len(output.splitlines()) - len(calls.splitlines())} function profiles on {len(paths)} files")
 
@@ -109,5 +128,9 @@ if __name__ == "__main__":
     parser.add_argument("compiler", type=Path)
     parser.add_argument("--repetitions", type=int, choices=(0, 1), default=0,
                         help="include one run of all benchmark stages after input selection")
+    parser.add_argument("--projects", type=Path, help="train the projects driver from this Rattle package")
+    parser.add_argument("--training-dir", type=Path, help="directory of training .py files (default tools/)")
     args = parser.parse_args()
-    train(args.profile.resolve(), args.tree.resolve(), args.compiler.resolve(), args.repetitions)
+    train(args.profile.resolve(), args.tree.resolve(), args.compiler.resolve(), args.repetitions,
+          projects=args.projects.resolve() if args.projects else None,
+          training_dir=args.training_dir.resolve() if args.training_dir else None)

@@ -108,6 +108,26 @@ and releases unused allocator blocks after parsing. Files of at least
 384 KiB also drop their buffers immediately. The separate `--compact`
 mode retains the original size-band policy.
 
+To profile the packed batch driver, start with the same inlining hints
+as the original parser. Build `rattle/python/hot.txt` with the training
+command below. The counter compiler needs a matching Rattle source tree.
+
+```sh
+make -C rattle/python train COVERAGE=98
+grep '^c ' rattle/python/hot.txt > rattle/packed/hot.txt
+python3.14 tools/pgo/rattle_blocks.py rattle/packed/hot.txt "$COUNTER_TREE" "$COUNTER_BIN" \
+  --projects rattle/packed
+(cd rattle && bazel build //packed:projects.calls //packed:tree.calls //packed:tokens.calls //packed:bench.calls)
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --calls
+python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects.calls
+```
+
+The counter driver reads the sorted top-level Python files under `tools/`
+twice, using the same project parser and buffers for both passes. Use
+`--training-dir` to supply a fixed snapshot. Compare file, byte and token
+counts between builds. Keep the measured projects out of the training set.
+Only the temporary instrumented executable uses the unproved linker.
+
 The generated package has its own Bazel verdict. The original parser’s
 functional correctness proofs apply only to the original package. The packed
 version relies on differential tests for equivalence.

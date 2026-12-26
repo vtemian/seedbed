@@ -1,0 +1,29 @@
+#![dialect(Rust)]
+
+mod seedbed;
+
+use std::fs;
+use std::io::{self, BufRead};
+
+fn main() {
+    let paths: Vec<String> = io::stdin().lock().lines().map_while(Result::ok).collect();
+    let mut buffers = seedbed_python::ParseBuffers::new();
+    let mut files = 0usize;
+    let mut bytes = 0usize;
+    let mut tokens = 0usize;
+    for path in paths {
+        let Ok(source) = fs::read(&path) else {
+            continue;
+        };
+        let Some(count) = seedbed::parse(&source, &mut buffers) else {
+            continue;
+        };
+        println!("accepted\t{path}");
+        files += 1;
+        bytes += source.len();
+        tokens += count;
+    }
+    println!("files\t{files}");
+    println!("bytes\t{bytes}");
+    println!("tokens\t{tokens}");
+}
