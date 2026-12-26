@@ -3,28 +3,50 @@
 mod driver;
 mod seedbed;
 
+use seedbed_python::ParseBuffers;
+
 const BAND: usize = 32 * 1024;
 const LARGE: usize = 256 * 1024;
 
+fn changes_band(previous: Option<usize>, group: usize) -> bool {
+    matches!(previous, Some(band) if band != group)
+}
+
 fn main() -> std::io::Result<()> {
+    let mut buffers = ParseBuffers::new();
     let mut args = std::env::args().skip(1);
     let Some(mode) = args.next() else {
-        return driver::run(seedbed::parse);
+        return driver::run(move |bytes| seedbed::parse(bytes, &mut buffers));
     };
     assert!(mode == "--compact" && args.next().is_none());
-    let mut previous = 0usize;
-    driver::run(|bytes| {
+    let mut previous = None;
+    driver::run(move |bytes| {
         let group = bytes.len() / BAND;
-        if previous != 0 && group != previous {
+        if changes_band(previous, group) {
+            buffers = ParseBuffers::new();
             std::alloc::release_kept();
         }
-        let result = seedbed::parse(bytes);
+        let result = seedbed::parse(bytes, &mut buffers);
         if bytes.len() >= LARGE {
+            buffers = ParseBuffers::new();
             std::alloc::release_kept();
-            previous = 0;
+            previous = None;
         } else {
-            previous = group;
+            previous = Some(group);
         }
         result
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::changes_band;
+
+    #[test]
+    fn zero_is_a_size_band() {
+        assert!(!changes_band(None, 1));
+        assert!(!changes_band(Some(0), 0));
+        assert!(changes_band(Some(0), 1));
+        assert!(changes_band(Some(1), 0));
+    }
 }

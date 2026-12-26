@@ -43,9 +43,11 @@ build:
 	$(BAZEL) build $(BAZEL_FLAGS) :tokens :tree :bench
 
 test:
-	$(BAZEL) test $(BAZEL_FLAGS) --test_output=errors :unit :rules
+	$(BAZEL) test $(BAZEL_FLAGS) --test_output=errors :unit :rules :project_batches
 
 fixtures: build
+	$(BAZEL) build $(BAZEL_FLAGS) :projects
+	$(PYTHON) ../../tools/perf/check_batches.py $(BIN)/projects
 	$(MAKE) -C ../.. tokens ast ONLY=
 	cargo build --quiet --locked --package seedbed_python --example bench
 	$(PYTHON) ../../tools/diff_rattle.py
@@ -64,7 +66,8 @@ endif
 calls: train
 
 whole calls: generated
-	$(BAZEL) build $(BAZEL_FLAGS) :tokens.$@ :tree.$@ :bench.$@
+	$(BAZEL) build $(BAZEL_FLAGS) :tokens.$@ :tree.$@ :bench.$@ :projects.$@
+	$(PYTHON) ../../tools/perf/check_batches.py $(BIN)/projects.$@
 	cargo build --quiet --locked --package seedbed_python --examples
 	$(PYTHON) ../../tools/diff_rattle.py --$@
 	$(PYTHON) ../../tools/diff_rattle.py --$@ --corpus
