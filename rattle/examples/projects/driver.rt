@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{self, BufRead};
 use std::time::{Duration, Instant};
 
-pub(super) fn run() -> io::Result<()> {
+pub(super) fn run(mut parse: impl FnMut(&[u8]) -> Option<usize>) -> io::Result<()> {
     let mut elapsed = Duration::ZERO;
     let mut files = 0usize;
     let mut bytes = 0usize;
@@ -11,7 +11,7 @@ pub(super) fn run() -> io::Result<()> {
         let path = path?;
         let source = fs::read(&path)?;
         let start = Instant::now();
-        let parsed = super::parse(&source);
+        let parsed = parse(&source);
         elapsed += start.elapsed();
         if let Some(count) = parsed {
             files += 1;

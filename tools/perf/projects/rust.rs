@@ -6,5 +6,5 @@ mod seedbed;
 use seedbed::parse;
 
 fn main() -> std::io::Result<()> {
-    driver::run()
+    driver::run(parse)
 }

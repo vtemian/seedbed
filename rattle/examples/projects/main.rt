@@ -3,8 +3,22 @@
 mod driver;
 mod seedbed;
 
-use seedbed::parse;
+const BAND: usize = 32 * 1024;
+const LARGE: usize = 256 * 1024;
 
 fn main() -> std::io::Result<()> {
-    driver::run()
+    let mut args = std::env::args().skip(1);
+    let Some(mode) = args.next() else {
+        return driver::run(seedbed::parse);
+    };
+    assert!(mode == "--compact" && args.next().is_none());
+    let mut previous = 0usize;
+    driver::run(|bytes| {
+        let group = bytes.len() / BAND;
+        if group != previous || bytes.len() >= LARGE {
+            std::alloc::release_kept();
+        }
+        previous = group;
+        seedbed::parse(bytes)
+    })
 }

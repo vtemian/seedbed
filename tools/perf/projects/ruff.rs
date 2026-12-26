@@ -18,5 +18,5 @@ fn parse(bytes: &[u8]) -> Option<usize> {
 }
 
 fn main() -> std::io::Result<()> {
-    driver::run()
+    driver::run(parse)
 }

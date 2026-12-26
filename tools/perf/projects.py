@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 import os
+import resource
 import statistics
 import subprocess
 import tarfile
@@ -58,9 +59,10 @@ def prepare(root, project):
     return inventory(folder, digest)
 
 
-def run(binary, paths, refusals, size):
+def run(binary, paths, refusals, size, *, compact=False):
     listing = "".join(f"{path}\n" for path in paths)
-    output = subprocess.check_output([binary], input=listing, text=True, timeout=180)
+    command = [binary, "--compact"] if compact else [binary]
+    output = subprocess.check_output(command, input=listing, text=True, timeout=180)
     *rejected, totals, peak = output.splitlines()
     if rejected != [f"reject\t{path}" for path in refusals]:
         raise ValueError(f"{binary} unexpected rejections {rejected!r}")
@@ -73,7 +75,15 @@ def run(binary, paths, refusals, size):
     return int(tokens), int(ns), int(kib)
 
 
-def compare(folder, paths, binaries, rounds):
+def child_seconds():
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return usage.ru_utime + usage.ru_stime
+
+
+def compare(folder, paths, binaries, rounds, *, compact=False):
+    if compact:
+        paths = sorted(paths, key=lambda path: -path.stat().st_size)
+        binaries = binaries | {"rattle-compact": binaries["rattle"]}
     refusals = [folder / REJECT] if folder.name == "django" else []
     accepted = [path for path in paths if path not in refusals]
     size = sum(path.stat().st_size for path in accepted)
@@ -84,16 +94,21 @@ def compare(folder, paths, binaries, rounds):
         order = names[index % len(names):] + names[:index % len(names)]
         for name in order:
             warm = index == -1
-            tokens, ns, kib = run(binaries[name], paths if warm else accepted, refusals if warm else [], size)
+            before = child_seconds()
+            tokens, ns, kib = run(binaries[name], paths if warm else accepted, refusals if warm else [], size,
+                                  compact=name == "rattle-compact")
+            cpu_ns = round((child_seconds() - before) * 1e9)
             normalized = tokens + (len(accepted) if name == "ruff" else 0)
             if inputs.setdefault("seedbed_tokens", normalized) != normalized:
                 raise ValueError(f"{name} token count changed")
             if not warm:
-                samples[name].append({"ns": ns, "peak_kib": kib})
+                samples[name].append({"ns": ns, "peak_kib": kib, "process_cpu_ns": cpu_ns})
     for name, rows in samples.items():
         ms = statistics.median(row["ns"] for row in rows) / 1e6
         kib = statistics.median(row["peak_kib"] for row in rows)
-        print(f"{folder.name:14} {name:16} {ms:9.2f} ms {size / ms / 1000:7.2f} MB/s {kib:8.0f} KiB", flush=True)
+        cpu = statistics.median(row["process_cpu_ns"] for row in rows) / 1e6
+        print(f"{folder.name:14} {name:16} {ms:9.2f} ms {size / ms / 1000:7.2f} MB/s "
+              f"{kib:8.0f} KiB {cpu:9.2f} ms process CPU", flush=True)
     return inputs | {"samples": samples}
 
 
@@ -103,21 +118,25 @@ def main():
     parser.add_argument("--cpu", type=int, required=True)
     parser.add_argument("--binary", nargs=2, action="append", required=True, metavar=("NAME", "PATH"))
     parser.add_argument("--rounds", type=int, default=6)
+    parser.add_argument("--compact", action="store_true",
+                        help="also measure Rattle's compact mode and run every parser largest file first")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     binaries = {name: Path(path).resolve(strict=True) for name, path in args.binary}
     if not {"rust", "ruff", "rattle"} <= binaries.keys() or len(binaries) != len(args.binary):
         parser.error("provide rust, ruff, rattle and distinct names for additional Rattle builds")
+    if "rattle-compact" in binaries:
+        parser.error("rattle-compact is reserved for --compact")
     if len(set(binaries.values())) != len(binaries) or args.rounds < 1:
         parser.error("choose distinct executables and a positive round count")
     os.sched_setaffinity(0, {args.cpu})
     root = args.root.resolve()
     root.mkdir(exist_ok=True, parents=True)
     hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in binaries.items()}
-    report = {"cpu": args.cpu, "sha256": hashes, "projects": {}}
+    report = {"cpu": args.cpu, "sha256": hashes, "order": "size" if args.compact else "path", "projects": {}}
     for project in PROJECTS:
         paths = prepare(root, project)
-        report["projects"][project] = compare(root / project, paths, binaries, args.rounds)
+        report["projects"][project] = compare(root / project, paths, binaries, args.rounds, compact=args.compact)
         args.output.write_text(json.dumps(report, indent=2) + "\n")
 
 
