@@ -1,0 +1,10 @@
+#![dialect(Rust)]
+
+mod driver;
+mod seedbed;
+
+use seedbed::parse;
+
+fn main() -> std::io::Result<()> {
+    driver::run()
+}

@@ -1,0 +1,32 @@
+use std::fs;
+use std::io::{self, BufRead};
+use std::time::{Duration, Instant};
+
+pub(super) fn run() -> io::Result<()> {
+    let mut elapsed = Duration::ZERO;
+    let mut files = 0usize;
+    let mut bytes = 0usize;
+    let mut tokens = 0usize;
+    for path in io::stdin().lock().lines() {
+        let path = path?;
+        let source = fs::read(&path)?;
+        let start = Instant::now();
+        let parsed = super::parse(&source);
+        elapsed += start.elapsed();
+        if let Some(count) = parsed {
+            files += 1;
+            bytes += source.len();
+            tokens += count;
+        } else {
+            println!("reject\t{path}");
+        }
+    }
+    let nanos = elapsed.as_nanos();
+    println!("result\t{files}\t{bytes}\t{tokens}\t{nanos}");
+    for line in fs::read_to_string("/proc/self/status")?.lines() {
+        if line.starts_with("VmHWM:") {
+            println!("{line}");
+        }
+    }
+    Ok(())
+}

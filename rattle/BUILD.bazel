@@ -44,6 +44,6 @@ rattle_test(
             "@rattle//library/std",
         ],
     )
-    for example in ["tokens", "tree", "bench"]
+    for example in ["tokens", "tree", "bench", "projects"]
     for suffix in ["", ".whole"] + ([".calls"] if glob(["hot.txt"], allow_empty = True) else [])
 ]
