@@ -9,8 +9,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 
+sys.path.insert(0, str(HERE.parent))
+
 import port_runtime
 from link_rattle import replace_once
+from packed.access import by_value
 
 
 def section(text, start, end, new):
@@ -60,6 +63,7 @@ def generate(package):
         text = replace_once(text, "    #[total]\n" + signature, signature)
     dispatch.write_text(text)
     pack_memo(package)
+    by_value(package)
 
 
 def main():

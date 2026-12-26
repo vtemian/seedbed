@@ -23,6 +23,9 @@ class Packed(unittest.TestCase):
             parser = first[Path("src/parser.rt")]
             self.assertIn(b"slots: [u32; 2]", parser)
             self.assertIn(b"fn promotion_preserves_both_slots_at_the_direct_bounds()", parser)
+            self.assertIn(b"fn node(&self, index: usize) -> Node", first[Path("src/tree.rt")])
+            self.assertIn(b"seedbed_python::parse_rule(", first[Path("tests/decoded.rt")])
+            self.assertIn(b"crate::decoded::parse_rule(", first[Path("tests/dispatch.rt")])
 
     def test_section_rejects_missing_ambiguous_and_reversed_anchors(self):
         for text in ("abc", "xyz", "abcabcxyz", "xyzabc", "abcxyzxyz"):
