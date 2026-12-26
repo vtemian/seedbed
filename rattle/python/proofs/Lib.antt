@@ -34,6 +34,15 @@ from Rattle.seedbed_python.crate.needs use
     parser-last_solid_end-loop-index-preserved-goal, parser-last_solid_end-returns-goal,
     parser-significant_tokens-loop-index-init-goal, parser-significant_tokens-loop-index-preserved-goal,
     parser-significant_tokens-returns-goal,
+    parser-start_owned-returns-then-not-ends_with_end_of_file-clause-completed-goal,
+    parser-start_owned-returns-clause-completed-goal,
+    parser-start_owned-returns-clause-valid-goal,
+    parser-parse_owned-returns-clause-span-goal,
+    check-parse_checked_owned-returns-clause-root-goal,
+    check-parse_checked_owned-returns-clause-span-goal,
+    parser-compact_tokens-loop-index-init-goal,
+    parser-compact_tokens-loop-index-preserved-goal,
+    parser-compact_tokens-returns-goal,
     parser-empty_memo-returns-goal,
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
@@ -53,8 +62,9 @@ from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_none, write_row, initial_valid, no_panic, write_preserves
-from Rattle.seedbed_python.specs.ParserInput use completed_end, completed_ready, start, kept, skipped, loopIdx
-from RattleGenerated.Prelude use inl, inr, Ok, Err
+from Rattle.seedbed_python.specs.ParserInput use
+    completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
+from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le
 from std.List use append-nil, append_assoc
 from std.Path use subst, ◌≡◌
@@ -387,3 +397,70 @@ pub check-parse_checked-returns-clause-span {𝓁} : check-parse_checked-returns
 check-parse_checked-returns-clause-span known = λ arena ok.
     let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
     subst (FileSpan known.args.tokens.now) same (known.parse_tracked-arena.ensures.span known.in_ok-arena.field-0 known.in_ok-arena.is)
+
+pub parser-start_owned-returns-then-not-ends_with_end_of_file-clause-completed {𝓁} :
+    parser-start_owned-returns-then-not-ends_with_end_of_file-clause-completed-goal {𝓁}
+parser-start_owned-returns-then-not-ends_with_end_of_file-clause-completed known = λ end done.
+    absurd (grind (completed_ready known.args.tokens end done (grind)))
+
+pub parser-start_owned-returns-clause-completed {𝓁} : parser-start_owned-returns-clause-completed-goal {𝓁}
+parser-start_owned-returns-clause-completed known = λ end done.
+    (initial_valid known.len-count.result known.empty_memo-memo.result (grind)
+        known.empty_memo-memo.ensures.value,
+     grind only (known.compact_tokens-significant.ensures.value, completed_end known.args.tokens end done))
+
+pub parser-start_owned-returns-clause-valid {𝓁} : parser-start_owned-returns-clause-valid-goal {𝓁}
+parser-start_owned-returns-clause-valid known = λ state ok.
+    let valid = initial_valid known.len-count.result known.empty_memo-memo.result (grind)
+        known.empty_memo-memo.ensures.value in
+    grind only (valid, ok)
+
+pub parser-parse_owned-returns-clause-span {𝓁} : parser-parse_owned-returns-clause-span-goal {𝓁}
+parser-parse_owned-returns-clause-span known = λ arena ok.
+    elim known.match-found.branch [
+      | inl way ↦
+          let hit = way.in-Some.field-0 in
+          let found = known.parse_file-found.ensures.eof hit (grind only (known.in_ok-found.is, way.in-Some.is)) in
+          let span = known.parse_file-found.ensures.span hit (grind only (known.in_ok-found.is, way.in-Some.is)) in
+          (hit.end, found.0, grind, grind, grind)
+      | inr way ↦ absurd (grind only (way.value-is, ok))
+    ]
+
+pub check-parse_checked_owned-returns-clause-root {𝓁} : check-parse_checked_owned-returns-clause-root-goal {𝓁}
+check-parse_checked_owned-returns-clause-root known = λ arena ok.
+    let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
+    subst (λ (a : Tree). ModuleRoot a a.root) same (known.parse_owned-arena.ensures.root known.in_ok-arena.field-0 known.in_ok-arena.is)
+
+pub check-parse_checked_owned-returns-clause-span {𝓁} : check-parse_checked_owned-returns-clause-span-goal {𝓁}
+check-parse_checked_owned-returns-clause-span known = λ arena ok.
+    let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
+    subst (FileSpan known.args.tokens) same (known.parse_owned-arena.ensures.span known.in_ok-arena.field-0 known.in_ok-arena.is)
+
+pub parser-compact_tokens-loop-index-init {𝓁} : parser-compact_tokens-loop-index-init-goal {𝓁}
+parser-compact_tokens-loop-index-init known = (grind, grind, refl, grind (with_elements, start), λ _ _. refl)
+
+pub parser-compact_tokens-loop-index-preserved {𝓁} : parser-compact_tokens-loop-index-preserved-goal {𝓁}
+parser-compact_tokens-loop-index-preserved known =
+    let xs = known.args.tokens in
+    let loop = known.loop-index in
+    let t = known.element-value.value in
+    let found = known.element-value.is in
+    let decision = known.is_significant.ensures.value in
+    elim known.if-is_significant.branch [
+      | inl way ↦
+          let step = copy_kept xs loop.kept loop.index loop.used t loop.invariant (grind)
+              (grind only (known.deref.ensures.value, found))
+              (grind only (way.if-is_significant.is, decision)) in
+          grind (with_elements, step)
+      | inr way ↦
+          let step = omit_skipped xs loop.kept loop.index loop.used t loop.invariant (grind)
+              (grind only (known.deref.ensures.value, found))
+              (grind only (way.if-is_significant.is, decision)) in
+          grind (with_elements, step)
+    ]
+
+pub parser-compact_tokens-returns {𝓁} : parser-compact_tokens-returns-goal {𝓁}
+parser-compact_tokens-returns known =
+    let done = take_of_length-le known.args.tokens {i = known.loop-index.index} (grind) in
+    let shorter = shrink _ known.loop-index.kept _ known.loop-index.used _ (grind) known.resize.ensures.value in
+    grind only (known.loop-index.invariant.3, shorter, done)

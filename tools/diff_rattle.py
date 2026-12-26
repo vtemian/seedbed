@@ -14,8 +14,8 @@ REFERENCE = ROOT / "target/debug/examples"
 RATTLE = ROOT / "rattle/bazel-bin/python"
 
 
-def dump(binary: Path, path: Path) -> tuple[int, bytes, bytes]:
-    result = subprocess.run([binary, path], capture_output=True, timeout=60, check=False)
+def dump(binary: Path, path: Path, *args: str) -> tuple[int, bytes, bytes]:
+    result = subprocess.run([binary, path, *args], capture_output=True, timeout=60, check=False)
     if result.returncode not in (0, 1):
         raise SystemExit(f"{binary} exited {result.returncode} on {path}\n{result.stderr[:500]!r}")
     return result.returncode, result.stdout, result.stderr
@@ -27,18 +27,19 @@ def first_difference(left: bytes, right: bytes) -> str:
     return f"byte {offset}, Rust {left[offset:offset+80]!r}, Rattle {right[offset:offset+80]!r}"
 
 
-def compare(binary: Path, paths: list[Path]) -> None:
+def compare(binary: Path, paths: list[Path], *args: str) -> None:
+    name = " ".join((binary.name, *args))
     if not paths:
-        raise SystemExit(f"no inputs for {binary.name}")
+        raise SystemExit(f"no inputs for {name}")
     for path in paths:
         expected = dump(REFERENCE / binary.stem, path)
-        actual = dump(binary, path)
+        actual = dump(binary, path, *args)
         if expected[0] != actual[0]:
-            raise SystemExit(f"{binary.name} on {path} exited {actual[0]}, expected {expected[0]}")
+            raise SystemExit(f"{name} on {path} exited {actual[0]}, expected {expected[0]}")
         for label, left, right in zip(("stdout", "stderr"), expected[1:], actual[1:], strict=True):
             if left != right:
-                raise SystemExit(f"{binary.name} {label} differs on {path} at {first_difference(left, right)}")
-    print(f"{binary.name} matched the Rust reference on {len(paths)} files")
+                raise SystemExit(f"{name} {label} differs on {path} at {first_difference(left, right)}")
+    print(f"{name} matched the Rust reference on {len(paths)} files")
 
 
 def counts(binary: Path, paths: list[Path]) -> list[str]:
@@ -73,6 +74,7 @@ def main() -> int:
     suffix = args.suffix or ""
     compare(args.bin_dir / f"tokens{suffix}", tokens)
     compare(args.bin_dir / f"tree{suffix}", trees)
+    compare(args.bin_dir / f"tree{suffix}", trees, "--owned")
     if counts(REFERENCE / "bench", trees) != counts(args.bin_dir / f"bench{suffix}", trees):
         raise SystemExit("benchmark inputs or counts differ")
     print("bench matched the accepted paths, file count, bytes and tokens")

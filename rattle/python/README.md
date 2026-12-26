@@ -21,7 +21,9 @@ For the full comparison, run `make -C rattle/python check` from the repository r
 with CPython 3.14.10 and the pinned Rust toolchain installed. This checks generated
 files and runs the Rattle tests. It checks the Rust reference against CPython,
 then compares both implementations' output and exit codes on the same fixtures,
-including rejection offsets. It also checks that the benchmarks accept the
+including rejection offsets. It runs the Rattle tree dumper twice on each
+input. The second run passes `--owned` after the path to exercise the owned
+token vector. It also checks that the benchmarks accept the
 same paths and count the same bytes and tokens. Use `make -C rattle/python corpus` for
 the same Rust comparison over Python's standard library.
 
@@ -146,6 +148,12 @@ releases them when the next input falls into a lower band. The timer
 includes the cost of releasing those pages.
 These thresholds are heuristics for batches, with no bound on a single
 file's working set.
+
+The project drivers use the same timed loop. Rust keeps its token vector
+and calls `parse_checked`. Rattle records the full token count and passes
+the vector to `parse_checked_owned`. Both release the tree and tokens
+before stopping the timer. The separate `bench` program still trains and
+times the borrowed API.
 
 Every project starts with a validation run for each variant. Only Django's
 intentional syntax error is excluded from timed runs. The runner checks
@@ -636,9 +644,12 @@ The direct native contracts below have their own coverage limits.
 
 ### Native contracts
 
-The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.
-All 199 grammar rules share a memo table and a depth budget. The tree dumper
-uses `parse_checked` to run the six post-parse checks. The node arena, token
+The library exports `tokenize`, `parse`, `parse_rule`, `check`, `parse_checked`
+and `parse_checked_owned`. All 199 grammar rules share a memo table and
+a depth budget. The tree dumper uses `parse_checked` by default. The
+whole-file link below covers this borrowed entry point. The owned entry
+has direct contracts for filtering, setup, the root and span of the file,
+and the integer digit limit. The node arena, token
 offsets and error values have the same public interface as in the Rust reference.
 
 The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
@@ -857,6 +868,20 @@ byte order mark. Every other token keeps its kind, byte range and order.
 The filter and `start_parser` terminate on every input. Successful setup
 gives an empty tree and a valid initial memo table with one row per
 retained token.
+
+Call `parse_checked_owned(source, tokens)` when the caller can give up
+the vector returned by `tokenize`. Use `parse_checked(source, &tokens)`
+when the caller still needs the original tokens. Both paths use the
+same grammar. The owned path runs the token checks before overwriting
+any tokens and saves their result until parsing succeeds. A syntax error
+therefore still takes precedence over a later check.
+
+`compact_tokens` moves significant tokens to the front of the same
+vector. The `Compacted` invariant proves that the prefix matches the
+ordinary filter and that all unread tokens are unchanged. The write
+index never passes the read index. At the end, `resize` can only shorten
+the vector or leave its length unchanged, so the fill token never enters
+the parser. The vector keeps its original capacity.
 
 On success, `tokenize` returns a list ending with an EOF token whose
 start and end are the source length. `completed_end` proves that this
