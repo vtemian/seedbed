@@ -1040,6 +1040,19 @@ fn compact_tokens(tokens: Vec<Token>) -> Vec<Token>
 }
 
 #[total]
+fn owned_node_capacity(count: usize) -> usize
+    requires { count ≤ types.parser-MAX_TOKENS }
+    ensures { count ≤ result }
+{
+    if count <= 5_000 || count > 262_144 {
+        return count + count / 8;
+    }
+    let step = if count < 40_000 { 2_500 } else { 20_000 };
+    let last = count + step - 1;
+    last - last % step
+}
+
+#[total]
 fn start_owned(tokens: Vec<Token>) -> Result<Parser, ParseError>
     ensures completed {
         (end : ℕ) → input.Completed tokens end → input.Prepared tokens end result
@@ -1066,7 +1079,7 @@ fn start_owned(tokens: Vec<Token>) -> Result<Parser, ParseError>
     Ok(Parser {
         tokens: significant,
         arena: Tree {
-            nodes: Vec::with_capacity(count + count / 8),
+            nodes: Vec::with_capacity(owned_node_capacity(count)),
             lists: Vec::new(),
             identifiers: Vec::new(),
             optional_lists: Vec::new(),
@@ -1106,7 +1119,7 @@ mod tests {
     use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, StatementRule, TargetRule};
     use super::{
         ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, at_soft_keyword,
-        end_offset, forced, grow, optional,
+        end_offset, forced, grow, optional, owned_node_capacity,
         decode_memo, descend, encode_memo, memo_get, memo_put, parse, parse_rule, same_text,
         start_parser,
     };
@@ -1118,6 +1131,21 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn owned_arena_rounds_up_only_in_the_reuse_range() {
+        assert_eq!(owned_node_capacity(0), 0);
+        assert_eq!(owned_node_capacity(5_000), 5_625);
+        assert_eq!(owned_node_capacity(5_001), 7_500);
+        assert_eq!(owned_node_capacity(7_500), 7_500);
+        assert_eq!(owned_node_capacity(7_501), 10_000);
+        assert_eq!(owned_node_capacity(39_999), 40_000);
+        assert_eq!(owned_node_capacity(40_000), 40_000);
+        assert_eq!(owned_node_capacity(40_001), 60_000);
+        assert_eq!(owned_node_capacity(262_144), 280_000);
+        assert_eq!(owned_node_capacity(262_145), 294_913);
+        assert_eq!(owned_node_capacity(MAX_TOKENS), MAX_TOKENS + MAX_TOKENS / 8);
+    }
 
     #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {
