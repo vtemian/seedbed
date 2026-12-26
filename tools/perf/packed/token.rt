@@ -1,0 +1,37 @@
+    start: u32,
+    end: u32,
+}
+
+impl Token {
+    #[inline(always)]
+    pub fn new(kind: TokenKind, range: TextRange) -> Option<Token> {
+        if range.start > u32::MAX as usize || range.end > u32::MAX as usize {
+            return None;
+        }
+        Some(Token { kind, start: range.start as u32, end: range.end as u32 })
+    }
+
+    #[inline(always)]
+    pub fn range(self) -> TextRange {
+        TextRange { start: self.start as usize, end: self.end as usize }
+    }
+}
+
+#[cfg(test)]
+mod packed_tests {
+    use super::{Token, TokenKind};
+    use crate::text::TextRange;
+
+    #[test]
+    fn both_ends_must_fit_even_for_reversed_tokens() {
+        assert_eq!(size_of::<Token>(), 12);
+        let top = u32::MAX as usize;
+        let token = Token::new(TokenKind::Name, TextRange { start: top, end: 0 }).unwrap();
+        assert_eq!(token.range().start, top);
+        assert_eq!(token.range().end, 0);
+        let eof = Token::new(TokenKind::EndOfFile, TextRange { start: top, end: top }).unwrap();
+        assert_eq!(eof.range().end, top);
+        assert!(Token::new(TokenKind::Name, TextRange { start: top + 1, end: 0 }).is_none());
+        assert!(Token::new(TokenKind::Name, TextRange { start: 0, end: top + 1 }).is_none());
+    }
+}

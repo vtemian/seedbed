@@ -92,6 +92,11 @@ shapes, extra metadata and spans beyond 32 bits in a separate full-width
 vector. Read a node by value with `tree.get(index)`. The grammar tests decode
 all the nodes so the original assertions can still borrow fields.
 
+Packed tokens use 12 bytes. The two lexer entry points reject sources
+longer than 4,294,967,295 bytes with `LexError::SourceTooLarge` before
+scanning. Use the original package for wider offsets. `Token::new` checks
+both offsets of a caller-supplied range and `token.range()` widens them.
+
 The generated package has its own Bazel verdict. The original parser’s
 functional correctness proofs apply only to the original package. The packed
 version relies on differential tests for equivalence.

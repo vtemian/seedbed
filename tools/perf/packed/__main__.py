@@ -16,6 +16,7 @@ from link_rattle import replace_once
 from packed.access import by_value
 from packed.direct import direct_writes
 from packed.nodes import pack_nodes
+from packed.tokens import pack_tokens
 
 
 def section(text, start, end, new):
@@ -68,6 +69,7 @@ def generate(package):
     by_value(package)
     pack_nodes(package)
     direct_writes(package)
+    pack_tokens(package)
 
 
 def main():

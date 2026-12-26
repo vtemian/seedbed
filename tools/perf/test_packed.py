@@ -29,6 +29,11 @@ class Packed(unittest.TestCase):
             self.assertIn(b"pub nodes: Nodes,", tree)
             self.assertIn(b"ShortKind::ExprBinOp(left, op, right)", tree)
             self.assertNotIn(b"@UNPACK@", tree)
+            lexer = first[Path("src/lexer.rt")]
+            self.assertEqual(lexer.count(b"check_text(source)"), 1)
+            self.assertLess(lexer.index(b"check_length(source.len())?;"), lexer.index(b"check_text(source)"))
+            self.assertLess(lexer.index(b"check_text(source)"), lexer.index(b"let mut state = Lexer"))
+            self.assertIn(b"Token::new(", lexer)
             self.assertIn(b"seedbed_python::parse_rule(", first[Path("tests/decoded.rt")])
             self.assertIn(b"crate::decoded::parse_rule(", first[Path("tests/dispatch.rt")])
 
