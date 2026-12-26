@@ -1479,7 +1479,8 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseTypeParameterOfInferType', 'parseNonArrayType', 'parseLiteralTypeNode', 'parseParenthesizedType',
     'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType',
     'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate', 'parseKeywordAndNoDot',
-    'parseTupleType', 'parseTupleElementNameOrTupleElementType', 'parseTupleElementType'
+    'parseTupleType', 'parseTupleElementNameOrTupleElementType', 'parseTupleElementType',
+    'parseTemplateType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1531,6 +1532,10 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('tuple_member.Checked 256 p.old', 'tuple_member.Checked 256 p.new'), /parse_tuple_member choice/)
   assert.throws(change('tuple_element.Result 256 p.old', 'tuple_element.Result 256 p.new'), /parse_tuple_type choice/)
   assert.throws(change('abbrev pub TupleOptional :', ''), /Missing compiler predicate for parseTupleElementType/)
+  assert.throws(change('template_result.Result 256 mark p.old p.new', 'template_result.Result 256 mark p.old p.old'),
+    /parse_template_type choice/)
+  assert.throws(change('abbrev pub TemplateMore :', ''), /Missing compiler predicate for parseTemplateType/)
+  assert.throws(change('pub parseTemplateType :', ''), /Missing typed evidence parseTemplateType/)
   assert.throws(change('pub parseLiteralTypeNode :', ''), /Missing typed evidence parseLiteralTypeNode/)
   assert.throws(change('parseJSDocUnknownOrNullableType\tmapped\tparse_base',
     'parseJSDocUnknownOrNullableType\tmapped\tparse_operand'), /Unmapped evidence parseJSDocUnknownOrNullableType/)

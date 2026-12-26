@@ -2114,14 +2114,16 @@ export function productionEvidence(parser) {
       choice: 'AssertionResult.Result 256 mark p.old p.new result'
     }
   }
-  const tupleEntry = (production, rule, choice, extra = {}) => ({
+  const typeEntry = (production, rule, choice, extra = {}) => ({
     production, source: 'types', visibility: '', ...extra, clauses: {
       derivation: 'Links.' + rule + ' p.old p.new result', choice: choice + ' p.old p.new result'
     }
   })
-  const tuple = tupleEntry('parse_tuple', 'Tuple mark', 'TupleResult.Result 256 mark', { requires: 'p.old.token.kind ≡ 23' })
-  const tupleMember = tupleEntry('parse_tuple_member', 'TupleMember', 'TupleMemberResult.Checked 256')
-  const tupleElement = tupleEntry('parse_tuple_type', 'TupleValue', 'TupleElementResult.Result 256')
+  const template = typeEntry('parse_template_type', 'TypeTemplate mark', 'TypeTemplateResult.Result 256 mark',
+    { requires: 'p.old.token.kind ≡ 16' })
+  const tuple = typeEntry('parse_tuple', 'Tuple mark', 'TupleResult.Result 256 mark', { requires: 'p.old.token.kind ≡ 23' })
+  const tupleMember = typeEntry('parse_tuple_member', 'TupleMember', 'TupleMemberResult.Checked 256')
+  const tupleElement = typeEntry('parse_tuple_type', 'TupleValue', 'TupleElementResult.Result 256')
   const atom = (kind, ...predicates) => ({
     grammar: 'AtomBranch', entries: [base], kind, predicateModule: 'CompilerAtoms', predicates
   })
@@ -2316,6 +2318,11 @@ export function productionEvidence(parser) {
     ['parseTupleElementType', {
       grammar: 'TupleElement', entries: [tupleElement], predicateModule: 'CompilerAtoms',
       predicates: ['tuple_dots', 'tuple_rest', 'tuple_nullable', 'tuple_optional', 'TupleOptional']
+    }],
+    ['parseTemplateType', {
+      grammar: 'TypeTemplateProduction', entries: [template], predicateModule: 'CompilerAtoms',
+      predicates: ['template_head', 'template_middle', 'template_tail', 'template_brace', 'template_tagged',
+        'template_expected', 'template_root', 'template_span', 'TemplateMore']
     }]
   ])
 }

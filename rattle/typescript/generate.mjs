@@ -379,13 +379,14 @@ function evidencePredicates(productions) {
         'parseKeywordAndNoDot {cap} h = (NamedSite.decision cap h, NamedSite.observed cap h)')
       continue
     }
-    if (grammar === 'AssertionProduction') {
-      modules.add('AssertionResult')
+    if (grammar === 'AssertionProduction' || grammar === 'TypeTemplateProduction') {
+      const result = grammar.replace(/Production$/, 'Result')
+      modules.add(result)
       proofs.push('',
-        'pub parseAssertsTypePredicate : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →',
-        '    (AssertionProduction.Execution cap m a b r ↔ AssertionProduction.Meaning cap m a b r) ×',
-        '    (AssertionResult.Result cap m a b r → AssertionProduction.Meaning cap m a b r)',
-        'parseAssertsTypePredicate {cap} = (AssertionProduction.agreement cap, λ d. d.0.0.0)')
+        `pub ${name} : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →`,
+        `    (${grammar}.Execution cap m a b r ↔ ${grammar}.Meaning cap m a b r) ×`,
+        `    (${result}.Result cap m a b r → ${grammar}.Meaning cap m a b r)`,
+        `${name} {cap} = (${grammar}.agreement cap, λ d. d.0.0.0)`)
       continue
     }
     if (grammar === 'TupleProduction' || grammar === 'TupleMember' || grammar === 'TupleElement') {
