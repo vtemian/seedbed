@@ -155,6 +155,15 @@ the vector to `parse_checked_owned`. Both release the tree and tokens
 before stopping the timer. The separate `bench` program still trains and
 times the borrowed API.
 
+In both project modes, the owned parser groups initial node allocations
+so that files with similar token counts can reuse the same heap pages.
+For 5,001 to 39,999 significant tokens it rounds the count up to a multiple
+of 2,500 nodes. For 40,000 to 262,144 tokens it rounds up to a multiple of
+20,000. At 104 bytes per node these steps are about 254 KiB and 2 MiB.
+Outside that range it keeps the borrowed parser's estimate of one slot
+per significant token plus one eighth. These choices can reserve more
+space for an individual file. The arena can still grow as needed.
+
 Every project starts with a validation run for each variant. Only Django's
 intentional syntax error is excluded from timed runs. The runner checks
 accepted paths and requires Seedbed's total token count to exceed Ruff's by
@@ -647,7 +656,7 @@ The direct native contracts below have their own coverage limits.
 The library exports `tokenize`, `parse`, `parse_rule`, `check`, `parse_checked`
 and `parse_checked_owned`. All 199 grammar rules share a memo table and
 a depth budget. The tree dumper uses `parse_checked` by default. The
-whole-file link below covers this borrowed entry point. The owned entry
+[whole-file proof](linked/WholeCorrect.antt) covers this borrowed entry point. The owned entry
 has direct contracts for filtering, setup, the root and span of the file,
 and the integer digit limit. The node arena, token
 offsets and error values have the same public interface as in the Rust reference.
