@@ -1,4 +1,4 @@
-use seedbed_project::{listed_files, read_text};
+use seedbed_project::read_text;
 use seedbed_python_ast::Position;
 
 use crate::diagnostic::ProjectDiagnostics;
@@ -28,18 +28,11 @@ fn files_within(
     found: &mut ProjectDiagnostics,
     within: &str,
 ) -> Vec<String> {
-    match listed_files(context.root, context.config, within) {
-        Ok(listing) => {
-            for (folder, reason) in listing.unreadable {
-                found.push_path(&folder, WHOLE_FILE, format!("cannot be read: {reason}"));
-            }
-            listing.files
-        }
-        Err(error) => {
-            found.push_path(PYPROJECT, WHOLE_FILE, error.to_string());
-            Vec::new()
-        }
+    let listing = context.tree.listed(within);
+    for (folder, reason) in listing.unreadable {
+        found.push_path(&folder, WHOLE_FILE, format!("cannot be read: {reason}"));
     }
+    listing.files
 }
 
 fn is_child_of(path: &str, folder: &str) -> bool {

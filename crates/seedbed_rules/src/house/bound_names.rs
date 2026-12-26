@@ -36,10 +36,10 @@ const BINDING: [NodeType; 9] = [
     NodeType::MatchStar,
 ];
 
-pub(super) fn first_bindings(ast: &Ast, counted: fn(Form) -> bool) -> Vec<Bound<'_>> {
+pub(super) fn first_bindings(ast: &Ast, counted: fn(&Bound<'_>) -> bool) -> Vec<Bound<'_>> {
     let mut first: HashMap<Cow<'_, str>, Bound<'_>> = HashMap::new();
     for bound in ast.of_kinds(&BINDING).filter_map(|node| binding(ast, node)) {
-        if !counted(bound.form) {
+        if !counted(&bound) {
             continue;
         }
         let is_earliest = first

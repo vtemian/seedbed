@@ -4,7 +4,7 @@ mod tests {
     use std::fs;
     use std::time::{Duration, Instant};
 
-    use seedbed_project::{Config, Role, SourceFile};
+    use seedbed_project::{Config, Role, SourceFile, Tree};
     use seedbed_rules::{Rule, Runner, all};
 
     fn findings(rule: &str, source: &str) -> usize {
@@ -22,9 +22,11 @@ mod tests {
             .filter(|one| one.name == rule)
             .collect();
         let config = "[tool.seedbed]\nsource = [\".\"]\nrecords = [\"job\"]\n";
+        let config = Config::parse(config).expect("valid");
+        let tree = Tree::new(&folder, &config).expect("readable");
         let runner = Runner {
             root: &folder,
-            config: &Config::parse(config).expect("valid"),
+            config: &config,
             rules: &rules,
         };
         let files = vec![SourceFile {
@@ -32,7 +34,7 @@ mod tests {
             role: Role::Production,
         }];
         let started = Instant::now();
-        let report = runner.run(files).expect("readable");
+        let report = runner.run(files, &tree).expect("readable");
         assert!(started.elapsed() < Duration::from_secs(30));
         fs::remove_dir_all(&folder).expect("removable");
         report.diagnostics.len()

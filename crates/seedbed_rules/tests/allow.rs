@@ -3,7 +3,7 @@ mod tests {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use seedbed_project::{Config, ProjectError, Role, SourceFile};
+    use seedbed_project::{Config, ProjectError, Role, SourceFile, Tree};
     use seedbed_rules::{
         Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Report, Rule,
         Runner,
@@ -80,7 +80,8 @@ mod tests {
             path,
         });
         let report = if whole {
-            runner.run(files.collect())
+            let tree = Tree::new(root, &config).expect("readable");
+            runner.run(files.collect(), &tree)
         } else {
             runner.run_part(files.collect())
         };
@@ -247,7 +248,8 @@ mod tests {
             config: &config,
             rules: &[&FUNCTIONS],
         };
-        let Err(error) = runner.run(Vec::new()) else {
+        let tree = Tree::new(&root, &config).expect("readable");
+        let Err(error) = runner.run(Vec::new(), &tree) else {
             panic!("the table is accepted");
         };
         assert_eq!(

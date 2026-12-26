@@ -3258,8 +3258,10 @@ fn is_control(kind: &NodeKind) -> bool {
   with `push_path` on paths that are not Python files, such as `pyproject.toml`. When it is
   skipped, the counts of those paths are kept, and only allow entries about a file that was read
   are reported as stale. `baseline` records what the file part found.
-- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
-  project's `root`, from which `ModuleRoots::new(root, config)` names modules.
+- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config`, the project's
+  `root`, from which `ModuleRoots::new(root, config)` names modules, and the `tree`, the one walk of
+  its folders. A rule that needs other files asks the `tree`; it never walks the folders itself. A
+  partial run walks the source roots only (`SourceTree`) and builds no `ProjectContext`.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a

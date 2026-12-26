@@ -42,6 +42,10 @@ pub(crate) const LOG_ARGUMENTS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
+    let mut calls = file.ast.of_kind(NodeType::Call);
+    if !calls.any(|call| logger_method(file, call).is_some()) {
+        return;
+    }
     let scopes = file.ast.of_kinds(&[
         NodeType::FunctionDef,
         NodeType::AsyncFunctionDef,
@@ -170,21 +174,12 @@ fn check_call(
     tainted: &Tainted<'_>,
     found: &mut Diagnostics,
 ) {
-    let NodeKind::Expr(Expr::Call {
-        func,
-        args,
-        keywords,
-    }) = file.ast.kind(node)
-    else {
+    let NodeKind::Expr(Expr::Call { args, keywords, .. }) = file.ast.kind(node) else {
         return;
     };
-    let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(*func) else {
+    let Some(method) = logger_method(file, node) else {
         return;
     };
-    let method = file.ast.identifier(*attr);
-    if !is_logger(&last_part(file, *value)) || !LEVELS.contains(&method.as_ref()) {
-        return;
-    }
     let mut values = file.ast.list(*args).to_vec();
     let mut kept = method == "exception";
     for child in file.ast.list(*keywords) {
@@ -210,6 +205,17 @@ fn check_call(
     if kept {
         report(found, file, node, TRACEBACK.to_owned());
     }
+}
+
+fn logger_method<'run>(file: &FileContext<'run>, call: NodeId) -> Option<Cow<'run, str>> {
+    let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(call) else {
+        return None;
+    };
+    let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(*func) else {
+        return None;
+    };
+    let method = file.ast.identifier(*attr);
+    (LEVELS.contains(&method.as_ref()) && is_logger(&last_part(file, *value))).then_some(method)
 }
 
 fn is_logger(receiver: &str) -> bool {
