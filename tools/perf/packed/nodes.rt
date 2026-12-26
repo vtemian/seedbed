@@ -103,6 +103,28 @@ impl Tree {
         self.expand(short.kind, long_range(short.range))
     }
 
+    #[inline(never)]
+    fn push_beyond(&mut self, kind: ShortKind, range: TextRange) -> Result<NodeId, ParseError> {
+        let node = self.expand(kind, range);
+        self.push(node)
+    }
+
+    #[inline(always)]
+    pub(crate) fn push_ready(&mut self, kind: ShortKind, range: TextRange) -> Result<NodeId, ParseError> {
+        // Only Nodes::push may allocate full-width entries.
+        if matches!(kind, ShortKind::Wide(_)) {
+            return Err(ParseError::TooLarge);
+        }
+        if !fits(range) {
+            return self.push_beyond(kind, range);
+        }
+        let Ok(index) = u32::try_from(self.nodes.len()) else {
+            return Err(ParseError::TooLarge);
+        };
+        self.nodes.rows.push(ShortNode { range: short_range(range), kind });
+        Ok(NodeId(index))
+    }
+
     fn expand(&self, packed: ShortKind, range: TextRange) -> Node {
         let kind = match packed {
 @UNPACK@

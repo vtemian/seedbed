@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod packed_tests {
-    use super::{Expr, ExprContext, Literal, LiteralKind, Node, NodeId, NodeKind, Nodes, ShortNode, Tree};
+    use super::{Expr, ExprContext, Literal, LiteralKind, Node, NodeId, NodeKind, Nodes, ShortKind, ShortNode, Tree};
     use crate::text::TextRange;
 
     #[test]
@@ -35,5 +35,12 @@ mod packed_tests {
         tree.nodes.clear();
         assert!(tree.nodes.wide.is_empty());
         assert!(tree.get(0).is_none());
+        assert!(tree.push_ready(ShortKind::Wide(0), range).is_err());
+        assert!(matches!(tree.push_ready(ShortKind::Name(ExprContext::Load), range), Ok(NodeId(0))));
+        assert!(tree.nodes.wide.is_empty());
+        assert!(matches!(tree.push_ready(ShortKind::Name(ExprContext::Store), other), Ok(NodeId(1))));
+        assert_eq!(tree.nodes.wide.len(), 1);
+        assert!(matches!(tree.node(1).kind,
+            NodeKind::Expr(Expr::Name { id, ctx: ExprContext::Store }) if id.end == usize::MAX));
     }
 }

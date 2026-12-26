@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from packed.__main__ import generate, section
+from packed.direct import direct
 
 
 def snapshot(root):
@@ -30,6 +31,15 @@ class Packed(unittest.TestCase):
             self.assertNotIn(b"@UNPACK@", tree)
             self.assertIn(b"seedbed_python::parse_rule(", first[Path("tests/decoded.rt")])
             self.assertIn(b"crate::decoded::parse_rule(", first[Path("tests/dispatch.rt")])
+
+    def test_direct_writes_preserve_fields(self):
+        assignment = ("let kind = NodeKind::Stmt(Stmt::Assign { value, type_comment: None, targets });\n"
+                      "    finish(state, kind, start, end)")
+        self.assertIn("ShortKind::StmtAssign(targets, value)", direct(assignment, 1))
+        with self.assertRaises(ValueError):
+            direct(assignment.replace("None", "comment"), 1)
+        with self.assertRaises(ValueError):
+            direct(assignment.replace("targets", "value"), 1)
 
     def test_section_rejects_missing_ambiguous_and_reversed_anchors(self):
         for text in ("abc", "xyz", "abcabcxyz", "xyzabc", "abcxyzxyz"):
