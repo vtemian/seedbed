@@ -1,11 +1,11 @@
 from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
 mod AtomicProduction (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue, Template
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Asserts
 from Rattle.seedbed_typescript.specs.AtomicProof cap use Raw
-from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeTemplateCalls
+use Rattle.seedbed_typescript.specs.TypeTemplateResult as template
+use Rattle.seedbed_typescript.specs.TypeTemplateProduction cap as templates
 from Rattle.seedbed_typescript.specs.BaseDriver cap use collect
 from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
@@ -54,7 +54,7 @@ Meaning a b r =
     (k ≡ ts.tuple_open → tuple.Result cap (mark a) a b r) ×
     (k ≡ 21 → grouped.Parentheses a b r) × (k ≡ 110 → grouped.Receiver a b r) ×
     (ts.Question k → grouped.Prefix a b r) ×
-    (k ≡ 16 → (d : Template Entry 205 false 204 (mark a) a b r) × Children (TypeTemplateCalls d))
+    (k ≡ ts.template_head → template.Result cap (mark a) a b r)
 
 pub forward : {a b : Parser} {r : Step} → Execution a b r → Meaning a b r
 forward {a} (d, sub) =
@@ -66,7 +66,7 @@ forward {a} (d, sub) =
      λ k. grouped.group.0 (d.6.0 k, λ g n. sub g (inr (inr (inr (inl (k, n)))))),
      λ k. grouped.this.0 (d.6.1 k, λ g n. sub g (inr (inr (inr (inr (k, n)))))),
      λ k. grouped.question.0 (d.8.1 k, λ g n. sub g (inl (inr (inr (k, n))))),
-     λ k. (d.10 k, λ g n. sub g (inl (inr (inl (k, n))))))
+     λ k. template.result k (d.10 k, λ g n. sub g (inl (inr (inl (k, n))))))
 
 assertion : {a b : Parser} {r : Step} → names.Meaning (mark a) a b r → Asserts (mark a) a b r
 assertion {a} d h =
@@ -85,7 +85,7 @@ reverse {a} {b} {r} d =
         (λ k. let u = grouped.group.1 (d.8 k) in (u.0, u.1, shape))
         (λ k. let u = grouped.this.1 (d.9 k) in (u.0, u.1, shape))
         (λ k. let u = grouped.question.1 (d.10 k) in (u.0, u.1, shape))
-        (λ k. ((d.11 k).0, (d.11 k).1, shape))
+        (λ k. let u = templates.reverse (d.11 k).0.0.0 in (u.0, u.1, shape))
 
 pub agreement : {a b : Parser} {r : Step} → (Execution a b r ↔ Meaning a b r)
 agreement = (forward, reverse)
