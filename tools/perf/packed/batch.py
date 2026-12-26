@@ -73,13 +73,31 @@ def batch_parser(src):
     edit(src / "parser.rt",
          ("    pub tree: Option<Tree>,", "    pub tree: Option<Tree>,\n    pub(crate) tokens: Option<Vec<Token>>,"),
          ("ParseBuffers { tree: None, memo: None }", "ParseBuffers { tree: None, memo: None, tokens: None }"),
-         ("fn start_owned(tokens: Vec<Token>,", "fn start_owned(significant: Vec<Token>,"),
-         ("    let significant = compact_tokens(tokens);\n", ""),
+         ("    let significant = compact_tokens(tokens);", """    start_significant(compact_tokens(tokens), buffers)
+}
+
+fn start_significant(significant: Vec<Token>, buffers: &mut ParseBuffers) -> Result<Parser, ParseError>
+{"""),
          ("    buffers: &mut ParseBuffers,\n) -> Result<(Tree, bool), ParseError>",
           "    buffers: &mut ParseBuffers,\n    significant_only: bool,\n) -> Result<(Tree, bool), ParseError>"),
          ("    let mut state = start_owned(tokens, buffers)?;",
-          "    let kept = if significant_only { tokens } else { compact_tokens(tokens) };\n"
-          "    let mut state = start_owned(kept, buffers)?;"),
+          """    let mut state = if significant_only {
+        start_significant(tokens, buffers)?
+    } else {
+        start_owned(tokens, buffers)?
+    };"""),
+         ("    fn filtering_preserves_tokens_in_order_and_checks_the_last_kept_kind() {",
+          """    fn owned_and_borrowed_initializers_remove_the_same_trivia() {
+        let Ok(tokens) = tokenize(b"# before\\nx # after\\n") else { panic!("lexer"); };
+        let Ok(borrowed) = start_parser(&tokens) else { panic!("borrowed"); };
+        let mut buffers = super::ParseBuffers::new();
+        let Ok(owned) = super::start_owned(tokens, &mut buffers) else { panic!("owned"); };
+        assert_eq!(owned.tokens.len(), borrowed.tokens.len());
+        assert_eq!(owned.tokens[0].range().start, borrowed.tokens[0].range().start);
+    }
+
+    #[test]
+    fn filtering_preserves_tokens_in_order_and_checks_the_last_kept_kind() {"""),
          ("            buffers.memo = Some(state.memo);",
           "            buffers.tokens = Some(state.tokens);\n            buffers.memo = Some(state.memo);"))
     check = src / "check.rt"
