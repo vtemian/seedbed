@@ -43,6 +43,7 @@ from Rattle.seedbed_python.crate.needs use
     parser-compact_tokens-loop-index-init-goal,
     parser-compact_tokens-loop-index-preserved-goal,
     parser-compact_tokens-returns-goal,
+    parser-clear_rows-returns-goal, parser-refill_memo-returns-goal,
     parser-empty_memo-returns-goal,
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
@@ -65,7 +66,7 @@ from Rattle.seedbed_python.specs.Memo use Writes, rows_kept, write_extra, write_
 from Rattle.seedbed_python.specs.ParserInput use
     completed_end, completed_ready, start, kept, skipped, loopIdx, copy_kept, omit_skipped, shrink
 from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
-from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le
+from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le, replicate
 from std.List use append-nil, append_assoc
 from std.Path use subst, ◌≡◌
 
@@ -371,6 +372,20 @@ lexer-ascii-ascii_block-loop-index-preserved known =
 pub lexer-ascii-ascii_block-returns {𝓁} : lexer-ascii-ascii_block-returns-goal {𝓁}
 lexer-ascii-ascii_block-returns known =
     block_done known.args.source.now known.args.pos _ _ known.loop-index.invariant (grind)
+
+pub parser-clear_rows-returns {𝓁} : parser-clear_rows-returns-goal {𝓁}
+unfolding replicate
+parser-clear_rows-returns known =
+    let resize = known.resize.ensures.value in
+    let copies = exact_copies _ _ _ resize.1 λ _ _ cloned. grind only cloned in
+    grind only (resize.2, copies)
+
+pub parser-refill_memo-returns {𝓁} : parser-refill_memo-returns-goal {𝓁}
+parser-refill_memo-returns known =
+    let resize = known.resize.ensures.value in
+    let copies = exact_copies _ _ _ resize.1 λ _ _ cloned. grind only cloned in
+    (grind only (resize.2, copies, known.clear_rows-rows.ensures.value, known.empty_row.ensures.value),
+     known.clear_extra.ensures.value)
 
 pub parser-empty_memo-returns {𝓁} : parser-empty_memo-returns-goal {𝓁}
 parser-empty_memo-returns known =
