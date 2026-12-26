@@ -114,6 +114,50 @@ in the training program. The ordinary compiler builds all three final
 programs with fallback disabled, then the fixture and corpus comparisons
 run as for call-only training.
 
+### Five Python projects
+
+From the repository root, build the three Linux drivers and choose an
+available logical CPU. The first run downloads pinned snapshots of Django,
+pandas, SymPy, PyTorch and Home Assistant. The runner checks the paths and
+contents of the Python files on every run. Ruff is a dependency of the
+isolated benchmark package only.
+
+```sh
+cargo build --locked --release --manifest-path tools/perf/projects/Cargo.toml
+(cd rattle && bazel build //python:projects)
+bin=tools/perf/projects/target/release
+python3.14 tools/perf/projects.py --root target/projects --cpu "$CPU" \
+    --binary ruff "$bin/ruff" --binary rust "$bin/rust" \
+    --binary rattle rattle/bazel-bin/python/projects --compact --rounds 8 \
+    --output target/projects.json
+```
+
+For a profiled run, train as above and build `//python:projects.calls`. Use that
+executable for `rattle` and add `--binary baseline rattle/bazel-bin/python/projects`
+to keep the original O3 result. Use a multiple of the number of variants
+for balanced rotation. Record how each binary was trained.
+
+The default order is by path. With `--compact`, all variants process the
+largest files first, breaking ties by path. The extra `rattle-compact` row
+uses the same binary as `rattle`. It releases cached allocations immediately
+after parsing each file of at least 256 KiB, before reading the next file.
+For smaller files it reuses buffers in the same 32 KiB size band and
+releases them when the next input falls into a lower band. The timer
+includes the cost of releasing those pages.
+These thresholds are heuristics for batches, with no bound on a single
+file's working set.
+
+Every project starts with a validation run for each variant. Only Django's
+intentional syntax error is excluded from timed runs. The runner checks
+accepted paths and requires Seedbed's total token count to exceed Ruff's by
+the number of files. Use the fixture comparisons above to check tree contents.
+
+Each sample starts a fresh process. Parser wall time includes UTF-8
+validation, tokenization, checked parsing and disposal. Each driver reads
+one file at a time outside the timer. Process CPU time and Linux peak RSS
+include startup and file reads. The table shows medians and the JSON
+retains all samples and executable hashes.
+
 ### Measurements
 
 On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
