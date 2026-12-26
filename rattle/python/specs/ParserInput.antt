@@ -1,5 +1,6 @@
 from Prim.Native.Nat use min, suc, zero
-from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next, written_next, at_set_other
+from Rattle.core.specs.Traits.Clone use Appends, Relation, AreClones
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, InvalidSyntax, TooLarge, parser-Parser as Parser,
     text-TextRange as TextRange, token-Token as Token, token-TokenKind as TokenKind,
@@ -8,9 +9,9 @@ from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
     ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.specs.Memo use Initial, Valid, initial_valid
-from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append, take
+from native.List use get_elem?, get_elem?-eq-get_or, get_or-append_right, length-append, take, set, length-set, replicate
 from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
-from std.Path use ap, ◌∙◌
+from std.Path use ap, sym, subst, ◌∙◌
 from std.Logic use ◌↔◌
 
 abbrev pub significant : TokenKind → Bool
@@ -142,6 +143,41 @@ skipped xs i t found skip =
       ap (λ rest. filtered front ++ rest)
         (filter_map-cons-none select t [] (ap (λ (b : Bool). cond b (Some t) None) skip) ∙ start) ∙
       append-nil (filtered front)
+
+abbrev pub Unread : List Token → List Token → ℕ → Type 0
+Unread xs ys i = (j : ℕ) → i ≤ j → get_elem? ys j ≡ get_elem? xs j
+
+abbrev pub Compacted : List Token → List Token → ℕ → ℕ → Type 0
+Compacted xs ys i n = i ≤ length xs × n ≤ i × (length ys ≡ length xs) ×
+    (take n ys ≡ filtered (take i xs)) × Unread xs ys i
+
+pub copy_kept : (xs ys : List Token) (i n : ℕ) (t : Token) → Compacted xs ys i n →
+    i < length ys → get_elem? ys i ≡ Some t → significant t.kind ≡ true →
+    Compacted xs (set ys n t) (i + 1) (n + 1)
+copy_kept xs ys i n t (limit, le, size, front, rest) bound at keep =
+    let next = kept xs i t (sym (rest i (grind)) ∙ at) keep in
+    (grind, grind, length-set ys n t ∙ size,
+        written_next ys n t (grind) ∙ ap (λ zs. zs ++ [ t ]) front ∙ sym next,
+        λ j later. at_set_other ys n j t (λ eq. grind only (le, later, eq)) ∙ rest j (grind only later))
+
+pub omit_skipped : (xs ys : List Token) (i n : ℕ) (t : Token) → Compacted xs ys i n →
+    i < length ys → get_elem? ys i ≡ Some t → significant t.kind ≡ false →
+    Compacted xs ys (i + 1) n
+omit_skipped xs ys i n t (limit, le, size, front, rest) bound at skip =
+    let next = skipped xs i t (sym (rest i (grind)) ∙ at) skip in
+    (grind, grind, size, front ∙ sym next, λ j later. rest j (grind only later))
+
+empty_copies : (r : Relation Token) (ys : List Token) → AreClones r [] ys → ys ≡ []
+empty_copies r [] _ = refl
+empty_copies r (_ ∷ _) never = absurd never
+
+pub shrink : (r : Relation Token) (xs ys : List Token) (n : ℕ) (t : Token) →
+    n ≤ length xs → Appends r (take n xs) (replicate (n - length xs) t) ys → ys ≡ take n xs
+unfolding replicate
+shrink r xs ys n t bound h =
+    let zero : n - length xs ≡ 0 = grind only bound in
+    let empty = empty_copies r h.0 (subst (λ zs. AreClones r zs h.0) (ap (λ i. replicate i t) zero) h.1) in
+    h.2 ∙ ap (λ zs. take n xs ++ zs) empty ∙ append-nil (take n xs)
 
 abbrev pub eof : ℕ → Token
 eof end = record { kind = EndOfFile; range = record { start = end; end = end } }
