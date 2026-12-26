@@ -991,6 +991,65 @@ function assertionSyntax(parser) {
   }
 }
 
+export function templateProduction(parser) {
+  const k = ts.SyntaxKind
+  const f = ts.factory
+  const head = k.TemplateHead
+  const middle = k.TemplateMiddle
+  const tail = k.TemplateTail
+  const brace = k.CloseBraceToken
+  const tagged = false
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseTemplateType', `
+    const pos = getNodePos();
+    return finishNode(factory2.createTemplateLiteralType(
+      parseTemplateHead(${tagged}), parseTemplateTypeSpans()), pos);`)
+  check('parseTemplateTypeSpans', `
+    const pos = getNodePos();
+    const list = [];
+    let node;
+    do {
+      node = parseTemplateTypeSpan();
+      list.push(node);
+    } while (node.literal.kind === ${middle});
+    return createNodeArray(list, pos);`)
+  check('parseTemplateTypeSpan', `
+    const pos = getNodePos();
+    return finishNode(factory2.createTemplateLiteralTypeSpan(
+      parseType(), parseLiteralOfTemplateSpan(${tagged})), pos);`)
+  checkProduction(parser, 'parseTemplateHead', 'isTaggedTemplate', `
+    if (!isTaggedTemplate && scanner2.getTokenFlags() & ${ts.TokenFlags.IsInvalid}) {
+      reScanTemplateToken(false);
+    }
+    const fragment = parseLiteralLikeNode(token());
+    Debug.assert(fragment.kind === ${head}, "Template head has wrong token kind");
+    return fragment;`)
+  checkProduction(parser, 'parseLiteralOfTemplateSpan', 'isTaggedTemplate', `
+    if (token() === ${brace}) {
+      reScanTemplateToken(isTaggedTemplate);
+      return parseTemplateMiddleOrTemplateTail();
+    } else {
+      return parseExpectedToken(${tail}, Diagnostics._0_expected, tokenToString(${brace}));
+    }`)
+  checkProduction(parser, 'reScanTemplateToken', 'isTaggedTemplate',
+    'return currentToken = scanner2.reScanTemplateToken(isTaggedTemplate);')
+  check('parseTemplateMiddleOrTemplateTail', `
+    const fragment = parseLiteralLikeNode(token());
+    Debug.assert(fragment.kind === ${middle} || fragment.kind === ${tail}, "Template fragment has wrong token kind");
+    return fragment;`)
+  const start = f.createTemplateHead('a')
+  const type = f.createTypeReferenceNode('T')
+  const next = f.createTemplateLiteralTypeSpan(type, f.createTemplateMiddle('b'))
+  const end = f.createTemplateLiteralTypeSpan(type, f.createTemplateTail('c'))
+  const node = f.createTemplateLiteralType(start, [next, end])
+  if (node.head !== start || start.kind !== head || next.type !== type || next.literal.kind !== middle ||
+      end.type !== type || end.literal.kind !== tail || next.kind !== end.kind ||
+      node.templateSpans.length !== 2 || node.templateSpans[0] !== next || node.templateSpans[1] !== end) {
+    throw Error('Unexpected template literal type layout')
+  }
+  return { head, middle, tail, brace, tagged, expected: ts.Diagnostics._0_expected.code, root: node.kind, span: next.kind }
+}
+
 export function tupleProduction(parser) {
   const k = ts.SyntaxKind
   const f = ts.factory
@@ -2024,6 +2083,7 @@ export function productionEvidence(parser) {
   typeOperators(parser)
   atomicTypes(parser)
   tupleProduction(parser)
+  templateProduction(parser)
   const base = {
     production: 'parse_base', source: 'types', visibility: '',
     bridge: {

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, tokenPredicate, nodePositions, contextReaders } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, templateProduction, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, tokenPredicate, nodePositions, contextReaders } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -761,9 +761,20 @@ function tuplePredicates({ identifier, tokens, ...values }) {
   ]
 }
 
+function templatePredicates(values) {
+  return [
+    ...Object.entries(values).flatMap(([name, value]) => [
+      '', `abbrev pub template_${name} : ${typeof value === 'boolean' ? 'Bool' : 'ℕ'}`, `template_${name} = ${value}`
+    ]),
+    '', 'abbrev pub TemplateMore : ℕ → Type 0',
+    'TemplateMore k = k ≡ template_middle'
+  ]
+}
+
 output('specs/CompilerAtoms.antt', [
   ...atomPredicates(atomicTypes(parser, nonArray)),
-  ...tuplePredicates(tupleProduction(parser))
+  ...tuplePredicates(tupleProduction(parser)),
+  ...templatePredicates(templateProduction(parser))
 ])
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',

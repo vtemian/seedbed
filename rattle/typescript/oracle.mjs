@@ -449,6 +449,36 @@ function generatedFixtures(test, recovery = false) {
     }
     const braceTails = ['`;', ' "unterminated', ' "\\u"', ' 01', ' @', ' /*', ';', '', '  ', ' \n ',
       ' /*ok*/', ' \n"unterminated', ' \\?', ' +', ' ]', ' )', ' ;', ' \u0001']
+    if (!recovery || recovery === 'template-types') {
+      const valid = [
+        'type T = `plain`;',
+        'type Q<T> = `${T extends true ? 1 : 0}`;',
+        'type Q<T> = T extends `${T extends true ? 1 : 0}` ? 1 : 0;',
+        'type Q<T> = T extends `${T extends infer K ? K : 0}` ? 1 : 0;',
+        'type Q<T> = `${T}a${T extends 2 ? 1 : 0}`;',
+        'type T = `a${X}b${Y}c${Z}`;',
+        'type T = `🐦${/*α*/ K}β${`b${V}`}`;',
+        'type T = `a${X}b${Y}c${Z}d`;',
+        'type T = `${T extends infer K extends string ? K : never}`;'
+      ]
+      const invalid = [
+        'type T = `${}`;',
+        'type T = `a${X`;',
+        'type T = `a${X}b${}`;',
+        'type T = `a${X}b${(Y) Z}`;',
+        'type T = `a${X}b${Y}',
+        'type T = `\\xZ${X}`;',
+        'type T = `a${X}\\xZ`;',
+        'type T = `a${X}b${Y}c${Z`;',
+        'type T = `a${X}b${Y}c${Z abc`;'
+      ]
+      for (const [status, sources] of [valid, invalid].entries()) {
+        for (const [i, source] of sources.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`template-type-${status}-${i}`, source, status, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'template-recovery') {
       for (const [i, tail] of braceTails.entries()) {
         example('tag-recovery-' + i, 'tag`${T' + tail, 1)
@@ -2672,7 +2702,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
