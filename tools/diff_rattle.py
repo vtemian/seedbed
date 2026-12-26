@@ -73,6 +73,7 @@ def main() -> int:
         trees = diff_ast.selected(diff_ast.FIXTURES, "") + diff_ast.selected(diff_ast.REJECTS, "")
     suffix = args.suffix or ""
     compare(args.bin_dir / f"tokens{suffix}", tokens)
+    compare(args.bin_dir / f"tokens{suffix}", tokens, "--batched")
     compare(args.bin_dir / f"tree{suffix}", trees)
     compare(args.bin_dir / f"tree{suffix}", trees, "--owned")
     if counts(REFERENCE / "bench", trees) != counts(args.bin_dir / f"bench{suffix}", trees):

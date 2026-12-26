@@ -4,7 +4,7 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-use seedbed_python::{LexError, tokenize};
+use seedbed_python::{LexError, tokenize, tokenize_batched};
 
 fn offset(error: LexError) -> usize {
     match error {
@@ -24,13 +24,19 @@ fn offset(error: LexError) -> usize {
 }
 
 fn main() -> ExitCode {
-    let Some(path) = env::args().nth(1) else {
+    let mut args = env::args().skip(1);
+    let Some(path) = args.next() else {
         return ExitCode::from(2);
     };
     let Ok(source) = fs::read(&path) else {
         return ExitCode::from(2);
     };
-    match tokenize(&source) {
+    let result = match args.next() {
+        Some(flag) if flag == "--batched" && args.next().is_none() => tokenize_batched(&source),
+        None => tokenize(&source),
+        _ => return ExitCode::from(2),
+    };
+    match result {
         Ok(tokens) => {
             for token in &tokens {
                 println!(

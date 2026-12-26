@@ -21,10 +21,12 @@ For the full comparison, run `make -C rattle/python check` from the repository r
 with CPython 3.14.10 and the pinned Rust toolchain installed. This checks generated
 files and runs the Rattle tests. It checks the Rust reference against CPython,
 then compares both implementations' output and exit codes on the same fixtures,
-including rejection offsets. It runs the Rattle tree dumper twice on each
-input. The second run passes `--owned` after the path to exercise the owned
-token vector. It also checks that the benchmarks accept the
-same paths and count the same bytes and tokens. Both project modes process
+including rejection offsets. It runs both dumpers twice on each input.
+The second token dump passes `--batched` after the path to compare every
+token kind and byte range from `tokenize_batched`. The second tree dump
+passes `--owned` to exercise the batched tokenizer and owned token vector.
+It also checks that the benchmarks accept the same paths and count the
+same bytes and tokens. Both project modes process
 a batch with repeated files, size changes and a syntax error in both orders.
 Use `make -C rattle/python corpus` for
 the same Rust comparison over Python's standard library.
@@ -32,6 +34,15 @@ the same Rust comparison over Python's standard library.
 For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/checkout/rattle`
 to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
 directory containing `bootstrap.sh`.
+
+## Batched tokenization
+
+`tokenize_batched` accepts one source file and returns the full token stream.
+It reads runs of ordinary names, spaces, brackets and punctuation in a loop.
+A newline ends the run. Interpolation and ambiguous spellings use the existing
+lexer routines. The native contracts cover progress, encoding, source text
+and EOF. The unit tests compare tokens and lexical errors with `tokenize`.
+The linked whole-parser proof still uses `tokenize`.
 
 ## Reusing parser buffers
 
@@ -173,9 +184,10 @@ including transitions out of the smallest band. These thresholds do not
 bound an individual file's working set.
 
 The project drivers use the same timed loop. Rust keeps its token vector
-and calls `parse_checked`. Rattle records the full token count and passes
-the vector to `parse_checked_reusing`. It clears the tree after each
-successful parse and reuses the storage and memo table across the batch.
+and calls `parse_checked`. Rattle calls `tokenize_batched`, records the full
+token count and passes the vector to `parse_checked_reusing`. It clears the
+tree after each successful parse and reuses the storage and memo table
+across the batch.
 The timer includes clearing the tree, any intermediate releases and
 dropping the final parser buffers. The separate `bench` program still
 trains and times the borrowed API.
