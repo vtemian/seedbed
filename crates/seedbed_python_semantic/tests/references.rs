@@ -4,7 +4,7 @@ mod tests {
 
     use seedbed_python_ast::Ast;
     use seedbed_python_semantic::{
-        Annotations, BindingId, Reference, ReferenceKind, Resolution, ScopeKind, Semantic,
+        BindingId, Dialect, Reference, ReferenceKind, Resolution, ScopeKind, Semantic,
     };
 
     struct File {
@@ -12,16 +12,16 @@ mod tests {
         semantic: Semantic,
     }
 
-    fn read_with(source: &str, annotations: Annotations) -> File {
+    fn read_with(source: &str, dialect: Dialect) -> File {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, annotations);
+        let semantic = Semantic::new(&ast, dialect);
         File { ast, semantic }
     }
 
     fn read(source: &str) -> File {
-        read_with(source, Annotations::Deferred)
+        read_with(source, Dialect::module(14))
     }
 
     fn last<'file>(file: &'file File, name: &str) -> &'file Reference {
@@ -437,16 +437,19 @@ mod tests {
     }
 
     #[test]
-    fn the_keyword_fields_of_a_typed_dict_are_types_before_python_3_14() {
+    fn the_keyword_fields_of_a_typed_dict_are_types_before_python_3_13() {
         let source = "from typing import TypedDict\nTypedDict('X', f='A', total='B')\nTypedDict('Y', None, g='C')\nTypedDict('Z', {}, h='D')\n";
-        let eager = read_with(source, Annotations::Evaluated);
-        let quoted: Vec<&str> = eager
-            .semantic
-            .quoted()
-            .map(|(_, quoted)| quoted.annotation.ast().source())
-            .collect();
-        assert_eq!(quoted, ["A", "C"]);
-        assert_eq!(quoted_in(source), Vec::<String>::new());
+        let quoted = |dialect: Dialect| -> Vec<String> {
+            let file = read_with(source, dialect);
+            let quoted = file.semantic.quoted();
+            quoted
+                .map(|(_, quoted)| quoted.annotation.ast().source().to_owned())
+                .collect()
+        };
+        assert_eq!(quoted(Dialect::module(12)), ["A", "C"]);
+        assert_eq!(quoted(Dialect::stub(12)), ["A", "C"]);
+        assert!(quoted(Dialect::module(13)).is_empty());
+        assert!(quoted(Dialect::module(14)).is_empty());
     }
 
     #[test]
@@ -464,8 +467,8 @@ mod tests {
     fn names_in_a_quoted_annotation_are_references() {
         let source =
             "x: 'list[Foo]' = 1\ndef f(a: \"dict[str, 'Foo']\") -> 'Foo': pass\nclass Foo: pass\n";
-        for annotations in [Annotations::Deferred, Annotations::Evaluated] {
-            let file = read_with(source, annotations);
+        for dialect in [Dialect::module(14), Dialect::module(10)] {
+            let file = read_with(source, dialect);
             let found: Vec<(&str, String, bool)> = file
                 .semantic
                 .references()
@@ -541,7 +544,7 @@ mod tests {
 
     #[test]
     fn a_string_given_to_a_typing_call_as_a_type_is_quoted() {
-        let cases: [(&str, &[&str]); 22] = [
+        let cases: [(&str, &[&str]); 24] = [
             ("from .typing import cast\ncast('A', x)\n", &[]),
             ("from typing import cast\ncast('A', 'B')\n", &["A"]),
             (
@@ -550,7 +553,7 @@ mod tests {
             ),
             ("import typing\ntyping.cast(list['A'], x['B'])\n", &["A"]),
             ("import typing_extensions as t\nt.cast('A', x)\n", &["A"]),
-            ("from typing import *\ncast('A', x)\n", &["A"]),
+            ("from typing import *\ncast('A', x)\n", &[]),
             (
                 "from typing import TypeVar\nTypeVar('T', 'A', 'B')\n",
                 &["A", "B"],
@@ -561,11 +564,11 @@ mod tests {
             ),
             (
                 "from typing import ParamSpec\nParamSpec('P', bound='A', default=['B'])\n",
-                &["A", "B"],
+                &[],
             ),
             (
                 "from typing import TypeVarTuple\nTypeVarTuple('Ts', default='A')\n",
-                &["A"],
+                &[],
             ),
             (
                 "from typing import NewType\nNewType('N', 'A')\nNewType(name='N', tp='B')\n",
@@ -577,11 +580,19 @@ mod tests {
             ),
             (
                 "from typing import ForwardRef\nForwardRef('A', module='B')\nForwardRef(arg='C')\n",
-                &["A", "C"],
+                &[],
             ),
             (
                 "from annotationlib import ForwardRef\nForwardRef('A')\n",
-                &["A"],
+                &[],
+            ),
+            (
+                "from _typeshed import cast, TypeAlias\ncast('A', x)\ny: TypeAlias = 'B'\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import TypeVar, NewType\nTypeVar('T', *r, 'A')\nNewType(*r, 'B')\n",
+                &["A", "B"],
             ),
             (
                 "from typing import cast, Literal, Annotated\ncast(Literal['A'], x)\ncast(Annotated['B', 'C'], x)\ncast(\"Literal['D']\", x)\n",
@@ -640,11 +651,11 @@ mod tests {
             ),
             (
                 "if x:\n  from typing import cast\nelse:\n  def cast(a, b): return b\ncast('A', x)\n",
-                &["A"],
+                &[],
             ),
             (
                 "try:\n  from typing import TypeVar\nexcept ImportError:\n  TypeVar = None\nTypeVar('T', bound='A')\n",
-                &["A"],
+                &[],
             ),
             (
                 "def f():\n  global cast\n  from typing import cast\ndef g(): cast('A', x)\n",
@@ -656,7 +667,7 @@ mod tests {
             ),
             (
                 "from typing import *\ndef f(cast): cast('A', x)\ndef g(): cast('B', x)\n",
-                &["B"],
+                &[],
             ),
             ("import typing.io\ntyping.cast('A', x)\n", &["A"]),
         ];
@@ -666,11 +677,172 @@ mod tests {
     }
 
     #[test]
-    fn a_string_in_the_arguments_of_a_generic_base_is_quoted() {
-        let cases: [(&str, &[&str]); 6] = [
+    fn a_text_that_a_typing_call_may_take_as_a_type_is_a_forward_text() {
+        let cases: [(&str, &[&str]); 10] = [
             ("class C(Base['A']): pass\n", &["A"]),
-            ("class C(m.Base[int, list['A']]): pass\n", &["A"]),
-            ("class C[T](Base['T']): pass\n", &["T"]),
+            (
+                "class C(m.Base[int, \"dict['A', f('no')]\"]): pass\n",
+                &["A", "dict['A', f('no')]"],
+            ),
+            ("class C(make('no'), key=x['no']): pass\n", &[]),
+            (
+                "from typing import ForwardRef\nForwardRef('A', owner='no')\n",
+                &["A"],
+            ),
+            (
+                "import annotationlib\nannotationlib.ForwardRef(\"list['A']\")\n",
+                &["A", "list['A']"],
+            ),
+            (
+                "from typing import ParamSpec\nParamSpec('no', bound='A', default=['B'])\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import *\nTypeVarTuple('no', default='A')\n",
+                &["A"],
+            ),
+            (
+                "if a: from typing import cast\nelse: from other import cast\ncast('A', 'no')\n",
+                &["A"],
+            ),
+            ("from other import ForwardRef\nForwardRef('no')\n", &[]),
+            ("from typing import ForwardRef\nForwardRef(f('no'))\n", &[]),
+        ];
+        for (source, expected) in cases {
+            let file = read(source);
+            let found = file.semantic.forward_texts(&file.ast);
+            let mut found: Vec<&str> = found.iter().map(|text| text.ast().source()).collect();
+            found.sort_unstable();
+            assert_eq!(found, expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_typing_name_is_what_it_was_last_bound_to() {
+        let cases: [(&str, &[&str]); 8] = [
+            (
+                "from typing import cast\ndef f(): cast('A', x)\ncast('B', x)\ndef cast(a, b): pass\ncast('C', x)\n",
+                &["B"],
+            ),
+            (
+                "from typing import Optional\ndef f(): Optional['A']\nOptional['B']\nOptional = dict()\n",
+                &["B"],
+            ),
+            (
+                "if a:\n  from other import List\nelse:\n  from typing import List\nList['A']\n",
+                &["A"],
+            ),
+            ("if a: list = 1\nlist['A']\ndict['B']\n", &["B"]),
+            (
+                "from typing import List\ndef f(): List['A']\ndel List\n",
+                &[],
+            ),
+            (
+                "from typing import List\nif a: del List\nList['A']\n",
+                &["A"],
+            ),
+            (
+                "from typing import cast\ntry: pass\nexcept E as cast: cast('A', x)\ncast('B', x)\n",
+                &["B"],
+            ),
+            ("from other import *\nlist['A']\nList['B']\n", &["A"]),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_typing_call_inside_a_quoted_type_takes_types() {
+        let cases: [(&str, &[&str]); 3] = [
+            (
+                "from typing import cast\ny: \"cast('A', 'B')\"\n",
+                &["cast('A', 'B')", "A"],
+            ),
+            (
+                "from typing import cast\ncast(\"cast('A', 'B')\", x)\n",
+                &["cast('A', 'B')", "A"],
+            ),
+            (
+                "from typing import cast, List\ncast(\"f(cast('List[A]', 1), 'n')\", x)\n",
+                &["f(cast('List[A]', 1), 'n')", "List[A]"],
+            ),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_text_found_to_be_a_type_is_read_like_a_quoted_annotation() {
+        let cases: [(&str, &[&str]); 5] = [
+            (
+                "from other import Literal\nfrom typing import cast\ncast(\"Literal['A']\", x)\n",
+                &["Literal['A']", "A"],
+            ),
+            (
+                "from typing import cast\ncast(\"f(list['A'])\", x)\n",
+                &["f(list['A'])", "A"],
+            ),
+            (
+                "from other import Annotated\nfrom typing import cast\ncast(\"Annotated[int, list['A']]\", x)\n",
+                &["Annotated[int, list['A']]", "A"],
+            ),
+            (
+                "from typing import cast\ndef f():\n  from typing import List\n  cast(\"f(List['A'])\", x)\ncast(\"f(List['B'])\", x)\n",
+                &["f(List['B'])", "f(List['A'])", "A"],
+            ),
+            (
+                "import typing as t\nt.cast(\"t.Literal['A', list['B']]\", x)\n",
+                &["t.Literal['A', list['B']]"],
+            ),
+        ];
+        for (source, expected) in cases {
+            let mut found = quoted_in(source);
+            let mut expected = expected.to_vec();
+            found.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(found, expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn no_text_inside_a_literal_is_a_type() {
+        let source = "from typing import List, Literal, cast\nx: Literal[List['A'], cast('B', 1)]\nLiteral[list['C']]\ny: \"Literal[list['D']]\"\n";
+        assert_eq!(quoted_in(source), ["Literal[list['D']]"]);
+        assert_eq!(quoted_in("x: Literal['A']\n"), ["A"]);
+        assert_eq!(quoted_in("from typing import *\nx: Literal['A']\n"), ["A"]);
+    }
+
+    #[test]
+    fn the_extra_items_of_a_class_that_ends_in_a_typed_dict_are_a_type() {
+        let bases = [
+            ("class B(TypedDict): pass", "B", true),
+            ("class A(TypedDict): pass\nclass B(A): pass", "B[int]", true),
+            ("B = TypedDict('n', {})", "B", true),
+            ("B: type = TypedDict('n', {})", "B", true),
+            ("class B:\n  class C(TypedDict): pass", "B.C", true),
+            ("pass", "TypedDict[int]", true),
+            ("class B(dict): pass", "B", false),
+            ("class A(TypedDict): pass\nB = A", "B", false),
+            ("class B(TypedDict): pass\nB = dict", "B", false),
+            ("pass", "K", false),
+        ];
+        for (before, base, is_type) in bases {
+            let source = format!(
+                "from typing import TypedDict\n{before}\nclass K({base}, extra_items='E'): pass\n"
+            );
+            let is_read = quoted_in(&source).contains(&"E".to_owned());
+            assert_eq!(is_read, is_type, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_string_in_the_arguments_of_a_known_generic_base_is_quoted() {
+        let cases: [(&str, &[&str]); 6] = [
+            ("class C(list['A']): pass\n", &["A"]),
+            ("class C(m.Base['B', list['A']]): pass\n", &["A"]),
+            ("class C[T](set['T']): pass\n", &["T"]),
             (
                 "from typing import Literal\nclass C(Base[Literal['A']]): pass\n",
                 &[],
@@ -685,7 +857,7 @@ mod tests {
 
     #[test]
     fn a_name_quoted_in_a_typing_call_resolves_like_any_other() {
-        let source = "from typing import cast\ndef f(x):\n  return cast('Foo', x)\nclass Foo: pass\nclass Bar[T](Base['T']): pass\n";
+        let source = "from typing import cast\ndef f(x):\n  return cast('Foo', x)\nclass Foo: pass\nclass Bar[T](list['T']): pass\n";
         let file = read(source);
         let foo = last(&file, "Foo");
         assert_eq!(describe(&file, foo.resolution), "Module");

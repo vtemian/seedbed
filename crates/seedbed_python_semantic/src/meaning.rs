@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use seedbed_python::{Expr, NodeId, NodeKind};
@@ -8,9 +8,10 @@ use seedbed_python_ast::{Ast, NodeType};
 use crate::Semantic;
 use crate::builtins::is_builtin;
 use crate::id::{BindingId, SymbolId, position};
-use crate::qualified::{Named, QualifiedName, of_binding};
-use crate::reaching::{reaches, reaching};
-use crate::reference::Reference;
+use crate::qualified::{Named, QualifiedName, Root, of_binding};
+use crate::reaching::{close, reaches, reaching, within};
+use crate::reference::{Reference, Resolution};
+use crate::resolve::of_module;
 use crate::scope::{Place, ScopeKind};
 
 pub(crate) struct Meanings {
@@ -22,6 +23,7 @@ struct Meaning {
     names: Vec<Option<QualifiedName>>,
     places: Vec<usize>,
     asks_unbound: bool,
+    absolute: HashSet<String>,
 }
 
 struct Callees {
@@ -80,10 +82,17 @@ impl Meaning {
             | ScopeKind::TypeAlias
             | ScopeKind::Annotation => false,
         };
+        let absolute = names
+            .iter()
+            .flatten()
+            .filter(|name| name.root == Root::Absolute)
+            .map(|name| name.path.clone())
+            .collect();
         Self {
             names,
             places,
             asks_unbound,
+            absolute,
         }
     }
 
@@ -124,6 +133,11 @@ impl Callees {
     }
 }
 
+pub(crate) fn is_ever(model: &Semantic, ast: &Ast, id: SymbolId, paths: &[&str]) -> bool {
+    let meaning = model.meanings.symbols[id.at()].get_or_init(|| Meaning::new(model, ast, id));
+    meaning.asks_unbound || paths.iter().any(|path| meaning.absolute.contains(*path))
+}
+
 pub(crate) fn add_reached<'model>(
     model: &'model Semantic,
     ast: &Ast,
@@ -140,7 +154,42 @@ pub(crate) fn add_reached<'model>(
         }
         return false;
     }
+    if let Some(enough) = found.enough() {
+        let reached = close(model, id, reference, enough);
+        found.add_distinct(meaning.of(&model.symbol(id).bindings, &reached));
+        return false;
+    }
+    if let Some(left) = found.left() {
+        let reached = within(model, id, reference, left);
+        found.scan(reached.scanned, reached.reaching.is_none());
+        let Some(reached) = reached.reaching else {
+            return false;
+        };
+        found.add_distinct(meaning.of(&model.symbol(id).bindings, &reached.bindings));
+        return meaning.asks_unbound && reached.may_be_unbound;
+    }
     let reached = reaching(model, id, reference);
     found.add_distinct(meaning.of(&model.symbol(id).bindings, &reached.bindings));
     meaning.asks_unbound && reached.may_be_unbound
+}
+
+pub(crate) fn every_name(model: &Semantic, ast: &Ast, id: SymbolId) -> Vec<QualifiedName> {
+    let mut found = Vec::new();
+    let mut next = Some(id);
+    while let Some(id) = next {
+        let meaning = model.meanings.symbols[id.at()].get_or_init(|| Meaning::new(model, ast, id));
+        found.extend(meaning.names.iter().flatten().cloned());
+        next = match of_module(model, model.symbol(id).name) {
+            Resolution::Symbol(outside) if outside != id => Some(outside),
+            Resolution::Symbol(_)
+            | Resolution::ClassCell(_)
+            | Resolution::ClassAttribute
+            | Resolution::ModuleAttribute
+            | Resolution::Builtin
+            | Resolution::BuiltinOrStar
+            | Resolution::StarImport
+            | Resolution::Unresolved => None,
+        };
+    }
+    found
 }

@@ -9,7 +9,7 @@ mod tests {
     };
     use seedbed_python::NodeId;
     use seedbed_python_ast::{Ast, LineIndex};
-    use seedbed_python_semantic::{Annotations, Semantic};
+    use seedbed_python_semantic::{Dialect, Semantic};
 
     struct Read {
         index: ProjectIndex,
@@ -27,6 +27,8 @@ mod tests {
         Some(Module {
             name: package.unwrap_or(stem).replace('/', "."),
             is_package: package.is_some(),
+            is_private: false,
+            is_in_package: false,
         })
     }
 
@@ -34,7 +36,7 @@ mod tests {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         let role = if path.starts_with("test") {
             Role::Test
         } else {
@@ -1073,12 +1075,14 @@ def plain(): pass
             let module = Module {
                 name: "util".to_owned(),
                 is_package: false,
+                is_private: false,
+                is_in_package: false,
             };
             let file = SourceFile {
                 path: path.to_owned(),
                 role: Role::Production,
             };
-            let semantic = Semantic::new(&ast, Annotations::Deferred);
+            let semantic = Semantic::new(&ast, Dialect::module(14));
             FileFacts::new(&file, Some(module), &ast, &semantic)
         };
         let index = ProjectIndex::new(vec![
@@ -1188,6 +1192,17 @@ class TestC:
             "class Filter n.py:3",
         ];
         assert_eq!(unread(&read), expected);
+    }
+
+    #[test]
+    fn a_name_in_a_text_that_a_typing_call_may_take_as_a_type_is_read() {
+        let source = "from typing import ForwardRef
+class A: pass
+class B: pass
+ForwardRef('list[A]', owner='B')
+";
+        let read = read(&[("m.py", source)]);
+        assert_eq!(unread(&read), ["class B m.py:3"]);
     }
 
     #[test]

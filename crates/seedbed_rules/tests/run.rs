@@ -58,7 +58,7 @@ mod tests {
     fn functions(file: &FileContext<'_>, found: &mut Diagnostics) {
         for function in file.ast.functions() {
             let name = file.ast.function_name(function).unwrap_or_default();
-            found.push(file, function, name.to_owned());
+            found.push(file, function, name.into_owned());
         }
     }
 
@@ -344,7 +344,7 @@ mod tests {
         let root = project(
             "refused",
             &[
-                ("a.py", b"def run(): pass\n"),
+                ("a.py", b"def run() -> None: pass\n"),
                 ("b.py", b"def g(): pass\nx = = 1\n"),
             ],
         );

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use seedbed_python::{
@@ -16,10 +17,10 @@ pub(super) enum Form {
     Other,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Bound<'file> {
     pub(super) node: NodeId,
-    pub(super) name: &'file str,
+    pub(super) name: Cow<'file, str>,
     pub(super) form: Form,
 }
 
@@ -36,14 +37,16 @@ const BINDING: [NodeType; 9] = [
 ];
 
 pub(super) fn first_bindings(ast: &Ast, counted: fn(Form) -> bool) -> Vec<Bound<'_>> {
-    let mut first: HashMap<&str, Bound<'_>> = HashMap::new();
+    let mut first: HashMap<Cow<'_, str>, Bound<'_>> = HashMap::new();
     for bound in ast.of_kinds(&BINDING).filter_map(|node| binding(ast, node)) {
         if !counted(bound.form) {
             continue;
         }
-        let kept = first.entry(bound.name).or_insert(bound);
-        if ast.range(bound.node).start < ast.range(kept.node).start {
-            *kept = bound;
+        let is_earliest = first
+            .get(&bound.name)
+            .is_none_or(|kept| ast.range(bound.node).start < ast.range(kept.node).start);
+        if is_earliest {
+            first.insert(bound.name.clone(), bound);
         }
     }
     first.into_values().collect()
@@ -73,7 +76,7 @@ fn binding(ast: &Ast, node: NodeId) -> Option<Bound<'_>> {
     let (range, form) = bound_range(ast, ast.kind(node))?;
     Some(Bound {
         node,
-        name: ast.text(range),
+        name: ast.identifier(range),
         form,
     })
 }
@@ -124,6 +127,6 @@ fn captured(kind: &NodeKind) -> Option<TextRange> {
 fn is_owner(ast: &Ast, node: NodeId) -> bool {
     matches!(
         ast.kind(node),
-        NodeKind::Expr(Expr::Name { id, .. }) if matches!(ast.text(*id), "self" | "cls")
+        NodeKind::Expr(Expr::Name { id, .. }) if matches!(&*ast.identifier(*id), "self" | "cls")
     )
 }

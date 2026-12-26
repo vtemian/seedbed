@@ -1,13 +1,13 @@
 #[cfg(test)]
 mod tests {
     use seedbed_python_ast::Ast;
-    use seedbed_python_semantic::{Annotations, Semantic};
+    use seedbed_python_semantic::{Dialect, Semantic};
 
     fn exports(source: &str) -> Option<(Vec<String>, bool)> {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         let exports = semantic.exports(&ast)?;
         for export in &exports.names {
             assert!(ast.text(export.range).starts_with(['"', '\'']));

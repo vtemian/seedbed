@@ -42,7 +42,8 @@ fn is_one_statement(function: &Function<'_>) -> bool {
 
 fn is_passed_by_name(index: &ProjectIndex, function: &Function<'_>) -> bool {
     let name = &function.definition.name;
-    index.is_value(name)
-        || function.owner() == Owner::Class && index.is_value(&format!(".{}", function.name))
+    let may_be_value = |name: &str| index.is_value(name) || index.is_half_read(name);
+    may_be_value(name)
+        || function.owner() == Owner::Class && may_be_value(&format!(".{}", function.name))
         || index.is_ambiguous(name)
 }

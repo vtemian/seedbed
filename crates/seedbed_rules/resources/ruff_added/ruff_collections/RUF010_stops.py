@@ -1,0 +1,12 @@
+def f(x, y):
+    print(f"{str(x)=} {str(x)}")
+    print(f"{repr(*x)} {str(y)}")
+    print(f"{str(y)} {repr(*x)} {ascii(y)}")
+    print(f"{str(*x)} {ascii(y)}")
+    print(f"{x=} {str(y)}")
+    print(f"{str(x)=!r} {str(y)}")
+    print(f"{str(x)=}" f"{str(y)}" f"{repr(*x)}" f"{str(y)}" "a" f"{ascii(x)}")
+    print(f"{f'{str(x)=}'} {str(y)}")
+    print(f"{str(*x)} {f'a'} {str(y)}" f"{str(y)} {f'b'}")
+    print(f"{str(x)=}" " plain " f"{str(y)}" r"r" f"{str(*x)}" "b" f"c{str(y)}")
+    print(f"{str(x)=!s} {str(y)} {repr(x)=:>5} {str(y)}")

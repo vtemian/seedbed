@@ -29,7 +29,7 @@ mod tests {
     fn functions(file: &FileContext<'_>, found: &mut Diagnostics) {
         for function in file.ast.functions() {
             let name = file.ast.function_name(function).unwrap_or_default();
-            found.push_named(file, function, name, format!("function {name}"));
+            found.push_named(file, function, &name, format!("function {name}"));
         }
     }
 

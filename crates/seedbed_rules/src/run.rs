@@ -9,12 +9,17 @@ use seedbed_project::{
 };
 use seedbed_python::TextRange;
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
-use seedbed_python_semantic::{Annotations, Semantic};
+use seedbed_python_semantic::{Dialect, Semantic};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
+use crate::ruff::Shared;
 use crate::rule::{Check, Rule};
 use crate::timings::{Stopwatch, Timings};
 
+const DEFAULT_TARGET: PythonVersion = PythonVersion {
+    major: 3,
+    minor: 11,
+};
 pub(crate) const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
     major: 3,
     minor: 14,
@@ -28,11 +33,13 @@ pub struct Place<'run> {
 }
 
 pub struct FileContext<'run> {
+    pub(crate) shared: Shared,
     pub place: Place<'run>,
     pub ast: &'run Ast,
     pub semantic: &'run Semantic,
     pub config: &'run Config,
     pub module: Option<&'run Module>,
+    pub root: &'run Path,
 }
 
 pub struct RefusedFile<'run> {
@@ -330,7 +337,7 @@ impl Runner<'_> {
         let parsed = Ast::read(source);
         let parse = watch.lap();
         let parsed = parsed.map(|ast| {
-            let semantic = Semantic::new(&ast, annotations(self.config));
+            let semantic = Semantic::new(&ast, dialect(self.config, &file.path));
             let module = roots.module_of(&file.path);
             Parsed {
                 ast,
@@ -375,11 +382,13 @@ impl Runner<'_> {
         parsed: &'run Parsed,
     ) -> FileContext<'run> {
         FileContext {
+            shared: Shared::default(),
             place: Place::new(at, file, parsed.ast.source().as_bytes()),
             ast: &parsed.ast,
             semantic: &parsed.semantic,
             config: self.config,
             module: parsed.module.as_ref(),
+            root: self.root,
         }
     }
 
@@ -465,9 +474,24 @@ fn looked_at(report: &Report, scope: Scope, entry: AllowEntry<'_>) -> bool {
     scope == Scope::Whole || report.files.iter().any(|file| entry.is_about(&file.path))
 }
 
-fn annotations(config: &Config) -> Annotations {
-    match config.target {
-        Some(target) if target >= DEFERRED_ANNOTATIONS => Annotations::Deferred,
-        Some(_) | None => Annotations::Evaluated,
+fn dialect(config: &Config, path: &str) -> Dialect {
+    let minor = lowest_minor(config);
+    if is_stub(path) {
+        return Dialect::stub(minor);
     }
+    Dialect::module(minor)
+}
+
+pub(crate) fn lowest_minor(config: &Config) -> u32 {
+    let target = config.target.unwrap_or(DEFAULT_TARGET);
+    if target.major > DEFAULT_TARGET.major {
+        return u32::MAX;
+    }
+    target.minor
+}
+
+pub(crate) fn is_stub(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "pyi")
 }

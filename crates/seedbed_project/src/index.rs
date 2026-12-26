@@ -47,11 +47,13 @@ pub struct Decorator {
     pub node: NodeId,
     pub written: Option<String>,
     pub names: Vec<String>,
+    pub is_half_read: bool,
 }
 
 pub struct Base {
     pub node: NodeId,
     pub names: Vec<String>,
+    pub is_half_read: bool,
 }
 
 pub struct Definition {
@@ -121,6 +123,8 @@ pub struct ProjectIndex {
     calls: BTreeMap<String, Vec<CallSite>>,
     names_read: HashSet<String>,
     unread: Vec<Unread>,
+    half_read: HashSet<String>,
+    is_lost: bool,
     saved: Duration,
 }
 
@@ -133,6 +137,7 @@ struct Merge {
 struct Reached {
     values: Vec<Vec<String>>,
     calls: Vec<Vec<String>>,
+    half_read: HashSet<String>,
     spent: Duration,
 }
 
@@ -174,6 +179,8 @@ impl ProjectIndex {
             merge.variables(FileId(at), file.variables);
             merge.calls(FileId(at), file.calls.into_iter().zip(reached.calls), start);
             merge.index.names_read.extend(file.names);
+            merge.index.half_read.extend(reached.half_read);
+            merge.index.is_lost |= file.is_lost;
         }
         let mut index = ProjectIndex {
             names: merge.names,
@@ -270,6 +277,25 @@ impl ProjectIndex {
     #[must_use]
     pub fn is_value(&self, name: &str) -> bool {
         self.values.contains_key(name)
+    }
+
+    #[must_use]
+    pub fn is_half_read(&self, name: &str) -> bool {
+        self.is_lost || self.half_read.contains(name)
+    }
+
+    #[must_use]
+    pub fn doubtful(&self) -> HashSet<DefinitionId> {
+        let definitions = self.definitions();
+        let half = definitions.filter(|(_, one)| {
+            one.bases.iter().any(|base| base.is_half_read)
+                || one.decorators.iter().any(|applied| applied.is_half_read)
+        });
+        let half: Vec<(DefinitionId, &Definition)> = half.collect();
+        let names: Vec<&str> = half.iter().map(|(_, one)| one.name.as_str()).collect();
+        let mut found = self.descendants(&names);
+        found.extend(half.iter().map(|(id, _)| *id));
+        found
     }
 
     #[must_use]
@@ -433,15 +459,17 @@ impl Merge {
                 node: decorator.node,
                 written: decorator.written,
                 names: self.denoted(&decorator.targets),
+                is_half_read: decorator.is_half,
             });
             let decorators = decorators.collect();
-            let bases = bases.into_iter().map(|(node, targets)| Base {
-                node,
+            let bases = bases.into_iter().map(|base| Base {
+                node: base.node,
                 names: {
-                    let mut names = self.denoted(&targets);
+                    let mut names = self.denoted(&base.targets);
                     names.retain(|name| !name.starts_with('.'));
                     names
                 },
+                is_half_read: base.is_half,
             });
             let bases = bases.collect();
             let id = DefinitionId(self.index.definitions.len());
@@ -459,11 +487,11 @@ impl Merge {
     }
 
     fn denoted(&mut self, targets: &[Target]) -> Vec<String> {
+        let mut seen: HashSet<String> = HashSet::new();
         let mut found: Vec<String> = Vec::new();
         for target in targets.iter().filter(|target| !target.path.is_empty()) {
-            let mut names = self.names.denoted(target, &mut self.settled);
-            names.retain(|name| !found.contains(name));
-            found.append(&mut names);
+            let names = self.names.denoted(target, &mut self.settled).into_iter();
+            found.extend(names.filter(|name| seen.insert(name.clone())));
         }
         found
     }
@@ -483,7 +511,11 @@ impl Merge {
             names
         });
         let calls = calls.collect();
+        let half_read = file.half_read.iter();
+        let half_read = half_read.flat_map(|target| self.reached(target, &mut settled));
+        let half_read = half_read.collect();
         Reached {
+            half_read,
             values,
             calls,
             spent: started.elapsed(),

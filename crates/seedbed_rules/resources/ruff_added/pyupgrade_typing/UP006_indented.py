@@ -1,0 +1,15 @@
+from typing import List
+
+a: " List"
+b: "\tList"
+c: "\nList"
+d: "List\n"
+e: " " "List"
+f: """ List"""
+g: " (List)"
+h: "(\n List)"
+i: "\x20List"
+j: """\n  List"""
+k: u" List"
+l: "  # x\n List"
+m: "# x\nList"

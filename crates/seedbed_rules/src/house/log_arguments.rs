@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_project::Role;
@@ -120,7 +121,7 @@ fn track<'run>(file: &FileContext<'run>, node: NodeId, tainted: &mut Tainted<'ru
         tainted.extend(items);
     } else if !keeps {
         for name in names {
-            tainted.remove(name);
+            tainted.remove(&name);
         }
     }
 }
@@ -128,7 +129,7 @@ fn track<'run>(file: &FileContext<'run>, node: NodeId, tainted: &mut Tainted<'ru
 fn stored<'run>(
     file: &FileContext<'run>,
     targets: &[NodeId],
-) -> (HashSet<&'run str>, HashSet<&'run str>) {
+) -> (HashSet<Cow<'run, str>>, HashSet<Cow<'run, str>>) {
     let mut names = HashSet::new();
     let mut items = HashSet::new();
     let mut waiting: Vec<(NodeId, bool)> = targets.iter().map(|target| (*target, false)).collect();
@@ -137,7 +138,7 @@ fn stored<'run>(
             NodeKind::Expr(Expr::Name { id, ctx }) => {
                 let found = if item { &mut items } else { &mut names };
                 if item || matches!(ctx, ExprContext::Store) {
-                    found.insert(file.ast.text(*id));
+                    found.insert(file.ast.identifier(*id));
                 }
             }
             NodeKind::Expr(Expr::Subscript { value, .. }) => waiting.push((*value, true)),
@@ -192,7 +193,7 @@ fn check_call(
         };
         if keyword
             .arg
-            .is_some_and(|arg| file.ast.text(arg) == "exc_info")
+            .is_some_and(|arg| file.ast.identifier(arg) == "exc_info")
         {
             kept = kept || !is_off(file, keyword.value);
         } else {

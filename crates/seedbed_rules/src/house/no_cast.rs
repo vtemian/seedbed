@@ -36,6 +36,9 @@ fn is_cast(file: &FileContext<'_>, node: NodeId) -> bool {
     let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(node) else {
         return false;
     };
+    if !file.semantic.may_name(file.ast, Place::file(*func), &CASTS) {
+        return false;
+    }
     let names = file.semantic.qualified_names(file.ast, Place::file(*func));
     names
         .iter()

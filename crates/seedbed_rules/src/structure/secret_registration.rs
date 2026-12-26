@@ -135,6 +135,8 @@ fn referred(project: &ProjectContext<'_>, from: &Variable, node: NodeId) -> Vec<
     let module = Module {
         name: project.index.graph().name(indexed.module).to_owned(),
         is_package: indexed.path.ends_with("__init__.py"),
+        is_private: false,
+        is_in_package: false,
     };
     let qualified = file.semantic.qualified_names(file.ast, Place::file(node));
     let mut written: Vec<String> = qualified
@@ -203,7 +205,7 @@ fn body(ast: &Ast, class: NodeId) -> impl Iterator<Item = NodeId> + '_ {
 }
 
 fn method(ast: &Ast, class: NodeId, name: &str) -> Option<NodeId> {
-    body(ast, class).find(|child| ast.function_name(*child) == Some(name))
+    body(ast, class).find(|child| ast.function_name(*child).as_deref() == Some(name))
 }
 
 fn check_class(

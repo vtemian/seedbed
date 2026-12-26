@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use seedbed_project::Role;
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Operator, Stmt, TextRange};
 use seedbed_python_ast::{Ast, NodeType};
@@ -58,7 +60,7 @@ fn check_module(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn check_shapes(file: &FileContext<'_>, found: &mut Diagnostics) {
     for bound in first_bindings(file.ast, |form| form != Form::Rest) {
-        if let Some(message) = shape_fault(bound.name) {
+        if let Some(message) = shape_fault(&bound.name) {
             report(file, bound.node, message, found);
         }
     }
@@ -99,7 +101,7 @@ fn check_return(file: &FileContext<'_>, function: NodeId, found: &mut Diagnostic
         return;
     };
     let name = file.ast.function_name(function).unwrap_or_default();
-    if let Some(message) = return_fault(name, returns(file.ast, *annotation)) {
+    if let Some(message) = return_fault(&name, returns(file.ast, *annotation)) {
         report(file, function, message, found);
     }
 }
@@ -138,20 +140,20 @@ fn is_optional_form(ast: &Ast, annotation: NodeId) -> bool {
     let NodeKind::Expr(Expr::Subscript { value, slice, .. }) = ast.kind(annotation) else {
         return false;
     };
-    match last_segment(ast, *value) {
+    match &*last_segment(ast, *value) {
         "Optional" => true,
         "Union" => has_none_member(ast, *slice),
         _ => false,
     }
 }
 
-fn last_segment(ast: &Ast, node: NodeId) -> &str {
+fn last_segment(ast: &Ast, node: NodeId) -> Cow<'_, str> {
     if let NodeKind::Expr(Expr::Name { id: name, .. } | Expr::Attribute { attr: name, .. }) =
         ast.kind(node)
     {
-        return ast.text(*name);
+        return ast.identifier(*name);
     }
-    ""
+    Cow::Borrowed("")
 }
 
 fn has_none_member(ast: &Ast, slice: NodeId) -> bool {
@@ -182,7 +184,7 @@ fn check_class(file: &FileContext<'_>, class: NodeId, found: &mut Diagnostics) {
     let NodeKind::Stmt(Stmt::ClassDef { name, .. }) = file.ast.kind(class) else {
         return;
     };
-    let name = file.ast.text(*name);
+    let name = &*file.ast.identifier(*name);
     if GENERIC_SUFFIXES.iter().any(|suffix| name.ends_with(suffix)) {
         let message = format!("generic class name {name}; name what it is");
         report(file, class, message, found);

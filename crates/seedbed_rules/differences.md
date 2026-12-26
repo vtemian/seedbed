@@ -137,12 +137,6 @@ raw value.
 
 ## names
 
-### name-as-written
-
-The reference prints the NFKC form of a name, which is what CPython keeps. The rule compares and
-prints the name as it is written.
-`µ = 2` is reported as `µ` (U+00B5), not as `μ` (U+03BC).
-
 ### parameter-line
 
 The reference reports a parameter on the line of its `def` or `lambda`. The rule reports it on the
@@ -157,6 +151,12 @@ The reference follows an alias only when a type argument is its bare name, so a 
 arguments hides the list it stands for. The rule follows the alias either way: it is still a sequence
 type inside a sequence type.
 `type Tree[X] = list[X]` then `Tree[Tree[int]]`.
+
+### quoted-alias-argument
+
+The reference reads a string only inside an annotation. The rule also reads the string given to a
+generic type in an ordinary expression, where the string names a type as well.
+`X = list["X"]`.
 
 ### type-parameter-named-as-an-alias
 
@@ -313,12 +313,6 @@ confidence 60 with no ignore options.
 The reference reads `__all__` only from the assignment of a list or a tuple. The rule also reads the
 names that a module adds to it later, because a star import passes them on too.
 `__all__.extend(["makedirs", "removedirs", "renames"])`
-
-### name-as-written
-
-The reference prints the NFKC form of a name, which is what CPython keeps. The rule compares and
-prints the name as it is written.
-`µ = 2` is reported as `µ` (U+00B5), not as `μ` (U+03BC).
 
 ### noqa-comment
 

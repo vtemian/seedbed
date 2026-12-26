@@ -5,7 +5,6 @@ import builtins
 import importlib
 import re
 import sys
-import unicodedata
 from collections.abc import Callable
 from corpus import CORPUS
 from dataclasses import dataclass
@@ -225,10 +224,6 @@ def parameter_line(difference: Difference) -> bool:
     return False
 
 
-def name_as_written(difference: Difference) -> bool:
-    return written_otherwise(difference, shaped_name(difference))
-
-
 UNTYPED = re.compile(r"parameter (\S+) is annotated object or Any\b.*")
 NESTED_TYPE = "a tuple type is a type argument, or a list sits in a list or tuple"
 SEQUENCE_TYPES = ("list", "tuple", "Sequence")
@@ -262,14 +257,18 @@ def subscripted(node: ast.AST) -> str:
     return node.value.id if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) else ""
 
 
+def aliases_of_sequences(nodes: list[ast.AST]) -> set[str]:
+    assigned = [(node.name, node.value) for node in nodes if isinstance(node, ast.TypeAlias)]
+    assigned += [(target, node.value) for node in nodes if isinstance(node, ast.Assign) for target in node.targets]
+    return {
+        target.id for target, value in assigned if isinstance(target, ast.Name) and subscripted(value) in SEQUENCE_TYPES
+    }
+
+
 @cache
 def generic_argument_lines(source: Path) -> set[int]:
     nodes = list(ast.walk(ast.parse(source.read_bytes())))
-    assigned = [(node.name, node.value) for node in nodes if isinstance(node, ast.TypeAlias)]
-    assigned += [(target, node.value) for node in nodes if isinstance(node, ast.Assign) for target in node.targets]
-    aliases = {
-        target.id for target, value in assigned if isinstance(target, ast.Name) and subscripted(value) in SEQUENCE_TYPES
-    }
+    aliases = aliases_of_sequences(nodes)
     return {
         node.lineno
         for node in nodes
@@ -282,6 +281,24 @@ def generic_alias_argument(difference: Difference) -> bool:
     if difference.only_in != "seedbed" or not difference.message.startswith(NESTED_TYPE):
         return False
     return difference.line in generic_argument_lines(difference.source)
+
+
+@cache
+def quoted_argument_lines(source: Path) -> set[int]:
+    nodes = list(ast.walk(ast.parse(source.read_bytes())))
+    aliases = aliases_of_sequences(nodes)
+    return {
+        node.lineno
+        for node in nodes
+        if subscripted(node) in aliases.union(SEQUENCE_TYPES)
+        and any(isinstance(member, ast.Constant) and member.value in aliases for member in ast.walk(node.slice))
+    }
+
+
+def quoted_alias_argument(difference: Difference) -> bool:
+    if difference.only_in != "seedbed" or not difference.message.startswith(NESTED_TYPE):
+        return False
+    return difference.line in quoted_argument_lines(difference.source)
 
 
 def hidden_alias(difference: Difference) -> bool:
@@ -373,15 +390,6 @@ def listen_statement(difference: Difference) -> bool:
     return difference.only_in == "seedbed" and found and "listen" in source_line(difference).lower()
 
 
-def written_otherwise(difference: Difference, name: str | None) -> bool:
-    if name is None:
-        return False
-    if difference.only_in == "seedbed":
-        return unicodedata.normalize("NFKC", name) != name and name in source_line(difference)
-    words = re.findall(r"\w+", source_line(difference))
-    return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
-
-
 UNUSED = re.compile(r"unused (attribute|class|function|import|method|property|variable) '(.+)'")
 UNREACHABLE = re.compile(
     r"unreachable code after '\w+'|unreachable 'else' (?:block|expression)"
@@ -403,10 +411,6 @@ TYPING_CALLS = {"ForwardRef", "NewType", "ParamSpec", "TypeAliasType", "TypeVar"
 def unused_name(difference: Difference) -> str | None:
     found = UNUSED.fullmatch(difference.message)
     return None if found is None else found[2]
-
-
-def unused_name_as_written(difference: Difference) -> bool:
-    return written_otherwise(difference, unused_name(difference))
 
 
 def unreachable_code(difference: Difference) -> bool:
@@ -1058,9 +1062,10 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "use-outside-the-import-root": use_outside_the_import_root,
     },
     "log-arguments": {"wider-reference-names": wider_reference_names},
-    "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
+    "names": {"parameter-line": parameter_line},
     "nested-sequences": {
         "generic-alias-argument": generic_alias_argument,
+        "quoted-alias-argument": quoted_alias_argument,
         "type-parameter-named-as-an-alias": hidden_alias,
     },
     "no-coercion": {"keyword-arguments": keyword_arguments, "own-any": own_any},
@@ -1089,7 +1094,6 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     "untyped-collections": {"any-in-signature": any_mention},
     "unused": {
         "export-added-later": export_added_later,
-        "name-as-written": unused_name_as_written,
         "noqa-comment": noqa_comment,
         "quoted-type": quoted_type,
         "unreachable-code": unreachable_code,

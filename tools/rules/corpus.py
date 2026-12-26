@@ -71,6 +71,7 @@ def extract(row: Pinned, folder: Path) -> None:
                 path = folder / member.name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(kept(member.name, source.read()))
+        process.stdout.read()
     if process.returncode:
         raise SystemExit(f"{row.name}: git archive of {row.treeish} in {row.repository} failed")
 

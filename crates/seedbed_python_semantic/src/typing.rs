@@ -1,31 +1,28 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
-use seedbed_python::{Expr, NodeId, NodeKind, TextRange};
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
+use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::binding::BindingKind;
+use crate::dialect::Dialect;
 use crate::generics;
-use crate::id::NameId;
+use crate::id::{NameId, QuotedId};
 use crate::import::Import;
-use crate::reference::{Reference, ReferenceKind, Resolution};
+use crate::latest::Tree;
+use crate::reference::ReferenceKind;
 use crate::scope::Place;
-use crate::walk::{Context, Walker};
-use crate::{Annotations, Semantic};
+use crate::{Semantic, typed_dict};
 
-const MODULES: &[&str] = &["typing", "typing_extensions", "annotationlib"];
+const MODULES: &[&str] = &["typing", "typing_extensions", "_typeshed"];
 const MYPY: &str = "mypy_extensions";
+const ANNOTATIONS: &str = "annotationlib";
 
 const FUNCTIONS: &[TypeTaker] = &[
     TypeTaker {
         name: "cast",
         positions: 0..1,
         keywords: &["typ"],
-    },
-    TypeTaker {
-        name: "ForwardRef",
-        positions: 0..1,
-        keywords: &["arg"],
     },
     TypeTaker {
         name: "NewType",
@@ -48,16 +45,6 @@ const FUNCTIONS: &[TypeTaker] = &[
         keywords: &["bound", "default"],
     },
     TypeTaker {
-        name: "ParamSpec",
-        positions: 0..0,
-        keywords: &["bound", "default"],
-    },
-    TypeTaker {
-        name: "TypeVarTuple",
-        positions: 0..0,
-        keywords: &["default"],
-    },
-    TypeTaker {
         name: "NamedTuple",
         positions: 0..0,
         keywords: &[],
@@ -66,6 +53,24 @@ const FUNCTIONS: &[TypeTaker] = &[
         name: "TypedDict",
         positions: 0..0,
         keywords: &["extra_items"],
+    },
+];
+
+const FORWARD: &[TypeTaker] = &[
+    TypeTaker {
+        name: "ForwardRef",
+        positions: 0..1,
+        keywords: &["arg"],
+    },
+    TypeTaker {
+        name: "ParamSpec",
+        positions: 0..0,
+        keywords: &["bound", "default"],
+    },
+    TypeTaker {
+        name: "TypeVarTuple",
+        positions: 0..0,
+        keywords: &["default"],
     },
 ];
 
@@ -84,74 +89,180 @@ const ARGUMENT: TypeTaker = TypeTaker {
     keywords: &["type"],
 };
 
-struct TypeTaker {
+pub(crate) struct TypeTaker {
     name: &'static str,
     positions: Range<usize>,
     keywords: &'static [&'static str],
 }
 
-#[derive(Default)]
-pub(crate) struct TypeArguments {
-    nodes: HashSet<u32>,
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reading {
+    Type,
+    Value,
+    Literal,
+    AsAround,
 }
 
-impl TypeArguments {
-    pub(crate) fn of(model: &Semantic, ast: &Ast, annotations: Annotations) -> Self {
-        let mut found = Self::default();
-        found.nodes.extend(generics::types(model, ast));
-        let legacy = annotations == Annotations::Evaluated;
-        let names = typing_names(model);
-        let has_star = has_typing_star(model);
-        if names.is_empty() && !has_star {
-            return found;
+type Spot = (Option<QuotedId>, u32);
+
+#[derive(Default)]
+pub(crate) struct Readings<'model> {
+    model: Option<&'model Semantic>,
+    nodes: HashMap<Spot, Reading>,
+    quoted: HashMap<Spot, QuotedId>,
+    differs: bool,
+}
+
+impl<'model> Readings<'model> {
+    pub(crate) fn of(model: &'model Semantic, ast: &Ast) -> Self {
+        let mut found = Self {
+            model: Some(model),
+            ..Self::default()
+        };
+        let file = Tree {
+            model,
+            ast,
+            quoted: None,
+            unread: None,
+        };
+        generics::read(file, &mut found);
+        for (id, quoted) in model.quoted() {
+            found.quoted.insert(spot(quoted.place), id);
+            let tree = Tree {
+                ast: quoted.annotation.ast(),
+                quoted: Some(id),
+                ..file
+            };
+            generics::read(tree, &mut found);
         }
-        for reference in &model.references {
-            let is_star = has_star && reference.resolution == Resolution::StarImport;
-            if reference.kind != ReferenceKind::Load
-                || reference.place.quoted.is_some()
-                || !(is_star || names.contains(&reference.name))
-            {
-                continue;
-            }
-            if let Some(call) = call_of(ast, reference.place.node)
-                && let Some(taker) = taker(model, ast, reference, call.function)
-            {
-                found.nodes.extend(taker.types_in(ast, call.node, legacy));
-            }
-        }
+        typed_dict::read_extra_items(file, &mut found);
+        found.read_aliases(file);
+        found.read_calls(file);
         found
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
-        self.nodes.is_empty()
+    pub(crate) fn of_unread(&self, text: Place, ast: &Ast) -> Option<Self> {
+        let model = self.model?;
+        let tree = Tree {
+            model,
+            ast,
+            quoted: None,
+            unread: Some(text),
+        };
+        let mut found = Self {
+            model: Some(model),
+            ..Self::default()
+        };
+        generics::read(tree, &mut found);
+        for call in ast.of_kind(NodeType::Call) {
+            if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(call) {
+                found.read_call(tree, (call, *func));
+            }
+        }
+        Some(found)
     }
 
-    pub(crate) fn contains(&self, node: NodeId) -> bool {
-        self.nodes.contains(&node.0)
+    pub(crate) fn differs(&self) -> bool {
+        self.differs
+    }
+
+    pub(crate) fn get(&self, place: Place) -> Option<Reading> {
+        self.nodes.get(&spot(place)).copied()
+    }
+
+    pub(crate) fn quoted_at(&self, place: Place) -> Option<QuotedId> {
+        self.quoted.get(&spot(place)).copied()
+    }
+
+    pub(crate) fn add(&mut self, tree: Tree<'_>, node: NodeId, reading: Reading) {
+        if tree.unread.is_none() {
+            let (was_type, was_literal) = (tree.is_type(node), tree.is_literal(node));
+            self.differs |= match reading {
+                Reading::Type => !was_type || was_literal,
+                Reading::Value => was_type,
+                Reading::Literal => was_type && !was_literal,
+                Reading::AsAround => true,
+            };
+        }
+        self.nodes.insert(spot(tree.place(node)), reading);
+    }
+
+    fn read_aliases(&mut self, tree: Tree<'_>) {
+        for statement in tree.ast.of_kind(NodeType::AnnAssign) {
+            if let NodeKind::Stmt(Stmt::AnnAssign {
+                annotation,
+                value: Some(value),
+                ..
+            }) = tree.ast.kind(statement)
+                && is_alias(tree, *annotation)
+            {
+                self.add(tree, *value, Reading::Type);
+            }
+        }
+    }
+
+    fn read_calls(&mut self, file: Tree<'_>) {
+        let model = file.model;
+        let names = typing_names(model);
+        if names.is_empty() {
+            return;
+        }
+        for reference in &model.references {
+            if reference.kind != ReferenceKind::Load || !names.contains(&reference.name) {
+                continue;
+            }
+            let tree = Tree {
+                ast: model.tree(file.ast, reference.place),
+                quoted: reference.place.quoted,
+                ..file
+            };
+            if let Some(call) = call_of(tree.ast, reference.place.node) {
+                self.read_call(tree, call);
+            }
+        }
+    }
+
+    fn read_call(&mut self, tree: Tree<'_>, (call, function): (NodeId, NodeId)) {
+        if let Some(taker) = taker(tree, function) {
+            for node in taker.types_in(tree.ast, call, tree.model.dialect) {
+                self.add(tree, node, Reading::Type);
+            }
+        }
     }
 }
 
+fn spot(place: Place) -> Spot {
+    (place.quoted, place.node.0)
+}
+
+fn is_alias(tree: Tree<'_>, annotation: NodeId) -> bool {
+    tree.name(annotation).is_some_and(|name| {
+        let found = name.path.split_once('.');
+        found.is_some_and(|(module, member)| MODULES.contains(&module) && member == "TypeAlias")
+            && name.is(&name.path)
+    })
+}
+
 impl TypeTaker {
-    fn types_in(&self, ast: &Ast, call: NodeId, legacy: bool) -> Vec<u32> {
+    pub(crate) fn types_in(&self, ast: &Ast, call: NodeId, dialect: Dialect) -> Vec<NodeId> {
         match self.name {
             "NamedTuple" => return field_types(ast, call),
             "TypedDict" => {
-                return mapping_types(self, ast, call, legacy && may_name_fields(ast, call));
+                let has_keywords = dialect.has_typed_dict_keywords() && may_name_fields(ast, call);
+                return mapping_types(self, ast, call, has_keywords);
             }
             _ => {}
         }
         let mut found = Vec::new();
-        let mut counted = true;
         for (at, child) in ast.children(call).enumerate() {
-            counted = counted && !matches!(ast.kind(child), NodeKind::Expr(Expr::Starred { .. }));
             let takes_type = if let NodeKind::Keyword(keyword) = ast.kind(child) {
                 let name = keyword.arg.map(|name| ast.identifier(name));
                 name.is_some_and(|name| self.keywords.contains(&name.as_ref()))
             } else {
-                counted && at > 0 && self.positions.contains(&(at - 1))
+                at > 0 && self.positions.contains(&(at - 1))
             };
-            if takes_type && holds_text(ast, child) {
-                found.push(child.0);
+            if takes_type {
+                found.push(child);
             }
         }
         found
@@ -169,11 +280,11 @@ fn may_name_fields(ast: &Ast, call: NodeId) -> bool {
     }
 }
 
-fn mapping_types(taker: &TypeTaker, ast: &Ast, call: NodeId, legacy: bool) -> Vec<u32> {
+fn mapping_types(taker: &TypeTaker, ast: &Ast, call: NodeId, has_keywords: bool) -> Vec<NodeId> {
     let mut found = Vec::new();
     for (at, child) in ast.children(call).enumerate().skip(1) {
         if let NodeKind::Keyword(keyword) = ast.kind(child) {
-            let is_field = legacy
+            let is_field = has_keywords
                 && keyword
                     .arg
                     .is_some_and(|name| ast.identifier(name) != "total");
@@ -186,14 +297,14 @@ fn mapping_types(taker: &TypeTaker, ast: &Ast, call: NodeId, legacy: bool) -> Ve
             found.extend_from_slice(ast.list(*values));
         }
     }
-    holding_text(ast, found)
+    found
 }
 
 fn is_typed(taker: &TypeTaker, ast: &Ast, name: Option<TextRange>) -> bool {
     name.is_none_or(|name| taker.keywords.contains(&ast.identifier(name).as_ref()))
 }
 
-fn field_types(ast: &Ast, call: NodeId) -> Vec<u32> {
+fn field_types(ast: &Ast, call: NodeId) -> Vec<NodeId> {
     let mut found = Vec::new();
     for (at, child) in ast.children(call).enumerate().skip(1) {
         if let NodeKind::Keyword(keyword) = ast.kind(child) {
@@ -202,7 +313,7 @@ fn field_types(ast: &Ast, call: NodeId) -> Vec<u32> {
             found.extend(pair_types(ast, child));
         }
     }
-    holding_text(ast, found)
+    found
 }
 
 fn keyword_types(ast: &Ast, name: Option<TextRange>, value: NodeId) -> Vec<NodeId> {
@@ -232,32 +343,11 @@ fn items(ast: &Ast, node: NodeId) -> &[NodeId] {
     &[]
 }
 
-fn holding_text(ast: &Ast, nodes: Vec<NodeId>) -> Vec<u32> {
-    nodes
-        .into_iter()
-        .filter(|node| holds_text(ast, *node))
-        .map(|node| node.0)
-        .collect()
+pub(crate) fn is_typing_module(module: &str) -> bool {
+    matches!(module, MYPY | ANNOTATIONS) || MODULES.contains(&module)
 }
 
-struct TypingCall {
-    node: NodeId,
-    function: NodeId,
-}
-
-pub(crate) fn call(walker: &mut Walker<'_>, node: NodeId, context: Context) {
-    let is_in_file = walker.place(node).quoted.is_none();
-    for child in walker.ast.children(node) {
-        let takes_type = is_in_file && walker.types.contains(child);
-        walker.visit(child, context.names_types(takes_type));
-    }
-}
-
-fn is_typing_module(module: &str) -> bool {
-    module == MYPY || MODULES.contains(&module)
-}
-
-fn typing_names(model: &Semantic) -> HashSet<NameId> {
+pub(crate) fn typing_names(model: &Semantic) -> HashSet<NameId> {
     let bindings = model.bindings.iter().filter(|binding| {
         let BindingKind::Import(id) = binding.kind else {
             return false;
@@ -274,14 +364,14 @@ fn typing_names(model: &Semantic) -> HashSet<NameId> {
     bindings.map(|binding| binding.name).collect()
 }
 
-fn has_typing_star(model: &Semantic) -> bool {
+pub(crate) fn has_typing_star(model: &Semantic) -> bool {
     model.stars.iter().any(|star| {
         let module = star.module.as_deref();
-        star.level == 0 && module.is_some_and(|module| MODULES.contains(&module))
+        star.level == 0 && module.is_some_and(is_typing_module)
     })
 }
 
-fn call_of(ast: &Ast, name: NodeId) -> Option<TypingCall> {
+pub(crate) fn call_of(ast: &Ast, name: NodeId) -> Option<(NodeId, NodeId)> {
     let mut function = name;
     let mut node = ast.parent(function)?;
     if matches!(ast.kind(node), NodeKind::Expr(Expr::Attribute { .. })) {
@@ -291,45 +381,26 @@ fn call_of(ast: &Ast, name: NodeId) -> Option<TypingCall> {
     let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node) else {
         return None;
     };
-    (func.0 == function.0).then_some(TypingCall { node, function })
+    (func.0 == function.0).then_some((node, function))
 }
 
-fn taker(
-    model: &Semantic,
-    ast: &Ast,
-    reference: &Reference,
-    function: NodeId,
-) -> Option<&'static TypeTaker> {
-    if reference.resolution == Resolution::StarImport {
-        let is_name = function.0 == reference.place.node.0;
-        return named(model.name(reference.name)).filter(|_| is_name);
+fn taker(tree: Tree<'_>, function: NodeId) -> Option<&'static TypeTaker> {
+    let name = tree.name(function)?;
+    let (module, member) = name.path.split_once('.')?;
+    if !name.is(&name.path) {
+        return None;
     }
-    let names = model.qualified_names(ast, Place::file(function));
-    names.iter().find_map(|name| {
-        let (module, function) = name.path.split_once('.')?;
-        if !name.is(&name.path) {
-            return None;
-        }
-        if module == MYPY {
-            return ARGUMENTS.contains(&function).then_some(&ARGUMENT);
-        }
-        named(function).filter(|_| MODULES.contains(&module))
-    })
+    if module == MYPY {
+        return ARGUMENTS.contains(&member).then_some(&ARGUMENT);
+    }
+    named(member).filter(|_| MODULES.contains(&module))
+}
+
+pub(crate) fn given_types(function: &str) -> Option<&'static TypeTaker> {
+    let forward = FORWARD.iter().find(|taker| taker.name == function);
+    forward.or_else(|| named(function))
 }
 
 fn named(function: &str) -> Option<&'static TypeTaker> {
     FUNCTIONS.iter().find(|taker| taker.name == function)
-}
-
-pub(crate) fn holds_text(ast: &Ast, argument: NodeId) -> bool {
-    let mut waiting = vec![argument];
-    while let Some(node) = waiting.pop() {
-        if matches!(ast.constant(node), Some(Constant::Text(_))) {
-            return true;
-        }
-        if !matches!(ast.kind(node), NodeKind::Expr(Expr::Call { .. })) {
-            waiting.extend(ast.children(node));
-        }
-    }
-    false
 }

@@ -3,7 +3,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use seedbed_python_ast::Ast;
-    use seedbed_python_semantic::{Annotations, Semantic};
+    use seedbed_python_semantic::{Dialect, Semantic};
 
     const MANY: usize = 12_000;
 
@@ -12,7 +12,7 @@ mod tests {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Evaluated);
+        let semantic = Semantic::new(&ast, Dialect::module(10));
         let references = semantic.references();
         let names = references.filter_map(|(_, reference)| {
             assert!(started.elapsed() < Duration::from_secs(30), "too slow");

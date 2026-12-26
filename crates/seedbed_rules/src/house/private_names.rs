@@ -15,7 +15,7 @@ pub(crate) const PRIVATE_NAMES: Rule = Rule {
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for bound in first_bindings(file.ast, |form| form != Form::Parameter) {
         let name = bound.name;
-        if !name.starts_with('_') || name == "_" || is_dunder(name) {
+        if !name.starts_with('_') || name == "_" || is_dunder(&name) {
             continue;
         }
         let kind = if bound.form == Form::Function {

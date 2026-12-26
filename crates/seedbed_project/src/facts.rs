@@ -4,8 +4,8 @@ use std::ops::Range;
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt, TextRange};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::{
-    BindingKind, Import, Place, QualifiedName, QuotedId, ReferenceKind, Resolution, Root,
-    ScopeKind, Semantic, StarImport,
+    BindingKind, Import, Place, QualifiedName, QuotedId, Reference, ReferenceKind, Resolution,
+    Root, ScopeKind, Semantic, StarImport, SymbolId,
 };
 
 use crate::discover::SourceFile;
@@ -15,6 +15,8 @@ use crate::role::Role;
 use crate::unread::{UnreadFact, names_unread};
 use crate::uses::names_read;
 
+const FEW_BINDINGS: usize = 64;
+const MOST_SCANNED: usize = 1 << 17;
 const LONGEST_CHAIN: usize = 64;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -75,6 +77,13 @@ pub(crate) struct DecoratorFact {
     pub(crate) node: NodeId,
     pub(crate) written: Option<String>,
     pub(crate) targets: Vec<Target>,
+    pub(crate) is_half: bool,
+}
+
+pub(crate) struct BaseFact {
+    pub(crate) node: NodeId,
+    pub(crate) targets: Vec<Target>,
+    pub(crate) is_half: bool,
 }
 
 pub(crate) struct DefinitionFact {
@@ -83,7 +92,7 @@ pub(crate) struct DefinitionFact {
     pub(crate) node: NodeId,
     pub(crate) statements: usize,
     pub(crate) decorators: Vec<DecoratorFact>,
-    pub(crate) bases: Vec<(NodeId, Vec<Target>)>,
+    pub(crate) bases: Vec<BaseFact>,
 }
 
 pub(crate) struct CallFact {
@@ -118,6 +127,8 @@ pub struct FileFacts {
     pub(crate) calls: Vec<CallFact>,
     pub(crate) names: HashSet<String>,
     pub(crate) unread: Vec<UnreadFact>,
+    pub(crate) half_read: Vec<Target>,
+    pub(crate) is_lost: bool,
 }
 
 struct Reader<'file> {
@@ -126,7 +137,69 @@ struct Reader<'file> {
     module: Module,
 }
 
-type Targets = HashMap<(Option<QuotedId>, u32), Vec<Target>>;
+#[derive(Clone)]
+struct Meant {
+    targets: Vec<Target>,
+    is_half: bool,
+}
+
+struct Reading {
+    targets: HashMap<(Option<QuotedId>, u32), Meant>,
+    left: usize,
+    half: HalfRead,
+}
+
+#[derive(Default)]
+struct HalfRead {
+    names: HashMap<SymbolId, Vec<Target>>,
+    paths: HashSet<(SymbolId, Vec<String>)>,
+    targets: Vec<Target>,
+    is_lost: bool,
+}
+
+impl Meant {
+    fn whole(targets: Vec<Target>) -> Self {
+        Self {
+            targets,
+            is_half: false,
+        }
+    }
+}
+
+impl Reading {
+    fn most(&self) -> usize {
+        self.left.max(FEW_BINDINGS)
+    }
+
+    fn denoted(&self, tree: &Ast, quoted: Option<QuotedId>, node: NodeId) -> Meant {
+        if let Some(meant) = self.targets.get(&(quoted, node.0)) {
+            return meant.clone();
+        }
+        let NodeKind::Expr(Expr::Attribute { attr, .. }) = tree.kind(node) else {
+            return Meant::whole(Vec::new());
+        };
+        let name = tree.identifier(*attr);
+        Meant::whole(vec![Target::unknown().attribute(&name)])
+    }
+}
+
+impl HalfRead {
+    fn add(&mut self, id: SymbolId, path: &[String], names: impl FnOnce() -> Vec<Target>) {
+        if self.is_lost || !self.paths.insert((id, path.to_vec())) {
+            return;
+        }
+        let names = self.names.entry(id).or_insert_with(names);
+        if self.targets.len() + names.len() > MOST_SCANNED {
+            self.is_lost = true;
+            return;
+        }
+        self.targets.extend(names.iter().map(|name| {
+            let start = name.clone();
+            path.iter()
+                .fold(start, |target, name| target.attribute(name))
+        }));
+    }
+}
 
 impl FileFacts {
     #[must_use]
@@ -137,11 +210,13 @@ impl FileFacts {
             module: module.unwrap_or_else(|| Module {
                 name: file.path.clone(),
                 is_package: false,
+                is_private: false,
+                is_in_package: false,
             }),
         };
-        let targets = reader.targets();
-        let definitions = reader.definitions(&targets);
-        let (values_read, values) = reader.values(&targets);
+        let reading = reader.reading();
+        let definitions = reader.definitions(&reading);
+        let (values_read, values) = reader.values(&reading);
         let exports = semantic.exports(ast).map(|exports| FileExports {
             names: exports.names.into_iter().map(|one| one.name).collect(),
             complete: exports.complete,
@@ -157,13 +232,15 @@ impl FileFacts {
                 .collect(),
             exports,
             bound: reader.bound(),
-            calls: reader.calls(&targets, &definitions),
+            calls: reader.calls(&reading, &definitions),
             definitions,
             variables: reader.variables(),
             values_read,
             values,
             unread: names_unread(file, ast, &names),
             names,
+            half_read: reading.half.targets,
+            is_lost: reading.half.is_lost,
             module: reader.module.name,
         }
     }
@@ -256,37 +333,65 @@ impl Reader<'_> {
         }
     }
 
-    fn targets(&self) -> Targets {
-        let mut found = Targets::new();
+    fn reading(&self) -> Reading {
+        let mut found = Reading {
+            targets: HashMap::new(),
+            left: MOST_SCANNED,
+            half: HalfRead::default(),
+        };
         for (_, reference) in self.semantic.references() {
             if reference.kind != ReferenceKind::Load {
                 continue;
             }
-            let place = reference.place;
-            let mut targets = self.of_name(reference.resolution, place);
-            if targets.is_empty() {
-                continue;
+            let meant = self.of_name(reference, &mut found);
+            if !meant.targets.is_empty() {
+                self.read_chain(reference, meant, &mut found);
             }
-            let tree = self.semantic.tree(self.ast, place);
-            let mut node = place.node;
-            let mut length = 0;
-            while length < LONGEST_CHAIN
-                && let Some((next, name)) = attribute_of(tree, node)
-            {
-                length += 1;
-                let longer = targets.iter().map(|target| target.attribute(&name));
-                let longer = longer.collect();
-                found.insert((place.quoted, node.0), targets);
-                targets = longer;
-                node = next;
-            }
-            found.insert((place.quoted, node.0), targets);
         }
         found
     }
 
-    fn of_name(&self, resolution: Resolution, place: Place) -> Vec<Target> {
-        let origin = match resolution {
+    fn read_chain(&self, reference: &Reference, mut meant: Meant, found: &mut Reading) {
+        let place = reference.place;
+        let tree = self.semantic.tree(self.ast, place);
+        let mut node = place.node;
+        let mut path = Vec::new();
+        loop {
+            if meant.is_half
+                && let Resolution::Symbol(id) = reference.resolution
+            {
+                found.half.add(id, &path, || self.every_target(id));
+            }
+            let next = attribute_of(tree, node);
+            let longer = next.as_ref().map(|(_, name)| Meant {
+                targets: meant
+                    .targets
+                    .iter()
+                    .map(|one| one.attribute(name))
+                    .collect(),
+                is_half: meant.is_half,
+            });
+            found.targets.insert((place.quoted, node.0), meant);
+            let (Some((next, name)), Some(longer)) = (next, longer) else {
+                return;
+            };
+            if path.len() == LONGEST_CHAIN {
+                found.half.is_lost = true;
+                return;
+            }
+            path.push(name);
+            (node, meant) = (next, longer);
+        }
+    }
+
+    fn every_target(&self, id: SymbolId) -> Vec<Target> {
+        let names = self.semantic.every_name(self.ast, id).into_iter();
+        names.filter_map(|name| self.absolute(name)).collect()
+    }
+
+    fn of_name(&self, reference: &Reference, found: &mut Reading) -> Meant {
+        let place = reference.place;
+        let origin = match reference.resolution {
             Resolution::StarImport => Origin::Star,
             Resolution::BuiltinOrStar => Origin::StarOrBuiltin,
             Resolution::Symbol(_)
@@ -294,33 +399,40 @@ impl Reader<'_> {
             | Resolution::ClassAttribute
             | Resolution::ModuleAttribute
             | Resolution::Builtin
-            | Resolution::Unresolved => return self.known(place),
+            | Resolution::Unresolved => return self.known(place, found),
         };
         let tree = self.semantic.tree(self.ast, place);
         let NodeKind::Expr(Expr::Name { id, .. }) = tree.kind(place.node) else {
-            return Vec::new();
+            return Meant::whole(Vec::new());
         };
-        vec![Target {
+        Meant::whole(vec![Target {
             origin,
             module: Some(self.module.name.clone()),
             path: tree.identifier(*id).into_owned(),
             is_attribute: false,
-        }]
+        }])
     }
 
-    fn known(&self, place: Place) -> Vec<Target> {
+    fn known(&self, place: Place, reading: &mut Reading) -> Meant {
         if let Some(name) = self.semantic.qualified_name(self.ast, place) {
-            return self.absolute(name).into_iter().collect();
+            return Meant::whole(self.absolute(name).into_iter().collect());
         }
-        let names = self.semantic.qualified_names(self.ast, place);
-        let mut found: Vec<Target> = names
-            .into_iter()
-            .filter_map(|name| self.absolute(name))
-            .collect();
+        let within = self.semantic.names_within(self.ast, place, reading.most());
+        if within.scanned > FEW_BINDINGS {
+            reading.left = reading.left.saturating_sub(within.scanned);
+        }
+        let Some(names) = within.names else {
+            return Meant {
+                targets: vec![Target::unknown()],
+                is_half: true,
+            };
+        };
+        let names = names.into_iter().filter_map(|name| self.absolute(name));
+        let mut found: Vec<Target> = names.collect();
         if !found.is_empty() {
             found.push(Target::unknown());
         }
-        found
+        Meant::whole(found)
     }
 
     fn absolute(&self, name: QualifiedName) -> Option<Target> {
@@ -337,8 +449,8 @@ impl Reader<'_> {
         })
     }
 
-    fn values(&self, targets: &Targets) -> (Vec<Target>, Vec<ValueFact>) {
-        let mut places = values_in(None, self.ast, targets);
+    fn values(&self, reading: &Reading) -> (Vec<Target>, Vec<ValueFact>) {
+        let mut places = values_in(None, self.ast, reading);
         let quoted = self.semantic.quoted();
         let outer: HashMap<QuotedId, Place> = quoted.map(|(id, one)| (id, one.place)).collect();
         for (id, quoted) in self.semantic.quoted() {
@@ -346,7 +458,7 @@ impl Reader<'_> {
             while let Some(around) = place.quoted.and_then(|id| outer.get(&id)) {
                 place = *around;
             }
-            let inner = values_in(Some(id), quoted.annotation.ast(), targets);
+            let inner = values_in(Some(id), quoted.annotation.ast(), reading);
             places.extend(inner.into_iter().map(|(_, target)| (place.node, target)));
         }
         places.sort_by_key(|(node, _)| self.ast.range(*node).start);
@@ -386,7 +498,7 @@ impl Reader<'_> {
         found
     }
 
-    fn definitions(&self, targets: &Targets) -> Vec<DefinitionFact> {
+    fn definitions(&self, reading: &Reading) -> Vec<DefinitionFact> {
         let ast = self.ast;
         let globals = self.declared_global();
         let mut names: HashMap<u32, String> = HashMap::new();
@@ -417,12 +529,9 @@ impl Reader<'_> {
                 node,
                 statements: self.statements(definition.body),
                 decorators: decorators
-                    .map(|decorator| decorator_fact(ast, *decorator, targets))
+                    .map(|decorator| decorator_fact(ast, *decorator, reading))
                     .collect(),
-                bases: bases
-                    .iter()
-                    .map(|base| (*base, self.base(*base, targets)))
-                    .collect(),
+                bases: bases.iter().map(|base| self.base(*base, reading)).collect(),
             });
         }
         found.sort_by_key(|definition| ast.range(definition.node).start);
@@ -466,15 +575,21 @@ impl Reader<'_> {
         body.len() - body.iter().filter(is_text).count()
     }
 
-    fn base(&self, base: NodeId, targets: &Targets) -> Vec<Target> {
+    fn base(&self, base: NodeId, reading: &Reading) -> BaseFact {
         let mut node = base;
         while let NodeKind::Expr(Expr::Subscript { value, .. }) = self.ast.kind(node) {
             node = *value;
         }
-        targets.get(&(None, node.0)).cloned().unwrap_or_default()
+        let meant = reading.targets.get(&(None, node.0)).cloned();
+        let meant = meant.unwrap_or_else(|| Meant::whole(Vec::new()));
+        BaseFact {
+            node: base,
+            targets: meant.targets,
+            is_half: meant.is_half || reading.half.is_lost,
+        }
     }
 
-    fn calls(&self, targets: &Targets, definitions: &[DefinitionFact]) -> Vec<CallFact> {
+    fn calls(&self, reading: &Reading, definitions: &[DefinitionFact]) -> Vec<CallFact> {
         let ast = self.ast;
         let places = definitions.iter().enumerate();
         let places: HashMap<u32, usize> = places.map(|(at, one)| (one.node.0, at)).collect();
@@ -484,7 +599,7 @@ impl Reader<'_> {
             let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node) else {
                 continue;
             };
-            let callees = denoted(ast, None, *func, targets);
+            let callees = reading.denoted(ast, None, *func).targets;
             if callees.is_empty() {
                 continue;
             }
@@ -616,11 +731,13 @@ fn is_callee(tree: &Ast, node: NodeId) -> bool {
     matches!(parent, Some(NodeKind::Expr(Expr::Call { func, .. })) if func.0 == node.0)
 }
 
-fn decorator_fact(ast: &Ast, decorator: NodeId, targets: &Targets) -> DecoratorFact {
+fn decorator_fact(ast: &Ast, decorator: NodeId, reading: &Reading) -> DecoratorFact {
+    let meant = reading.denoted(ast, None, applied(ast, decorator));
     DecoratorFact {
         node: decorator,
         written: decorator_name(ast, decorator),
-        targets: denoted(ast, None, applied(ast, decorator), targets),
+        targets: meant.targets,
+        is_half: meant.is_half || reading.half.is_lost,
     }
 }
 
@@ -650,23 +767,13 @@ fn dotted(ast: &Ast, name: NodeId) -> Option<String> {
     Some(parts.join("."))
 }
 
-fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> Vec<(NodeId, Target)> {
+fn values_in(quoted: Option<QuotedId>, tree: &Ast, reading: &Reading) -> Vec<(NodeId, Target)> {
     let mut found = Vec::new();
     for node in tree.of_kinds(&[NodeType::Name, NodeType::Attribute]) {
         if is_loaded(tree, node) && !is_callee(tree, node) {
-            let targets = denoted(tree, quoted, node, targets).into_iter();
+            let targets = reading.denoted(tree, quoted, node).targets.into_iter();
             found.extend(targets.map(|target| (node, target)));
         }
     }
     found
-}
-
-fn denoted(tree: &Ast, quoted: Option<QuotedId>, node: NodeId, targets: &Targets) -> Vec<Target> {
-    if let Some(targets) = targets.get(&(quoted, node.0)) {
-        return targets.clone();
-    }
-    let NodeKind::Expr(Expr::Attribute { attr, .. }) = tree.kind(node) else {
-        return Vec::new();
-    };
-    vec![Target::unknown().attribute(&tree.identifier(*attr))]
 }
