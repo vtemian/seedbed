@@ -56,3 +56,22 @@ class BlockProfile(unittest.TestCase):
         for bad in ("", driver + driver, driver + "fn extra() {}\n"):
             with self.assertRaises(ValueError):
                 blocks.instrument(bad)
+
+    def test_projects_train_two_passes_over_the_selected_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            paths = [root / name for name in ("a.py", "b.py")]
+            for path in reversed(paths):
+                path.write_bytes(b"pass\n")
+            profile = root / "hot.txt"
+            profile.write_text(self.calls)
+            lines = [f"accepted\t{path}" for path in paths * 2]
+            lines += ["files\t4", "bytes\t20", "tokens\t12", self.marked]
+            with patch.object(blocks, "measure", return_value=lines) as measure:
+                blocks.train(profile, None, None, projects=root, training_dir=root)
+                self.assertEqual(measure.call_args.args[4:], (paths * 2, 0, root))
+            self.assertEqual(profile.read_text(), self.calls + self.marked + "\n")
+
+    def test_projects_reject_benchmark_repetitions(self):
+        with self.assertRaises(ValueError):
+            blocks.train(None, None, None, repetitions=1, projects=self.path.parent)

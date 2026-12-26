@@ -66,6 +66,72 @@ stop retaining capacity from large files.
 `parse_checked_owned` uses fresh buffers for the same checks. Both entry
 points consume the tokens. Use `parse_checked` to keep the token stream.
 
+## Packed benchmark package
+
+Generate a separate package from the proof-erased runtime to test alternative
+storage layouts. Run these commands from the repository root after building
+the Rust examples. Generation requires a fresh directory. Pass
+`--name packed_trial` and replace `packed` with `packed_trial` in the
+Bazel labels and output paths to keep a previous build.
+
+```sh
+python3.14 -B tools/perf/packed
+(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches)
+(cd rattle && bazel build //packed:tokens //packed:tree //packed:bench //packed:projects)
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
+python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects
+```
+
+The two common memo entries share an eight-byte row. Each entry stores a
+node ID and a length relative to the current token position. A longer match,
+a large ID or another rule moves both entries to a full-width row.
+
+Common nodes take 32 bytes including their range. The tree keeps uncommon
+shapes, extra metadata and spans beyond 32 bits in a separate full-width
+vector. Read a node by value with `tree.get(index)`. The grammar tests decode
+all the nodes so the original assertions can still borrow fields.
+
+Packed tokens use 12 bytes. The two lexer entry points reject sources
+longer than 4,294,967,295 bytes with `LexError::SourceTooLarge` before
+scanning. Use the original package for wider offsets. `Token::new` checks
+both offsets of a caller-supplied range and `token.range()` widens them.
+
+The packed projects driver and `tree --owned` use `parse_batch`. It counts
+all tokens, including comments and non-logical newlines, while writing
+only significant tokens into a reusable buffer. Both tokenizer entry
+points still return the complete sequence.
+
+The default packed driver tracks the largest file in whole KiB since
+the last reset. Starting at 32 KiB it resets buffers before a new maximum
+and releases unused allocator blocks after parsing. Files of at least
+384 KiB also drop their buffers immediately. The separate `--compact`
+mode retains the original size-band policy.
+
+To profile the packed batch driver, start with the same inlining hints
+as the original parser. Build `rattle/python/hot.txt` with the training
+command below. The counter compiler needs a matching Rattle source tree.
+
+```sh
+make -C rattle/python train COVERAGE=98
+grep '^c ' rattle/python/hot.txt > rattle/packed/hot.txt
+python3.14 tools/pgo/rattle_blocks.py rattle/packed/hot.txt "$COUNTER_TREE" "$COUNTER_BIN" \
+  --projects rattle/packed
+(cd rattle && bazel build //packed:projects.calls //packed:tree.calls //packed:tokens.calls //packed:bench.calls)
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --calls
+python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects.calls
+```
+
+The counter driver reads the sorted top-level Python files under `tools/`
+twice, using the same project parser and buffers for both passes. Use
+`--training-dir` to supply a fixed snapshot. Compare file, byte and token
+counts between builds. Keep the measured projects out of the training set.
+Only the temporary instrumented executable uses the unproved linker.
+
+The generated package has its own Bazel verdict. The original parser’s
+functional correctness proofs apply only to the original package. The packed
+version relies on differential tests for equivalence.
+
 ## Performance
 
 Run `make -C rattle/python bench` to compare Rattle at O3 with Cargo's ordinary

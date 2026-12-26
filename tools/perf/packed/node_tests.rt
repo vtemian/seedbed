@@ -1,0 +1,47 @@
+#[cfg(test)]
+mod packed_tests {
+    use super::{Expr, ExprContext, Literal, LiteralKind, Node, NodeId, NodeKind, Nodes, ShortKind, ShortNode, Tree};
+    use crate::text::TextRange;
+
+    #[test]
+    fn short_and_wide_nodes_share_indices_and_keep_distinct_spans() {
+        assert_eq!(size_of::<ShortNode>(), 32);
+        let mut tree = Tree {
+            nodes: Nodes::with_capacity(4),
+            lists: Vec::new(),
+            identifiers: Vec::new(),
+            optional_lists: Vec::new(),
+            cmp_operators: Vec::new(),
+            root: NodeId(0),
+        };
+        let range = TextRange { start: 5, end: u32::MAX as usize };
+        let other = TextRange { start: 6, end: usize::MAX };
+        for id in [range, other] {
+            let kind = NodeKind::Expr(Expr::Name { id, ctx: ExprContext::Load });
+            assert!(tree.push(Node { kind, range }).is_ok());
+        }
+        let value = Literal { range, kind: LiteralKind::Str };
+        let kind = NodeKind::Expr(Expr::Constant { value, kind: Some(Literal { range: other, kind: LiteralKind::Str }) });
+        assert!(tree.push(Node { kind, range: other }).is_ok());
+        assert!(tree.push(Node { kind, range }).is_ok());
+        assert_eq!(tree.nodes.wide.len(), 3);
+        assert_eq!(tree.node_range(0).end, u32::MAX as usize);
+        assert_eq!(tree.node_range(1).start, 5);
+        assert_eq!(tree.node_range(2).end, usize::MAX);
+        assert!(matches!(tree.node(1).kind, NodeKind::Expr(Expr::Name { id, .. }) if id.start == 6));
+        assert!(matches!(tree.node(3).kind,
+            NodeKind::Expr(Expr::Constant { kind: Some(span), .. }) if span.range.end == usize::MAX));
+        assert!(tree.get(4).is_none());
+        tree.nodes.clear();
+        assert!(tree.nodes.wide.is_empty());
+        assert!(tree.get(0).is_none());
+        assert!(tree.push_ready(ShortKind::Wide(0), range).is_err());
+        assert!(matches!(tree.push_ready(ShortKind::Name(ExprContext::Load), range), Ok(NodeId(0))));
+        assert!(tree.nodes.wide.is_empty());
+        assert!(matches!(tree.push_ready(ShortKind::Name(ExprContext::Store), other), Ok(NodeId(1))));
+        let spills = if usize::MAX > u32::MAX as usize { 1 } else { 0 };
+        assert_eq!(tree.nodes.wide.len(), spills);
+        assert!(matches!(tree.node(1).kind,
+            NodeKind::Expr(Expr::Name { id, ctx: ExprContext::Store }) if id.end == usize::MAX));
+    }
+}

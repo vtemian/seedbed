@@ -1,0 +1,20 @@
+        // Restart on growth so the old arrays need not coexist with their
+        // replacements. Reuse the new capacity across smaller files.
+        let mut high_kib = 0usize;
+        return driver::run(move |bytes| {
+            let size_kib = bytes.len() / 1024;
+            if size_kib >= 32 && size_kib > high_kib {
+                buffers = ParseBuffers::new();
+                std::alloc::release_kept();
+                high_kib = size_kib;
+            }
+            let result = seedbed::parse(bytes, &mut buffers);
+            if size_kib >= 384 {
+                buffers = ParseBuffers::new();
+                high_kib = 0;
+            }
+            if size_kib >= 32 {
+                std::alloc::release_kept();
+            }
+            result
+        });

@@ -10,13 +10,16 @@ from projects import run
 def check(binary: Path) -> None:
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
-        small, medium, large = (root / f"{n}.py" for n in (1, 6000, 44000))
-        counts = {small: 1, medium: 6000, large: 44000}
+        # Each line takes six bytes. Cross both release thresholds and
+        # place files immediately below and exactly at 384 KiB.
+        lines = (1, 6000, 44000, 65535, 65536)
+        counts = {root / f"{n}.py": n for n in lines}
+        small, medium, large, below, limit = counts
         for path, count in counts.items():
             path.write_bytes(b"x = 1\n" * count)
         broken = root / "broken.py"
         broken.write_bytes(b"x =\n")
-        paths = [large, medium, medium, small, broken, small, medium, large, small]
+        paths = [large, medium, medium, small, broken, small, medium, large, below, limit, small, below]
         size = sum(path.stat().st_size for path in paths if path != broken)
         expected = sum(4 * counts[path] + 1 for path in paths if path != broken)
         for compact in (False, True):

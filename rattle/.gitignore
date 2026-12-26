@@ -1,3 +1,5 @@
 /bazel-*
 /MODULE.bazel.lock
 /python/hot.txt
+/packed/
+/packed_*/

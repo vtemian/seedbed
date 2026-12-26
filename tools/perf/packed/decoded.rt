@@ -1,0 +1,45 @@
+// Give the grammar tests their original borrowed views, even when a node
+// needs decoding. Keep this allocation out of the parser and benchmarks.
+use seedbed_python::{
+    CmpOperator, Node, NodeId, ParseError, Rule, RuleValue, TextRange, Token,
+};
+
+pub struct Tree {
+    pub nodes: Vec<Node>,
+    pub lists: Vec<NodeId>,
+    pub identifiers: Vec<TextRange>,
+    pub optional_lists: Vec<Option<NodeId>>,
+    pub cmp_operators: Vec<CmpOperator>,
+    pub root: NodeId,
+}
+
+pub struct RuleMatch {
+    pub tree: Tree,
+    pub value: RuleValue,
+    pub end: usize,
+}
+
+pub fn decode(tree: seedbed_python::Tree) -> Tree {
+    let mut nodes = Vec::with_capacity(tree.nodes.len());
+    for i in 0..tree.nodes.len() {
+        nodes.push(tree.node(i));
+    }
+    Tree {
+        nodes,
+        lists: tree.lists,
+        identifiers: tree.identifiers,
+        optional_lists: tree.optional_lists,
+        cmp_operators: tree.cmp_operators,
+        root: tree.root,
+    }
+}
+
+pub fn parse_rule(source: &[u8], tokens: &[Token], rule: Rule)
+    -> Result<Option<RuleMatch>, ParseError>
+{
+    Ok(seedbed_python::parse_rule(source, tokens, rule)?.map(|hit| RuleMatch {
+        tree: decode(hit.tree),
+        value: hit.value,
+        end: hit.end,
+    }))
+}

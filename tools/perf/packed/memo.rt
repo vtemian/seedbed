@@ -1,0 +1,90 @@
+// Each position starts with two codes. Zero means unknown and one means no match.
+// Other codes below SPILL contain a node and a ten-bit length relative to pos.
+// On promotion both codes point to the same full row, including the two old entries.
+const SPILL: u32 = 2_147_483_648;
+const RADIX: u32 = 1024;
+const NODE_LIMIT: u32 = (SPILL - 2) / RADIX;
+
+#[inline(always)]
+fn unpack_direct(code: u32, pos: usize) -> Memo {
+    match code {
+        0 => Memo::Unknown,
+        1 => Memo::NoMatch,
+        _ => {
+            let pair = code - 2;
+            Memo::Matched {
+                node: NodeId(pair / RADIX),
+                end: pos + action::widen(pair % RADIX),
+            }
+        }
+    }
+}
+
+#[inline]
+fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
+    let memo = &state.memo;
+    if pos >= memo.rows.len() {
+        return Memo::Unknown;
+    }
+    let row = &memo.rows[pos];
+    let index = memo_index(rule);
+    if index < 2 {
+        let code = row.slots[index];
+        if code < SPILL {
+            return unpack_direct(code, pos);
+        }
+    }
+    let tag = row.slots[0];
+    if tag < SPILL {
+        return Memo::Unknown;
+    }
+    let wide = action::widen(tag - SPILL);
+    if wide >= memo.extra.len() {
+        return Memo::Unknown;
+    }
+    decode_memo(memo.extra[wide].slots[index])
+}
+
+fn write_wide(memo: &mut MemoTable, pos: usize, index: usize, slot: MemoSlot) {
+    let row = memo.rows[pos];
+    let tag = row.slots[0];
+    if tag >= SPILL {
+        memo.extra[action::widen(tag - SPILL)].slots[index] = slot;
+        return;
+    }
+    // At most one extra row per position, and MAX_TOKENS is below SPILL.
+    let next = SPILL + memo.extra.len() as u32;
+    let mut wide = ExtraRow { slots: [EMPTY_SLOT; 14] };
+    wide.slots[0] = encode_memo(unpack_direct(row.slots[0], pos));
+    wide.slots[1] = encode_memo(unpack_direct(row.slots[1], pos));
+    wide.slots[index] = slot;
+    memo.extra.push(wide);
+    memo.rows[pos].slots = [next; 2];
+}
+
+#[inline]
+fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
+    let memo = &mut state.memo;
+    if pos >= memo.rows.len() {
+        return;
+    }
+    let index = memo_index(rule);
+    if index < 2 && memo.rows[pos].slots[index] < SPILL {
+        let code = match entry {
+            Memo::Unknown => 0,
+            Memo::NoMatch => 1,
+            Memo::Matched { node, end } => {
+                if node.0 < NODE_LIMIT && end >= pos && end - pos < action::widen(RADIX) {
+                    node.0 * RADIX + (end - pos) as u32 + 2
+                } else {
+                    SPILL
+                }
+            }
+        };
+        if code < SPILL {
+            memo.rows[pos].slots[index] = code;
+            return;
+        }
+    }
+    write_wide(memo, pos, index, encode_memo(entry));
+}
