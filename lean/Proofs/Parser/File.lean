@@ -76,9 +76,10 @@ theorem parse_tracked_correct (source : Slice U8)
       rw [hfile]
       exact statements_none_file_none _ _ n h
     have he := endsEof_of_spec v.tokens hc
-    have hst := start_state source v.tokens v.memo hu hgood.2.2 h32 hroom.2.1 hroom.2.2
+    have hst := start_state source v.tokens v.openers v.memo hgood.2.2.openers hu hgood.2.2.memo
+      h32 hroom.2.1 hroom.2.2
     obtain ⟨_, _, hmc, hms⟩ := hst
-    have hview : viewOf v = viewOf ⟨v.tokens, emptyTree, v.memo, false⟩ := congrArg viewOf hveq
+    have hview : viewOf v = viewOf ⟨v.tokens, v.openers, emptyTree, v.memo, false⟩ := congrArg viewOf hveq
     rw [← hview] at hmc
     have hv : v.memo.val.length = v.tokens.val.length := hml
     have hpos : 0 < v.tokens.val.length := he.1

@@ -114,6 +114,10 @@ theorem is_quote_eq (byte : U8) :
     have h' : byte.val ≠ 39 := fun e => h (by rw [u8_eq_iff]; simpa using e)
     simp [u8_eq_iff, h', beq_eq_decide]
 
+theorem padded_ascii (src : List Nat) (p e : Nat) (h : src.length ≤ p) :
+    (Spec.Check.bytesIn src p e).all Spec.Check.isAscii = true := by
+  simp [Spec.Check.bytesIn, List.drop_append, List.drop_eq_nil_of_le h, Spec.Check.isAscii]
+
 theorem bytesIn_of_le (src : List Nat) (a b : Nat) (h : b ≤ a) :
     Spec.Check.bytesIn src a b = [] := by
   unfold Spec.Check.bytesIn
@@ -164,6 +168,38 @@ theorem if2_eq (i : U8) (a c : Nat) (acc : Bool) (ha : a < 256) (hc : c < 256) :
   by_cases h1 : i.val = a <;> by_cases h2 : i.val = c <;>
     simp [u8_eq_iff, h1, h2]
 
+theorem byteAt_past (src : List Nat) (p : Nat) (h : src.length ≤ p) :
+    Spec.Check.byteAt src p = 0 := by
+  simp [Spec.Check.byteAt, List.getD_eq_getElem?_getD, List.getElem?_eq_none h]
+
+theorem next_text_byte_eq (source : Slice U8) (pos e : Usize) (h : pos.val < e.val) :
+    check.next_text_byte source pos e ⦃ r =>
+      pos.val < r.val ∧
+        (r.val = pos.val + 1 ∨ ((parser.specSrc source).length ≤ pos.val ∧ r.val = e.val)) ⦄ := by
+  unfold check.next_text_byte
+  dsimp only
+  split
+  · step as ⟨r, hr⟩
+    exact ⟨by scalar_tac, Or.inl hr⟩
+  · rw [WP.spec_ok]
+    simp only [parser.specSrc, List.length_map]
+    exact ⟨h, Or.inr ⟨by scalar_tac, trivial⟩⟩
+
+theorem pre_past (src : List Nat) (a b : Nat) (h : src.length ≤ a) (hle : a ≤ b) :
+    a + (pre src a b).length = b ∧
+    (pre src a b).any (fun c => c == 114 || c == 82) = false ∧
+    (pre src a b).any (fun c => c == 98 || c == 66) = false := by
+  by_cases hab : a < b
+  · have hb := byteAt_past src a h
+    rw [pre_cons_other src a b hab (by simp [hb, Spec.Check.isQuote]), hb]
+    obtain ⟨hl, hr, hy⟩ := pre_past src (a + 1) b (Nat.le_succ_of_le h) hab
+    simp [hr, hy]
+    scalar_tac
+  · rw [pre_of_le src a b (by scalar_tac)]
+    simp [Nat.le_antisymm hle (Nat.not_lt.mp hab)]
+termination_by b - a
+decreasing_by scalar_decr_tac
+
 theorem string_prefix_loop_eq (source : Slice U8) (e pos : Usize) (raw bytes : Bool) :
     check.string_prefix_loop source e pos raw bytes ⦃ r =>
       r.1.val = pos.val + (pre (parser.specSrc source) pos.val e.val).length ∧
@@ -189,13 +225,20 @@ theorem string_prefix_loop_eq (source : Slice U8) (e pos : Usize) (raw bytes : B
       rw [pre_cons_other _ _ _ (by scalar_tac) hb', if2_eq i 114 82 raw (by scalar_tac) (by scalar_tac),
         if2_eq i 98 66 bytes (by scalar_tac) (by scalar_tac)]
       simp only [bind_ok]
-      step as ⟨pos1, hpos1⟩
+      step with next_text_byte_eq source pos e (by scalar_tac) as ⟨pos1, hnext, hpos1⟩
       step with string_prefix_loop_eq source e pos1 as ⟨r, h1, h2, h3⟩
-      rw [hpos1] at h1 h2 h3
-      rw [← hi] at *
-      refine ⟨by simp; scalar_tac, ?_, ?_⟩
-      · rw [h2]; simp [Bool.or_assoc]
-      · rw [h3]; simp [Bool.or_assoc]
+      rcases hpos1 with hpos1 | ⟨hp, hend⟩
+      · rw [hpos1] at h1 h2 h3
+        rw [← hi] at *
+        refine ⟨by simp; scalar_tac, ?_, ?_⟩
+        · rw [h2]; simp [Bool.or_assoc]
+        · rw [h3]; simp [Bool.or_assoc]
+      · rw [hend, pre_of_le _ _ _ (Nat.le_refl _)] at h1 h2 h3
+        obtain ⟨hl, hr, hy⟩ := pre_past _ (pos.val + 1) e.val (Nat.le_succ_of_le hp) (by scalar_tac)
+        rw [byteAt_past _ _ hp] at hi ⊢
+        simp [hi] at h1 h2 h3
+        simp [hr, hy, h1, h2, h3]
+        scalar_tac
   next hge =>
     rw [pre_of_le _ _ _ (by scalar_tac)]
     simp

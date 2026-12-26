@@ -46,7 +46,7 @@ end Spec.Lexical.Examples
     def test_keep_both_proofs_under_distinct_names(self):
         roots = port_proofs.required_proofs()
         pairs = list(port_examples.pairs())
-        self.assertEqual(len(pairs), 3)
+        self.assertEqual(len(pairs), 2)
         roots.update(name for pair in pairs for name in pair)
         port_proofs.check_full_export(roots)
         for pair in pairs:

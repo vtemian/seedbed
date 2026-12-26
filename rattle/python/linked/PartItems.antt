@@ -5,7 +5,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Base.Data use Bool, Bool-coded
 from ml.Init.Prelude use Option-some-con as some, PUnit, PUnit-coded
 from ml.SeedbedPython.FunsPart001 use plain_is_empty, prefix_has, content_range, text_is_empty,
-    closed-114680827c17 as lower, closed-72223bdeb2a3 as upper, closed-07836c1086ad as one,
+    closed-0fe3baa57ea9 as lower, closed-583853fc134c as upper, closed-07836c1086ad as one,
     part-items, shape_of, list-items, node_item, room_for
 from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
 use ml.SeedbedPython.Types as model

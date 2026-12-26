@@ -1,4 +1,5 @@
 import Proofs.Parser.Basic
+import Proofs.Number
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -214,7 +215,7 @@ theorem push_cmp_operators_spec (t : tree.Tree) (items : Slice tree.CmpOperator)
 theorem list_post (toks : alloc.vec.Vec token.Token) (s : Parser) (hg : Good toks s) (t' : tree.Tree)
     (hs : (treeView s.arena).Sub (treeView t')) (hn : t'.nodes = s.arena.nodes) :
     Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧ ({ s with arena := t' } : Parser).memo = s.memo := by
-  refine ⟨Good.more hg rfl rfl (by rw [hn]), ⟨rfl, hs, ?_⟩, rfl⟩
+  refine ⟨Good.more hg rfl rfl rfl (by rw [hn]), ⟨rfl, hs, ?_⟩, rfl⟩
   intro safe
   simpa only [PatternSafe, NoPatternsIfFalse, hn] using safe
 

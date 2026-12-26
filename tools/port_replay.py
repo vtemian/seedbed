@@ -1,6 +1,5 @@
 import re
 from pathlib import Path
-from textwrap import indent
 
 ALIASES = {
     "byte_at": "lexer.ascii.byte_at",
@@ -17,37 +16,6 @@ def renames(src):
 
 
 def adapt(name, src):
-    if name == "CheckBase":
-        i = src.index("theorem bytesIn_of_le")
-        return (
-            src[:i]
-            + """theorem padded_ascii (src : List Nat) (p e : Nat) (h : src.length ≤ p) :
-    (Spec.Check.bytesIn src p e).all Spec.Check.isAscii = true := by
-  simp [Spec.Check.bytesIn, List.drop_append, List.drop_eq_nil_of_le h, Spec.Check.isAscii]
-
-"""
-            + src[i:]
-        )
-    if name in ("CheckConv", "CheckFutureText"):
-        i = src.index(
-            "    step with byte_at_eq source pos", src.index("  unfold check.all_ascii_loop")
-        )
-        j = src.index("\n  next hge =>", i)
-        return (
-            src[:i]
-            + """    dsimp only
-    split
-    next hin =>
-"""
-            + indent(src[i:j], "  ")
-            + """
-    next hout =>
-      have h : (parser.specSrc source).length ≤ pos.val := by
-        simp only [parser.specSrc, List.length_map]
-        scalar_tac
-      rw [WP.spec_ok, padded_ascii _ _ _ h]"""
-            + src[j:]
-        )
     if name == "CheckInt":
         i = src.index("theorem int_digits_step_eq")
         j = src.index("  unfold check.int_digits_step", i)

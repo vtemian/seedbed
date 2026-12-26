@@ -51,9 +51,9 @@ def mixedAt (src : List Nat) (toks : List Tok) (i : Nat) : Bool :=
   | _, _ => false
 
 def conversionNameOk (src : List Nat) (t : Tok) : Bool :=
-  !(bytesIn src t.start t.stop).all isAscii ||
-    (t.stop == t.start + 1 &&
-      (byteAt src t.start == 115 || byteAt src t.start == 114 || byteAt src t.start == 97))
+  let (letter, width) := conversionLetter src t.start
+  decide (t.stop > t.start) && t.stop - t.start == width &&
+    (letter == 115 || letter == 114 || letter == 97)
 
 def conversionAt (src : List Nat) (toks : List Tok) (i : Nat) : Bool :=
   match toks[i]?, toks[i + 1]? with
@@ -148,7 +148,7 @@ def intAt (src : List Nat) (toks : List Tok) (i : Nat) : Bool :=
   | none => false
   | some t =>
     let bs := bytesIn src t.start t.stop
-    t.kind == .Number && bs.all (fun b => isDigit b || b == 95) &&
+    t.kind == .Number && byteAt src t.start != 48 && bs.all (fun b => isDigit b || b == 95) &&
       decide (4300 < (bs.filter isDigit).length) && bs.any (fun b => isDigit b && b != 48)
 
 def textIs (src : List Nat) (r : Span) (word : List Nat) : Bool :=

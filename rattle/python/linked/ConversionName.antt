@@ -9,21 +9,22 @@ from ml.Base.Data use Bool-coded, true, false
 from ml.Base.Explicit use El, Eqᵖ
 from ml.Base.NatLaws use le_of_ble, ble_of_le
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-Leᵖ, Nat-dec_lt, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-114680827c17 as raw_letter,
-    closed-d31b149748e2 as ascii_letter
-from ml.SeedbedPython.FunsPart021 use closed-dfc7520a96c3 as text_letter
-from ml.SeedbedPython.FunsPart022 use all-ascii, all-ascii-loop as loop, byte_at, conversion-name-ok
+from ml.SeedbedPython.FunsPart001 use conversion_letter, closed-07836c1086ad as one,
+    closed-0fe3baa57ea9 as raw_letter, closed-2425799e9d8c as ascii_letter, closed-9b20d53daa3b as text_letter,
+    byte_at
+from ml.SeedbedPython.FunsPart022 use all-ascii, all-ascii-loop as loop, conversion-name-ok
 from ml.SeedbedPython.FunsPart023 use all-ascii-loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model
 from Rattle.seedbed_python.specs.CheckTests use holds, fails, recast, along, after, if_both, if_either, equal_byte,
-    equal_count, same_byte, unless_then, chosen, skipped, decided
+    equal_count, same_byte, chosen, skipped, decided
 from Rattle.seedbed_python.specs.Comments use byte_code, raw
+from Rattle.seedbed_python.specs.ConversionLetter use pair, view
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.Items use slice_size, difference, increment
-from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, settle
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -107,43 +108,28 @@ mod _ (src : Bytes) (q : Count) where
 pub ascii_test : (src : Bytes) (p q : Count) → Test (all-ascii src p q) (AsciiSpan (source src) (count p) (count q))
 ascii_test src p q = scan src q (count q) p (grind)
 
-abbrev pub NameOk : List ℕ → ℕ → ℕ → Type 0
-NameOk xs start end = (¬ AsciiSpan xs start end) ⊎ ((end ≡ start + 1) ×
-    ((get_or xs start 0 ≡ 115) ⊎ (get_or xs start 0 ≡ 114) ⊎ (get_or xs start 0 ≡ 97)))
+abbrev pub NameOk : ℕ → ℕ → ℕ × ℕ → Type 0
+NameOk start end v = (start < end) × ((end - start ≡ v.1) × ((v.0 ≡ 115) ⊎ (v.0 ≡ 114) ⊎ (v.0 ≡ 97)))
 
-pub name_test : (src : Bytes) (t : model.Token) →
-    Test (conversion-name-ok src t) (NameOk (source src) (count t.range.start) (count t.range.end))
-name_test src t =
+pub name_test : (src : Bytes) (t : model.Token) (v : ℕ × ℕ) →
+    Returns pair view (conversion_letter src t.range.start) v →
+    Test (conversion-name-ok src t) (NameOk (count t.range.start) (count t.range.end) v)
+name_test src t v x =
     let p = t.range.start in
     let q = t.range.end in
-    let x = letter_at src p in
-    let b = x.0 in
+    let b = x.0.0 in
+    let w = x.0.1 in
     let Letters = (byte b ≡ 115) ⊎ (byte b ≡ 114) ⊎ (byte b ≡ 97) in
-    let Inner = (count q ≡ count p + 1) × Letters in
-    let run = unless_then {Q = (count p < count q) × Inner} (ascii_test src p q) (λ _.
-        after byte_code (byte_at src p) b _ x.1
+    let Inner = (count q - count p ≡ count w) × Letters in
+    subst (λ u. Test (conversion-name-ok src t) (NameOk (count p) (count q) u)) (sym x.2)
+      (after pair (conversion_letter src p) x.0 _ x.1
           (if_both (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q)) (below p q) {Q = Inner} (λ lt.
             let j = difference q p (grind only lt) in
             after index_code _ j.0 _ j.1 (recast
-              (λ h. (grind only (lt, j.2, h.0), h.1), λ h. (grind only (j.2, h.0), h.1))
-              (if_both (Eqᵖ Count j.0 one) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con j.0 one)
-                {A = count j.0 ≡ 1} (equal_count j.0 one) {Q = Letters} (λ _.
+              (λ h. (j.2 ∙ h.0, h.1), λ h. (sym j.2 ∙ h.0, h.1))
+              (if_both (Eqᵖ Count j.0 w) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con j.0 w)
+                {A = count j.0 ≡ count w} (equal_count j.0 w) {Q = Letters} (λ _.
                 if_either (Eqᵖ Byte b text_letter) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con b text_letter)
                     {A = byte b ≡ 115} (equal_byte b text_letter) (λ _.
                   if_either (Eqᵖ Byte b raw_letter) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con b raw_letter)
-                    {A = byte b ≡ 114} (equal_byte b raw_letter) (λ _. same_byte b ascii_letter)))))))) in
-    recast (λ h. elim h [
-        | inl f ↦ inl f
-        | inr c ↦ inr (c.1.0, elim c.1.1 [
-              | inl e ↦ inl (x.2 ∙ e)
-              | inr (inl e) ↦ inr (inl (x.2 ∙ e))
-              | inr (inr e) ↦ inr (inr (x.2 ∙ e))
-            ])
-      ], λ h. elim h [
-        | inl f ↦ inl f
-        | inr c ↦ inr (grind only (c.0), (c.0, elim c.1 [
-              | inl e ↦ inl (sym x.2 ∙ e)
-              | inr (inl e) ↦ inr (inl (sym x.2 ∙ e))
-              | inr (inr e) ↦ inr (inr (sym x.2 ∙ e))
-            ]))
-      ]) run
+                    {A = byte b ≡ 114} (equal_byte b raw_letter) (λ _. same_byte b ascii_letter))))))))

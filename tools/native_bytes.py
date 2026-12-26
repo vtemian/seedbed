@@ -62,7 +62,7 @@ INTERPOLATION = ("(Option (Mode × Bool))",
 
 FUNCTIONS = (
     ("lexer/cursor", "fn is_blank(byte: u8) -> bool", "lexer.is_blank", "whitespace", BOOL),
-    ("lexer/name", "fn is_continuation(byte: u8) -> bool", "lexer.is_continuation", "continuation", BOOL),
+    ("lexer/name", "fn is_continuation(byte: u8) -> bool", "parser.is_continuation", "continuation", BOOL),
     ("parser/string", "fn is_letter(byte: u8) -> bool", "parser.is_letter", "is_ascii_alphabetic", BOOL),
     ("parser/string", "fn is_brace(byte: u8) -> bool", "parser.is_brace", "brace", BOOL),
     ("check", "fn is_hex_digit(byte: u8) -> bool", "lexer.seedbed_python-check-is_hex_digit", "hex", BOOL),
@@ -79,7 +79,7 @@ CONSTANTS = {
     "is_blank": ("form_feed",),
     "prefix_letter": ("bytes", "seedbed_python-lexer-string-raw", "unicode", "format", "template"),
     "literal": ("seedbed_python-lexer-string-raw", "unicode", "bytes", "bytes-raw"),
-    "interpolation": ("format", "format-raw", "template", "template-raw"),
+    "interpolation": ("format", "seedbed_python-lexer-string-format-raw", "template", "template-raw"),
 }
 
 

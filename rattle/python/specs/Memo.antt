@@ -151,7 +151,7 @@ Writes a b p r e =
     let i = index r in
     let x = (row t p).extra in
     let slot = encode e in
-    (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) × (b.patterns ≡ a.patterns) ×
+    (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) × ((b.patterns ≡ a.patterns) × (b.openers ≡ a.openers)) ×
     (length t.rows ≤ p → u ≡ t) ×
     (p < length t.rows →
       (i < 2 → u ≡ direct t p i slot) ×
@@ -162,12 +162,12 @@ Writes a b p r e =
           (4294967295 ≤ length t.extra → u ≡ t))))
 
 abbrev moved : Parser → Table → Parser
-moved a t = record { tokens = a.tokens; arena = a.arena; memo = t; patterns = a.patterns }
+moved a t = record a { memo = t }
 
 pub write_inline : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo) (n : Table) → b ≡ moved a n →
     p < length a.memo.rows → index r < 2 → n ≡ direct a.memo p (index r) (encode e) → Writes a b p r e
 write_inline a b p r e n eq inside low value =
-    (grind only eq, grind only eq, grind only eq, λ past. absurd (grind only (past, inside)),
+    (grind only eq, grind only eq, (grind only eq, grind only eq), λ past. absurd (grind only (past, inside)),
         λ _. ((λ _. ap (λ (s : Parser). s.memo) eq ∙ value), λ high. absurd (grind only (high, low))))
 
 abbrev pub stored : Table → Option ℕ → ℕ → Slot → Table
@@ -183,7 +183,7 @@ write_spill a b p r e n u o eq inside high found value =
     let memo : b.memo ≡ stored u o i slot = ap (λ (s : Parser). s.memo) eq ∙ value in
     let put = λ (v : Option ℕ) (t : Table) (at : o ≡ v) (same : u ≡ t).
         memo ∙ (λ j. stored (same j) (at j) i slot) in
-    (grind only eq, grind only eq, grind only eq, λ past. absurd (grind only (past, inside)),
+    (grind only eq, grind only eq, (grind only eq, grind only eq), λ past. absurd (grind only (past, inside)),
         λ _. ((λ low. absurd (grind only (high, low))), λ _.
             ((λ has. put _ _ (found.0 has).0 (found.0 has).1), λ none.
                 ((λ room. put _ _ ((found.1 none).0 room).0 ((found.1 none).0 room).1),

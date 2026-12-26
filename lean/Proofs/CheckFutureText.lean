@@ -125,20 +125,28 @@ theorem all_ascii_loop_eq (source : Slice U8) (e : Usize) :
   unfold check.all_ascii_loop
   split
   next hlt =>
-    step with byte_at_eq source pos as ⟨b, hb⟩
-    rw [bytesIn_cons _ _ _ (by scalar_tac), List.all_cons, ← hb]
+    dsimp only
     split
-    next hge =>
-      have : ¬ b.val < 128 := by scalar_tac
-      simp [Spec.Check.isAscii, this]
-    next hlt2 =>
-      have : b.val < 128 := by scalar_tac
-      simp only [Spec.Check.isAscii, this, decide_true, Bool.true_and]
-      step as ⟨pos1, hpos1⟩
-      have := ih (e.val - pos1.val) (by scalar_tac) pos1 rfl
-      refine WP.spec_mono this ?_
-      intro r hr
-      rw [hr, hpos1]
+    next hin =>
+      step with byte_at_eq source pos as ⟨b, hb⟩
+      rw [bytesIn_cons _ _ _ (by scalar_tac), List.all_cons, ← hb]
+      split
+      next hge =>
+        have : ¬ b.val < 128 := by scalar_tac
+        simp [Spec.Check.isAscii, this]
+      next hlt2 =>
+        have : b.val < 128 := by scalar_tac
+        simp only [Spec.Check.isAscii, this, decide_true, Bool.true_and]
+        step as ⟨pos1, hpos1⟩
+        have := ih (e.val - pos1.val) (by scalar_tac) pos1 rfl
+        refine WP.spec_mono this ?_
+        intro r hr
+        rw [hr, hpos1]
+    next hout =>
+      have h : (parser.specSrc source).length ≤ pos.val := by
+        simp only [parser.specSrc, List.length_map]
+        scalar_tac
+      rw [WP.spec_ok, padded_ascii _ _ _ h]
   next hge =>
     simp only [WP.spec_ok]
     rw [bytesIn_of_le _ _ _ (by scalar_tac)]

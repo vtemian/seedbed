@@ -15,8 +15,7 @@ from ml.Init.Data.Nat.Bitwise.Lemmas use Nat-test_bit-zero, Nat-test_bit-succ, N
 from ml.Init.Data.Nat.Div.Basic use Nat-mod_core-eq-mod
 from ml.Init.Prelude use Nat-mod, ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
 from ml.Init.SimpLemmas use bne_iff_ne
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-from ml.SeedbedPython.FunsPart021 use closed-f74cc5d2d856 as empty
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-f74cc5d2d856 as empty
 from ml.SeedbedPython.FunsPart022 use scan_prefix, scan_prefix_loop as loop, prefix_letter
 from ml.SeedbedPython.FunsPart023 use scan_prefix_loop-eq_def
 from Rattle.seedbed_python.specs.ByteCases use Linked

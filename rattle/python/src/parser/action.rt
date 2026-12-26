@@ -3,6 +3,7 @@ use super::{
     start_offset,
 };
 use crate::error::ParseError;
+use crate::lexer::only_zeros;
 use crate::text::TextRange;
 use crate::tree::{
     Arg, Arguments, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Node,
@@ -177,6 +178,10 @@ fn number_kind(source: &[u8], range: TextRange) -> LiteralKind {
         {
             return LiteralKind::Int;
         }
+        if only_zeros(source, range.start, range.end) {
+            return LiteralKind::Int;
+        }
+        return LiteralKind::Float;
     }
     if has_float_mark(source, range.start, range.end) {
         return LiteralKind::Float;

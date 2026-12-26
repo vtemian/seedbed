@@ -17,6 +17,7 @@ from ml.Proofs.Lexical.NumberModel use dec-digit, hex_digit, float_tail
 from ml.Proofs.Lexical.NumberScan use seedbed_python-lexer-number-is_digit-eq,
     seedbed_python-lexer-number-is_hex_digit-eq, is_float_tail-eq, radix_pred, in_radix_eq
 from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart001 use byte_at
 use ml.SeedbedPython.FunsPart022 as impl
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-between, Spec-is
@@ -55,13 +56,13 @@ read (List-cons-con x xs) (suc i) = read xs i
 
 unfoldable pub ByteAt : List ℕ → ℕ → ℕ → Type 0
 ByteAt xs i n = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
-    Returns (UScalar-coded {ty = UScalarTy-U8-con}) byte (impl.byte_at src p) n
+    Returns (UScalar-coded {ty = UScalarTy-U8-con}) byte (byte_at src p) n
 
 pub byte_model : (xs : List ℕ) (i n : ℕ) → n ≡ get_or xs i 0 → ByteAt xs i n
 unfolding ByteAt
 byte_model xs i n h src p same pos =
     let v = List-get_d ⦃cα = ℕ_coded⦄ (spec_src src) (count p) 0 in
-    let r = complete (UScalar-coded {ty = UScalarTy-U8-con}) (impl.byte_at src p)
+    let r = complete (UScalar-coded {ty = UScalarTy-U8-con}) (byte_at src p)
         (λ x. Eqᵖ ℕ (byte x) v) (byte_at_get_d src p) in
     (r.0, r.1, h ∙ (λ j. get_or (same j) (pos j) 0) ∙ read (spec_src src) (count p) ∙
         sym (≡ᵖ_elim ℕ ℕ_coded (byte r.0) v r.2))

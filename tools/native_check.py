@@ -15,11 +15,11 @@ def string_flags(target, paths):
     new = link.replace_once(body, "loop-pos = λ _. Unit {0};", """loop-pos = λ now.
       WalkFlags now.source.now now.args.start now.args.end now.pos now.raw now.bytes;""")
     invariant.write_text(f"from {module} use Walk as WalkFlags\n" + text[:start] + new + text[end:])
-    step = """known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.pos.result known.byte_at.result
+    step = """known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.next_text_byte-pos.result known.byte_at.result
         known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes known.loop-pos.invariant
         (grind default_tactic, known.byte_at.ensures.model,
             subst (FlagQuote known.byte_at.result) (grind default_tactic) known.is_quote.ensures.model)
-        (grind default_tactic) (grind default_tactic) (grind default_tactic) (grind default_tactic)"""
+        known.next_text_byte-pos.ensures.exact (grind default_tactic) (grind default_tactic)"""
     inputs = "known.args.source.now known.args.start known.args.end"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
@@ -57,7 +57,8 @@ def conversion_step(target, paths):
         known.conversion_follows.ensures.model, grind default_tactic)))"""
     started = "(inr (grind default_tactic, inr (grind default_tactic, grind default_tactic)))"
     paths(target, "check", "conversion_name_ok", "fn conversion_name_ok(source: &[u8], tok: Token) -> bool",
-          "ConversionStep", "Name", "accepted_model", ("-then-not-all_ascii",), ("source.now", "tok"))
+          "ConversionStep", "Name", "accepted_model", (), ("source.now", "tok"),
+          witnesses=("conversion_letter-letter.result", "conversion_letter-letter.ensures.model"))
     paths(target, "check", "conversion_follows",
           "fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool",
           "ConversionStep", "Follows", "conversion_follow_model", (), ("source.now", "tok", "bang"))
@@ -124,12 +125,20 @@ def digit_step(target, paths):
           "DigitScan", "Scanned", "digits_end", ("-then-byte-ne95",), ("source.now", "start", "end"),
           witnesses=("loop-pos.pos", "loop-pos.count", "loop-pos.nonzero", "loop-pos.invariant.4"),
           evidence={"-then-byte-ne95": read, "": "(inl (grind default_tactic, grind default_tactic))"})
-    weighed = """(inr (grind default_tactic, inr (grind default_tactic, known.scan_digits.result,
-        known.scan_digits.ensures.model, grind default_tactic)))"""
+
+    def inspected(branch):
+        return f"""(inr (grind default_tactic, inr (grind default_tactic, known.byte_at.result,
+        known.byte_at.ensures.model, {branch})))"""
+
+    weighed = inspected("""inr (grind default_tactic, known.scan_digits.result,
+        known.scan_digits.ensures.model, grind default_tactic)""")
     short = "(inr (grind default_tactic, inl (grind default_tactic, refl)))"
     paths(target, "check", "int_digits_step", "fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>",
-          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches", "-then-sub-le4300"), ("source.now", "tok"),
-          evidence={"-then-not-matches": f"(inl ({other_kind(target)}, refl))", "-then-sub-le4300": short, "": weighed})
+          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches", "-then-sub-le4300", "-then-byte_at-eq48"),
+          ("source.now", "tok"), evidence={
+              "-then-not-matches": f"(inl ({other_kind(target)}, refl))", "-then-sub-le4300": short,
+              "-then-byte_at-eq48": inspected("inl (grind default_tactic, refl)"), "": weighed,
+          })
 
 
 def loop_steps(target, name, invariant, uses, steps):
@@ -215,9 +224,9 @@ def escape_steps(target, paths):
                (f"from Prim.Native.Nat use ◌+◌\n{home} CloseWalk as WalkClose",
                 f"{home} close_begin, close_more, close_end"),
                (("loop-pos-init", f"close_begin {inputs} known.pos.result known.pos.is"),
-                ("loop-pos-preserved", f"""close_more {inputs} known.loop-pos.pos known.pos-2.result
-    known.byte_at-then-pos-end.result known.loop-pos.invariant (grind default_tactic) (grind default_tactic)
-    known.byte_at-then-pos-end.ensures.model (grind default_tactic) (grind default_tactic)""")))
+                ("loop-pos-preserved", f"""close_more {inputs} known.loop-pos.pos known.next_text_byte-pos.result
+    known.byte_at-then-pos-end.result known.loop-pos.invariant (grind default_tactic)
+    known.byte_at-then-pos-end.ensures.model (grind default_tactic) known.next_text_byte-pos.ensures.exact""")))
     paths(target, "check", "named_escape", "fn named_escape(source: &[u8], from: usize, end: usize) -> Escape",
           "EscapeStep", "Named", "named_escape_model", ("-then-byte_at-ne123",), ("source.now", "from", "end"), evidence={
               "-then-byte_at-ne123": """(grind default_tactic) (elim known.after-if-from-end-2.branch [
@@ -246,10 +255,10 @@ def string_scans(target, paths):
                (f"{home} Walk as WalkScan", f"{home} slash_begin, slash_more"),
                (("loop-pos-init", f"slash_begin {inputs}"),
                 ("loop-pos-preserved", f"""slash_more {inputs} known.loop-pos.pos _ known.loop-pos.invariant
-    (grind default_tactic) (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
+    (grind default_tactic) (known.byte_at.result, known.byte_at.ensures.model,
         elim known.if-byte_at-eq92.branch [
           | inl way ↦ inl (way.if-byte_at-eq92.is, way.escape_step.result, way.escape_step.ensures.model, grind default_tactic)
-          | inr way ↦ inr (way.if-byte_at-eq92.is, grind default_tactic) ])""")))
+          | inr way ↦ inr (way.if-byte_at-eq92.is, rw way.pos-is way.next_text_byte-pos.ensures.exact) ])""")))
     paths(target, "check", "scan_escapes", "fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan",
           "EscapeScan", "Scanned", "slash_end", ("-in-Invalid",), ("source.now", "start", "end", "bytes"),
           witnesses=("loop-pos.pos", "loop-pos.invariant"), evidence={

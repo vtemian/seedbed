@@ -128,6 +128,87 @@ fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool
 }
 
 #[total]
+fn conversion_scalar(code: u32, first: u8) -> u8 {
+    if matches!(
+        code,
+        0xAA | 0x1D43
+            | 0x2090
+            | 0xFF41
+            | 0x1_D41A
+            | 0x1_D44E
+            | 0x1_D482
+            | 0x1_D4B6
+            | 0x1_D4EA
+            | 0x1_D51E
+            | 0x1_D552
+            | 0x1_D586
+            | 0x1_D5BA
+            | 0x1_D5EE
+            | 0x1_D622
+            | 0x1_D656
+            | 0x1_D68A
+    ) {
+        return b'a';
+    }
+    if matches!(
+        code,
+        0x2B3
+            | 0x1D63
+            | 0xFF52
+            | 0x1_D42B
+            | 0x1_D45F
+            | 0x1_D493
+            | 0x1_D4C7
+            | 0x1_D4FB
+            | 0x1_D52F
+            | 0x1_D563
+            | 0x1_D597
+            | 0x1_D5CB
+            | 0x1_D5FF
+            | 0x1_D633
+            | 0x1_D667
+            | 0x1_D69B
+    ) {
+        return b'r';
+    }
+    if matches!(
+        code,
+        0x17F
+            | 0x2E2
+            | 0x209B
+            | 0xFF53
+            | 0x1_D42C
+            | 0x1_D460
+            | 0x1_D494
+            | 0x1_D4C8
+            | 0x1_D4FC
+            | 0x1_D530
+            | 0x1_D564
+            | 0x1_D598
+            | 0x1_D5CC
+            | 0x1_D600
+            | 0x1_D634
+            | 0x1_D668
+            | 0x1_D69C
+    ) {
+        return b's';
+    }
+    first
+}
+
+#[total]
+pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize) {
+    let first = byte_at(source, start);
+    if first < 0x80 {
+        return (first, 1);
+    }
+    match decode(source, start) {
+        Some((code, width)) => (conversion_scalar(code, first), width),
+        None => (first, 1),
+    }
+}
+
+#[total]
 pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)>
     ensures { Decodes source.now pos result }
 {

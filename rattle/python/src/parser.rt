@@ -35,6 +35,7 @@ const MAX_TOKENS: usize = 1_431_655_765;
 
 struct Parser {
     tokens: Vec<Token>,
+    openers: Vec<usize>,
     arena: Tree,
     memo: MemoTable,
     patterns: bool,
@@ -195,6 +196,7 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
     let memo = empty_memo(count);
     Ok(Parser {
         tokens: significant,
+        openers: Vec::new(),
         arena: Tree {
             nodes: Vec::with_capacity(count + count / 8),
             lists: Vec::new(),
@@ -1157,6 +1159,7 @@ fn start_owned(tokens: Vec<Token>, buffers: &mut ParseBuffers) -> Result<Parser,
     let memo = owned_memo(count, buffers.memo.take());
     Ok(Parser {
         tokens: significant,
+        openers: Vec::new(),
         arena: owned_arena(count, buffers.tree.take()),
         memo,
         patterns: false,
@@ -2582,6 +2585,11 @@ mod tests {
             ("0.5", "float"),
             ("0e0", "float"),
             ("0_0", "int"),
+            ("x if 09else y", "float"),
+            ("x if 0_1else y", "float"),
+            ("x if 00else y", "int"),
+            ("x if 0_0else y", "int"),
+            ("x if 9else y", "int"),
             ("1_0j", "complex"),
             ("0j", "complex"),
         ];

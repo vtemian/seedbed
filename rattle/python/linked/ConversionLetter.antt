@@ -1,0 +1,89 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, Option-some-con, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, byte_at, decode, conversion_scalar, conversion_letter
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.ConversionScalar use Scalar
+from Rattle.seedbed_python.specs.Decode use Exact
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Spelling use Code
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+use Rattle.seedbed_python.specs.Widths as decoded
+from RattleGenerated.Prelude use List, Some, None, ◌⊎◌, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub pair : Coded (Byte × Count)
+pair = Prod-coded Byte ⦃cα = byte_code⦄ Count ⦃cβ = index_code⦄
+
+abbrev pub view : Byte × Count → ℕ × ℕ
+view t = (byte t.0, count t.1)
+
+abbrev Op : Type 0
+Op = Run pair
+
+abbrev Answer : Op → ℕ × ℕ → Type 0
+Answer = Returns pair view
+
+abbrev give : Byte → Count → Op
+give b w = returned ⦃cα = pair⦄ (b, w)
+
+abbrev after : Byte → decoded.Answer → Op
+after x o = elim o as (λ _. Op) [
+  | Option-none-con ↦ give x one
+  | Option-some-con p ↦ bind ⦃cα = byte_code⦄ ⦃cβ = pair⦄ (conversion_scalar p.0 x) (λ b. give b p.1)
+  ]
+
+abbrev After : ℕ → ℕ × ℕ → Code → Type 0
+After first v None = v ≡ (first, 1)
+After first v (Some p) = (b : ℕ) × Scalar p.0 first b × (v ≡ (b, p.1))
+
+checked : (x : Byte) (v : ℕ × ℕ) (o : decoded.Answer) → After (byte x) v (decoded.project o) → Answer (after x o) v
+checked x v Option-none-con h = ((x, one), refl, h)
+checked x v (Option-some-con p) h =
+    let b = h.1 p.0 x refl refl in
+    ((b.0, p.1), follow byte_code pair (conversion_scalar p.0 x) b.0 (λ y. give y p.1) _ b.1 refl,
+        h.2 ∙ (λ i. (b.2 i, count p.1)))
+
+abbrev inspect : Bytes → Count → Byte → Op
+inspect src p x = ite (Nat-Ltᵖ (byte x) 128) ⦃h = Nat-dec_lt (byte x) 128⦄ (give x one)
+    (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x))
+
+abbrev Evidence : List ℕ → ℕ → ℕ × ℕ → ℕ → Type 0
+Evidence xs i v f = ((f < 128) × (v ≡ (f, 1))) ⊎
+    ((¬ f < 128) × (o : Code) × Exact xs i o × ((w : Code) × (o ≡ w) × After f v w))
+
+step : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) (src : Bytes) (p : Count) (x : Byte) →
+    xs ≡ source src → i ≡ count p → f ≡ byte x → Evidence xs i v f → Answer (inspect src p x) v
+unfolding Exact
+step xs i v f src p x same pos eq (inl h) =
+    let a = ite-eq_left (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
+        (to_lt (byte x) 128 (grind only (h.0, eq))) Op (Aeneas-Std-Result-coded ⦃cα = pair⦄)
+        (give x one) (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x)) in
+    ((x, one), a, h.1 ∙ (λ j. (eq j, 1)))
+step xs i v f src p x same pos eq (inr h) =
+    let d = h.2 src p same pos in
+    let r = checked x v d.0 (subst (λ b. After b v (decoded.project d.0)) eq (subst (After f v) (sym h.3.1 ∙ d.2) h.3.2)) in
+    let a = ite-eq_right (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128)
+        (λ t. h.0 (subst (λ j. j < 128) (sym eq) (from_lt (byte x) 128 t)))
+        Op (Aeneas-Std-Result-coded ⦃cα = pair⦄) (give x one)
+        (bind ⦃cα = decoded.code⦄ ⦃cβ = pair⦄ (decode src p) (after x)) in
+    (r.0, a ∙ follow decoded.code pair (decode src p) d.0 (after x) r.0 d.1 r.1, r.2)
+
+abbrev pub Letter : List ℕ → ℕ → ℕ × ℕ → Type 0
+Letter xs i v = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p →
+    Returns pair view (conversion_letter src p) v
+
+pub letter_model : (xs : List ℕ) (i : ℕ) (v : ℕ × ℕ) (f : ℕ) → ByteAt xs i f → Evidence xs i v f → Letter xs i v
+unfolding ByteAt
+letter_model xs i v f read h src p same pos =
+    let x = read src p same pos in
+    let r = step xs i v f src p x.0 same pos x.2 h in
+    (r.0, follow byte_code pair (byte_at src p) x.0 (inspect src p) r.0 x.1 r.1, r.2)

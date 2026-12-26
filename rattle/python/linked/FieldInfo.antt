@@ -4,11 +4,11 @@ from ml.Aeneas.Std.Scalar.Core use U32-of_nat, UScalarTy-Usize-con, Aeneas-Std-c
 from ml.Aeneas.Std.Scalar.CoreConvertNum use Aeneas-Std-core-convert-num-FromU32U8-from as widen,
     Aeneas-Std-core-convert-num-FromU32U8-from_val_eq as wide
 from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
-from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Aeneas.Std.Slice use Slice-len
 from ml.Base.Data use Bool, true, false
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
-from ml.SeedbedPython.FunsPart001 use first_byte, after, conversion_code, conversion_code-proof_1, debug-end, node-start,
-    closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart001 use conversion_at, conversion_letter, after, conversion_code, conversion_code-proof_1,
+    debug-end, node-start, closed-07836c1086ad as one
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -18,7 +18,8 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance
-from Rattle.seedbed_python.specs.Items use item, vector_item, access, increment, slice_size
+from Rattle.seedbed_python.specs.ConversionLetter use Letter, pair as letter_code
+from Rattle.seedbed_python.specs.Items use vector_item, access, increment, slice_size
 from Rattle.seedbed_python.specs.NodeText use Start
 from Rattle.seedbed_python.specs.Results use Word, word, Returns
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -28,30 +29,30 @@ from Rattle.seedbed_python.specs.Trace use Run
 from RattleGenerated.Prelude use List, length, Option, Some, None
 from native.Decide use dec_lt
 from native.List use get_elem?
+from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
-abbrev cast : Byte → Run word_code
-cast x = returned ⦃cα = word_code⦄ (widen x)
+abbrev cast : Byte × Count → Run word_code
+cast x = returned ⦃cα = word_code⦄ (widen x.0)
 
 mod _ (xs : List ℕ) (i n : ℕ) where
   abbrev pub First : Type 0
-  First = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Returns word_code word (first_byte src p) n
+  First = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Returns word_code word (conversion_at src p) n
 
-  pub first_byte_model : ((i < length xs → get_elem? xs i ≡ Some n) × (¬ i < length xs → n ≡ 4294967295)) → First
-  first_byte_model h src p same pos =
-      let bytes = same ∙ raw src in
+  pub conversion_at_model : ((i < length xs × (v : ℕ × ℕ) × Letter xs i v × (n ≡ v.0)) ⊎
+      (¬ i < length xs × (n ≡ 4294967295))) → First
+  conversion_at_model h src p same pos =
       let k = count (Slice-len ⦃cα = byte_code⦄ src) in
-      let size = ap length bytes ∙ slice_size byte_code byte src in
-      let read = Slice-index_usize ⦃cα = byte_code⦄ src p in
-      let left = bind ⦃cα = byte_code⦄ ⦃cβ = word_code⦄ read cast in
+      let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+      let read = conversion_letter src p in
+      let left = bind ⦃cα = letter_code⦄ ⦃cβ = word_code⦄ read cast in
       let right = returned ⦃cα = word_code⦄ cap in
-      elim (dec_lt (count p) k) [
-        | no stop ↦ (cap, skipped word_code (count p) k left right stop, h.1 (grind only (stop, pos, size)))
-        | yes lt ↦
-            let a = item byte_code byte src p (grind only (lt, slice_size byte_code byte src)) in
-            let at = h.0 (grind only (lt, pos, size)) in
-            (widen a.0, taken word_code (count p) k left right lt ∙ advance byte_code word_code read a.0 cast a.1,
-             (grind only (pos, at, a.2, bytes)) ∙ sym (wide a.0))
+      elim h [
+        | inl hit ↦
+            let a = hit.2 src p same pos in
+            (widen a.0.0, taken word_code (count p) k left right (grind only (hit.0, pos, size)) ∙
+                advance letter_code word_code read a.0 cast a.1, hit.3 ∙ (λ j. (a.2 j).0) ∙ sym (wide a.0.0))
+        | inr miss ↦ (cap, skipped word_code (count p) k left right (grind only (miss.0, pos, size)), miss.1)
       ]
 
   abbrev pub After : Type 0
@@ -98,7 +99,7 @@ mod _ (xs : List ℕ) (old : Parser) where
         let a = h.0 (project.tree-NodeId y) refl in
         let z = a.1 s y same refl in
         let v = a.2 src z.0 bytes z.2 in
-        (v.0, follow index_code word_code (node-start s y) z.0 (first_byte src) v.0 z.1 v.1, v.2)
+        (v.0, follow index_code word_code (node-start s y) z.0 (conversion_at src) v.0 z.1 v.1, v.2)
     code none (some y) b h = (cap, refl, h.2 refl (λ pair. absurd (grind only (pair.0))))
     code none none true h = (U32-of_nat 114 conversion_code-proof_1, refl, h.1 refl refl refl)
     code none none false h = (cap, refl, h.2 refl (λ pair. absurd (grind only (pair.1))))

@@ -13,6 +13,17 @@ theorem escapeStep_progress (src : List Nat) (at_ stop n : Nat) (bytes : Bool)
   dsimp only at he
   split_ifs at he <;> (injection he with he; scalar_tac)
 
+theorem scanEscapes_past (src : List Nat) (stop : Nat) (bytes : Bool) (f pos : Nat)
+    (hp : src.length ≤ pos) : Spec.Check.scanEscapes src stop bytes f pos = false := by
+  induction f generalizing pos with
+  | zero => rfl
+  | succ f ih =>
+    rw [Spec.Check.scanEscapes]
+    by_cases h : pos < stop
+    · simp [h, byteAt_past src pos hp]
+      exact ih _ (Nat.le_succ_of_le hp)
+    · simp [h]
+
 theorem escape_scan_loop_eq (source : Slice U8) (e : Usize) (bytes : Bool) (n : Nat) :
     ∀ pos : Usize, e.val - pos.val = n →
     check.scan_escapes_loop source e bytes pos ⦃ r =>
@@ -62,14 +73,20 @@ theorem escape_scan_loop_eq (source : Slice U8) (e : Usize) (bytes : Bool) (n : 
     next h92 =>
       have h92' : Spec.Check.byteAt (parser.specSrc source) pos.val ≠ 92 := by
         rw [← hi]; intro h; apply h92; rw [u8_eq_iff]; simpa using h
-      step as ⟨pos1, hpos1⟩
+      step with next_text_byte_eq source pos e hlt' as ⟨pos1, hnext, hpos1⟩
       step with ih _ (by scalar_tac) pos1 rfl as ⟨r, hr⟩
       rename_i f hf
       obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by scalar_tac⟩
       rw [Spec.Check.scanEscapes]
       simp only [hlt', ↓reduceIte, beq_iff_eq, h92']
-      rw [← hpos1]
-      exact hr f' (by scalar_tac)
+      rcases hpos1 with hpos1 | ⟨hp, hend⟩
+      · rw [← hpos1]
+        exact hr f' (by scalar_tac)
+      · have he := Nat.le_trans hp (Nat.le_of_lt hlt')
+        have hr' := hr f' (by scalar_tac)
+        rw [hend, scanEscapes_past _ _ _ _ _ he] at hr'
+        rw [scanEscapes_past _ _ _ _ _ (Nat.le_succ_of_le hp)]
+        exact hr'
   next hge =>
     simp only [WP.spec_ok]
     intro f hf

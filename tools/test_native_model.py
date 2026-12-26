@@ -1,5 +1,6 @@
 import re
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -603,6 +604,7 @@ class ImplementationLinks(unittest.TestCase):
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         proof = self.lib.read_text()
         self.assertIn("ensures model { prefixflags.Flags source.now start end result }", source)
+        self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         for name, module, walk, state in (
             ("check_mixed_bytes", "mixedloop", "WalkMixed", "run"),
             ("check_conversions", "conversionloop", "WalkConversion", "bang"),
@@ -612,6 +614,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
             for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
                 self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+
+    def test_conversion_names_check_one_normalized_letter(self):
+        path = "src/check.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_check.conversion_step(self.root, native_model.paths)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
+        self.assertIn("conversionstep.Name source.now tok result", linked)
+        proof = self.lib.read_text()
+        body = proof.split("check-conversion_name_ok-returns-clause-model known = ")[1].split("\n\n")[0]
+        self.assertIn("known.conversion_letter-letter.result", body)
+        self.assertIn("known.conversion_letter-letter.ensures.model", body)
+        self.assertNotIn("check-conversion_name_ok-returns-then-not-all_ascii", proof)
 
     def test_escape_and_digit_checks_cover_every_return_once(self):
         for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
@@ -634,6 +650,9 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
         for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
             self.assertEqual(2, invariants.count(walk))
+        self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
+        self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
+        self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
         self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
@@ -4147,6 +4166,31 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"is_string_{edge}-returns-clause-model known = string_{edge}_model known.args.kind",
                           self.lib.read_text())
 
+    def test_openers_link_the_bounded_probe_and_lazy_preparation(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.openers(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        self.assertIn("openers.Wide tokens.now pos result", linked)
+        self.assertIn("openers.Openers tokens.now result", linked)
+        self.assertIn("openers.Prepared state.old pos state.new", linked)
+        self.assertIn("WalkWide now.tokens.now now.args.pos now.i", inv.read_text())
+        self.assertIn("WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
+        proof = self.lib.read_text()
+        for function in ("has_wide_format", "string_openers"):
+            for label in ("loop-i-init", "loop-i-preserved", "returns-clause-model"):
+                self.assertEqual(1, proof.count(f"parser-string-{function}-{label} known ="))
+        for branch in ("pos-len", "is_string_start", "is_string_end"):
+            self.assertEqual(1, proof.count(f"has_wide_format-returns-then-{branch}-clause-model known ="))
+        self.assertIn("prepare_format-returns-clause-model known = prepare_model", proof)
+        self.assertIn("skip.not-then-is_empty.branch", proof)
+        self.assertIn("way.is_string_end.ensures.model", proof)
+
     def test_enclosing_raw_tracks_both_the_reverse_cursor_and_nesting_depth(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -4162,6 +4206,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.prefix_has.ensures.model"), 1)
         self.assertIn("known.if-is_string_end.branch", proof)
         self.assertIn("rest.if-is_string_start.branch", proof)
+
+    def test_format_raw_selects_the_indexed_token_or_the_backward_scan(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.format_raw(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("formatraw.Raw source.now state.now pos result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.element-value.value"), 2)
+        self.assertEqual(proof.count("known.prefix_has.ensures.model"), 1)
+        self.assertEqual(proof.count("known.enclosing_raw.ensures.model"), 1)
 
     def test_string_escape_uses_the_range_limit_and_preserves_the_named_flag(self):
         path = "src/parser/string.rt"
@@ -4280,14 +4337,19 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for kind in ("f", "t"):
             prefix = f"parser-string-parse_{kind}string_full_format_spec-returns"
+            failure = proof.split(f"{prefix}-in_err-sequence-clause-model known = ")[1].split("\n\n")[0]
+            self.assertNotIn("prepare_format", failure)
             literal = proof.split(f"{prefix}-then-text_pieces-ge2-clause-model known = ")[1].split("\n\n")[0]
             child = "repeat_format_spec" if kind == "f" else "repeat_tstring_format_spec"
-            self.assertIn(f"known.{child}-sequence.ensures.model level", literal)
+            joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
+            for path in (literal, joined):
+                prepared = path.index("known.borrow-prepare_format.new, known.prepare_format.ensures.model")
+                self.assertLess(path.index(f"known.{child}-sequence.ensures.model level"), prepared)
+                self.assertLess(prepared, path.index("known.format_raw-raw.ensures.model"))
             self.assertIn("known.node_range-range.ensures.model", literal)
             self.assertIn("known.add_literal-node.ensures.model.0", literal)
             self.assertNotIn("known.joined_values-nodes", literal)
-            joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
-            for call in ("enclosing_raw-raw", "text_pieces", "joined_values-nodes", "nodes_items-items",
+            for call in ("text_pieces", "joined_values-nodes", "nodes_items-items",
                          "fold_items-values", "add_list-list", "finish"):
                 self.assertIn(f"known.{call}.ensures.model", joined)
 
@@ -4302,6 +4364,9 @@ class ImplementationLinks(unittest.TestCase):
         for model in ("First", "After", "Code", "End"):
             self.assertIn(f"fieldinfo.{model} source.now", linked)
         proof = self.lib.read_text()
+        body = proof.split("parser-string-conversion_at-returns-clause-model known = ")[1].split("\n\n")[0]
+        self.assertIn("hit.conversion_letter.result", body)
+        self.assertIn("hit.conversion_letter.ensures.model", body)
         self.assertIn("way.node_start.result", proof)
         self.assertIn("way.match-format.branch", proof)
         self.assertIn("known.args.close known.args.field.now", proof)
@@ -4398,7 +4463,7 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-index.index known.loop-index.invariant", body)
 
-    def test_number_kind_consults_float_mark_only_after_range_suffix_and_prefix_tests(self):
+    def test_number_kind_distinguishes_leading_zero_and_float_mark_branches(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)
         native_model.numeric_kind(self.root)
@@ -4408,10 +4473,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("numerickind.Number source.now range result", linked)
         proof = self.lib.read_text()
         early = ("-then-end-len", "-then-last-eq74", "-then-base-eq66")
-        for suffix in (*early, "-then-has_float_mark", ""):
+        leading = ("-then-only_zeros", "-then-source-eq48")
+        decimal = ("-then-has_float_mark", "")
+        for suffix in (*early, *leading, *decimal):
             clause = f"number_kind-returns{suffix}-clause-model known = kind_model"
+            self.assertEqual(1, proof.count(clause))
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.has_float_mark.ensures.model" in body, suffix not in early)
+            self.assertEqual("known.only_zeros.ensures.model" in body, suffix in leading)
+            self.assertEqual("known.has_float_mark.ensures.model" in body, suffix in decimal)
 
     def test_linked_models_do_not_replace_native_specs(self):
         root = native_model.link.RATTLE
@@ -5167,6 +5236,7 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text(sources[file])
         native_bytes.attach(self.root, native_model.paths)
         tables = (self.root / "specs/ByteResults.antt").read_text()
+        self.assertIn("lexer.seedbed_python-lexer-string-format-raw", tables)
         dispatch = (self.root / "specs/DispatchTable.antt").read_text()
         self.assertIn("lex_token src s ≡", dispatch)
         self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)
@@ -5611,6 +5681,40 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proofs.count("scan_more known.args.source.now known.args.start"), 2)
         self.assertEqual(proofs.count("known.continuation_class-class.ensures.model"), 4)
         self.assertEqual(proofs.count("known.continue_width-width.ensures.model"), 2)
+
+    def test_conversion_letters_link_the_ascii_and_both_decoder_paths(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        (self.root / "specs").mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.conversion_letter(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Scalar code first result }", linked)
+        self.assertIn("ensures model { conversionletter.Letter source.now start result }", linked)
+        table = (self.root / "specs/ConversionKeys.antt").read_text()
+        expected = {letter: [] for letter in "ars"}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if c.isidentifier() and (letter := unicodedata.normalize("NFKC", c)) in expected:
+                expected[letter].append(n)
+        for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+            keys = table.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+            self.assertEqual(list(map(int, re.findall(r"\d+", keys))), expected[letter])
+        with self.assertRaisesRegex(ValueError, "conversion_scalar"):
+            native_model.conversion_keys(original.replace("return b'a';", "return b'r';"))
+        proofs = self.lib.read_text()
+        for suffix in ("-then-matches", "-then-matches-2", "-then-matches-3", ""):
+            self.assertEqual(1, proofs.count(f"conversion_scalar-returns{suffix}-clause-model known = scalar_model"))
+        for letter in "ars":
+            self.assertEqual(1, proofs.count(f"way.matches!in_{expected[letter][0]}.is"))
+        for i, suffix in enumerate(("", "-code", "-code-2")):
+            self.assertEqual(3 - i, proofs.count(f"way.matches!in_default{suffix}.is"))
+        self.assertEqual(2, proofs.count("known.byte_at-first.ensures.model"))
+        self.assertEqual(1, proofs.count("known.decode.ensures.model"))
+        self.assertEqual(1, proofs.count("way.conversion_scalar.ensures.model"))
+        self.assertIn("None, way.in-None.is, way.value-is", proofs)
 
     def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
         source = self.root / "src/lexer/name.rt"
@@ -6244,6 +6348,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
+        self.assertNotIn("string_openers", proof)
+        self.assertNotIn("prepare_format", proof)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
         self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
 

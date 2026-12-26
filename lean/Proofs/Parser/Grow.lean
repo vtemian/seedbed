@@ -214,7 +214,7 @@ theorem put_best {toks : alloc.vec.Vec token.Token}
     (bf : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) (bs : SeedOk (viewOf s) b best)
     (bso : Solid toks (memoRes best))
     (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena) (ep : s1.patterns = s.patterns)
-    (hv : s1.memo.Valid) (hl : s1.memo.val.length = s.memo.val.length)
+    (hv : StorageValid s1) (hl : s1.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s1.memo.val.length) r, memoAt s1.memo.val[i] r =
       if i = pos.val ∧ r = m then best else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s1 ∧ Grow s s1 ∧

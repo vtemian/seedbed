@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+use crate::lexer::conversion_letter;
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -204,6 +205,10 @@ fn is_quote(byte: u8) -> bool {
     byte == b'\'' || byte == b'"'
 }
 
+fn next_text_byte(source: &[u8], pos: usize, end: usize) -> usize {
+    if pos < source.len() { pos + 1 } else { end }
+}
+
 fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     let mut pos = start;
     let mut raw = false;
@@ -216,7 +221,7 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
         if letter == b'b' || letter == b'B' {
             bytes = true;
         }
-        pos += 1;
+        pos = next_text_byte(source, pos, end);
     }
     Prefix {
         quote_at: pos,
@@ -266,7 +271,7 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
 
 fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
     let mut pos = start;
-    while pos < end {
+    while pos < end && pos < source.len() {
         if byte_at(source, pos) >= 0x80 {
             return false;
         }
@@ -277,13 +282,10 @@ fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
 
 fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
     let start = tok.range.start;
-    if !all_ascii(source, start, tok.range.end) {
-        return true;
-    }
-    let letter = byte_at(source, start);
+    let letter = conversion_letter(source, start);
     tok.range.end > start
-        && tok.range.end - start == 1
-        && (letter == b's' || letter == b'r' || letter == b'a')
+        && tok.range.end - start == letter.1
+        && (letter.0 == b's' || letter.0 == b'r' || letter.0 == b'a')
 }
 
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
@@ -354,7 +356,7 @@ fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     }
     let mut pos = from + 1;
     while pos < end && byte_at(source, pos) != b'}' {
-        pos += 1;
+        pos = next_text_byte(source, pos, end);
     }
     if pos < end && pos > from + 1 {
         Escape::Next(pos + 1)
@@ -409,7 +411,7 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
                 Escape::Invalid => return Scan::Bad(pos),
             }
         } else {
-            pos += 1;
+            pos = next_text_byte(source, pos, end);
         }
     }
     Scan::Clean
@@ -534,6 +536,9 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
         return Ok(());
     }
     if tok.range.start <= tok.range.end && tok.range.end - tok.range.start <= MAX_INT_DIGITS {
+        return Ok(());
+    }
+    if byte_at(source, tok.range.start) == b'0' {
         return Ok(());
     }
     match scan_digits(source, tok.range.start, tok.range.end) {
@@ -1240,7 +1245,7 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::{check, parse_checked};
+    use super::{all_ascii, check, parse_checked};
     use crate::lexer::tokenize;
     use crate::parser::parse;
     use crate::text::TextRange;
@@ -1330,6 +1335,11 @@ mod tests {
         assert!(!refused("f'{x=!r}'\n"));
         assert!(!refused("f'{x != y}'\n"));
         assert!(!refused("f'{x!\u{ff52}}'\n"));
+        assert!(accepted("t'{x!\u{1d482}:>3}'\n"));
+        assert!(accepted("f'{x=!\u{17f}}'\n"));
+        assert!(refused("f'{x!\u{e9}}'\n"));
+        assert!(refused("t'{x!\u{ff52}s}'\n"));
+        assert!(refused("f'{x!s\u{301}}'\n"));
     }
 
     #[test]
@@ -1380,6 +1390,22 @@ mod tests {
             range: TextRange { start: 1, end: 0 },
         };
         assert!(super::int_digits_step(b"1", reversed).is_ok());
+    }
+
+    #[test]
+    fn decimal_limit_excludes_leading_zero_floats_before_else() {
+        let mut text = String::from("x if ");
+        let mut integer = String::from("x if ");
+        let mut count = 0;
+        while count < 4300 {
+            text.push('0');
+            integer.push('1');
+            count += 1;
+        }
+        text.push_str("1else y");
+        integer.push_str("1else y");
+        assert!(accepted(&text));
+        assert!(refused_at(&integer, 5));
     }
 
     #[test]
@@ -1681,6 +1707,38 @@ mod tests {
             kind += 1;
         }
         tokens
+    }
+
+    #[test]
+    fn ascii_check_treats_missing_bytes_as_zero() {
+        let source = b"ab\x80c";
+        assert!(all_ascii(source, 0, 2));
+        assert!(!all_ascii(source, 0, usize::MAX));
+        assert!(all_ascii(source, 3, usize::MAX));
+        assert!(all_ascii(source, 2, 1));
+        assert!(all_ascii(source, usize::MAX, usize::MAX));
+    }
+
+    #[test]
+    fn string_checks_skip_the_zero_padding_past_eof() {
+        let tree = bare_tree();
+        let string = token(TokenKind::String, 0, TOP);
+        assert!(check(b"", &[string], &tree).is_ok());
+        assert!(check(b"'ok'", &[string], &tree).is_ok());
+        let middle = token(TokenKind::FstringMiddle, 0, TOP);
+        assert!(check(b"\\", &[middle], &tree).is_ok());
+        assert!(check(b"\\N{a}", &[middle], &tree).is_ok());
+        assert!(matches!(
+            check(b"x\\N{a", &[middle], &tree),
+            Err(crate::ParseError::InvalidSyntax { offset: 1 })
+        ));
+        let tokens = [
+            string,
+            token(TokenKind::Newline, 4, 5),
+            token(TokenKind::EndOfFile, 5, 5),
+        ];
+        assert!(parse_checked(b"'ok'\n", &tokens).is_ok());
+        assert!(parse_checked(b"'\\x'\n", &tokens).is_err());
     }
 
     #[test]

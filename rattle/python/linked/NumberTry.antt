@@ -9,7 +9,8 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
-from ml.SeedbedPython.FunsPart022 use scan-groups, invalid, byte_at
+from ml.SeedbedPython.FunsPart001 use byte_at
+from ml.SeedbedPython.FunsPart022 use scan-groups, invalid
 from ml.SeedbedPython.Types use closed-8b3f377f8e74 as Residual
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

@@ -152,20 +152,24 @@ writable t p w ok inside _ =
 mod _ (s : Parser) (p : Count) (w : Memoized) (e : Memo) (new : rt.parser-Parser)
     (safe : Writable (table s.memo) (count p) (rule w))
     (h : Writes (state s) new (count p) (rule w) (entry e)) where
+  updated : (t : rt.parser-MemoTable) → new.memo ≡ t → new ≡ record (state s) { memo = t }
+  updated t eq = λ k. record {
+      tokens = h.0 k; openers = h.2.1 k; arena = h.1 k; memo = eq k; patterns = h.2.0 k }
+
   located : (i : Count) (x : Slot) (o : Maybe Count) (t : MemoTable) →
       count p < length (table s.memo).rows → 2 ≤ count i →
       index (rule w) ≡ count i → encode (entry e) ≡ slot x →
       Located (table s.memo) (table t) (count p) (optional count o) → Expected (write s i x o t) new
   located i x none t inside large ix value loc =
       let written = (h.4 inside).1 (grind only (large, ix)) in
-      (record s { memo = t }, refl, grind only (h.0, h.1, h.2, written, loc))
+      (record s { memo = t }, refl, updated (table t) (grind only (written, loc)))
   located i x (some j) t inside large ix value loc =
       let bound = (safe inside (grind only (large, ix))).1 in
       let written = (h.4 inside).1 (grind only (large, ix)) in
       let size = length-append (table s.memo).extra [ blank ] in
       let hit = extra_exact s i x j t (grind only (bound, loc, size)) large (grind only (ix, index_bound (rule w))) in
       let eq : new.memo ≡ spill (table t) (count j) (count i) (slot x) = grind only (written, loc, ix, value) in
-      (hit.0, hit.1, (λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k; patterns = h.2 k }) ∙ hit.2)
+      (hit.0, hit.1, updated _ eq ∙ hit.2)
 
   abbrev indirect : Count → Slot → Op
   indirect i x = bind ⦃cα = location⦄ ⦃cβ = code⦄ (extra-index s.memo p) (uncurry (write s i x))
@@ -192,7 +196,7 @@ mod _ (s : Parser) (p : Count) (w : Memoized) (e : Memo) (new : rt.parser-Parser
             let same = (h.4 inside).0 (grind only (i.2, small)) in
             let a = local_exact s p i.0 x.0 inside small in
             let eq : new.memo ≡ direct (table s.memo) (count p) n (slot x.0) = grind only (same, i.2, x.2) in
-            (a.0, start ∙ branch ∙ a.1, (λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k; patterns = h.2 k }) ∙ a.2)
+            (a.0, start ∙ branch ∙ a.1, updated _ eq ∙ a.2)
         | no large ↦
             let branch = ite-eq_right q d (λ y. large (from_lt n 2 y)) Op c (local_write s p i.0 x.0) (indirect i.0 x.0) in
             let z = locate s.memo p inside (safe inside (grind only (i.2, large))).0 in
@@ -213,7 +217,7 @@ mod _ (s : Parser) (p : Count) (w : Memoized) (e : Memo) (new : rt.parser-Parser
             let branch = ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
                 (Nat-le_of_ble-eq_true n j (ble_of_le past)).out Op c (done s) op in
             let eq = h.3 (grind only (len, past)) in
-            (s, branch, λ k. record { tokens = h.0 k; arena = h.1 k; memo = eq k; patterns = h.2 k })
+            (s, branch, updated _ eq)
         | no within ↦
             let branch = ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
                 (λ v. within (le_of_ble n j (Nat-ble-eq_true_of_le n j (record { out = v })))) Op c (done s) op in

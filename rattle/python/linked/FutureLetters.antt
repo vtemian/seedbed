@@ -19,7 +19,7 @@ abbrev under : Byte
 under = base.closed-40dcbbb03657
 
 abbrev letter_a : Byte
-letter_a = base.closed-d31b149748e2
+letter_a = base.closed-2425799e9d8c
 
 abbrev letter_b : Byte
 letter_b = U8-of_nat 98 base.string-kind-proof_1
@@ -61,10 +61,10 @@ abbrev letter_p : Byte
 letter_p = base.closed-681ff827106a
 
 abbrev letter_r : Byte
-letter_r = base.closed-114680827c17
+letter_r = base.closed-0fe3baa57ea9
 
 abbrev letter_s : Byte
-letter_s = statements.closed-dfc7520a96c3
+letter_s = base.closed-9b20d53daa3b
 
 abbrev letter_t : Byte
 letter_t = base.closed-632dad7c1703

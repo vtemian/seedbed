@@ -9,9 +9,11 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Base.Nat use Nat-add
 from ml.Base.NatLaws use Nat-add_native, ble_of_le
 from ml.Init.Prelude use Option as Maybe, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true, Unit-unit
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two, closed-fea9af04348d as brace
-from ml.SeedbedPython.FunsPart022 use operator, lex-operator, lex_colon, lex_exclamation, byte_at, seedbed_python-lexer-emit as emit,
-    lex-operator-proof_1, lex-operator-proof_2, seedbed_python-lexer-open as opening, lex_closing_bracket, lex_closing_brace
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    closed-fea9af04348d as brace, byte_at
+from ml.SeedbedPython.FunsPart022 use operator, lex-operator, lex_colon, lex_exclamation,
+    seedbed_python-lexer-emit as emit, lex-operator-proof_1, lex-operator-proof_2,
+    seedbed_python-lexer-open as opening, lex_closing_bracket, lex_closing_brace
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, TokenKind, LexError-unexpected_byte-con,
     TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar, TokenKind-lsqb-con as lsqb,
     TokenKind-rsqb-con as rsqb, TokenKind-lbrace-con as lbrace

@@ -7,7 +7,7 @@ from ml.Base.Data use Bool, Bool-coded
 from ml.Proofs.Parser.FstringWholeStep use parse-fstring-eq
 from ml.Proofs.Parser.TstringWholeStep use parse-tstring-eq, tstring-raw-eq
 from ml.SeedbedPython.FunsPart001 use prefix_has, joined-values, add-list, seedbed_python-parser-action-finish as finish,
-    closed-07836c1086ad as one, closed-114680827c17 as lower, closed-72223bdeb2a3 as upper
+    closed-07836c1086ad as one, closed-0fe3baa57ea9 as lower, closed-583853fc134c as upper
 from ml.SeedbedPython.FunsPart023 use parse-fstring, parse-tstring, tstring-raw
 from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts,
     TokenKind-fstring_end-con as fe, TokenKind-tstring_end-con as te
