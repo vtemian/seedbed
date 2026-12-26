@@ -10,7 +10,7 @@ from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none,
     List-length, Nat-Ltᵖ, Nat-dec_lt, Bool-not
 from ml.Proofs.Lexical.LineLoop use ends_inside-eq, last-drop
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart022 use ends_inside_a_line
+from ml.SeedbedPython.FunsPart023 use ends_inside_a_line
 from ml.Spec.Lexical.Encoding use Spec-text-start
 from ml.Spec.Lexical.LineStructure use Spec-implicit_terminator
 from ml.Spec.Lexical.Strings use Spec-line-end

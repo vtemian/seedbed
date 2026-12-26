@@ -286,6 +286,11 @@ theorem enclosing_raw_spec (source : Slice U8) (s : Parser) (pos : Usize) :
   unfold string.enclosing_raw
   exact enclosing_raw_loop_spec source s pos 0#usize (by scalar_tac)
 
+@[step]
+theorem format_raw_spec (source : Slice U8) (s : Parser) (pos : Usize) :
+    string.format_raw source s pos ⦃ _ => True ⦄ := by
+  unfold string.format_raw
+  step*
 
 theorem grow_nodes_length {s s' : Parser} (h : Grow s s') :
     s.arena.nodes.val.length ≤ s'.arena.nodes.val.length := by

@@ -10,7 +10,7 @@ use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no
 use crate::error::ParseError;
 use crate::lexer::conversion_letter;
 use crate::text::TextRange;
-use crate::token::TokenKind;
+use crate::token::{Token, TokenKind};
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
 
 #[derive(Clone, Copy)]
@@ -133,6 +133,60 @@ fn is_string_start(kind: TokenKind) -> bool {
 
 fn is_string_end(kind: TokenKind) -> bool {
     kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
+}
+
+fn has_wide_format(tokens: &[Token]) -> bool {
+    let mut depth: usize = 0;
+    let mut start = 0;
+    let mut i = 0;
+    while i < tokens.len() {
+        let kind = tokens[i].kind;
+        i += 1;
+        if is_string_start(kind) {
+            if depth == 0 {
+                start = i;
+            }
+            depth += 1;
+        } else if depth > 0 {
+            if is_string_end(kind) {
+                depth -= 1;
+            } else if kind == TokenKind::Colon && i - start >= 64 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub(super) fn string_openers(tokens: &[Token]) -> Vec<usize> {
+    if !has_wide_format(tokens) {
+        return Vec::new();
+    }
+    let mut openers = Vec::with_capacity(tokens.len());
+    let mut i = 0;
+    let mut top = 0;
+    while i < tokens.len() {
+        openers.push(top);
+        let kind = tokens[i].kind;
+        if is_string_start(kind) {
+            top = i + 1;
+        } else if is_string_end(kind) && top > 0 {
+            top = openers[top - 1];
+        }
+        i += 1;
+    }
+    openers
+}
+
+fn format_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
+    if pos < state.openers.len() {
+        let top = state.openers[pos];
+        if top > 0 && top <= state.tokens.len() {
+            return prefix_has(source, state.tokens[top - 1].range, b'r', b'R');
+        }
+        return false;
+    }
+    enclosing_raw(source, state, pos)
 }
 
 fn enclosing_raw(source: &[u8], state: &Parser, pos: usize) -> bool {
@@ -975,7 +1029,7 @@ pub(super) fn parse_fstring_full_format_spec(
         end: pos + 1,
     };
     let sequence = repeat_format_spec(source, state, budget, empty)?;
-    let raw = enclosing_raw(source, state, pos);
+    let raw = format_raw(source, state, pos);
     if text_pieces(source, state, &sequence.items, raw) >= 2 {
         let range = node_range(state, pos, sequence.end);
         let literal = Literal {
@@ -1217,7 +1271,7 @@ pub(super) fn parse_tstring_full_format_spec(
         end: pos + 1,
     };
     let sequence = repeat_tstring_format_spec(source, state, budget, empty)?;
-    let raw = enclosing_raw(source, state, pos);
+    let raw = format_raw(source, state, pos);
     if text_pieces(source, state, &sequence.items, raw) >= 2 {
         let range = node_range(state, pos, sequence.end);
         let literal = Literal {
@@ -1303,4 +1357,79 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
         format,
     };
     build_field(source, state, pos, close, &field)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Parser, TokenKind, format_raw};
+    use crate::lexer::tokenize;
+    use crate::parser::{parse, start_parser};
+    use alloc::format;
+    use alloc::vec::Vec;
+
+    fn prepared(source: &str) -> Parser {
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            panic!("lex error");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        state
+    }
+
+    #[test]
+    fn opener_index_starts_at_a_colon_64_tokens_from_the_quote() {
+        let sum = "x+".repeat(30);
+        let short = prepared(&format!("f'{{{sum}x:}}'\n"));
+        assert!(short.tokens[63].kind == TokenKind::Colon);
+        assert_eq!(short.openers.capacity(), 0);
+
+        let wide = prepared(&format!("f'{{+{sum}x:}}'\n"));
+        assert!(wide.tokens[64].kind == TokenKind::Colon);
+        assert_eq!(wide.openers.len(), wide.tokens.len());
+        assert_eq!(wide.openers[64], 1);
+
+        let separate = prepared(&format!("f'{}'\nt'{{x:}}'\n", "{x}".repeat(64)));
+        assert_eq!(separate.openers.capacity(), 0);
+    }
+
+    fn raw_flags(text: &str, state: &Parser) -> Vec<bool> {
+        let mut flags = Vec::new();
+        for (pos, token) in state.tokens.iter().enumerate() {
+            if token.kind == TokenKind::Colon {
+                flags.push(format_raw(text.as_bytes(), state, pos));
+            }
+        }
+        flags
+    }
+
+    #[test]
+    fn nested_format_specs_restore_the_outer_raw_prefix() {
+        for (outer, inner, raw) in [
+            ("rf", "t", true),
+            ("t", "fR", false),
+            ("f", "Rt", false),
+            ("tr", "f", true),
+        ] {
+            for count in [0, 22] {
+                let pad = "{x}".repeat(count);
+                let text = format!("{outer}\"{pad}{{{inner}'{{y:\\\n}}':\\\n}}\"\n");
+                let state = prepared(&text);
+                assert_eq!(state.openers.is_empty(), count == 0);
+                assert_eq!(raw_flags(&text, &state), [!raw, raw], "{text}");
+            }
+        }
+    }
+
+    #[test]
+    fn thousands_of_empty_and_nonempty_format_specs_are_accepted() {
+        let fields = "{x:}{x:0}".repeat(2500);
+        for prefix in ["f", "t"] {
+            let text = format!("{prefix}'{fields}'\n");
+            let Ok(tokens) = tokenize(text.as_bytes()) else {
+                panic!("lex error");
+            };
+            assert!(parse(text.as_bytes(), &tokens).is_ok(), "{prefix}");
+        }
+    }
 }

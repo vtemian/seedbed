@@ -29,6 +29,7 @@ from Rattle.seedbed_python.specs.SlashArguments use both
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, with_value
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from native.Decide use dec_lt
 from RattleGenerated.Prelude use List, Ok, Some, None, ◌⊎◌, inl, inr
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
@@ -78,9 +79,9 @@ mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
   call_arguments_model evidence f ready src s p b bytes same pos budget =
       let at : Fast old i d ≡ Fast (project.parser-Parser s) (count p) (count b) =
           λ j. Fast (same j) (pos j) (budget j) in
-      let no = give both lists none s in
+      let empty = give both lists none s in
       let run = (slow f).0 src s p b in
-      let accept : Fast old i d → Agrees (matches both) (view lists) no r new = λ hit. elim (evidence f) [
+      let accept : Fast old i d → Agrees (matches both) (view lists) empty r new = λ hit. elim (evidence f) [
         | inl ok ↦ emit both lists none s new r ok.1 (ok.2 ∙ same)
         | inr bad ↦ absurd (bad.0 hit)
       ] in
@@ -88,18 +89,17 @@ mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
         | inl bad ↦ absurd (miss bad.0)
         | inr ok ↦ (slow f).3 xs old new i d r ok.1 (ready miss) src s p b bytes same pos budget
       ] in
-      let test = choose op s p rpar no run in
+      let test = choose op s p rpar empty run in
       let c = Aeneas-Std-Result-coded ⦃cα = op⦄ in
-      let split : (32 < count b) ⊎ (¬ (32 < count b)) = grind in
-      elim split [
-        | inl high ↦
-            let a = pick op s p rpar no run (update (result (view lists) project.error-ParseError)) (r, new)
+      elim (dec_lt 32 (count b)) [
+        | yes high ↦
+            let a = pick op s p rpar empty run (update (result (view lists) project.error-ParseError)) (r, new)
                 (λ seen. accept (subst (λ P. P) (sym at) (high, seen)))
                 (λ away. retry (λ h. away (subst (λ P. P) at h).1)) in
             (a.0, parse-arguments-eq_def src s p b ∙
                 ite-eq_left (Nat-Ltᵖ 32 (count b)) (Nat-dec_lt 32 (count b)) (to_lt _ _ high)
                     (Run (matches both)) c test run ∙ a.1, a.2)
-        | inr low ↦
+        | no low ↦
             let a = retry (λ h. low (subst (λ P. P) at h).0) in
             (a.0, parse-arguments-eq_def src s p b ∙
                 ite-eq_right (Nat-Ltᵖ 32 (count b)) (Nat-dec_lt 32 (count b)) (λ z. low (from_lt _ _ z))

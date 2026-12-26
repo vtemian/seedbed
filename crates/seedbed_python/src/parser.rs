@@ -28,6 +28,7 @@ const MAX_TOKENS: usize = 1_431_655_765;
 
 struct Parser {
     tokens: Vec<Token>,
+    openers: Vec<usize>,
     arena: Tree,
     memo: MemoTable,
     patterns: bool,
@@ -158,9 +159,11 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
         return Err(ParseError::InvalidSyntax { offset: 0 });
     }
     let count = significant.len();
+    let openers = string::string_openers(&significant);
     let memo = empty_memo(count);
     Ok(Parser {
         tokens: significant,
+        openers,
         arena: Tree {
             nodes: Vec::with_capacity(count + count / 8),
             lists: Vec::new(),

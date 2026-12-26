@@ -1,0 +1,108 @@
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, false
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-string-format-raw as format_raw,
+    enclosing_raw, prefix_has, closed-07836c1086ad as one,
+    closed-0fe3baa57ea9 as lower, closed-583853fc134c as upper
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use below, at_most
+from Rattle.seedbed_python.specs.EnclosingRaw use Raw as Scanned
+from Rattle.seedbed_python.specs.FloatMark use inside, outside
+from Rattle.seedbed_python.specs.Items use access, vector_item, difference
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from Rattle.seedbed_python.specs.PrefixHas use Has
+from Rattle.seedbed_python.specs.Setup use len, size_vec
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Some, length, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev prefix : Bytes → model.Token → Run
+prefix src t = prefix_has src t.range lower upper
+
+mod _ (src : Bytes) (s : model.Parser) where
+  abbrev read : Count → Run
+  read j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = Bool-coded⦄ (access model.Token-coded s.tokens j) (prefix src)
+
+  abbrev previous : Count → Run
+  previous t = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} t one) read
+
+  abbrev bounded : Count → Run
+  bounded t = ite (Nat-Leᵖ (count t) (count (len s.tokens))) ⦃h = Nat-dec_le (count t) (count (len s.tokens))⦄
+      (previous t) (done false)
+
+  abbrev use_top : Count → Run
+  use_top t = ite (Nat-Ltᵖ 0 (count t)) ⦃h = Nat-dec_lt 0 (count t)⦄ (bounded t) (done false)
+
+  abbrev lookup : Count → Run
+  lookup p = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (access index_code s.openers p) use_top
+
+  miss : (t : Count) → ¬ ((0 < count t) × (count t ≤ count (len s.tokens))) → use_top t ≡ done false
+  miss t bad =
+      let n = count (len s.tokens) in
+      elim (dec_lt 0 (count t)) [
+        | no zero ↦ outside 0 (count t) (bounded t) zero
+        | yes lt ↦ inside 0 (count t) (bounded t) lt ∙
+            skipped (Nat-Leᵖ (count t) n) (Nat-dec_le (count t) n) (at_most (count t) n)
+                (previous t) (done false) (λ le. bad (lt, le))
+      ]
+
+mod _ (xs : List ℕ) (old : Parser) (pos : ℕ) where
+  abbrev pub Raw : Bool → Type 0
+  Raw b = (src : Bytes) (s : model.Parser) (p : Count) → xs ≡ source src → old ≡ project.parser-Parser s →
+      pos ≡ count p → format_raw src s p ≡ done b
+
+  abbrev Valid : ℕ → Type 0
+  Valid top = (0 < top) × (top ≤ length old.tokens)
+
+  abbrev Exit : Bool → Type 0
+  Exit b = ((¬ pos < length old.openers) × Scanned xs old pos b) ⊎
+      ((top : ℕ) × (pos < length old.openers) × (get_elem? old.openers pos ≡ Some top) ×
+        (((¬ Valid top) × (b ≡ false)) ⊎ ((t : rt.token-Token) × Valid top ×
+            (get_elem? old.tokens (top - 1) ≡ Some t) × Has xs t.range 114 82 b)))
+
+  pub format_model : (b : Bool) → Exit b → Raw b
+  format_model b exit src s p bytes same at =
+      let n = Vec-len ⦃cα = index_code⦄ s.openers in
+      let size = vector_size index_code count s.openers in
+      let P = Nat-Ltᵖ (count p) (count n) in
+      let d = Nat-dec_lt (count p) (count n) in
+      let scan = enclosing_raw src s p in
+      elim exit [
+        | inl out ↦ skipped P d (below p n) (lookup src s p) scan (grind only (out.0, same, at, size)) ∙
+            out.1 src s p bytes same at
+        | inr h ↦
+            let x = vector_item index_code count s.openers p (grind only (h.1, same, at)) in
+            let q : h.0 ≡ count x.0 = grind only (h.2, x.2, same, at) in
+            chosen P d (below p n) (lookup src s p) scan (grind only (h.1, same, at, size)) ∙
+              advance index_code Bool-coded _ x.0 (use_top src s) x.1 ∙ elim h.3 [
+                | inl bad ↦ miss src s x.0 (grind only (bad.0, q, same, size_vec s.tokens)) ∙ ap done (sym bad.1)
+                | inr hit ↦
+                    let m = count (len s.tokens) in
+                    let k = count x.0 in
+                    let lt : 0 < k = grind only (q, hit.1.0) in
+                    let a = difference x.0 one (grind only lt) in
+                    let u = vector_item model.Token-coded project.token-Token s.tokens a.0
+                        (grind only (hit.1, same, q, a.2)) in
+                    let eq : hit.0 ≡ project.token-Token u.0 = grind only (hit.2, same, u.2, q, a.2) in
+                    let z = hit.3 src u.0.range lower upper bytes (λ v. (eq v).range) refl refl in
+                    inside 0 k (bounded src s x.0) lt ∙
+                      chosen (Nat-Leᵖ k m) (Nat-dec_le k m) (at_most k m) (previous src s x.0)
+                          (done false) (grind only (hit.1.1, q, same, size_vec s.tokens)) ∙
+                      advance index_code Bool-coded _ a.0 (read src s) a.1 ∙
+                      advance model.Token-coded Bool-coded _ u.0 (prefix src) u.1 ∙ z.1 ∙ ap done (sym z.2)
+              ]
+      ]

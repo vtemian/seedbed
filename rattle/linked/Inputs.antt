@@ -6,7 +6,7 @@ from ml.Init.Data.List.Basic use List-filter
 from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con, List-cons-con, List-map
 from ml.Proofs.Parser.Bridge use spec_tok
 from ml.Proofs.Parser.FileRust use significant, significant_tokens-eq, ends_with_eq
-from ml.SeedbedPython.FunsPart022 use significant_tokens, ends_with_end_of_file
+from ml.SeedbedPython.FunsPart023 use significant_tokens, ends_with_end_of_file
 from ml.Spec.Actions use Spec-ends_with_end_of_file
 from ml.Spec.Peg use Spec-Tok-coded
 use ml.SeedbedPython.Types as model

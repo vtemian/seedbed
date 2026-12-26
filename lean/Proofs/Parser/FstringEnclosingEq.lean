@@ -1,4 +1,4 @@
-import Proofs.Parser.FstringEnclosing
+import Proofs.Parser.StringOpeners
 import Proofs.Parser.StringRule
 open Aeneas Aeneas.Std Result
 
@@ -88,5 +88,31 @@ theorem enclosing_raw_eq (toks : alloc.vec.Vec token.Token) (source : Slice U8) 
       r = Spec.enclosingRaw (specSrc source) (specToks toks) pos.val ⦄ := by
   unfold string.enclosing_raw
   exact enclosing_raw_loop_eq toks source s ht (pos.val + 1) pos 0#usize (by scalar_tac) (by scalar_tac)
+
+theorem format_raw_eq (toks : alloc.vec.Vec token.Token) (source : Slice U8) (s : Parser)
+    (hg : Good toks s) (pos : Usize) (hp : pos.val < toks.val.length) :
+    string.format_raw source s pos ⦃ r =>
+      r = Spec.enclosingRaw (specSrc source) (specToks toks) pos.val ⦄ := by
+  rw [← hg.1] at hp ⊢
+  unfold string.format_raw
+  dsimp only
+  split
+  · step as ⟨top, htop⟩
+    have hop := opener_raw_code s.tokens s.openers hg.2.2.openers pos.val (by scalar_tac)
+    dsimp only at hop
+    rw [← htop] at hop
+    have hle := hop.1
+    rw [hop.2]
+    split
+    · have hn : top.val ≠ 0 := by scalar_tac
+      have hb : top ≤ alloc.vec.Vec.len s.tokens := by scalar_tac
+      simp only [hn, hb, ↓reduceIte]
+      step as ⟨j, hj⟩
+      step as ⟨t, ht⟩
+      step with prefix_has_eq source t.range 114#u8 82#u8 as ⟨r, hr⟩
+      rw [hr, ← hj, tokSpan_spec s.tokens j.val (by scalar_tac), ht]
+    · have hz : top.val = 0 := by scalar_tac
+      simp [hz]
+  · exact enclosing_raw_eq s.tokens source s rfl pos
 
 end seedbed_python.parser

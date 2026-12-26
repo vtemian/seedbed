@@ -79,7 +79,7 @@ CONSTANTS = {
     "is_blank": ("form_feed",),
     "prefix_letter": ("bytes", "seedbed_python-lexer-string-raw", "unicode", "format", "template"),
     "literal": ("seedbed_python-lexer-string-raw", "unicode", "bytes", "bytes-raw"),
-    "interpolation": ("format", "format-raw", "template", "template-raw"),
+    "interpolation": ("format", "seedbed_python-lexer-string-format-raw", "template", "template-raw"),
 }
 
 

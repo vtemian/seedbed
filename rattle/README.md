@@ -3209,6 +3209,13 @@ first allocation error and the parser state at that error.
 for formatted strings and template strings. Each test checks the formatted token first
 and tries the template token only on a mismatch.
 
+`linked/Openers.antt` checks the threshold scan and the construction of the string
+opener index. A colon at least 64 tokens from the outermost string start triggers one
+index for the file. The index stores the position just after the innermost opening
+delimiter, with zero outside strings. Closing a string restores the previous position.
+`linked/FormatRaw.antt` checks the indexed prefix test and the fallback for an empty
+index or a position past its end.
+
 `linked/EnclosingRaw.antt` follows the backward token scan from any position. A closing
 delimiter increases the nesting depth. An opener at positive depth consumes one level.
 Only an opener at depth zero supplies the prefix tested for `r` or `R`. Running out of

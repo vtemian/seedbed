@@ -16,7 +16,7 @@ def Room (toks : alloc.vec.Vec token.Token) : Prop :=
 
 def Good (toks : alloc.vec.Vec token.Token) (s : Parser) : Prop :=
   s.tokens = toks ∧ (∀ i (h : i < s.memo.val.length) rule,
-    MemoFits toks.val.length s.arena.nodes.val.length i (memoAt s.memo.val[i] rule)) ∧ s.memo.Valid
+    MemoFits toks.val.length s.arena.nodes.val.length i (memoAt s.memo.val[i] rule)) ∧ StorageValid s
 
 structure View where
   nodes : List tree.Node
@@ -308,9 +308,9 @@ theorem MemoFits.mono {len count count' i : Nat} {e : Memo} (h : MemoFits len co
   | Unknown => trivial
 
 theorem Good.more {toks : alloc.vec.Vec token.Token} {s s' : Parser} (h : Good toks s)
-    (ht : s'.tokens = s.tokens) (hm : s'.memo = s.memo)
+    (ht : s'.tokens = s.tokens) (ho : s'.openers = s.openers) (hm : s'.memo = s.memo)
     (hn : s.arena.nodes.val.length ≤ s'.arena.nodes.val.length) : Good toks s' := by
-  refine ⟨ht.trans h.1, ?_, by rw [hm]; exact h.2.2⟩
+  refine ⟨ht.trans h.1, ?_, ⟨by rw [hm]; exact h.2.2.memo, by rw [ht, ho]; exact h.2.2.openers⟩⟩
   intro i hi rule
   have hi' : i < s.memo.val.length := by rw [← hm]; exact hi
   have e : (s'.memo.val)[i]'hi = (s.memo.val)[i]'hi' := by simp only [hm]
@@ -425,11 +425,11 @@ theorem push_post (toks : alloc.vec.Vec token.Token) (s : Parser) (n : tree.Node
       Grow s { s with arena := t', patterns := patternMark s.patterns n.kind } ∧
       ∀ id, r = .Ok id → id.val < t'.nodes.val.length := by
   rcases h with ⟨rfl, rfl, _⟩ | ⟨id, rfl, hid, hv⟩
-  · refine ⟨hg, ⟨rfl, View.Sub.refl _, ?_⟩, fun id h => by cases h⟩
+  · refine ⟨Good.more hg rfl rfl rfl (Nat.le_refl _), ⟨rfl, View.Sub.refl _, ?_⟩, fun id h => by cases h⟩
     intro safe hfalse
     exact safe (patternMark_false hfalse).1
   · have hn := treeView_nodes hv
-    refine ⟨Good.more hg rfl rfl (by simp [hn]), ⟨rfl, ?_, ?_⟩, ?_⟩
+    refine ⟨Good.more hg rfl rfl rfl (by simp [hn]), ⟨rfl, ?_, ?_⟩, ?_⟩
     · show View.Sub (treeView s.arena) (treeView t')
       rw [hv]
       exact View.Sub.push _ _

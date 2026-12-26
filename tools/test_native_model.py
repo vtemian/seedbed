@@ -4166,6 +4166,27 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"is_string_{edge}-returns-clause-model known = string_{edge}_model known.args.kind",
                           self.lib.read_text())
 
+    def test_openers_link_the_width_probe_and_the_optional_stack(self):
+        source = self.root / "src/parser/string.rt"
+        original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
+        source.write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.openers(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+        self.assertIn("openers.Wide tokens.now result", linked)
+        self.assertIn("setup.Openers tokens.now result", linked)
+        self.assertIn("WalkWide now.tokens.now now.i now.depth now.start", inv.read_text())
+        self.assertIn("WalkOpeners now.tokens.now now.i now.top now.openers", inv.read_text())
+        proof = self.lib.read_text()
+        for function, early in (("has_wide_format", "-then-sub-ge64"), ("string_openers", "-then-not-has_wide_format")):
+            for label in ("loop-i-init", "loop-i-preserved", f"returns{early}-clause-model", "returns-clause-model"):
+                self.assertEqual(1, proof.count(f"parser-string-{function}-{label} known ="))
+        self.assertEqual(2, proof.count("known.has_wide_format.ensures.model"))
+        self.assertIn("way.is_string_end.ensures.model", proof)
+
     def test_enclosing_raw_tracks_both_the_reverse_cursor_and_nesting_depth(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -4181,6 +4202,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.prefix_has.ensures.model"), 1)
         self.assertIn("known.if-is_string_end.branch", proof)
         self.assertIn("rest.if-is_string_start.branch", proof)
+
+    def test_format_raw_selects_the_indexed_token_or_the_backward_scan(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.format_raw(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("formatraw.Raw source.now state.now pos result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.element-value.value"), 2)
+        self.assertEqual(proof.count("known.prefix_has.ensures.model"), 1)
+        self.assertEqual(proof.count("known.enclosing_raw.ensures.model"), 1)
 
     def test_string_escape_uses_the_range_limit_and_preserves_the_named_flag(self):
         path = "src/parser/string.rt"
@@ -4306,7 +4340,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.add_literal-node.ensures.model.0", literal)
             self.assertNotIn("known.joined_values-nodes", literal)
             joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
-            for call in ("enclosing_raw-raw", "text_pieces", "joined_values-nodes", "nodes_items-items",
+            for call in ("format_raw-raw", "text_pieces", "joined_values-nodes", "nodes_items-items",
                          "fold_items-values", "add_list-list", "finish"):
                 self.assertIn(f"known.{call}.ensures.model", joined)
 
@@ -5193,6 +5227,7 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text(sources[file])
         native_bytes.attach(self.root, native_model.paths)
         tables = (self.root / "specs/ByteResults.antt").read_text()
+        self.assertIn("lexer.seedbed_python-lexer-string-format-raw", tables)
         dispatch = (self.root / "specs/DispatchTable.antt").read_text()
         self.assertIn("lex_token src s ≡", dispatch)
         self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)
@@ -6304,6 +6339,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
+        self.assertEqual(proof.count("known.string_openers-openers.ensures.model"), 1)
+        success = proof.split("parser-start_parser-returns-clause-model known =", 1)[1]
+        self.assertIn("known.string_openers-openers.ensures.model ts", success)
+        self.assertIn("known.deref-2.ensures.value", success)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
         self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
 

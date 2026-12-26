@@ -2877,8 +2877,12 @@ belong to a later file of the table).
   `parse_tstring` (`template_strings_alt`, `repeat_tstring_loop_step`, in `StringsTemplate.lean` and
   `TstringPlusLoop.lean`) and `concatenate_tstrings_content` (`TstringConcat.lean`) gives the node
   against `Spec.concatenateTemplates`, so `strings` takes `RuleSpec .tstring` like its other callees.
-  `fstring_full_format_spec` does the same through `enclosing_raw`, which walks back to the
-  `FstringStart` that holds the colon, then folds the pieces. `strings`
+  Both full format rules call `format_raw` to find the prefix of the string enclosing the colon.
+  If a colon occurs at least 64 significant tokens after the outermost f-string or t-string
+  start, `string_openers` indexes the file once. Each entry is one past the innermost open
+  string's start, or zero outside strings. A closing delimiter restores the entry at its start.
+  Otherwise `enclosing_raw` scans back across the short span. `StringOpeners.lean` proves
+  the two paths agree with the same specification. `strings`
   (`_PyPegen_concatenate_strings`) concatenates plain strings into one `Constant` over all the
   parts, and with an f-string part flattens every part and folds each run of adjacent constants,
   empty plain ones included, into one `Constant` from the start of the first to the end of the

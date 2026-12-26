@@ -625,38 +625,39 @@ structure token.Token where
   range : text.TextRange
 
 /-- [seedbed_python::parser::MemoSlot]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 90:0-93:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 91:0-94:1 -/
 structure parser.MemoSlot where
   node : tree.NodeId
   «end» : Std.U32
 
 /-- [seedbed_python::parser::ExtraRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 107:0-109:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 108:0-110:1 -/
 structure parser.ExtraRow where
   slots : Array parser.MemoSlot 12#usize
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 102:0-105:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 103:0-106:1 -/
 structure parser.MemoRow where
   slots : Array parser.MemoSlot 2#usize
   extra : Std.U32
 
 /-- [seedbed_python::parser::MemoTable]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 111:0-114:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 112:0-115:1 -/
 structure parser.MemoTable where
   rows : alloc.vec.Vec parser.MemoRow
   extra : alloc.vec.Vec parser.ExtraRow
 
 /-- [seedbed_python::parser::Parser]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 29:0-34:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 29:0-35:1 -/
 structure parser.Parser where
   tokens : alloc.vec.Vec token.Token
+  openers : alloc.vec.Vec Std.Usize
   arena : tree.Tree
   memo : parser.MemoTable
   patterns : Bool
 
 /-- [seedbed_python::parser::Hit]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 36:0-39:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 37:0-40:1 -/
 structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
@@ -671,13 +672,13 @@ inductive error.ParseError where
 | TooLarge : error.ParseError
 
 /-- [seedbed_python::parser::Sequence]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 59:0-62:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 60:0-63:1 -/
 structure parser.Sequence where
   items : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 117:0-130:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 118:0-131:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -694,7 +695,7 @@ inductive parser.Separated where
 | VbarClosedPattern : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 72:0-87:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 73:0-88:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | Primary : parser.Memoized
@@ -713,7 +714,7 @@ inductive parser.Memoized where
 | Attr : parser.Memoized
 
 /-- [seedbed_python::parser::Memo]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 65:0-69:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 66:0-70:1 -/
 @[discriminant isize]
 inductive parser.Memo where
 | Unknown : parser.Memo
@@ -721,14 +722,14 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::NameDefaultPair]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 43:0-46:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 44:0-47:1
     Visibility: public -/
 structure parser.NameDefaultPair where
   arg : tree.NodeId
   value : Option tree.NodeId
 
 /-- [seedbed_python::parser::StarEtc]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 53:0-57:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-58:1
     Visibility: public -/
 structure parser.StarEtc where
   vararg : Option tree.NodeId
@@ -736,7 +737,7 @@ structure parser.StarEtc where
   kwarg : Option tree.NodeId
 
 /-- [seedbed_python::parser::SlashWithDefault]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 48:0-51:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 49:0-52:1
     Visibility: public -/
 structure parser.SlashWithDefault where
   plain_names : alloc.vec.Vec tree.NodeId
@@ -751,7 +752,7 @@ structure parser.string.Field where
   format : Option tree.NodeId
 
 /-- [seedbed_python::parser::string::Template]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1098:0-1103:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1152:0-1157:1 -/
 structure parser.string.Template where
   field : parser.string.Field
   text : text.TextRange
@@ -759,7 +760,7 @@ structure parser.string.Template where
   close : Std.Usize
 
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 584:0-588:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 638:0-642:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool
@@ -1471,7 +1472,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 132:0-144:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 133:0-145:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1494,7 +1495,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 146:0-150:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 147:0-151:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

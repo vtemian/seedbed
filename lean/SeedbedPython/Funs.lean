@@ -194,7 +194,7 @@ def check.Digits.Insts.CoreMarkerCopy : core.marker.Copy check.Digits := {
 }
 
 /-- [seedbed_python::parser::start_offset]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 395:0-401:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 398:0-404:1 -/
 def parser.start_offset
   (state : parser.Parser) (pos : Std.Usize) : Result Std.Usize := do
   let i := alloc.vec.Vec.len state.tokens
@@ -211,7 +211,7 @@ def parser.start_offset
 @[global_simps, irreducible] def parser.MAX_DEPTH : Std.Usize := 800#usize
 
 /-- [seedbed_python::parser::matched]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 466:0-468:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 469:0-471:1 -/
 def parser.matched
   {T : Type _} (value : T) («end» : Std.Usize) :
   Result (core.result.Result (Option (parser.Hit T)) error.ParseError)
@@ -219,7 +219,7 @@ def parser.matched
   ok (core.result.Result.Ok (some { value, «end» }))
 
 /-- [seedbed_python::parser::no_match]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 458:0-460:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 461:0-463:1 -/
 def parser.no_match
   (T : Type _) :
   Result (core.result.Result (Option (parser.Hit T)) error.ParseError)
@@ -227,7 +227,7 @@ def parser.no_match
   ok (core.result.Result.Ok none)
 
 /-- [seedbed_python::parser::descend]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 444:0-452:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 447:0-455:1 -/
 def parser.descend
   (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
   Result (core.result.Result Std.Usize error.ParseError)
@@ -249,7 +249,7 @@ def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   ok (self1 = other1)
 
 /-- [seedbed_python::parser::at]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 368:0-370:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 371:0-373:1 -/
 def parser.at
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result Bool
@@ -264,7 +264,7 @@ def parser.at
   else ok false
 
 /-- [seedbed_python::parser::forced]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 434:0-442:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 437:0-445:1 -/
 def parser.forced
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result (core.result.Result Std.Usize error.ParseError)
@@ -278,7 +278,7 @@ def parser.forced
     ok (core.result.Result.Err (error.ParseError.InvalidSyntax i))
 
 /-- [seedbed_python::parser::same_text]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 382:4-389:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 385:4-392:1 -/
 @[rust_loop]
 def parser.same_text_loop
   (source : Slice Std.U8) (i : Std.Usize) (word : Slice Std.U8)
@@ -300,7 +300,7 @@ def parser.same_text_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::same_text]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 376:0-389:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 379:0-392:1 -/
 def parser.same_text
   (source : Slice Std.U8) (range : text.TextRange) (word : Slice Std.U8) :
   Result Bool
@@ -319,7 +319,7 @@ def parser.same_text
       else parser.same_text_loop source range.start word 0#usize
 
 /-- [seedbed_python::parser::at_soft_keyword]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 391:0-393:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 394:0-396:1 -/
 def parser.at_soft_keyword
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (word : Slice Std.U8) :
@@ -341,14 +341,14 @@ def parser.action.singleton_seq
   alloc.vec.Vec.push (alloc.vec.Vec.new tree.NodeId) node
 
 /-- [seedbed_python::parser::first_item]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 791:0-796:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 794:0-799:1 -/
 def parser.first_item
   (value : tree.NodeId) («end» : Std.Usize) : Result parser.Sequence := do
   let v ← parser.action.singleton_seq value
   ok { items := v, «end» }
 
 /-- [seedbed_python::parser::separator]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 744:0-758:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 747:0-761:1 -/
 def parser.separator (which : parser.Separated) : Result token.TokenKind := do
   match which with
   | parser.Separated.CommaStarExpression => ok token.TokenKind.Comma
@@ -365,7 +365,7 @@ def parser.separator (which : parser.Separated) : Result token.TokenKind := do
   | parser.Separated.VbarClosedPattern => ok token.TokenKind.Vbar
 
 /-- [seedbed_python::parser::stop_growth]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 686:0-710:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 689:0-713:1 -/
 def parser.stop_growth
   (state : parser.Parser) (rule : parser.Memoized) (pos : Std.Usize)
   («end» : Std.Usize) :
@@ -400,7 +400,7 @@ def parser.stop_growth
     | parser.Memoized.Attr => ok false
 
 /-- [seedbed_python::parser::memo_found]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 587:0-592:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 590:0-595:1 -/
 def parser.memo_found
   (entry : parser.Memo) :
   Result (core.result.Result (Option (parser.Hit tree.NodeId))
@@ -412,19 +412,19 @@ def parser.memo_found
   | parser.Memo.Matched node «end» => parser.matched node «end»
 
 /-- [seedbed_python::parser::EMPTY_SLOT]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 96:0-99:2 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 97:0-100:2 -/
 @[global_simps, irreducible]
 def parser.EMPTY_SLOT : parser.MemoSlot := { node := 0#u32, «end» := 0#u32 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoSlot}::clone]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 89:9-89:14
+    Source: 'crates/seedbed_python/src/parser.rs', lines 90:9-90:14
     Visibility: public -/
 def parser.MemoSlot.Insts.CoreCloneClone.clone
   (self : parser.MemoSlot) : Result parser.MemoSlot := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoSlot}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 89:9-89:14 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 90:9-90:14 -/
 @[reducible]
 def parser.MemoSlot.Insts.CoreCloneClone : core.clone.Clone parser.MemoSlot
   := {
@@ -451,7 +451,7 @@ def parser.action.widen (value : Std.U32) : Result Std.Usize := do
   i9 + i12
 
 /-- [seedbed_python::parser::extra_index]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 536:0-550:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 539:0-553:1 -/
 def parser.extra_index
   (memo : parser.MemoTable) (pos : Std.Usize) :
   Result ((Option Std.Usize) × parser.MemoTable)
@@ -481,12 +481,12 @@ def parser.extra_index
     | core.result.Result.Err _ => ok (none, memo)
 
 /-- [seedbed_python::parser::END_LIMIT]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 95:0-95:36 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 96:0-96:36 -/
 @[global_simps, irreducible]
 def parser.END_LIMIT : Result Std.U32 := core.num.U32.MAX - 1#u32
 
 /-- [seedbed_python::parser::encode_memo]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 491:0-503:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 494:0-506:1 -/
 def parser.encode_memo (entry : parser.Memo) : Result parser.MemoSlot := do
   match entry with
   | parser.Memo.Unknown => ok parser.EMPTY_SLOT
@@ -504,7 +504,7 @@ def parser.encode_memo (entry : parser.Memo) : Result parser.MemoSlot := do
     | core.result.Result.Err _ => ok parser.EMPTY_SLOT
 
 /-- [seedbed_python::parser::memo_index]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 471:0-488:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 474:0-491:1 -/
 def parser.memo_index (rule : parser.Memoized) : Result Std.Usize := do
   match rule with
   | parser.Memoized.Primary => ok 0#usize
@@ -523,7 +523,7 @@ def parser.memo_index (rule : parser.Memoized) : Result Std.Usize := do
   | parser.Memoized.Attr => ok 13#usize
 
 /-- [seedbed_python::parser::memo_put]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 553:0-565:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 556:0-568:1 -/
 def parser.memo_put
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized)
   (entry : parser.Memo) :
@@ -557,7 +557,7 @@ def parser.memo_put
         ok { state with memo := { memo with extra := v } }
 
 /-- [seedbed_python::parser::remember]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 568:0-584:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 571:0-587:1 -/
 def parser.remember
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized)
   (found : Option (parser.Hit tree.NodeId)) :
@@ -576,7 +576,7 @@ def parser.remember
     ok (r, state1)
 
 /-- [seedbed_python::parser::decode_memo]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 506:0-515:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 509:0-518:1 -/
 def parser.decode_memo (slot : parser.MemoSlot) : Result parser.Memo := do
   match slot.end with
   | 0#uscalar => ok parser.Memo.Unknown
@@ -587,7 +587,7 @@ def parser.decode_memo (slot : parser.MemoSlot) : Result parser.Memo := do
     ok (parser.Memo.Matched slot.node i1)
 
 /-- [seedbed_python::parser::memo_get]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 518:0-533:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 521:0-536:1 -/
 def parser.memo_get
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized) :
   Result parser.Memo
@@ -621,7 +621,7 @@ def parser.memo_get
           parser.decode_memo ms
 
 /-- [seedbed_python::parser::optional]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 372:0-374:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 375:0-377:1 -/
 def parser.optional
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result Std.Usize
@@ -632,7 +632,7 @@ def parser.optional
   else ok pos
 
 /-- [seedbed_python::parser::cannot_start_expression]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 340:0-366:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 343:0-369:1 -/
 def parser.cannot_start_expression
   (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
   Result Bool
@@ -826,7 +826,7 @@ def parser.target.bare_name
   else ok false
 
 /-- [seedbed_python::parser::string::after]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 876:0-882:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 930:0-936:1 -/
 def parser.string.after
   (source : Slice Std.U8) (index : Std.Usize) : Result Std.Usize := do
   let i := Slice.len source
@@ -849,7 +849,7 @@ def parser.action.node_start
     ok n.range.start
 
 /-- [seedbed_python::parser::string::debug_end]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 900:0-908:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 954:0-962:1 -/
 def parser.string.debug_end
   (source : Slice Std.U8) (state : parser.Parser) (close : Std.Usize)
   (field : parser.string.Field) :
@@ -1024,7 +1024,7 @@ def parser.action.add_list
   ok (r, { state with arena := t })
 
 /-- [seedbed_python::parser::string::debug_pair]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1177:0-1203:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1231:0-1257:1 -/
 def parser.string.debug_pair
   (source : Slice Std.U8) (state : parser.Parser)
   (template : parser.string.Template) (interpolation : tree.NodeId) :
@@ -1366,7 +1366,7 @@ def lexer.name.conversion_letter
       ok (i, width)
 
 /-- [seedbed_python::parser::string::conversion_at]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 868:0-874:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 922:0-928:1 -/
 def parser.string.conversion_at
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.U32 := do
   let i := Slice.len source
@@ -1377,7 +1377,7 @@ def parser.string.conversion_at
   else ok core.num.U32.MAX
 
 /-- [seedbed_python::parser::string::conversion_code]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 884:0-898:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 938:0-952:1 -/
 def parser.string.conversion_code
   (source : Slice Std.U8) (state : parser.Parser) (field : parser.string.Field)
   :
@@ -1395,7 +1395,7 @@ def parser.string.conversion_code
     parser.string.conversion_at source i
 
 /-- [seedbed_python::parser::is_layout]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 411:0-416:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 414:0-419:1 -/
 def parser.is_layout (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -1419,7 +1419,7 @@ def parser.is_layout (kind : token.TokenKind) : Result Bool := do
           token.TokenKind.Dedent
 
 /-- [seedbed_python::parser::last_solid_end]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 424:4-426:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 427:4-429:5 -/
 @[rust_loop]
 def parser.last_solid_end_loop
   (v : alloc.vec.Vec token.Token) (index : Std.Usize) : Result Std.Usize := do
@@ -1437,7 +1437,7 @@ def parser.last_solid_end_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::last_solid_end]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 418:0-432:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 421:0-435:1 -/
 def parser.last_solid_end
   (state : parser.Parser) («end» : Std.Usize) (start : Std.Usize) :
   Result Std.Usize
@@ -1458,7 +1458,7 @@ def parser.last_solid_end
     ok t.range.end
 
 /-- [seedbed_python::parser::end_offset]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 403:0-409:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 406:0-412:1 -/
 def parser.end_offset
   (state : parser.Parser) (start : Std.Usize) («end» : Std.Usize) :
   Result Std.Usize
@@ -1499,7 +1499,7 @@ def parser.action.add_node
   ok (r, { state with arena := t, patterns := b })
 
 /-- [seedbed_python::parser::string::build_interpolation]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1155:0-1175:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1209:0-1229:1 -/
 def parser.string.build_interpolation
   (source : Slice Std.U8) (state : parser.Parser)
   (template : parser.string.Template) :
@@ -1528,7 +1528,7 @@ def parser.string.build_interpolation
     ok (r1, state1)
 
 /-- [seedbed_python::parser::string::interpolation_text]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1105:0-1110:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1159:0-1164:1 -/
 def parser.string.interpolation_text
   (state : parser.Parser) («open» : Std.Usize) (delimiter : Std.Usize) :
   Result text.TextRange
@@ -1555,7 +1555,7 @@ def parser.action.add_name
   ok (r, { state with arena := t })
 
 /-- [seedbed_python::parser::string::parse_fstring_conversion]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 949:0-961:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1003:0-1015:1 -/
 def parser.string.parse_fstring_conversion
   (_source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -1599,7 +1599,7 @@ def parser.string.parse_fstring_conversion
     ok (r1, state)
 
 /-- [seedbed_python::parser::string::build_field]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 910:0-947:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 964:0-1001:1 -/
 def parser.string.build_field
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (close : Std.Usize) (field : parser.string.Field) :
@@ -1677,7 +1677,7 @@ def parser.string.build_field
     ok (r1, state1)
 
 /-- [seedbed_python::parser::string::is_brace]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 579:0-581:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 633:0-635:1 -/
 def parser.string.is_brace (byte : Std.U8) : Result Bool := do
   match byte with
   | 123#uscalar => ok true
@@ -1685,7 +1685,7 @@ def parser.string.is_brace (byte : Std.U8) : Result Bool := do
   | _ => ok false
 
 /-- [seedbed_python::parser::string::escape_end]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 564:0-577:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 618:0-631:1 -/
 def parser.string.escape_end
   (source : Slice Std.U8) (index : Std.Usize) («end» : Std.Usize)
   (raw : Bool) (named : Bool) :
@@ -1721,7 +1721,7 @@ def parser.string.escape_end
                ok (i, named)
 
 /-- [seedbed_python::parser::string::pair_step]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 590:0-625:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 644:0-679:1 -/
 def parser.string.pair_step
   (source : Slice Std.U8) («end» : Std.Usize) (raw : Bool)
   (scan : parser.string.PairScan) :
@@ -1755,7 +1755,7 @@ def parser.string.pair_step
            ok { scan with index := i }
 
 /-- [seedbed_python::parser::string::last_pair_end]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 633:4-635:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 687:4-689:5 -/
 @[rust_loop]
 def parser.string.last_pair_end_loop
   (source : Slice Std.U8) (i : Std.Usize) (raw : Bool)
@@ -1774,7 +1774,7 @@ def parser.string.last_pair_end_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::last_pair_end]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 627:0-637:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 681:0-691:1 -/
 @[reducible]
 def parser.string.last_pair_end
   (source : Slice Std.U8) (range : text.TextRange) (raw : Bool) :
@@ -1846,7 +1846,7 @@ def parser.string.text_is_empty
     else parser.string.text_is_empty_loop source range.end range.start
 
 /-- [seedbed_python::parser::string::trimmed_range]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 639:0-653:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 693:0-707:1 -/
 def parser.string.trimmed_range
   (source : Slice Std.U8) (range : text.TextRange) (raw : Bool) :
   Result text.TextRange
@@ -1865,7 +1865,7 @@ def parser.string.trimmed_range
   else ok range
 
 /-- [seedbed_python::parser::string::trimmed_literal]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 709:0-719:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 763:0-773:1 -/
 def parser.string.trimmed_literal
   (source : Slice Std.U8) (literal : tree.Literal) (raw : Bool) :
   Result (Option tree.Literal)
@@ -1876,7 +1876,7 @@ def parser.string.trimmed_literal
   else ok (some { literal with range })
 
 /-- [seedbed_python::parser::string::fill_lists]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 173:4-181:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 227:4-235:1 -/
 @[rust_loop]
 def parser.string.fill_lists_loop
   (state : parser.Parser) (filler : tree.NodeId) (count : Std.Usize)
@@ -1900,7 +1900,7 @@ def parser.string.fill_lists_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::fill_lists]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 171:0-181:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 225:0-235:1 -/
 @[reducible]
 def parser.string.fill_lists
   (state : parser.Parser) (filler : tree.NodeId) (count : Std.Usize) :
@@ -1909,7 +1909,7 @@ def parser.string.fill_lists
   parser.string.fill_lists_loop state filler count 0#usize
 
 /-- [seedbed_python::parser::string::room_for]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 156:0-169:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 210:0-223:1 -/
 def parser.string.room_for
   (state : parser.Parser) (filler : tree.NodeId) (length : Std.Usize)
   (extra : Std.Usize) :
@@ -2057,7 +2057,7 @@ def parser.action.shape_of
     | tree.NodeKind.TypeParam _ => ok parser.action.Shape.Other
 
 /-- [seedbed_python::parser::string::node_values]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 736:0-767:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 790:0-821:1 -/
 def parser.string.node_values
   (source : Slice Std.U8) (state : parser.Parser)
   (values : alloc.vec.Vec tree.NodeId) (node : tree.NodeId) (raw : Bool) :
@@ -2133,7 +2133,7 @@ def parser.string.node_values
       ok (r1, state1)
 
 /-- [seedbed_python::parser::string::joined_values]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 729:4-734:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 783:4-788:1 -/
 @[rust_loop]
 def parser.string.joined_values_loop
   (source : Slice Std.U8) (state : parser.Parser) (nodes : Slice tree.NodeId)
@@ -2161,7 +2161,7 @@ def parser.string.joined_values_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::joined_values]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 721:0-734:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 775:0-788:1 -/
 @[reducible]
 def parser.string.joined_values
   (source : Slice Std.U8) (state : parser.Parser) (nodes : Slice tree.NodeId)
@@ -2173,7 +2173,7 @@ def parser.string.joined_values
     tree.NodeId) 0#usize
 
 /-- [seedbed_python::parser::string::pieces_added]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 686:0-692:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 740:0-746:1 -/
 def parser.string.pieces_added
   (total : Std.Usize) (extra : Std.Usize) : Result Std.Usize := do
   if total >= 2#usize
@@ -2188,7 +2188,7 @@ def parser.string.pieces_added
       else ok sum
 
 /-- [seedbed_python::parser::string::piece_count]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 663:4-675:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 717:4-729:5 -/
 @[rust_loop]
 def parser.string.piece_count_loop
   (source : Slice Std.U8) (i : Std.Usize) (raw : Bool) (start : Std.Usize)
@@ -2224,7 +2224,7 @@ def parser.string.piece_count_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::piece_count]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 655:0-684:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 709:0-738:1 -/
 def parser.string.piece_count
   (source : Slice Std.U8) (range : text.TextRange) (raw : Bool) :
   Result Std.Usize
@@ -2241,7 +2241,7 @@ def parser.string.piece_count
   else ok count
 
 /-- [seedbed_python::parser::string::text_pieces]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 697:4-707:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 751:4-761:1 -/
 @[rust_loop]
 def parser.string.text_pieces_loop
   (source : Slice Std.U8) (state : parser.Parser) (nodes : Slice tree.NodeId)
@@ -2265,7 +2265,7 @@ def parser.string.text_pieces_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::text_pieces]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 694:0-707:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 748:0-761:1 -/
 @[reducible]
 def parser.string.text_pieces
   (source : Slice Std.U8) (state : parser.Parser) (nodes : Slice tree.NodeId)
@@ -2275,7 +2275,7 @@ def parser.string.text_pieces
   parser.string.text_pieces_loop source state nodes raw 0#usize 0#usize
 
 /-- [seedbed_python::parser::string::node_item]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 183:0-198:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 237:0-252:1 -/
 def parser.string.node_item
   (state : parser.Parser) (node : tree.NodeId) :
   Result parser.string.Item
@@ -2290,7 +2290,7 @@ def parser.string.node_item
     ok { node, literal := none, unicode := none, empty := false }
 
 /-- [seedbed_python::parser::string::nodes_items]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 203:4-206:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 257:4-260:5 -/
 @[rust_loop]
 def parser.string.nodes_items_loop
   (state : parser.Parser) (nodes : Slice tree.NodeId)
@@ -2309,7 +2309,7 @@ def parser.string.nodes_items_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::nodes_items]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 200:0-208:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 254:0-262:1 -/
 @[reducible]
 def parser.string.nodes_items
   (state : parser.Parser) (items : alloc.vec.Vec parser.string.Item)
@@ -2379,7 +2379,7 @@ def parser.action.template_list
     | tree.NodeKind.TypeParam _ => ok none
 
 /-- [seedbed_python::parser::string::template_part_items]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 524:0-535:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 578:0-589:1 -/
 def parser.string.template_part_items
   (state : parser.Parser) (items : alloc.vec.Vec parser.string.Item)
   (part : tree.NodeId) :
@@ -2408,7 +2408,7 @@ def parser.string.template_part_items
     ok (r1, state1)
 
 /-- [seedbed_python::parser::string::template_items]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 540:4-545:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 594:4-599:1 -/
 @[rust_loop]
 def parser.string.template_items_loop
   (state : parser.Parser) (parts : Slice tree.NodeId)
@@ -2436,7 +2436,7 @@ def parser.string.template_items_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::template_items]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 537:0-545:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 591:0-599:1 -/
 @[reducible]
 def parser.string.template_items
   (state : parser.Parser) (parts : Slice tree.NodeId) :
@@ -2447,7 +2447,7 @@ def parser.string.template_items
     parser.string.Item) 0#usize
 
 /-- [seedbed_python::parser::string::all_empty]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 275:4-282:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 329:4-336:1 -/
 @[rust_loop]
 def parser.string.all_empty_loop
   (items : Slice parser.string.Item) («to» : Std.Usize) (index : Std.Usize) :
@@ -2465,7 +2465,7 @@ def parser.string.all_empty_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::all_empty]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 273:0-282:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 327:0-336:1 -/
 @[reducible]
 def parser.string.all_empty
   (items : Slice parser.string.Item) («from» : Std.Usize)
@@ -2475,7 +2475,7 @@ def parser.string.all_empty
   parser.string.all_empty_loop items «to» «from»
 
 /-- [seedbed_python::parser::string::fold_run]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 284:0-320:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 338:0-374:1 -/
 def parser.string.fold_run
   (state : parser.Parser) (items : Slice parser.string.Item)
   («from» : Std.Usize) («to» : Std.Usize)
@@ -2525,7 +2525,7 @@ def parser.string.fold_run
           ok (r1, state1)
 
 /-- [seedbed_python::parser::string::run_end_loop]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 259:4-261:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 313:4-315:5 -/
 @[rust_loop]
 def parser.string.run_end_loop_loop
   (items : Slice parser.string.Item) («end» : Std.Usize) :
@@ -2545,7 +2545,7 @@ def parser.string.run_end_loop_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::run_end_loop]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 257:0-263:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 311:0-317:1 -/
 @[reducible]
 def parser.string.run_end_loop
   (items : Slice parser.string.Item) («from» : Std.Usize) :
@@ -2554,7 +2554,7 @@ def parser.string.run_end_loop
   parser.string.run_end_loop_loop items «from»
 
 /-- [seedbed_python::parser::string::run_end]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 265:0-271:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 319:0-325:1 -/
 def parser.string.run_end
   (items : Slice parser.string.Item) («from» : Std.Usize) :
   Result Std.Usize
@@ -2566,7 +2566,7 @@ def parser.string.run_end
   | some _ => parser.string.run_end_loop items «end»
 
 /-- [seedbed_python::parser::string::fold_items]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 325:4-331:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 379:4-385:1 -/
 @[rust_loop]
 def parser.string.fold_items_loop
   (state : parser.Parser) (items : Slice parser.string.Item)
@@ -2593,7 +2593,7 @@ def parser.string.fold_items_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::fold_items]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 322:0-331:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 376:0-385:1 -/
 @[reducible]
 def parser.string.fold_items
   (state : parser.Parser) (items : Slice parser.string.Item) :
@@ -2625,7 +2625,7 @@ def parser.action.finish
     ok (r1, state1)
 
 /-- [seedbed_python::parser::string::concatenate_tstrings]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 547:0-562:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 601:0-616:1 -/
 def parser.string.concatenate_tstrings
   (state : parser.Parser) (parts : Slice tree.NodeId) (pos : Std.Usize)
   («end» : Std.Usize) :
@@ -2668,7 +2668,7 @@ def parser.string.concatenate_tstrings
     ok (r1, state1)
 
 /-- [seedbed_python::parser::string::single_string]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 448:0-452:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 502:0-506:1 -/
 def parser.string.single_string
   (state : parser.Parser) (pos : Std.Usize) : Result Bool := do
   let b ← parser.at state pos token.TokenKind.String
@@ -2683,7 +2683,7 @@ def parser.string.single_string
   else ok false
 
 /-- [seedbed_python::parser::string::unicode_marker]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 408:0-420:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 462:0-474:1 -/
 def parser.string.unicode_marker
   (source : Slice Std.U8) (range : text.TextRange) :
   Result (Option tree.Literal)
@@ -2794,7 +2794,7 @@ def parser.string.string_kind
   else ok tree.LiteralKind.Str
 
 /-- [seedbed_python::parser::string::parse_string]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 391:0-406:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 445:0-460:1 -/
 def parser.string.parse_string
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -2837,7 +2837,7 @@ def parser.string.parse_string
     ok (r1, state)
 
 /-- [seedbed_python::parser::string::first_constant]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 345:0-353:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 399:0-407:1 -/
 def parser.string.first_constant
   (state : parser.Parser) (parts : Slice tree.NodeId) :
   Result (tree.LiteralKind × (Option tree.Literal))
@@ -2855,7 +2855,7 @@ def parser.string.first_constant
     | parser.action.Shape.Other => ok (tree.LiteralKind.Str, none)
 
 /-- [seedbed_python::parser::string::concatenate_constants]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 355:0-368:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 409:0-422:1 -/
 def parser.string.concatenate_constants
   (state : parser.Parser) (parts : Slice tree.NodeId) (pos : Std.Usize)
   («end» : Std.Usize) :
@@ -2885,7 +2885,7 @@ def parser.string.concatenate_constants
       ok (r1, state1)
 
 /-- [seedbed_python::parser::string::any_joined]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 335:4-343:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 389:4-397:1 -/
 @[rust_loop]
 def parser.string.any_joined_loop
   (state : parser.Parser) (parts : Slice tree.NodeId) (index : Std.Usize) :
@@ -2908,7 +2908,7 @@ def parser.string.any_joined_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::any_joined]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 333:0-343:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 387:0-397:1 -/
 @[reducible]
 def parser.string.any_joined
   (state : parser.Parser) (parts : Slice tree.NodeId) : Result Bool := do
@@ -2963,7 +2963,7 @@ def parser.string.plain_is_empty
   parser.string.text_is_empty source tr raw
 
 /-- [seedbed_python::parser::string::part_items]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 210:0-241:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 264:0-295:1 -/
 def parser.string.part_items
   (source : Slice Std.U8) (state : parser.Parser)
   (items : alloc.vec.Vec parser.string.Item) (part : tree.NodeId) :
@@ -3024,7 +3024,7 @@ def parser.string.part_items
       ok (r1, state1)
 
 /-- [seedbed_python::parser::string::flatten_parts]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 250:4-255:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 304:4-309:1 -/
 @[rust_loop]
 def parser.string.flatten_parts_loop
   (source : Slice Std.U8) (state : parser.Parser) (parts : Slice tree.NodeId)
@@ -3052,7 +3052,7 @@ def parser.string.flatten_parts_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::flatten_parts]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 243:0-255:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 297:0-309:1 -/
 @[reducible]
 def parser.string.flatten_parts
   (source : Slice Std.U8) (state : parser.Parser) (parts : Slice tree.NodeId) :
@@ -3063,7 +3063,7 @@ def parser.string.flatten_parts
     parser.string.Item) 0#usize
 
 /-- [seedbed_python::parser::string::concatenate_strings]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 370:0-389:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 424:0-443:1 -/
 def parser.string.concatenate_strings
   (source : Slice Std.U8) (state : parser.Parser) (parts : Slice tree.NodeId)
   (pos : Std.Usize) («end» : Std.Usize) :
@@ -3134,7 +3134,7 @@ def parser.string.is_string_start (kind : token.TokenKind) : Result Bool := do
       token.TokenKind.TstringStart
 
 /-- [seedbed_python::parser::string::enclosing_raw]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 141:4-154:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 195:4-208:1 -/
 @[rust_loop]
 def parser.string.enclosing_raw_loop
   (source : Slice Std.U8) (state : parser.Parser) (index : Std.Usize)
@@ -3170,13 +3170,39 @@ def parser.string.enclosing_raw_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::enclosing_raw]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 138:0-154:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 192:0-208:1 -/
 @[reducible]
 def parser.string.enclosing_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
   Result Bool
   := do
   parser.string.enclosing_raw_loop source state pos 0#usize
+
+/-- [seedbed_python::parser::string::format_raw]:
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 181:0-190:1 -/
+def parser.string.format_raw
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
+  Result Bool
+  := do
+  let i := alloc.vec.Vec.len state.openers
+  if pos < i
+  then
+    let top ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+        state.openers pos
+    if top > 0#usize
+    then
+      let i1 := alloc.vec.Vec.len state.tokens
+      if top <= i1
+      then
+        let i2 ← top - 1#usize
+        let t ←
+          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+            token.Token) state.tokens i2
+        parser.string.prefix_has source t.range 114#u8 82#u8
+      else ok false
+    else ok false
+  else parser.string.enclosing_raw source state pos
 
 /-- [seedbed_python::parser::statement::parse_continue_stmt]:
     Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1047:0-1058:1 -/
@@ -15880,7 +15906,7 @@ def parser.statement.parse_return_stmt
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_strings]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 422:0-433:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 476:0-487:1 -/
 def parser.string.parse_strings
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15907,7 +15933,7 @@ def parser.string.parse_strings
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::strings_raw]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 435:0-445:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 489:0-499:1 -/
 def parser.string.strings_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15921,7 +15947,7 @@ def parser.string.strings_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::strings_full]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 454:0-464:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 508:0-518:1 -/
 def parser.string.strings_full
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15948,7 +15974,7 @@ def parser.string.strings_full
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_string_part]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 473:4-482:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 527:4-536:5 -/
 @[rust_loop]
 def parser.string.repeat_string_part_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -15978,7 +16004,7 @@ def parser.string.repeat_string_part_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_string_part]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 466:0-483:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 520:0-537:1 -/
 @[reducible]
 def parser.string.repeat_string_part
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -15990,7 +16016,7 @@ def parser.string.repeat_string_part
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::string_part]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 485:0-491:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 539:0-545:1 -/
 def parser.string.string_part
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16013,7 +16039,7 @@ def parser.string.string_part
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::template_strings]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 493:0-503:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 547:0-557:1 -/
 def parser.string.template_strings
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16041,7 +16067,7 @@ def parser.string.template_strings
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 512:4-521:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 566:4-575:5 -/
 @[rust_loop]
 def parser.string.repeat_tstring_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16071,7 +16097,7 @@ def parser.string.repeat_tstring_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 505:0-522:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 559:0-576:1 -/
 @[reducible]
 def parser.string.repeat_tstring
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16083,7 +16109,7 @@ def parser.string.repeat_tstring
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_fstring]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 769:0-792:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 823:0-846:1 -/
 def parser.string.parse_fstring
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16155,7 +16181,7 @@ def parser.string.parse_fstring
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_fstring_middle]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 801:4-810:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 855:4-864:5 -/
 @[rust_loop]
 def parser.string.repeat_fstring_middle_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16185,7 +16211,7 @@ def parser.string.repeat_fstring_middle_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_fstring_middle]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 794:0-811:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 848:0-865:1 -/
 @[reducible]
 def parser.string.repeat_fstring_middle
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16197,7 +16223,7 @@ def parser.string.repeat_fstring_middle
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_fstring_middle]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 813:0-828:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 867:0-882:1 -/
 def parser.string.parse_fstring_middle
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16236,7 +16262,7 @@ def parser.string.parse_fstring_middle
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_fstring_replacement_field]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 830:0-866:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 884:0-920:1 -/
 def parser.string.parse_fstring_replacement_field
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16319,7 +16345,7 @@ def parser.string.parse_fstring_replacement_field
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_fstring_full_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 963:0-994:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1017:0-1048:1 -/
 def parser.string.parse_fstring_full_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16340,7 +16366,7 @@ def parser.string.parse_fstring_full_format_spec
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let raw ← parser.string.enclosing_raw source state1 pos
+        let raw ← parser.string.format_raw source state1 pos
         let s := alloc.vec.Vec.deref val1.items
         let i1 ← parser.string.text_pieces source state1 s raw
         if i1 >= 2#usize
@@ -16417,7 +16443,7 @@ def parser.string.parse_fstring_full_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_format_spec]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1003:4-1012:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1057:4-1066:5 -/
 @[rust_loop]
 def parser.string.repeat_format_spec_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16447,7 +16473,7 @@ def parser.string.repeat_format_spec_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 996:0-1013:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1050:0-1067:1 -/
 @[reducible]
 def parser.string.repeat_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16459,7 +16485,7 @@ def parser.string.repeat_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_fstring_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1015:0-1026:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1069:0-1080:1 -/
 def parser.string.parse_fstring_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16483,7 +16509,7 @@ def parser.string.parse_fstring_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1028:0-1036:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1082:0-1090:1 -/
 def parser.string.parse_tstring
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16504,7 +16530,7 @@ def parser.string.parse_tstring
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::tstring_raw]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1038:0-1060:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1092:0-1114:1 -/
 def parser.string.tstring_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16566,7 +16592,7 @@ def parser.string.tstring_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring_middle]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1069:4-1078:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1123:4-1132:5 -/
 @[rust_loop]
 def parser.string.repeat_tstring_middle_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16596,7 +16622,7 @@ def parser.string.repeat_tstring_middle_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring_middle]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1062:0-1079:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1116:0-1133:1 -/
 @[reducible]
 def parser.string.repeat_tstring_middle
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16608,7 +16634,7 @@ def parser.string.repeat_tstring_middle
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring_middle]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1081:0-1096:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1135:0-1150:1 -/
 def parser.string.parse_tstring_middle
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16647,7 +16673,7 @@ def parser.string.parse_tstring_middle
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring_replacement_field]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1112:0-1153:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1166:0-1207:1 -/
 def parser.string.parse_tstring_replacement_field
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16738,7 +16764,7 @@ def parser.string.parse_tstring_replacement_field
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring_full_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1205:0-1236:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1259:0-1290:1 -/
 def parser.string.parse_tstring_full_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16759,7 +16785,7 @@ def parser.string.parse_tstring_full_format_spec
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let raw ← parser.string.enclosing_raw source state1 pos
+        let raw ← parser.string.format_raw source state1 pos
         let s := alloc.vec.Vec.deref val1.items
         let i1 ← parser.string.text_pieces source state1 s raw
         if i1 >= 2#usize
@@ -16836,7 +16862,7 @@ def parser.string.parse_tstring_full_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring_format_spec]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1245:4-1254:5 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1299:4-1308:5 -/
 @[rust_loop]
 def parser.string.repeat_tstring_format_spec_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16866,7 +16892,7 @@ def parser.string.repeat_tstring_format_spec_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::repeat_tstring_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1238:0-1255:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1292:0-1309:1 -/
 @[reducible]
 def parser.string.repeat_tstring_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -16878,7 +16904,7 @@ def parser.string.repeat_tstring_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring_format_spec]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1257:0-1268:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1311:0-1322:1 -/
 def parser.string.parse_tstring_format_spec
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -16904,7 +16930,7 @@ def parser.string.parse_tstring_format_spec
 partial_fixpoint
 
 /-- [seedbed_python::parser::string::parse_tstring_format_spec_replacement_field]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1270:0-1306:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1324:0-1360:1 -/
 def parser.string.parse_tstring_format_spec_replacement_field
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -19056,7 +19082,7 @@ def parser.type_param.parse_type_param_starred_default
 partial_fixpoint
 
 /-- [seedbed_python::parser::memoized]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 599:0-613:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 602:0-616:1 -/
 def parser.memoized
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19085,7 +19111,7 @@ def parser.memoized
 partial_fixpoint
 
 /-- [seedbed_python::parser::left_recursive]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 616:0-627:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 619:0-630:1 -/
 def parser.left_recursive
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19103,7 +19129,7 @@ def parser.left_recursive
 partial_fixpoint
 
 /-- [seedbed_python::parser::grow]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 638:4-659:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 641:4-662:1 -/
 @[rust_loop]
 def parser.grow_loop
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -19157,7 +19183,7 @@ def parser.grow_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::grow]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 629:0-659:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 632:0-662:1 -/
 @[reducible]
 def parser.grow
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -19169,7 +19195,7 @@ def parser.grow
 partial_fixpoint
 
 /-- [seedbed_python::parser::first_round]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 661:0-684:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 664:0-687:1 -/
 def parser.first_round
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19209,7 +19235,7 @@ def parser.first_round
 partial_fixpoint
 
 /-- [seedbed_python::parser::memo_dispatch]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 717:0-742:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 720:0-745:1 -/
 def parser.memo_dispatch
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19247,7 +19273,7 @@ def parser.memo_dispatch
 partial_fixpoint
 
 /-- [seedbed_python::parser::separated_item]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 760:0-789:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 763:0-792:1 -/
 def parser.separated_item
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (which : parser.Separated) :
@@ -19289,7 +19315,7 @@ def parser.separated_item
 partial_fixpoint
 
 /-- [seedbed_python::parser::repeat_separated]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 806:4-815:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 809:4-818:5 -/
 @[rust_loop]
 def parser.repeat_separated_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -19319,7 +19345,7 @@ def parser.repeat_separated_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::repeat_separated]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 798:0-816:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 801:0-819:1 -/
 @[reducible]
 def parser.repeat_separated
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -24460,7 +24486,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_python::parser::refusal]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 195:0-204:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 198:0-207:1 -/
 def parser.refusal
   (source : Slice Std.U8) (state : parser.Parser) :
   Result ((core.result.Result error.ParseError error.ParseError) ×
@@ -24484,27 +24510,27 @@ def parser.refusal
     ok (r1, state1)
 
 /-- [seedbed_python::parser::empty_row]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 326:0-331:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 329:0-334:1 -/
 def parser.empty_row : Result parser.MemoRow := do
   let a := Array.repeat 2#usize parser.EMPTY_SLOT
   ok { slots := a, extra := 0#u32 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoRow}::clone]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 101:9-101:14
+    Source: 'crates/seedbed_python/src/parser.rs', lines 102:9-102:14
     Visibility: public -/
 def parser.MemoRow.Insts.CoreCloneClone.clone
   (self : parser.MemoRow) : Result parser.MemoRow := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoRow}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 101:9-101:14 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 102:9-102:14 -/
 @[reducible]
 def parser.MemoRow.Insts.CoreCloneClone : core.clone.Clone parser.MemoRow := {
   clone := parser.MemoRow.Insts.CoreCloneClone.clone
 }
 
 /-- [seedbed_python::parser::empty_memo]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 333:0-338:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 336:0-341:1 -/
 def parser.empty_memo (count : Std.Usize) : Result parser.MemoTable := do
   let mr ← parser.empty_row
   let v ←
@@ -24524,7 +24550,7 @@ impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
 }
 
 /-- [seedbed_python::parser::is_significant]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 303:0-307:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 306:0-310:1 -/
 def parser.is_significant (kind : token.TokenKind) : Result Bool := do
   let b ←
     core.cmp.PartialEq.ne.trait_default
@@ -24545,7 +24571,7 @@ def parser.is_significant (kind : token.TokenKind) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::parser::significant_tokens]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 317:4-322:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 320:4-325:5 -/
 @[rust_loop]
 def parser.significant_tokens_loop
   (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
@@ -24566,7 +24592,7 @@ def parser.significant_tokens_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::significant_tokens]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 314:0-324:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 317:0-327:1 -/
 def parser.significant_tokens
   (tokens : Slice token.Token) : Result (alloc.vec.Vec token.Token) := do
   let i := Slice.len tokens
@@ -24574,7 +24600,7 @@ def parser.significant_tokens
   parser.significant_tokens_loop tokens kept 0#usize
 
 /-- [seedbed_python::parser::ends_with_end_of_file]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 309:0-312:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 312:0-315:1 -/
 def parser.ends_with_end_of_file
   (tokens : Slice token.Token) : Result Bool := do
   let count := Slice.len tokens
@@ -24591,8 +24617,105 @@ def parser.ends_with_end_of_file
 @[global_simps, irreducible]
 def parser.MAX_TOKENS : Std.Usize := 1431655765#usize
 
+/-- [seedbed_python::parser::string::has_wide_format]: loop 0:
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 142:4-159:1 -/
+@[rust_loop]
+def parser.string.has_wide_format_loop
+  (tokens : Slice token.Token) (depth : Std.Usize) (start : Std.Usize)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let t ← Slice.index_usize tokens i
+    let i2 ← i + 1#usize
+    let b ← parser.string.is_string_start t.kind
+    if b
+    then
+      let start1 ← if depth = 0#usize
+                     then ok i2
+                     else ok start
+      let depth1 ← depth + 1#usize
+      parser.string.has_wide_format_loop tokens depth1 start1 i2
+    else
+      if depth > 0#usize
+      then
+        let b1 ← parser.string.is_string_end t.kind
+        if b1
+        then
+          let depth1 ← depth - 1#usize
+          parser.string.has_wide_format_loop tokens depth1 start i2
+        else
+          let b2 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t.kind
+              token.TokenKind.Colon
+          if b2
+          then
+            let i3 ← i2 - start
+            if i3 >= 64#usize
+            then ok true
+            else parser.string.has_wide_format_loop tokens depth start i2
+          else parser.string.has_wide_format_loop tokens depth start i2
+      else parser.string.has_wide_format_loop tokens depth start i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_python::parser::string::has_wide_format]:
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 138:0-159:1 -/
+@[reducible]
+def parser.string.has_wide_format
+  (tokens : Slice token.Token) : Result Bool := do
+  parser.string.has_wide_format_loop tokens 0#usize 0#usize 0#usize
+
+/-- [seedbed_python::parser::string::string_openers]: loop 0:
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 168:4-177:5 -/
+@[rust_loop]
+def parser.string.string_openers_loop
+  (tokens : Slice token.Token) (openers : alloc.vec.Vec Std.Usize)
+  (i : Std.Usize) (top : Std.Usize) :
+  Result (alloc.vec.Vec Std.Usize)
+  := do
+  let i1 := Slice.len tokens
+  if i < i1
+  then
+    let openers1 ← alloc.vec.Vec.push openers top
+    let t ← Slice.index_usize tokens i
+    let b ← parser.string.is_string_start t.kind
+    let top1 ←
+      if b
+      then i + 1#usize
+      else
+        do
+        let b1 ← parser.string.is_string_end t.kind
+        if b1
+        then
+          if top > 0#usize
+          then
+            let i2 ← top - 1#usize
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+              Std.Usize) openers1 i2
+          else ok top
+        else ok top
+    let i2 ← i + 1#usize
+    parser.string.string_openers_loop tokens openers1 i2 top1
+  else ok openers
+partial_fixpoint
+
+/-- [seedbed_python::parser::string::string_openers]:
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 161:0-179:1 -/
+def parser.string.string_openers
+  (tokens : Slice token.Token) : Result (alloc.vec.Vec Std.Usize) := do
+  let b ← parser.string.has_wide_format tokens
+  if b
+  then
+    let i := Slice.len tokens
+    let openers := alloc.vec.Vec.with_capacity Std.Usize i
+    parser.string.string_openers_loop tokens openers 0#usize 0#usize
+  else ok (alloc.vec.Vec.new Std.Usize)
+
 /-- [seedbed_python::parser::start_parser]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 152:0-175:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 153:0-178:1 -/
 def parser.start_parser
   (tokens : Slice token.Token) :
   Result (core.result.Result parser.Parser error.ParseError)
@@ -24607,6 +24730,8 @@ def parser.start_parser
     if b
     then
       let count := alloc.vec.Vec.len significant
+      let s1 := alloc.vec.Vec.deref significant
+      let openers ← parser.string.string_openers s1
       let memo ← parser.empty_memo count
       let i1 ← count / 8#usize
       let i2 ← count + i1
@@ -24614,6 +24739,7 @@ def parser.start_parser
       ok (core.result.Result.Ok
         {
           tokens := significant,
+          openers,
           arena :=
             {
               nodes := v,
@@ -24692,7 +24818,7 @@ def parser.statement.parse_file
     ok (r1, state)
 
 /-- [seedbed_python::parser::parse_tracked]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 182:0-193:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 185:0-196:1 -/
 def parser.parse_tracked
   (source : Slice Std.U8) (tokens : Slice token.Token) :
   Result (core.result.Result (tree.Tree × Bool) error.ParseError)
@@ -32297,7 +32423,7 @@ def parser.dispatch.ArgumentRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_arguments]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 261:0-266:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 264:0-269:1 -/
 def parser.from_arguments
   (step : core.result.Result (Option (parser.Hit ((alloc.vec.Vec tree.NodeId)
   × (alloc.vec.Vec tree.NodeId)))) error.ParseError) :
@@ -32318,7 +32444,7 @@ def parser.from_arguments
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_node]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 226:0-231:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 229:0-234:1 -/
 def parser.from_node
   (step : core.result.Result (Option (parser.Hit tree.NodeId))
   error.ParseError) :
@@ -32395,7 +32521,7 @@ def parser.dispatch.CompoundRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_nodes]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 247:0-252:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 250:0-255:1 -/
 def parser.from_nodes
   (step : core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
   error.ParseError) :
@@ -32612,7 +32738,7 @@ def parser.dispatch.DisplayRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_pairs]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 275:0-280:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 278:0-283:1 -/
 def parser.from_pairs
   (step : core.result.Result (Option (parser.Hit ((alloc.vec.Vec (Option
   tree.NodeId)) × (alloc.vec.Vec tree.NodeId)))) error.ParseError) :
@@ -32633,7 +32759,7 @@ def parser.from_pairs
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_pair]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 268:0-273:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 271:0-276:1 -/
 def parser.from_pair
   (step : core.result.Result (Option (parser.Hit ((Option tree.NodeId) ×
   tree.NodeId))) error.ParseError) :
@@ -32707,7 +32833,7 @@ def parser.dispatch.ExpressionRule1.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_comparison]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 254:0-259:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 257:0-262:1 -/
 def parser.from_comparison
   (step : core.result.Result (Option (parser.Hit (tree.CmpOperator ×
   tree.NodeId))) error.ParseError) :
@@ -33087,7 +33213,7 @@ def parser.dispatch.LambdaRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_star_parameters]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 296:0-301:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 299:0-304:1 -/
 def parser.from_star_parameters
   (step : core.result.Result (Option (parser.Hit parser.StarEtc))
   error.ParseError) :
@@ -33107,7 +33233,7 @@ def parser.from_star_parameters
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_slash_defaults]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 289:0-294:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 292:0-297:1 -/
 def parser.from_slash_defaults
   (step : core.result.Result (Option (parser.Hit parser.SlashWithDefault))
   error.ParseError) :
@@ -33127,7 +33253,7 @@ def parser.from_slash_defaults
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_parameter]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 282:0-287:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 285:0-290:1 -/
 def parser.from_parameter
   (step : core.result.Result (Option (parser.Hit parser.NameDefaultPair))
   error.ParseError) :
@@ -33578,7 +33704,7 @@ def parser.dispatch.StatementRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_operator]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 240:0-245:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 243:0-248:1 -/
 def parser.from_operator
   (step : core.result.Result (Option (parser.Hit tree.Operator))
   error.ParseError) :
@@ -33845,7 +33971,7 @@ def parser.dispatch.TargetRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_lookahead]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 233:0-238:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 236:0-241:1 -/
 def parser.from_lookahead
   (step : core.result.Result (Option (parser.Hit Unit)) error.ParseError) :
   Result (core.result.Result (Option (parser.Hit parser.RuleValue))
@@ -34299,14 +34425,14 @@ def parser.string.Item.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::string::{impl core::clone::Clone for seedbed_python::parser::string::PairScan}::clone]:
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 583:9-583:14
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 637:9-637:14
     Visibility: public -/
 def parser.string.PairScan.Insts.CoreCloneClone.clone
   (self : parser.string.PairScan) : Result parser.string.PairScan := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::string::{impl core::clone::Clone for seedbed_python::parser::string::PairScan}]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 583:9-583:14 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 637:9-637:14 -/
 @[reducible]
 def parser.string.PairScan.Insts.CoreCloneClone : core.clone.Clone
   parser.string.PairScan := {
@@ -34314,7 +34440,7 @@ def parser.string.PairScan.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_python::parser::string::{impl core::marker::Copy for seedbed_python::parser::string::PairScan}]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 583:16-583:20 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 637:16-637:20 -/
 @[reducible]
 def parser.string.PairScan.Insts.CoreMarkerCopy : core.marker.Copy
   parser.string.PairScan := {
@@ -34322,35 +34448,35 @@ def parser.string.PairScan.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Memo}::clone]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 64:9-64:14
+    Source: 'crates/seedbed_python/src/parser.rs', lines 65:9-65:14
     Visibility: public -/
 def parser.Memo.Insts.CoreCloneClone.clone
   (self : parser.Memo) : Result parser.Memo := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Memo}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 64:9-64:14 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 65:9-65:14 -/
 @[reducible]
 def parser.Memo.Insts.CoreCloneClone : core.clone.Clone parser.Memo := {
   clone := parser.Memo.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::Memo}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 64:16-64:20 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 65:16-65:20 -/
 @[reducible]
 def parser.Memo.Insts.CoreMarkerCopy : core.marker.Copy parser.Memo := {
   cloneInst := parser.Memo.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Memoized}::clone]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:9-71:14
+    Source: 'crates/seedbed_python/src/parser.rs', lines 72:9-72:14
     Visibility: public -/
 def parser.Memoized.Insts.CoreCloneClone.clone
   (self : parser.Memoized) : Result parser.Memoized := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Memoized}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:9-71:14 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 72:9-72:14 -/
 @[reducible]
 def parser.Memoized.Insts.CoreCloneClone : core.clone.Clone parser.Memoized
   := {
@@ -34358,7 +34484,7 @@ def parser.Memoized.Insts.CoreCloneClone : core.clone.Clone parser.Memoized
 }
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::Memoized}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:16-71:20 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 72:16-72:20 -/
 @[reducible]
 def parser.Memoized.Insts.CoreMarkerCopy : core.marker.Copy parser.Memoized
   := {
@@ -34366,7 +34492,7 @@ def parser.Memoized.Insts.CoreMarkerCopy : core.marker.Copy parser.Memoized
 }
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::MemoSlot}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 89:16-89:20 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 90:16-90:20 -/
 @[reducible]
 def parser.MemoSlot.Insts.CoreMarkerCopy : core.marker.Copy parser.MemoSlot
   := {
@@ -34374,21 +34500,21 @@ def parser.MemoSlot.Insts.CoreMarkerCopy : core.marker.Copy parser.MemoSlot
 }
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::MemoRow}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 101:16-101:20 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 102:16-102:20 -/
 @[reducible]
 def parser.MemoRow.Insts.CoreMarkerCopy : core.marker.Copy parser.MemoRow := {
   cloneInst := parser.MemoRow.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Separated}::clone]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 116:9-116:14
+    Source: 'crates/seedbed_python/src/parser.rs', lines 117:9-117:14
     Visibility: public -/
 def parser.Separated.Insts.CoreCloneClone.clone
   (self : parser.Separated) : Result parser.Separated := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Separated}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 116:9-116:14 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 117:9-117:14 -/
 @[reducible]
 def parser.Separated.Insts.CoreCloneClone : core.clone.Clone parser.Separated
   := {
@@ -34396,7 +34522,7 @@ def parser.Separated.Insts.CoreCloneClone : core.clone.Clone parser.Separated
 }
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::Separated}]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 116:16-116:20 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 117:16-117:20 -/
 @[reducible]
 def parser.Separated.Insts.CoreMarkerCopy : core.marker.Copy parser.Separated
   := {
@@ -34404,7 +34530,7 @@ def parser.Separated.Insts.CoreMarkerCopy : core.marker.Copy parser.Separated
 }
 
 /-- [seedbed_python::parser::parse]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 177:0-180:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 180:0-183:1
     Visibility: public -/
 def parser.parse
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -34421,7 +34547,7 @@ def parser.parse
       tree.Tree (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_python::parser::parse_rule]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 206:0-224:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 209:0-227:1
     Visibility: public -/
 def parser.parse_rule
   (source : Slice Std.U8) (tokens : Slice token.Token)

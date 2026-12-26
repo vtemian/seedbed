@@ -8,9 +8,9 @@ from ml.Base.Explicit use Eqᵖ
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, inst_le_nat, Nat-dec_le, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
     closed-fea9af04348d as right, byte_at
-from ml.SeedbedPython.FunsPart022 use skip-text_character, skip_doubled_brace, skip-escape, character_end,
-    is_line-end, is_text, line-end-error, doubles_braces,
-    seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.FunsPart022 use skip_doubled_brace, skip-escape, character_end, is_line-end, is_text,
+    line-end-error, doubles_braces, seedbed_python-lexer-interpolated_string-unterminated as unterminated
+from ml.SeedbedPython.FunsPart023 use skip-text_character
 from ml.SeedbedPython.Types use LexError, LexError-coded, LexError-unexpected_byte-con as unexpected,
     seedbed_python-lexer-interpolated_string-Context as Context, seedbed_python-lexer-interpolated_string-Part as Part,
     Part-text-con as text, Part-Field-con as field, Part-Spec-con as spec, Part-resumed_spec-con as resume,

@@ -7,7 +7,7 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le
 from ml.SeedbedPython.FunsPart022 use closes, opens_field, closes_spec, lex-string-end, open-field, close-field,
     seedbed_python-lexer-emit as emit
-from ml.SeedbedPython.FunsPart022 use lex-text, scan-text, middle_kind
+from ml.SeedbedPython.FunsPart023 use lex-text, scan-text, middle_kind
 from ml.SeedbedPython.Types use closed-ea8581e486c2 as code, Lexer, Lexer-coded, Interpolation,
     Interpolation-format-con as format, Interpolation-Template-con as template, TokenKind, TokenKind-coded,
     TokenKind-fstring_middle-con as fs, TokenKind-tstring_middle-con as ts, LexError, LexError-unexpected_byte-con as unexpected,

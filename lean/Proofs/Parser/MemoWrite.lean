@@ -69,10 +69,14 @@ private theorem update_extra (m : MemoTable) (pos j k : Usize) (rule : Memoized)
       exact hip (hv.unique i pos.val hi hp (by rw [h]; simp) (h.trans he.symm))
     simp only [hne, hip, ↓reduceIte, false_and]
 
+structure StorageValid (s : Parser) : Prop where
+  memo : s.memo.Valid
+  openers : string.string_openers (alloc.vec.Vec.deref s.tokens) = ok s.openers
+
 theorem memo_put_stored (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
-    (hv : s.memo.Valid) :
+    (hv : StorageValid s) :
     memo_put s pos rule e ⦃ s' => s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      s'.patterns = s.patterns ∧ StorageValid s' ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
       ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then stored e else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
@@ -92,18 +96,18 @@ theorem memo_put_stored (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
     step as ⟨row, back, hrow, hback⟩
     step as ⟨a, ha⟩
     subst hrow hback ha
-    refine ⟨hv.set_row pos.val hp _ _ (alloc.vec.Vec.set_val_eq _ _ _) rfl, ?_⟩
+    refine ⟨⟨hv.memo.set_row pos.val hp _ _ (alloc.vec.Vec.set_val_eq _ _ _) rfl, hv.openers⟩, ?_⟩
     rw [← hs]
     exact update_inline s.memo pos index rule slot hp hi hb
   · have hb : 2 ≤ rule.ctorIdx := by scalar_tac
     have := memo_index_lt rule
-    step with extra_index_spec s.memo pos hv hp as ⟨o, m, hv', hm, j, hp', ho, hj, he⟩
+    step with extra_index_spec s.memo pos hv.memo hp as ⟨o, m, hv', hm, j, hp', ho, hj, he⟩
     subst ho
     step as ⟨row, back, hrow, hback⟩
     step as ⟨k, hk⟩
     step as ⟨a, ha⟩
     subst hrow hback ha
-    refine ⟨hv'.set_extra _ (by simp), ?_⟩
+    refine ⟨⟨hv'.set_extra _ (by simp), hv.openers⟩, ?_⟩
     rw [← hs, ← hm]
     exact update_extra m pos j k rule slot hv' hp' hj he hb (by rw [hk, hi])
 
