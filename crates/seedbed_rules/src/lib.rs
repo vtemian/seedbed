@@ -9,6 +9,10 @@ mod run;
 mod structure;
 mod timings;
 
+pub mod project;
+pub mod semantic;
+pub mod syntax;
+
 pub use diagnostic::{Diagnostic, Diagnostics, PathId, ProjectDiagnostics};
 pub use registry::{all, unexempted};
 pub use rule::{Check, Origin, Rule};

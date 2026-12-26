@@ -3133,10 +3133,8 @@ Vlad confirmed the plan's recommendations for its decisions D1 to D13 on 2026-12
 - D5: `vocabulary` follows sisif, with the words derived from every `StrEnum` and `TextChoices`
   subclass in the project.
 - D6: the only dependencies are `toml` and `ignore`. Threads come from `std::thread::scope`.
-- D7: a project writes its own rule in Rust, in a small crate that uses `seedbed_rules` and
-  `seedbed_cli` as libraries and builds its own binary. Its rules also name types of
-  `seedbed_project`, `seedbed_python`, `seedbed_python_ast` and `seedbed_python_semantic`, so it
-  depends on those it names. No DSL now.
+- D7: a project writes its own rule in Rust, in a small crate that depends on `seedbed_rules` and
+  `seedbed_cli` alone and builds its own binary (see A project's own rules). No DSL now.
 - D8: `ruff format`, `mypy` and import sorting (`I001`, `I002`) are out of the plan.
 - D9: a file's role comes from its path, and the roles exempt from a rule are part of its
   declaration. No per-file ignores.
@@ -3746,6 +3744,41 @@ subject, so only `"<path>::<attribute>"` excuses it.
 `tools/rules/diff_contracts.py` (`make rules-contracts`, part of a full `rules-corpus`) runs
 `lint-imports`'s checks on the contracts in `tools/rules/projects/` and in the `import-contracts`
 fixtures.
+
+### A project's own rules
+
+A rule that only one project needs lives in that project's repository, in a crate copied from
+`crates/seedbed_rules/resources/project-template/` (to `tools/seedbed/`, for example). Rename the
+package, set `rev` of both dependencies to the seedbed commit to use, always the same one, and commit
+the crate's `Cargo.lock`. A rule is one file with one `Rule` constant, written as in Rule template,
+and `main.rs` passes it to `seedbed_cli::run`.
+
+- The project runs that binary instead of `seedbed`, in its `Makefile`, hooks and CI:
+  `cargo run --release --quiet --manifest-path tools/seedbed/Cargo.toml -- check`. It has every
+  built-in rule and the project's own, and the same commands, allow tables, baseline and `--timings`.
+  The plain `seedbed` does not know the project's rules and refuses their allow tables.
+- A name that a built-in rule has is an error (exit 2): "two rules are registered as ...".
+- `seedbed_rules` is the only crate a rule names. `Rule`, `Check`, `Origin`, the contexts and the
+  diagnostics are at its root. `seedbed_rules::syntax` has the tree, `Ast`, `NodeType`, `Constant` and
+  positions, `seedbed_rules::semantic` has `Semantic`, its `Place` and what it returns, and
+  `seedbed_rules::project` has `ProjectIndex`, the import graph, `Config`, `Role` and modules. Add a
+  type there when a project's rule needs it.
+- Shared helpers in `syntax`: `call(ast, node)` gives a call's arguments by name or position,
+  `written(ast, node)` its text on one line with normalised quotes and spaces, and `last_name`,
+  `child_in` and `parameters` read a node. `FileContext::names_of(place)` gives the names an
+  expression denotes, relative imports made absolute, `ProjectContext::definitions_at(file, place)`
+  the functions and classes behind it in any file, each once, through re-exports and star imports,
+  and `ProjectContext::file(id)` the file of a definition or call site. `names_of` reads one file, so
+  it gives no name for what a star import may bind: ask `definitions_at`, which goes through the index.
+- Everything else stays private: the helpers of `ruff/`, which answer as ruff does, the runner, and the
+  config tables that drive one built-in rule.
+- The template's rule tests itself on small source trees: `seedbed_cli::execute` takes a `Session` with
+  a temporary folder and the rules, and writes into buffers. Keep the rows of the own rule, because
+  the built-in rules run too.
+
+`crates/seedbed_cli/tests/template.rs` copies the template under `target/`, points it at the workspace
+by path, runs its tests and its binary offline. After a change to the public API that the template
+uses, set its `rev` to a pushed commit that has the change.
 
 ### Command line
 

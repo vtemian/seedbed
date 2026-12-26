@@ -10,7 +10,7 @@ mod tests {
 
     const ROLES: [Role; 4] = [Role::Production, Role::Test, Role::Script, Role::Migration];
     const SYNTAX_ERROR: &str = "syntax-error";
-    const VENDORED: [&str; 2] = ["ruff", "ruff_added"];
+    const NOT_BY_RULE: [&str; 3] = ["project-template", "ruff", "ruff_added"];
 
     #[derive(Default)]
     struct Fixtures {
@@ -82,7 +82,7 @@ mod tests {
     fn by_rule() -> BTreeMap<String, Fixtures> {
         let mut found = BTreeMap::new();
         let groups = entries(&resources()).into_iter();
-        for group in groups.filter(|group| !VENDORED.contains(&group.as_str())) {
+        for group in groups.filter(|group| !NOT_BY_RULE.contains(&group.as_str())) {
             for rule in entries(&resources().join(&group)) {
                 let fixtures = fixtures(&format!("{group}/{rule}"));
                 let earlier = found.insert(rule.clone(), fixtures);

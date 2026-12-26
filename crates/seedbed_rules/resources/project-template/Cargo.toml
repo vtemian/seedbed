@@ -1,0 +1,12 @@
+[package]
+name = "project_rules"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[workspace]
+
+[dependencies]
+seedbed_cli = { git = "https://github.com/vtemian/seedbed", rev = "a5f0a6e92980d5178d63589edaeeee5a70c1c596" }
+seedbed_rules = { git = "https://github.com/vtemian/seedbed", rev = "a5f0a6e92980d5178d63589edaeeee5a70c1c596" }

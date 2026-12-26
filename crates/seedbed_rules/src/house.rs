@@ -32,7 +32,7 @@ pub(crate) mod sql_text;
 pub(crate) mod sync_in_async;
 pub(crate) mod syntax_error;
 pub(crate) mod untyped_collections;
-mod written;
+pub(crate) mod written;
 
 use crate::rule::Rule;
 
