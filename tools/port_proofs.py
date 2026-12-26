@@ -401,7 +401,10 @@ def select_scope(args):
         args.specialize = True
     if args.specialize and args.module in ADAPTERS:
         raise SystemExit("the reference adapters use the original grammar")
-    return selection(args)
+    options = selection(args)
+    if args.implementation:
+        options.extend(["-r", "seedbed_python.parser.ParseBuffers"])
+    return options
 
 
 def dump(args, tools):

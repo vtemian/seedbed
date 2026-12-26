@@ -133,7 +133,8 @@ class SpecializedProofs(unittest.TestCase):
 
     def scope(self, **changes):
         args = Namespace(
-            module=[], theorem=[], lexical=False, grammar=False, native=False, specialize=False, examples=False
+            module=[], theorem=[], implementation=False, lexical=False, grammar=False, native=False,
+            specialize=False, examples=False,
         )
         vars(args).update(changes)
         options = port.select_scope(args)
@@ -142,15 +143,21 @@ class SpecializedProofs(unittest.TestCase):
     def test_default_includes_all_proofs(self):
         args, options = self.scope()
         self.assertTrue(args.specialize)
-        actual, selected = self.scope(implementation=True)
-        self.assertTrue(actual.specialize)
-        self.assertEqual(selected, options)
         self.assertIn("Proofs.CheckedFileTokenize", options)
         self.assertIn("Spec.Examples", options)
         selected, _ = port_grammar.grammar(port.LEAN)
         sources = port.all_sources(selected)
         self.assertCountEqual(sources, port.modules())
         port.build_modules(sources, lambda name: None, 2)
+
+    def test_implementation_also_exports_the_reusable_buffers(self):
+        _, reference = self.scope()
+        args, implementation = self.scope(implementation=True)
+        self.assertTrue(args.specialize)
+        self.assertEqual(args.theorem, [])
+        buffers = "seedbed_python.parser.ParseBuffers"
+        self.assertNotIn(buffers, reference)
+        self.assertEqual(implementation, [*reference, "-r", buffers])
 
     def test_subset_and_named_exports(self):
         args, _ = self.scope(examples=True)

@@ -1141,8 +1141,10 @@ python3.14 tools/native_types.py \
 
 The Lean file distinguishes `tree.NodeId` from other 32-bit integers.
 The AnTT translation supplies the actual record fields and constructor
-names. The generator pairs them for all 123 data types, including the
-two single-variant enums translated as records. It maps vectors in order,
+names. The generator pairs them for all 124 data types, including the
+two single-variant enums translated as records. The implementation dump
+explicitly includes `parser.ParseBuffers` because only the Rattle entry
+points that reuse storage need it. The generator maps vectors in order,
 preserves absent values and reconstructs the native node ID wrapper.
 These definitions let a contract compare whole values. They do not prove
 that a particular function returns the projected value.
