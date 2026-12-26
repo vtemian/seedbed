@@ -1,8 +1,9 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_semantic::Place;
 
+use crate::ruff::seen_name;
 use crate::ruff::sites::Site;
-use crate::ruff::star_builtins;
 use crate::run::FileContext;
 
 pub(super) fn descendants(ast: &Ast, roots: &[NodeId]) -> impl Iterator<Item = NodeId> {
@@ -17,7 +18,7 @@ pub(super) fn descendants(ast: &Ast, roots: &[NodeId]) -> impl Iterator<Item = N
 }
 
 pub(super) fn is_named(file: &FileContext<'_>, node: NodeId, path: &str) -> bool {
-    star_builtins::qualified_name(file, node).is_some_and(|name| name.is(path))
+    seen_name::qualified_name(file, Place::file(node)).is_some_and(|name| name.is(path))
 }
 
 pub(super) fn is_named_at(
@@ -26,7 +27,7 @@ pub(super) fn is_named_at(
     node: NodeId,
     path: &str,
 ) -> bool {
-    star_builtins::name_at(file, site, node).is_some_and(|name| name.is(path))
+    seen_name::qualified_name(file, site.place(node)).is_some_and(|name| name.is(path))
 }
 
 pub(super) fn text(ast: &Ast, node: NodeId) -> Option<std::borrow::Cow<'_, str>> {

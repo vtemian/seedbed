@@ -1,8 +1,10 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{star_builtins, target_version};
+use crate::ruff::seen_name;
+use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -51,6 +53,6 @@ fn is_generic(file: &FileContext<'_>, base: NodeId) -> bool {
     let NodeKind::Expr(Expr::Subscript { value, .. }) = file.ast.kind(base) else {
         return false;
     };
-    star_builtins::qualified_name(file, *value)
+    seen_name::qualified_name(file, Place::file(*value))
         .is_some_and(|name| GENERIC.iter().any(|path| name.is(path)))
 }

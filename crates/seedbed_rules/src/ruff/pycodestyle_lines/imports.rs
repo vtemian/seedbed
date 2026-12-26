@@ -1,8 +1,10 @@
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{Place, QualifiedName};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -140,10 +142,10 @@ fn is_dunder(ast: &Ast, target: NodeId) -> bool {
 }
 
 fn is_setup_call(file: &FileContext<'_>, value: NodeId) -> bool {
-    if !matches!(file.ast.kind(value), NodeKind::Expr(Expr::Call { .. })) {
+    let Some(call) = call_arguments::call(file.ast, value) else {
         return false;
-    }
-    file.semantic.callee(file.ast, value).is_some_and(|callee| {
+    };
+    seen_name::qualified_name(file, Place::file(call.func)).is_some_and(|callee| {
         let known = PATH_CHANGES.iter().chain(&ENVIRONMENT_CHANGES);
         known.chain(&SETUP_CALLS).any(|path| callee.is(path))
     })
@@ -167,7 +169,5 @@ fn names(file: &FileContext<'_>, target: NodeId, path: &str) -> bool {
         | NodeKind::TypeIgnore(_)
         | NodeKind::TypeParam(_) => target,
     };
-    let place = Place { quoted: None, node };
-    let named: Option<QualifiedName> = file.semantic.qualified_name(file.ast, place);
-    named.is_some_and(|name| name.is(path))
+    seen_name::is_any(file, Place::file(node), &[path])
 }

@@ -1,11 +1,13 @@
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Field, NodeType};
-use seedbed_python_semantic::{BindingKind, Place, Root, Target};
+use seedbed_python_semantic::{BindingKind, Place, Target};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::logger_calls;
+use crate::ruff::seen_name;
+use crate::ruff::sites;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -115,10 +117,8 @@ fn logs_at(file: &FileContext<'_>, (node, call): (NodeId, Call<'_>), level: &str
             && logger_calls::is_logger_candidate(file, call.func);
     }
     matches!(kind, NodeKind::Expr(Expr::Name { .. }))
-        && file
-            .semantic
-            .callee(file.ast, node)
-            .is_some_and(|name| name.root == Root::Absolute && is_logging(&name.path, level))
+        && seen_name::callee(file, sites::written(file, node))
+            .is_some_and(|name| is_logging(&name.path, level))
 }
 
 fn is_logging(path: &str, level: &str) -> bool {

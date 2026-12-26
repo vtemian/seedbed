@@ -4,7 +4,7 @@ use seedbed_python_ast::{Constant, NodeType};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::python_type::{self, PythonType, Resolved};
-use crate::ruff::ruff_misc::builtin_names::builtin_among;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
 use crate::ruff::typed_bindings::{self, Wanted};
 use crate::rule::{Check, Origin, Rule};
@@ -27,7 +27,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let Some(number) = rounded(site, call) else {
             continue;
         };
-        if builtin_among(file, site, call.func, &["builtins.round"])
+        if resolved_names::is_builtin_named(file, site.place(call.func), "round")
             && is_integer(file, site, number)
         {
             let message = "value being rounded is already an integer".to_owned();

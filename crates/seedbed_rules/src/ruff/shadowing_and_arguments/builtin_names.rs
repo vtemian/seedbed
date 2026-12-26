@@ -341,6 +341,11 @@ fn attributes(file: &FileContext<'_>, found: &mut Diagnostics) {
         };
         let held = match target {
             Target::Binding(binding) if chain.contains(binding) => Some(*binding),
+            Target::Binding(_) | Target::Implicit | Target::Builtin | Target::Starred
+                if file.semantic.scope(reference.scope).kind == ScopeKind::Annotation =>
+            {
+                None
+            }
             Target::Binding(_)
             | Target::Implicit
             | Target::Builtin
@@ -385,7 +390,10 @@ fn class_seeing(file: &FileContext<'_>, reference: &Reference) -> Option<ScopeId
         let found = file.semantic.scope(scope);
         match found.kind {
             ScopeKind::Class => return Some(scope),
-            ScopeKind::TypeParameters | ScopeKind::TypeVariable | ScopeKind::TypeAlias
+            ScopeKind::TypeParameters
+            | ScopeKind::TypeVariable
+            | ScopeKind::TypeAlias
+            | ScopeKind::Annotation
                 if reference.kind != ReferenceKind::Delete =>
             {
                 scope = found.parent?;

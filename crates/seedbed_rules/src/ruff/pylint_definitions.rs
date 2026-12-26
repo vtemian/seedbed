@@ -6,9 +6,10 @@ mod init_method;
 mod return_types;
 mod special_signature;
 
-use seedbed_python::{Expr, NodeId, NodeKind};
-use seedbed_python_semantic::{Place, Resolution, Root};
+use seedbed_python::NodeId;
+use seedbed_python_semantic::Place;
 
+use crate::ruff::resolved_names;
 use crate::rule::Rule;
 use crate::run::FileContext;
 
@@ -32,16 +33,5 @@ pub(crate) const RULES: &[&Rule] = &[
 ];
 
 fn names_builtin(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
-    let place = Place::file(node);
-    if let Some(found) = file.semantic.qualified_name(file.ast, place) {
-        let is_absolute = found.root == Root::Absolute;
-        return is_absolute && found.path.strip_prefix("builtins.") == Some(name);
-    }
-    let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(node) else {
-        return false;
-    };
-    file.ast.identifier(*id) == name
-        && file.semantic.reference_at(place).is_some_and(|reference| {
-            file.semantic.reference(reference).resolution == Resolution::BuiltinOrStar
-        })
+    resolved_names::is_builtin_named(file, Place::file(node), name)
 }

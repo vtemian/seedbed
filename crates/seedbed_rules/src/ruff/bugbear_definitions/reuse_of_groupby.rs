@@ -4,6 +4,7 @@ use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -98,9 +99,7 @@ fn grouped<'ast>(
     let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(*group) else {
         return None;
     };
-    let is_groupby = file
-        .semantic
-        .qualified_name(ast, Place::file(call.func))
+    let is_groupby = seen_name::qualified_name(file, Place::file(call.func))
         .is_some_and(|name| name.is("itertools.groupby"));
     is_groupby.then(|| (*id, ast.list(*body)))
 }

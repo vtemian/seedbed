@@ -6,8 +6,9 @@ use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
 use crate::measures;
-use crate::ruff::called_names;
 use crate::ruff::pylint_refactor::names;
+use crate::ruff::resolved_names;
+use crate::ruff::seen_name::{self, When};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -39,6 +40,7 @@ pub(super) const USELESS_RETURN: Rule = Rule {
 };
 
 const PROPERTIES: &[&str] = &[
+    ".property",
     "builtins.property",
     "enum.property",
     "functools.cached_property",
@@ -73,8 +75,8 @@ fn check_property_with_parameters(file: &FileContext<'_>, found: &mut Diagnostic
             matches!(
                 file.ast.kind(callable),
                 NodeKind::Expr(Expr::Name { .. } | Expr::Attribute { .. })
-            ) && called_names::path(file, Place::file(callable))
-                .is_some_and(|name| PROPERTIES.contains(&name.as_str()))
+            ) && seen_name::qualified_name(file, Place::file(callable))
+                .is_some_and(|name| PROPERTIES.contains(&name.path.as_str()))
         });
         if is_property {
             let message = "a property cannot take parameters".to_owned();
@@ -104,20 +106,18 @@ fn parameters(ast: &Ast, arguments: NodeId) -> u32 {
 
 fn check_stop_iteration_return(file: &FileContext<'_>, found: &mut Diagnostics) {
     let mut generators = HashMap::new();
-    let imports = names::Imports::of(file);
     for node in file.ast.of_kind(NodeType::Raise) {
         let NodeKind::Stmt(Stmt::Raise { exc: Some(exc), .. }) = file.ast.kind(node) else {
             continue;
         };
         let raised = names::callable(file.ast, *exc);
-        if !imports.may_be_builtin(file.ast, raised, &["StopIteration"])
-            || called_names::builtin(file, Place::file(raised)).as_deref() != Some("StopIteration")
-        {
-            continue;
-        }
         let Some(function) = function_around(file.ast, node) else {
             continue;
         };
+        let read = (Place::file(raised), When::After(function));
+        if !resolved_names::is_builtin_when(file, read, "StopIteration") {
+            continue;
+        }
         let is_generator = generators
             .entry(function.0)
             .or_insert_with(|| yields(file.ast, function));

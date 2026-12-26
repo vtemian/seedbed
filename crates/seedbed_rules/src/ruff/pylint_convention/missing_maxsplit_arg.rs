@@ -1,11 +1,12 @@
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, UnaryOperator};
-use seedbed_python_ast::{Field, NodeType};
-use seedbed_python_semantic::{Binding, BindingKind, Place, ScopeId};
+use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
+use crate::ruff::class_bases;
 use crate::ruff::constant_values;
 use crate::ruff::reached_binding;
+use crate::ruff::seen_name::When;
 use crate::ruff::sites::{self, Site};
 use crate::ruff::typed_bindings::{self, Wanted};
 use crate::rule::{Check, Origin, Rule};
@@ -101,7 +102,7 @@ fn is_string(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
     let binding = if matches!(kind, NodeKind::Expr(Expr::Name { .. })) {
         reached_binding::only(file, site.place(node)).map(|id| file.semantic.binding(id))
     } else if matches!(kind, NodeKind::Expr(Expr::Attribute { .. })) {
-        class_member(file, site, node)
+        class_bases::attribute(file, site.place(node), When::Read)
     } else {
         return matches!(
             kind,
@@ -110,45 +111,4 @@ fn is_string(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
     };
     binding
         .is_some_and(|binding| typed_bindings::is_of(file, site.place(node), binding, Wanted::Str))
-}
-
-fn class_member<'file>(
-    file: &FileContext<'file>,
-    site: Site<'_>,
-    attribute: NodeId,
-) -> Option<&'file Binding> {
-    let mut head = attribute;
-    let mut tail = Vec::new();
-    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = site.ast.kind(head) {
-        tail.push(*attr);
-        head = *value;
-    }
-    let head = reached_binding::resolve(file, site.place(head))?;
-    let mut binding = file.semantic.binding(head.id);
-    for attr in tail.into_iter().rev() {
-        let scope = class_scope(file, binding)?;
-        binding = member(file, scope, &site.ast.identifier(attr))?;
-    }
-    Some(binding)
-}
-
-fn class_scope(file: &FileContext<'_>, binding: &Binding) -> Option<ScopeId> {
-    if binding.kind != BindingKind::Class || binding.place.quoted.is_some() {
-        return None;
-    }
-    let first = file
-        .ast
-        .children(binding.place.node)
-        .find(|child| file.ast.field(*child) == Some(Field::Body))?;
-    file.semantic.scope_of(Place::file(first))
-}
-
-fn member<'file>(file: &FileContext<'file>, scope: ScopeId, name: &str) -> Option<&'file Binding> {
-    let symbol = file.semantic.symbol_named(scope, name)?;
-    let bindings = &file.semantic.symbol(symbol).bindings;
-    let mut found = bindings.iter().map(|id| file.semantic.binding(*id));
-    found
-        .clone()
-        .rfind(|binding| binding.kind != BindingKind::Declaration)
-        .or_else(|| found.next_back())
 }

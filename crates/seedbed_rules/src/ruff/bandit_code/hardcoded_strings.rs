@@ -4,6 +4,8 @@ use seedbed_python_ast::{Field, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::annotation_context;
+use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::ruff::trees::{self, Tree};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -74,7 +76,9 @@ fn is_given_to_tempfile(file: &FileContext<'_>, tree: Tree<'_>, expression: Node
         parent = ast.parent(keyword);
     }
     parent
-        .and_then(|call| tree.callee(file, call))
+        .and_then(|call| {
+            seen_name::qualified_name(file, tree.place(call_arguments::call(tree.ast, call)?.func))
+        })
         .is_some_and(|name| name.is("tempfile") || name.path.starts_with("tempfile."))
 }
 

@@ -2,7 +2,7 @@ use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{call_arguments, constant_values, seen_name};
+use crate::ruff::{call_arguments, constant_values, resolved_names, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -43,7 +43,8 @@ fn check_mode(file: &FileContext<'_>, site: Site<'_>, found: &mut Diagnostics) {
         return;
     }
     if seen_name::calls(file, site, "aiofiles.open")
-        || seen_name::calls(file, site, "builtins.open")
+        || seen_name::callee(file, site)
+            .is_some_and(|name| resolved_names::builtin_member(&name) == Some("open"))
     {
         let message = "unnecessary open mode flags".to_owned();
         found.push_range(&file.place, site.range(mode), message);

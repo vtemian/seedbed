@@ -2,6 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind};
 
 use crate::ruff::call_arguments;
 use crate::ruff::literals;
+use crate::ruff::seen_name;
 use crate::ruff::sites::Site;
 use crate::run::FileContext;
 
@@ -16,7 +17,7 @@ pub(super) fn is_infinite(file: &FileContext<'_>, site: Site<'_>, argument: Node
     ) {
         return false;
     }
-    let Some(name) = site.name(file, call.func) else {
+    let Some(name) = seen_name::qualified_name(file, site.place(call.func)) else {
         return false;
     };
     if name.is("itertools.cycle") || name.is("itertools.count") {

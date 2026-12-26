@@ -3,7 +3,7 @@ use seedbed_python_ast::{Ast, Field, NodeType};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{logger_calls, star_builtins, truthiness};
+use crate::ruff::{logger_calls, resolved_names, truthiness};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -40,13 +40,10 @@ fn blind_exception(file: &FileContext<'_>, type_: NodeId) -> Option<(&'static st
             waiting.extend(file.ast.list(*elts).iter().rev());
             continue;
         }
-        let Some(name) = star_builtins::qualified_name(file, node) else {
-            continue;
-        };
-        for caught in ["Exception", "BaseException"] {
-            if name.is(&format!("builtins.{caught}")) {
-                return Some((caught, file.ast.range(node)));
-            }
+        let place = Place::file(node);
+        let caught = resolved_names::builtin_among(file, place, &["Exception", "BaseException"]);
+        if let Some(caught) = caught {
+            return Some((caught, file.ast.range(node)));
         }
     }
     None

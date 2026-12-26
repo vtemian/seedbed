@@ -2,8 +2,8 @@ use seedbed_python::{ExceptHandler, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -60,13 +60,8 @@ fn check_handlers(
 
 fn is_broad(file: &FileContext<'_>, site: Site<'_>, caught: NodeId) -> bool {
     let is_root = |node: NodeId| {
-        let is_named = site
-            .name(file, node)
-            .is_some_and(|name| name.is("builtins.Exception") || name.is("builtins.BaseException"));
-        is_named
-            || ["Exception", "BaseException"]
-                .into_iter()
-                .any(|root| star_builtins::is_builtin(file, site, node, root))
+        let place = site.place(node);
+        resolved_names::builtin_among(file, place, &["Exception", "BaseException"]).is_some()
     };
     if let NodeKind::Expr(Expr::Tuple { elts, .. }) = site.ast.kind(caught) {
         return site.ast.list(*elts).iter().copied().any(is_root);

@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use seedbed_python_ast::Ast;
+    use seedbed_python_ast::{Ast, NodeType};
     use seedbed_python_semantic::{BindingKind, Place};
     use seedbed_python_semantic::{Dialect, Semantic, Target};
 
@@ -258,6 +258,50 @@ mod tests {
             linear.named_after(trees, (read, source.len()), "a"),
             Target::Undefined
         );
+    }
+
+    #[test]
+    fn a_name_looked_up_after_a_statement_misses_the_class_that_ends_with_it() {
+        let source = "class A:\n    class B: pass";
+        let Ok(ast) = Ast::read(source.into()) else {
+            panic!("refused: {source}");
+        };
+        let semantic = Semantic::new(&ast, Dialect::module(14));
+        let linear = semantic.linear(&ast);
+        let after = |name: &str, looked_up: &str| {
+            let class = ast.of_kind(NodeType::ClassDef).find(|class| {
+                ast.function_name(*class).is_none() && ast.text(ast.range(*class)).starts_with(name)
+            });
+            let class = class.unwrap_or_else(|| panic!("no {name}"));
+            linear.named_after(
+                (&semantic, &ast),
+                (Place::file(class), source.len()),
+                looked_up,
+            )
+        };
+        assert_eq!(after("class B", "A"), Target::Undefined);
+        assert!(matches!(after("class B", "B"), Target::Binding(_)));
+        assert!(matches!(after("class A", "A"), Target::Binding(_)));
+    }
+
+    #[test]
+    fn a_place_has_the_turn_of_the_deferred_body_that_holds_it() {
+        let source = "def f():\n    def g(): a\n    b\ndef h(): c\nd = lambda: e\ni\n";
+        let Ok(ast) = Ast::read(source.into()) else {
+            panic!("refused: {source}");
+        };
+        let semantic = Semantic::new(&ast, Dialect::module(14));
+        let linear = semantic.linear(&ast);
+        let mut turns: Vec<(usize, &str)> = semantic
+            .references()
+            .map(|(_, read)| {
+                let turn = linear.turn((&semantic, &ast), read.place);
+                (turn, semantic.name(read.name))
+            })
+            .collect();
+        turns.sort_unstable();
+        let order: Vec<&str> = turns.into_iter().map(|(_, name)| name).collect();
+        assert_eq!(order, ["i", "b", "c", "a", "e"]);
     }
 
     #[test]

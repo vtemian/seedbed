@@ -1,6 +1,7 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_semantic::Place;
 
+use crate::ruff::seen_name;
 use crate::ruff::type_checking;
 use crate::run::FileContext;
 
@@ -24,7 +25,6 @@ fn mentions_version(file: &FileContext<'_>, test: NodeId) -> bool {
 }
 
 fn names(file: &FileContext<'_>, node: NodeId, paths: &[&str]) -> bool {
-    file.semantic
-        .qualified_name(file.ast, Place::file(node))
+    seen_name::qualified_name(file, Place::file(node))
         .is_some_and(|name| paths.iter().any(|path| name.is(path)))
 }

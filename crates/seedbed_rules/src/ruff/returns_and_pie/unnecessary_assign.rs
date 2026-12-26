@@ -6,8 +6,8 @@ use seedbed_python_semantic::{BindingId, BindingKind, Place, ScopeId, SymbolId, 
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts;
-use crate::ruff::called_names;
 use crate::ruff::returns_and_pie::function::{self, Surveys};
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -105,7 +105,7 @@ fn suppresses(file: &FileContext<'_>, item: NodeId) -> bool {
     let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(item.context_expr) else {
         return false;
     };
-    called_names::is_any(file, *func, &["contextlib.suppress"])
+    seen_name::is_any(file, Place::file(*func), &["contextlib.suppress"])
 }
 
 fn symbol_of(file: &FileContext<'_>, node: NodeId, name: &str) -> Option<(ScopeId, SymbolId)> {

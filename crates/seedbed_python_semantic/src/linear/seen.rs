@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use seedbed_python::{NodeId, NodeKind, Stmt};
+use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
 use seedbed_python_ast::Ast;
 
 use super::nodes::{Key, Kind, Node, Nodes, Slot};
@@ -19,6 +19,7 @@ pub(super) struct Seen {
     pub(super) times: Vec<usize>,
     pub(super) regions: Vec<usize>,
     pub(super) scopes: Vec<usize>,
+    pub(super) ranks: Vec<usize>,
     pub(super) minor: u32,
     chains: OnceLock<HashMap<Key, Vec<usize>>>,
 }
@@ -30,7 +31,7 @@ struct View<'view> {
     time: Option<usize>,
     region: usize,
     scopes: &'view [usize],
-    until: Option<usize>,
+    after: Option<TextRange>,
 }
 
 impl View<'_> {
@@ -46,8 +47,10 @@ impl View<'_> {
         if region != self.region {
             return self.time.is_none();
         }
-        self.until
-            .is_some_and(|until| settles_at(self.ast, binding) <= until)
+        self.after.is_some_and(|after| {
+            let settled = settles_at(self.ast, binding);
+            settled < after.end || settled == after.end && binding.range.start >= after.start
+        })
     }
 
     fn region_of(self, binding: &Binding) -> usize {
@@ -66,6 +69,7 @@ impl Seen {
             times: Vec::new(),
             regions: Vec::new(),
             scopes: Vec::new(),
+            ranks: Vec::new(),
             minor,
             chains: OnceLock::new(),
         }
@@ -73,6 +77,20 @@ impl Seen {
 
     pub(super) fn node_of(&self, binding: BindingId) -> Option<&Node> {
         self.placed[binding.at()].map(|at| self.nodes.node(at))
+    }
+
+    pub(super) fn turn(&self, model: &Semantic, tree: &Ast, place: Place) -> usize {
+        let read = model.dialect.stub.then(|| Place {
+            node: head(tree, place.node),
+            ..place
+        });
+        let read = read.and_then(|read| model.reference_at(read));
+        let region = match (read, place.quoted) {
+            (Some(read), _) => Some(self.regions[read.at()]),
+            (None, Some(_)) => None,
+            (None, None) => model.scope_of(place).map(|scope| self.scopes[scope.at()]),
+        };
+        region.map_or(usize::MAX, |region| self.ranks[region])
     }
 
     pub(super) fn latest_bound(&self, scope: ScopeId, name: NameId) -> Option<&Node> {
@@ -90,7 +108,7 @@ impl Seen {
     pub(super) fn named(
         &self,
         (model, ast): (&Semantic, &Ast),
-        (place, after): (Place, Option<usize>),
+        (place, after): (Place, Option<TextRange>),
         name: &str,
     ) -> Target {
         let unbound = || {
@@ -110,14 +128,17 @@ impl Seen {
             (None, Some(_)) => QUOTED,
             (None, None) => self.scopes[from.at()],
         };
-        let start = || model.range(ast, place).start;
+        let above = || TextRange {
+            start: 0,
+            end: model.range(ast, place).start,
+        };
         let view = View {
             model,
             ast,
             time: reference.map(|reference| self.times[reference.at()]),
             region,
             scopes: &self.scopes,
-            until: after.or_else(|| reference.is_none().then(start)),
+            after: after.or_else(|| reference.is_none().then(above)),
         };
         self.look_up(view, (from, name)).unwrap_or_else(unbound)
     }
@@ -168,6 +189,19 @@ impl Seen {
             chains
         })
     }
+}
+
+fn head(tree: &Ast, node: NodeId) -> NodeId {
+    let mut head = node;
+    while let NodeKind::Expr(
+        Expr::Call { func: inner, .. }
+        | Expr::Attribute { value: inner, .. }
+        | Expr::Subscript { value: inner, .. },
+    ) = tree.kind(head)
+    {
+        head = *inner;
+    }
+    head
 }
 
 fn settles_at(ast: &Ast, binding: &Binding) -> usize {

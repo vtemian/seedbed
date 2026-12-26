@@ -4,10 +4,9 @@ use seedbed_python::{BoolOperator, CmpOperator, Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::pylint_refactor::names;
 use crate::ruff::trees::{self, Tree};
-use crate::ruff::{comparable, side_effects};
+use crate::ruff::{comparable, seen_name, side_effects};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -161,8 +160,11 @@ fn reads_platform(file: &FileContext<'_>, tree: Tree<'_>, value: NodeId) -> bool
             NodeKind::Expr(Expr::Name { .. } | Expr::Attribute { .. })
         );
         if is_name
-            && called_names::path(file, tree.place(node))
-                .is_some_and(|name| name == "sys.version_info" || name == "sys.platform")
+            && seen_name::is_any(
+                file,
+                tree.place(node),
+                &["sys.version_info", "sys.platform"],
+            )
         {
             return true;
         }

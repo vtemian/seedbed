@@ -1,13 +1,13 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt, UnaryOperator};
 use seedbed_python_ast::{Ast, Field, NodeType};
-use seedbed_python_semantic::{Binding, BindingKind, QualifiedName, Resolution, Target};
+use seedbed_python_semantic::{Binding, BindingKind, Place, Resolution, Target};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts;
 use crate::ruff::call_arguments;
 use crate::ruff::python_type::{self, PythonType, Resolved};
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::ruff::typed_bindings;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -71,8 +71,7 @@ fn measured(file: &FileContext<'_>, site: Site<'_>) -> Option<NodeId> {
     );
     let is_tested = is_named
         && is_in_boolean_test(file, site)
-        && star_builtins::name_at(file, site, call.func)
-            .is_some_and(|name| name.is("builtins.len"));
+        && resolved_names::is_builtin_named(file, site.place(call.func), "len");
     is_tested.then_some(*argument)
 }
 
@@ -105,8 +104,7 @@ fn is_test_of(file: &FileContext<'_>, site: Site<'_>, (parent, child): (NodeId, 
             .list(*args)
             .first()
             .is_some_and(|first| first.0 == child.0)
-            && star_builtins::name_at(file, site, *func)
-                .is_some_and(|name| name.is("builtins.bool"));
+            && resolved_names::is_builtin_named(file, site.place(*func), "bool");
     }
     if matches!(kind, NodeKind::Comprehension(_)) {
         return field == Some(Field::Ifs);
@@ -124,24 +122,20 @@ fn is_test_of(file: &FileContext<'_>, site: Site<'_>, (parent, child): (NodeId, 
 
 fn is_sequence(file: &FileContext<'_>, site: Site<'_>, node: NodeId) -> bool {
     if let NodeKind::Expr(Expr::Call { func, .. }) = site.ast.kind(node) {
-        return is_constructor(star_builtins::name_at(file, site, *func));
+        return is_constructor(file, site.place(*func));
     }
     is_sequence_display(site.ast, node)
 }
 
 fn is_assigned_sequence(file: &FileContext<'_>, value: NodeId) -> bool {
     if let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(value) {
-        return is_constructor(star_builtins::qualified_name(file, *func));
+        return is_constructor(file, Place::file(*func));
     }
     is_sequence_display(file.ast, value)
 }
 
-fn is_constructor(name: Option<QualifiedName>) -> bool {
-    name.is_some_and(|name| {
-        name.path
-            .strip_prefix("builtins.")
-            .is_some_and(|name| SEQUENCE_CONSTRUCTORS.contains(&name))
-    })
+fn is_constructor(file: &FileContext<'_>, func: Place) -> bool {
+    resolved_names::builtin_among(file, func, &SEQUENCE_CONSTRUCTORS).is_some()
 }
 
 fn is_sequence_display(ast: &Ast, node: NodeId) -> bool {

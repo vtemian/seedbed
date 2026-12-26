@@ -4,10 +4,11 @@ use std::collections::HashMap;
 
 use seedbed_python::{Expr, NodeId, NodeKind, Operator};
 use seedbed_python_ast::Constant;
-use seedbed_python_semantic::{Place, QuotedId, Root};
+use seedbed_python_semantic::{Place, QuotedId};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::annotations_and_messages::signatures::{self, Signature};
+use crate::ruff::seen_name;
 use crate::ruff::typing_places;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -154,16 +155,7 @@ fn is_any(
 }
 
 fn member(file: &FileContext<'_>, place: Place) -> Option<String> {
-    let name = file.semantic.qualified_names(file.ast, place).pop()?;
-    if name.root == Root::Local {
-        let is_typing = file.module.is_some_and(|module| {
-            matches!(
-                module.name.as_str(),
-                "typing" | "typing_extensions" | "_typeshed"
-            )
-        });
-        return is_typing.then_some(name.path);
-    }
+    let name = seen_name::qualified_name(file, place)?;
     typing_places::typing_member(&name).map(str::to_owned)
 }
 

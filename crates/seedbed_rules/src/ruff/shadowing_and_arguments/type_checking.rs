@@ -6,6 +6,7 @@ use seedbed_python_semantic::{BindingId, BindingKind, Place, QuotedId, ScopeKind
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts::{self, Flavor};
+use crate::ruff::seen_name;
 use crate::ruff::target_version::is_stub;
 use crate::ruff::type_checking;
 use crate::ruff::typing_context::TypingContext;
@@ -175,23 +176,11 @@ fn check_cast(
     if args.len == 0 && keywords.len == 0 {
         return;
     }
-    let is_cast = |name: &seedbed_python_semantic::QualifiedName| {
-        name.is("typing.cast") || name.is("typing_extensions.cast")
+    let called = Place {
+        quoted,
+        node: *func,
     };
-    let is_called = match quoted {
-        None => file.semantic.callee(ast, call).is_some_and(is_cast),
-        Some(_) => file
-            .semantic
-            .qualified_name(
-                ast,
-                Place {
-                    quoted,
-                    node: *func,
-                },
-            )
-            .is_some_and(|name| is_cast(&name)),
-    };
-    if !is_called {
+    if !seen_name::is_any(file, called, &["typing.cast", "typing_extensions.cast"]) {
         return;
     }
     let range = |node: NodeId| match quoted {

@@ -1,28 +1,18 @@
-use std::collections::HashSet;
-
-use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
-use seedbed_python_semantic::{BindingKind, Place};
+use seedbed_python::{NodeId, NodeKind, Stmt, TextRange};
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
-use crate::ruff::comprehensions::shared::shadowing_binding;
+use crate::ruff::class_bases;
 use crate::ruff::decorators;
+use crate::ruff::seen_name::When;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const ENUMS: &[&str] = &[
-    "enum.Enum",
-    "enum.Flag",
-    "enum.IntEnum",
-    "enum.IntFlag",
-    "enum.StrEnum",
-    "enum.ReprEnum",
-    "enum.CheckEnum",
-];
-
 const NOT_INSTANCE_DECORATORS: &[&str] = &[
+    ".staticmethod",
     "builtins.staticmethod",
     "abc.abstractstaticmethod",
+    ".classmethod",
     "builtins.classmethod",
     "abc.abstractclassmethod",
 ];
@@ -64,7 +54,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             .collect();
         if caches.is_empty()
             || !is_instance_method(file, *name, decorators)
-            || is_enumeration(file, function, class)
+            || class_bases::is_enumeration(file, class, When::After(function))
         {
             continue;
         }
@@ -109,62 +99,5 @@ fn is_instance_method(file: &FileContext<'_>, name: TextRange, decorators: &[Nod
         NOT_INSTANCE_DECORATORS
             .iter()
             .any(|path| shared::is_named(file, called, path))
-    })
-}
-
-fn is_enumeration(file: &FileContext<'_>, function: NodeId, class: NodeId) -> bool {
-    let mut seen = HashSet::new();
-    let mut waiting = vec![class];
-    while let Some(class) = waiting.pop() {
-        let NodeKind::Stmt(Stmt::ClassDef { bases, .. }) = file.ast.kind(class) else {
-            continue;
-        };
-        for base in file.ast.list(*bases) {
-            let base = if let NodeKind::Expr(Expr::Subscript { value, .. }) = file.ast.kind(*base) {
-                *value
-            } else {
-                *base
-            };
-            if ENUMS.iter().any(|path| shared::is_named(file, base, path)) {
-                return true;
-            }
-            if let Some(local) = local_class(file, function, base)
-                && seen.insert(local.0)
-            {
-                waiting.push(local);
-            }
-        }
-    }
-    false
-}
-
-fn local_class(file: &FileContext<'_>, function: NodeId, base: NodeId) -> Option<NodeId> {
-    let mut attributes = Vec::new();
-    let mut node = base;
-    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(node) {
-        attributes.push(*attr);
-        node = *value;
-    }
-    let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(node) else {
-        return None;
-    };
-    let binding = shadowing_binding(file, Place::file(function), &file.ast.identifier(*id))
-        .filter(|binding| binding.kind == BindingKind::Class && binding.place.quoted.is_none())?;
-    let mut class = binding.place.node;
-    for attribute in attributes.into_iter().rev() {
-        class = inner_class(file, class, &file.ast.identifier(attribute))?;
-    }
-    Some(class)
-}
-
-fn inner_class(file: &FileContext<'_>, class: NodeId, wanted: &str) -> Option<NodeId> {
-    let NodeKind::Stmt(Stmt::ClassDef { body, .. }) = file.ast.kind(class) else {
-        return None;
-    };
-    file.ast.list(*body).iter().copied().find(|node| {
-        matches!(
-            file.ast.kind(*node),
-            NodeKind::Stmt(Stmt::ClassDef { name, .. }) if file.ast.identifier(*name) == wanted
-        )
     })
 }

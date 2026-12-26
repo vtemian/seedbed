@@ -3,8 +3,9 @@ use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{immutability, seen_module, star_builtins};
+use crate::ruff::{immutability, seen_module};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -62,7 +63,7 @@ fn calls<'file>(file: &FileContext<'file>) -> impl Iterator<Item = (Site<'file>,
 
 fn check_suppress(file: &FileContext<'_>, found: &mut Diagnostics) {
     for (site, call) in calls(file) {
-        if call.args.is_empty() && site.calls(file, "contextlib.suppress") {
+        if call.args.is_empty() && seen_name::calls(file, site, "contextlib.suppress") {
             let message = "no exceptions are passed to `contextlib.suppress`";
             found.push_range(&file.place, site.range(site.node), message.to_owned());
         }
@@ -92,7 +93,7 @@ fn is_starred(site: Site<'_>, node: NodeId) -> bool {
 
 fn check_stacklevel(file: &FileContext<'_>, found: &mut Diagnostics) {
     for (site, call) in calls(file) {
-        if !site.calls(file, "warnings.warn") || sets_stacklevel(site, call) {
+        if !seen_name::calls(file, site, "warnings.warn") || sets_stacklevel(site, call) {
             continue;
         }
         let message = "no explicit `stacklevel` keyword argument";
@@ -121,7 +122,7 @@ fn check_re_sub(file: &FileContext<'_>, found: &mut Diagnostics) {
         if call.args.len() <= 2 {
             continue;
         }
-        let Some(name) = site.callee(file) else {
+        let Some(name) = seen_name::callee(file, site) else {
             continue;
         };
         let (method, parameter, allowed) = if name.is("re.sub") {
@@ -156,7 +157,7 @@ fn check_contextvar(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn is_context_var(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
-    site.name(file, unsubscripted(site, func))
+    seen_name::qualified_name(file, site.place(unsubscripted(site, func)))
         .is_some_and(|name| name.is("contextvars.ContextVar"))
 }
 
@@ -186,24 +187,7 @@ fn is_mutable_default(file: &FileContext<'_>, site: Site<'_>, default: NodeId) -
         return false;
     };
     let func = unsubscripted(site, call.func);
-    let is_mutable = site
-        .name(file, func)
+    let is_mutable = seen_name::qualified_name(file, site.place(func))
         .is_some_and(|name| immutability::is_mutable_call(&name.path));
-    is_mutable || !is_immutable_call(file, site, func)
-}
-
-fn is_immutable_call(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
-    if let Some(name) = site.name(file, func) {
-        let is_dotted_builtin = name.path.starts_with("builtins.")
-            && !matches!(site.ast.kind(func), NodeKind::Expr(Expr::Name { .. }));
-        return !is_dotted_builtin
-            && name.root == seedbed_python_semantic::Root::Absolute
-            && immutability::is_immutable_call(&name.path);
-    }
-    let NodeKind::Expr(Expr::Name { id, .. }) = site.ast.kind(func) else {
-        return false;
-    };
-    let written = site.ast.identifier(*id);
-    immutability::is_immutable_call(&format!("builtins.{written}"))
-        && star_builtins::is_builtin(file, site, func, &written)
+    is_mutable || !immutability::is_immutable_callee(file, (site.place(func), When::Read))
 }

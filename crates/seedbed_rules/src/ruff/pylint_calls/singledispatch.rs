@@ -1,8 +1,10 @@
 use seedbed_python::{NodeId, NodeKind, Stmt};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::call_arguments;
 use crate::ruff::decorators;
-use crate::ruff::{call_arguments, star_builtins};
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -63,8 +65,8 @@ fn check(
         };
         let decorators = file.ast.list(*decorator_list);
         for decorator in decorators {
-            let is_wanted =
-                star_builtins::qualified_name(file, *decorator).is_some_and(|name| name.is(path));
+            let is_wanted = seen_name::qualified_name(file, Place::file(*decorator))
+                .is_some_and(|name| name.is(path));
             if is_wanted && kind_of(file, function, decorators) == kind {
                 let range = decorators::with_at(file, *decorator);
                 found.push_range(&file.place, range, message.to_owned());
@@ -95,9 +97,11 @@ fn kind_of(file: &FileContext<'_>, function: NodeId, decorators: &[NodeId]) -> K
 
 fn is_marker(file: &FileContext<'_>, decorator: NodeId) -> bool {
     let called = call_arguments::call(file.ast, decorator).map_or(decorator, |call| call.func);
-    star_builtins::qualified_name(file, called).is_some_and(|name| {
+    seen_name::qualified_name(file, Place::file(called)).is_some_and(|name| {
         [
+            ".staticmethod",
             "builtins.staticmethod",
+            ".classmethod",
             "builtins.classmethod",
             "abc.abstractstaticmethod",
             "abc.abstractclassmethod",

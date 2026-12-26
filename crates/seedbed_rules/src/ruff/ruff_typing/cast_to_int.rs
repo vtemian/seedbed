@@ -19,10 +19,15 @@ pub(super) const CAST_TO_INT: Rule = Rule {
 };
 
 const INTEGERS: &[&str] = &[
+    ".len",
     "builtins.len",
+    ".id",
     "builtins.id",
+    ".hash",
     "builtins.hash",
+    ".ord",
     "builtins.ord",
+    ".int",
     "builtins.int",
     "math.comb",
     "math.factorial",
@@ -73,7 +78,7 @@ fn is_already_int(file: &FileContext<'_>, site: Site<'_>, argument: NodeId) -> b
     let Some(name) = seen_name::qualified_name(file, site.place(inner.func)) else {
         return false;
     };
-    if name.is("builtins.round") {
+    if resolved_names::builtin_member(&name) == Some("round") {
         return rounds_to_int(file, site, inner);
     }
     INTEGERS.iter().any(|path| name.is(path))

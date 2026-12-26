@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
-use seedbed_python::{BoolOperator, Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{BindingId, BindingKind};
+use seedbed_python::{BoolOperator, Expr, NodeId, NodeKind};
+use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Target;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
-use crate::ruff::returns_and_pie::function;
+use crate::ruff::seen_name;
 use crate::ruff::trees::{self, Tree};
+use crate::ruff::typed_bindings::{self, Wanted};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -86,181 +86,12 @@ fn affix_call(file: &FileContext<'_>, tree: Tree<'_>, call: NodeId) -> Option<(S
 }
 
 fn is_bound_to_tuple(file: &FileContext<'_>, tree: Tree<'_>, argument: NodeId) -> bool {
-    if !matches!(tree.ast.kind(argument), NodeKind::Expr(Expr::Name { .. })) {
-        return false;
-    }
-    let semantic = file.semantic;
-    let Some(reference) = semantic.reference_at(tree.place(argument)) else {
+    let NodeKind::Expr(Expr::Name { id, .. }) = tree.ast.kind(argument) else {
         return false;
     };
-    let reaching = semantic.reaching(semantic.reference(reference));
-    reaching
-        .bindings
-        .into_iter()
-        .max_by_key(|id| semantic.binding(*id).range.start)
-        .is_some_and(|id| is_tuple(file, id))
-}
-
-fn is_tuple(file: &FileContext<'_>, id: BindingId) -> bool {
-    let binding = file.semantic.binding(id);
-    if binding.place.quoted.is_some() {
-        return false;
-    }
-    let (ast, node) = (file.ast, binding.place.node);
-    match binding.kind {
-        BindingKind::Parameter => is_tuple_parameter(file, node),
-        BindingKind::Assignment | BindingKind::AnnotatedAssignment => is_tuple_target(file, node),
-        BindingKind::NamedExpression => ast.parent(node).is_some_and(|parent| {
-            matches!(
-                ast.kind(parent),
-                NodeKind::Expr(Expr::NamedExpr { value, .. }) if makes_tuple(file, *value)
-            )
-        }),
-        BindingKind::With => is_tuple_context(file, node),
-        BindingKind::Function => matches!(
-            ast.kind(node),
-            NodeKind::Stmt(
-                Stmt::FunctionDef { returns: Some(returns), .. }
-                | Stmt::AsyncFunctionDef { returns: Some(returns), .. }
-            ) if annotates_tuple(file, *returns)
-        ),
-        BindingKind::TypeParameter
-        | BindingKind::Class
-        | BindingKind::TypeAlias
-        | BindingKind::Import(_)
-        | BindingKind::AugmentedAssignment
-        | BindingKind::Declaration
-        | BindingKind::For
-        | BindingKind::Comprehension
-        | BindingKind::MatchCapture
-        | BindingKind::ExceptHandler
-        | BindingKind::HandlerEnd
-        | BindingKind::Deletion => false,
-    }
-}
-
-fn is_tuple_parameter(file: &FileContext<'_>, parameter: NodeId) -> bool {
-    let ast = file.ast;
-    let Some(arguments) = ast.parent(parameter) else {
+    let place = tree.place(argument);
+    let Target::Binding(id) = seen_name::target(file, place, &tree.ast.identifier(*id)) else {
         return false;
     };
-    let is_function = ast
-        .parent(arguments)
-        .is_some_and(|owner| function::is_function(ast, owner));
-    let NodeKind::Arguments(arguments) = ast.kind(arguments) else {
-        return false;
-    };
-    if !is_function {
-        return false;
-    }
-    if arguments.vararg.is_some_and(|id| id.0 == parameter.0) {
-        return true;
-    }
-    matches!(
-        ast.kind(parameter),
-        NodeKind::Arg(arg) if arg.annotation.is_some_and(|annotation| annotates_tuple(file, annotation))
-    )
-}
-
-fn annotates_tuple(file: &FileContext<'_>, annotation: NodeId) -> bool {
-    let written = if let NodeKind::Expr(Expr::Subscript { value, .. }) = file.ast.kind(annotation) {
-        *value
-    } else {
-        annotation
-    };
-    called_names::is_any(
-        file,
-        written,
-        &["builtins.tuple", "typing.Tuple", "typing_extensions.Tuple"],
-    )
-}
-
-fn is_tuple_target(file: &FileContext<'_>, target: NodeId) -> bool {
-    let ast = file.ast;
-    let Some(statement) = ast.enclosing_statement(target) else {
-        return false;
-    };
-    let kind = ast.kind(statement);
-    if let NodeKind::Stmt(Stmt::AnnAssign { annotation, .. }) = kind {
-        return annotates_tuple(file, *annotation);
-    }
-    let NodeKind::Stmt(Stmt::Assign { targets, value, .. }) = kind else {
-        return false;
-    };
-    ast.list(*targets)
-        .iter()
-        .find_map(|written| assigned_value(ast, target, (*written, *value)))
-        .is_some_and(|value| makes_tuple(file, value))
-}
-
-fn is_tuple_context(file: &FileContext<'_>, target: NodeId) -> bool {
-    let ast = file.ast;
-    let Some(statement) = ast.enclosing_statement(target) else {
-        return false;
-    };
-    ast.children(statement)
-        .find_map(|item| {
-            let NodeKind::WithItem(item) = ast.kind(item) else {
-                return None;
-            };
-            assigned_value(ast, target, (item.optional_vars?, item.context_expr))
-        })
-        .is_some_and(|value| makes_tuple(file, value))
-}
-
-fn assigned_value(ast: &Ast, name: NodeId, pair: (NodeId, NodeId)) -> Option<NodeId> {
-    let mut waiting = vec![pair];
-    while let Some((target, value)) = waiting.pop() {
-        if target.0 == name.0 {
-            return Some(value);
-        }
-        if let (Some(targets), Some(values)) = (targets(ast, target), elements(ast, value)) {
-            let pairs = targets.iter().copied().zip(values.iter().copied());
-            waiting.extend(pairs);
-        }
-    }
-    None
-}
-
-fn targets(ast: &Ast, node: NodeId) -> Option<&[NodeId]> {
-    if let NodeKind::Expr(Expr::Tuple { elts, .. } | Expr::List { elts, .. }) = ast.kind(node) {
-        return Some(ast.list(*elts));
-    }
-    None
-}
-
-fn elements(ast: &Ast, node: NodeId) -> Option<&[NodeId]> {
-    if let NodeKind::Expr(Expr::Set { elts }) = ast.kind(node) {
-        return Some(ast.list(*elts));
-    }
-    targets(ast, node)
-}
-
-fn makes_tuple(file: &FileContext<'_>, value: NodeId) -> bool {
-    let ast = file.ast;
-    if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(value) {
-        return called_names::is_any(file, *func, &["builtins.tuple"]);
-    }
-    let mut waiting = vec![value];
-    while let Some(node) = waiting.pop() {
-        let NodeKind::Expr(expression) = ast.kind(node) else {
-            return false;
-        };
-        if let Expr::NamedExpr { value, .. } = expression {
-            waiting.push(*value);
-        } else if let Expr::IfExp { body, orelse, .. } = expression {
-            waiting.extend([*body, *orelse]);
-        } else if let Expr::BoolOp { values, .. } = expression {
-            waiting.extend_from_slice(ast.list(*values));
-        } else if let Expr::BinOp {
-            left, op, right, ..
-        } = expression
-            && matches!(op, seedbed_python::Operator::Add)
-        {
-            waiting.extend([*left, *right]);
-        } else if !matches!(expression, Expr::Tuple { .. }) {
-            return false;
-        }
-    }
-    true
+    typed_bindings::is_of(file, place, file.semantic.binding(id), Wanted::Tuple)
 }

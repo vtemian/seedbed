@@ -4,6 +4,7 @@ use seedbed_python_semantic::{Binding, Place, Redeclared, ScopeKind, Shadowing};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::binding_facts::{self, Flavor};
 use crate::ruff::branches;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -167,7 +168,7 @@ fn is_overload_below(file: &FileContext<'_>, decorator: NodeId) -> bool {
     let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(decorator) else {
         return false;
     };
-    file.semantic.qualified_name(file.ast, place).is_none()
+    seen_name::qualified_name(file, place).is_none()
         && last_in_module(file, &file.ast.identifier(*id)).is_some_and(|binding| {
             let path = binding_facts::imported_path(file, binding);
             matches!(

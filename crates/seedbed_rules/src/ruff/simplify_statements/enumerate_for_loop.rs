@@ -1,11 +1,12 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt, TextRange};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::{
-    Binding, BindingKind, DeclarationKind, Place, Resolution, ScopeId, ScopeKind, Symbol,
+    Binding, BindingKind, DeclarationKind, Place, ScopeId, ScopeKind, Symbol,
 };
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::if_chain;
+use crate::ruff::reached_binding;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -92,20 +93,14 @@ fn is_counter(file: &FileContext<'_>, node: NodeId, target: NodeId) -> bool {
     let Some(scope) = semantic.scope_of(Place::file(node)) else {
         return false;
     };
-    let Some(reference) = semantic.reference_at(Place::file(target)) else {
+    let Some(found) = reached_binding::resolve(file, Place::file(target)) else {
         return false;
     };
-    let Resolution::Symbol(symbol) = semantic.reference(reference).resolution else {
+    let initial = semantic.binding(found.id);
+    let Some(symbol) = semantic.symbol_named(initial.scope, semantic.name(initial.name)) else {
         return false;
     };
     let symbol = semantic.symbol(symbol);
-    let used = file.ast.range(target).start;
-    let Some(initial) = bindings(file, symbol)
-        .filter(|binding| binding.range.start < used)
-        .max_by_key(|binding| binding.range.start)
-    else {
-        return false;
-    };
     starts_at_zero(file, initial)
         && !is_declared(file, symbol, scope)
         && is_beside(file, initial, node)

@@ -2,8 +2,8 @@ use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, TextRange};
 use seedbed_python_ast::Ast;
 
 use crate::ruff::assigned_call;
-use crate::ruff::bandit_config::calls::{Code, Matches, Target, path_of};
-use crate::ruff::{call_arguments, constant_values, own_names};
+use crate::ruff::bandit_config::calls::{Code, Matches, Target};
+use crate::ruff::{call_arguments, constant_values, seen_name};
 
 pub(super) fn certificate(
     target: Target<'_, '_>,
@@ -122,8 +122,8 @@ pub(super) fn host_key(target: Target<'_, '_>, matches: &mut Matches) {
         return;
     };
     let class = call_arguments::call(site.ast, policy).map_or(policy, |call| call.func);
-    let is_trusting = own_names::name_of(file, site, class)
-        .and_then(path_of)
+    let is_trusting = seen_name::qualified_name(file, site.place(class))
+        .map(|name| name.path)
         .is_some_and(|path| {
             matches!(
                 path.as_str(),

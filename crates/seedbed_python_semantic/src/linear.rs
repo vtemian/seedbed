@@ -103,6 +103,7 @@ impl Linear {
         linear.seen.times = visitor.times;
         linear.seen.regions = schedule.regions;
         linear.seen.scopes = schedule.scopes;
+        linear.seen.ranks = schedule.ranks;
         linear.deferrals = schedule.deferrals;
         linear
     }
@@ -215,6 +216,11 @@ impl Linear {
     }
 
     #[must_use]
+    pub fn turn(&self, (model, ast): (&Semantic, &Ast), place: Place) -> usize {
+        self.seen.turn(model, model.tree(ast, place), place)
+    }
+
+    #[must_use]
     pub fn named(&self, trees: (&Semantic, &Ast), place: Place, name: &str) -> Target {
         self.seen.named(trees, (place, None), name)
     }
@@ -226,7 +232,9 @@ impl Linear {
         (place, end): (Place, usize),
         name: &str,
     ) -> Target {
-        self.seen.named(trees, (place, Some(end)), name)
+        let start = trees.0.range(trees.1, place).start;
+        self.seen
+            .named(trees, (place, Some(TextRange { start, end })), name)
     }
 
     #[must_use]

@@ -3,6 +3,7 @@ use seedbed_python_ast::{Field, NodeType};
 use seedbed_python_semantic::Place;
 
 use crate::ruff::if_chain;
+use crate::ruff::seen_name;
 use crate::run::FileContext;
 
 pub(super) fn is_inside(file: &FileContext<'_>, node: NodeId) -> bool {
@@ -36,10 +37,7 @@ pub(super) fn is_test(file: &FileContext<'_>, test: NodeId) -> bool {
         return false;
     };
     file.ast.identifier(*id) == "TYPE_CHECKING"
-        || file
-            .semantic
-            .qualified_name(file.ast, Place::file(test))
-            .is_some_and(|name| {
-                name.is("typing.TYPE_CHECKING") || name.is("typing_extensions.TYPE_CHECKING")
-            })
+        || seen_name::qualified_name(file, Place::file(test)).is_some_and(|name| {
+            name.is("typing.TYPE_CHECKING") || name.is("typing_extensions.TYPE_CHECKING")
+        })
 }

@@ -43,15 +43,11 @@ fn check_annotated(file: &FileContext<'_>, statement: NodeId, found: &mut Diagno
     let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(*target) else {
         return;
     };
-    let names = file.semantic.qualified_names(ast, Place::file(*annotation));
-    let is_alias = names
-        .last()
-        .is_some_and(|name| typing_places::typing_member(name) == Some("TypeAlias"));
-    if !is_alias {
+    if !typing_places::annotates(file, (statement, *annotation), "TypeAlias") {
         return;
     }
     let mut referenced = Referenced::new();
-    referenced.read(file, (*value, ast.range(statement).start));
+    referenced.read(file, (*value, statement));
     referenced.keep_first_of_each_name();
     if type_vars::is_supported(&referenced.variables) {
         let name = ast.identifier(*id);
@@ -90,8 +86,7 @@ fn check_call(file: &FileContext<'_>, statement: NodeId, found: &mut Diagnostics
     if !matches_name || !typing_places::is_typing(file, Place::file(*func), "TypeAliasType") {
         return;
     }
-    let before = ast.range(statement).start;
-    let Some(variables) = type_parameters(file, ast.list(*keywords), before) else {
+    let Some(variables) = type_parameters(file, ast.list(*keywords), statement) else {
         return;
     };
     if type_vars::is_supported(&variables) {
@@ -105,7 +100,7 @@ fn check_call(file: &FileContext<'_>, statement: NodeId, found: &mut Diagnostics
 fn type_parameters<'file>(
     file: &FileContext<'file>,
     keywords: &[NodeId],
-    before: usize,
+    statement: NodeId,
 ) -> Option<Vec<TypeVar<'file>>> {
     let ast: &'file seedbed_python_ast::Ast = file.ast;
     let [keyword] = keywords else {
@@ -132,7 +127,7 @@ fn type_parameters<'file>(
                 restricted: false,
                 defaulted: false,
             };
-            Some(type_vars::type_var(file, *element, before).unwrap_or(unknown))
+            Some(type_vars::type_var(file, *element, statement).unwrap_or(unknown))
         })
         .collect()
 }

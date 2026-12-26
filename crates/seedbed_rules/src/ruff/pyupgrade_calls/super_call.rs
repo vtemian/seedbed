@@ -1,6 +1,6 @@
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, Stmt, TextRange, TokenKind};
 use seedbed_python_ast::{Ast, NodeType};
-use seedbed_python_semantic::{Place, ScopeId, ScopeKind, Target};
+use seedbed_python_semantic::{Place, ScopeId, ScopeKind};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::sites::{self, Site};
@@ -174,7 +174,7 @@ fn arguments_of(ast: &Ast, function: NodeId) -> Option<NodeId> {
 
 fn is_explicit(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool {
     let implicit = matches!(site.ast.kind(func), NodeKind::Expr(Expr::Name { .. }))
-        && seen_name::reached(file, site.place(func), site.place(func)) == Some(Target::Builtin);
+        && seen_name::is_builtin(file, site.place(func));
     !implicit
 }
 

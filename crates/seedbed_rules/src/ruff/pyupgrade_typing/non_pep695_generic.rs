@@ -60,7 +60,7 @@ fn check_class(file: &FileContext<'_>, class: NodeId, found: &mut Diagnostics) {
     let Some((at, base, slice)) = generic else {
         return;
     };
-    if at + 1 == bases.len() && !can_be_parameters(file, slice, ast.range(class).start) {
+    if at + 1 == bases.len() && !can_be_parameters(file, slice, class) {
         return;
     }
     let message = format!(
@@ -70,9 +70,9 @@ fn check_class(file: &FileContext<'_>, class: NodeId, found: &mut Diagnostics) {
     found.push(file, base, message);
 }
 
-fn can_be_parameters(file: &FileContext<'_>, slice: NodeId, before: usize) -> bool {
+fn can_be_parameters(file: &FileContext<'_>, slice: NodeId, class: NodeId) -> bool {
     let mut referenced = Referenced::new();
-    referenced.read(file, (slice, before));
+    referenced.read(file, (slice, class));
     if referenced.skipped {
         return true;
     }
@@ -114,9 +114,8 @@ fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnost
         return;
     }
     let mut referenced = Referenced::new();
-    let before = ast.range(function).start;
     for annotation in annotations(ast, *args) {
-        referenced.read(file, (annotation, before));
+        referenced.read(file, (annotation, function));
     }
     referenced.keep_first_of_each_name();
     if referenced.variables.is_empty() || !type_vars::is_supported(&referenced.variables) {

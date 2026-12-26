@@ -4,8 +4,9 @@ use seedbed_python::NodeId;
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{call_arguments, own_names};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -28,21 +29,25 @@ pub(super) const PRINT: Rule = Rule {
 };
 
 fn check_p_print(file: &FileContext<'_>, found: &mut Diagnostics) {
-    check(file, ("pprint.pprint", "stream"), found);
+    check(file, (&["pprint.pprint"], "stream"), found);
 }
 
 fn check_print(file: &FileContext<'_>, found: &mut Diagnostics) {
-    check(file, ("builtins.print", "file"), found);
+    check(file, (&[".print", "builtins.print"], "file"), found);
 }
 
-fn check(file: &FileContext<'_>, (wanted, target): (&str, &str), found: &mut Diagnostics) {
+fn check(file: &FileContext<'_>, (paths, target): (&[&str], &str), found: &mut Diagnostics) {
     for site in sites::of_kind(file, NodeType::Call) {
         let Some(call) = call_arguments::call(site.ast, site.node) else {
             continue;
         };
-        if !own_names::callee(file, site).is_some_and(|name| name.is(wanted)) {
+        let callee = seen_name::callee(file, site);
+        let Some(wanted) = paths
+            .iter()
+            .find(|path| callee.as_ref().is_some_and(|name| name.is(path)))
+        else {
             continue;
-        }
+        };
         let elsewhere = call
             .keyword(target)
             .is_some_and(|(_, value)| !is_standard_stream(file, site, value));
@@ -60,6 +65,6 @@ fn is_standard_stream(file: &FileContext<'_>, site: Site<'_>, value: NodeId) -> 
         Some(seedbed_python_ast::Constant::None)
     );
     is_none
-        || own_names::name_of(file, site, value)
+        || seen_name::qualified_name(file, site.place(value))
             .is_some_and(|name| name.is("sys.stdout") || name.is("sys.stderr"))
 }

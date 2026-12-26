@@ -1,13 +1,15 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::returns_and_pie::function::{self, Surveys};
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
 const PROPERTIES: &[&str] = &[
+    ".property",
     "builtins.property",
     "enum.property",
     "functools.cached_property",
@@ -109,5 +111,5 @@ fn is_property(file: &FileContext<'_>, decorator: NodeId) -> bool {
     } else {
         decorator
     };
-    called_names::is_any(file, callable, PROPERTIES)
+    seen_name::is_any(file, Place::file(callable), PROPERTIES)
 }

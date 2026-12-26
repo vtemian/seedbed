@@ -3,8 +3,8 @@ use seedbed_python_ast::{Field, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -122,14 +122,12 @@ fn tokens_after(site: Site<'_>, value: NodeId) -> impl Iterator<Item = TokenKind
 }
 
 fn converted(file: &FileContext<'_>, site: Site<'_>, call: Call<'_>) -> Option<NodeId> {
-    let name = star_builtins::name_at(file, site, call.func)?;
-    if name.is("builtins.str") {
+    let name =
+        resolved_names::builtin_among(file, site.place(call.func), &["str", "repr", "ascii"])?;
+    if name == "str" {
         let is_single = call.args.len() + call.keywords.len() == 1;
         return call.argument("object", 0).filter(|_| is_single);
     }
-    if name.is("builtins.repr") || name.is("builtins.ascii") {
-        let is_single = call.args.len() == 1 && call.keywords.is_empty();
-        return call.args.first().copied().filter(|_| is_single);
-    }
-    None
+    let is_single = call.args.len() == 1 && call.keywords.is_empty();
+    call.args.first().copied().filter(|_| is_single)
 }

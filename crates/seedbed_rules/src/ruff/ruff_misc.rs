@@ -1,5 +1,4 @@
 mod access_annotations_from_class_dict;
-mod builtin_names;
 mod class_with_mixed_type_vars;
 mod dataclass_enum;
 mod duplicate_entry_in_dunder_all;

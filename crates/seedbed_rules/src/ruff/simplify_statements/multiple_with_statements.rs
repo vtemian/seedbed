@@ -2,7 +2,9 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{called, if_chain};
+use crate::ruff::if_chain;
+use crate::ruff::seen_name;
+use crate::ruff::sites;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -86,6 +88,6 @@ fn is_standalone(file: &FileContext<'_>, items: &[NodeId]) -> bool {
     matches!(
         file.ast.kind(item.context_expr),
         NodeKind::Expr(Expr::Call { .. })
-    ) && called::path(file, item.context_expr)
-        .is_some_and(|path| STANDALONE.contains(&path.as_str()))
+    ) && seen_name::callee(file, sites::written(file, item.context_expr))
+        .is_some_and(|name| STANDALONE.contains(&name.path.as_str()))
 }

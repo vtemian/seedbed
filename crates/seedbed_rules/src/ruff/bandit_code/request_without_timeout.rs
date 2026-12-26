@@ -1,8 +1,8 @@
 use seedbed_python_ast::NodeType;
-use seedbed_python_semantic::{QualifiedName, Root};
+use seedbed_python_semantic::QualifiedName;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{call_arguments, literals, sites};
+use crate::ruff::{call_arguments, literals, seen_name, sites};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -17,7 +17,7 @@ pub(super) const REQUEST_WITHOUT_TIMEOUT: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for site in sites::of_kind(file, NodeType::Call) {
-        let Some(library) = site.callee(file).and_then(|name| library_of(&name)) else {
+        let Some(library) = seen_name::callee(file, site).and_then(|name| library_of(&name)) else {
             continue;
         };
         let Some(call) = call_arguments::call(site.ast, site.node) else {
@@ -39,9 +39,6 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn library_of(name: &QualifiedName) -> Option<&'static str> {
-    if name.root != Root::Absolute {
-        return None;
-    }
     let (library, function) = name.path.split_once('.')?;
     let is_method = matches!(
         function,

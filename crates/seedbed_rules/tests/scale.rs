@@ -151,4 +151,27 @@ mod tests {
         }
         assert_eq!(findings("one-liners", &source), 0);
     }
+
+    #[test]
+    fn a_builtin_is_looked_up_without_reading_every_import() {
+        let mut source = String::new();
+        for at in 0..10_000 {
+            writeln!(source, "import m{at}").expect("a string is writable");
+        }
+        for _ in 0..20_000 {
+            source.push_str("for x in list((1, 2)): pass\n");
+        }
+        assert_eq!(findings("unnecessary-list-cast", &source), 20_000);
+    }
+
+    #[test]
+    fn a_builtin_is_looked_up_in_many_functions_that_import() {
+        let mut source = String::new();
+        for at in 0..20_000 {
+            let function =
+                format!("def f{at}():\n    import m{at}\n    for x in list((1, 2)): pass\n");
+            source.push_str(&function);
+        }
+        assert_eq!(findings("unnecessary-list-cast", &source), 20_000);
+    }
 }

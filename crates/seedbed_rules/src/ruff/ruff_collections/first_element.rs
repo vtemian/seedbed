@@ -4,8 +4,8 @@ use seedbed_python_ast::NodeType;
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
 use crate::ruff::constant_values;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
-use crate::ruff::star_builtins;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -74,6 +74,5 @@ fn is_built(file: &FileContext<'_>, site: Site<'_>, value: NodeId) -> bool {
         return false;
     };
     call.args.len() == 1
-        && star_builtins::name_at(file, site, call.func)
-            .is_some_and(|name| name.is("builtins.list") || name.is("builtins.tuple"))
+        && resolved_names::builtin_among(file, site.place(call.func), &["list", "tuple"]).is_some()
 }

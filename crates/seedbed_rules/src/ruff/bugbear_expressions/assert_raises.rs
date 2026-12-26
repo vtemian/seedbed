@@ -3,6 +3,7 @@ use seedbed_python_ast::{Ast, NodeType};
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
+use crate::ruff::resolved_names;
 use crate::ruff::sites::{self, Site};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -66,9 +67,7 @@ fn blind_exception(file: &FileContext<'_>, site: Site<'_>, call: NodeId) -> Opti
         "exception"
     };
     let expected = keyword(ast, keywords, name).or_else(|| args.first().copied())?;
-    ["Exception", "BaseException"]
-        .into_iter()
-        .find(|builtin| shared::is_named_at(file, site, expected, &format!("builtins.{builtin}")))
+    resolved_names::builtin_among(file, site.place(expected), &["Exception", "BaseException"])
 }
 
 fn keyword(ast: &Ast, keywords: &[NodeId], name: &str) -> Option<NodeId> {

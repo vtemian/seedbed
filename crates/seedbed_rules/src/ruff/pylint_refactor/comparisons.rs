@@ -2,8 +2,8 @@ use seedbed_python::{CmpOperator, Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
 use crate::ruff::pylint_refactor::names;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::{self, Tree};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -126,12 +126,9 @@ fn is_same(file: &FileContext<'_>, tree: Tree<'_>, left: NodeId, right: NodeId) 
             if argument != other {
                 return false;
             }
-            let Some(name) = called_names::builtin(file, tree.place(first)) else {
-                return false;
-            };
-            STEADY.contains(&name.as_str())
-                && called_names::builtin(file, tree.place(second))
-                    .is_some_and(|other| other == name)
+            resolved_names::builtin_among(file, tree.place(first), STEADY).is_some_and(|name| {
+                resolved_names::is_builtin_named(file, tree.place(second), name)
+            })
         }
         _ => false,
     }

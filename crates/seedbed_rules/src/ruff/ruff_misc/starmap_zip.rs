@@ -2,8 +2,8 @@ use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
-use crate::ruff::ruff_misc::builtin_names::builtin_among;
-use crate::ruff::{sites, target_version};
+use crate::ruff::resolved_names;
+use crate::ruff::{seen_name, sites, target_version};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -32,8 +32,8 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
             continue;
         };
         if is_mappable(zip, takes_strict)
-            && site.calls(file, "itertools.starmap")
-            && builtin_among(file, site, zip.func, &["builtins.zip"])
+            && seen_name::calls(file, site, "itertools.starmap")
+            && resolved_names::is_builtin_named(file, site.place(zip.func), "zip")
         {
             let message = "`itertools.starmap` called on `zip` iterable".to_owned();
             found.push_range(&file.place, site.range(site.node), message);

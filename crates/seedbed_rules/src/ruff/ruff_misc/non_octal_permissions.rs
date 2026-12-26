@@ -1,10 +1,11 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, reached_binding, star_builtins, typed_bindings};
+use crate::ruff::{constant_values, reached_binding, seen_name, typed_bindings};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -54,7 +55,7 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn function_mode(file: &FileContext<'_>, site: Site<'_>, call: Call<'_>) -> Option<NodeId> {
-    let name = site.callee(file)?;
+    let name = seen_name::callee(file, site)?;
     let (_, position) = FUNCTIONS.iter().find(|(path, _)| name.is(path))?;
     call.argument("mode", *position)
 }
@@ -66,14 +67,14 @@ fn path_method(file: &FileContext<'_>, site: Site<'_>, call: Call<'_>) -> Option
     let attribute = site.ast.identifier(*attr);
     let method = METHODS.iter().find(|method| **method == attribute)?;
     let name = if let NodeKind::Expr(Expr::Call { func, .. }) = site.ast.kind(*value) {
-        site.name(file, *func)?
+        seen_name::qualified_name(file, site.place(*func))?
     } else {
         let found = reached_binding::resolve(file, site.place(*value))?;
         let assigned = typed_bindings::value_of(file, file.semantic.binding(found.id))?;
         let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(assigned) else {
             return None;
         };
-        star_builtins::qualified_name(file, *func)?
+        seen_name::qualified_name(file, Place::file(*func))?
     };
     PATHS.iter().any(|path| name.is(path)).then_some(*method)
 }
@@ -91,7 +92,8 @@ fn parent_mode(
 ) -> Option<NodeId> {
     let (_, value) = call.keyword("parent_mode")?;
     let is_method = method == Some("mkdir");
-    (is_method || site.callee(file).is_some_and(|name| name.is("os.makedirs"))).then_some(value)
+    (is_method || seen_name::callee(file, site).is_some_and(|name| name.is("os.makedirs")))
+        .then_some(value)
 }
 
 fn check_mode(file: &FileContext<'_>, site: Site<'_>, mode: NodeId, found: &mut Diagnostics) {

@@ -2,8 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::called_names;
-use crate::ruff::pylint_refactor::names;
+use crate::ruff::resolved_names;
 use crate::ruff::trees;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -58,19 +57,13 @@ fn check_alias(file: &FileContext<'_>, node: NodeId, found: &mut Diagnostics) {
 }
 
 fn check_sys_exit_alias(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let imports = names::Imports::of(file);
     for tree in trees::with_quoted(file) {
         for node in tree.ast.of_kind(NodeType::Call) {
             let NodeKind::Expr(Expr::Call { func, .. }) = tree.ast.kind(node) else {
                 continue;
             };
-            if !imports.may_be_builtin(tree.ast, *func, &["exit", "quit"]) {
-                continue;
-            }
-            let Some(name) = called_names::builtin(file, tree.place(*func)) else {
-                continue;
-            };
-            if name == "exit" || name == "quit" {
+            let place = tree.place(*func);
+            if let Some(name) = resolved_names::builtin_among(file, place, &["exit", "quit"]) {
                 let message = format!("use `sys.exit` instead of `{name}`");
                 found.push_range(&file.place, tree.range(*func), message);
             }

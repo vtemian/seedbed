@@ -1,18 +1,14 @@
 use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_semantic::{Place, Target};
 
 use super::shared;
 use crate::diagnostic::Diagnostics;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const EMPTY_BUILDERS: &[&str] = &[
-    "builtins.list",
-    "builtins.tuple",
-    "builtins.set",
-    "builtins.dict",
-    "builtins.frozenset",
-];
+const EMPTY_BUILDERS: &[&str] = &["list", "tuple", "set", "dict", "frozenset"];
 
 pub(super) const USELESS_COMPARISON: Rule = Rule {
     name: "useless-comparison",
@@ -134,9 +130,8 @@ fn builds_empty(file: &FileContext<'_>, func: NodeId) -> bool {
         return false;
     };
     let written = &*file.ast.identifier(*id);
-    EMPTY_BUILDERS.iter().any(|path| {
-        path.strip_prefix("builtins.") == Some(written) && shared::is_named(file, func, path)
-    })
+    EMPTY_BUILDERS.contains(&written)
+        && seen_name::target(file, Place::file(func), written) == Target::Builtin
 }
 
 fn is_safe_operand(ast: &Ast, node: NodeId) -> bool {

@@ -10,8 +10,9 @@ use seedbed_python_semantic::{
 use super::casing::{is_ignored, is_lowercase, is_mixed_case};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::class_bases::{self, Lookup};
+use crate::ruff::class_bases;
 use crate::ruff::constant_values;
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::typing_places;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
@@ -245,10 +246,7 @@ fn assigned_value(ast: &Ast, node: NodeId) -> Option<NodeId> {
 
 fn called_name(file: &FileContext<'_>, value: NodeId) -> Option<QualifiedName> {
     let call = call_arguments::call(file.ast, value)?;
-    let mut names = file
-        .semantic
-        .qualified_names(file.ast, Place::file(call.func));
-    names.pop()
+    seen_name::qualified_name(file, Place::file(call.func))
 }
 
 fn is_named_tuple(file: &FileContext<'_>, node: NodeId) -> bool {
@@ -261,9 +259,10 @@ fn is_named_tuple(file: &FileContext<'_>, node: NodeId) -> bool {
 }
 
 fn is_typed_dict_class(file: &FileContext<'_>, class: NodeId) -> bool {
-    class_bases::any_base(file, class, Lookup::AsWritten, |base| {
+    let when = When::Read;
+    class_bases::any_base(file, (class, when), |base| {
         let base = class_bases::subscripted(file.ast, base);
-        typing_places::is_typing(file, Place::file(base), "TypedDict")
+        typing_places::is_typing_when(file, (Place::file(base), when), "TypedDict")
     })
 }
 
@@ -283,7 +282,7 @@ fn is_exempt_in_function(file: &FileContext<'_>, variable: &Stored<'_>) -> bool 
         annotation, value, ..
     }) = ast.kind(statement)
     {
-        return typing_places::is_typing(file, Place::file(*annotation), "TypeAlias")
+        return typing_places::annotates(file, (statement, *annotation), "TypeAlias")
             || value.is_some_and(|value| is_model_import(file, value, &variable.name));
     }
     matches!(ast.kind(statement), NodeKind::Stmt(Stmt::TypeAlias { .. }))

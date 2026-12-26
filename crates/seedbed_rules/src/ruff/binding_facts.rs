@@ -2,6 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Ast;
 use seedbed_python_semantic::{Binding, BindingKind, Import, Linear, Place};
 
+use crate::ruff::seen_name;
 use crate::ruff::type_checking;
 use crate::run::FileContext;
 
@@ -175,11 +176,9 @@ pub(super) fn is_traceback_name(name: &str) -> bool {
 }
 
 pub(super) fn is_typing(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {
-    file.semantic
-        .qualified_name(file.ast, Place::file(node))
-        .is_some_and(|found| {
-            found.is(&format!("typing.{name}")) || found.is(&format!("typing_extensions.{name}"))
-        })
+    seen_name::qualified_name(file, Place::file(node)).is_some_and(|found| {
+        found.is(&format!("typing.{name}")) || found.is(&format!("typing_extensions.{name}"))
+    })
 }
 
 pub(super) fn is_in_type_checking(file: &FileContext<'_>, node: NodeId) -> bool {

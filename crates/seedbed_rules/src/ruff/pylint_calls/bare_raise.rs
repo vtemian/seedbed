@@ -1,8 +1,10 @@
 use seedbed_python::{NodeId, NodeKind, Stmt};
 use seedbed_python_ast::NodeType;
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::ruff::{call_arguments, star_builtins};
+use crate::ruff::call_arguments;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -79,9 +81,11 @@ fn is_class_level(file: &FileContext<'_>, function: NodeId) -> bool {
     file.ast.list(*decorator_list).iter().any(|decorator| {
         let called =
             call_arguments::call(file.ast, *decorator).map_or(*decorator, |call| call.func);
-        star_builtins::qualified_name(file, called).is_some_and(|name| {
+        seen_name::qualified_name(file, Place::file(called)).is_some_and(|name| {
             [
+                ".staticmethod",
                 "builtins.staticmethod",
+                ".classmethod",
                 "builtins.classmethod",
                 "abc.abstractstaticmethod",
                 "abc.abstractclassmethod",

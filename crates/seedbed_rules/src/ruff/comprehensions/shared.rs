@@ -1,10 +1,10 @@
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::Ast;
-use seedbed_python_semantic::{Binding, Place, Root, Target};
+use seedbed_python_semantic::{Place, Target};
 
+use crate::ruff::resolved_names;
 use crate::ruff::seen_name;
 use crate::ruff::sites::Site;
-use crate::ruff::star_builtins;
 use crate::run::FileContext;
 
 pub(super) struct Call<'file> {
@@ -50,46 +50,9 @@ pub(super) fn builtin_called(
     file: &FileContext<'_>,
     site: Site<'_>,
     func: NodeId,
-    wanted: &'static [&'static str],
+    wanted: &[&'static str],
 ) -> Option<&'static str> {
-    let may_match = match site.ast.kind(func) {
-        NodeKind::Expr(Expr::Name { .. }) => true,
-        NodeKind::Expr(Expr::Attribute { attr, .. }) => {
-            let attribute = site.ast.identifier(*attr);
-            wanted.iter().any(|name| *name == attribute)
-        }
-        NodeKind::Expr(_)
-        | NodeKind::Mod(_)
-        | NodeKind::Stmt(_)
-        | NodeKind::Comprehension(_)
-        | NodeKind::ExceptHandler(_)
-        | NodeKind::Arguments(_)
-        | NodeKind::Arg(_)
-        | NodeKind::Keyword(_)
-        | NodeKind::Alias(_)
-        | NodeKind::WithItem(_)
-        | NodeKind::MatchCase(_)
-        | NodeKind::Pattern(_)
-        | NodeKind::TypeIgnore(_)
-        | NodeKind::TypeParam(_) => false,
-    };
-    if !may_match {
-        return None;
-    }
-    if let Some(found) = wanted
-        .iter()
-        .copied()
-        .find(|name| is_written(site.ast, func, name))
-        && builtin_is_visible(file, site, func, found)
-    {
-        return Some(found);
-    }
-    let name = star_builtins::name_at(file, site, func)?;
-    if name.root != Root::Absolute {
-        return None;
-    }
-    let member = name.path.strip_prefix("builtins.")?;
-    wanted.iter().copied().find(|wanted| *wanted == member)
+    resolved_names::builtin_among(file, site.place(func), wanted)
 }
 
 pub(in crate::ruff) fn builtin_is_visible(
@@ -103,17 +66,6 @@ pub(in crate::ruff) fn builtin_is_visible(
 
 pub(in crate::ruff) fn is_visible_at(file: &FileContext<'_>, place: Place, name: &str) -> bool {
     seen_name::target(file, place, name) == Target::Builtin
-}
-
-pub(in crate::ruff) fn shadowing_binding<'model>(
-    file: &FileContext<'model>,
-    place: Place,
-    name: &str,
-) -> Option<&'model Binding> {
-    let Target::Binding(id) = seen_name::target(file, place, name) else {
-        return None;
-    };
-    Some(file.semantic.binding(id))
 }
 
 pub(super) fn any_within(ast: &Ast, root: NodeId, mut wanted: impl FnMut(NodeId) -> bool) -> bool {

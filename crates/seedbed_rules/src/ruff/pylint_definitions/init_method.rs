@@ -3,12 +3,15 @@ use seedbed_python_ast::{Constant, NodeType};
 use seedbed_python_semantic::{Place, ScopeKind};
 
 use crate::diagnostic::Diagnostics;
+use crate::ruff::seen_name;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
-const NOT_INSTANCE_DECORATORS: [&str; 4] = [
+const NOT_INSTANCE_DECORATORS: [&str; 6] = [
+    ".staticmethod",
     "builtins.staticmethod",
     "abc.abstractstaticmethod",
+    ".classmethod",
     "builtins.classmethod",
     "abc.abstractclassmethod",
 ];
@@ -83,7 +86,6 @@ fn is_decorated(file: &FileContext<'_>, function: NodeId) -> bool {
         if let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(called) {
             called = *func;
         }
-        file.semantic
-            .may_name(file.ast, Place::file(called), &NOT_INSTANCE_DECORATORS)
+        seen_name::is_any(file, Place::file(called), &NOT_INSTANCE_DECORATORS)
     })
 }

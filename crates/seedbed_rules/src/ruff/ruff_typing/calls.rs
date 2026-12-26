@@ -3,8 +3,9 @@ use seedbed_python_ast::{Ast, Constant, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
+use crate::ruff::seen_name::{self, When};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, immutability, resolved_names, seen_name};
+use crate::ruff::{constant_values, immutability, resolved_names};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -242,8 +243,7 @@ fn is_mutable_call(file: &FileContext<'_>, site: Site<'_>, func: NodeId) -> bool
     } else {
         func
     };
-    seen_name::qualified_name(file, site.place(func))
-        .is_some_and(|name| immutability::is_mutable_path(&name))
+    immutability::is_mutable_callee(file, (site.place(func), When::Read))
 }
 
 fn check_raises_pattern(file: &FileContext<'_>, found: &mut Diagnostics) {

@@ -4,7 +4,7 @@ use seedbed_python_ast::{Ast, NodeType};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments::{self, Call};
 use crate::ruff::sites::{self, Site};
-use crate::ruff::{constant_values, own_names, seen_module};
+use crate::ruff::{constant_values, seen_module, seen_name};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -45,7 +45,7 @@ pub(super) const LOGGING_CONFIG_LISTEN: Rule = Rule {
 };
 
 fn calls<'file>(file: &FileContext<'file>, site: Site<'file>, path: &str) -> bool {
-    own_names::callee(file, site).is_some_and(|name| name.is(path))
+    seen_name::callee(file, site).is_some_and(|name| name.is(path))
 }
 
 fn paramiko(file: &FileContext<'_>, found: &mut Diagnostics) {

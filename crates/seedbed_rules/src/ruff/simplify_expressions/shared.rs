@@ -2,7 +2,7 @@ use seedbed_python::{CmpOperator, Expr, LiteralKind, NodeId, NodeKind, UnaryOper
 use seedbed_python_ast::{Ast, NodeType};
 use seedbed_python_semantic::Place;
 
-use crate::ruff::star_builtins;
+use crate::ruff::resolved_names;
 use crate::ruff::trees::{self, Tree};
 use crate::run::FileContext;
 
@@ -57,10 +57,5 @@ pub(super) fn comparison(ast: &Ast, node: NodeId) -> Option<(NodeId, CmpOperator
 }
 
 pub(super) fn names_builtin(file: &FileContext<'_>, place: Place, wanted: &str) -> bool {
-    let ast = file.semantic.tree(file.ast, place);
-    if name(ast, place.node).is_some_and(|name| name == wanted) {
-        return star_builtins::is_unbound(file, place);
-    }
-    let path = file.semantic.qualified_name(file.ast, place);
-    path.is_some_and(|path| path.is(&format!("builtins.{wanted}")))
+    resolved_names::is_builtin_named(file, place, wanted)
 }
