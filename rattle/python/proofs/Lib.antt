@@ -38,8 +38,8 @@ from Rattle.seedbed_python.crate.needs use
     parser-start_owned-returns-clause-completed-goal,
     parser-start_owned-returns-clause-valid-goal,
     parser-parse_owned-returns-clause-span-goal,
-    check-parse_checked_owned-returns-clause-root-goal,
-    check-parse_checked_owned-returns-clause-span-goal,
+    check-parse_checked_reusing-returns-clause-root-goal,
+    check-parse_checked_reusing-returns-clause-span-goal,
     parser-compact_tokens-loop-index-init-goal,
     parser-compact_tokens-loop-index-preserved-goal,
     parser-compact_tokens-returns-goal,
@@ -426,13 +426,13 @@ parser-parse_owned-returns-clause-span known = λ arena ok.
       | inr way ↦ absurd (grind only (way.value-is, ok))
     ]
 
-pub check-parse_checked_owned-returns-clause-root {𝓁} : check-parse_checked_owned-returns-clause-root-goal {𝓁}
-check-parse_checked_owned-returns-clause-root known = λ arena ok.
+pub check-parse_checked_reusing-returns-clause-root {𝓁} : check-parse_checked_reusing-returns-clause-root-goal {𝓁}
+check-parse_checked_reusing-returns-clause-root known = λ arena ok.
     let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
     subst (λ (a : Tree). ModuleRoot a a.root) same (known.parse_owned-arena.ensures.root known.in_ok-arena.field-0 known.in_ok-arena.is)
 
-pub check-parse_checked_owned-returns-clause-span {𝓁} : check-parse_checked_owned-returns-clause-span-goal {𝓁}
-check-parse_checked_owned-returns-clause-span known = λ arena ok.
+pub check-parse_checked_reusing-returns-clause-span {𝓁} : check-parse_checked_reusing-returns-clause-span-goal {𝓁}
+check-parse_checked_reusing-returns-clause-span known = λ arena ok.
     let same : known.in_ok-arena.field-0.0 ≡ arena = grind only ok in
     subst (FileSpan known.args.tokens) same (known.parse_owned-arena.ensures.span known.in_ok-arena.field-0 known.in_ok-arena.is)
 

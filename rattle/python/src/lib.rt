@@ -10,7 +10,7 @@ mod tree;
 
 pub(crate) use std::cmp::{Eq, PartialEq};
 
-pub use check::{check, parse_checked, parse_checked_owned};
+pub use check::{check, parse_checked, parse_checked_owned, parse_checked_reusing};
 pub use error::{LexError, ParseError};
 pub use lexer::tokenize;
 pub use parser::dispatch::{self, Rule};

@@ -31,6 +31,19 @@ For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/check
 to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
 directory containing `bootstrap.sh`.
 
+## Reusing a tree allocation
+
+For a batch, call `parse_checked_reusing(source, tokens, spare)`. Pass
+`None` for the first file. Once the tree is no longer needed, clear its
+`nodes`, `lists`, `identifiers`, `optional_lists` and `cmp_operators`
+vectors and pass the tree back as `Some(tree)`. The parser resets the root.
+If any vector is nonempty it discards the entire spare and starts fresh.
+An error consumes the spare. The caller can drop the cleared tree at any
+time to stop retaining capacity from a large file.
+
+`parse_checked_owned` uses the same checks with no spare. Both entry points
+consume the tokens. Use `parse_checked` to keep the original token stream.
+
 ## Performance
 
 Run `make -C rattle/python bench` to compare Rattle at O3 with Cargo's ordinary

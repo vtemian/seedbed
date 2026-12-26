@@ -1053,7 +1053,38 @@ fn owned_node_capacity(count: usize) -> usize
 }
 
 #[total]
-fn start_owned(tokens: Vec<Token>) -> Result<Parser, ParseError>
+fn owned_arena(count: usize, spare: Option<Tree>) -> Tree
+    requires { count ≤ types.parser-MAX_TOKENS }
+    ensures {
+        result ≡ record {
+            nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
+            root = record { field-0 = 0 }
+        }
+    }
+{
+    if let Some(mut arena) = spare {
+        if arena.nodes.is_empty()
+            && arena.lists.is_empty()
+            && arena.identifiers.is_empty()
+            && arena.optional_lists.is_empty()
+            && arena.cmp_operators.is_empty()
+        {
+            arena.root = NodeId(0);
+            return arena;
+        }
+    }
+    Tree {
+        nodes: Vec::with_capacity(owned_node_capacity(count)),
+        lists: Vec::new(),
+        identifiers: Vec::new(),
+        optional_lists: Vec::new(),
+        cmp_operators: Vec::new(),
+        root: NodeId(0),
+    }
+}
+
+#[total]
+fn start_owned(tokens: Vec<Token>, spare: Option<Tree>) -> Result<Parser, ParseError>
     ensures completed {
         (end : ℕ) → input.Completed tokens end → input.Prepared tokens end result
     }
@@ -1078,21 +1109,18 @@ fn start_owned(tokens: Vec<Token>) -> Result<Parser, ParseError>
     let memo = empty_memo(count);
     Ok(Parser {
         tokens: significant,
-        arena: Tree {
-            nodes: Vec::with_capacity(owned_node_capacity(count)),
-            lists: Vec::new(),
-            identifiers: Vec::new(),
-            optional_lists: Vec::new(),
-            cmp_operators: Vec::new(),
-            root: NodeId(0),
-        },
+        arena: owned_arena(count, spare),
         memo,
         patterns: false,
     })
 }
 
 #[total]
-pub(crate) fn parse_owned(source: &[u8], tokens: Vec<Token>) -> Result<(Tree, bool), ParseError>
+pub(crate) fn parse_owned(
+    source: &[u8],
+    tokens: Vec<Token>,
+    spare: Option<Tree>,
+) -> Result<(Tree, bool), ParseError>
     ensures entry { input.Entry tokens result }
     ensures root {
         (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.ModuleRoot out.0 out.0.root
@@ -1101,7 +1129,7 @@ pub(crate) fn parse_owned(source: &[u8], tokens: Vec<Token>) -> Result<(Tree, bo
         (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.FileSpan tokens out.0
     }
 {
-    let mut state = start_owned(tokens)?;
+    let mut state = start_owned(tokens, spare)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
