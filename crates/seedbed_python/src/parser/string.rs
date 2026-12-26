@@ -8,6 +8,7 @@ use super::action::{
 use super::statement::parse_annotated_rhs;
 use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional};
 use crate::error::ParseError;
+use crate::lexer::conversion_letter;
 use crate::text::TextRange;
 use crate::token::TokenKind;
 use crate::tree::{Expr, ExprContext, Literal, LiteralKind, NodeId, NodeKind};
@@ -864,9 +865,9 @@ pub(super) fn parse_fstring_replacement_field(
     build_field(source, state, pos, close, &field)
 }
 
-fn first_byte(source: &[u8], start: usize) -> u32 {
+fn conversion_at(source: &[u8], start: usize) -> u32 {
     if start < source.len() {
-        u32::from(source[start])
+        u32::from(conversion_letter(source, start).0)
     } else {
         u32::MAX
     }
@@ -882,7 +883,7 @@ fn after(source: &[u8], index: usize) -> usize {
 
 fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32 {
     match field.conversion {
-        Some(name) => first_byte(source, node_start(state, name)),
+        Some(name) => conversion_at(source, node_start(state, name)),
         None => match field.format {
             Some(_) => u32::MAX,
             None => {

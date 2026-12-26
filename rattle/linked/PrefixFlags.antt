@@ -8,9 +8,9 @@ from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Ltᵖ, Nat-dec_lt
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one,
-    string-kind-proof_1 as lower, string-kind-proof_2 as upper, closed-114680827c17 as raw_lower, closed-72223bdeb2a3 as raw_upper
-from ml.SeedbedPython.FunsPart022 use byte_at, is_quote, string_prefix, string_prefix_loop as loop
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, string-kind-proof_1 as lower,
+    string-kind-proof_2 as upper, closed-0fe3baa57ea9 as raw_lower, closed-583853fc134c as raw_upper, byte_at
+from ml.SeedbedPython.FunsPart022 use is_quote, string_prefix, string_prefix_loop as loop
 from ml.SeedbedPython.FunsPart023 use string_prefix_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

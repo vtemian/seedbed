@@ -1,84 +1,44 @@
 import Proofs.CheckBase
 import Proofs.CheckConvSpec
+import Proofs.Lexical.Decode
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
-
-theorem all_ascii_aux (source : Slice U8) (e : Usize) (n : Nat) :
-    ∀ (pos : Usize), e.val - pos.val = n →
-    check.all_ascii_loop source e pos ⦃ b =>
-      b = (Spec.Check.bytesIn (parser.specSrc source) pos.val e.val).all Spec.Check.isAscii ⦄ := by
-  induction n using Nat.strongRecOn with
-  | _ n ih =>
-  intro pos hn
-  unfold check.all_ascii_loop
-  split
-  next hlt =>
-    step with byte_at_eq source pos as ⟨i, hi⟩
-    rw [bytesIn_cons _ _ _ (by scalar_tac), List.all_cons, ← hi]
-    split
-    next hge =>
-      have : ¬ i.val < 128 := by scalar_tac
-      simp [Spec.Check.isAscii, this]
-    next hlt2 =>
-      have : i.val < 128 := by scalar_tac
-      step as ⟨pos1, hpos1⟩
-      step with ih _ (by scalar_tac) pos1 rfl as ⟨b, hb⟩
-      rw [hb, hpos1]
-      simp [Spec.Check.isAscii, this]
-  next hge =>
-    rw [bytesIn_of_le _ _ _ (by scalar_tac)]
-    simp
-
-theorem all_ascii_eq (source : Slice U8) (start e : Usize) :
-    check.all_ascii source start e ⦃ b =>
-      b = (Spec.Check.bytesIn (parser.specSrc source) start.val e.val).all Spec.Check.isAscii ⦄ :=
-  all_ascii_aux source e _ start rfl
-
 
 theorem conversion_name_ok_eq (source : Slice U8) (tok : token.Token) :
     check.conversion_name_ok source tok ⦃ b =>
       b = Spec.Check.conversionNameOk (parser.specSrc source) (parser.specTok tok) ⦄ := by
   unfold check.conversion_name_ok
-  step with all_ascii_eq source tok.range.start tok.range.«end» as ⟨a, ha⟩
+  step with lexer.name.conversion_letter_eq source tok.range.start as ⟨pair, hl⟩
+  obtain ⟨letter, width⟩ := pair
+  simp only [parser.specTok, Spec.Check.conversionNameOk, ← hl]
   split
-  next hA =>
-    step with byte_at_eq source tok.range.start as ⟨letter, hl⟩
-    simp only [parser.specTok, Spec.Check.conversionNameOk, ← ha, hA, Bool.not_true, Bool.false_or]
+  next hgt =>
+    have hgt' : tok.range.«end».val > tok.range.start.val := by scalar_tac
+    step as ⟨i, hi⟩
     split
-    next hgt =>
-      step as ⟨i, hi⟩
+    next he =>
+      have hw : tok.range.«end».val - tok.range.start.val = width.val := by rw [← hi, he]
+      simp only [hgt', decide_true, hw, beq_self_eq_true, Bool.true_and]
       split
-      next he =>
-        have he' : tok.range.«end».val = tok.range.start.val + 1 := by
-          have : i.val = 1 := by rw [he]; rfl
-          scalar_tac
-        simp only [he', beq_self_eq_true, Bool.true_and, ← hl]
+      next hs =>
+        simp [hs]
+      next hs =>
         split
-        next h1 =>
-          have : letter.val = 115 := by rw [u8_eq_iff] at h1; simpa using h1
-          simp [this]
-        next h1 =>
-          split
-          next h2 =>
-            have : letter.val = 114 := by rw [u8_eq_iff] at h2; simpa using h2
-            simp [this]
-          next h2 =>
-            have n1 : letter.val ≠ 115 := fun e => h1 (by rw [u8_eq_iff]; simpa using e)
-            have n2 : letter.val ≠ 114 := fun e => h2 (by rw [u8_eq_iff]; simpa using e)
-            simp [n1, n2, u8_eq_iff, beq_eq_decide]
-      next he =>
-        have he' : tok.range.«end».val ≠ tok.range.start.val + 1 := by
-          intro e; apply he
-          have : i.val = 1 := by scalar_tac
-          scalar_tac
-        simp [he']
-    next hgt =>
-      have he' : tok.range.«end».val ≠ tok.range.start.val + 1 := by
-        intro e; apply hgt; scalar_tac
-      simp [he']
-  next hA =>
-    simp_all [Spec.Check.conversionNameOk, parser.specTok]
+        next hr =>
+          simp [hr]
+        next hr =>
+          have ns : letter.val ≠ 115 := fun e => hs (UScalar.eq_of_val_eq e)
+          have nr : letter.val ≠ 114 := fun e => hr (UScalar.eq_of_val_eq e)
+          simp [ns, nr, u8_eq_iff, beq_eq_decide]
+    next he =>
+      have hw : tok.range.«end».val - tok.range.start.val ≠ width.val := by
+        rw [← hi]
+        exact fun e => he (UScalar.eq_of_val_eq e)
+      simp [hw]
+  next hgt =>
+    have hgt' : ¬ tok.range.«end».val > tok.range.start.val := by scalar_tac
+    simp [hgt']
 
 
 theorem conversion_follows_eq (source : Slice U8) (tok : token.Token) (bang : check.Bang) :

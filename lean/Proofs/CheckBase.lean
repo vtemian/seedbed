@@ -114,6 +114,10 @@ theorem is_quote_eq (byte : U8) :
     have h' : byte.val ≠ 39 := fun e => h (by rw [u8_eq_iff]; simpa using e)
     simp [u8_eq_iff, h', beq_eq_decide]
 
+theorem padded_ascii (src : List Nat) (p e : Nat) (h : src.length ≤ p) :
+    (Spec.Check.bytesIn src p e).all Spec.Check.isAscii = true := by
+  simp [Spec.Check.bytesIn, List.drop_append, List.drop_eq_nil_of_le h, Spec.Check.isAscii]
+
 theorem bytesIn_of_le (src : List Nat) (a b : Nat) (h : b ≤ a) :
     Spec.Check.bytesIn src a b = [] := by
   unfold Spec.Check.bytesIn

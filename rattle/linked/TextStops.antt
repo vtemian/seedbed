@@ -4,8 +4,9 @@ from ml.Aeneas.Std.Scalar.Core use U8-of_nat
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Init.Prelude use ite, inst_decidable_eq_bool, Bool-not, Bool-beq
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-fea9af04348d as right, escape-end-proof_1
-from ml.SeedbedPython.FunsPart022 use byte_at, closes, opens_field, closes_spec, doubles_braces, is_spec, text_stops
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-fea9af04348d as right, escape-end-proof_1,
+    byte_at
+from ml.SeedbedPython.FunsPart022 use closes, opens_field, closes_spec, doubles_braces, is_spec, text_stops
 from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
     seedbed_python-lexer-interpolated_string-Part as Part, Part-text-con as text, Part-Field-con as field,
     Part-Spec-con as spec, Part-resumed_spec-con as resume

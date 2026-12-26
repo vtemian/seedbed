@@ -2,7 +2,7 @@ import re
 
 import port_actions
 
-SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks")
+SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks", "Lexical.SourceCharacter")
 NUMBER_PROOFS = ("Spec", "Cursor", "Number")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
 MODULES.extend(f"Proofs.{name}" for name in NUMBER_PROOFS)
@@ -269,7 +269,7 @@ def parser_proof(lean, name):
 
 
 def grammar(lean):
-    modules = {m: (lean / "Spec" / f"{m}.lean").read_text() for m in SPECS}
+    modules = {m: (lean.joinpath("Spec", *m.split(".")).with_suffix(".lean")).read_text() for m in SPECS}
     iso = ["import Spec.Checks", "", "namespace Iso", ""]
     for sym in (
         "TokenKind",

@@ -3253,8 +3253,11 @@ At least two text pieces produce a literal over the node range. The
 other path joins the values and folds them before storing the list.
 Both paths keep the end of the sequence and use the enclosing raw flag.
 
-`linked/FieldInfo.antt` compares `first_byte`, `after`, `conversion_code`
-and `debug_end`. An explicit conversion uses the first byte at the name.
+`linked/FieldInfo.antt` compares `conversion_at`, `after`, `conversion_code`
+and `debug_end`. The parser and checker share `conversion_letter`.
+`linked/ConversionLetter.antt` relates its result to a letter and the width
+of the original UTF-8 character. The checker requires the entire name to
+normalize to `a`, `r` or `s`. The tree stores the ASCII value of that letter.
 Without one, only a debug field with no format defaults to `r`. A format
 moves the debug boundary past the colon only within the source.
 

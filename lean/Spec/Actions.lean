@@ -1,4 +1,5 @@
 import Spec.Grammar
+import Spec.Lexical.SourceCharacter
 
 namespace Spec
 
@@ -696,13 +697,33 @@ def enclosingRawLoop (src : List Nat) (toks : List Tok) : Nat → Nat → Nat �
 def enclosingRaw (src : List Nat) (toks : List Tok) (p : Nat) : Bool :=
   enclosingRawLoop src toks (p + 1) p 0
 
+def conversionScalar (code first : Nat) : Nat :=
+  if code ∈ [0xAA, 0x1D43, 0x2090, 0xFF41, 0x1D41A, 0x1D44E, 0x1D482, 0x1D4B6, 0x1D4EA,
+      0x1D51E, 0x1D552, 0x1D586, 0x1D5BA, 0x1D5EE, 0x1D622, 0x1D656, 0x1D68A] then 97
+  else if code ∈ [0x2B3, 0x1D63, 0xFF52, 0x1D42B, 0x1D45F, 0x1D493, 0x1D4C7, 0x1D4FB,
+      0x1D52F, 0x1D563, 0x1D597, 0x1D5CB, 0x1D5FF, 0x1D633, 0x1D667, 0x1D69B] then 114
+  else if code ∈ [0x17F, 0x2E2, 0x209B, 0xFF53, 0x1D42C, 0x1D460, 0x1D494, 0x1D4C8, 0x1D4FC,
+      0x1D530, 0x1D564, 0x1D598, 0x1D5CC, 0x1D600, 0x1D634, 0x1D668, 0x1D69C] then 115
+  else first
+
+def conversionLetter (src : List Nat) (start : Nat) : Nat × Nat :=
+  let first := src.getD start 0
+  if first < 128 then (first, 1)
+  else
+    match Lexical.decode (src.drop start) with
+    | some (code, width) => (conversionScalar code first, width)
+    | none => (first, 1)
+
+def conversionCodeAt (src : List Nat) (start : Nat) : Nat :=
+  if start < src.length then (conversionLetter src start).1 else 4294967295
+
 def isSome' : PTree Value → Bool
   | .opt (some _) => true
   | _ => false
 
 def conversionCode (src : List Nat) (conv format : Option Node) (debug : Bool) : Nat :=
   match conv with
-  | some c => (src[c.start]?).getD 4294967295
+  | some c => conversionCodeAt src c.start
   | none =>
     match format with
     | some _ => 4294967295

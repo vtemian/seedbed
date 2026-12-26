@@ -11,8 +11,9 @@ from ml.Base.NatLaws use ble_of_le, le_of_ble
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le,
     PUnit, Unit-unit
-from ml.SeedbedPython.FunsPart001 use closed-8d59b146f02a as nought
-from ml.SeedbedPython.FunsPart022 use byte_at, int_digits_step, refuse, scan_digits, seedbed_python-check-max_int_digits as most
+from ml.SeedbedPython.FunsPart001 use closed-8d59b146f02a as nought, byte_at
+from ml.SeedbedPython.FunsPart022 use int_digits_step, refuse, scan_digits,
+    seedbed_python-check-max_int_digits as most
 from ml.SeedbedPython.FunsPart023 use seedbed_python-check-max_int_digits-eq_1 as most_eq
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

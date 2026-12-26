@@ -1,5 +1,6 @@
 import Proofs.Parser.Helpers
 import Proofs.Parser.StringFill
+import Proofs.Lexical.Decode
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -203,10 +204,17 @@ theorem unicode_marker_spec (source : Slice U8) (range : text.TextRange) :
   step*
 
 @[step]
-theorem first_byte_spec (source : Slice U8) (start : Usize) :
-    string.first_byte source start ⦃ _ => True ⦄ := by
-  unfold string.first_byte
-  step*
+theorem conversion_at_eq (source : Slice U8) (start : Usize) :
+    string.conversion_at source start ⦃ r => r.val = Spec.conversionCodeAt (specSrc source) start.val ⦄ := by
+  unfold string.conversion_at
+  dsimp only
+  have hlen : (specSrc source).length = source.val.length := by simp [specSrc]
+  split
+  · have hs : start.val < source.val.length := by scalar_tac
+    step with lexer.name.conversion_letter_eq source start as ⟨letter, width, hl⟩
+    simp only [Spec.conversionCodeAt, hlen, hs, ↓reduceIte, ← hl, core.convert.num.FromU32U8.from_val_eq]
+  · have hs : ¬ start.val < source.val.length := by scalar_tac
+    simp [Spec.conversionCodeAt, hlen, hs, core.num.U32.MAX, U32.rMax]
 
 @[step]
 theorem after_spec (source : Slice U8) (index : Usize) :

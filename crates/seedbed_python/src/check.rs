@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+use crate::lexer::conversion_letter;
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -270,7 +271,7 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
 
 fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
     let mut pos = start;
-    while pos < end {
+    while pos < end && pos < source.len() {
         if byte_at(source, pos) >= 0x80 {
             return false;
         }
@@ -281,13 +282,10 @@ fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
 
 fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
     let start = tok.range.start;
-    if !all_ascii(source, start, tok.range.end) {
-        return true;
-    }
-    let letter = byte_at(source, start);
+    let letter = conversion_letter(source, start);
     tok.range.end > start
-        && tok.range.end - start == 1
-        && (letter == b's' || letter == b'r' || letter == b'a')
+        && tok.range.end - start == letter.1
+        && (letter.0 == b's' || letter.0 == b'r' || letter.0 == b'a')
 }
 
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
@@ -1247,7 +1245,7 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::{check, parse_checked};
+    use super::{all_ascii, check, parse_checked};
     use crate::lexer::tokenize;
     use crate::parser::parse;
     use crate::text::TextRange;
@@ -1337,6 +1335,11 @@ mod tests {
         assert!(!refused("f'{x=!r}'\n"));
         assert!(!refused("f'{x != y}'\n"));
         assert!(!refused("f'{x!\u{ff52}}'\n"));
+        assert!(accepted("t'{x!\u{1d482}:>3}'\n"));
+        assert!(accepted("f'{x=!\u{17f}}'\n"));
+        assert!(refused("f'{x!\u{e9}}'\n"));
+        assert!(refused("t'{x!\u{ff52}s}'\n"));
+        assert!(refused("f'{x!s\u{301}}'\n"));
     }
 
     #[test]
@@ -1704,6 +1707,16 @@ mod tests {
             kind += 1;
         }
         tokens
+    }
+
+    #[test]
+    fn ascii_check_treats_missing_bytes_as_zero() {
+        let source = b"ab\x80c";
+        assert!(all_ascii(source, 0, 2));
+        assert!(!all_ascii(source, 0, usize::MAX));
+        assert!(all_ascii(source, 3, usize::MAX));
+        assert!(all_ascii(source, 2, 1));
+        assert!(all_ascii(source, usize::MAX, usize::MAX));
     }
 
     #[test]

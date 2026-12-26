@@ -129,7 +129,7 @@ theorem conversion_code_eq (h32 : U32.max < Usize.max) (source : Slice U8) (s : 
       unfold string.conversion_code
       dsimp only
       step with node_start_eq h32 s nm c hconv (hsc c rfl) as ⟨i, hi⟩
-      step with first_byte_eq source i as ⟨b, hb⟩
+      step with conversion_at_eq source i as ⟨b, hb⟩
       simp only [Spec.conversionCode, hb, hi]
 
 theorem debug_end_eq (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token) (source : Slice U8)

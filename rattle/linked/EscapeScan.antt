@@ -5,8 +5,8 @@ from ml.Base.Data use Bool
 from ml.Base.Explicit use Eqᵖ
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
-from ml.SeedbedPython.FunsPart001 use closed-470f62735b19 as slash
-from ml.SeedbedPython.FunsPart022 use byte_at, escape_step, scan_escapes, scan_escapes_loop as loop
+from ml.SeedbedPython.FunsPart001 use closed-470f62735b19 as slash, byte_at
+from ml.SeedbedPython.FunsPart022 use escape_step, scan_escapes, scan_escapes_loop as loop
 from ml.SeedbedPython.FunsPart023 use scan_escapes_loop-eq_def
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

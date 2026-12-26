@@ -1,5 +1,6 @@
 import re
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 
@@ -613,6 +614,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};", body)
             for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
                 self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
+
+    def test_conversion_names_check_one_normalized_letter(self):
+        path = "src/check.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_check.conversion_step(self.root, native_model.paths)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
+        self.assertIn("conversionstep.Name source.now tok result", linked)
+        proof = self.lib.read_text()
+        body = proof.split("check-conversion_name_ok-returns-clause-model known = ")[1].split("\n\n")[0]
+        self.assertIn("known.conversion_letter-letter.result", body)
+        self.assertIn("known.conversion_letter-letter.ensures.model", body)
+        self.assertNotIn("check-conversion_name_ok-returns-then-not-all_ascii", proof)
 
     def test_escape_and_digit_checks_cover_every_return_once(self):
         for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
@@ -4306,6 +4321,9 @@ class ImplementationLinks(unittest.TestCase):
         for model in ("First", "After", "Code", "End"):
             self.assertIn(f"fieldinfo.{model} source.now", linked)
         proof = self.lib.read_text()
+        body = proof.split("parser-string-conversion_at-returns-clause-model known = ")[1].split("\n\n")[0]
+        self.assertIn("hit.conversion_letter.result", body)
+        self.assertIn("hit.conversion_letter.ensures.model", body)
         self.assertIn("way.node_start.result", proof)
         self.assertIn("way.match-format.branch", proof)
         self.assertIn("known.args.close known.args.field.now", proof)
@@ -5619,6 +5637,40 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proofs.count("scan_more known.args.source.now known.args.start"), 2)
         self.assertEqual(proofs.count("known.continuation_class-class.ensures.model"), 4)
         self.assertEqual(proofs.count("known.continue_width-width.ensures.model"), 2)
+
+    def test_conversion_letters_link_the_ascii_and_both_decoder_paths(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        (self.root / "specs").mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        native_model.conversion_letter(self.root)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Scalar code first result }", linked)
+        self.assertIn("ensures model { conversionletter.Letter source.now start result }", linked)
+        table = (self.root / "specs/ConversionKeys.antt").read_text()
+        expected = {letter: [] for letter in "ars"}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if c.isidentifier() and (letter := unicodedata.normalize("NFKC", c)) in expected:
+                expected[letter].append(n)
+        for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+            keys = table.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+            self.assertEqual(list(map(int, re.findall(r"\d+", keys))), expected[letter])
+        with self.assertRaisesRegex(ValueError, "conversion_scalar"):
+            native_model.conversion_keys(original.replace("return b'a';", "return b'r';"))
+        proofs = self.lib.read_text()
+        for suffix in ("-then-matches", "-then-matches-2", "-then-matches-3", ""):
+            self.assertEqual(1, proofs.count(f"conversion_scalar-returns{suffix}-clause-model known = scalar_model"))
+        for letter in "ars":
+            self.assertEqual(1, proofs.count(f"way.matches!in_{expected[letter][0]}.is"))
+        for i, suffix in enumerate(("", "-code", "-code-2")):
+            self.assertEqual(3 - i, proofs.count(f"way.matches!in_default{suffix}.is"))
+        self.assertEqual(2, proofs.count("known.byte_at-first.ensures.model"))
+        self.assertEqual(1, proofs.count("known.decode.ensures.model"))
+        self.assertEqual(1, proofs.count("way.conversion_scalar.ensures.model"))
+        self.assertIn("None, way.in-None.is, way.value-is", proofs)
 
     def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
         source = self.root / "src/lexer/name.rt"

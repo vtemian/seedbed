@@ -4,7 +4,6 @@ from pathlib import Path
 
 EXAMPLE = re.compile(r"^example\b", re.MULTILINE)
 REPEATED = {
-    "Proofs.CheckConv": ("seedbed_python.checkpass", "all_ascii_eq"),
     "Proofs.Parser.KwGather": ("seedbed_python.parser", "gstep_mono"),
     "Proofs.Parser.LambdaParamsNode": ("seedbed_python.parser", "MeansO.mapM"),
 }

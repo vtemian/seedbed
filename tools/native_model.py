@@ -70,7 +70,7 @@ ROOTS = (
     ("Proofs.Lexical.SourceText", "shift_err-zero"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
-    ("SeedbedPython.FunsPart022", "decode"),
+    ("SeedbedPython.FunsPart001", "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -88,7 +88,7 @@ ROOTS = (
     ("SeedbedPython.FunsPart022", "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
     ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
-    ("SeedbedPython.FunsPart022", "is_continuation"),
+    ("SeedbedPython.FunsPart001", "is_continuation"),
     ("SeedbedPython.FunsPart022", "interpolation"),
     ("SeedbedPython.FunsPart022", "prefix_letter"),
     ("SeedbedPython.FunsPart022", "prefix_radix"),
@@ -2893,6 +2893,55 @@ def lex_name(target):
               "-then-width-eq0": "(inl (grind only known.if-width-eq0.is, refl))",
               "": """(inr (grind only known.if-width-eq0.is, grind default_tactic,
         known.scan_name.result, known.scan_name.ensures.model, refl))""",
+          })
+
+
+def conversion_keys(source):
+    body = source.split("fn conversion_scalar(", 1)[1].split("\n}", 1)[0]
+    groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return b'(.)';", body)
+    if [label for _, label in groups] != ["a", "r", "s"]:
+        raise ValueError("unexpected conversion_scalar cases")
+    text = "from Prim.Native.Nat use ℕ\nfrom RattleGenerated.Prelude use List, [], ◌∷◌\n"
+    for (keys, _), name in zip(groups, ("ascii", "repr", "str"), strict=True):
+        codes = " ∷ ".join(str(int(k, 0)) for k in keys.split("|"))
+        text += f"\nabbrev pub {name}_keys : List ℕ\n{name}_keys = {codes} ∷ []\n"
+    return text
+
+
+def conversion_letter(target):
+    source = (target / "src/lexer/name.rt").read_text()
+    (target / "specs/ConversionKeys.antt").write_text(conversion_keys(source))
+
+    def scalar_case(index, matched):
+        if index == 3:
+            return "refl"
+        suffix = ("", "-2", "-3")[index]
+        branch = f"known.matches!match-code{suffix}.branch"
+        impossible = f"absurd (grind only (way.value-is, known.if-matches{suffix}.is))"
+        if index == matched:
+            first = (170, 691, 383)[index]
+            return f"""inl (elim {branch} [
+          | inl way ↦ way.matches!in_{first}.is
+          | inr way ↦ {impossible} ], refl)"""
+        other = ("", "-code", "-code-2")[index]
+        return f"""inr (elim {branch} [
+          | inl way ↦ {impossible}
+          | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
+
+    branches = ("-then-matches", "-then-matches-2", "-then-matches-3")
+    paths(target, "lexer/name", "conversion_scalar", "fn conversion_scalar(code: u32, first: u8) -> u8",
+          "ConversionScalar", "Scalar", "scalar_model", branches, ("code", "first"),
+          evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
+    signature = "pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize)"
+    paths(target, "lexer/name", "conversion_letter", signature, "ConversionLetter", "Letter", "letter_model",
+          ("-then-first-lt128",), ("source.now", "start"),
+          witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
+              "-then-first-lt128": "(inl (grind only known.if-first-lt128.is, refl))",
+              "": """(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
+        elim known.match-decode.branch [
+          | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
+              (way.conversion_scalar.result, way.conversion_scalar.ensures.model, way.value-is))
+          | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
           })
 
 
@@ -6091,9 +6140,14 @@ def full_format(target):
 
 
 def field_info(target):
-    header = "fn first_byte(source: &[u8], start: usize) -> u32"
-    paths(target, "parser/string", "first_byte", header, "FieldInfo", "First", "first_byte_model",
-          (), ("source.now", "start"), evidence="(grind with_elements)")
+    header = "fn conversion_at(source: &[u8], start: usize) -> u32"
+    letter = """(elim known.if-start-len.branch [
+        | inl hit ↦ inl (grind default_tactic, hit.conversion_letter.result,
+            hit.conversion_letter.ensures.model, grind default_tactic)
+        | inr miss ↦ inr (grind default_tactic)
+    ])"""
+    paths(target, "parser/string", "conversion_at", header, "FieldInfo", "First", "conversion_at_model",
+          (), ("source.now", "start"), evidence=letter)
     header = "fn after(source: &[u8], index: usize) -> usize"
     paths(target, "parser/string", "after", header, "FieldInfo", "After", "after_byte_model",
           (), ("source.now", "index"))
@@ -8824,7 +8878,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
-               "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
+               "ConversionScalar", "ConversionLetter", "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
     if select_sign:
         modules += ("SignChoice",)
     for module in modules:
@@ -8832,7 +8886,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", "ConversionKeys", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
                        "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
@@ -9158,6 +9212,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     utf8_bytes(target)
     xid_selection(target)
     range_search(target)
+    conversion_letter(target)
     name_widths(target)
     scan_name(target)
     scan_prefix(target)

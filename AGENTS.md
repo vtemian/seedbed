@@ -2851,7 +2851,7 @@ belong to a later file of the table).
   bytes of a `u32` because `usize::try_from(u32)` has no model in the Aeneas library. The memo
   table uses the same conversion. `widen_exact` proves that the value is preserved.
 - `_PyPegen_formatted_value`: a field is a `FormattedValue` from `{` to `}`. `conversion` is the
-  first byte of the conversion name, `114` for a debug field without conversion or specification,
+  ASCII value of the normalized conversion letter, `114` for a debug field without conversion or specification,
   and `u32::MAX` for none (CPython's -1; `examples/tree.rs` prints it as `-1`). A debug field
   (`{x=}`) builds the two-value `JoinedStr` of CPython (the text `Constant`, which starts after
   `{` and ends at the `!`, the `:` or the `}`, then the `FormattedValue`), which the callers
@@ -2920,9 +2920,12 @@ The six checks in error priority order are as follows.
    so this is `_PyPegen_concatenate_strings`' refusal (`'a' b'b'`, `b'a' f'{x}'`), inside
    patterns, mapping keys and nested fields too.
 2. `check_conversions` (`conversion`): every `Exclamation` token (the lexer emits it only inside a
-   field) must be followed with no gap by a `Name` token, and an ASCII name must be exactly `s`,
-   `r` or `a`. `f'{x!z}'`, `f'{x! r}'` and `f'{x!rs}'` are refused. A name with a byte at or above
-   `0x80` is not refused (a limitation, below).
+   field) must be followed with no gap by a `Name` token of exactly one character whose NFKC
+   form is `s`, `r` or `a`. `conversion_letter` returns the letter and its original UTF-8 width.
+   The parser uses the letter for the tree and the check compares the width with the whole name.
+   The fixtures cover all 50 non-ASCII identifier characters that normalize to these letters in
+   Python 3.14.10. For example, `f'{x!ｒ}'` has conversion 114. `f'{x!é}'`, `f'{x! r}'` and
+   `t'{x!ｒs}'` are refused.
 3. `check_escapes` (`escape`): the source bytes of every non-raw `String`, `FstringMiddle` and
    `TstringMiddle` token, with no decoding. A backslash hides the next byte (`\\x` is fine). In a
    str, `\x` needs 2 hex digits, `\u` 4, `\U` 8 with a value at most `0x10FFFF`, and `\N` must be
@@ -2993,10 +2996,8 @@ Left as documented differences, none of which the pass can refuse:
 - `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
   because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
   does not have.
-- Non-ASCII names are not refused in a conversion (`f'{x!ｒ}'`, fullwidth `r`, which CPython accepts)
-  or as a `__future__` module or feature name: CPython normalises names with NFKC first, and the pass
-  does not, so every non-ASCII name is accepted, including ones CPython refuses (`f'{x!é}'`,
-  `from __future__ import é`).
+- Non-ASCII names in a `__future__` import are accepted without normalization. CPython
+  applies NFKC and can refuse the result, as in `from __future__ import é`.
 - `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
   not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
   `barry_as_FLUFL` by design.
@@ -4467,7 +4468,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   `!=` under `barry_as_FLUFL`); `<>` is refused here by the grammar and `barry_as_FLUFL` is not
   supported.
 - What the check pass leaves accepted is listed at the end of Check pass: the `\N{name}` lookup,
-  non-ASCII names in a conversion or a `__future__` import (NFKC), `barry_as_FLUFL`, and what only
+  non-ASCII names in a `__future__` import (NFKC), `barry_as_FLUFL`, and what only
   `compile` refuses.
 - The import rules (`import_from` above all) leave the refusal of `from __future__ import <name>`
   to the check pass (`check_future_imports`). A relative level has no limit here beyond `u32`
@@ -5595,7 +5596,7 @@ Where seedbed differs from CPython (details in the Tokens, Check pass and Known 
   encoding declaration is read on lines that end at `\n` only, as `tokenize.detect_encoding` does, where
   the interpreter also ends a line at a lone `\r`.
 - Accepted here, refused by CPython's `ast.parse`: `\N{name}` with an unknown name and non-ASCII names in
-  a conversion or a `__future__` import (the check pass does not do NFKC or the Unicode name database).
+  a `__future__` import (the check pass lacks the Unicode name database and general NFKC).
 - Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
   mapping keys and the other symbol-table errors.
 - A few inputs that `tokenize` lets through and only `compile` refuses are refused by the tokenizer here

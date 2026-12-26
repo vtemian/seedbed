@@ -22,8 +22,8 @@ from ml.Init.Prelude use Option-coded, List-length, List-nil-con, List-cons-con,
     Nat-ble-eq_true_of_le, Nat-Ltᵖ, Nat-dec_lt, ite, inst_decidable_eq_bool
 from ml.Proofs.Parser.Entry use empty_tree
 from ml.SeedbedPython.FunsPart001 use closed-1fdd275bbb83 as eight, closed-4008483fc0ee as zero_index
-from ml.SeedbedPython.FunsPart022 use max_tokens, max_tokens-eq_1
-from ml.SeedbedPython.FunsPart023 use start_parser, significant_tokens, ends_with_end_of_file, empty-memo
+from ml.SeedbedPython.FunsPart022 use max_tokens, max_tokens-eq_1, significant_tokens, ends_with_end_of_file
+from ml.SeedbedPython.FunsPart023 use start_parser, empty-memo
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

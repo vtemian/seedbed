@@ -57,7 +57,8 @@ def conversion_step(target, paths):
         known.conversion_follows.ensures.model, grind default_tactic)))"""
     started = "(inr (grind default_tactic, inr (grind default_tactic, grind default_tactic)))"
     paths(target, "check", "conversion_name_ok", "fn conversion_name_ok(source: &[u8], tok: Token) -> bool",
-          "ConversionStep", "Name", "accepted_model", ("-then-not-all_ascii",), ("source.now", "tok"))
+          "ConversionStep", "Name", "accepted_model", (), ("source.now", "tok"),
+          witnesses=("conversion_letter-letter.result", "conversion_letter-letter.ensures.model"))
     paths(target, "check", "conversion_follows",
           "fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool",
           "ConversionStep", "Follows", "conversion_follow_model", (), ("source.now", "tok", "bang"))
