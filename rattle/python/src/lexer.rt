@@ -558,9 +558,116 @@ fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
     Ok(state.tokens)
 }
 
+#[total]
+pub fn tokenize_batched(source: &[u8]) -> Result<Vec<Token>, LexError>
+    ensures eof {
+        elim result [
+          | Ok tokens ↦ specs.Completed tokens (length source.now)
+          | Err _ ↦ ⊤
+        ]
+    }
+    ensures declaration {
+        source_text.Valid source.now 0 (length source.now) →
+            (e : types.error-LexError) → specs.Encoding source.now (Err e) → result ≡ Err e
+    }
+    ensures encoding {
+        source_text.Valid source.now 0 (length source.now) → elim result [
+          | Ok _ ↦ specs.EncodingReady source.now
+          | Err e ↦ ¬ specs.EncodingReady source.now → specs.Encoding source.now (Err e)
+        ]
+    }
+    ensures text {
+        elim result [
+          | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
+          | Err e ↦ ¬ (source_text.Valid source.now 0 (length source.now)) →
+              source_text.FirstError source.now 0 e
+        ]
+    }
+{
+    let checked = check_text(source);
+    checked?;
+    let mut state = start_state(source)?;
+    while state.pos < source.len() {
+        batch_step(source, &mut state)?;
+    }
+    finish(source, state)
+}
+
+#[inline(always)]
+#[total]
+fn batch_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires {
+        state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
+    }
+    ensures levels { state.new.levels ≤ length state.new.outer_indents }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
+    if state.context_levels != 0 {
+        return lex_step(source, state);
+    }
+    if state.at_line_start && state.depth == 0 {
+        lex_line_start(source, state)?;
+    }
+    state.at_line_start = false;
+    while state.pos < source.len() {
+        let start = state.pos;
+        let byte = source[start];
+        let (kind, end) = match byte {
+            b' ' => {
+                state.pos = start + 1;
+                continue;
+            }
+            b'a'..=b'z' | b'A'..=b'Z' | b'_' => {
+                let end = scan_name(source, start + 1);
+                if is_quote(byte_at(source, end)) {
+                    return lex_token(source, state);
+                }
+                (keyword(source, start, end), end)
+            }
+            b'\n' | b'\r' => {
+                lex_newline(source, state);
+                return Ok(());
+            }
+            b',' => (TokenKind::Comma, start + 1),
+            b'.' if !is_digit(byte_at(source, start + 1))
+                && byte_at(source, start + 1) != b'.' => (TokenKind::Dot, start + 1),
+            b'=' if byte_at(source, start + 1) != b'=' => (TokenKind::Equal, start + 1),
+            b':' if byte_at(source, start + 1) != b'=' => (TokenKind::Colon, start + 1),
+            b'(' => {
+                open(state, TokenKind::Lpar, b')')?;
+                continue;
+            }
+            b'[' => {
+                open(state, TokenKind::Lsqb, b']')?;
+                continue;
+            }
+            b'{' => {
+                open(state, TokenKind::Lbrace, b'}')?;
+                continue;
+            }
+            b')' => {
+                close(state, TokenKind::Rpar, b')')?;
+                continue;
+            }
+            b']' => {
+                close(state, TokenKind::Rsqb, b']')?;
+                continue;
+            }
+            b'}' => {
+                close(state, TokenKind::Rbrace, b'}')?;
+                continue;
+            }
+            b'\x0c' | b'\t' | b'\\' => return lex_code(source, state),
+            _ => return lex_token(source, state),
+        };
+        emit(state, kind, end);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{token_capacity, tokenize};
+    use super::{Token, token_capacity, tokenize, tokenize_batched};
     use crate::error::LexError;
 
     #[test]
@@ -577,8 +684,40 @@ mod tests {
         lex_bytes(source.as_bytes())
     }
 
+    fn both(source: &[u8]) -> Result<Vec<Token>, LexError> {
+        let expected = tokenize(source);
+        match (&expected, tokenize_batched(source)) {
+            (Ok(left), Ok(right)) => {
+                assert_eq!(left.len(), right.len());
+                for (a, b) in left.iter().zip(right.iter()) {
+                    assert_eq!(a.kind.name(), b.kind.name());
+                    assert_eq!(a.range.start, b.range.start);
+                    assert_eq!(a.range.end, b.range.end);
+                }
+            }
+            (Err(a), Err(b)) => assert_eq!(failure(*a), failure(b)),
+            _ => panic!("tokenizers disagree on acceptance"),
+        }
+        expected
+    }
+
+    #[test]
+    fn batch_boundaries() {
+        for source in [
+            "f(abc.b, .5, ... , y:=4, a==b, flag=True)\n",
+            "x = (a \\\r\n  + b, # comment\n\t c)\r\n",
+            "if x:\n    # skip\n    y = [a, {b:c}]\x0c\n",
+            "x = f'{a[b]:>{width}}' + t'{fn(name)}'\n",
+            "rR'' rF'ab' αrb'' uβ'' rbX''\n",
+            "(a[)]",
+            "f'{a + }",
+        ] {
+            let _ = both(source.as_bytes());
+        }
+    }
+
     fn lex_bytes(source: &[u8]) -> String {
-        match tokenize(source) {
+        match both(source) {
             Ok(tokens) => {
                 let mut lines = Vec::new();
                 for token in &tokens {
@@ -596,7 +735,7 @@ mod tests {
     }
 
     fn kinds(source: &str) -> String {
-        match tokenize(source.as_bytes()) {
+        match both(source.as_bytes()) {
             Ok(tokens) => {
                 let mut names = Vec::new();
                 for token in &tokens {

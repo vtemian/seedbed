@@ -7,7 +7,7 @@ from Rattle.seedbed_python.crate.given use
     tree-impl-Tree-push_list-given, tree-impl-Tree-push_identifiers-given,
     tree-impl-Tree-push_optional_list-given, tree-impl-Tree-push_cmp_operators-given,
     parser-significant_tokens-given, parser-compact_tokens-given, parser-same_text-given, parser-last_solid_end-given,
-    lexer-tokenize-given, lexer-ascii-ascii_block-given,
+    lexer-tokenize-given, lexer-tokenize_batched-given, lexer-ascii-ascii_block-given,
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
@@ -361,6 +361,20 @@ abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
   loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
       now.state.levels ≤ length now.state.outer_indents;
+  loop-state-measure = λ now. length now.source - now.state.pos;
+}
+
+abbrev pub lexer-tokenize_batched {𝓁} : lexer-tokenize_batched-given {𝓁, _}
+lexer-tokenize_batched = record {
+  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      (now.state.levels ≤ length now.state.outer_indents);
+  loop-state-measure = λ now. length now.source - now.state.pos;
+}
+
+abbrev pub lexer-batch_step {𝓁} : parser_frames.lexer-batch_step-given {𝓁, _}
+lexer-batch_step = record {
+  loop-state = λ now. now.args.state.old.pos ≤ now.state.old.pos ×
+      now.state.old.levels ≤ length now.state.old.outer_indents;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
