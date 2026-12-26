@@ -102,11 +102,15 @@ all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence.
 
-The default packed driver tracks the largest file in whole KiB since
-the last reset. Starting at 32 KiB it resets buffers before a new maximum
-and releases unused allocator blocks after parsing. Files of at least
-384 KiB also drop their buffers immediately. The separate `--compact`
-mode retains the original size-band policy.
+The packed projects driver reuses a 2 MiB input buffer in both modes.
+It clears the buffer before each read and replaces it after larger inputs.
+File reads remain outside the parser timer. In the default mode, the first
+timed parse reserves space for 262,144 tokens and memo rows, 8,192 extra
+rows and a corresponding tree arena. These empty vectors use more virtual
+address space up front. On Linux the pages become resident as the parser
+writes to them. The vectors can grow. A rejection or a file over 2 MiB
+drops the parser buffers and releases cached allocations. The next parse
+starts fresh. The separate `--compact` mode keeps its size-band policy.
 
 To profile the packed batch driver, start with the same inlining hints
 as the original parser. Build `rattle/python/hot.txt` with the training
