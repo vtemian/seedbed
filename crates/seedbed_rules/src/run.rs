@@ -5,16 +5,21 @@ use std::time::Duration;
 
 use seedbed_project::{
     AllowEntry, Allowances, Config, FileFacts, Module, ModuleRoots, ProjectError, ProjectIndex,
-    PythonVersion, Role, SourceFile, in_parallel, read_file, worker_count,
+    PythonVersion, Role, SourceFile, Tree, drop_in_parallel, in_parallel, read_file, worker_count,
 };
 use seedbed_python::TextRange;
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
-use seedbed_python_semantic::{Annotations, Semantic};
+use seedbed_python_semantic::{Dialect, Semantic};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
+use crate::ruff::Shared;
 use crate::rule::{Check, Rule};
 use crate::timings::{Stopwatch, Timings};
 
+const DEFAULT_TARGET: PythonVersion = PythonVersion {
+    major: 3,
+    minor: 11,
+};
 pub(crate) const DEFERRED_ANNOTATIONS: PythonVersion = PythonVersion {
     major: 3,
     minor: 14,
@@ -28,11 +33,13 @@ pub struct Place<'run> {
 }
 
 pub struct FileContext<'run> {
+    pub(crate) shared: Shared,
     pub place: Place<'run>,
     pub ast: &'run Ast,
     pub semantic: &'run Semantic,
     pub config: &'run Config,
     pub module: Option<&'run Module>,
+    pub root: &'run Path,
 }
 
 pub struct RefusedFile<'run> {
@@ -43,6 +50,7 @@ pub struct RefusedFile<'run> {
 
 pub struct ProjectContext<'run> {
     pub root: &'run Path,
+    pub tree: &'run Tree,
     pub files: Vec<FileContext<'run>>,
     pub index: &'run ProjectIndex,
     pub config: &'run Config,
@@ -56,10 +64,16 @@ pub struct Report {
     unlisted: Vec<String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Scope {
-    Whole,
+#[derive(Clone, Copy)]
+enum Scope<'run> {
+    Whole(&'run Tree),
     Part,
+}
+
+impl Scope<'_> {
+    fn is_whole(self) -> bool {
+        matches!(self, Self::Whole(_))
+    }
 }
 
 impl<'run> Place<'run> {
@@ -175,15 +189,15 @@ struct Analysed {
 }
 
 impl Runner<'_> {
-    pub fn run(&self, files: Vec<SourceFile>) -> Result<Report, ProjectError> {
-        self.report(files, Scope::Whole)
+    pub fn run(&self, files: Vec<SourceFile>, tree: &Tree) -> Result<Report, ProjectError> {
+        self.report(files, Scope::Whole(tree))
     }
 
     pub fn run_part(&self, files: Vec<SourceFile>) -> Result<Report, ProjectError> {
         self.report(files, Scope::Part)
     }
 
-    fn report(&self, mut files: Vec<SourceFile>, scope: Scope) -> Result<Report, ProjectError> {
+    fn report(&self, mut files: Vec<SourceFile>, scope: Scope<'_>) -> Result<Report, ProjectError> {
         let names: Vec<&str> = self.rules.iter().map(|rule| rule.name).collect();
         let allowances = Allowances::new(self.config, &names)?;
         files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
@@ -205,12 +219,14 @@ impl Runner<'_> {
             .filter(|(_, file)| file.parsed.is_err())
             .map(|(at, _)| PathId(at))
             .collect();
-        if scope == Scope::Whole && refused.is_empty() {
+        if let Scope::Whole(tree) = scope
+            && refused.is_empty()
+        {
             let mut watch = Stopwatch::start();
             let facts = analysed.iter_mut().filter_map(|file| file.facts.take());
             let index = ProjectIndex::new(facts.collect());
             timings.index += watch.lap() + index.saved_by_workers();
-            let project = self.project(&files, &analysed, &index);
+            let project = self.project(&files, &analysed, &index, tree);
             for (found, spent) in self.check_project(&project, workers) {
                 diagnostics.extend(found);
                 timings.rules += spent;
@@ -226,10 +242,11 @@ impl Runner<'_> {
         report.place_named(self.rules);
         self.apply(allowances, scope, &mut report);
         report.sort();
+        drop_in_parallel(analysed, workers);
         Ok(report)
     }
 
-    fn apply(&self, mut allowances: Allowances<'_>, scope: Scope, report: &mut Report) {
+    fn apply(&self, mut allowances: Allowances<'_>, scope: Scope<'_>, report: &mut Report) {
         let mut diagnostics = take(&mut report.diagnostics);
         diagnostics.retain(|found| {
             let path = report.path(found.path);
@@ -249,12 +266,17 @@ impl Runner<'_> {
         }
     }
 
-    fn left_unused(&self, report: &Report, scope: Scope, entry: AllowEntry<'_>) -> Option<String> {
+    fn left_unused(
+        &self,
+        report: &Report,
+        scope: Scope<'_>,
+        entry: AllowEntry<'_>,
+    ) -> Option<String> {
         if self.refuses(entry.rule) {
             return looked_at(report, scope, entry)
                 .then(|| "excuses nothing: a refused file cannot be allowed".to_owned());
         }
-        let stale = scope == Scope::Whole && self.could_match(report, entry);
+        let stale = scope.is_whole() && self.could_match(report, entry);
         stale.then(|| {
             named_instead(report, entry)
                 .unwrap_or_else(|| "matches no finding; delete it".to_owned())
@@ -306,7 +328,7 @@ impl Runner<'_> {
         &self,
         files: &[SourceFile],
         workers: usize,
-        scope: Scope,
+        scope: Scope<'_>,
     ) -> Result<Vec<Analysed>, ProjectError> {
         let roots = ModuleRoots::new(self.root, self.config);
         let run = |at, file: &_| self.analyse(at, file, &roots, scope);
@@ -318,7 +340,7 @@ impl Runner<'_> {
         at: usize,
         file: &SourceFile,
         roots: &ModuleRoots,
-        scope: Scope,
+        scope: Scope<'_>,
     ) -> Result<Analysed, ProjectError> {
         let mut watch = Stopwatch::start();
         let path = self.root.join(&file.path);
@@ -330,7 +352,7 @@ impl Runner<'_> {
         let parsed = Ast::read(source);
         let parse = watch.lap();
         let parsed = parsed.map(|ast| {
-            let semantic = Semantic::new(&ast, annotations(self.config));
+            let semantic = Semantic::new(&ast, dialect(self.config, &file.path));
             let module = roots.module_of(&file.path);
             Parsed {
                 ast,
@@ -339,7 +361,7 @@ impl Runner<'_> {
             }
         });
         let analyse = watch.lap();
-        let indexed = parsed.as_ref().ok().filter(|_| scope == Scope::Whole);
+        let indexed = parsed.as_ref().ok().filter(|_| scope.is_whole());
         let facts = indexed.map(|parsed| {
             FileFacts::new(file, parsed.module.clone(), &parsed.ast, &parsed.semantic)
         });
@@ -375,25 +397,30 @@ impl Runner<'_> {
         parsed: &'run Parsed,
     ) -> FileContext<'run> {
         FileContext {
+            shared: Shared::default(),
             place: Place::new(at, file, parsed.ast.source().as_bytes()),
             ast: &parsed.ast,
             semantic: &parsed.semantic,
             config: self.config,
             module: parsed.module.as_ref(),
+            root: self.root,
         }
     }
 
     fn check_file(&self, file: &FileContext<'_>) -> Vec<Diagnostic> {
-        self.collect(|check, found| {
-            if let Check::File(check) | Check::FileAndProject { file: check, .. } = check {
+        self.collect(|rule, found| {
+            if rule.exempt_roles.contains(&file.place.role) {
+                return;
+            }
+            if let Check::File(check) | Check::FileAndProject { file: check, .. } = rule.check {
                 check(file, found);
             }
         })
     }
 
     fn check_refused(&self, file: &RefusedFile<'_>) -> Vec<Diagnostic> {
-        self.collect(|check, found| {
-            if let Check::Refused(check) = check {
+        self.collect(|rule, found| {
+            if let Check::Refused(check) = rule.check {
                 check(file, found);
             }
         })
@@ -404,10 +431,12 @@ impl Runner<'_> {
         files: &'run [SourceFile],
         analysed: &'run [Analysed],
         index: &'run ProjectIndex,
+        tree: &'run Tree,
     ) -> ProjectContext<'run> {
         let parsed = files.iter().zip(analysed).enumerate();
         ProjectContext {
             root: self.root,
+            tree,
             files: parsed
                 .filter_map(|(at, (file, analysed))| {
                     let parsed = analysed.parsed.as_ref().ok()?;
@@ -431,10 +460,10 @@ impl Runner<'_> {
         })
     }
 
-    fn collect<F: Fn(Check, &mut Diagnostics)>(&self, run: F) -> Vec<Diagnostic> {
+    fn collect<F: Fn(&Rule, &mut Diagnostics)>(&self, run: F) -> Vec<Diagnostic> {
         self.rules
             .iter()
-            .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
+            .flat_map(|rule| Diagnostics::of(rule, |found| run(rule, found)))
             .collect()
     }
 }
@@ -461,13 +490,28 @@ fn named_instead(report: &Report, entry: AllowEntry<'_>) -> Option<String> {
     ))
 }
 
-fn looked_at(report: &Report, scope: Scope, entry: AllowEntry<'_>) -> bool {
-    scope == Scope::Whole || report.files.iter().any(|file| entry.is_about(&file.path))
+fn looked_at(report: &Report, scope: Scope<'_>, entry: AllowEntry<'_>) -> bool {
+    scope.is_whole() || report.files.iter().any(|file| entry.is_about(&file.path))
 }
 
-fn annotations(config: &Config) -> Annotations {
-    match config.target {
-        Some(target) if target >= DEFERRED_ANNOTATIONS => Annotations::Deferred,
-        Some(_) | None => Annotations::Evaluated,
+fn dialect(config: &Config, path: &str) -> Dialect {
+    let minor = lowest_minor(config);
+    if is_stub(path) {
+        return Dialect::stub(minor);
     }
+    Dialect::module(minor)
+}
+
+pub(crate) fn lowest_minor(config: &Config) -> u32 {
+    let target = config.target.unwrap_or(DEFAULT_TARGET);
+    if target.major > DEFAULT_TARGET.major {
+        return u32::MAX;
+    }
+    target.minor
+}
+
+pub(crate) fn is_stub(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "pyi")
 }

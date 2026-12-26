@@ -28,7 +28,23 @@ mod tests {
         Module {
             name: name.to_owned(),
             is_package,
+            is_private: false,
+            is_in_package: true,
         }
+    }
+
+    #[test]
+    fn private_names_and_packages_are_read_from_the_folders() {
+        let roots = roots("backend_layout");
+        let read = |path: &str| {
+            let module = roots.module_of(path).expect("a module");
+            (module.is_private, module.is_in_package)
+        };
+        assert_eq!(read("src/backend/_hidden.py"), (true, true));
+        assert_eq!(read("src/backend/__main__.py"), (false, true));
+        assert_eq!(read("src/backend/_vendor/features/jobs.py"), (false, false));
+        assert_eq!(read("scripts/_release.py"), (true, false));
+        assert_eq!(read("scripts/_tools/release.py"), (false, false));
     }
 
     #[test]

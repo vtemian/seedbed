@@ -7,6 +7,7 @@ use seedbed_python::{
 };
 use seedbed_python_ast::{Annotation, Ast};
 
+use crate::Unparsed;
 use crate::binding::{Binding, BindingKind, Declaration};
 use crate::expression;
 use crate::flow::{Flow, Split};
@@ -17,25 +18,40 @@ use crate::quoted::{Quoted, file_range};
 use crate::reference::{Reference, ReferenceKind, Resolution};
 use crate::scope::{Place, Private, Scope, ScopeKind};
 use crate::statement;
-use crate::typing::TypeArguments;
+use crate::typing::{Reading, Readings};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Special {
     Literal,
     Annotated,
-    TypeAlias,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Texts {
+    Plain,
+    Literal,
 }
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Facts {
     pub(crate) scope: Option<ScopeId>,
     pub(crate) reference: Option<ReferenceId>,
+    pub(crate) names_types: bool,
+    pub(crate) in_literal: bool,
 }
 
 pub(crate) struct Pending {
     place: Place,
     annotation: Annotation,
     context: Context,
+    before: Before,
+}
+
+#[derive(Clone, Copy)]
+enum Before {
+    File,
+    Quoted(QuotedId),
+    Unread(Place),
 }
 
 pub(crate) struct Draft {
@@ -53,6 +69,7 @@ pub(crate) struct Draft {
     pub(crate) trees: Vec<Vec<Facts>>,
     pub(crate) specials: HashMap<String, Special>,
     pub(crate) pending: VecDeque<Pending>,
+    pub(crate) unparsed: Vec<Unparsed>,
 }
 
 #[derive(Clone, Copy)]
@@ -63,6 +80,7 @@ pub(crate) struct Context {
     pub(crate) unpacked: bool,
     pub(crate) conditional: bool,
     pub(crate) names_types: bool,
+    pub(crate) texts: Texts,
 }
 
 impl Context {
@@ -98,6 +116,13 @@ impl Context {
             ..self
         }
     }
+
+    pub(crate) fn literal(self) -> Self {
+        Self {
+            texts: Texts::Literal,
+            ..self
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -115,14 +140,16 @@ enum Step {
 pub(crate) struct Walker<'walk> {
     pub(crate) ast: &'walk Ast,
     pub(crate) draft: &'walk mut Draft,
-    pub(crate) types: &'walk TypeArguments,
+    readings: &'walk Readings<'walk>,
+    unread: Option<Readings<'walk>>,
     annotation: Option<&'walk Annotation>,
     outer: Option<QuotedId>,
     tree: Option<QuotedId>,
+    before: Before,
     steps: Vec<Step>,
 }
 
-pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
+pub(crate) fn walk(ast: &Ast, deferred: bool, readings: &Readings<'_>) -> Draft {
     let mut draft = Draft {
         deferred,
         order: 0,
@@ -138,6 +165,7 @@ pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
         trees: Vec::new(),
         specials: HashMap::new(),
         pending: VecDeque::new(),
+        unparsed: Vec::new(),
     };
     draft
         .specials
@@ -145,9 +173,6 @@ pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
     draft
         .specials
         .insert("Annotated".to_owned(), Special::Annotated);
-    draft
-        .specials
-        .insert("TypeAlias".to_owned(), Special::TypeAlias);
     let branch = draft.flow.root();
     draft.scopes.push(Scope {
         kind: ScopeKind::Module,
@@ -164,32 +189,41 @@ pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
         unpacked: false,
         conditional: false,
         names_types: false,
+        texts: Texts::Plain,
     };
     let mut walker = Walker {
         ast,
         draft: &mut draft,
-        types,
+        readings,
+        unread: None,
         annotation: None,
         outer: None,
         tree: None,
+        before: Before::File,
         steps: Vec::new(),
     };
     walker.run(context);
     while let Some(pending) = draft.pending.pop_front() {
-        walk_quoted(&mut draft, pending, types);
+        walk_quoted(&mut draft, pending, readings);
     }
     draft
 }
 
-fn walk_quoted(draft: &mut Draft, pending: Pending, types: &TypeArguments) {
+fn walk_quoted(draft: &mut Draft, pending: Pending, readings: &Readings<'_>) {
     let id = QuotedId::new(draft.quoted.len());
+    let unread = match pending.before {
+        Before::File | Before::Quoted(_) => None,
+        Before::Unread(place) => readings.of_unread(place, pending.annotation.ast()),
+    };
     let mut walker = Walker {
         ast: pending.annotation.ast(),
         draft,
-        types,
+        readings,
+        unread,
         annotation: Some(&pending.annotation),
         outer: pending.place.quoted,
         tree: Some(id),
+        before: pending.before,
         steps: Vec::new(),
     };
     walker.run(pending.context);
@@ -216,11 +250,16 @@ impl<'walk> Walker<'walk> {
 
     fn enter(&mut self, node: NodeId, context: Context) {
         self.locate(node, context.scope);
-        let context = if self.tree.is_none() && self.types.contains(node) {
-            context.names_types(true)
-        } else {
-            context
+        let context = match self.reading(node) {
+            Some(Reading::Type) => context.names_types(true),
+            Some(Reading::Value) => context.names_types(false),
+            Some(Reading::Literal) => context.literal(),
+            Some(Reading::AsAround) | None => context,
         };
+        if let Some(facts) = self.facts(node) {
+            facts.names_types = context.names_types;
+            facts.in_literal = context.texts == Texts::Literal;
+        }
         let ast = self.ast;
         match ast.kind(node) {
             NodeKind::Stmt(statement) => statement::enter(self, node, statement, context),
@@ -417,7 +456,7 @@ impl<'walk> Walker<'walk> {
             let (TypeParam::TypeVar { name, .. }
             | TypeParam::ParamSpec { name, .. }
             | TypeParam::TypeVarTuple { name, .. }) = parameter;
-            self.ast.text(*name) == text
+            self.ast.identifier(*name) == text
         })
     }
 
@@ -470,7 +509,13 @@ impl<'walk> Walker<'walk> {
 
     pub(crate) fn quote(&mut self, node: NodeId, context: Context) {
         let ast = self.ast;
-        let Some(annotation) = ast.quoted_annotation(node) else {
+        let annotation = ast.quoted_annotation(node);
+        if annotation.as_ref().is_none_or(Annotation::is_indented) {
+            let range = self.range(ast.range(node));
+            let place = self.place(node);
+            self.draft.unparsed.push(Unparsed { place, range });
+        }
+        let Some(annotation) = annotation else {
             return;
         };
         let kind = self.draft.scopes[context.scope.at()].kind;
@@ -480,11 +525,33 @@ impl<'walk> Walker<'walk> {
             self.open(ScopeKind::Annotation, node, context)
                 .names_types(true)
         };
+        let before = self.before_quoted(node);
         self.draft.pending.push_back(Pending {
+            before,
             place: self.place(node),
             annotation,
             context,
         });
+    }
+
+    pub(crate) fn reading(&self, node: NodeId) -> Option<Reading> {
+        let quoted = match self.before {
+            Before::File => None,
+            Before::Quoted(id) => Some(id),
+            Before::Unread(_) => return self.unread.as_ref()?.get(Place::file(node)),
+        };
+        self.readings.get(Place { quoted, node })
+    }
+
+    fn before_quoted(&self, text: NodeId) -> Before {
+        let quoted = match self.before {
+            Before::File => None,
+            Before::Quoted(id) => Some(id),
+            Before::Unread(place) => return Before::Unread(place),
+        };
+        let place = Place { quoted, node: text };
+        let known = self.readings.quoted_at(place);
+        known.map_or(Before::Unread(place), Before::Quoted)
     }
 
     pub(crate) fn special(&self, node: NodeId) -> Option<Special> {

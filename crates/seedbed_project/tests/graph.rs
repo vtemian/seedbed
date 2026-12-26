@@ -7,14 +7,14 @@ mod tests {
         ProjectIndex, SourceFile, discover, read_file,
     };
     use seedbed_python_ast::Ast;
-    use seedbed_python_semantic::{Annotations, Semantic};
+    use seedbed_python_semantic::{Dialect, Semantic};
 
     fn facts(folder: &Path, file: &SourceFile, roots: &ModuleRoots) -> FileFacts {
         let source = read_file(&folder.join(&file.path)).expect("the file is readable");
         let Ok(ast) = Ast::read(source) else {
             panic!("refused: {}", file.path);
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         FileFacts::new(file, roots.module_of(&file.path), &ast, &semantic)
     }
 

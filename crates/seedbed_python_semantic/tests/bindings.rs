@@ -2,14 +2,14 @@
 mod tests {
     use seedbed_python_ast::Ast;
     use seedbed_python_semantic::{
-        Annotations, BindingKind, DeclarationKind, Import, ScopeKind, Semantic,
+        BindingKind, DeclarationKind, Dialect, Import, ScopeKind, Semantic,
     };
 
     fn read(source: &str) -> (Ast, Semantic) {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         (ast, semantic)
     }
 
@@ -257,5 +257,19 @@ mod tests {
         assert_eq!(ast.text(first.range), "__a");
         let last = semantic.references().last().unwrap().1;
         assert_eq!(semantic.name(last.name), "__U");
+    }
+
+    #[test]
+    fn a_member_is_found_under_every_name_it_is_imported_as() {
+        let (_, semantic) = read(
+            "from typing import List as L, Set\nimport typing as T\nfrom q import Dict\ndef f():\n    from typing_extensions import List\n",
+        );
+        let typing = ["typing", "typing_extensions"];
+        assert!(semantic.imports_member("L", &typing, "List"));
+        assert!(semantic.imports_member("List", &typing, "List"));
+        assert!(semantic.imports_member("Set", &typing, "Set"));
+        assert!(!semantic.imports_member("Set", &typing, "List"));
+        assert!(!semantic.imports_member("T", &typing, "typing"));
+        assert!(!semantic.imports_member("Dict", &typing, "Dict"));
     }
 }

@@ -4,7 +4,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::ExitCode;
 
-use seedbed_project::{Config, ProjectError, Role, discover};
+use seedbed_project::{Config, ProjectError, Role, Tree, discover};
 use seedbed_rules::{Report, Rule, Runner, all, unexempted};
 
 const UNEXEMPTED: &str = "--unexempted";
@@ -29,20 +29,21 @@ fn listing(project: &Path) -> Result<String, ProjectError> {
 fn run_readable(project: &Path, rules: &[&'static Rule]) -> Result<Vec<Report>, ProjectError> {
     let mut config = Config::load(project)?;
     config.allow.clear();
-    let files = discover(project, &config)?;
+    let tree = Tree::new(project, &config)?;
+    let files = tree.sources(&config)?;
     let runner = Runner {
         root: project,
         config: &config,
         rules,
     };
-    let first = runner.run(files)?;
+    let first = runner.run(files, &tree)?;
     if first.refused.is_empty() {
         return Ok(vec![first]);
     }
     let refused: BTreeSet<&str> = first.refused.iter().map(|id| first.path(*id)).collect();
     let readable = first.files.iter();
     let readable = readable.filter(|file| !refused.contains(file.path.as_str()));
-    let second = runner.run(readable.cloned().collect())?;
+    let second = runner.run(readable.cloned().collect(), &tree)?;
     Ok(vec![second, first])
 }
 

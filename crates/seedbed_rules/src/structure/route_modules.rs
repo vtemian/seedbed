@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 mod calls;
 mod spoken;
 
@@ -136,10 +137,11 @@ impl<'project> Views<'project> {
             return false;
         };
         let index = self.project.index;
-        index
-            .value_sites(name)
-            .iter()
-            .any(|one| one.file == *routes)
+        index.is_half_read(name)
+            || index
+                .value_sites(name)
+                .iter()
+                .any(|one| one.file == *routes)
             || index.calls(name).iter().any(|one| one.file == *routes)
     }
 }
@@ -161,7 +163,7 @@ fn check_routes(module: &Module<'_, '_>, calls: &Calls, found: &mut ProjectDiagn
         if is_import(module.file, *statement) {
             continue;
         }
-        if !is_registration(module, calls, *statement) {
+        if !calls.are_half_read && !is_registration(module, calls, *statement) {
             module.report(*statement, ROUTES_ONLY, found);
             continue;
         }
@@ -303,9 +305,10 @@ fn is_lambda(ast: &Ast, value: NodeId) -> bool {
     matches!(ast.kind(value), NodeKind::Expr(Expr::Lambda { .. }))
 }
 
-fn assignment(ast: &Ast, statement: NodeId) -> Option<(Vec<&str>, NodeId)> {
+fn assignment(ast: &Ast, statement: NodeId) -> Option<(Vec<Cow<'_, str>>, NodeId)> {
     let (targets, value) = bound(ast, statement)?;
-    let names: Option<Vec<&str>> = targets.iter().map(|name| name_text(ast, *name)).collect();
+    let names: Option<Vec<Cow<'_, str>>> =
+        targets.iter().map(|name| name_text(ast, *name)).collect();
     Some((names?, value))
 }
 
@@ -323,11 +326,11 @@ fn bound(ast: &Ast, statement: NodeId) -> Option<(&[NodeId], NodeId)> {
     Some((targets, value))
 }
 
-fn name_text(ast: &Ast, target: NodeId) -> Option<&str> {
+fn name_text(ast: &Ast, target: NodeId) -> Option<Cow<'_, str>> {
     let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(target) else {
         return None;
     };
-    Some(ast.text(*id))
+    Some(ast.identifier(*id))
 }
 
 fn is_import(file: &FileContext<'_>, statement: NodeId) -> bool {

@@ -1,3 +1,23 @@
+mod f_string;
+mod percent;
+mod string_dot_format;
+
 use crate::rule::Rule;
 
-pub(crate) const RULES: &[&Rule] = &[];
+pub(crate) const RULES: &[&Rule] = &[
+    &f_string::F_STRING_MISSING_PLACEHOLDERS,
+    &percent::PERCENT_FORMAT_INVALID_FORMAT,
+    &percent::PERCENT_FORMAT_EXPECTED_MAPPING,
+    &percent::PERCENT_FORMAT_EXPECTED_SEQUENCE,
+    &percent::PERCENT_FORMAT_EXTRA_NAMED_ARGUMENTS,
+    &percent::PERCENT_FORMAT_MISSING_ARGUMENT,
+    &percent::PERCENT_FORMAT_MIXED_POSITIONAL_AND_NAMED,
+    &percent::PERCENT_FORMAT_POSITIONAL_COUNT_MISMATCH,
+    &percent::PERCENT_FORMAT_STAR_REQUIRES_SEQUENCE,
+    &percent::PERCENT_FORMAT_UNSUPPORTED_FORMAT_CHARACTER,
+    &string_dot_format::STRING_DOT_FORMAT_EXTRA_NAMED_ARGUMENTS,
+    &string_dot_format::STRING_DOT_FORMAT_EXTRA_POSITIONAL_ARGUMENTS,
+    &string_dot_format::STRING_DOT_FORMAT_INVALID_FORMAT,
+    &string_dot_format::STRING_DOT_FORMAT_MISSING_ARGUMENTS,
+    &string_dot_format::STRING_DOT_FORMAT_MIXING_AUTOMATIC,
+];

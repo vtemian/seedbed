@@ -91,7 +91,24 @@ fn words(project: &ProjectContext<'_>) -> HashMap<String, Word> {
             }
         }
     }
+    declare_doubtful(project, &mut words);
     words
+}
+
+fn declare_doubtful(project: &ProjectContext<'_>, words: &mut HashMap<String, Word>) {
+    for id in project.index.doubtful() {
+        let definition = project.index.definition(id);
+        let at = definition.file.at();
+        let file = &project.files[at];
+        let found = WORD_CLASSES
+            .iter()
+            .flat_map(|base| members(file, definition.node, base));
+        for word in found {
+            if let Some(known) = words.get_mut(&word) {
+                known.declared.insert(at);
+            }
+        }
+    }
 }
 
 fn heirs(index: &ProjectIndex, wanted: &str) -> HashSet<DefinitionId> {

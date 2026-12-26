@@ -1,6 +1,7 @@
 use seedbed_python::{Expr, NodeId, NodeKind, Operator, Stmt};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::Place;
+use std::borrow::Cow;
 
 use super::Module;
 use super::calls::Calls;
@@ -70,7 +71,7 @@ impl Reached {
 
 struct Arguments<'ast> {
     positional: &'ast [NodeId],
-    named: Vec<(&'ast str, NodeId)>,
+    named: Vec<(Cow<'ast, str>, NodeId)>,
 }
 
 impl Arguments<'_> {
@@ -86,7 +87,7 @@ impl Arguments<'_> {
         let named = self.named.iter().filter(|(name, _)| *name != HEADERS);
         let named = named.map(|(name, value)| Reached {
             node: *value,
-            is_spoken: MESSAGE_KEYS.contains(name) || !is_collection(ast, *value),
+            is_spoken: MESSAGE_KEYS.contains(&&**name) || !is_collection(ast, *value),
         });
         positional.chain(named).collect()
     }
@@ -117,7 +118,7 @@ fn arguments(ast: &Ast, node: NodeId) -> Option<Arguments<'_>> {
         let NodeKind::Keyword(keyword) = ast.kind(*keyword) else {
             return None;
         };
-        Some((ast.text(keyword.arg?), keyword.value))
+        Some((ast.identifier(keyword.arg?), keyword.value))
     });
     Some(Arguments {
         positional: ast.list(*args),
@@ -276,7 +277,7 @@ fn called(file: &FileContext<'_>, reached: Reached, func: NodeId) -> Vec<Reached
         return Vec::new();
     };
     if let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(func) {
-        return match ast.text(*attr) {
+        return match &*ast.identifier(*attr) {
             "format" => vec![reached.with(*value)],
             "join" if arguments.positional.len() == 1 => {
                 vec![reached.with(arguments.positional[0])]
@@ -294,7 +295,7 @@ fn called(file: &FileContext<'_>, reached: Reached, func: NodeId) -> Vec<Reached
     });
     let named = arguments.named.iter().map(|(name, value)| Reached {
         node: *value,
-        is_spoken: MESSAGE_KEYS.contains(name),
+        is_spoken: MESSAGE_KEYS.contains(&&**name),
     });
     positional.chain(named).collect()
 }

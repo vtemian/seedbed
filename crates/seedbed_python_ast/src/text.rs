@@ -1,3 +1,4 @@
+use crate::nfkc;
 use std::borrow::Cow;
 
 const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
@@ -73,9 +74,10 @@ fn characters(bytes: &[u8]) -> usize {
 
 pub(crate) fn identifier(text: &str) -> Cow<'_, str> {
     if text.contains(is_joining) {
-        return Cow::Owned(text.replace(is_joining, ""));
+        let joined = text.replace(is_joining, "");
+        return Cow::Owned(nfkc::normalized(&joined).into_owned());
     }
-    Cow::Borrowed(text)
+    nfkc::normalized(text)
 }
 
 fn is_joining(character: char) -> bool {

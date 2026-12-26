@@ -1,6 +1,32 @@
-first = "ab"
-second = """
-
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
 """
-escaped = "a\x1ab"
-# a comment with  in it
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "​x​"
+b = r"\​"
+c = f"{a}​{b:​}"
+d = """
+line ​
+"""
+# ​
+e = b""

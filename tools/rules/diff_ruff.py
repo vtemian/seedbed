@@ -13,6 +13,7 @@ import tempfile
 import tomllib
 from collections import Counter
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 from corpus import CORPUS, HERE, ROOT, STDLIB, export, projects, standard_library
@@ -35,14 +36,29 @@ HEADING = re.compile(r"^(##|###) (\S+)$", re.MULTILINE)
 SYNTAX_ERROR = "syntax-error"
 RUFF_SYNTAX_ERROR = "invalid-syntax"
 FIXTURES = "fixtures"
-OLDER_FIXTURES = "fixtures-py310"
-TARGETS = ((FIXTURES, "3.14"), (OLDER_FIXTURES, "3.10"))
 PYTHON = (".py", ".pyi")
+STUB = ".pyi"
+BESIDE_A_STUB = "_beside_a_stub"
 STAGE_CONFIG = '[tool.seedbed]\nsource = ["."]\n\n[project]\nrequires-python = ">={lowest}"\n'
 CHUNK = 1000
 ROLES = frozenset({"production", "test", "script", "migration"})
 
 Place = tuple[str, int, int]
+
+
+@dataclass(frozen=True)
+class Run:
+    lowest: str
+    as_stubs: bool = False
+
+
+RUNS = {
+    FIXTURES: Run("3.14"),
+    "fixtures-py313": Run("3.13"),
+    "fixtures-py312": Run("3.12"),
+    "fixtures-py310": Run("3.10"),
+    "fixtures-stubs": Run("3.14", as_stubs=True),
+}
 
 
 @dataclass(frozen=True)
@@ -162,7 +178,28 @@ def not_compared(rules: list[Rule]) -> list[str]:
     return [f"{code}: not compared, not a Python file: {path}" for code, path in rows if code in codes and not path.endswith(PYTHON)]
 
 
-def stage(name: str, lowest: str) -> Path:
+def staged_as(path: str, run: Run) -> str:
+    if not run.as_stubs or not path.endswith(".py"):
+        return path
+    stub = f"{path}i"
+    return f"{BESIDE_A_STUB}/{stub}" if stub in stub_fixtures() else stub
+
+
+@cache
+def stub_fixtures() -> frozenset[str]:
+    copied = RESOURCES / "ruff"
+    found = [path.relative_to(copied).as_posix() for path in copied.rglob(f"*{STUB}")]
+    return frozenset([*found, *(path for _, path, _ in added_fixtures() if path.endswith(STUB))])
+
+
+def rename_modules(folder: Path, run: Run) -> None:
+    for path in sorted(folder.rglob("*.py")):
+        staged = folder / staged_as(path.relative_to(folder).as_posix(), run)
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        path.rename(staged)
+
+
+def stage(name: str, run: Run) -> Path:
     CORPUS.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix=f"ruff-{name}-", dir=CORPUS))
     atexit.register(shutil.rmtree, folder, ignore_errors=True)
@@ -173,7 +210,9 @@ def stage(name: str, lowest: str) -> Path:
             raise SystemExit(f"{source.relative_to(ROOT)}: a fixture is already staged as {path}")
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, folder / path)
-    (folder / "pyproject.toml").write_text(STAGE_CONFIG.format(lowest=lowest))
+    if run.as_stubs:
+        rename_modules(folder, run)
+    (folder / "pyproject.toml").write_text(STAGE_CONFIG.format(lowest=run.lowest))
     return folder
 
 
@@ -197,8 +236,8 @@ def version_of(root: Path) -> str:
     return f"py3{found[1]}"
 
 
-def fixtures_tree(name: str, lowest: str, rules: list[Rule]) -> Tree:
-    root = stage(name, lowest)
+def fixtures_tree(name: str, run: Run, rules: list[Rule]) -> Tree:
+    root = stage(name, run)
     roles, exempt = listing(root)
     everything = sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.suffix in PYTHON)
     wrong = [path for path in everything if roles.get(path) != "production"]
@@ -208,6 +247,7 @@ def fixtures_tree(name: str, lowest: str, rules: list[Rule]) -> Tree:
     missing = [rule.code for rule in rules if not own[rule.name]]
     if missing:
         raise SystemExit(f"no Python fixture for {', '.join(missing)}: add resources/ruff_added/<group>/<CODE>.py")
+    own = {rule: frozenset(staged_as(path, run) for path in paths) for rule, paths in own.items()}
     wanted = {rule.name: frozenset(everything) for rule in rules}
     return Tree(name, root, version_of(root), everything, wanted, own, roles, exempt)
 
@@ -275,8 +315,8 @@ def refused_here(tree: Tree, found: dict[str, Answers]) -> dict[str, str]:
     here = refusals(found[tree.name])
     if tree.name == FIXTURES:
         return here
-    if tree.name == OLDER_FIXTURES:
-        newest = refusals(found[FIXTURES])
+    if run := RUNS.get(tree.name):
+        newest = {staged_as(path, run): reason for path, reason in refusals(found[FIXTURES]).items()}
         paths = here.keys() | newest.keys()
         return {
             f"{tree.name}:{path}": here.get(path, "accepted") for path in paths if here.get(path) != newest.get(path)
@@ -300,7 +340,7 @@ def unaccounted(loaded: list[Tree], found: dict[str, Answers]) -> list[str]:
     return faults + [
         f"{tree.name}: {path}: refused by seedbed: {message}: not listed in {SKIPS.relative_to(ROOT)}"
         for tree in loaded
-        if tree.name not in (FIXTURES, OLDER_FIXTURES)
+        if tree.name not in RUNS
         for path, message in sorted(found[tree.name].seedbed_refused.items())
         if (tree.name, path) not in known
     ]
@@ -352,12 +392,13 @@ def compare(rule: Rule, tree: Tree, found: Answers, expected: dict[str, Predicat
     ours = Counter({place: count for place, count in found.ours[rule.name].items() if place[0] in files})
     theirs = Counter({place: count for place, count in counted.items() if place[0] in files})
     sides = {"seedbed": ours - theirs, "ruff": theirs - ours}
+    both = ours & theirs
     explained: Counter[str] = Counter()
     lines = []
     for side, rows in sides.items():
         for path, line, column in sorted(rows.elements()):
             difference = Difference(
-                side, tree.root / path, path, line, column, places(sides["seedbed"], path), places(sides["ruff"], path)
+                side, tree.root / path, path, line, column, places(sides["seedbed"], path), places(sides["ruff"], path), places(both, path)
             )
             name = next((name for name, holds in expected.items() if holds(difference)), None)
             if name is None:
@@ -386,7 +427,7 @@ def idle(rules: list[Rule], expected: dict[str, dict[str, Predicate]], results: 
 def nothing_to_compare(rules: list[Rule], results: list[Result]) -> list[str]:
     found: Counter[str] = Counter()
     for result in results:
-        if result.tree in (FIXTURES, OLDER_FIXTURES):
+        if result.tree in RUNS:
             found[result.rule] += result.theirs
     return [
         f"{rule.code} {rule.name}: nothing to compare: ruff reports nothing on its fixtures at any target"
@@ -426,7 +467,7 @@ def main() -> int:
         print("no ruff rule is registered")
         return 0
     expected = predicates()
-    loaded = [fixtures_tree(name, lowest, rules) for name, lowest in TARGETS]
+    loaded = [fixtures_tree(name, run, rules) for name, run in RUNS.items()]
     loaded += corpus_trees(rules) if options.corpus else []
     found = {tree.name: answers(tree, rules) for tree in loaded}
     results = [compare(rule, tree, found[tree.name], expected.get(rule.name, {})) for rule in rules for tree in loaded]

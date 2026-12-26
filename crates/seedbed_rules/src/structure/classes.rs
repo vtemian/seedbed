@@ -39,9 +39,14 @@ struct Kinds<'index> {
 
 fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
     let kinds = Kinds::new(project.index);
+    let doubtful = project.index.doubtful();
     let mut classes: HashMap<(FileId, u32), Option<Kind>> = HashMap::new();
     for (id, class) in project.index.definitions() {
         if class.kind != DefinitionKind::Class {
+            continue;
+        }
+        if doubtful.contains(&id) {
+            classes.insert((class.file, class.node.0), None);
             continue;
         }
         let file = &project.files[class.file.at()];

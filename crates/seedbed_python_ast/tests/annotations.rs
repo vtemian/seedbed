@@ -172,4 +172,18 @@ mod tests {
         let annotation = quoted(&file).unwrap();
         assert_eq!(names(annotation.ast()).len(), 20_000);
     }
+
+    #[test]
+    fn an_annotation_tells_whether_its_text_starts_indented() {
+        let indented = |literal: &str| {
+            let annotation = quoted(&read(&format!("x: {literal}\n")));
+            annotation.map(|annotation| annotation.is_indented())
+        };
+        for literal in [r#"" int""#, r#""\tint""#, r#""""\n  int""""#] {
+            assert_eq!(indented(literal), Some(true), "{literal}");
+        }
+        for literal in [r#"""" int""""#, r#""int ""#, r#""\nint""#, r#""(\n int)""#] {
+            assert_eq!(indented(literal), Some(false), "{literal}");
+        }
+    }
 }

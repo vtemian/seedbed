@@ -5,21 +5,23 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
-    use seedbed_project::{Config, Role, SourceFile};
+    use seedbed_project::{Config, Role, SourceFile, Tree};
     use seedbed_rules::{Rule, Runner, all, unexempted};
 
     fn found(root: &Path, source: &str, paths: &[&str], rules: &[&'static Rule]) -> Vec<String> {
         let config = Config::parse(&format!("[tool.seedbed]\nsource = [\"{source}\"]\n"));
+        let config = config.expect("valid");
+        let tree = Tree::new(root, &config).expect("readable");
         let runner = Runner {
             root,
-            config: &config.expect("valid"),
+            config: &config,
             rules,
         };
         let files = paths.iter().map(|path| SourceFile {
             path: (*path).to_owned(),
             role: Role::Production,
         });
-        let report = runner.run(files.collect()).expect("readable");
+        let report = runner.run(files.collect(), &tree).expect("readable");
         let found = report.diagnostics.iter();
         found
             .filter(|found| found.rule == "unused")

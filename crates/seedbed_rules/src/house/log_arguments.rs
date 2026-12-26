@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_project::Role;
@@ -41,6 +42,10 @@ pub(crate) const LOG_ARGUMENTS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
+    let mut calls = file.ast.of_kind(NodeType::Call);
+    if !calls.any(|call| logger_method(file, call).is_some()) {
+        return;
+    }
     let scopes = file.ast.of_kinds(&[
         NodeType::FunctionDef,
         NodeType::AsyncFunctionDef,
@@ -120,7 +125,7 @@ fn track<'run>(file: &FileContext<'run>, node: NodeId, tainted: &mut Tainted<'ru
         tainted.extend(items);
     } else if !keeps {
         for name in names {
-            tainted.remove(name);
+            tainted.remove(&name);
         }
     }
 }
@@ -128,7 +133,7 @@ fn track<'run>(file: &FileContext<'run>, node: NodeId, tainted: &mut Tainted<'ru
 fn stored<'run>(
     file: &FileContext<'run>,
     targets: &[NodeId],
-) -> (HashSet<&'run str>, HashSet<&'run str>) {
+) -> (HashSet<Cow<'run, str>>, HashSet<Cow<'run, str>>) {
     let mut names = HashSet::new();
     let mut items = HashSet::new();
     let mut waiting: Vec<(NodeId, bool)> = targets.iter().map(|target| (*target, false)).collect();
@@ -137,7 +142,7 @@ fn stored<'run>(
             NodeKind::Expr(Expr::Name { id, ctx }) => {
                 let found = if item { &mut items } else { &mut names };
                 if item || matches!(ctx, ExprContext::Store) {
-                    found.insert(file.ast.text(*id));
+                    found.insert(file.ast.identifier(*id));
                 }
             }
             NodeKind::Expr(Expr::Subscript { value, .. }) => waiting.push((*value, true)),
@@ -169,21 +174,12 @@ fn check_call(
     tainted: &Tainted<'_>,
     found: &mut Diagnostics,
 ) {
-    let NodeKind::Expr(Expr::Call {
-        func,
-        args,
-        keywords,
-    }) = file.ast.kind(node)
-    else {
+    let NodeKind::Expr(Expr::Call { args, keywords, .. }) = file.ast.kind(node) else {
         return;
     };
-    let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(*func) else {
+    let Some(method) = logger_method(file, node) else {
         return;
     };
-    let method = file.ast.identifier(*attr);
-    if !is_logger(&last_part(file, *value)) || !LEVELS.contains(&method.as_ref()) {
-        return;
-    }
     let mut values = file.ast.list(*args).to_vec();
     let mut kept = method == "exception";
     for child in file.ast.list(*keywords) {
@@ -192,7 +188,7 @@ fn check_call(
         };
         if keyword
             .arg
-            .is_some_and(|arg| file.ast.text(arg) == "exc_info")
+            .is_some_and(|arg| file.ast.identifier(arg) == "exc_info")
         {
             kept = kept || !is_off(file, keyword.value);
         } else {
@@ -209,6 +205,17 @@ fn check_call(
     if kept {
         report(found, file, node, TRACEBACK.to_owned());
     }
+}
+
+fn logger_method<'run>(file: &FileContext<'run>, call: NodeId) -> Option<Cow<'run, str>> {
+    let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(call) else {
+        return None;
+    };
+    let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = file.ast.kind(*func) else {
+        return None;
+    };
+    let method = file.ast.identifier(*attr);
+    (LEVELS.contains(&method.as_ref()) && is_logger(&last_part(file, *value))).then_some(method)
 }
 
 fn is_logger(receiver: &str) -> bool {

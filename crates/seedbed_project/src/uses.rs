@@ -4,7 +4,7 @@ use seedbed_python::{
     Alias, Expr, ExprContext, IdentifierList, Keyword, NodeId, NodeKind, Operator, Pattern, Stmt,
     TextRange,
 };
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_ast::{Ast, Constant, NodeType};
 use seedbed_python_semantic::{BindingKind, Import, ReferenceKind, Semantic};
 
 use crate::library::READ_BY_LIBRARIES;
@@ -25,6 +25,16 @@ pub(crate) fn names_read(ast: &Ast, semantic: &Semantic) -> HashSet<String> {
     in_tree(ast, &mut names);
     for (_, quoted) in semantic.quoted() {
         in_tree(quoted.annotation.ast(), &mut names);
+    }
+    for text in semantic.forward_texts(ast) {
+        let tree = text.ast();
+        in_tree(tree, &mut names);
+        names.extend(tree.of_kind(NodeType::Name).filter_map(|node| {
+            let NodeKind::Expr(Expr::Name { id, .. }) = tree.kind(node) else {
+                return None;
+            };
+            Some(tree.identifier(*id).into_owned())
+        }));
     }
     let exports = semantic.exports(ast);
     let exported = exports.into_iter().flat_map(|exports| exports.names);

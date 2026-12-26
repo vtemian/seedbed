@@ -8,6 +8,8 @@ use crate::role::{Role, roots};
 pub struct Module {
     pub name: String,
     pub is_package: bool,
+    pub is_private: bool,
+    pub is_in_package: bool,
 }
 
 impl Module {
@@ -105,6 +107,8 @@ impl ModuleRoots {
         Some(Module {
             name: name.replace('/', "."),
             is_package: package.is_some(),
+            is_private: is_private_module(&self.project, path),
+            is_in_package: is_package(&self.project.join(parent(path))),
         })
     }
 
@@ -151,6 +155,25 @@ fn import_folder<'root>(project: &Path, root: &'root str) -> &'root str {
 
 fn is_package(folder: &Path) -> bool {
     folder.join("__init__.py").is_file() || folder.join("__init__.pyi").is_file()
+}
+
+fn is_private_module(project: &Path, path: &str) -> bool {
+    let is_private =
+        |name: &str| name.starts_with('_') && !(name.starts_with("__") && name.ends_with("__"));
+    if !path.split('/').any(is_private) {
+        return false;
+    }
+    let (mut folder, file) = path.rsplit_once('/').unwrap_or((".", path));
+    if is_private(file.rsplit_once('.').map_or(file, |(stem, _)| stem)) {
+        return true;
+    }
+    while folder != "." && is_package(&project.join(folder)) {
+        if is_private(folder.rsplit_once('/').map_or(folder, |(_, name)| name)) {
+            return true;
+        }
+        folder = parent(folder);
+    }
+    false
 }
 
 fn parent(path: &str) -> &str {

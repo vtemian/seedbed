@@ -1,5 +1,4 @@
-use seedbed_python::TextRange;
-use seedbed_python_ast::Definitions;
+use seedbed_python::TokenKind;
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -19,27 +18,32 @@ pub(crate) const NO_SUPPRESSIONS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let definitions = file.ast.definitions();
-    for comment in file.ast.comments() {
-        if comment.shebang || !is_suppression(comment.text) {
-            continue;
-        }
-        let message = format!("lint or type suppression {}", comment.text.trim_end());
-        report_comment(file, &definitions, comment.range, message, found);
-    }
+    report_comments(file, "lint or type suppression", is_suppression, found);
 }
 
-pub(crate) fn report_comment(
+pub(crate) fn report_comments(
     file: &FileContext<'_>,
-    definitions: &Definitions,
-    range: TextRange,
-    message: String,
+    label: &str,
+    is_wanted: fn(&str) -> bool,
     found: &mut Diagnostics,
 ) {
-    let subject = definitions
-        .innermost(range.start)
-        .and_then(|definition| file.ast.dotted_name(definition));
-    found.push_range_within(&file.place, range, subject.as_deref(), message);
+    let mut tokens = file.ast.tokens().iter();
+    if !tokens
+        .any(|token| token.kind == TokenKind::Comment && is_wanted(file.ast.text(token.range)))
+    {
+        return;
+    }
+    let definitions = file.ast.definitions();
+    for comment in file.ast.comments() {
+        if comment.shebang || !is_wanted(comment.text) {
+            continue;
+        }
+        let subject = definitions
+            .innermost(comment.range.start)
+            .and_then(|definition| file.ast.dotted_name(definition));
+        let message = format!("{label} {}", comment.text.trim_end());
+        found.push_range_within(&file.place, comment.range, subject.as_deref(), message);
+    }
 }
 
 pub(crate) fn is_suppression(comment: &str) -> bool {

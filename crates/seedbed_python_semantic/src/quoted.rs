@@ -37,3 +37,19 @@ pub(crate) fn reported_range(quoted: &[Quoted], within: QuotedId, range: TextRan
     }
     range
 }
+
+pub(crate) fn verbatim_range(
+    quoted: &[Quoted],
+    within: QuotedId,
+    range: TextRange,
+) -> Option<TextRange> {
+    let mut next = Some(within);
+    while let Some(id) = next {
+        let quoted = &quoted[id.at()];
+        if quoted.annotation.rewritten().is_some() {
+            return None;
+        }
+        next = quoted.place.quoted;
+    }
+    Some(file_range(quoted, Some(within), range))
+}

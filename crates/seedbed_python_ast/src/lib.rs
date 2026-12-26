@@ -6,6 +6,7 @@ mod definitions;
 mod index;
 mod kinds;
 mod literal;
+mod nfkc;
 mod node_type;
 mod number;
 mod string;
@@ -159,6 +160,11 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn literal_text(&self, range: TextRange) -> Cow<'_, str> {
+        self.strings().text(range)
+    }
+
+    #[must_use]
     pub fn constant(&self, id: NodeId) -> Option<Constant<'_>> {
         let literal = self.literal(id)?;
         let text = self.text(literal.range);
@@ -275,12 +281,12 @@ impl Ast {
     }
 
     #[must_use]
-    pub fn function_name(&self, function: NodeId) -> Option<&str> {
+    pub fn function_name(&self, function: NodeId) -> Option<Cow<'_, str>> {
         if let NodeKind::Stmt(
             Stmt::FunctionDef { name, .. } | Stmt::AsyncFunctionDef { name, .. },
         ) = self.kind(function)
         {
-            return Some(self.text(*name));
+            return Some(self.identifier(*name));
         }
         None
     }
@@ -309,9 +315,9 @@ impl Ast {
             .max_by_key(|definition| self.position(*definition))
     }
 
-    fn definition_name(&self, id: NodeId) -> Option<&str> {
+    fn definition_name(&self, id: NodeId) -> Option<Cow<'_, str>> {
         if let NodeKind::Stmt(Stmt::ClassDef { name, .. }) = self.kind(id) {
-            return Some(self.text(*name));
+            return Some(self.identifier(*name));
         }
         self.function_name(id)
     }

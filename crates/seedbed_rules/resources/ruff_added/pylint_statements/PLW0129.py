@@ -1,0 +1,11 @@
+assert "a" "b"
+assert "" ""
+assert b""
+assert f""
+assert f"{x}"
+assert f"a{x}"
+assert f"" "a"
+assert f"{x}" ""
+assert ("x"), "y"
+assert 1
+assert x, "message"

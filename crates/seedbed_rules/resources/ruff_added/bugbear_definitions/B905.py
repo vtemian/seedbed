@@ -1,0 +1,25 @@
+import builtins
+import itertools
+
+zip(*x)
+zip(a)
+zip(a, b, **k)
+zip(a, b, strict=True)
+builtins.zip(a, b)
+zip(a, itertools.cycle(b))
+zip(itertools.count(), b)
+zip(itertools.repeat(1), b)
+zip(itertools.repeat(1, None), b)
+zip(itertools.repeat(1, times=None), b)
+zip(itertools.repeat(1, 2), b)
+zip(a, b, c)
+x: "zip(a, b)" = 1
+map(f, a, b)
+map(f, *a)
+map(f, a)
+map(f, itertools.count(), b)
+map(itertools.count(), a, b)
+itertools.batched(a, 2)
+itertools.batched(itertools.cycle(a), 2)
+itertools.batched(*a)
+itertools.batched(a, 2, strict=False)

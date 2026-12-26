@@ -74,4 +74,5 @@ pub struct Declaration {
     pub range: TextRange,
     pub node: NodeId,
     pub scope: ScopeId,
+    pub(crate) order: usize,
 }

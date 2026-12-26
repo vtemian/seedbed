@@ -1,4 +1,32 @@
-first = "ab"
-second = r"[0m"
-escaped = "a\x1bb"
-# a comment with  in it
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "​x​"
+b = r"\​"
+c = f"{a}​{b:​}"
+d = """
+line ​
+"""
+# ​
+e = b""

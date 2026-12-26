@@ -1,13 +1,14 @@
 use std::borrow::Cow;
 
-use seedbed_python::{Expr, NodeKind, Stmt};
+use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Ast;
 
 use crate::Semantic;
 use crate::binding::{Binding, BindingKind};
 use crate::id::{ImportId, ScopeId, SymbolId};
 use crate::import::Import;
-use crate::meaning::add_reached;
+use crate::meaning::{add_reached, is_ever};
+use crate::reaching::ENOUGH;
 use crate::reference::{Reference, Resolution};
 use crate::resolve::of_module;
 use crate::scope::{Place, ScopeKind, ancestors};
@@ -31,7 +32,7 @@ impl QualifiedName {
         self.root == Root::Absolute && self.path == path
     }
 
-    fn absolute(path: String) -> Self {
+    pub(crate) fn absolute(path: String) -> Self {
         Self {
             root: Root::Absolute,
             path,
@@ -51,6 +52,15 @@ pub(crate) struct Named<'model> {
     names: Vec<Cow<'model, QualifiedName>>,
     attributes: Vec<Cow<'model, str>>,
     is_unsure: bool,
+    enough: Option<usize>,
+    most: Option<usize>,
+    scanned: usize,
+    is_cut: bool,
+}
+
+pub struct NamesWithin {
+    pub names: Option<Vec<QualifiedName>>,
+    pub scanned: usize,
 }
 
 impl<'model> Named<'model> {
@@ -74,6 +84,23 @@ impl<'model> Named<'model> {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.names.is_empty()
+    }
+
+    pub(crate) fn enough(&self) -> Option<usize> {
+        self.enough
+    }
+
+    pub(crate) fn left(&self) -> Option<usize> {
+        self.most.map(|most| most.saturating_sub(self.scanned))
+    }
+
+    pub(crate) fn scan(&mut self, scanned: usize, is_cut: bool) {
+        self.scanned += scanned;
+        self.is_cut |= is_cut;
+    }
+
+    fn is_mixed(&self) -> bool {
+        self.is_unsure || self.names.len() > 1
     }
 
     pub(crate) fn only(self) -> Option<QualifiedName> {
@@ -102,19 +129,49 @@ impl<'model> Named<'model> {
     }
 
     fn holds(&self, path: &str) -> bool {
-        let mut rest = path;
-        for attribute in &self.attributes {
-            let before = rest.strip_suffix(attribute.as_ref());
-            let Some(before) = before.and_then(|before| before.strip_suffix('.')) else {
-                return false;
-            };
-            rest = before;
-        }
-        self.names.iter().any(|name| name.is(rest))
+        let of_head = without(path, &self.attributes);
+        of_head.is_some_and(|path| self.names.iter().any(|name| name.is(path)))
     }
 }
 
+fn without<'path>(path: &'path str, attributes: &[Cow<'_, str>]) -> Option<&'path str> {
+    let mut rest = path;
+    for attribute in attributes {
+        rest = rest.strip_suffix(attribute.as_ref())?.strip_suffix('.')?;
+    }
+    Some(rest)
+}
+
+fn is_never(model: &Semantic, ast: &Ast, place: Place, paths: &[&str]) -> bool {
+    let tree = model.tree(ast, place);
+    let node = head(tree, place.node);
+    let reference = model.reference_at(Place { node, ..place });
+    let resolution = reference.map(|id| model.reference(id).resolution);
+    let Some(Resolution::Symbol(symbol)) = resolution else {
+        return false;
+    };
+    let attributes = attributes(tree, place.node);
+    let of_head: Vec<&str> = paths
+        .iter()
+        .filter_map(|path| without(path, &attributes))
+        .collect();
+    !is_ever(model, ast, symbol, &of_head)
+}
+
+fn attributes(tree: &Ast, node: NodeId) -> Vec<Cow<'_, str>> {
+    let mut found = Vec::new();
+    let mut node = node;
+    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = tree.kind(node) {
+        found.push(tree.identifier(*attr));
+        node = *value;
+    }
+    found
+}
+
 pub(crate) fn may_name(model: &Semantic, ast: &Ast, place: Place, paths: &[&str]) -> bool {
+    if is_never(model, ast, place, paths) {
+        return false;
+    }
     let named = named(model, ast, place);
     if paths.iter().any(|path| named.holds(path)) {
         return true;
@@ -141,12 +198,60 @@ pub(crate) fn named<'model>(
     ast: &'model Ast,
     place: Place,
 ) -> Named<'model> {
-    let tree = model.tree(ast, place);
-    let mut found = Named::default();
-    let mut node = place.node;
+    add_all(model, ast, place, Named::default())
+}
+
+pub(crate) fn names_within(model: &Semantic, ast: &Ast, place: Place, most: usize) -> NamesWithin {
+    let named = add_all(model, ast, place, starting(None, Some(most)));
+    NamesWithin {
+        scanned: named.scanned,
+        names: (!named.is_cut).then(|| named.every()),
+    }
+}
+
+fn starting<'model>(enough: Option<usize>, most: Option<usize>) -> Named<'model> {
+    Named {
+        enough,
+        most,
+        ..Named::default()
+    }
+}
+
+pub(crate) fn only(model: &Semantic, ast: &Ast, place: Place) -> Option<QualifiedName> {
+    let is_mixed = is_bound_often(model, ast, place)
+        && add_all(model, ast, place, starting(Some(ENOUGH), None)).is_mixed();
+    if is_mixed {
+        return None;
+    }
+    named(model, ast, place).only()
+}
+
+fn is_bound_often(model: &Semantic, ast: &Ast, place: Place) -> bool {
+    let node = head(model.tree(ast, place), place.node);
+    let reference = model.reference_at(Place { node, ..place });
+    reference.is_some_and(|id| {
+        let resolution = model.reference(id).resolution;
+        matches!(resolution, Resolution::Symbol(symbol)
+            if model.symbol(symbol).bindings.len() > ENOUGH)
+    })
+}
+
+fn head(tree: &Ast, node: NodeId) -> NodeId {
+    let mut node = node;
     while let NodeKind::Expr(Expr::Attribute { value, .. }) = tree.kind(node) {
         node = *value;
     }
+    node
+}
+
+fn add_all<'model>(
+    model: &'model Semantic,
+    ast: &'model Ast,
+    place: Place,
+    mut found: Named<'model>,
+) -> Named<'model> {
+    let tree = model.tree(ast, place);
+    let node = head(tree, place.node);
     let Some(reference) = model.reference_at(Place { node, ..place }) else {
         return found;
     };
@@ -154,11 +259,7 @@ pub(crate) fn named<'model>(
     if found.is_empty() {
         return found;
     }
-    let mut node = place.node;
-    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = tree.kind(node) {
-        found.attributes.push(tree.identifier(*attr));
-        node = *value;
-    }
+    found.attributes = attributes(tree, place.node);
     found
 }
 
@@ -170,14 +271,15 @@ fn add_names<'model>(
 ) {
     match reference.resolution {
         Resolution::Symbol(symbol) => add_symbol(model, ast, (symbol, reference), found),
-        Resolution::Builtin => found.add_builtin(model.name(reference.name)),
+        Resolution::Builtin | Resolution::BuiltinOrStar => {
+            found.add_builtin(model.name(reference.name));
+        }
         Resolution::ClassCell(scope) => {
             let path = definition_path(model, ast, scope);
             found.add(path.map(|path| Cow::Owned(QualifiedName::local(path))));
         }
         Resolution::ClassAttribute
         | Resolution::ModuleAttribute
-        | Resolution::BuiltinOrStar
         | Resolution::StarImport
         | Resolution::Unresolved => {}
     }
@@ -195,19 +297,14 @@ fn add_symbol<'model>(
     let symbol = model.symbol(id);
     let name = model.name(symbol.name);
     if model.scope(symbol.scope).kind == ScopeKind::Module {
-        if model.stars.is_empty() {
-            found.add_builtin(name);
-        } else {
-            found.add(None);
-        }
+        found.add_builtin(name);
         return;
     }
     match of_module(model, symbol.name) {
         Resolution::Symbol(outside) => {
             add_symbol(model, ast, (outside, reference), found);
         }
-        Resolution::Builtin => found.add_builtin(name),
-        Resolution::BuiltinOrStar => found.add(None),
+        Resolution::Builtin | Resolution::BuiltinOrStar => found.add_builtin(name),
         Resolution::ClassCell(_)
         | Resolution::ClassAttribute
         | Resolution::ModuleAttribute
@@ -244,7 +341,7 @@ pub(crate) fn of_binding(model: &Semantic, ast: &Ast, binding: &Binding) -> Opti
     }
 }
 
-fn of_import(model: &Semantic, id: ImportId) -> QualifiedName {
+pub(crate) fn of_import(model: &Semantic, id: ImportId) -> QualifiedName {
     match model.import(id) {
         Import::Module {
             path,

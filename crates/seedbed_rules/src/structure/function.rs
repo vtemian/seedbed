@@ -69,7 +69,7 @@ pub(super) fn functions<'run>(
             id,
             file,
             definition,
-            name: file.ast.function_name(definition.node)?,
+            name: definition.name.rsplit('.').next()?,
             body: file.ast.list(*body),
         })
     })
@@ -200,6 +200,9 @@ pub(super) fn only_call<'run>(
     function: &Function<'_>,
 ) -> Option<&'run CallSite> {
     let name = &function.definition.name;
+    if index.is_half_read(name) {
+        return None;
+    }
     let [site] = index.calls(name) else {
         return None;
     };

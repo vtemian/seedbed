@@ -2,13 +2,13 @@
 mod tests {
     use seedbed_python::{Expr, NodeId, NodeKind};
     use seedbed_python_ast::Ast;
-    use seedbed_python_semantic::{Annotations, Place, ScopeKind, Semantic};
+    use seedbed_python_semantic::{Dialect, Place, ScopeKind, Semantic};
 
     fn read(source: &str) -> (Ast, Semantic) {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         (ast, semantic)
     }
 
@@ -87,7 +87,7 @@ mod tests {
             panic!("refused");
         };
         let place = Place::file(name(&ast, "ann"));
-        let eager = Semantic::new(&ast, Annotations::Evaluated);
+        let eager = Semantic::new(&ast, Dialect::module(10));
         let scope = eager.scope_of(place).unwrap();
         assert_eq!(eager.scope(scope).kind, ScopeKind::Module);
         assert!(eager.runs_on_import(place));
@@ -97,7 +97,7 @@ mod tests {
             panic!("refused");
         };
         let place = Place::file(name(&ast, "ann"));
-        let future = Semantic::new(&ast, Annotations::Evaluated);
+        let future = Semantic::new(&ast, Dialect::module(10));
         let scope = future.scope_of(place).unwrap();
         assert_eq!(future.scope(scope).kind, ScopeKind::Annotation);
         assert!(!future.runs_on_import(place));

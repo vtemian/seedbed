@@ -2,13 +2,13 @@
 mod tests {
     use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
     use seedbed_python_ast::{Ast, NodeType};
-    use seedbed_python_semantic::{Annotations, Place, QualifiedName, Root, Semantic};
+    use seedbed_python_semantic::{Dialect, Place, QualifiedName, Root, Semantic};
 
     fn read(source: &str) -> (Ast, Semantic) {
         let Ok(ast) = Ast::read(source.into()) else {
             panic!("refused: {source}");
         };
-        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let semantic = Semantic::new(&ast, Dialect::module(14));
         (ast, semantic)
     }
 
@@ -124,22 +124,23 @@ mod tests {
     }
 
     #[test]
-    fn a_builtin_may_come_from_a_star_import() {
+    fn a_star_import_does_not_hide_a_builtin() {
         for source in [
             "from os import *\nopen\n",
+            "from os import *\nclass C:\n  open\n",
+            "from os import *\ndef f():\n  open\n",
+        ] {
+            assert_eq!(one(source).as_deref(), Some("builtins.open"), "{source}");
+        }
+        for source in [
             "from os import *\nif a: open = 1\nopen\n",
             "from os import *\nclass C:\n  if a: open = 1\n  open\n",
-            "from os import *\nclass C:\n  open\n",
             "open\nfrom os import *\nopen = 1\n",
         ] {
-            assert_eq!(one(source), None, "{source}");
             let names = all(source);
-            assert!(!names.contains(&"builtins.open".to_owned()), "{source}");
+            assert!(names.contains(&"builtins.open".to_owned()), "{source}");
         }
-        assert_eq!(
-            one("from os import *\nimport builtins\nbuiltins.open\n").as_deref(),
-            Some("builtins.open")
-        );
+        assert_eq!(one("from os import *\nzzz\n"), None);
     }
 
     #[test]

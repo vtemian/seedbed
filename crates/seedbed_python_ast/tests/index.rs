@@ -159,7 +159,7 @@ mod tests {
     #[test]
     fn functions_come_in_depth_first_order_with_their_names() {
         let ast = read(SOURCE);
-        let names: Vec<&str> = ast
+        let names: Vec<_> = ast
             .functions()
             .filter_map(|id| ast.function_name(id))
             .collect();

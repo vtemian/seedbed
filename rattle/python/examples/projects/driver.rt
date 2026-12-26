@@ -21,6 +21,9 @@ pub(super) fn run(mut parse: impl FnMut(&[u8]) -> Option<usize>) -> io::Result<(
             println!("reject\t{path}");
         }
     }
+    let start = Instant::now();
+    drop(parse);
+    elapsed += start.elapsed();
     let nanos = elapsed.as_nanos();
     println!("result\t{files}\t{bytes}\t{tokens}\t{nanos}");
     for line in fs::read_to_string("/proc/self/status")?.lines() {

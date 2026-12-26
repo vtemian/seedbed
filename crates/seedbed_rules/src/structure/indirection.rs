@@ -184,13 +184,14 @@ fn recursive_roots(project: &ProjectContext<'_>, roots: &Roots) -> HashSet<Defin
         members.insert((definition.file, definition.node.0), root);
     }
     let is_recursive = |root: &DefinitionId| {
-        let calls = index.calls(&index.definition(*root).name).iter();
-        let callers = calls.filter_map(|site| {
+        let name = &index.definition(*root).name;
+        let calls = index.calls(name).iter();
+        let mut callers = calls.filter_map(|site| {
             let ast = project.files[site.file.at()].ast;
             let caller = outermost(ast, index.definition(site.function?).node);
             members.get(&(site.file, caller.0))
         });
-        callers.into_iter().any(|member| member == root)
+        index.is_half_read(name) || callers.any(|member| member == root)
     };
     every.iter().copied().filter(is_recursive).collect()
 }

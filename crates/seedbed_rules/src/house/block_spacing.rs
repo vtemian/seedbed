@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
@@ -108,11 +109,11 @@ fn header(ast: &Ast, block: NodeId) -> Vec<NodeId> {
     found
 }
 
-fn names_under(ast: &Ast, mut waiting: Vec<NodeId>) -> HashSet<&str> {
+fn names_under(ast: &Ast, mut waiting: Vec<NodeId>) -> HashSet<Cow<'_, str>> {
     let mut names = HashSet::new();
     while let Some(node) = waiting.pop() {
         if let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(node) {
-            names.insert(ast.text(*id));
+            names.insert(ast.identifier(*id));
         }
         waiting.extend(ast.children(node));
     }

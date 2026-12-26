@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use seedbed_project::{PathPattern, Role};
@@ -96,7 +97,7 @@ fn check_file(file: &FileContext<'_>, found: &mut Diagnostics) {
 fn add_starts(
     file: &FileContext<'_>,
     node: NodeId,
-    aliases: &HashSet<&str>,
+    aliases: &HashSet<Cow<'_, str>>,
     starts: &mut Vec<Start>,
 ) {
     let named = |name: String| Start { node, name };
@@ -202,14 +203,14 @@ fn qualified(file: &FileContext<'_>, node: NodeId) -> Option<String> {
     Some(name.path)
 }
 
-fn is_os(file: &FileContext<'_>, value: NodeId, aliases: &HashSet<&str>) -> bool {
+fn is_os(file: &FileContext<'_>, value: NodeId, aliases: &HashSet<Cow<'_, str>>) -> bool {
     let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(value) else {
         return false;
     };
-    aliases.contains(file.ast.text(*id)) || qualified(file, value).as_deref() == Some("os")
+    aliases.contains(&*file.ast.identifier(*id)) || qualified(file, value).as_deref() == Some("os")
 }
 
-fn os_aliases<'run>(file: &FileContext<'run>) -> HashSet<&'run str> {
+fn os_aliases<'run>(file: &FileContext<'run>) -> HashSet<Cow<'run, str>> {
     let mut aliases = HashSet::new();
     for node in file.ast.of_kind(NodeType::Assign) {
         let NodeKind::Stmt(Stmt::Assign { targets, value, .. }) = file.ast.kind(node) else {
@@ -220,7 +221,7 @@ fn os_aliases<'run>(file: &FileContext<'run>) -> HashSet<&'run str> {
         }
         for target in file.ast.list(*targets) {
             if let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(*target) {
-                aliases.insert(file.ast.text(*id));
+                aliases.insert(file.ast.identifier(*id));
             }
         }
     }

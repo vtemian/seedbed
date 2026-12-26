@@ -6,7 +6,7 @@ mod tests {
 
     use seedbed_rules::{Origin, all};
 
-    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
+    const ONE: &str = "def load(rows: list[int]) -> object:\n    for row in rows:\n        if row:\n            yield row\n\n\n__all__ = [\"load\"]\n";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
     const CONFIG: &str =
         "[project]\nrequires-python = \">=3.14\"\n[tool.seedbed]\nsource = [\"apps\"]\n";

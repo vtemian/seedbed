@@ -36,7 +36,7 @@ pub(crate) fn too_deep(ast: &Ast, function: NodeId) -> Vec<NodeId> {
     let mut waiting = vec![(function, 0)];
     while let Some((parent, depth)) = waiting.pop() {
         for child in ast.children(parent) {
-            if ast.opens_scope(child) {
+            if ast.opens_scope(child) || matches!(ast.kind(child), NodeKind::Expr(_)) {
                 continue;
             }
             let level = level_of(ast, parent, child, depth);

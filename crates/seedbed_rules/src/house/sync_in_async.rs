@@ -86,8 +86,14 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let NodeKind::Expr(Expr::Call { func, args, .. }) = file.ast.kind(node) else {
             continue;
         };
-        let names = qualified(file, *func);
-        if blocked.contains(&node.0) {
+        let is_blocked = blocked.contains(&node.0);
+        let is_attribute = matches!(file.ast.kind(*func), NodeKind::Expr(Expr::Attribute { .. }));
+        let names = if is_blocked || !is_attribute {
+            qualified(file, *func)
+        } else {
+            Vec::new()
+        };
+        if is_blocked {
             check_blocking(file, node, &names, found);
             check_path_open(file, node, *func, &mut attributes, found);
         }
@@ -100,32 +106,31 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
 
 fn async_nodes(ast: &Ast) -> HashSet<u32> {
     let mut found = HashSet::new();
-    let mut waiting = vec![(ast.root(), false)];
-    while let Some((parent, inside)) = waiting.pop() {
-        for child in ast.children(parent) {
-            let inside = runs_async(ast, parent, child).unwrap_or(inside);
-            if inside {
-                found.insert(child.0);
-            }
-            waiting.push((child, inside));
-        }
+    let bodies = |function| {
+        let children = ast.children(function);
+        children.filter(|child| ast.field(*child) == Some(Field::Body))
+    };
+    let mut waiting: Vec<NodeId> = ast
+        .of_kind(NodeType::AsyncFunctionDef)
+        .flat_map(bodies)
+        .collect();
+    while let Some(node) = waiting.pop() {
+        found.insert(node.0);
+        let is_function = is_function(ast.kind(node));
+        let children = ast.children(node);
+        waiting.extend(
+            children.filter(|child| !is_function || ast.field(*child) != Some(Field::Body)),
+        );
     }
     found
 }
 
-fn runs_async(ast: &Ast, parent: NodeId, child: NodeId) -> Option<bool> {
-    if ast.field(child) != Some(Field::Body) {
-        return None;
-    }
-    let kind = ast.kind(parent);
-    if matches!(kind, NodeKind::Stmt(Stmt::AsyncFunctionDef { .. })) {
-        return Some(true);
-    }
-    let is_sync = matches!(
+fn is_function(kind: &NodeKind) -> bool {
+    matches!(
         kind,
-        NodeKind::Stmt(Stmt::FunctionDef { .. }) | NodeKind::Expr(Expr::Lambda { .. })
-    );
-    is_sync.then_some(false)
+        NodeKind::Stmt(Stmt::FunctionDef { .. } | Stmt::AsyncFunctionDef { .. })
+            | NodeKind::Expr(Expr::Lambda { .. })
+    )
 }
 
 fn qualified(file: &FileContext<'_>, node: NodeId) -> Vec<String> {

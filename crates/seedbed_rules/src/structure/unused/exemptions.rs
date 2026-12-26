@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 use seedbed_project::{
     Definition, DefinitionId, FileId, ProjectIndex, Resolved, Unread, UnreadKind,
@@ -7,7 +6,7 @@ use seedbed_project::{
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant, NodeType};
 
-use crate::run::{FileContext, ProjectContext};
+use crate::run::{self, FileContext, ProjectContext};
 use crate::structure::bases::{
     ANNOTATED, ATTRS_CLASSES, CHOICES, DATACLASSES, FRAMEWORKS, MODELS, PROTOCOLS, SCHEMAS,
 };
@@ -80,16 +79,21 @@ pub(super) struct Exemptions<'run> {
 impl<'run> Exemptions<'run> {
     pub(super) fn new(project: &'run ProjectContext<'run>) -> Self {
         let index = project.index;
+        let doubtful = index.doubtful();
         let mut annotated = index.descendants(ANNOTATED);
+        annotated.extend(&doubtful);
         let records = index
             .definitions()
             .filter(|(_, one)| is_decorated(one, DATACLASSES) || is_protocol(one));
         annotated.extend(records.map(|(id, _)| id));
         let mut declarative = index.descendants(&[SCHEMAS, MODELS, CHOICES, FRAMEWORKS].concat());
+        declarative.extend(&doubtful);
         let attrs = index
             .definitions()
             .filter(|(_, one)| is_decorated(one, ATTRS_CLASSES));
         declarative.extend(attrs.map(|(id, _)| id));
+        let mut type_decorators = index.descendants(TYPE_DECORATORS);
+        type_decorators.extend(&doubtful);
         Self {
             project,
             definitions: index
@@ -98,7 +102,7 @@ impl<'run> Exemptions<'run> {
                 .collect(),
             annotated,
             declarative,
-            type_decorators: index.descendants(TYPE_DECORATORS),
+            type_decorators,
             configured: configured(project),
         }
     }
@@ -181,7 +185,7 @@ impl<'run> Exemptions<'run> {
             owner.is_some_and(|owner| is_protocol(self.project.index.definition(owner)))
         };
         has_no_body(file, function)
-            && (is_stub_file(file.place.path)
+            && (run::is_stub(file.place.path)
                 || is_decorated(definition, OVERLOADS)
                 || is_in_protocol())
     }
@@ -233,20 +237,16 @@ impl<'run> Exemptions<'run> {
     }
 }
 
-fn is_stub_file(path: &str) -> bool {
-    Path::new(path)
-        .extension()
-        .is_some_and(|extension| extension == "pyi")
-}
-
 fn is_decorated(definition: &Definition, names: &[&str]) -> bool {
-    let mut found = definition.decorators.iter().flat_map(|one| &one.names);
-    found.any(|name| names.contains(&name.as_str()))
+    let is_named = |name: &String| names.contains(&name.as_str());
+    let mut found = definition.decorators.iter();
+    found.any(|one| one.is_half_read || one.names.iter().any(is_named))
 }
 
 fn is_protocol(definition: &Definition) -> bool {
-    let mut found = definition.bases.iter().flat_map(|one| &one.names);
-    found.any(|name| PROTOCOLS.contains(&name.as_str()))
+    let is_named = |name: &String| PROTOCOLS.contains(&name.as_str());
+    let mut found = definition.bases.iter();
+    found.any(|one| one.is_half_read || one.names.iter().any(is_named))
 }
 
 fn registers(decorator: &str) -> bool {

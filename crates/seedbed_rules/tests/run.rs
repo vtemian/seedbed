@@ -9,7 +9,7 @@ mod tests {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use seedbed_project::{Config, ProjectError, Role, SourceFile};
+    use seedbed_project::{Config, ProjectError, Role, SourceFile, Tree};
     use seedbed_python::{Expr, NodeKind, TextRange};
     use seedbed_python_ast::Position;
     use seedbed_python_semantic::Place;
@@ -58,7 +58,7 @@ mod tests {
     fn functions(file: &FileContext<'_>, found: &mut Diagnostics) {
         for function in file.ast.functions() {
             let name = file.ast.function_name(function).unwrap_or_default();
-            found.push(file, function, name.to_owned());
+            found.push(file, function, name.into_owned());
         }
     }
 
@@ -180,16 +180,17 @@ mod tests {
         rules: &[&'static Rule],
     ) -> Result<Report, ProjectError> {
         let text = format!("{metadata}[tool.seedbed]\nsource = [\".\"]\n");
+        let config = Config::parse(&text).expect("valid");
         let runner = Runner {
             root,
-            config: &Config::parse(&text).expect("valid"),
+            config: &config,
             rules,
         };
         let files = files.iter().map(|(path, role)| SourceFile {
             path: (*path).to_owned(),
             role: *role,
         });
-        runner.run(files.collect())
+        runner.run(files.collect(), &Tree::new(root, &config)?)
     }
 
     fn rows(report: &Report) -> Vec<String> {
@@ -344,7 +345,7 @@ mod tests {
         let root = project(
             "refused",
             &[
-                ("a.py", b"def run(): pass\n"),
+                ("a.py", b"def run() -> None: pass\n"),
                 ("b.py", b"def g(): pass\nx = = 1\n"),
             ],
         );
@@ -444,9 +445,11 @@ mod tests {
             "settings = \"django.conf.settings\"\n",
             "source = [\".\"]\n",
         );
+        let config = Config::parse(keys).expect("valid");
+        let tree = Tree::new(&root, &config).expect("readable");
         let runner = Runner {
             root: &root,
-            config: &Config::parse(keys).expect("valid"),
+            config: &config,
             rules: all(),
         };
         let files = vec![SourceFile {
@@ -454,7 +457,7 @@ mod tests {
             role: Role::Production,
         }];
         let started = Instant::now();
-        let report = runner.run(files).expect("readable");
+        let report = runner.run(files, &tree).expect("readable");
         assert!(started.elapsed() < Duration::from_mins(1));
         let nested = rows(&report)
             .iter()
@@ -618,7 +621,14 @@ mod tests {
             path: "a.py".to_owned(),
             role: Role::Production,
         }];
-        assert!(runner.run(files).expect("readable").diagnostics.is_empty());
+        let tree = Tree::new(&root, &config).expect("readable");
+        assert!(
+            runner
+                .run(files, &tree)
+                .expect("readable")
+                .diagnostics
+                .is_empty()
+        );
     }
 
     #[test]
@@ -673,12 +683,13 @@ mod tests {
                 "{entry}:0:0: process-starts: allow entry `{entry}` matches no finding; delete it"
             )
         };
+        let tree = Tree::new(&root, &config).expect("readable");
         let whole = runner
-            .run(files(&["run.py", "clean.py"]))
+            .run(files(&["run.py", "clean.py"]), &tree)
             .expect("readable");
         assert_eq!(rows(&whole), [stale("clean.py")]);
         let refused = runner
-            .run(files(&["run.py", "clean.py", "broken.py"]))
+            .run(files(&["run.py", "clean.py", "broken.py"]), &tree)
             .expect("readable");
         assert_eq!(
             rows(&refused),

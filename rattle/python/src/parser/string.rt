@@ -1595,7 +1595,7 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
 mod tests {
     use super::{Parser, TokenKind, format_raw, prepare_format};
     use crate::lexer::tokenize;
-    use crate::parser::{parse, start_owned, start_parser};
+    use crate::parser::{ParseBuffers, parse, start_owned, start_parser};
 
     fn prepared(source: &str) -> Parser {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
@@ -1637,7 +1637,8 @@ mod tests {
         let Ok(mut borrowed) = start_parser(&tokens) else {
             panic!("invalid borrowed tokens");
         };
-        let Ok(mut owned) = start_owned(tokens) else {
+        let mut buffers = ParseBuffers::new();
+        let Ok(mut owned) = start_owned(tokens, &mut buffers) else {
             panic!("invalid owned tokens");
         };
         assert_eq!(raw_flags(&text, &mut borrowed), [true; 16]);

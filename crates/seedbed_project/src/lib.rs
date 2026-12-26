@@ -24,7 +24,7 @@ pub use config::{
 };
 pub use contract::{IgnoredImport, Layer, LayerModule, ModuleExpression};
 pub use discover::{
-    Listing, SourceFile, discover, hidden_by_ignores, listed_files, templates, unmatched_pattern,
+    Listing, SourceFile, SourceTree, Tree, discover, hidden_by_ignores, unmatched_pattern,
 };
 pub use error::ProjectError;
 pub use facts::FileFacts;
@@ -35,6 +35,6 @@ pub use index::{
     ProjectFile, ProjectIndex, Resolved, Unread, UnreadKind, ValueSite, Variable,
 };
 pub use module::{Module, ModuleRoots};
-pub use parallel::{in_parallel, worker_count};
+pub use parallel::{drop_in_parallel, in_parallel, worker_count};
 pub use pattern::PathPattern;
 pub use role::{Role, contains};

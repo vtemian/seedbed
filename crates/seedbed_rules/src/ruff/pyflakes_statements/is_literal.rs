@@ -1,5 +1,5 @@
 use seedbed_python::{CmpOperator, Expr, NodeId, NodeKind};
-use seedbed_python_ast::Ast;
+use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::ruff::literals;
@@ -18,7 +18,7 @@ pub(super) const IS_LITERAL: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     for tree in trees::with_quoted(file) {
-        for node in tree.ast.nodes() {
+        for node in tree.ast.of_kind(NodeType::Compare) {
             check_comparison(file, (tree, node), found);
         }
     }

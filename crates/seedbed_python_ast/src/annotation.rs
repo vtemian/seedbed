@@ -15,6 +15,7 @@ pub struct Annotation {
     ast: Ast,
     segments: Vec<Segment>,
     rewritten: Option<TextRange>,
+    indented: bool,
 }
 
 impl Annotation {
@@ -22,17 +23,25 @@ impl Annotation {
         let pieces = strings.pieces(range);
         let verbatim = strings.is_one_literal(range) && pieces.iter().all(|piece| piece.is_kept());
         let (text, segments) = decode(strings.source, &pieces);
+        let parenthesized = verbatim && is_triple_quoted(strings.source, range);
+        let indented = !parenthesized && is_indented(&text);
         let (tokens, tree) = parse(&text)?;
         Some(Self {
             ast: Ast::new(text, tokens, tree),
             segments,
             rewritten: (!verbatim).then_some(range),
+            indented,
         })
     }
 
     #[must_use]
     pub fn ast(&self) -> &Ast {
         &self.ast
+    }
+
+    #[must_use]
+    pub fn is_indented(&self) -> bool {
+        self.indented
     }
 
     #[must_use]
@@ -96,6 +105,20 @@ fn decode(source: &str, pieces: &[Piece]) -> (String, Vec<Segment>) {
         }
     }
     (text, segments)
+}
+
+fn is_triple_quoted(source: &str, range: TextRange) -> bool {
+    let literal = source.get(range.start..range.end).unwrap_or_default();
+    let quoted = literal.trim_start_matches(|letter: char| letter.is_ascii_alphabetic());
+    quoted.starts_with(r#"""""#) || quoted.starts_with("'''")
+}
+
+fn is_indented(text: &str) -> bool {
+    let first = text.split(['\n', '\r']).find(|line| {
+        let content = line.trim_start();
+        !content.is_empty() && !content.starts_with('#')
+    });
+    first.is_some_and(|line| line.starts_with([' ', '\t']))
 }
 
 fn parse(text: &str) -> Option<(Vec<Token>, Tree)> {
