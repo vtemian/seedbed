@@ -1,0 +1,25 @@
+[workspace]
+
+[package]
+name = "project-parsers"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[[bin]]
+name = "rust"
+path = "rust.rs"
+
+[[bin]]
+name = "ruff"
+path = "ruff.rs"
+
+[dependencies]
+seedbed_python = { path = "../../../crates/seedbed_python" }
+ruff_python_parser = "=0.0.15"
+ruff_python_ast = "=0.0.15"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

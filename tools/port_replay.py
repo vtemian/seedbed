@@ -58,7 +58,7 @@ def adapt(name, src):
     return src
 
 
-REFERENCE = Path(__file__).resolve().parents[1] / "rattle/reference"
+REFERENCE = Path(__file__).resolve().parents[1] / "rattle/python/reference"
 KEYWORD = re.compile(r"unfold statement.parse_(pass|break|continue)_stmt")
 
 

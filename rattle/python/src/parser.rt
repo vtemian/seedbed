@@ -1019,13 +1019,112 @@ fn repeat_separated(
     }
 }
 
+#[total]
+fn compact_tokens(tokens: Vec<Token>) -> Vec<Token>
+    ensures { result ≡ input.filtered tokens }
+{
+    let mut kept = tokens;
+    let mut index = 0;
+    let mut used = 0;
+    while index < kept.len() {
+        let item = kept[index];
+        if is_significant(item.kind) {
+            kept[used] = item;
+            used += 1;
+        }
+        index += 1;
+    }
+    let fill = Token {
+        kind: TokenKind::EndOfFile,
+        range: TextRange { start: 0, end: 0 },
+    };
+    kept.resize(used, fill);
+    kept
+}
+
+#[total]
+fn owned_node_capacity(count: usize) -> usize
+    requires { count ≤ types.parser-MAX_TOKENS }
+    ensures { count ≤ result }
+{
+    if count <= 5_000 || count > 262_144 {
+        return count + count / 8;
+    }
+    let step = if count < 40_000 { 2_500 } else { 20_000 };
+    let last = count + step - 1;
+    last - last % step
+}
+
+#[total]
+fn start_owned(tokens: Vec<Token>) -> Result<Parser, ParseError>
+    ensures completed {
+        (end : ℕ) → input.Completed tokens end → input.Prepared tokens end result
+    }
+    ensures {
+        elim result [
+          | Ok state ↦ input.Started tokens state
+          | Err e ↦ input.Rejected tokens e
+        ]
+    }
+    ensures valid {
+        (state : types.parser-Parser) → result ≡ Ok state → specs.ValidMemo state
+    }
+{
+    let significant = compact_tokens(tokens);
+    if significant.len() > MAX_TOKENS {
+        return Err(ParseError::TooLarge);
+    }
+    if !ends_with_end_of_file(&significant) {
+        return Err(ParseError::InvalidSyntax { offset: 0 });
+    }
+    let count = significant.len();
+    let openers = string::string_openers(&significant);
+    let memo = empty_memo(count);
+    Ok(Parser {
+        tokens: significant,
+        openers,
+        arena: Tree {
+            nodes: Vec::with_capacity(owned_node_capacity(count)),
+            lists: Vec::new(),
+            identifiers: Vec::new(),
+            optional_lists: Vec::new(),
+            cmp_operators: Vec::new(),
+            root: NodeId(0),
+        },
+        memo,
+        patterns: false,
+    })
+}
+
+#[total]
+pub(crate) fn parse_owned(source: &[u8], tokens: Vec<Token>) -> Result<(Tree, bool), ParseError>
+    ensures entry { input.Entry tokens result }
+    ensures root {
+        (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.ModuleRoot out.0 out.0.root
+    }
+    ensures span {
+        (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.FileSpan tokens out.0
+    }
+{
+    let mut state = start_owned(tokens)?;
+    let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
+    match found {
+        Some(hit) => {
+            let mut arena = state.arena;
+            arena.root = hit.value;
+            Ok((arena, state.patterns))
+        }
+        None => Err(refusal(source, &mut state)?),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::action::widen;
     use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, StatementRule, TargetRule};
     use super::{
         ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, at_soft_keyword,
-        end_offset, forced, grow, optional,
+        end_offset, forced, grow, optional, owned_node_capacity,
         decode_memo, descend, encode_memo, memo_get, memo_put, parse, parse_rule, same_text,
         start_parser,
     };
@@ -1037,6 +1136,21 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn owned_arena_rounds_up_only_in_the_reuse_range() {
+        assert_eq!(owned_node_capacity(0), 0);
+        assert_eq!(owned_node_capacity(5_000), 5_625);
+        assert_eq!(owned_node_capacity(5_001), 7_500);
+        assert_eq!(owned_node_capacity(7_500), 7_500);
+        assert_eq!(owned_node_capacity(7_501), 10_000);
+        assert_eq!(owned_node_capacity(39_999), 40_000);
+        assert_eq!(owned_node_capacity(40_000), 40_000);
+        assert_eq!(owned_node_capacity(40_001), 60_000);
+        assert_eq!(owned_node_capacity(262_144), 280_000);
+        assert_eq!(owned_node_capacity(262_145), 294_913);
+        assert_eq!(owned_node_capacity(MAX_TOKENS), MAX_TOKENS + MAX_TOKENS / 8);
+    }
 
     #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {

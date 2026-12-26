@@ -1463,9 +1463,33 @@ fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     grow_marks(source, arena, &mut marks)
 }
 
+#[total]
+pub fn parse_checked_owned(source: &[u8], tokens: Vec<Token>) -> Result<Tree, ParseError>
+    ensures entry { input.Entry tokens result }
+    ensures root {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
+    }
+    ensures span {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens arena
+    }
+    ensures digit_limit {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            digits.Valid source.now tokens (length tokens)
+    }
+{
+    let checked = check_tokens(source, &tokens);
+    let (arena, scan) = crate::parser::parse_owned(source, tokens)?;
+    checked?;
+    check_future_imports(source, &arena)?;
+    if scan {
+        check_complex_parts(source, &arena)?;
+    }
+    Ok(arena)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{all_ascii, check, parse_checked};
+    use super::{all_ascii, check, parse_checked, parse_checked_owned};
     use crate::lexer::tokenize;
     use crate::parser::parse;
     use crate::text::TextRange;
@@ -1488,6 +1512,33 @@ mod tests {
             return false;
         };
         parse_checked(source.as_bytes(), &tokens).is_ok()
+    }
+
+    #[test]
+    fn owned_input_agrees_on_trivia_and_errors() {
+        let source = b"\xef\xbb\xbf# heading\nx = (\n  1 # trailing\n)\n";
+        let Ok(tokens) = tokenize(source) else { panic!("tokenize"); };
+        let Ok(expected) = parse_checked(source, &tokens) else { panic!("parse"); };
+        let Ok(actual) = parse_checked_owned(source, tokens) else { panic!("owned"); };
+        assert_eq!(actual.root.0, expected.root.0);
+        assert_eq!(actual.nodes.len(), expected.nodes.len());
+        assert_eq!(actual.lists.len(), expected.lists.len());
+        assert!(parse_checked_owned(b"", Vec::new()).is_err());
+        for text in [
+            "'a' b'b'\nx =\n",
+            "'a' b'b'\n",
+            "from __future__ import nope\n",
+            "match x:\n    case 1 + 2:\n        pass\n",
+        ] {
+            let bytes = text.as_bytes();
+            let Ok(tokens) = tokenize(bytes) else { panic!("tokenize"); };
+            let Err(crate::ParseError::InvalidSyntax { offset }) = parse_checked(bytes, &tokens)
+                else { panic!("expected syntax error"); };
+            assert!(matches!(
+                parse_checked_owned(bytes, tokens),
+                Err(crate::ParseError::InvalidSyntax { offset: at }) if at == offset
+            ));
+        }
     }
 
     fn digits(count: usize, digit: char) -> String {

@@ -9386,14 +9386,14 @@ def verify(folder, result, rattle, jobs, *, keyword_table=False, select_sign=Fal
         if keyword_table:
             baseline = Path(target.name) / "runtime"
             native_keywords.prepare(link.RATTLE / baseline, select_sign=select_sign)
-        label = f"//{baseline}:bench" if keyword_table else ":bench"
+        label = f"//python/{baseline}:bench" if keyword_table else ":bench"
         subprocess.run(
             ["bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",
-             label, f"//{target.name}:bench"],
+             label, f"//python/{target.name}:bench"],
             cwd=link.RATTLE,
             check=True,
         )
-        builds = link.RATTLE / "bazel-bin"
+        builds = link.RATTLE.parent / "bazel-bin/python"
         peer = builds / target.name
         verdict = peer / "bench.verdict.axioms"
         if re.findall(r"^axiom (\S+),", verdict.read_text(), re.M) != link.AXIOMS:
@@ -9412,7 +9412,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Link native contracts to the extracted Rattle functions")
     parser.add_argument("folder", type=Path)
     parser.add_argument("result", type=Path)
-    parser.add_argument("--rattle", type=Path, default=link.RATTLE.parent / ".tools/rattle")
+    parser.add_argument("--rattle", type=Path, default=link.RATTLE.parents[1] / ".tools/rattle")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--keyword-table", action="store_true", help="verify the generated keyword table package")
     parser.add_argument("--select-sign", action="store_true", help="verify the keyword table and unary sign dispatch")

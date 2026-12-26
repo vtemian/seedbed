@@ -9,7 +9,7 @@ import gen_parser_frames
 import gen_tree
 import gen_xid
 
-ROOT = Path(__file__).resolve().parent.parent / "rattle"
+ROOT = Path(__file__).resolve().parent.parent / "rattle/python"
 
 
 def list_contract(tree: str, method: str, field: str) -> str:
@@ -81,7 +81,7 @@ def main() -> int:
         if not args.check:
             path.write_text(text)
         elif not path.is_file() or path.read_bytes() != text.encode():
-            print(f"regenerate {path.relative_to(ROOT.parent)}")
+            print(f"regenerate {path.relative_to(ROOT.parents[1])}")
             stale = True
     return int(stale)
 

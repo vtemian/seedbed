@@ -9,7 +9,7 @@ use std::str;
 
 use seedbed_python::{
     CmpOperatorList, Expr, IdentifierList, LexError, Literal, LiteralKind, Node, NodeId, NodeKind,
-    NodeList, OptionalNodeList, ParseError, TextRange, Tree, parse_checked, tokenize,
+    NodeList, OptionalNodeList, ParseError, TextRange, Tree, parse_checked, parse_checked_owned, tokenize,
 };
 
 use fields::{cmp_operator_name, node_fields};
@@ -281,9 +281,14 @@ fn parse_error(error: ParseError) -> String {
     }
 }
 
-fn dump(source: &[u8]) -> Result<Vec<String>, String> {
+fn dump(source: &[u8], owned: bool) -> Result<Vec<String>, String> {
     let tokens = tokenize(source).map_err(|error| format!("error {}", lex_offset(error)))?;
-    let tree = parse_checked(source, &tokens).map_err(parse_error)?;
+    let tree = if owned {
+        parse_checked_owned(source, tokens)
+    } else {
+        parse_checked(source, &tokens)
+    }
+    .map_err(parse_error)?;
     let mut state = Dump {
         source,
         tree: &tree,
@@ -294,13 +299,19 @@ fn dump(source: &[u8]) -> Result<Vec<String>, String> {
 }
 
 fn main() -> ExitCode {
-    let Some(path) = env::args().nth(1) else {
+    let mut args = env::args().skip(1);
+    let Some(path) = args.next() else {
         return ExitCode::from(2);
     };
     let Ok(source) = fs::read(&path) else {
         return ExitCode::from(2);
     };
-    match dump(&source) {
+    let owned = match args.next() {
+        Some(flag) if flag == "--owned" && args.next().is_none() => true,
+        None => false,
+        _ => return ExitCode::from(2),
+    };
+    match dump(&source, owned) {
         Ok(lines) => {
             for line in lines {
                 println!("{line}");

@@ -21,8 +21,8 @@ TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
 GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
 	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
 	crates/seedbed_python_ast/src/children.rs crates/seedbed_python_ast/src/node_type.rs \
-	lean/Spec/Grammar.lean rattle/src/lexer/xid.rt rattle/src/tree.rt \
-	rattle/src/parser/dispatch.rt rattle/examples/tree/fields.rt
+	lean/Spec/Grammar.lean rattle/python/src/lexer/xid.rt rattle/python/src/tree.rt \
+	rattle/python/src/parser/dispatch.rt rattle/python/examples/tree/fields.rt
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph rules-contracts bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-numbers ts-strings ts-punct ts-regex ts-templates ts-jsx ts-goals ts-scan-probes ts-scan

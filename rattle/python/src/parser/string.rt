@@ -1591,7 +1591,7 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
 mod tests {
     use super::{Parser, TokenKind, format_raw};
     use crate::lexer::tokenize;
-    use crate::parser::{parse, start_parser};
+    use crate::parser::{parse, start_owned, start_parser};
 
     fn prepared(source: &str) -> Parser {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
@@ -1617,6 +1617,22 @@ mod tests {
 
         let separate = prepared(&format!("f'{}'\nt'{{x:}}'\n", "{x}".repeat(64)));
         assert_eq!(separate.openers.capacity(), 0);
+    }
+
+    #[test]
+    fn owned_and_borrowed_indexes_use_the_same_significant_positions() {
+        let text = format!("# leading trivia\nrf'{}'\n", "{x:0}".repeat(16));
+        let Ok(tokens) = tokenize(text.as_bytes()) else {
+            panic!("lex error");
+        };
+        let Ok(borrowed) = start_parser(&tokens) else {
+            panic!("invalid borrowed tokens");
+        };
+        let Ok(owned) = start_owned(tokens) else {
+            panic!("invalid owned tokens");
+        };
+        assert_eq!(owned.openers.len(), owned.tokens.len());
+        assert_eq!(owned.openers, borrowed.openers);
     }
 
     fn raw_flags(text: &str, state: &Parser) -> Vec<bool> {
