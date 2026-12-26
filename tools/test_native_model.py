@@ -637,6 +637,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(2, invariants.count(walk))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
+        self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
         self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
@@ -4401,7 +4402,7 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-index.index known.loop-index.invariant", body)
 
-    def test_number_kind_consults_float_mark_only_after_range_suffix_and_prefix_tests(self):
+    def test_number_kind_distinguishes_leading_zero_and_float_mark_branches(self):
         source = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
         self.source.write_text(source)
         native_model.numeric_kind(self.root)
@@ -4411,10 +4412,14 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("numerickind.Number source.now range result", linked)
         proof = self.lib.read_text()
         early = ("-then-end-len", "-then-last-eq74", "-then-base-eq66")
-        for suffix in (*early, "-then-has_float_mark", ""):
+        leading = ("-then-only_zeros", "-then-source-eq48")
+        decimal = ("-then-has_float_mark", "")
+        for suffix in (*early, *leading, *decimal):
             clause = f"number_kind-returns{suffix}-clause-model known = kind_model"
+            self.assertEqual(1, proof.count(clause))
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.has_float_mark.ensures.model" in body, suffix not in early)
+            self.assertEqual("known.only_zeros.ensures.model" in body, suffix in leading)
+            self.assertEqual("known.has_float_mark.ensures.model" in body, suffix in decimal)
 
     def test_linked_models_do_not_replace_native_specs(self):
         root = native_model.link.RATTLE

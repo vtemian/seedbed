@@ -788,8 +788,9 @@ room for the next byte offset.
 
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
-ASCII digits and requires a nonzero digit. A number made of digits and
-underscores is too long exactly when it has a nonzero digit and more than
+ASCII digits. It exempts numbers starting with `0`, including all-zero
+integers and leading-zero floats. Other tokens made of digits and
+underscores exceed the limit when they have a nonzero digit and more than
 4,300 digits. On rejection the proof identifies the first such token and
 requires `InvalidSyntax` at its start. Both paths through `check_tokens`,
 including `check_stream`, establish that a successful `check` or
@@ -3353,10 +3354,11 @@ or the end of the source stops the search, whichever comes first.
 `linked/NumericKind.antt` compares `number_kind` on arbitrary byte
 ranges, including empty, reversed and out-of-bounds ranges. It checks
 the imaginary suffix before the binary, octal and hexadecimal prefixes.
-Only the remaining cases consult `has_float_mark`. This accounts for
-the `e` in a hexadecimal digit such as `0xfe` without treating it as
-an exponent. The comparison concerns classification of the supplied
-range. The lexer decides which numeric spellings to accept.
+For a remaining span of at least two bytes starting with `0`, only
+zeros and underscores give an integer. In `x if 09else y`, CPython
+3.14.10 reads `09` as a float. Other spans use `has_float_mark`. The
+prefix test keeps the `e` in `0xfe` from counting as an exponent.
+The lexer decides which numeric spellings to accept.
 
 `linked/NumberNodes.antt` follows `add_number` from the matched token
 through its source range, literal kind and arena allocation. Both

@@ -2930,8 +2930,9 @@ The six checks in error priority order are as follows.
    raw-ness of a middle comes from the prefix of the enclosing `FstringStart` or `TstringStart`,
    kept on a stack of flags with a depth index (`Nest`, no `Vec::pop`).
 4. `check_int_digits` (`intTooLong`): a `Number` token that is a decimal integer (only digits and
-   single underscores) with more than 4300 digits, underscores not counted, unless every digit is
-   `0` (CPython's `int` limit, `MAX_INT_DIGITS`). A token spanning at most 4300 bytes
+   single underscores) with more than 4300 digits, underscores not counted. A number starting
+   with `0` is exempt. All-zero integers are unlimited, and CPython 3.14.10 reads a nonzero
+   decimal such as `09` in `x if 09else y` as a float. A token spanning at most 4300 bytes
    cannot exceed that many digits, so only longer tokens need a digit scan.
 5. `check_future_imports` (`futureFeature`, a tree check): walks from `tree.root` to the `Module`
    body prefix CPython's future scan reads (an optional leading docstring statement, an `Expr` of

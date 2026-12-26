@@ -124,12 +124,20 @@ def digit_step(target, paths):
           "DigitScan", "Scanned", "digits_end", ("-then-byte-ne95",), ("source.now", "start", "end"),
           witnesses=("loop-pos.pos", "loop-pos.count", "loop-pos.nonzero", "loop-pos.invariant.4"),
           evidence={"-then-byte-ne95": read, "": "(inl (grind default_tactic, grind default_tactic))"})
-    weighed = """(inr (grind default_tactic, inr (grind default_tactic, known.scan_digits.result,
-        known.scan_digits.ensures.model, grind default_tactic)))"""
+
+    def inspected(branch):
+        return f"""(inr (grind default_tactic, inr (grind default_tactic, known.byte_at.result,
+        known.byte_at.ensures.model, {branch})))"""
+
+    weighed = inspected("""inr (grind default_tactic, known.scan_digits.result,
+        known.scan_digits.ensures.model, grind default_tactic)""")
     short = "(inr (grind default_tactic, inl (grind default_tactic, refl)))"
     paths(target, "check", "int_digits_step", "fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>",
-          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches", "-then-sub-le4300"), ("source.now", "tok"),
-          evidence={"-then-not-matches": f"(inl ({other_kind(target)}, refl))", "-then-sub-le4300": short, "": weighed})
+          "DigitStep", "Stepped", "stepped_model", ("-then-not-matches", "-then-sub-le4300", "-then-byte_at-eq48"),
+          ("source.now", "tok"), evidence={
+              "-then-not-matches": f"(inl ({other_kind(target)}, refl))", "-then-sub-le4300": short,
+              "-then-byte_at-eq48": inspected("inl (grind default_tactic, refl)"), "": weighed,
+          })
 
 
 def loop_steps(target, name, invariant, uses, steps):

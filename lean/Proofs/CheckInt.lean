@@ -9,7 +9,7 @@ def nonzeroDigit (b : Nat) : Bool := Spec.Check.isDigit b && b != 48
 
 def intTok (src : List Nat) (t : Spec.Tok) : Bool :=
   let bs := Spec.Check.bytesIn src t.start t.stop
-  t.kind == .Number && bs.all digitOrUnderscore &&
+  t.kind == .Number && Spec.Check.byteAt src t.start != 48 && bs.all digitOrUnderscore &&
     decide (4300 < (bs.filter Spec.Check.isDigit).length) && bs.any nonzeroDigit
 
 theorem intAt_eq (src : List Nat) (L : List Spec.Tok) (i : Nat) :
@@ -33,7 +33,7 @@ theorem intTok_significant (src : List Nat) (t : Spec.Tok) (h : intTok src t = t
     Spec.isSignificant t = true := by
   unfold intTok at h
   simp only [Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨hk, _⟩, _⟩, _⟩ := h
+  obtain ⟨⟨⟨⟨hk, _⟩, _⟩, _⟩, _⟩ := h
   simp [Spec.isSignificant, hk]
 
 theorem any_filter_sig (src : List Nat) (L : List Spec.Tok) :
@@ -185,6 +185,19 @@ theorem int_digits_step_eq (source : Slice U8) (tok : token.Token) :
         exact Nat.le_trans (Nat.min_le_left _ _) hlen'
       simp [intTok, parser.specTok, bound]
     all_goals
+      step with byte_at_eq source tok.range.start as ⟨first, hfirst⟩
+      split
+      next hz =>
+        simp only [WP.spec_ok]
+        apply CheckResult.ok
+        have hzero : Spec.Check.byteAt (parser.specSrc source) tok.range.start.val = 48 := by
+          rw [u8_eq_iff] at hz
+          simpa [hfirst] using hz
+        simp [intTok, parser.specTok, hzero]
+      rename_i hz
+      have hnonzero : Spec.Check.byteAt (parser.specSrc source) tok.range.start.val ≠ 48 := by
+        rw [← hfirst]
+        exact fun e => hz (by rw [u8_eq_iff]; simpa using e)
       unfold check.scan_digits
       step with scan_digits_aux source tok.range.«end» _ tok.range.start 0#usize false rfl
         (by scalar_tac) as ⟨d, h1, h2⟩
@@ -208,7 +221,7 @@ theorem int_digits_step_eq (source : Slice U8) (tok : token.Token) :
               rw [hc, Nat.zero_add] at hc'
               have hnz' : (Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val
                   tok.range.«end».val).any nonzeroDigit = true := by simpa using hnz
-              simp [intTok, parser.specTok, hk', hall, hc', hnz']
+              simp [intTok, parser.specTok, hk', hnonzero, hall, hc', hnz']
             · exact ⟨_, by rw [hpe]⟩
           next hnz =>
             simp only [WP.spec_ok]

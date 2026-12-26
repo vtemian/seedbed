@@ -166,7 +166,7 @@ fn is_float_tail(byte: u8) -> bool
 }
 
 #[total]
-fn only_zeros(source: &[u8], start: usize, end: usize) -> bool
+pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool
     requires { end ≤ length source.now }
     ensures { (result ≡ true) ↔ numbers.Zeros source.now start end }
 {

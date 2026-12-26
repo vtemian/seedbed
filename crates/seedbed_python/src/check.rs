@@ -540,6 +540,9 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
     if tok.range.start <= tok.range.end && tok.range.end - tok.range.start <= MAX_INT_DIGITS {
         return Ok(());
     }
+    if byte_at(source, tok.range.start) == b'0' {
+        return Ok(());
+    }
     match scan_digits(source, tok.range.start, tok.range.end) {
         Digits::NotDecimal => Ok(()),
         Digits::Decimal { count, nonzero } => {
@@ -1384,6 +1387,22 @@ mod tests {
             range: TextRange { start: 1, end: 0 },
         };
         assert!(super::int_digits_step(b"1", reversed).is_ok());
+    }
+
+    #[test]
+    fn decimal_limit_excludes_leading_zero_floats_before_else() {
+        let mut text = String::from("x if ");
+        let mut integer = String::from("x if ");
+        let mut count = 0;
+        while count < 4300 {
+            text.push('0');
+            integer.push('1');
+            count += 1;
+        }
+        text.push_str("1else y");
+        integer.push_str("1else y");
+        assert!(accepted(&text));
+        assert!(refused_at(&integer, 5));
     }
 
     #[test]

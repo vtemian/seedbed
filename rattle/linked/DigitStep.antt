@@ -3,20 +3,24 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
 from ml.Base.Data use Bool, Bool-coded, true, false
-from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1
 from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
 from ml.Base.NatLaws use ble_of_le, le_of_ble
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le,
     PUnit, Unit-unit
-from ml.SeedbedPython.FunsPart022 use int_digits_step, refuse, scan_digits, seedbed_python-check-max_int_digits as most
+from ml.SeedbedPython.FunsPart001 use closed-42a00af5f58a as nought
+from ml.SeedbedPython.FunsPart022 use byte_at, int_digits_step, refuse, scan_digits, seedbed_python-check-max_int_digits as most
 from ml.SeedbedPython.FunsPart023 use seedbed_python-check-max_int_digits-eq_1 as most_eq
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt
 from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, verdict
+from Rattle.seedbed_python.specs.CheckTests use equal_byte
+from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.DigitScan use Scanned
 from Rattle.seedbed_python.specs.Early use code
@@ -54,8 +58,14 @@ mod _ (src : Bytes) (t : model.Token) where
     | model.Digits-decimal-con c z ↦ weigh c z
   ]
 
+  abbrev measure : Check
+  measure = bind ⦃cα = model.Digits-coded⦄ ⦃cβ = code unit⦄ (scan_digits src t.range.start t.range.end) judge
+
+  abbrev test : Byte → Check
+  test x = ite (Eqᵖ Byte x nought) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x nought⦄ fine measure
+
   abbrev scan : Check
-  scan = bind ⦃cα = model.Digits-coded⦄ ⦃cβ = code unit⦄ (scan_digits src t.range.start t.range.end) judge
+  scan = bind ⦃cα = byte_code⦄ ⦃cβ = code unit⦄ (byte_at src t.range.start) test
 
   abbrev sized : Count → Check
   sized n = ite (Nat-Leᵖ (count n) (count most)) ⦃h = Nat-dec_le (count n) (count most)⦄ fine scan
@@ -130,6 +140,14 @@ mod _ (src : Bytes) (t : model.Token) where
   codes : Coded Check
   codes = Aeneas-Std-Result-coded ⦃cα = code unit⦄
 
+  leading_zero : (x : Byte) → byte x ≡ 48 → test src t x ≡ fine src t
+  leading_zero x h = ite-eq_left (Eqᵖ Byte x nought) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x nought)
+      ((equal_byte x nought).1 h) Check codes (fine src t) (measure src t)
+
+  other_lead : (x : Byte) → ¬ (byte x ≡ 48) → test src t x ≡ measure src t
+  other_lead x f = ite-eq_right (Eqᵖ Byte x nought) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x nought)
+      (λ h. f ((equal_byte x nought).0 h)) Check codes (fine src t) (measure src t)
+
   ordered : (h : first ≤ last) → (n : Count) × (count n ≡ last - first) × (look src t ≡ sized src t n)
   ordered h =
       let n = difference t.range.end t.range.start h in
@@ -162,10 +180,12 @@ mod _ (src : Bytes) (t : model.Token) where
 
 abbrev pub Weighed : List ℕ → rt.token-Token → Verdict → Type 0
 Weighed xs tok out = ((Number tok.kind ≡ false) × (out ≡ Ok tt)) ⊎
-    ((Number tok.kind ≡ true) × ((Short tok × (out ≡ Ok tt)) ⊎ ((¬ Short tok) × (d : rt.check-Digits) ×
-        Scanned xs tok.range.start tok.range.end d × Judged d tok.range.start out)))
+    ((Number tok.kind ≡ true) × ((Short tok × (out ≡ Ok tt)) ⊎ ((¬ Short tok) ×
+        (b : ℕ) × ByteAt xs tok.range.start b × (((b ≡ 48) × (out ≡ Ok tt)) ⊎
+        ((¬ (b ≡ 48)) × (d : rt.check-Digits) × Scanned xs tok.range.start tok.range.end d × Judged d tok.range.start out)))))
 
 pub stepped_model : (xs : List ℕ) (tok : rt.token-Token) (out : Verdict) → Weighed xs tok out → Stepped xs tok out
+unfolding ByteAt
 stepped_model xs tok out h src t text same =
     let start = λ (b : Bool) (eq : Number tok.kind ≡ b). by_kind src t.range t.kind ∙
         ap (λ b. when (code unit) b (look src t) (fine src t)) ((λ i. Number (sym same i).kind) ∙ eq) in
@@ -173,9 +193,16 @@ stepped_model xs tok out h src t text same =
       | inl a ↦ (success Unit-unit, start false a.0, a.1)
       | inr (num, inl a) ↦ (success Unit-unit, start true num ∙ brief src t (subst Short same a.0), a.1)
       | inr (num, inr c) ↦
-          let d = c.2 src t.range.start t.range.end text (λ i. (same i).range.start) (λ i. (same i).range.end) in
-          let r = judged src t d.0 out (subst (λ v. Judged v (count t.range.start) out) d.2
-              (subst (λ v. Judged c.1 v out) (λ i. (same i).range.start) c.3)) in
-          (r.0, start true num ∙ long src t (λ bad. c.0 (subst Short (sym same) bad)) ∙
-              advance model.Digits-coded (code unit) _ d.0 (judge src t) d.1 ∙ r.1, r.2)
+          let x = c.2 src t.range.start text (λ i. (same i).range.start) in
+          let seen = start true num ∙ long src t (λ bad. c.0 (subst Short (sym same) bad)) ∙
+              advance byte_code (code unit) _ x.0 (test src t) x.1 in
+          elim c.3 [
+            | inl z ↦ (success Unit-unit, seen ∙ leading_zero src t x.0 (sym x.2 ∙ z.0), z.1)
+            | inr a ↦
+                let d = a.2 src t.range.start t.range.end text (λ i. (same i).range.start) (λ i. (same i).range.end) in
+                let r = judged src t d.0 out (subst (λ v. Judged v (count t.range.start) out) d.2
+                    (subst (λ v. Judged a.1 v out) (λ i. (same i).range.start) a.3)) in
+                (r.0, seen ∙ other_lead src t x.0 (λ eq. a.0 (x.2 ∙ eq)) ∙
+                    advance model.Digits-coded (code unit) _ d.0 (judge src t) d.1 ∙ r.1, r.2)
+          ]
     ]

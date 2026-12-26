@@ -766,7 +766,7 @@ structure parser.string.PairScan where
   last : Std.Usize
 
 /-- [seedbed_python::parser::action::Shape]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 185:0-189:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 190:0-194:1 -/
 @[discriminant isize]
 inductive parser.action.Shape where
 | Constant : tree.Literal → Option tree.Literal → parser.action.Shape
@@ -846,7 +846,7 @@ inductive parser.lambda.Follow where
 | Colon : parser.lambda.Follow
 
 /-- [seedbed_python::parser::action::ArgumentParts]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 279:0-285:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 284:0-290:1 -/
 structure parser.action.ArgumentParts where
   slash_without_default : alloc.vec.Vec tree.NodeId
   slash_with_default : Option parser.SlashWithDefault
@@ -1123,7 +1123,7 @@ structure lexer.interpolated_string.Context where
   part : lexer.interpolated_string.Part
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 30:0-42:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 31:0-43:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize

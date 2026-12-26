@@ -2,10 +2,10 @@ from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Slice use Slice-index_usize
 from ml.Base.Data use true, false
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-42a00af5f58a as zero,
+from ml.SeedbedPython.FunsPart001 use only_zeros, closed-07836c1086ad as one, closed-42a00af5f58a as zero,
     closed-957d96e3a304 as dot, closed-40dcbbb03657 as underscore
 from ml.SeedbedPython.FunsPart022 use lex_prefixed, lex_decimal, scan-groups, is_digit, in_radix, end_of_number,
-    skip_byte, only_zeros, is_float_tail, lex_fraction, lex-exponent
+    skip_byte, is_float_tail, lex_fraction, lex-exponent
 from ml.SeedbedPython.Types use Radix, Radix-decimal-con as decimal
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Blanks use Native, view

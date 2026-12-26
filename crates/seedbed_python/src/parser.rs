@@ -2076,6 +2076,11 @@ mod tests {
             ("0.5", "float"),
             ("0e0", "float"),
             ("0_0", "int"),
+            ("x if 09else y", "float"),
+            ("x if 0_1else y", "float"),
+            ("x if 00else y", "int"),
+            ("x if 0_0else y", "int"),
+            ("x if 9else y", "int"),
             ("1_0j", "complex"),
             ("0j", "complex"),
         ];

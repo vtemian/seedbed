@@ -2696,7 +2696,7 @@ def number_words(target):
 def number_tail(target):
     paths(target, "lexer/number", "skip_byte", "fn skip_byte(source: &[u8], pos: usize, lower: u8, upper: u8) -> usize",
           "NumberTail", "Skip", "skip_model", (), ("source.now", "pos", "lower", "upper"))
-    paths(target, "lexer/number", "only_zeros", "fn only_zeros(source: &[u8], start: usize, end: usize) -> bool",
+    paths(target, "lexer/number", "only_zeros", "pub(crate) fn only_zeros(source: &[u8], start: usize, end: usize) -> bool",
           "NumberTail", "Only", "zeros_model", ("-then-source-ne95",), ("source.now", "start", "end"))
     paths(target, "lexer/number", "lex_imaginary", "fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError>",
           "NumberTail", "Imaginary", "lex_imaginary_model", (), ("source.now", "start"),
@@ -4860,12 +4860,15 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 def numeric_kind(target):
     early = dict.fromkeys(("-then-end-len", "-then-last-eq74", "-then-base-eq66"), "(grind default_tactic)")
+    leading = """(grind default_tactic, λ _. (grind default_tactic, λ _.
+        (λ _. (grind default_tactic, λ _. (known.only_zeros.result, known.only_zeros.ensures.model,
+         grind default_tactic)), grind default_tactic)))"""
     checked = """(grind default_tactic, λ _. (grind default_tactic, λ _.
         (grind default_tactic, λ _. (known.has_float_mark.result, known.has_float_mark.ensures.model,
          grind default_tactic))))"""
+    cases = {**early, "-then-only_zeros": leading, "-then-source-eq48": leading, "-then-has_float_mark": checked}
     paths(target, "parser/action", "number_kind", "fn number_kind(source: &[u8], range: TextRange) -> LiteralKind",
-          "NumericKind", "Number", "kind_model", (*early, "-then-has_float_mark"), ("source.now", "range"),
-          evidence={**early, "-then-has_float_mark": checked, "": checked})
+          "NumericKind", "Number", "kind_model", tuple(cases), ("source.now", "range"), evidence={**cases, "": checked})
 
 
 def numbers(target):

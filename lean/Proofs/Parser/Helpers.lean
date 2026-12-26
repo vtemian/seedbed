@@ -1,4 +1,5 @@
 import Proofs.Parser.Basic
+import Proofs.Number
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser

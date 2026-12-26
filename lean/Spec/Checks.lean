@@ -148,7 +148,7 @@ def intAt (src : List Nat) (toks : List Tok) (i : Nat) : Bool :=
   | none => false
   | some t =>
     let bs := bytesIn src t.start t.stop
-    t.kind == .Number && bs.all (fun b => isDigit b || b == 95) &&
+    t.kind == .Number && byteAt src t.start != 48 && bs.all (fun b => isDigit b || b == 95) &&
       decide (4300 < (bs.filter isDigit).length) && bs.any (fun b => isDigit b && b != 48)
 
 def textIs (src : List Nat) (r : Span) (word : List Nat) : Bool :=
