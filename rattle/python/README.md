@@ -66,6 +66,31 @@ stop retaining capacity from large files.
 `parse_checked_owned` uses fresh buffers for the same checks. Both entry
 points consume the tokens. Use `parse_checked` to keep the token stream.
 
+## Packed benchmark package
+
+Generate a separate package from the proof-erased runtime to test alternative
+storage layouts. Run these commands from the repository root after building
+the Rust examples. Generation requires a fresh directory. Pass
+`--name packed_trial` and replace `packed` with `packed_trial` in the
+Bazel labels and output paths to keep a previous build.
+
+```sh
+python3.14 -B tools/perf/packed
+(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches)
+(cd rattle && bazel build //packed:tokens //packed:tree //packed:bench //packed:projects)
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed
+python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
+python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects
+```
+
+The two common memo entries share an eight-byte row. Each entry stores a
+node ID and a length relative to the current token position. A longer match,
+a large ID or another rule moves both entries to a full-width row.
+
+The generated package has its own Bazel verdict. The original parser’s
+functional correctness proofs apply only to the original package. The packed
+version relies on differential tests for equivalence.
+
 ## Performance
 
 Run `make -C rattle/python bench` to compare Rattle at O3 with Cargo's ordinary
