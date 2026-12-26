@@ -1,11 +1,17 @@
 use std::hint::black_box;
 
-use seedbed_python::{parse_checked_owned, tokenize};
+use seedbed_python::{ParseBuffers, parse_checked_reusing, tokenize};
 
-pub(super) fn parse(bytes: &[u8]) -> Option<usize> {
+pub(super) fn parse(bytes: &[u8], buffers: &mut ParseBuffers) -> Option<usize> {
     let tokens = tokenize(bytes).ok()?;
     let count = tokens.len();
-    let tree = parse_checked_owned(bytes, tokens).ok()?;
-    drop(black_box(tree));
+    let tree = parse_checked_reusing(bytes, tokens, buffers).ok()?;
+    let mut spare = black_box(tree);
+    spare.nodes.clear();
+    spare.lists.clear();
+    spare.identifiers.clear();
+    spare.optional_lists.clear();
+    spare.cmp_operators.clear();
+    buffers.tree = Some(spare);
     Some(count)
 }
