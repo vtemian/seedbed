@@ -87,6 +87,11 @@ The two common memo entries share an eight-byte row. Each entry stores a
 node ID and a length relative to the current token position. A longer match,
 a large ID or another rule moves both entries to a full-width row.
 
+Common nodes take 32 bytes including their range. The tree keeps uncommon
+shapes, extra metadata and spans beyond 32 bits in a separate full-width
+vector. Read a node by value with `tree.get(index)`. The grammar tests decode
+all the nodes so the original assertions can still borrow fields.
+
 The generated package has its own Bazel verdict. The original parser’s
 functional correctness proofs apply only to the original package. The packed
 version relies on differential tests for equivalence.

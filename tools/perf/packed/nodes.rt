@@ -1,0 +1,113 @@
+#[derive(Clone, Copy)]
+pub(crate) struct ShortRange {
+    start: u32,
+    end: u32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum ShortKind {
+@DECLARATIONS@
+    Wide(u32),
+}
+
+#[derive(Clone, Copy)]
+struct ShortNode {
+    range: ShortRange,
+    kind: ShortKind,
+}
+
+#[inline(always)]
+pub(crate) fn fits(span: TextRange) -> bool {
+    span.start <= u32::MAX as usize && span.end <= u32::MAX as usize
+}
+
+#[inline(always)]
+pub(crate) fn short_range(span: TextRange) -> ShortRange {
+    ShortRange { start: span.start as u32, end: span.end as u32 }
+}
+
+#[inline(always)]
+fn long_range(span: ShortRange) -> TextRange {
+    TextRange { start: span.start as usize, end: span.end as usize }
+}
+
+#[inline]
+fn pack_node(node: &Node) -> Option<ShortNode> {
+    if !fits(node.range) {
+        return None;
+    }
+    let kind = match node.kind {
+@PACK@
+        _ => return None,
+    };
+    Some(ShortNode { range: short_range(node.range), kind })
+}
+
+pub struct Nodes {
+    rows: Vec<ShortNode>,
+    wide: Vec<Node>,
+}
+
+impl Nodes {
+    pub(crate) fn with_capacity(count: usize) -> Nodes {
+        Nodes {
+            rows: Vec::with_capacity(count),
+            wide: Vec::with_capacity(count / 24),
+        }
+    }
+
+    pub fn len(&self) -> usize { self.rows.len() }
+    pub fn capacity(&self) -> usize { self.rows.capacity() }
+    pub fn is_empty(&self) -> bool { self.rows.is_empty() }
+
+    pub fn clear(&mut self) {
+        self.rows.clear();
+        self.wide.clear();
+    }
+
+    fn push(&mut self, node: Node) -> Result<(), ParseError> {
+        let packed = match pack_node(&node) {
+            Some(packed) => packed,
+            None => {
+                let Ok(slot) = u32::try_from(self.wide.len()) else {
+                    return Err(ParseError::TooLarge);
+                };
+                self.wide.push(node);
+                ShortNode {
+                    range: ShortRange { start: 0, end: 0 },
+                    kind: ShortKind::Wide(slot),
+                }
+            }
+        };
+        self.rows.push(packed);
+        Ok(())
+    }
+}
+
+impl Tree {
+    pub fn get(&self, index: usize) -> Option<Node> {
+        if index < self.nodes.len() { Some(self.node(index)) } else { None }
+    }
+
+    #[inline]
+    pub fn node_range(&self, index: usize) -> TextRange {
+        let short = &self.nodes.rows[index];
+        match short.kind {
+            ShortKind::Wide(i) => self.nodes.wide[i as usize].range,
+            _ => long_range(short.range),
+        }
+    }
+
+    pub fn node(&self, index: usize) -> Node {
+        let short = &self.nodes.rows[index];
+        self.expand(short.kind, long_range(short.range))
+    }
+
+    fn expand(&self, packed: ShortKind, range: TextRange) -> Node {
+        let kind = match packed {
+@UNPACK@
+            ShortKind::Wide(i) => return self.nodes.wide[i as usize],
+        };
+        Node { range, kind }
+    }
+}

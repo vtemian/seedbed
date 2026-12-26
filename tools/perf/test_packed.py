@@ -24,6 +24,10 @@ class Packed(unittest.TestCase):
             self.assertIn(b"slots: [u32; 2]", parser)
             self.assertIn(b"fn promotion_preserves_both_slots_at_the_direct_bounds()", parser)
             self.assertIn(b"fn node(&self, index: usize) -> Node", first[Path("src/tree.rt")])
+            tree = first[Path("src/tree.rt")]
+            self.assertIn(b"pub nodes: Nodes,", tree)
+            self.assertIn(b"ShortKind::ExprBinOp(left, op, right)", tree)
+            self.assertNotIn(b"@UNPACK@", tree)
             self.assertIn(b"seedbed_python::parse_rule(", first[Path("tests/decoded.rt")])
             self.assertIn(b"crate::decoded::parse_rule(", first[Path("tests/dispatch.rt")])
 

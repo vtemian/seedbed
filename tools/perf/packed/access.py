@@ -6,20 +6,6 @@ from pathlib import Path
 from link_rattle import replace_once
 
 HERE = Path(__file__).resolve().parent
-READERS = """impl Tree {
-    pub fn node(&self, index: usize) -> Node {
-        self.nodes[index]
-    }
-
-    pub fn node_range(&self, index: usize) -> TextRange {
-        self.nodes[index].range
-    }
-
-    pub fn get(&self, index: usize) -> Option<Node> {
-        if index < self.nodes.len() { Some(self.node(index)) } else { None }
-    }
-
-"""
 
 
 def edit(path, *changes):
@@ -60,7 +46,7 @@ def by_value(package):
     text = tree.read_text()
     body = text[text.index("pub enum Mod {"):text.index("pub struct Tree {")]
     derived = re.sub(r"^pub (?:struct|enum) ", r"#[derive(Clone, Copy)]\n\g<0>", body, flags=re.M)
-    edit(tree, (body, derived), ("impl Tree {\n", READERS))
+    edit(tree, (body, derived))
     edit(src / "parser/action.rt",
          ("let range = state.arena.nodes[index].range;\n    let kind = &state.arena.nodes[index].kind;",
           "let node = state.arena.node(index);\n    let range = node.range;\n    let kind = &node.kind;"),
