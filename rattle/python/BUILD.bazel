@@ -47,3 +47,8 @@ rattle_test(
     for example in ["tokens", "tree", "bench", "projects"]
     for suffix in ["", ".whole"] + ([".calls"] if glob(["hot.txt"], allow_empty = True) else [])
 ]
+
+rattle_test(
+    name = "project_batches",
+    crate = ":projects",
+)

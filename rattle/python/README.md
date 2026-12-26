@@ -11,7 +11,7 @@ From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh
 bazel build :tokens :tree :bench
-bazel test :unit :rules
+bazel test :unit :rules :project_batches
 ../bazel-bin/python/tokens ../../tools/diff_tokens.py
 ../bazel-bin/python/tree ../../tools/diff_ast.py
 python3.14 ../../tools/bench.py --binary ../bazel-bin/python/bench
@@ -39,7 +39,11 @@ Create `let mut buffers = ParseBuffers::new();` once per batch. Call
 `parse_checked_reusing(source, tokens, &mut buffers)` on each file. The
 parser resets its memo table before reusing the allocation. It clears
 both the per-token rows and the extra entries for less frequent rules.
-The same buffers are safe to use again after an error.
+The same buffers are safe to use again after an error. Reuse is optional.
+If parsing fails after taking the buffers, the parser drops the partial
+tree and table. The next parse starts with fresh storage.
+If a later check fails, the parsed tree is dropped and the memo table
+can be reused.
 
 To reuse the tree allocation too, clear the returned tree's `nodes`,
 `lists`, `identifiers`, `optional_lists` and `cmp_operators` vectors once
@@ -164,8 +168,9 @@ largest files first, breaking ties by path. The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
 cached allocations immediately after parsing each file of at least 256 KiB,
 before reading the next file. For smaller files it reuses buffers in the same
-32 KiB size band and releases them when the next input falls into a lower
-band. These thresholds do not bound an individual file's working set.
+32 KiB size band and releases them when the next input changes bands,
+including transitions out of the smallest band. These thresholds do not
+bound an individual file's working set.
 
 The project drivers use the same timed loop. Rust keeps its token vector
 and calls `parse_checked`. Rattle records the full token count and passes

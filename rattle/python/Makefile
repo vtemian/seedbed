@@ -43,7 +43,7 @@ build:
 	$(BAZEL) build $(BAZEL_FLAGS) :tokens :tree :bench
 
 test:
-	$(BAZEL) test $(BAZEL_FLAGS) --test_output=errors :unit :rules
+	$(BAZEL) test $(BAZEL_FLAGS) --test_output=errors :unit :rules :project_batches
 
 fixtures: build
 	$(BAZEL) build $(BAZEL_FLAGS) :projects
