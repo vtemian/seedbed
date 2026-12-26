@@ -4,7 +4,7 @@ use crate::PartialEq;
 use crate::error::ParseError;
 use crate::lexer::{byte_at, is_digit, is_quote};
 use crate::parser::action::widen;
-use crate::parser::{is_significant, parse_tracked, same_text};
+use crate::parser::{ParseBuffers, is_significant, parse_tracked, same_text};
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{
@@ -1468,14 +1468,15 @@ pub fn parse_checked_owned(source: &[u8], tokens: Vec<Token>) -> Result<Tree, Pa
             digits.Valid source.now tokens (length tokens)
     }
 {
-    parse_checked_reusing(source, tokens, None)
+    let mut buffers = ParseBuffers::new();
+    parse_checked_reusing(source, tokens, &mut buffers)
 }
 
 #[total]
 pub fn parse_checked_reusing(
     source: &[u8],
     tokens: Vec<Token>,
-    spare: Option<Tree>,
+    buffers: &mut ParseBuffers,
 ) -> Result<Tree, ParseError>
     ensures entry { input.Entry tokens result }
     ensures root {
@@ -1490,7 +1491,7 @@ pub fn parse_checked_reusing(
     }
 {
     let checked = check_tokens(source, &tokens);
-    let (arena, scan) = crate::parser::parse_owned(source, tokens, spare)?;
+    let (arena, scan) = crate::parser::parse_owned(source, tokens, buffers)?;
     checked?;
     check_future_imports(source, &arena)?;
     if scan {
@@ -1503,7 +1504,7 @@ pub fn parse_checked_reusing(
 mod tests {
     use super::{all_ascii, check, parse_checked, parse_checked_owned, parse_checked_reusing};
     use crate::lexer::tokenize;
-    use crate::parser::parse;
+    use crate::parser::{ParseBuffers, parse};
     use crate::text::TextRange;
     use crate::token::{Token, TokenKind};
     use crate::tree::{
@@ -1536,6 +1537,7 @@ mod tests {
         assert!(!spare.identifiers.is_empty());
         assert!(!spare.optional_lists.is_empty());
         assert!(!spare.cmp_operators.is_empty());
+        let mut buffers = ParseBuffers::new();
         let capacity = spare.nodes.capacity();
         spare.nodes.clear();
         spare.lists.clear();
@@ -1543,25 +1545,60 @@ mod tests {
         spare.optional_lists.clear();
         spare.cmp_operators.clear();
 
+        buffers.tree = Some(spare);
         let Ok(tokens) = tokenize(b"") else { panic!("tokenize"); };
-        let Ok(mut empty) = parse_checked_reusing(b"", tokens, Some(spare))
+        let Ok(mut empty) = parse_checked_reusing(b"", tokens, &mut buffers)
             else { panic!("reuse"); };
         assert_eq!(empty.nodes.capacity(), capacity);
         assert_eq!(empty.nodes.len(), 1);
         assert_eq!(empty.root.0, 0);
         empty.lists.push(NodeId(42));
+        buffers.tree = Some(empty);
         let Ok(tokens) = tokenize(b"") else { panic!("tokenize"); };
-        let Ok(fresh) = parse_checked_reusing(b"", tokens, Some(empty))
+        let Ok(fresh) = parse_checked_reusing(b"", tokens, &mut buffers)
             else { panic!("stale"); };
         assert_eq!(fresh.nodes.len(), 1);
         assert!(fresh.lists.is_empty());
 
         let mut stale = bare_tree();
         stale.lists.push(NodeId(0));
+        buffers.tree = Some(stale);
         let Ok(tokens) = tokenize(b"") else { panic!("tokenize"); };
-        let Ok(fresh) = parse_checked_reusing(b"", tokens, Some(stale))
+        let Ok(fresh) = parse_checked_reusing(b"", tokens, &mut buffers)
             else { panic!("stale list"); };
         assert!(fresh.lists.is_empty());
+    }
+
+    #[test]
+    fn reusing_forgets_matches_and_misses_at_the_same_position() {
+        let mut buffers = ParseBuffers::new();
+        for text in [
+            "f(a, b)\n",
+            "x + y * z\n",
+            "(a + b)\n",
+            "f(1 + )\n",
+            "a < b < c\n",
+            "a = [x for x in xs if x]\n",
+            "0\n",
+            "f(a, b)\n",
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else { panic!("tokenize"); };
+            let expected = parse_checked(source, &tokens);
+            let actual = parse_checked_reusing(source, tokens, &mut buffers);
+            match (expected, actual) {
+                (Ok(left), Ok(right)) => {
+                    assert_eq!(left.root.0, right.root.0);
+                    assert_eq!(left.nodes.len(), right.nodes.len());
+                    assert_eq!(left.lists.len(), right.lists.len());
+                }
+                (Err(crate::ParseError::InvalidSyntax { offset: left }),
+                 Err(crate::ParseError::InvalidSyntax { offset: right })) => {
+                    assert_eq!(left, right);
+                }
+                _ => panic!("different parse"),
+            }
+        }
     }
 
     #[test]
@@ -1574,6 +1611,7 @@ mod tests {
         assert_eq!(actual.nodes.len(), expected.nodes.len());
         assert_eq!(actual.lists.len(), expected.lists.len());
         assert!(parse_checked_owned(b"", Vec::new()).is_err());
+        let mut buffers = ParseBuffers::new();
         for text in [
             "'a' b'b'\nx =\n",
             "'a' b'b'\n",
@@ -1590,7 +1628,7 @@ mod tests {
             ));
             let Ok(tokens) = tokenize(bytes) else { panic!("tokenize"); };
             assert!(matches!(
-                parse_checked_reusing(bytes, tokens, Some(bare_tree())),
+                parse_checked_reusing(bytes, tokens, &mut buffers),
                 Err(crate::ParseError::InvalidSyntax { offset: at }) if at == offset
             ));
         }

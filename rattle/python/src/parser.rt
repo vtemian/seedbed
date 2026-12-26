@@ -111,6 +111,7 @@ struct MemoRow {
     extra: u32,
 }
 
+#[derive(Clone, Copy)]
 struct ExtraRow {
     slots: [MemoSlot; 12],
 }
@@ -118,6 +119,18 @@ struct ExtraRow {
 struct MemoTable {
     rows: Vec<MemoRow>,
     extra: Vec<ExtraRow>,
+}
+
+pub struct ParseBuffers {
+    pub tree: Option<Tree>,
+    memo: Option<MemoTable>,
+}
+
+impl ParseBuffers {
+    #[total]
+    pub fn new() -> ParseBuffers {
+        ParseBuffers { tree: None, memo: None }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -1084,7 +1097,42 @@ fn owned_arena(count: usize, spare: Option<Tree>) -> Tree
 }
 
 #[total]
-fn start_owned(tokens: Vec<Token>, spare: Option<Tree>) -> Result<Parser, ParseError>
+fn clear_rows(mut rows: Vec<MemoRow>) -> Vec<MemoRow>
+    ensures { result ≡ [] }
+{
+    rows.resize(0, empty_row());
+    rows
+}
+
+#[total]
+fn clear_extra(mut extra: Vec<ExtraRow>) -> Vec<ExtraRow>
+    ensures { result ≡ [] }
+{
+    extra.resize(0, ExtraRow { slots: [EMPTY_SLOT; 12] });
+    extra
+}
+
+#[total]
+fn refill_memo(count: usize, table: MemoTable) -> MemoTable
+    ensures { memo.Initial count result }
+{
+    let mut rows = clear_rows(table.rows);
+    rows.resize(count, empty_row());
+    MemoTable { rows, extra: clear_extra(table.extra) }
+}
+
+#[total]
+fn owned_memo(count: usize, spare: Option<MemoTable>) -> MemoTable
+    ensures { memo.Initial count result }
+{
+    match spare {
+        Some(table) => refill_memo(count, table),
+        None => empty_memo(count),
+    }
+}
+
+#[total]
+fn start_owned(tokens: Vec<Token>, buffers: &mut ParseBuffers) -> Result<Parser, ParseError>
     ensures completed {
         (end : ℕ) → input.Completed tokens end → input.Prepared tokens end result
     }
@@ -1106,10 +1154,10 @@ fn start_owned(tokens: Vec<Token>, spare: Option<Tree>) -> Result<Parser, ParseE
         return Err(ParseError::InvalidSyntax { offset: 0 });
     }
     let count = significant.len();
-    let memo = empty_memo(count);
+    let memo = owned_memo(count, buffers.memo.take());
     Ok(Parser {
         tokens: significant,
-        arena: owned_arena(count, spare),
+        arena: owned_arena(count, buffers.tree.take()),
         memo,
         patterns: false,
     })
@@ -1119,7 +1167,7 @@ fn start_owned(tokens: Vec<Token>, spare: Option<Tree>) -> Result<Parser, ParseE
 pub(crate) fn parse_owned(
     source: &[u8],
     tokens: Vec<Token>,
-    spare: Option<Tree>,
+    buffers: &mut ParseBuffers,
 ) -> Result<(Tree, bool), ParseError>
     ensures entry { input.Entry tokens result }
     ensures root {
@@ -1129,12 +1177,13 @@ pub(crate) fn parse_owned(
         (out : types.tree-Tree × Bool) → result ≡ Ok out → statements.FileSpan tokens out.0
     }
 {
-    let mut state = start_owned(tokens, spare)?;
+    let mut state = start_owned(tokens, buffers)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
             let mut arena = state.arena;
             arena.root = hit.value;
+            buffers.memo = Some(state.memo);
             Ok((arena, state.patterns))
         }
         None => Err(refusal(source, &mut state)?),

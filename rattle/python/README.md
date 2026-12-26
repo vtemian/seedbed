@@ -31,18 +31,23 @@ For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/check
 to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
 directory containing `bootstrap.sh`.
 
-## Reusing a tree allocation
+## Reusing parser buffers
 
-For a batch, call `parse_checked_reusing(source, tokens, spare)`. Pass
-`None` for the first file. Once the tree is no longer needed, clear its
-`nodes`, `lists`, `identifiers`, `optional_lists` and `cmp_operators`
-vectors and pass the tree back as `Some(tree)`. The parser resets the root.
-If any vector is nonempty it discards the entire spare and starts fresh.
-An error consumes the spare. The caller can drop the cleared tree at any
-time to stop retaining capacity from a large file.
+Create `let mut buffers = ParseBuffers::new();` once per batch. Call
+`parse_checked_reusing(source, tokens, &mut buffers)` on each file. The
+parser resets its memo table before reusing the allocation. It clears
+both the per-token rows and the extra entries for less frequent rules.
+The same buffers are safe to use again after an error.
 
-`parse_checked_owned` uses the same checks with no spare. Both entry points
-consume the tokens. Use `parse_checked` to keep the original token stream.
+To reuse the tree allocation too, clear the returned tree's `nodes`,
+`lists`, `identifiers`, `optional_lists` and `cmp_operators` vectors once
+the tree is no longer needed. Set `buffers.tree = Some(tree);` before
+the next parse. The parser resets the root. If any vector is nonempty
+it discards the entire spare tree and starts fresh. Drop `buffers` to
+stop retaining capacity from large files.
+
+`parse_checked_owned` uses fresh buffers for the same checks. Both entry
+points consume the tokens. Use `parse_checked` to keep the token stream.
 
 ## Performance
 

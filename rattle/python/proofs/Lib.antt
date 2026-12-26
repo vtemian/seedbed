@@ -405,14 +405,14 @@ parser-start_owned-returns-then-not-ends_with_end_of_file-clause-completed known
 
 pub parser-start_owned-returns-clause-completed {𝓁} : parser-start_owned-returns-clause-completed-goal {𝓁}
 parser-start_owned-returns-clause-completed known = λ end done.
-    (initial_valid known.len-count.result known.empty_memo-memo.result (grind)
-        known.empty_memo-memo.ensures.value,
+    (initial_valid known.len-count.result known.owned_memo-memo.result (grind)
+        known.owned_memo-memo.ensures.value,
      grind only (known.compact_tokens-significant.ensures.value, completed_end known.args.tokens end done))
 
 pub parser-start_owned-returns-clause-valid {𝓁} : parser-start_owned-returns-clause-valid-goal {𝓁}
 parser-start_owned-returns-clause-valid known = λ state ok.
-    let valid = initial_valid known.len-count.result known.empty_memo-memo.result (grind)
-        known.empty_memo-memo.ensures.value in
+    let valid = initial_valid known.len-count.result known.owned_memo-memo.result (grind)
+        known.owned_memo-memo.ensures.value in
     grind only (valid, ok)
 
 pub parser-parse_owned-returns-clause-span {𝓁} : parser-parse_owned-returns-clause-span-goal {𝓁}
