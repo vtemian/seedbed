@@ -242,14 +242,12 @@ private theorem statement_spec (all : Complete (specSource src) x)
       exact (WP.spec_ok _).mpr rfl
 
 theorem check_directives_using (all : Complete (specSource src) x)
-    (seen : At (specSource src) x h n)
+    (seen : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_directives src x h s ⦃ r =>
+    check_directives src x h info s ⦃ r =>
       r.view = Full.DirectiveCheck.result env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_directives, Full.DirectiveCheck.result_eq, Full.DirectiveCheck.evaluate, bytes]
-  apply WP.spec_bind (all.header seen)
-  rintro _ ⟨info, rfl, hdr⟩
   dsimp only
   rw [site_eq, hdr.tag, Std.bind_ok]
   by_cases a : n.kind = .parameter

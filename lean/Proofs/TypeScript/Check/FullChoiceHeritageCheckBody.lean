@@ -15,16 +15,14 @@ private theorem applied_eq (t : Tag) :
   cases t <;> rfl
 
 theorem check_heritage_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_heritage_check src x h s ⦃ r => Found r
+    check_heritage_check src x h info s ⦃ r => Found r
       (Full.ChoiceHeritageCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.heritageIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_heritage_check, Full.Heritage.classifier]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [clause_eq, applied_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   by_cases on : n.kind = .heritageClause
   · simp only [on, ↓reduceIte]
@@ -64,10 +62,11 @@ theorem check_heritage_check_ready (all : Complete (specSource src) x)
 
 theorem check_heritage_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_heritage_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_heritage_check src x h info s ⦃ r => Found r
       (Full.ChoiceHeritageCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_heritage_check_ready (complete_file valid) incoming path f.env rfl
+  check_heritage_check_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.heritage_check

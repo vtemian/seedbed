@@ -1,7 +1,7 @@
 use crate::check::{container, meta};
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Tag, header};
+use crate::parser::full::check_view::{Header, Tag, header};
 use crate::text::Span;
 
 mod owner;
@@ -159,10 +159,13 @@ fn keyword(tag: Tag) -> bool {
     matches!(tag, Tag::SuperKeyword)
 }
 
-pub(crate) fn check_super_check(file: &SourceFile, node: Handle, stack: &Stack) -> Hits {
-    if let Some(info) = header(file, node)
-        && keyword(info.tag)
-    {
+pub(crate) fn check_super_check(
+    file: &SourceFile,
+    _node: Handle,
+    info: &Header,
+    stack: &Stack,
+) -> Hits {
+    if keyword(info.tag) {
         let call = meta::called(file, stack);
         return slots(search(file, stack, call), info.span);
     }

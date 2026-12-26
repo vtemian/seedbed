@@ -130,15 +130,14 @@ termination_by (Full.CheckCursor.path fs).length - i.val
 decreasing_by scalar_decr_tac
 
 theorem check_type_context_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_type_context src x h s ⦃ r => Found r
+    check_type_context src x h info s ⦃ r => Found r
       (Full.ChoiceTypeContext.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.typeContextIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_type_context, Full.TypeContext.classifier, Full.TypeContext.classify]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (target_spec info.tag)
   intro action eq
   rw [hdr.tag] at eq
@@ -158,10 +157,11 @@ theorem check_type_context_ready (all : Complete (specSource src) x)
 
 theorem check_type_context_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_type_context src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_type_context src x h info s ⦃ r => Found r
       (Full.ChoiceTypeContext.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_type_context_ready (complete_file valid) incoming path f.env rfl
+  check_type_context_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.type_context

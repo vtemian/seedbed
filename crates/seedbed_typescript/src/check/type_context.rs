@@ -139,19 +139,18 @@ pub(crate) fn check_type_context(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        match target(info.tag) {
-            Target::Mapped => return report(src, file, node, true),
-            Target::Property => return property(src, file, node, path),
-            Target::Infer => {
-                if !permits(file, path) {
-                    return Some(marks::emit_infer(info.span));
-                }
+    match target(info.tag) {
+        Target::Mapped => return report(src, file, node, true),
+        Target::Property => return property(src, file, node, path),
+        Target::Infer => {
+            if !permits(file, path) {
+                return Some(marks::emit_infer(info.span));
             }
-            Target::Other => {}
         }
+        Target::Other => {}
     }
     None
 }

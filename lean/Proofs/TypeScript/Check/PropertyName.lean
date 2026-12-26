@@ -395,4 +395,24 @@ theorem fingerprint_spec {key : PropertyKey} {xs : List Nat} (h : key.Reads src 
     intro k hk
     exact folded_loop_spec _ k _ 0#u64 hk (Nat.le_refl _) (by decide)
 
+theorem print_small (xs : List Nat) : print xs < 4294967291 := by
+  rw [print]
+  have grow (ys : List Nat) :
+      ∀ state, state < 4294967291 → ys.foldl mix state < 4294967291 := by
+    induction ys with
+    | nil => exact fun _ small => small
+    | cons y ys ih => exact fun _ _ => ih _ (Nat.mod_lt _ (by decide))
+  exact grow xs 0 (by decide)
+
+theorem member_print_spec {k : MemberKey} {want : Bool × List Nat} (h : k.Reads src want) :
+    member_print src k ⦃ r => r.val = print want.2 + 1 ⦄ := by
+  rw [member_print]
+  apply WP.spec_bind (fingerprint_spec h.key)
+  intro i hi
+  have small := print_small want.2
+  rw [← hi] at small ⊢
+  clear * - small
+  step as ⟨r, hr⟩
+  exact hr
+
 end seedbed_typescript.check.property_key

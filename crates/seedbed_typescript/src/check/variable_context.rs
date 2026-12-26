@@ -135,15 +135,14 @@ pub(crate) fn check_variable_context(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Hits {
-    if let Some(info) = header(file, node) {
-        if statement(info.tag) {
-            return declared_in(file, node, path, info.span);
-        }
-        if list(info.tag) {
-            return waiting(src, file, path, &info);
-        }
+    if statement(info.tag) {
+        return declared_in(file, node, path, info.span);
+    }
+    if list(info.tag) {
+        return waiting(src, file, path, info);
     }
     empty()
 }

@@ -163,6 +163,10 @@ impl NodeId {
     pub(super) fn before(self, other: Self) -> bool {
         self.0 < other.0
     }
+
+    pub(super) fn same(self, other: Self) -> bool {
+        self.0 == other.0
+    }
 }
 
 pub struct Items {

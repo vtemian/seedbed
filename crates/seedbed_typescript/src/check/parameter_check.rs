@@ -1,7 +1,7 @@
 use super::signatures::{has, parameters, parent, signature};
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{ListMeta, Tag, child, header, items};
+use crate::parser::full::check_view::{Header, ListMeta, Tag, child, header, items};
 use crate::parser::full::roles::read;
 use crate::text::Span;
 
@@ -166,18 +166,17 @@ pub(crate) fn check_parameter_check(
     _src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        if let Some(slot) = parameters(info.tag) {
-            if let Some(list) = items(file, node, slot) {
-                return scan(file, node, slot, &list);
-            }
-        } else if element(info.tag) {
-            return binding(file, node, path);
-        } else if parameter(info.tag) {
-            return under(file, node, info.span, path);
+    if let Some(slot) = parameters(info.tag) {
+        if let Some(list) = items(file, node, slot) {
+            return scan(file, node, slot, &list);
         }
+    } else if element(info.tag) {
+        return binding(file, node, path);
+    } else if parameter(info.tag) {
+        return under(file, node, info.span, path);
     }
     None
 }

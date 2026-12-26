@@ -82,13 +82,13 @@ end Projection
 
 structure Operations where
   read : Handle → Cursor → Result (Option Edge)
-  evaluate : Handle → Stack → Option Issue → Result (Option Issue)
+  evaluate : Handle → Stack → Progress → Result Progress
 
-structure Sound (ops : Operations) (p : Projection) (step : Full.Best → Full.Visit → Full.Best) :
-    Prop where
+structure Sound (ops : Operations) (p : Projection) (step : Full.Best → Full.Visit → Full.Best)
+    (keep : alloc.vec.Vec Siblings → Prop) : Prop where
   next : ∀ {h n c xs}, p.node h n → p.suffix h c xs →
     ops.read h c ⦃ r => p.EdgeRel h r xs ⦄
-  visit : ∀ {h n s fs b a}, p.node h n → p.Path s fs → Winner b a →
-    ops.evaluate h s b ⦃ r => Winner r (step a ⟨n, path fs⟩) ⦄
+  visit : ∀ {h n s fs b a}, p.node h n → p.Path s fs → Winner b.best a → keep b.memo →
+    ops.evaluate h s b ⦃ r => Winner r.best (step a ⟨n, path fs⟩) ∧ keep r.memo ⦄
 
 end seedbed_typescript.parser.full.check_stack

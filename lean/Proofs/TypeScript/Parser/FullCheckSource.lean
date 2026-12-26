@@ -7,17 +7,17 @@ namespace seedbed_typescript.parser.full.check_stack
 open Spec.TypeScript
 
 variable {ops : Operations} {p : Projection} {loop : Loop} {limit : Usize}
-  {active : Full.CheckMask} {env : Full.CheckEnv} {n : Full.Node}
+  {keep : alloc.vec.Vec Siblings → Prop} {active : Full.CheckMask} {env : Full.CheckEnv} {n : Full.Node}
 
 def start (loop : Loop) : Result Reply :=
-  loop (.Enter .Source) ⟨alloc.vec.Vec.new Frame, 0#usize⟩ none
+  loop (.Enter .Source) ⟨alloc.vec.Vec.new Frame, 0#usize⟩ ⟨none, alloc.vec.Vec.new Siblings⟩
 
 theorem walk_spec (unroll : Unroll ops limit loop)
-    (sound : Sound ops p (Full.visitBest (Full.rankedChecks active) env))
-    (root : p.node .Source n) :
+    (sound : Sound ops p (Full.visitBest (Full.rankedChecks active) env) keep)
+    (fresh : keep (alloc.vec.Vec.new Siblings)) (root : p.node .Source n) :
     start loop ⦃ r => Post limit.val (n.visits []) (Full.checkActive active env n) r ⦄ := by
-  have runs := sound.iterate unroll _ (Nat.lt_succ_self _)
-    (.enter root) (Stack.empty_bounded _) .nil .none
+  have runs := sound.iterate (b := ⟨none, alloc.vec.Vec.new Siblings⟩) unroll _
+    (Nat.lt_succ_self _) (.enter root) (Stack.empty_bounded _) .nil .none fresh
   change start loop ⦃ r =>
     Post limit.val (Full.Visit.walk [⟨n, []⟩])
       (Full.CheckCursor.run (Full.visitBest (Full.rankedChecks active) env) [] (.enter n) none) r ⦄
@@ -42,10 +42,11 @@ def CheckedPost (limit : Nat) (file : Full.SourceFile src kind)
   | .Err .Capacity => ∃ v ∈ file.tree.visits [], limit < v.path.length
 
 theorem active_spec (unroll : Unroll ops limit loop)
-    (sound : Sound ops p (Full.visitBest (Full.rankedChecks active) f.env))
+    (sound : Sound ops p (Full.visitBest (Full.rankedChecks active) f.env) keep)
+    (fresh : keep (alloc.vec.Vec.new Siblings))
     (parsed : Full.parseFile src kind = .ok f) (root : p.node .Source f.tree) :
     start loop ⦃ r => CheckedPost limit.val f (Full.parseCheckedActive active src kind) r ⦄ := by
-  apply WP.spec_mono (walk_spec unroll sound root)
+  apply WP.spec_mono (walk_spec unroll sound fresh root)
   intro r post
   simp only [Full.parseCheckedActive, parsed]
   rcases r with x | ⟨⟩
@@ -62,11 +63,12 @@ theorem active_spec (unroll : Unroll ops limit loop)
   · exact post
 
 theorem complete_spec (unroll : Unroll ops limit loop)
-    (sound : Sound ops p (Full.visitBest Full.syntaxChecks.zipIdx f.env))
+    (sound : Sound ops p (Full.visitBest Full.syntaxChecks.zipIdx f.env) keep)
+    (fresh : keep (alloc.vec.Vec.new Siblings))
     (parsed : Full.parseFile src kind = .ok f) (root : p.node .Source f.tree) :
     start loop ⦃ r => CheckedPost limit.val f (Full.parseChecked src kind) r ⦄ := by
   rw [← Full.parseCheckedActive_all]
-  apply active_spec unroll _ parsed root
+  apply active_spec unroll _ fresh parsed root
   rw [Full.rankedChecks_all]
   exact sound
 

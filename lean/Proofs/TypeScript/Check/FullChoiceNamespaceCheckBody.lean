@@ -121,14 +121,13 @@ private theorem member_spec (all : Complete src x) (node : At src x h n) {info :
         | false => exact report_spec (marks.emit_default_spec _ _ hdr.span)
 
 theorem check_namespace_check_ready {bytes : Slice U8} (all : Complete src x)
-    (node : At src x h n) (path : (projection src x).Path s fs) (env : Full.CheckEnv)
+    (node : At src x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection src x).Path s fs) (env : Full.CheckEnv)
     (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
-    check_namespace_check bytes x h s ⦃ r => Found r
+    check_namespace_check bytes x h info s ⦃ r => Found r
       (Full.ChoiceNamespaceCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.namespaceIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Modules.namespace_eq, check_namespace_check]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (container.owner_spec all path 0#usize)
   intro owner above
   have inner := modifier_check.in_namespace_spec all path 1#usize
@@ -162,10 +161,11 @@ theorem check_namespace_check_ready {bytes : Slice U8} (all : Complete src x)
 
 theorem check_namespace_check_using {src : Slice U8} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_namespace_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_namespace_check src x h info s ⦃ r => Found r
       (Full.ChoiceNamespaceCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_namespace_check_ready (complete_file valid) incoming path f.env
+  check_namespace_check_ready (complete_file valid) incoming hdr path f.env
     (congrArg parser.full.file.FileKind.spec valid.fileKind) valid.external_eq
 
 end seedbed_typescript.check.namespace_check

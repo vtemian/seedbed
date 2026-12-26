@@ -195,12 +195,11 @@ pub(crate) fn check_dynamic_name(
     _src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && owner(info.tag)
-    {
-        return named(file, node, &info, path);
+    if owner(info.tag) {
+        return named(file, node, info, path);
     }
     None
 }

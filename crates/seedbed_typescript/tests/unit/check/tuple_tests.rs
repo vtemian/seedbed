@@ -1,6 +1,6 @@
 use super::check_tuple_check;
 use crate::full::check_stack::Handle;
-use crate::full::check_view::child;
+use crate::full::check_view::{child, header};
 use crate::full::checked::{
     ENUM_MEMBER_PRIVATE_NAME, Error, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST,
     TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL, read,
@@ -71,13 +71,19 @@ fn a_member_can_report_both_an_optional_rest_and_a_trailing_question() {
     let alias = child(&file, Handle::Source, 0, 0).unwrap();
     let tuple = child(&file, alias, 3, 0).unwrap();
     let member = child(&file, tuple, 0, 0).unwrap();
-    let hits = check_tuple_check(&file, member);
+    let hits = check_tuple_check(&file, member, &header(&file, member).unwrap());
     let primary = hits.optional_rest.unwrap();
     let secondary = hits.trailing.unwrap();
     assert_eq!((primary.start, primary.stop), (8, 16));
     assert_eq!((secondary.start, secondary.stop), (14, 16));
     assert!(hits.misplaced.is_none());
-    assert_eq!(check_tuple_check(&file, tuple).required.unwrap().start, 17);
+    assert_eq!(
+        check_tuple_check(&file, tuple, &header(&file, tuple).unwrap())
+            .required
+            .unwrap()
+            .start,
+        17
+    );
     refusal(source, TUPLE_OPTIONAL_REST, "...x?:T?");
 }
 

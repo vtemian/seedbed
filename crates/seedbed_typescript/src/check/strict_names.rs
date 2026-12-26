@@ -295,16 +295,14 @@ pub(crate) fn check_strict_names(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Hits {
-    if let Some(info) = header(file, node) {
-        let place = Place {
-            src,
-            file,
-            node,
-            path,
-        };
-        return located(&place, &info);
-    }
-    empty()
+    let place = Place {
+        src,
+        file,
+        node,
+        path,
+    };
+    located(&place, info)
 }

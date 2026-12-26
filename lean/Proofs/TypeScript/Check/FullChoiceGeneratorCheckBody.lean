@@ -55,17 +55,16 @@ private theorem method_present {method : Option Issue} {issue : Full.Methods.Met
   cases result <;> rfl
 
 theorem check_generator_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) {method : Option Issue} (result : method_check.Found method
       (Full.ChoiceMethodCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩)) :
-    check_generator_check x h s method ⦃ r => Found r
+    check_generator_check x h info s method ⦃ r => Found r
       (Full.ChoiceGeneratorCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.generatorIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   have reported : method.isSome =
       (Full.methodIssue env ⟨n, Full.CheckCursor.path fs⟩).isSome := method_present result
   rw [check_generator_check, Full.Methods.generator_eq, ← reported]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [eligible_eq, hdr.tag, Std.bind_ok]
   cases Full.Methods.eligible n.kind with
   | false => exact (WP.spec_ok _).mpr .none
@@ -86,14 +85,15 @@ theorem check_generator_check_ready (all : Complete (specSource src) x)
 
 theorem check_generator_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
     (do
-      let method ← method_check.check_method_check src x h s
-      check_generator_check x h s method)
+      let method ← method_check.check_method_check src x h info s
+      check_generator_check x h info s method)
     ⦃ r => Found r (Full.ChoiceGeneratorCheck.group.classifier f.env
       ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
-  apply WP.spec_bind (method_check.check_method_check_using valid incoming path)
+  apply WP.spec_bind (method_check.check_method_check_using valid incoming hdr path)
   intro method previous
-  exact check_generator_check_ready (complete_file valid) incoming path f.env previous
+  exact check_generator_check_ready (complete_file valid) incoming hdr path f.env previous
 
 end seedbed_typescript.check.generator_check
