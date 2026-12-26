@@ -262,15 +262,14 @@ private theorem module_spec (all : Complete (specSource src) x)
             | some => exact report_spec (marks.emit_module_spec _ _ rfl)
 
 theorem check_import_argument_ready (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_import_argument src x h s ⦃ r => Found r
+    check_import_argument src x h info s ⦃ r => Found r
       (Full.ChoiceImportArgument.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.importArgumentIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [Full.Modules.argument_eq, check_import_argument, Full.Modules.argumentSteps]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [import_type_eq, call_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .importType with
   | true => exact type_argument_spec all node
@@ -289,10 +288,11 @@ theorem check_import_argument_ready (all : Complete (specSource src) x)
 
 theorem check_import_argument_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_import_argument src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_import_argument src x h info s ⦃ r => Found r
       (Full.ChoiceImportArgument.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_import_argument_ready (complete_file valid) incoming path f.env rfl
+  check_import_argument_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.import_argument

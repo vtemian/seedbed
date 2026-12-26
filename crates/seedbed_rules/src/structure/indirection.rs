@@ -55,16 +55,12 @@ fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         .collect();
     let roots = roots(&helpers);
     let recursive = recursive_roots(project, &roots);
-    let scores = chain_scores(&outer, &roots);
     for child in helpers.values() {
         let Some(parent) = helpers.get(&child.caller.id) else {
             continue;
         };
         let root = roots.get(&child.function.id);
-        let is_open = |root: &DefinitionId| {
-            !recursive.contains(root) && scores.get(root).is_some_and(|score| *score <= MAX_SCORE)
-        };
-        if !root.is_some_and(is_open) || !can_inline(child) {
+        if root.is_none_or(|root| recursive.contains(root)) || !can_inline(child) {
             continue;
         }
         let (first, second, third) = (
@@ -154,23 +150,6 @@ fn roots(helpers: &Helpers<'_>) -> Roots {
         roots.extend(path.into_iter().map(|one| (one, root)));
     }
     roots
-}
-
-fn chain_scores(
-    outer: &HashMap<DefinitionId, Function<'_>>,
-    roots: &Roots,
-) -> HashMap<DefinitionId, usize> {
-    let members: HashSet<DefinitionId> = roots.keys().chain(roots.values()).copied().collect();
-    let mut scores = HashMap::new();
-    for id in members {
-        let Some(function) = outer.get(&id) else {
-            continue;
-        };
-        let root = roots.get(&id).copied().unwrap_or(id);
-        let score = cognitive_complexity::score(function.file.ast, function.definition.node);
-        *scores.entry(root).or_default() += score;
-    }
-    scores
 }
 
 fn recursive_roots(project: &ProjectContext<'_>, roots: &Roots) -> HashSet<DefinitionId> {
@@ -316,4 +295,5 @@ fn fits(child: &Helper<'_>, used: Use) -> bool {
         && both(branches) <= MAX_BRANCHES
         && given.sum::<usize>() - usize::from(!is_discarded) <= MAX_RETURNS
         && both(cyclomatic_complexity) - 1 <= MAX_COMPLEXITY
+        && both(cognitive_complexity::score) <= MAX_SCORE
 }

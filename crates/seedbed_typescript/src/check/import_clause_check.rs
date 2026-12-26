@@ -174,22 +174,20 @@ pub(crate) fn check_import_clause_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        return match shape(info.tag) {
-            Shape::Clause => clause(src, file, node, info.span),
-            Shape::Import => {
-                if let Some(span) = declared(file, node, 0) {
-                    return Some(marks::emit_declare(span));
-                }
-                None
+    match shape(info.tag) {
+        Shape::Clause => clause(src, file, node, info.span),
+        Shape::Import => {
+            if let Some(span) = declared(file, node, 0) {
+                return Some(marks::emit_declare(span));
             }
-            Shape::Alias => alias(file, node, &info),
-            Shape::Export => exported(src, file, node),
-            Shape::Specifier => quoted(file, node, path),
-            Shape::Other => None,
-        };
+            None
+        }
+        Shape::Alias => alias(file, node, info),
+        Shape::Export => exported(src, file, node),
+        Shape::Specifier => quoted(file, node, path),
+        Shape::Other => None,
     }
-    None
 }

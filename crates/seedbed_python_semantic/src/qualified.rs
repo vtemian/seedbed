@@ -1,25 +1,24 @@
-use std::borrow::Cow;
-
 use seedbed_python::{Expr, NodeKind, Stmt};
 use seedbed_python_ast::Ast;
 
 use crate::Semantic;
 use crate::binding::{Binding, BindingKind};
+use crate::builtins::is_builtin;
 use crate::id::{ImportId, ScopeId, SymbolId};
 use crate::import::Import;
-use crate::meaning::add_reached;
+use crate::reaching::reaching;
 use crate::reference::{Reference, Resolution};
 use crate::resolve::of_module;
 use crate::scope::{Place, ScopeKind, ancestors};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Root {
     Absolute,
     Relative(u32),
     Local,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QualifiedName {
     pub root: Root,
     pub path: String,
@@ -44,79 +43,39 @@ impl QualifiedName {
             path,
         }
     }
+
+    fn builtin(name: &str) -> Self {
+        Self::absolute(format!("builtins.{name}"))
+    }
 }
 
-#[derive(Default)]
-pub(crate) struct Named<'model> {
-    names: Vec<Cow<'model, QualifiedName>>,
-    attributes: Vec<Cow<'model, str>>,
-    is_unsure: bool,
+type Candidates = Vec<Option<QualifiedName>>;
+
+pub(crate) fn only(candidates: Candidates) -> Option<QualifiedName> {
+    let mut candidates = candidates.into_iter();
+    let first = candidates.next()??;
+    candidates
+        .all(|name| name.as_ref() == Some(&first))
+        .then_some(first)
 }
 
-impl<'model> Named<'model> {
-    pub(crate) fn add(&mut self, name: Option<Cow<'model, QualifiedName>>) {
-        match name {
-            Some(name) if !self.names.contains(&name) => self.names.push(name),
-            Some(_) => {}
-            None => self.is_unsure = true,
+pub(crate) fn distinct(candidates: Candidates) -> Vec<QualifiedName> {
+    let mut found: Vec<QualifiedName> = Vec::new();
+    for name in candidates.into_iter().flatten() {
+        if !found.contains(&name) {
+            found.push(name);
         }
     }
-
-    pub(crate) fn add_distinct(&mut self, names: Vec<&'model Option<QualifiedName>>) {
-        let is_first = self.is_empty();
-        for name in names {
-            match name {
-                Some(name) if is_first => self.names.push(Cow::Borrowed(name)),
-                Some(_) | None => self.add(name.as_ref().map(Cow::Borrowed)),
-            }
-        }
-    }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.names.is_empty()
-    }
-
-    pub(crate) fn only(self) -> Option<QualifiedName> {
-        let is_one = !self.is_unsure && self.names.len() == 1;
-        is_one.then(|| self.every().pop())?
-    }
-
-    pub(crate) fn every(self) -> Vec<QualifiedName> {
-        let Self {
-            names, attributes, ..
-        } = self;
-        let named = names.into_iter().map(|name| {
-            let mut name = name.into_owned();
-            for attribute in attributes.iter().rev() {
-                name.path.push('.');
-                name.path.push_str(attribute);
-            }
-            name
-        });
-        named.collect()
-    }
-
-    fn add_builtin(&mut self, name: &str) {
-        let path = format!("builtins.{name}");
-        self.add(Some(Cow::Owned(QualifiedName::absolute(path))));
-    }
-
-    fn holds(&self, path: &str) -> bool {
-        let mut rest = path;
-        for attribute in &self.attributes {
-            let before = rest.strip_suffix(attribute.as_ref());
-            let Some(before) = before.and_then(|before| before.strip_suffix('.')) else {
-                return false;
-            };
-            rest = before;
-        }
-        self.names.iter().any(|name| name.is(rest))
-    }
+    found
 }
 
 pub(crate) fn may_name(model: &Semantic, ast: &Ast, place: Place, paths: &[&str]) -> bool {
-    let named = named(model, ast, place);
-    if paths.iter().any(|path| named.holds(path)) {
+    let found = candidates(model, ast, place);
+    if found
+        .iter()
+        .flatten()
+        .any(|name| paths.iter().any(|path| name.is(path)))
+    {
         return true;
     }
     let tree = model.tree(ast, place);
@@ -136,87 +95,85 @@ pub(crate) fn may_name(model: &Semantic, ast: &Ast, place: Place, paths: &[&str]
             .any(|path| path.rsplit('.').next() == Some(&*written))
 }
 
-pub(crate) fn named<'model>(
-    model: &'model Semantic,
-    ast: &'model Ast,
-    place: Place,
-) -> Named<'model> {
+pub(crate) fn candidates(model: &Semantic, ast: &Ast, place: Place) -> Candidates {
     let tree = model.tree(ast, place);
-    let mut found = Named::default();
+    let mut attributes = Vec::new();
     let mut node = place.node;
-    while let NodeKind::Expr(Expr::Attribute { value, .. }) = tree.kind(node) {
+    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = tree.kind(node) {
+        attributes.push(tree.identifier(*attr));
         node = *value;
     }
     let Some(reference) = model.reference_at(Place { node, ..place }) else {
-        return found;
+        return Vec::new();
     };
-    add_names(model, ast, model.reference(reference), &mut found);
-    if found.is_empty() {
-        return found;
-    }
-    let mut node = place.node;
-    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = tree.kind(node) {
-        found.attributes.push(tree.identifier(*attr));
-        node = *value;
+    let mut found = of_reference(model, ast, model.reference(reference));
+    for name in found.iter_mut().flatten() {
+        for attribute in attributes.iter().rev() {
+            name.path.push('.');
+            name.path.push_str(attribute);
+        }
     }
     found
 }
 
-fn add_names<'model>(
-    model: &'model Semantic,
-    ast: &Ast,
-    reference: &Reference,
-    found: &mut Named<'model>,
-) {
+fn of_reference(model: &Semantic, ast: &Ast, reference: &Reference) -> Candidates {
     match reference.resolution {
-        Resolution::Symbol(symbol) => add_symbol(model, ast, (symbol, reference), found),
-        Resolution::Builtin => found.add_builtin(model.name(reference.name)),
+        Resolution::Symbol(symbol) => of_symbol(model, ast, symbol, reference),
+        Resolution::Builtin => vec![Some(QualifiedName::builtin(model.name(reference.name)))],
         Resolution::ClassCell(scope) => {
-            let path = definition_path(model, ast, scope);
-            found.add(path.map(|path| Cow::Owned(QualifiedName::local(path))));
+            vec![definition_path(model, ast, scope).map(QualifiedName::local)]
         }
         Resolution::ClassAttribute
         | Resolution::ModuleAttribute
         | Resolution::BuiltinOrStar
         | Resolution::StarImport
-        | Resolution::Unresolved => {}
+        | Resolution::Unresolved => Vec::new(),
     }
 }
 
-fn add_symbol<'model>(
-    model: &'model Semantic,
-    ast: &Ast,
-    (id, reference): (SymbolId, &Reference),
-    found: &mut Named<'model>,
-) {
-    if !add_reached(model, ast, (id, reference), found) {
-        return;
+fn of_symbol(model: &Semantic, ast: &Ast, id: SymbolId, reference: &Reference) -> Candidates {
+    let reached = reaching(model, id, reference);
+    let mut found: Candidates = reached
+        .bindings
+        .iter()
+        .map(|id| of_binding(model, ast, model.binding(*id)))
+        .collect();
+    if !reached.may_be_unbound {
+        return found;
     }
     let symbol = model.symbol(id);
     let name = model.name(symbol.name);
-    if model.scope(symbol.scope).kind == ScopeKind::Module {
-        if model.stars.is_empty() {
-            found.add_builtin(name);
-        } else {
-            found.add(None);
+    match model.scope(symbol.scope).kind {
+        ScopeKind::Module if is_builtin(name) => {
+            let certain = model.stars.is_empty();
+            found.push(certain.then(|| QualifiedName::builtin(name)));
         }
-        return;
+        ScopeKind::Class => match of_module(model, symbol.name) {
+            Resolution::Symbol(outside) => {
+                found.extend(of_symbol(model, ast, outside, reference));
+            }
+            Resolution::Builtin => found.push(Some(QualifiedName::builtin(name))),
+            Resolution::BuiltinOrStar => found.push(None),
+            Resolution::ClassCell(_)
+            | Resolution::ClassAttribute
+            | Resolution::ModuleAttribute
+            | Resolution::StarImport
+            | Resolution::Unresolved => {}
+        },
+        ScopeKind::Module
+        | ScopeKind::Function
+        | ScopeKind::Lambda
+        | ScopeKind::Comprehension
+        | ScopeKind::Generator
+        | ScopeKind::TypeParameters
+        | ScopeKind::TypeVariable
+        | ScopeKind::TypeAlias
+        | ScopeKind::Annotation => {}
     }
-    match of_module(model, symbol.name) {
-        Resolution::Symbol(outside) => {
-            add_symbol(model, ast, (outside, reference), found);
-        }
-        Resolution::Builtin => found.add_builtin(name),
-        Resolution::BuiltinOrStar => found.add(None),
-        Resolution::ClassCell(_)
-        | Resolution::ClassAttribute
-        | Resolution::ModuleAttribute
-        | Resolution::StarImport
-        | Resolution::Unresolved => {}
-    }
+    found
 }
 
-pub(crate) fn of_binding(model: &Semantic, ast: &Ast, binding: &Binding) -> Option<QualifiedName> {
+fn of_binding(model: &Semantic, ast: &Ast, binding: &Binding) -> Option<QualifiedName> {
     match binding.kind {
         BindingKind::Import(id) => Some(of_import(model, id)),
         BindingKind::Function | BindingKind::Class | BindingKind::TypeAlias => {

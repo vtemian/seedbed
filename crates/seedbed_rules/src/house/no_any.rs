@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, Field, NodeType};
+use seedbed_python_ast::{Ast, Field};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
@@ -31,13 +31,8 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         arguments.contains(&node.0) || opens_type(file, node)
     });
     let mut lines = BTreeMap::new();
-    for node in ast.of_kinds(&[
-        NodeType::Alias,
-        NodeType::Name,
-        NodeType::Attribute,
-        NodeType::Constant,
-    ]) {
-        let quoted = types.contains(node) && quotes_any(&typing, ast, node);
+    for node in ast.nodes() {
+        let quoted = types.contains(&node.0) && quotes_any(&typing, ast, node);
         if quoted || is_any(ast, node) {
             let line = file.place.lines.position(ast.range(node).start).line;
             lines.entry(line).or_insert(node);
@@ -98,7 +93,7 @@ fn is_alias_value(file: &FileContext<'_>, statement: NodeId) -> bool {
 
 fn type_arguments(file: &FileContext<'_>) -> HashSet<u32> {
     let mut found = HashSet::new();
-    for node in file.ast.of_kind(NodeType::Call) {
+    for node in file.ast.nodes() {
         let NodeKind::Expr(Expr::Call { func, args, .. }) = file.ast.kind(node) else {
             continue;
         };

@@ -4,9 +4,7 @@ mod children;
 mod comment;
 mod definitions;
 mod index;
-mod kinds;
 mod literal;
-mod node_type;
 mod number;
 mod string;
 mod text;
@@ -15,8 +13,8 @@ use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    CmpOperator, CmpOperatorList, Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList,
-    OptionalNodeList, ParseError, Stmt, TextRange, Token, Tree, parse_checked, tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, OptionalNodeList, ParseError,
+    Stmt, TextRange, Token, Tree, parse_checked, tokenize,
 };
 
 pub use annotation::Annotation;
@@ -25,7 +23,6 @@ pub use children::Field;
 pub use comment::{Comment, Placement};
 pub use definitions::Definitions;
 pub use literal::Constant;
-pub use node_type::NodeType;
 pub use number::Integer;
 pub use text::{LineIndex, Position};
 
@@ -137,12 +134,6 @@ impl Ast {
     }
 
     #[must_use]
-    pub fn operators(&self, list: CmpOperatorList) -> &[CmpOperator] {
-        let start = position(list.start);
-        &self.tree.cmp_operators[start..start + position(list.len)]
-    }
-
-    #[must_use]
     pub fn optional_list(&self, list: OptionalNodeList) -> &[Option<NodeId>] {
         let start = position(list.start);
         &self.tree.optional_lists[start..start + position(list.len)]
@@ -223,14 +214,6 @@ impl Ast {
         self.index.nodes()
     }
 
-    pub fn of_kind(&self, kind: NodeType) -> impl Iterator<Item = NodeId> + '_ {
-        self.index.of_kind(kind)
-    }
-
-    pub fn of_kinds(&self, kinds: &[NodeType]) -> impl Iterator<Item = NodeId> + use<'_> {
-        self.index.of_kinds(kinds)
-    }
-
     pub fn children(&self, parent: NodeId) -> impl Iterator<Item = NodeId> + '_ {
         self.index.children(parent)
     }
@@ -271,7 +254,7 @@ impl Ast {
     }
 
     pub fn functions(&self) -> impl Iterator<Item = NodeId> + '_ {
-        self.of_kinds(&[NodeType::FunctionDef, NodeType::AsyncFunctionDef])
+        self.nodes().filter(|id| index::is_function(self.kind(*id)))
     }
 
     #[must_use]

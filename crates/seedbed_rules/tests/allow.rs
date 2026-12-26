@@ -13,8 +13,6 @@ mod tests {
     const OUTSIDE_TESTS: Rule = rule("outside-tests", &[Role::Test], Check::File(functions));
     const WHOLE: Rule = rule("whole", &[], Check::Project(whole));
 
-    const BAD: Rule = rule("bad", &[], Check::File(bad));
-
     const fn rule(name: &'static str, exempt_roles: &'static [Role], check: Check) -> Rule {
         Rule {
             name,
@@ -30,15 +28,6 @@ mod tests {
         for function in file.ast.functions() {
             let name = file.ast.function_name(function).unwrap_or_default();
             found.push_named(file, function, name, format!("function {name}"));
-        }
-    }
-
-    fn bad(file: &FileContext<'_>, found: &mut Diagnostics) {
-        for function in file.ast.functions() {
-            if file.ast.text(file.ast.range(function)).contains("bad") {
-                let name = file.ast.dotted_name(function).unwrap_or_default();
-                found.push_named(file, function, &name, format!("bad {name}"));
-            }
         }
     }
 
@@ -160,35 +149,6 @@ mod tests {
                 "a.py:1:1: functions: function f",
                 "a.py:2:1: functions: function g",
             ]
-        );
-    }
-
-    #[test]
-    fn one_entry_covers_every_definition_that_carries_its_name() {
-        let pair = |getter: &str, setter: &str| {
-            format!(
-                "class C:\n    @property\n    def x(self): return self.{getter}\n    @x.setter\n    def x(self, value): self.{setter} = value\n"
-            )
-        };
-        let tables = table("bad", &[("a.py::C.x", "needed")]);
-        let stale = "a.py:0:0: bad: allow entry `a.py::C.x` matches no finding; delete it";
-        for (folder, getter, setter, expected) in [
-            ("both", "bad", "bad", None),
-            ("getter", "bad", "ok", None),
-            ("setter", "ok", "bad", None),
-            ("neither", "ok", "ok", Some(stale)),
-        ] {
-            let root = project(
-                &format!("shared_{folder}"),
-                &[("a.py", &pair(getter, setter))],
-            );
-            let expected: Vec<&str> = expected.into_iter().collect();
-            assert_eq!(run(&root, &tables, &[&BAD], true), expected, "{folder}");
-        }
-        let root = project("shared_bare", &[("a.py", &pair("bad", "bad"))]);
-        assert_eq!(
-            run(&root, &table("bad", &[("a.py", "x")]), &[&BAD], true)[0],
-            "a.py:0:0: bad: allow entry `a.py` matches only findings that have a name; write \"a.py::C.x\""
         );
     }
 

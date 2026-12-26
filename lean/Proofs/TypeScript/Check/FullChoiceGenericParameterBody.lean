@@ -84,16 +84,14 @@ private theorem parameter_name_spec {span : text.Span} {frame : Frame} {a : Full
         exact (WP.spec_ok _).mpr .none
 
 theorem check_generic_parameter_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_generic_parameter src x h s ⦃ r => Found r
+    check_generic_parameter src x h info s ⦃ r => Found r
       (Full.ChoiceGenericParameter.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.genericIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_generic_parameter, Full.Generics.classifier]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [parameter_eq, hdr.tag, Std.bind_ok, beq_iff_eq, List.head?_eq_getElem?]
   by_cases on : n.kind = .typeParameter
   · simp only [on, ↓reduceIte]
@@ -119,10 +117,11 @@ theorem check_generic_parameter_ready (all : Complete (specSource src) x)
 
 theorem check_generic_parameter_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_generic_parameter src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : (projection (specSource src) x).Path s fs) :
+    check_generic_parameter src x h info s ⦃ r => Found r
       (Full.ChoiceGenericParameter.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_generic_parameter_ready (complete_file valid) incoming path f.env rfl
+  check_generic_parameter_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 end seedbed_typescript.check.generic_parameter

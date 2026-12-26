@@ -2,7 +2,6 @@ use seedbed_project::{listed_files, read_text};
 use seedbed_python_ast::Position;
 
 use crate::diagnostic::ProjectDiagnostics;
-use crate::rule::Rule;
 use crate::run::ProjectContext;
 
 pub(crate) mod decision_records;
@@ -12,13 +11,6 @@ mod markup;
 pub(crate) mod scripts_index;
 mod standard_library;
 pub(crate) mod template_markup;
-
-pub(crate) const RULES: &[&Rule] = &[
-    &decision_records::DECISION_RECORDS,
-    &doc_paths::DOC_PATHS,
-    &scripts_index::SCRIPTS_INDEX,
-    &template_markup::TEMPLATE_MARKUP,
-];
 
 const PYPROJECT: &str = "pyproject.toml";
 const WHOLE_FILE: Position = Position { line: 0, column: 0 };

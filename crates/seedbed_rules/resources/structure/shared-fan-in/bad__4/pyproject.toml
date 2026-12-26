@@ -1,6 +1,0 @@
-[tool.seedbed]
-source = ["apps"]
-tests = ["tests", "apps/*/tests"]
-
-[tool.seedbed.owners]
-shared = ["apps/utils"]

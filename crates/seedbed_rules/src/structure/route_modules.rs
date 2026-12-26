@@ -6,7 +6,7 @@ use std::slice::from_ref;
 
 use seedbed_project::{DefinitionKind, FileId, Role};
 use seedbed_python::{Expr, Mod, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_ast::Ast;
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::ProjectDiagnostics;
@@ -21,8 +21,7 @@ const TABLE: &str = "ROUTES";
 const VIEWS_ONLY: &str = "views.py holds only imports and the functions routes.py names";
 const ROUTES_ONLY: &str = "routes.py holds only imports and route registration";
 const NO_FUNCTION: &str = "schemas.py holds no function";
-const MESSAGES_ONLY: &str =
-    "messages.py holds only constant assignments and functions that build messages";
+const CONSTANTS_ONLY: &str = "messages.py holds only constant assignments";
 const LITERAL: &str = "a message in views.py is a name from messages.py, not a literal";
 
 pub(crate) const ROUTE_MODULES: Rule = Rule {
@@ -226,13 +225,24 @@ fn check_schemas(module: &Module<'_, '_>, found: &mut ProjectDiagnostics) {
 
 fn class_bodies(ast: &Ast) -> impl Iterator<Item = &NodeId> {
     let classes = ast
-        .of_kind(NodeType::ClassDef)
+        .nodes()
         .filter(|node| ast.enclosing_function(*node).is_none());
-    classes.flat_map(|node| {
-        if let NodeKind::Stmt(Stmt::ClassDef { body, .. }) = ast.kind(node) {
-            return ast.list(*body);
-        }
-        &[]
+    classes.flat_map(|node| match ast.kind(node) {
+        NodeKind::Stmt(Stmt::ClassDef { body, .. }) => ast.list(*body),
+        NodeKind::Mod(_)
+        | NodeKind::Stmt(_)
+        | NodeKind::Expr(_)
+        | NodeKind::ExceptHandler(_)
+        | NodeKind::Pattern(_)
+        | NodeKind::TypeIgnore(_)
+        | NodeKind::TypeParam(_)
+        | NodeKind::Comprehension(_)
+        | NodeKind::Arguments(_)
+        | NodeKind::Arg(_)
+        | NodeKind::Keyword(_)
+        | NodeKind::Alias(_)
+        | NodeKind::WithItem(_)
+        | NodeKind::MatchCase(_) => &[],
     })
 }
 
@@ -282,17 +292,10 @@ fn check_messages(module: &Module<'_, '_>, found: &mut ProjectDiagnostics) {
         let is_constant = assignment(ast, *statement).is_some_and(|(names, value)| {
             names.iter().all(|name| is_constant_name(name)) && !holds_lambda(ast, value)
         });
-        if !is_constant && !is_builder(ast, *statement) && !is_import(module.file, *statement) {
-            module.report(*statement, MESSAGES_ONLY, found);
+        if !is_constant && !is_import(module.file, *statement) {
+            module.report(*statement, CONSTANTS_ONLY, found);
         }
     }
-}
-
-fn is_builder(ast: &Ast, statement: NodeId) -> bool {
-    matches!(
-        ast.kind(statement),
-        NodeKind::Stmt(Stmt::FunctionDef { .. })
-    )
 }
 
 fn is_constant_name(name: &str) -> bool {

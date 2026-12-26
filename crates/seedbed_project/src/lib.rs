@@ -11,7 +11,6 @@ mod index;
 mod library;
 mod module;
 mod names;
-mod parallel;
 mod pattern;
 mod role;
 mod spaces;
@@ -35,6 +34,5 @@ pub use index::{
     ProjectFile, ProjectIndex, Resolved, Unread, UnreadKind, ValueSite, Variable,
 };
 pub use module::{Module, ModuleRoots};
-pub use parallel::{in_parallel, worker_count};
 pub use pattern::PathPattern;
 pub use role::{Role, contains};

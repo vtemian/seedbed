@@ -154,6 +154,3 @@ source_modules = ["apps.sandbox"]
 forbidden_modules = ["apps.*", "sisif", "scripts", "factory"]
 allow_indirect_imports = true
 
-
-[project]
-requires-python = ">=3.11"

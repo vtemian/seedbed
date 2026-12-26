@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use seedbed_project::Role;
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{Constant, NodeType};
+use seedbed_python_ast::Constant;
 
 use crate::diagnostic::Diagnostics;
 use crate::house::raw_text::{Tainted, is_raw, last_part};
@@ -22,13 +22,6 @@ const LEVELS: [&str; 9] = [
     "log",
     "exception",
 ];
-const READ: [NodeType; 5] = [
-    NodeType::Assign,
-    NodeType::AnnAssign,
-    NodeType::AugAssign,
-    NodeType::NamedExpr,
-    NodeType::Call,
-];
 const TRACEBACK: &str = "a logged traceback prints the exception message raw";
 
 pub(crate) const LOG_ARGUMENTS: Rule = Rule {
@@ -41,12 +34,11 @@ pub(crate) const LOG_ARGUMENTS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let scopes = file.ast.of_kinds(&[
-        NodeType::FunctionDef,
-        NodeType::AsyncFunctionDef,
-        NodeType::Lambda,
-    ]);
-    for scope in std::iter::once(file.ast.root()).chain(scopes) {
+    let scopes = file
+        .ast
+        .nodes()
+        .filter(|node| node.0 == file.ast.root().0 || is_scope(file, *node));
+    for scope in scopes {
         check_scope(file, scope, found);
     }
 }
@@ -71,9 +63,7 @@ fn own_nodes(file: &FileContext<'_>, scope: NodeId) -> Vec<NodeId> {
     let mut waiting: Vec<NodeId> = file.ast.children(scope).collect();
     let mut own = Vec::new();
     while let Some(node) = waiting.pop() {
-        if READ.contains(&NodeType::of(file.ast.kind(node))) {
-            own.push(node);
-        }
+        own.push(node);
         if !is_scope(file, node) {
             waiting.extend(file.ast.children(node));
         }

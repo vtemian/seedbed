@@ -1,6 +1,5 @@
 use seedbed_project::Role;
 use seedbed_python::{Expr, NodeId, NodeKind};
-use seedbed_python_ast::NodeType;
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
@@ -20,7 +19,7 @@ pub(crate) const NO_CAST: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    for node in file.ast.of_kind(NodeType::Call) {
+    for node in file.ast.nodes() {
         if !is_cast(file, node) {
             continue;
         }

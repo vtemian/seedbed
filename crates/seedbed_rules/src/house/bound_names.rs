@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use seedbed_python::{
     ExceptHandler, Expr, ExprContext, NodeId, NodeKind, Pattern, Stmt, TextRange,
 };
-use seedbed_python_ast::{Ast, NodeType};
+use seedbed_python_ast::Ast;
 
 use crate::diagnostic::Diagnostics;
 use crate::run::FileContext;
@@ -23,21 +23,9 @@ pub(super) struct Bound<'file> {
     pub(super) form: Form,
 }
 
-const BINDING: [NodeType; 9] = [
-    NodeType::FunctionDef,
-    NodeType::AsyncFunctionDef,
-    NodeType::Arg,
-    NodeType::MatchMapping,
-    NodeType::Name,
-    NodeType::Attribute,
-    NodeType::ExceptHandler,
-    NodeType::MatchAs,
-    NodeType::MatchStar,
-];
-
 pub(super) fn first_bindings(ast: &Ast, counted: fn(Form) -> bool) -> Vec<Bound<'_>> {
     let mut first: HashMap<&str, Bound<'_>> = HashMap::new();
-    for bound in ast.of_kinds(&BINDING).filter_map(|node| binding(ast, node)) {
+    for bound in ast.nodes().filter_map(|node| binding(ast, node)) {
         if !counted(bound.form) {
             continue;
         }

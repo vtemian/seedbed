@@ -176,15 +176,14 @@ private theorem fault_spec (all : Complete src x) (path : (projection src x).Pat
         cases env.externalModule <;> exact (WP.spec_ok _).mpr rfl
 
 theorem check_await_check_using (src : Slice U8)
-    (all : Complete (specSource src) x) (seen : At (specSource src) x h n)
+    (all : Complete (specSource src) x) (_seen : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (external : x.external.isSome = env.externalModule) :
-    check_await_check src x h s ⦃ r =>
+    check_await_check src x h info s ⦃ r =>
       r.view = Full.SuspensionCheck.waitRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_await_check, Full.SuspensionCheck.waits_eq, Full.SuspensionCheck.waits]
-  apply WP.spec_bind (all.header seen)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [waiting_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .awaitExpression with
   | false => exact (WP.spec_ok _).mpr rfl
@@ -203,14 +202,13 @@ theorem check_await_check_using (src : Slice U8)
     cases code <;> exact (WP.spec_ok _).mpr rfl
 
 theorem check_yield_check_using (src : Slice U8)
-    (all : Complete (specSource src) x) (seen : At (specSource src) x h n)
+    (_all : Complete (specSource src) x) (_seen : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (path : List Full.Ancestor) :
-    check_yield_check src x h ⦃ r =>
+    check_yield_check src x h info ⦃ r =>
       r.map specSpan = Full.SuspensionCheck.yielded.run env ⟨n, path⟩ ⦄ := by
   rw [check_yield_check, Full.SuspensionCheck.yields_eq, Full.SuspensionCheck.yields]
-  apply WP.spec_bind (all.header seen)
-  rintro _ ⟨info, rfl, hdr⟩
   have flag : info.flags.yield_context = n.flags.yieldContext :=
     congrArg Full.Flags.yieldContext hdr.flags
   have start : info.span.start.val = n.span.start := congrArg Span.start hdr.span
@@ -245,15 +243,14 @@ private theorem defaults_spec (src : Slice U8) {info : Header} (hdr : HeaderRel 
     exact (WP.spec_ok _).mpr (congrArg (fun p => (⟨none, p⟩ : Full.SuspensionCheck.Defaults)) hw)
 
 theorem check_parameter_default_using (src : Slice U8)
-    (all : Complete (specSource src) x) (seen : At (specSource src) x h n)
+    (all : Complete (specSource src) x) (_seen : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_parameter_default src x h s ⦃ r =>
+    check_parameter_default src x h info s ⦃ r =>
       r.view = Full.SuspensionCheck.defaultRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_parameter_default, Full.SuspensionCheck.defaults_eq, Full.SuspensionCheck.defaults]
-  apply WP.spec_bind (all.header seen)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [suspends_eq, hdr.tag, Std.bind_ok]
   cases Full.SuspensionCheck.suspends n.kind with
   | false => exact (WP.spec_ok _).mpr rfl

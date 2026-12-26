@@ -19,7 +19,6 @@ from expected import EXPECTED, RENAMED, REWORDED, Difference
 SEEDBED = ROOT / "target" / "debug" / "seedbed"
 LISTING = ROOT / "target" / "debug" / "examples" / "corpus"
 DIFFERENCES = ROOT / "crates" / "seedbed_rules" / "differences.md"
-INVENTORY = ROOT / "crates" / "seedbed_rules" / "inventory.tsv"
 SKIPS = HERE / "expected_files.tsv"
 SYNTAX_ERROR = "syntax-error"
 NO_REFERENCE = "none"
@@ -308,11 +307,6 @@ def undocumented() -> list[str]:
     return lines
 
 
-def from_ruff() -> frozenset[str]:
-    rows = [line.split("\t") for line in INVENTORY.read_text().splitlines()[1:]]
-    return frozenset(name for name, origin, _, _ in rows if origin.startswith("ruff "))
-
-
 def chosen(only: str | None, registered: list[str]) -> list[str]:
     if only is not None and only not in registered:
         raise SystemExit(f"no registered rule is named `{only}`: {', '.join(registered)}")
@@ -335,7 +329,7 @@ def main() -> int:
     known = references()
     library = standard_library()
     loaded = trees(library, only)
-    registered = sorted(set(loaded[0].exempt) - from_ruff())
+    registered = sorted(loaded[0].exempt)
     rules = chosen(only, registered)
     faults += unreferenced(rules, known)
     pairs = [(rule, known.scripts[rule], tree) for rule in rules if rule in known.scripts for tree in loaded]

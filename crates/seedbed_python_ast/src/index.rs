@@ -1,8 +1,6 @@
 use seedbed_python::{NodeId, NodeKind, Stmt, Tree};
 
 use crate::children::{Child, Children, Field};
-use crate::kinds::Kinds;
-use crate::node_type::NodeType;
 
 #[derive(Clone, Copy)]
 struct Link {
@@ -66,7 +64,6 @@ impl Entry {
 pub(crate) struct Index {
     entries: Vec<Entry>,
     positions: Vec<Option<usize>>,
-    kinds: Kinds,
 }
 
 impl Index {
@@ -74,15 +71,13 @@ impl Index {
         let mut index = Self {
             entries: Vec::new(),
             positions: vec![None; tree.nodes.len()],
-            kinds: Kinds::new(&[]),
         };
-        index.kinds = Kinds::new(&index.walk(tree));
+        index.walk(tree);
         index.close();
         index
     }
 
-    fn walk(&mut self, tree: &Tree) -> Vec<NodeType> {
-        let mut types = Vec::new();
+    fn walk(&mut self, tree: &Tree) {
         let mut children = Children::new(tree);
         let mut waiting = vec![Entry::root(tree.root)];
         while let Some(mut entry) = waiting.pop() {
@@ -93,11 +88,9 @@ impl Index {
             }
             self.positions[at] = Some(self.entries.len());
             self.entries.push(entry);
-            types.push(NodeType::of(kind));
             let found = children.of(kind);
             waiting.extend(found.iter().rev().map(|child| entry.child(kind, *child)));
         }
-        types
     }
 
     fn close(&mut self) {
@@ -114,16 +107,6 @@ impl Index {
 
     pub(crate) fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.entries.iter().map(|entry| entry.id)
-    }
-
-    pub(crate) fn of_kind(&self, kind: NodeType) -> impl Iterator<Item = NodeId> + '_ {
-        let places = self.kinds.of(kind).iter();
-        places.map(|place| self.entries[*place].id)
-    }
-
-    pub(crate) fn of_kinds(&self, kinds: &[NodeType]) -> impl Iterator<Item = NodeId> + use<'_> {
-        let places = self.kinds.of_any(kinds);
-        places.map(|place| self.entries[place].id)
     }
 
     pub(crate) fn position_of(&self, id: NodeId) -> Option<usize> {

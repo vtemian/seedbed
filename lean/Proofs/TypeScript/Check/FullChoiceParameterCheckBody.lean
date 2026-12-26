@@ -110,15 +110,14 @@ private theorem under_spec (all : Complete src x) (incoming : At src x h n)
 
 theorem check_parameter_check_ready {src : Slice U8} {file : SourceFile}
     (all : Complete (specSource src) file) {h : Handle} {n : Full.Node}
-    (incoming : At (specSource src) file h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (incoming : At (specSource src) file h n)
+    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) file).Path s fs)
     (env : Full.CheckEnv) :
-    check_parameter_check src file h s ⦃ r => Found r
+    check_parameter_check src file h info s ⦃ r => Found r
       (Full.ChoiceParameterCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.parameterIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_parameter_check, Full.Signatures.dispatch]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (parameters_spec info.tag)
   intro slot pos
   rw [hdr.tag] at pos
@@ -143,10 +142,11 @@ theorem check_parameter_check_ready {src : Slice U8} {file : SourceFile}
 theorem check_parameter_check_using {src : Slice U8} {file : SourceFile}
     {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : file.Valid (specSource src) kind f) {h : Handle} {n : Full.Node}
-    (incoming : At (specSource src) file h n) {s : Stack} {fs : List Full.CheckCursor.Frame}
+    (incoming : At (specSource src) file h n)
+    {info : Header} (hdr : HeaderRel info n) {s : Stack} {fs : List Full.CheckCursor.Frame}
     (path : (projection (specSource src) file).Path s fs) :
-    check_parameter_check src file h s ⦃ r => Found r
+    check_parameter_check src file h info s ⦃ r => Found r
       (Full.ChoiceParameterCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_parameter_check_ready (complete_file valid) incoming path f.env
+  check_parameter_check_ready (complete_file valid) incoming hdr path f.env
 
 end seedbed_typescript.check.parameter_check

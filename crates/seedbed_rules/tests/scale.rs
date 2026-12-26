@@ -8,12 +8,8 @@ mod tests {
     use seedbed_rules::{Rule, Runner, all};
 
     fn findings(rule: &str, source: &str) -> usize {
-        let folder = format!(
-            "seedbed_scale_{rule}_{}_{}",
-            source.len(),
-            std::process::id()
-        );
-        let folder = std::env::temp_dir().join(folder);
+        let folder =
+            std::env::temp_dir().join(format!("seedbed_scale_{rule}_{}", std::process::id()));
         fs::create_dir_all(&folder).expect("writable");
         fs::write(folder.join("a.py"), source).expect("writable");
         let rules: Vec<&Rule> = all()
@@ -55,17 +51,5 @@ mod tests {
             source.push_str("    KEY = \"a\"\n    job[KEY]\n");
         }
         assert_eq!(findings("record-shapes", &source), 12_000);
-    }
-
-    #[test]
-    fn one_liners_compares_a_function_defined_many_times_once() {
-        let source = "def f(a):\n    return str(a)\n".repeat(20_000);
-        assert_eq!(findings("one-liners", &source), 20_000);
-    }
-
-    #[test]
-    fn one_liners_reads_a_function_that_calls_itself_in_linear_time() {
-        let source = "def f():\n    return f()\n".repeat(20_000);
-        assert_eq!(findings("one-liners", &source), 20_000);
     }
 }

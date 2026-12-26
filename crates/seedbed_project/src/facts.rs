@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt, TextRange};
-use seedbed_python_ast::{Ast, Constant, NodeType};
+use seedbed_python_ast::{Ast, Constant};
 use seedbed_python_semantic::{
     BindingKind, Import, Place, QualifiedName, QuotedId, ReferenceKind, Resolution, Root,
     ScopeKind, Semantic, StarImport,
@@ -391,11 +391,7 @@ impl Reader<'_> {
         let globals = self.declared_global();
         let mut names: HashMap<u32, String> = HashMap::new();
         let mut found = Vec::new();
-        for node in ast.of_kinds(&[
-            NodeType::FunctionDef,
-            NodeType::AsyncFunctionDef,
-            NodeType::ClassDef,
-        ]) {
+        for node in ast.nodes() {
             let NodeKind::Stmt(statement) = ast.kind(node) else {
                 continue;
             };
@@ -480,7 +476,7 @@ impl Reader<'_> {
         let places: HashMap<u32, usize> = places.map(|(at, one)| (one.node.0, at)).collect();
         let arms = self.case_bodies();
         let mut found = Vec::new();
-        for node in ast.of_kind(NodeType::Call) {
+        for node in ast.nodes() {
             let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node) else {
                 continue;
             };
@@ -518,7 +514,7 @@ impl Reader<'_> {
     fn case_bodies(&self) -> Vec<Range<usize>> {
         let ast = self.ast;
         let mut bodies: Vec<Range<usize>> = Vec::new();
-        for node in ast.of_kind(NodeType::MatchCase) {
+        for node in ast.nodes() {
             if let NodeKind::MatchCase(case) = ast.kind(node)
                 && let [first, .., last] | [first @ last] = ast.list(case.body)
             {
@@ -652,7 +648,7 @@ fn dotted(ast: &Ast, name: NodeId) -> Option<String> {
 
 fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> Vec<(NodeId, Target)> {
     let mut found = Vec::new();
-    for node in tree.of_kinds(&[NodeType::Name, NodeType::Attribute]) {
+    for node in tree.nodes() {
         if is_loaded(tree, node) && !is_callee(tree, node) {
             let targets = denoted(tree, quoted, node, targets).into_iter();
             found.extend(targets.map(|target| (node, target)));

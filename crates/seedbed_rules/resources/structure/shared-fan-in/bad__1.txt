@@ -1,3 +1,4 @@
 apps/utils/clock.py:1:1: apps.utils.clock is imported only by apps/billing; move it into apps/billing
+apps/utils/factories.py:1:1: apps.utils.factories is imported only by tests; move it into tests
 apps/utils/pages.py:1:1: apps.utils.pages is imported only by docs; move it into docs
 apps/utils/seeding.py:1:1: apps.utils.seeding is imported only by scripts; move it into scripts

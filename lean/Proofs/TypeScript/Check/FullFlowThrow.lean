@@ -16,12 +16,11 @@ private theorem identifier_eq (t : Tag) : identifier t = ok (t.view == .identifi
   cases t <;> rfl
 
 theorem check_throw_using {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
-    (all : Complete src x) (node : At src x h n) (env : Full.CheckEnv)
+    (all : Complete src x) (node : At src x h n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (path : List Full.Ancestor) :
-    check_throw x h ⦃ r => r.map specSpan = Full.AbruptCheck.lineBreak.run env ⟨n, path⟩ ⦄ := by
+    check_throw x h info ⦃ r => r.map specSpan = Full.AbruptCheck.lineBreak.run env ⟨n, path⟩ ⦄ := by
   rw [check_throw, Full.AbruptCheck.lineBreak_run]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [throwing_eq, hdr.tag, ambient_eq hdr, Std.bind_ok]
   by_cases on : n.kind = .throwStatement
   · cases active : n.flags.ambient with

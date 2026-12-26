@@ -1,5 +1,4 @@
 use seedbed_python::{Expr, LiteralKind, Mod, NodeId, NodeKind, NodeList, Stmt, TextRange};
-use seedbed_python_ast::NodeType;
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -18,7 +17,7 @@ pub(crate) const NO_DOCSTRINGS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    for statement in file.ast.of_kind(NodeType::Expr) {
+    for statement in file.ast.nodes() {
         let Some(string) = lone_string(file, statement) else {
             continue;
         };

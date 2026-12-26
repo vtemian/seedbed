@@ -19,7 +19,3 @@ class Texts:
 
 
 print(EMPTY)
-
-
-async def fetched() -> str:
-    return "late"

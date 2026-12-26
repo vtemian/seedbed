@@ -4,10 +4,8 @@ mod definition;
 mod exports;
 mod expression;
 mod flow;
-mod generics;
 mod id;
 mod import;
-mod meaning;
 mod name;
 mod qualified;
 mod quoted;
@@ -36,7 +34,6 @@ pub use scope::{Place, Runs, Scope, ScopeKind};
 
 use flow::Flow;
 use id::position;
-use meaning::Meanings;
 use name::Names;
 use scope::ancestors;
 use typing::TypeArguments;
@@ -62,7 +59,6 @@ pub struct Semantic {
     stars: Vec<StarImport>,
     quoted: Vec<Quoted>,
     trees: Vec<Vec<Facts>>,
-    meanings: Meanings,
 }
 
 impl Semantic {
@@ -70,7 +66,7 @@ impl Semantic {
     pub fn new(ast: &Ast, annotations: Annotations) -> Self {
         let deferred = annotations == Annotations::Deferred || defers_annotations(ast);
         let model = resolve::resolve(walk::walk(ast, deferred, &TypeArguments::default()));
-        let types = TypeArguments::of(&model, ast, annotations);
+        let types = TypeArguments::of(&model, ast);
         if types.is_empty() {
             return model;
         }
@@ -193,17 +189,6 @@ impl Semantic {
     }
 
     #[must_use]
-    pub fn quoted_annotation(&self, id: QuotedId) -> &Quoted {
-        &self.quoted[id.at()]
-    }
-
-    #[must_use]
-    pub fn reported_range(&self, quoted: QuotedId, node: NodeId) -> TextRange {
-        let range = self.quoted[quoted.at()].annotation.ast().range(node);
-        quoted::reported_range(&self.quoted, quoted, range)
-    }
-
-    #[must_use]
     pub fn range(&self, ast: &Ast, place: Place) -> TextRange {
         let range = self.tree(ast, place).range(place.node);
         quoted::file_range(&self.quoted, place.quoted, range)
@@ -218,17 +203,12 @@ impl Semantic {
 
     #[must_use]
     pub fn qualified_name(&self, ast: &Ast, place: Place) -> Option<QualifiedName> {
-        qualified::named(self, ast, place).only()
-    }
-
-    #[must_use]
-    pub fn callee(&self, ast: &Ast, call: NodeId) -> Option<&QualifiedName> {
-        self.meanings.callee(self, ast, call)
+        qualified::only(qualified::candidates(self, ast, place))
     }
 
     #[must_use]
     pub fn qualified_names(&self, ast: &Ast, place: Place) -> Vec<QualifiedName> {
-        qualified::named(self, ast, place).every()
+        qualified::distinct(qualified::candidates(self, ast, place))
     }
 
     #[must_use]

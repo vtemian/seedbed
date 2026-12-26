@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use seedbed_project::{PathPattern, Role};
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt, TextRange};
-use seedbed_python_ast::{NodeType, Position};
+use seedbed_python_ast::Position;
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::{Diagnostics, ProjectDiagnostics};
@@ -211,7 +211,7 @@ fn is_os(file: &FileContext<'_>, value: NodeId, aliases: &HashSet<&str>) -> bool
 
 fn os_aliases<'run>(file: &FileContext<'run>) -> HashSet<&'run str> {
     let mut aliases = HashSet::new();
-    for node in file.ast.of_kind(NodeType::Assign) {
+    for node in file.ast.nodes() {
         let NodeKind::Stmt(Stmt::Assign { targets, value, .. }) = file.ast.kind(node) else {
             continue;
         };

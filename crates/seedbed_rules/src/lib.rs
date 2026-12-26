@@ -3,7 +3,6 @@ mod docs;
 mod house;
 mod measures;
 mod registry;
-mod ruff;
 mod rule;
 mod run;
 mod structure;

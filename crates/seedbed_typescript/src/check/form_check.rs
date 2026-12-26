@@ -379,23 +379,21 @@ pub(crate) fn check_form_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        return match form(info.tag) {
-            Form::Import => imported(file, node),
-            Form::Assignment => assigned(file, node),
-            Form::Accessor => accessor(file, node, path),
-            Form::Type => type_declaration(file, node, path),
-            Form::Arrow => arrow(src, file, node),
-            Form::If => branch(file, node),
-            Form::Catch => caught(src, file, node),
-            Form::Class => class(src, file, node, info.span),
-            Form::Assertion => assertion(src, file, node),
-            Form::Property => property(file, node),
-            Form::Method => method(file, node, path, info.span),
-            Form::Other => None,
-        };
+    match form(info.tag) {
+        Form::Import => imported(file, node),
+        Form::Assignment => assigned(file, node),
+        Form::Accessor => accessor(file, node, path),
+        Form::Type => type_declaration(file, node, path),
+        Form::Arrow => arrow(src, file, node),
+        Form::If => branch(file, node),
+        Form::Catch => caught(src, file, node),
+        Form::Class => class(src, file, node, info.span),
+        Form::Assertion => assertion(src, file, node),
+        Form::Property => property(file, node),
+        Form::Method => method(file, node, path, info.span),
+        Form::Other => None,
     }
-    None
 }

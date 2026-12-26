@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use seedbed_python::{Alias, NodeId, NodeKind, Stmt};
-use seedbed_python_ast::{NodeType, Position};
+use seedbed_python_ast::Position;
 
 use super::markdown::{lines, spans};
 use super::standard_library::STANDARD_LIBRARY;
@@ -113,7 +113,7 @@ fn check_imports(
         .filter(|stem| !STANDARD_LIBRARY.contains(stem) && !elsewhere.contains(stem))
         .collect();
     for file in outside() {
-        for node in file.ast.of_kinds(&[NodeType::Import, NodeType::ImportFrom]) {
+        for node in file.ast.nodes() {
             for module in imported(file, node, &stems) {
                 found.push(file, node, format!("imports {module} from scripts/"));
             }

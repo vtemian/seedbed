@@ -4,7 +4,6 @@ use crate::Semantic;
 use crate::binding::{DeclarationKind, Symbol};
 use crate::builtins::{is_builtin, is_class_attribute, is_module_attribute};
 use crate::id::{BindingId, NameId, ReferenceId, ScopeId, SymbolId};
-use crate::meaning::Meanings;
 use crate::reaching::nearest;
 use crate::reference::{Reference, Resolution};
 use crate::scope::{ScopeKind, ancestors};
@@ -27,7 +26,6 @@ pub(crate) fn resolve(draft: Draft) -> Semantic {
         stars: draft.stars,
         quoted: draft.quoted,
         trees: draft.trees,
-        meanings: Meanings::new(0),
     };
     let declared: Declared = model
         .declarations
@@ -36,7 +34,6 @@ pub(crate) fn resolve(draft: Draft) -> Semantic {
         .collect();
     bind(&mut model, &declared);
     refer(&mut model, &declared);
-    model.meanings = Meanings::new(model.symbols.len());
     model
 }
 

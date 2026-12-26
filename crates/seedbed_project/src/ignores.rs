@@ -7,13 +7,12 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use crate::error::ProjectError;
 use crate::files::read_file;
 
-pub(crate) const IGNORE_FILE: &str = ".gitignore";
 const POSIX_CLASSES: [&str; 12] = [
     "alnum", "alpha", "blank", "cntrl", "digit", "graph", "lower", "print", "punct", "space",
     "upper", "xdigit",
 ];
 
-pub(crate) struct Layer {
+struct Layer {
     matcher: Gitignore,
     above: Option<usize>,
 }
@@ -40,23 +39,23 @@ impl Ignores {
             .take(repository.unwrap_or(0))
             .collect();
         folders.reverse();
-        folders.into_iter().try_fold(None, |above, folder| {
-            Ok(self.add(self.read(folder, above)?).or(above))
-        })
+        folders
+            .into_iter()
+            .try_fold(None, |layer, folder| self.enter(folder, layer))
     }
 
-    pub(crate) fn read(
-        &self,
+    pub(crate) fn enter(
+        &mut self,
         folder: &Path,
         above: Option<usize>,
-    ) -> Result<Option<Layer>, ProjectError> {
+    ) -> Result<Option<usize>, ProjectError> {
         if self.disregarded {
-            return Ok(None);
+            return Ok(above);
         }
-        let path = folder.join(IGNORE_FILE);
+        let path = folder.join(".gitignore");
         let text = match read_file(&path) {
             Ok(text) => text,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(above),
             Err(error) => {
                 return Err(ProjectError::Unreadable {
                     path,
@@ -65,34 +64,20 @@ impl Ignores {
             }
         };
         let matcher = matcher(folder, &String::from_utf8_lossy(&text))?;
-        Ok(Some(Layer { matcher, above }))
+        self.layers.push(Layer { matcher, above });
+        Ok(Some(self.layers.len() - 1))
     }
 
-    pub(crate) fn add(&mut self, layer: Option<Layer>) -> Option<usize> {
-        self.layers.push(layer?);
-        Some(self.layers.len() - 1)
-    }
-
-    pub(crate) fn ignores(
-        &self,
-        own: Option<&Layer>,
-        above: Option<usize>,
-        path: &Path,
-        is_folder: bool,
-    ) -> bool {
-        let mut next = own.or_else(|| self.layer(above));
-        while let Some(layer) = next {
+    pub(crate) fn ignores(&self, from: Option<usize>, path: &Path, is_folder: bool) -> bool {
+        let mut next = from;
+        while let Some(layer) = next.and_then(|at| self.layers.get(at)) {
             match layer.matcher.matched(path, is_folder) {
                 Match::Ignore(_) => return true,
                 Match::Whitelist(_) => return false,
-                Match::None => next = self.layer(layer.above),
+                Match::None => next = layer.above,
             }
         }
         false
-    }
-
-    fn layer(&self, at: Option<usize>) -> Option<&Layer> {
-        self.layers.get(at?)
     }
 }
 

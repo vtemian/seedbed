@@ -169,14 +169,14 @@ pub(crate) fn check_accessor_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && accessor(info.tag)
+    if accessor(info.tag)
         && let Some(p) = parent(path, 0)
         && let Some(owner) = header(file, p)
     {
-        return inspect(src, file, node, &info, owner.tag);
+        return inspect(src, file, node, info, owner.tag);
     }
     None
 }

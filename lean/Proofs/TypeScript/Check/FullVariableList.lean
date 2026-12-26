@@ -121,12 +121,11 @@ private theorem blank_spec {m : ListMeta} {xs : Initial.Items Full.Node}
     exact (WP.spec_ok _).mpr rfl
 
 theorem check_variable_list_using (all : Complete src x) (seen : At src x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection src x).Path s fs) (env : Full.CheckEnv) :
-    check_variable_list x h s ⦃ r =>
+    check_variable_list x h info s ⦃ r =>
       r.view = Full.VariableCheck.shapeRuns env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_variable_list, Full.VariableCheck.shape_eq, Full.VariableCheck.shape]
-  apply WP.spec_bind (all.header seen)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [list_eq, hdr.tag, Std.bind_ok]
   by_cases on : n.kind = .variableDeclarationList
   · have position : n.kind.layout[(0#usize).val]? = some (.many "declarations") := by

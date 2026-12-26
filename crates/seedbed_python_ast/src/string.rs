@@ -107,16 +107,6 @@ impl<'ast> Strings<'ast> {
         pieces
     }
 
-    pub(crate) fn is_one_literal(&self, range: TextRange) -> bool {
-        let first = self
-            .tokens
-            .partition_point(|token| token.range.start < range.start);
-        let literals = self
-            .inside(first, range)
-            .filter(|(_, token)| token.kind == TokenKind::String);
-        literals.count() == 1
-    }
-
     fn inside(
         &self,
         first: usize,

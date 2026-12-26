@@ -7,14 +7,14 @@ open Spec.TypeScript
 open Full.CheckCursor hiding Frame Task
 
 abbrev Reply := core.result.Result (Option Issue) Limit
-abbrev Loop := Task → Stack → Option Issue → Result Reply
+abbrev Loop := Task → Stack → Progress → Result Reply
 
 def advance (ops : Operations) (limit : Usize) (loop : Loop) (t : Task) (s : Stack)
-    (best : Option Issue) : Result Reply := do
+    (progress : Progress) : Result Reply := do
   match t with
   | .Enter n =>
-    let newBest ← ops.evaluate n s best
-    loop (.Next n initial) s newBest
+    let newer ← ops.evaluate n s progress
+    loop (.Next n initial) s newer
   | .Next parent c =>
     let edge ← ops.read parent c
     match edge with
@@ -22,12 +22,12 @@ def advance (ops : Operations) (limit : Usize) (loop : Loop) (t : Task) (s : Sta
       if s.live = limit then ok (.Err .Capacity)
       else
         let larger ← s.push ⟨parent, e.role, e.rest⟩
-        loop (.Enter e.child) larger best
+        loop (.Enter e.child) larger progress
     | none =>
       let (top, smaller) ← s.pop
       match top with
-      | some f => loop (.Next f.parent f.rest) smaller best
-      | none => ok (.Ok best)
+      | some f => loop (.Next f.parent f.rest) smaller progress
+      | none => ok (.Ok progress.best)
 
 def Unroll (ops : Operations) (limit : Usize) (loop : Loop) : Prop :=
   ∀ t s b, loop t s b = advance ops limit loop t s b
@@ -49,13 +49,13 @@ theorem Post.cons {limit : Nat} {visits : List Full.Visit} {expected : Full.Best
     exact ⟨w, List.mem_cons_of_mem _ hw, large⟩
 
 variable {ops : Operations} {p : Projection} {step : Full.Best → Full.Visit → Full.Best}
-  {loop : Loop} {limit : Usize}
+  {keep : alloc.vec.Vec Siblings → Prop} {loop : Loop} {limit : Usize}
 
-theorem Sound.iterate (sound : Sound ops p step) (unroll : Unroll ops limit loop)
+theorem Sound.iterate (sound : Sound ops p step keep) (unroll : Unroll ops limit loop)
     (fuel : Nat) {t : Task} {u : Full.CheckCursor.Task} {s : Stack}
-    {xs : List Frame} {fs : List Full.CheckCursor.Frame} {b : Option Issue} {a : Full.Best}
+    {xs : List Frame} {fs : List Full.CheckCursor.Frame} {b : Progress} {a : Full.Best}
     (size : cost fs u < fuel) (tasks : p.TaskRel t u) (space : s.Bounded xs limit)
-    (aligned : p.Aligned xs fs) (best : Winner b a) :
+    (aligned : p.Aligned xs fs) (best : Winner b.best a) (kept : keep b.memo) :
     loop t s b ⦃ r => Post limit.val (Full.Visit.walk (work fs u)) (run step fs u a) r ⦄ := by
   induction fuel generalizing t u s xs fs b a with
   | zero => exact False.elim (Nat.not_lt_zero _ size)
@@ -68,10 +68,10 @@ theorem Sound.iterate (sound : Sound ops p step) (unroll : Unroll ops limit loop
     cases tasks with
     | @enter h n node =>
       rw [advance]
-      apply WP.spec_bind (sound.visit node ⟨xs, space.1, aligned⟩ best)
-      intro x got
+      apply WP.spec_bind (sound.visit node ⟨xs, space.1, aligned⟩ best kept)
+      rintro x ⟨got, kept⟩
       apply WP.spec_mono (ih ((enter_lt fs n).trans_le room)
-        (.next node (p.first node)) space aligned got)
+        (.next node (p.first node)) space aligned got kept)
       intro r post
       rw [expansion] at post
       rw [work, Full.Visit.walk, run]
@@ -88,14 +88,14 @@ theorem Sound.iterate (sound : Sound ops p step) (unroll : Unroll ops limit loop
         subst top
         cases aligned with
         | nil =>
-          change ok (.Ok b : Reply) ⦃ r => Post limit.val (Full.Visit.walk [])
+          change ok (.Ok b.best : Reply) ⦃ r => Post limit.val (Full.Visit.walk [])
             (run step [] (.next n []) a) r ⦄
           rw [WP.spec_ok, Full.Visit.walk, run]
           exact ⟨best, by simp⟩
         | @cons f frame xs fs pair rest =>
           rw [ascend, run]
           exact ih ((ascend_lt fs frame n).trans_le room)
-            (.next pair.parent pair.suffix) popped rest best
+            (.next pair.parent pair.suffix) popped rest best kept
       | @cons edge child role rest hn hr rem =>
         dsimp only
         split
@@ -110,6 +110,6 @@ theorem Sound.iterate (sound : Sound ops p step) (unroll : Unroll ops limit loop
           intro larger pushed
           rw [descend, run]
           exact ih ((descend_lt fs n child role rest).trans_le room)
-            (.enter hn) pushed (.cons ⟨node, hr, rem⟩ aligned) best
+            (.enter hn) pushed (.cons ⟨node, hr, rem⟩ aligned) best kept
 
 end seedbed_typescript.parser.full.check_stack

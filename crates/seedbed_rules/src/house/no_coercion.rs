@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use seedbed_project::Role;
 use seedbed_python::{BoolOperator, ExceptHandler, Expr, NodeId, NodeKind, Stmt, UnaryOperator};
-use seedbed_python_ast::{Ast, Constant, NodeType};
+use seedbed_python_ast::{Ast, Constant};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
@@ -35,13 +35,7 @@ struct Holding {
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let names = Names::new(file);
     let holding = holding(file.ast, &names);
-    for node in file.ast.of_kinds(&[
-        NodeType::Arg,
-        NodeType::Try,
-        NodeType::TryStar,
-        NodeType::IfExp,
-        NodeType::Call,
-    ]) {
+    for node in file.ast.nodes() {
         if let Some(message) = fault(file.ast, &names, &holding, node) {
             names.report(Place::file(node), message, found);
         }
@@ -53,7 +47,7 @@ fn holding(ast: &Ast, names: &Names<'_>) -> Holding {
         isinstance: HashSet::new(),
         numbers: HashSet::new(),
     };
-    for node in ast.of_kind(NodeType::Call) {
+    for node in ast.nodes() {
         if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node) {
             if names.may_name(Place::file(*func), &ISINSTANCE) {
                 mark(ast, node, &mut holding.isinstance);

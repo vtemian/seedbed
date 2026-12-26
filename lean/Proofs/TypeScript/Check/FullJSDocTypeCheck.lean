@@ -91,13 +91,12 @@ private theorem dotted_spec (all : Complete (specSource src) x)
       exact scan_dot_spec env bytes kind info.span.stop
 
 theorem check_jsdoc_type_check_ready (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) (env : Full.CheckEnv)
+    (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (env : Full.CheckEnv)
     (bytes : env.src = specSource src) (kind : x.source_kind.spec = env.kind)
     (path : List Full.Ancestor) :
-    check_jsdoc_type_check src x h ⦃ r => AllHits r (Full.JSDocCheck.results env ⟨n, path⟩) ⦄ := by
+    check_jsdoc_type_check src x h info ⦃ r => AllHits r (Full.JSDocCheck.results env ⟨n, path⟩) ⦄ := by
   rw [check_jsdoc_type_check]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   apply WP.spec_bind (route_spec info.tag)
   intro res eq
   rw [hdr.tag] at eq
@@ -120,10 +119,11 @@ theorem check_jsdoc_type_check_ready (all : Complete (specSource src) x)
 
 theorem check_jsdoc_type_check_spec {x : SourceFile} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    {h : Handle} {n : Full.Node} (node : At (specSource src) x h n) (path : List Full.Ancestor) :
-    check_jsdoc_type_check src x h ⦃ r => AllHits r
+    {h : Handle} {n : Full.Node} (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n) (path : List Full.Ancestor) :
+    check_jsdoc_type_check src x h info ⦃ r => AllHits r
       (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue f.env ⟨n, path⟩)) ⦄ :=
-  check_jsdoc_type_check_ready (complete_file valid) node f.env rfl
+  check_jsdoc_type_check_ready (complete_file valid) node hdr f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind) path
 
 end seedbed_typescript.check.jsdoc_type_check

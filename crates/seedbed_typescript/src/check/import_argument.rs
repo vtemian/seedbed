@@ -137,19 +137,17 @@ pub(crate) fn check_import_argument(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node) {
-        if import_type(info.tag) {
-            return type_argument(file, node);
-        }
-        if call(info.tag) {
-            if target(src, file, node) {
-                return arguments(file, node, &info);
-            }
-            return None;
-        }
-        return module(src, file, node, info.tag, path);
+    if import_type(info.tag) {
+        return type_argument(file, node);
     }
-    None
+    if call(info.tag) {
+        if target(src, file, node) {
+            return arguments(file, node, info);
+        }
+        return None;
+    }
+    module(src, file, node, info.tag, path)
 }

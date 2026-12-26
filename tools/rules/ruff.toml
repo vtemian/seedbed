@@ -1,9 +1,0 @@
-line-length = 120
-
-[lint.mccabe]
-max-complexity = 5
-
-[lint.pylint]
-max-branches = 4
-max-returns = 4
-max-statements = 15

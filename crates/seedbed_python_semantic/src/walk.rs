@@ -23,7 +23,6 @@ use crate::typing::TypeArguments;
 pub(crate) enum Special {
     Literal,
     Annotated,
-    TypeAlias,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -145,9 +144,6 @@ pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
     draft
         .specials
         .insert("Annotated".to_owned(), Special::Annotated);
-    draft
-        .specials
-        .insert("TypeAlias".to_owned(), Special::TypeAlias);
     let branch = draft.flow.root();
     draft.scopes.push(Scope {
         kind: ScopeKind::Module,
@@ -216,11 +212,6 @@ impl<'walk> Walker<'walk> {
 
     fn enter(&mut self, node: NodeId, context: Context) {
         self.locate(node, context.scope);
-        let context = if self.tree.is_none() && self.types.contains(node) {
-            context.names_types(true)
-        } else {
-            context
-        };
         let ast = self.ast;
         match ast.kind(node) {
             NodeKind::Stmt(statement) => statement::enter(self, node, statement, context),

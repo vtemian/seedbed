@@ -4,7 +4,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output, Stdio};
 
-    use seedbed_rules::{Origin, all};
+    use seedbed_rules::all;
 
     const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
@@ -106,13 +106,8 @@ mod tests {
         for rule in all() {
             let named = format!("{} ", rule.name);
             let row = rows.iter().find(|row| row.starts_with(&named));
-            let origin = match rule.origin {
-                Origin::House => " house ".to_owned(),
-                Origin::Ruff(code) => format!(" ruff {code} "),
-                Origin::Pylint(code) => format!(" pylint {code} "),
-            };
             assert!(
-                row.is_some_and(|row| row.contains(&origin) && row.ends_with(rule.summary)),
+                row.is_some_and(|row| row.contains(" house ") && row.ends_with(rule.summary)),
                 "{named}: {rows:?}"
             );
         }
@@ -135,17 +130,6 @@ mod tests {
         refused(&folder, &["explain", "nope"], "no rule is named `nope`");
         refused(&folder, &["explain"], "explain takes one rule");
         refused(&folder, &["explain", "a", "b"], "explain takes one rule");
-    }
-
-    #[test]
-    fn explain_finds_a_ruff_rule_by_code_and_by_name() {
-        let folder = project("explain-ruff", &[]);
-        for wanted in ["F632", "is-literal"] {
-            let output = seedbed(&folder, &["explain", wanted]);
-            assert_eq!(output.status.code(), Some(0), "{wanted}");
-            let rows = out(&output);
-            assert_eq!(rows[..2], ["is-literal", "origin: ruff F632"], "{wanted}");
-        }
     }
 
     #[test]
