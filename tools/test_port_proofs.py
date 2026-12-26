@@ -58,7 +58,7 @@ class SpecializedProofs(unittest.TestCase):
         names = [
             "lean/Spec/Lexical/Names.lean", "lean/Proofs/Parser/Pass.lean",
             "lean/SeedbedPython/Funs.lean", "lean/lean-toolchain", "crates/seedbed_python/src/lib.rs",
-            "rattle/reference/NativeText.lean", "rattle/reference/CheckedFile.lean.in",
+            "rattle/python/reference/NativeText.lean", "rattle/python/reference/CheckedFile.lean.in",
         ]
         with tempfile.TemporaryDirectory() as work, patch.object(port, "ROOT", Path(work)):
             for name in names:

@@ -11,10 +11,10 @@ GROUPS = {
         "generated model": r"lean/SeedbedPython/.*\.lean",
     },
     "Rattle": {
-        "program and contracts": r"rattle/src/.*\.rt",
-        "specification": r"rattle/specs/.*\.antt",
-        "proofs": r"rattle/proofs/.*\.antt",
-        "proofs linked to the extracted model": r"rattle/(linked|reference)/.*",
+        "program and contracts": r"rattle/python/src/.*\.rt",
+        "specification": r"rattle/python/specs/.*\.antt",
+        "proofs": r"rattle/python/proofs/.*\.antt",
+        "proofs linked to the extracted model": r"rattle/python/(linked|reference)/.*",
         "proof generators": r"tools/(native|port|link|gen_parser)_.*\.py",
     },
 }

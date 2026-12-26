@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class KeywordTables(unittest.TestCase):
     def test_native_lookup_uses_the_lean_table_in_order(self):
         lean = (ROOT / "lean/Spec/Lexical/Names.lean").read_text()
-        antt = (ROOT / "rattle/specs/Keywords.antt").read_text()
+        antt = (ROOT / "rattle/python/specs/Keywords.antt").read_text()
         entries = lean.split("def keywords :", 1)[1].split(":=", 1)[1].split("def soft_keywords", 1)[0]
         native = antt.split("keywords = ", 1)[1].split("abbrev pub text", 1)[0]
         words = re.findall(r'\("([A-Za-z]+)", \.(Kw[A-Za-z]+)\)', entries)
@@ -23,7 +23,7 @@ class KeywordTables(unittest.TestCase):
 class OperatorTables(unittest.TestCase):
     def test_plain_symbols_in_longest_first_order(self):
         lean = (ROOT / "lean/Spec/Lexical/Operators.lean").read_text()
-        antt = (ROOT / "rattle/specs/Operators.antt").read_text()
+        antt = (ROOT / "rattle/python/specs/Operators.antt").read_text()
         spellings = lean.split("def OP_outside_fields", 1)[0]
         rows = re.findall(r'\("([^"]+)", \.([A-Za-z]+)\)', spellings)
         special = {s for s, _ in rows if s[0] in "()[]{}:!"}

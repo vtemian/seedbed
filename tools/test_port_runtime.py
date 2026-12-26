@@ -104,18 +104,19 @@ ghost { from native.List use get_or };
             self.assertFalse((target / "specs").exists())
 
     def test_compare_uses_same_driver_path_and_validates_every_output(self):
-        with tempfile.TemporaryDirectory() as work, patch.object(runtime, "SOURCE", Path(work) / "src"):
-            source = Path(work)
+        with tempfile.TemporaryDirectory() as work, patch.object(runtime, "SOURCE", Path(work) / "python/src"):
+            source = Path(work) / "python"
+            source.mkdir()
             label = '":seedbed_python"'
             build = '    rattle_binary(deps = [' + label + '])\n'
             (source / "BUILD.bazel").write_text(build)
             for directory in ("examples", "tests"):
                 (source / directory).mkdir()
             variants = []
-            output = source / "bazel-bin"
+            output = source.parent / "bazel-bin/python"
 
             def run(args, cwd, check):
-                package = args[-1].split(":")[0].removeprefix("//")
+                package = args[-1].split(":")[0].removeprefix("//python/")
                 config = (source / package / "BUILD.bazel").read_text()
                 variants.append((package, config))
                 folder = output / package
@@ -133,7 +134,7 @@ ghost { from native.List use get_or };
                 runtime.compare(source, source, 1)
             package = variants[0][0]
             self.assertEqual(variants, [
-                (package, build.replace(label, '"//:seedbed_python"')), (package, build),
+                (package, build.replace(label, '"//python:seedbed_python"')), (package, build),
             ])
             (output / package / "tree").write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "verdict differs"):

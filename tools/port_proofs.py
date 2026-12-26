@@ -91,7 +91,7 @@ def proof_sources(root):
         "crates/seedbed_python/src/**/*.rs", "crates/seedbed_python/grammar/*",
         "lean/lean-toolchain", "lean/lakefile.lean", "lean/lake-manifest.json",
         "lean/SeedbedPython/*.lean", "lean/Spec/**/*.lean", "lean/Proofs/**/*.lean",
-        "rattle/reference/*.lean", "rattle/reference/*.lean.in", "rattle/reference/*.antt",
+        "rattle/python/reference/*.lean", "rattle/python/reference/*.lean.in", "rattle/python/reference/*.antt",
         "tools/port_*.py", "tools/compare_*.py", "tools/link_rattle.py", "tools/check_grammar.py",
         "tools/aeneas.sha256",
     )
@@ -279,7 +279,7 @@ def export_terms(tools, folder, options, args):
         )
         subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
         model = env.copy()
-        reference = ROOT / "rattle/reference"
+        reference = ROOT / "rattle/python/reference"
         if args.module in ADAPTERS:
             compiler = [lean, "-j1", "-DwarningAsError=true", "-DmaxRecDepth=1024"]
             for name in args.module:
@@ -506,7 +506,7 @@ def main():
     )
     scope = export.add_mutually_exclusive_group()
     scope.add_argument(
-        "--implementation", action="store_true", help="prove the full library extracted from rattle/src"
+        "--implementation", action="store_true", help="prove the full library extracted from rattle/python/src"
     )
     scope.add_argument(
         "--lexical", action="store_true", help="check the tokenizer and lexical rules"

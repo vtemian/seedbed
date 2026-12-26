@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-RATTLE = Path(__file__).resolve().parents[1] / "rattle"
+RATTLE = Path(__file__).resolve().parents[1] / "rattle/python"
 AXIOMS = ["Prim.Axiom.ac", "Prim.Axiom.lem", "ml.Base.Choice.eps"]
 ASCII = [
     ("byte_at", "ByteAt", "byte_model", "pos"),
@@ -77,7 +77,7 @@ MODEL_AXIOMS = {json.dumps(AXIOMS)}
 
 rattle_logic(
     name = "logic",
-    libraries = {{"//{target.name}/reference_model:ml": "ml"}},
+    libraries = {{"//python/{target.name}/reference_model:ml": "ml"}},
     axioms = MODEL_AXIOMS,
 )
 
@@ -302,12 +302,12 @@ def verify(work, rattle, jobs, modules):
         subprocess.run(
             [
                 "bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",
-                ":bench", f"//{target.name}:bench",
+                ":bench", f"//python/{target.name}:bench",
             ],
             cwd=RATTLE,
             check=True,
         )
-        binaries = RATTLE / "bazel-bin"
+        binaries = RATTLE.parent / "bazel-bin/python"
         linked = binaries / target.name
         verdict = linked / "bench.verdict.axioms"
         if re.findall(r"^axiom (\S+),", verdict.read_text(), re.M) != AXIOMS:

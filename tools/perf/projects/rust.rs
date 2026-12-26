@@ -1,6 +1,6 @@
-#[path = "../../../rattle/examples/projects/driver.rt"]
+#[path = "../../../rattle/python/examples/projects/driver.rt"]
 mod driver;
-#[path = "../../../rattle/examples/projects/seedbed.rt"]
+#[path = "../../../rattle/python/examples/projects/seedbed.rt"]
 mod seedbed;
 
 use seedbed::parse;

@@ -696,7 +696,7 @@ make -C rattle/typescript setup
 make -C rattle/typescript check
 make -C rattle/typescript corpus
 taskset -c 9 make -C rattle/typescript bench
-(cd rattle && bazel test :unit :rules)
+(cd rattle && bazel test //python:unit //python:rules)
 make check
 ```
 

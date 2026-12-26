@@ -1,4 +1,4 @@
-#[path = "../../../rattle/examples/projects/driver.rt"]
+#[path = "../../../rattle/python/examples/projects/driver.rt"]
 mod driver;
 
 use std::hint::black_box;
