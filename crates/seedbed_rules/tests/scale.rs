@@ -4,7 +4,7 @@ mod tests {
     use std::fs;
     use std::time::{Duration, Instant};
 
-    use seedbed_project::{Config, Role, SourceFile};
+    use seedbed_project::{Config, Role, SourceFile, Tree};
     use seedbed_rules::{Rule, Runner, all};
 
     fn findings(rule: &str, source: &str) -> usize {
@@ -22,9 +22,11 @@ mod tests {
             .filter(|one| one.name == rule)
             .collect();
         let config = "[tool.seedbed]\nsource = [\".\"]\nrecords = [\"job\"]\n";
+        let config = Config::parse(config).expect("valid");
+        let tree = Tree::new(&folder, &config).expect("readable");
         let runner = Runner {
             root: &folder,
-            config: &Config::parse(config).expect("valid"),
+            config: &config,
             rules: &rules,
         };
         let files = vec![SourceFile {
@@ -32,7 +34,7 @@ mod tests {
             role: Role::Production,
         }];
         let started = Instant::now();
-        let report = runner.run(files).expect("readable");
+        let report = runner.run(files, &tree).expect("readable");
         assert!(started.elapsed() < Duration::from_secs(30));
         fs::remove_dir_all(&folder).expect("removable");
         report.diagnostics.len()
@@ -58,6 +60,26 @@ mod tests {
     }
 
     #[test]
+    fn a_method_receiver_reads_the_class_of_many_methods_once() {
+        let source = format!("class C(B):\n{}", "    def m(x): pass\n".repeat(30_000));
+        let rule = "invalid-first-argument-name-for-method";
+        assert_eq!(findings(rule, &source), 30_000);
+    }
+
+    #[test]
+    fn a_load_before_global_is_found_among_many_scopes_in_linear_time() {
+        let source = "def f():\n    a\n    global a\n".repeat(30_000);
+        let rule = "load-before-global-declaration";
+        assert_eq!(findings(rule, &source), 30_000);
+    }
+
+    #[test]
+    fn a_class_attribute_bound_many_times_is_looked_up_once() {
+        let source = format!("class C:\n{}", "    id = 1\n".repeat(60_000));
+        assert_eq!(findings("builtin-variable-shadowing", &source), 0);
+    }
+
+    #[test]
     fn one_liners_compares_a_function_defined_many_times_once() {
         let source = "def f(a):\n    return str(a)\n".repeat(20_000);
         assert_eq!(findings("one-liners", &source), 20_000);
@@ -67,5 +89,66 @@ mod tests {
     fn one_liners_reads_a_function_that_calls_itself_in_linear_time() {
         let source = "def f():\n    return f()\n".repeat(20_000);
         assert_eq!(findings("one-liners", &source), 20_000);
+    }
+
+    #[test]
+    fn unused_variables_reads_past_many_handlers_of_one_name_in_linear_time() {
+        let handled = "    try:\n        pass\n    except E as e:\n        pass\n    e\n";
+        let source = format!("def f():\n{}", handled.repeat(16_000));
+        assert_eq!(findings("unused-variable", &source), 16_000);
+    }
+
+    #[test]
+    fn a_name_imported_and_read_many_times_is_indexed_in_linear_time() {
+        let mut source = String::new();
+        for at in 0..4_000 {
+            let import = format!("try:\n    from m{at} import a\nexcept E:\n    pass\na()\n");
+            source.push_str(&import);
+        }
+        assert_eq!(findings("unused", &source), 0);
+    }
+
+    fn classes_after(imports: usize, classes: usize) -> String {
+        let mut source = "if a:\n    from pydantic import BaseModel as Base\n".to_owned();
+        for at in 0..imports {
+            let import = format!("if a > {at}:\n    from outside{at} import Other as Base\n");
+            source.push_str(&import);
+        }
+        for at in 0..classes {
+            let class = format!("class C{at}(Base):\n    field_{at}: int = 0\n");
+            source.push_str(&class);
+        }
+        for at in 0..classes {
+            writeln!(source, "print(C{at})").expect("a string is writable");
+        }
+        source
+    }
+
+    #[test]
+    fn a_class_knows_a_base_bound_seventy_times() {
+        let source = classes_after(70, 9);
+        assert_eq!(findings("classes", &source), 0);
+        assert_eq!(findings("unused", &source), 0);
+    }
+
+    #[test]
+    fn a_class_whose_base_is_bound_too_often_to_read_is_left_alone() {
+        let mut source = classes_after(6_000, 2_000);
+        source.push_str("class Heir(C1999):\n    field_of_heir: int = 0\nprint(Heir)\n");
+        assert_eq!(findings("classes", &source), 0);
+        assert_eq!(findings("unused", &source), 0);
+    }
+
+    #[test]
+    fn a_function_named_by_a_name_bound_too_often_to_read_is_left_alone() {
+        let mut source = "def read(a):\n    return str(a)\n".to_owned();
+        for at in 0..3_000 {
+            let bound = format!(
+                "if a > {at}:\n    from a import read as run\nelse:\n    from m{at} import run\n"
+            );
+            source.push_str(&bound);
+            source.push_str("take(run)\nif b:\n    from other import run\n");
+        }
+        assert_eq!(findings("one-liners", &source), 0);
     }
 }

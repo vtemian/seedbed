@@ -1,4 +1,32 @@
-first = "a​b"
-second = f"{first}​"
-escaped = "a\u200bb"
-# a comment with ​ in it
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "x"
+b = r"\"
+c = f"{a}{b:}"
+d = """
+line 
+"""
+# 
+e = b""
+a = "​x​"
+b = r"\​"
+c = f"{a}​{b:​}"
+d = """
+line ​
+"""
+# ​
+e = b""

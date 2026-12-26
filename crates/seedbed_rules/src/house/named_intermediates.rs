@@ -1,5 +1,5 @@
 use seedbed_python::{BoolOperator, Expr, NodeId, NodeKind};
-use seedbed_python_ast::Ast;
+use seedbed_python_ast::{Ast, NodeType};
 
 use crate::diagnostic::Diagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -29,6 +29,12 @@ const DUNDERS: [&str; 7] = [
     "__delattr__",
     "__contains__",
 ];
+const JUDGED: [NodeType; 4] = [
+    NodeType::Attribute,
+    NodeType::Subscript,
+    NodeType::Call,
+    NodeType::Lambda,
+];
 const READ_THROUGH: &str = "an `or` fallback is read through in one expression; name it first (found = record.get('key') or {})";
 const MUTATING_LAMBDA: &str =
     "a lambda mutates its argument; write a named function that returns the new value";
@@ -45,7 +51,7 @@ pub(crate) const NAMED_INTERMEDIATES: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    for node in file.ast.nodes() {
+    for node in file.ast.of_kinds(&JUDGED) {
         for message in faults(file.ast, node).into_iter().flatten() {
             match file.ast.enclosing_dotted_name(node) {
                 Some(subject) => found.push_named(file, node, &subject, message.to_owned()),

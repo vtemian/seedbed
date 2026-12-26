@@ -1,4 +1,4 @@
-use seedbed_project::{read_file, templates};
+use seedbed_project::read_file;
 use seedbed_python_ast::LineIndex;
 
 use super::WHOLE_FILE;
@@ -24,7 +24,7 @@ pub(crate) const TEMPLATE_MARKUP: Rule = Rule {
 };
 
 fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
-    let listed = match templates(project.root, project.config) {
+    let listed = match project.tree.templates(project.config) {
         Ok(listed) => listed,
         Err(error) => {
             let message = format!("cannot list the templates: {error}");

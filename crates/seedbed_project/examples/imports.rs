@@ -8,7 +8,7 @@ use seedbed_project::{
     Config, FileFacts, ModuleRoots, ProjectIndex, SourceFile, discover, read_file,
 };
 use seedbed_python_ast::Ast;
-use seedbed_python_semantic::{Annotations, Semantic};
+use seedbed_python_semantic::{Dialect, Semantic};
 
 fn facts(
     project: &Path,
@@ -17,7 +17,7 @@ fn facts(
 ) -> Result<FileFacts, Box<dyn Error>> {
     let ast = Ast::read(read_file(&project.join(&file.path))?)
         .map_err(|_| format!("{} is refused", file.path))?;
-    let semantic = Semantic::new(&ast, Annotations::Deferred);
+    let semantic = Semantic::new(&ast, Dialect::module(14));
     let module = roots.module_of(&file.path);
     Ok(FileFacts::new(file, module, &ast, &semantic))
 }

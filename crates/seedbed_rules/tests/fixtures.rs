@@ -3,8 +3,9 @@ mod tests {
     use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
 
-    use seedbed_project::{Config, Role, SourceFile, discover, unmatched_pattern};
+    use seedbed_project::{Config, Role, SourceFile, Tree, unmatched_pattern};
     use seedbed_rules::{Origin, Report, Rule, Runner, all};
 
     const ROLES: [Role; 4] = [Role::Production, Role::Test, Role::Script, Role::Migration];
@@ -92,16 +93,21 @@ mod tests {
     }
 
     fn findings(rule: &Rule, path: &str, file_role: Role) -> Vec<String> {
+        static TREE: OnceLock<Tree> = OnceLock::new();
+        let config = Config::parse("[tool.seedbed]\nsource = [\".\"]\n").expect("valid");
+        let tree = TREE.get_or_init(|| Tree::new(&resources(), &config).expect("readable"));
         let runner = Runner {
             root: &resources(),
-            config: &Config::parse("[tool.seedbed]\nsource = [\".\"]\n").expect("valid"),
+            config: &config,
             rules: all(),
         };
         let file = SourceFile {
             path: path.to_owned(),
             role: file_role,
         };
-        let report = runner.run(vec![file]).expect("the fixture is readable");
+        let report = runner
+            .run(vec![file], tree)
+            .expect("the fixture is readable");
         lines(rule, &report, false)
     }
 
@@ -157,7 +163,10 @@ mod tests {
     fn project_findings(rule: &Rule, path: &str) -> Vec<String> {
         let root = copied(path);
         let config = Config::load(&root).unwrap_or_else(|error| panic!("{path}: {error}"));
-        let files = discover(&root, &config).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let tree = Tree::new(&root, &config).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let files = tree
+            .sources(&config)
+            .unwrap_or_else(|error| panic!("{path}: {error}"));
         assert!(!files.is_empty(), "{path} has no Python file");
         unmatched_pattern(&config, &files).unwrap_or_else(|error| panic!("{path}: {error}"));
         let runner = Runner {
@@ -165,7 +174,7 @@ mod tests {
             config: &config,
             rules: all(),
         };
-        let report = runner.run(files).expect("the fixture is readable");
+        let report = runner.run(files, &tree).expect("the fixture is readable");
         let found = lines(rule, &report, true);
         fs::remove_dir_all(&root).expect("the copy is removable");
         found

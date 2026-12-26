@@ -1,0 +1,2 @@
+"\N{LEFT CURLY BRACKET}}".format(1)
+"{\N{RIGHT CURLY BRACKET}".format(1)

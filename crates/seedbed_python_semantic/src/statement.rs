@@ -8,7 +8,7 @@ use crate::flow::{Arm, Split};
 use crate::import::{Import, StarImport};
 use crate::reference::ReferenceKind;
 use crate::scope::ScopeKind;
-use crate::walk::{Context, Special, Walker};
+use crate::walk::{Context, Walker};
 
 pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, statement: &Stmt, context: Context) {
     match statement {
@@ -138,8 +138,7 @@ fn assign(walker: &mut Walker<'_>, node: NodeId, statement: &Stmt, context: Cont
             BindingKind::Declaration
         };
         if let Some(value) = value {
-            let is_alias = walker.special(*annotation) == Some(Special::TypeAlias);
-            walker.visit(*value, context.names_types(is_alias));
+            walker.visit(*value, context);
         }
         if value.is_none() && *simple == 0 && walker.is_name(*target).is_some() {
             walker.locate(*target, context.scope);
@@ -392,12 +391,14 @@ fn declare(
 ) {
     for range in walker.identifiers(names) {
         let name = walker.intern(*range, context.scope);
+        let order = walker.tick();
         walker.draft.declarations.push(Declaration {
             kind,
             name,
             range: *range,
             node,
             scope: context.scope,
+            order,
         });
     }
 }

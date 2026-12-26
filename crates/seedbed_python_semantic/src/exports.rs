@@ -176,7 +176,7 @@ fn parts(ast: &Ast, value: NodeId) -> Vec<NodeId> {
 }
 
 fn is_all(ast: &Ast, node: NodeId) -> bool {
-    matches!(ast.kind(node), NodeKind::Expr(Expr::Name { id, .. }) if ast.text(*id) == NAME)
+    matches!(ast.kind(node), NodeKind::Expr(Expr::Name { id, .. }) if ast.identifier(*id) == NAME)
 }
 
 fn only_argument(ast: &Ast, function: NodeId) -> Option<NodeId> {

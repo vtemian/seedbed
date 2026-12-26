@@ -7,8 +7,9 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
-    const FIXED: &str = "def load(rows):\n    if rows:\n        load\n";
+    const ONE: &str = "def load(rows: list[int]) -> object:\n    for row in rows:\n        if row:\n            yield row\n\n\n__all__ = [\"load\"]\n";
+    const FIXED: &str = "def load(rows: list[int]) -> object:\n    for row in rows:\n        yield row, rows\n\n\n__all__ = [\"load\"]\n";
+    const TWICE: &str = "def load(rows: list[int]) -> object:\n    for row in rows:\n        if row:\n            yield row\n\n        if rows:\n            yield rows\n\n\n__all__ = [\"load\"]\n";
     const BROKEN: &str = "x = = 1\n";
     const KEY: &str = "a.py::control flow nested deeper than 1 in load";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
@@ -119,7 +120,7 @@ mod tests {
     #[test]
     fn a_moved_finding_does_not_fail() {
         let root = recorded("moved", &[("a.py", ONE)]);
-        write(&root, "a.py", &format!("print(1)\n\n\n{ONE}"));
+        write(&root, "a.py", &format!("globals()\n\n\n{ONE}"));
         let output = seedbed_under(Some("1"), &root, &["check"]);
         assert_eq!(code(&output), Some(0), "{}", err(&output));
     }
@@ -127,10 +128,10 @@ mod tests {
     #[test]
     fn a_count_above_the_record_prints_every_finding_of_the_key() {
         let root = recorded("above", &[("a.py", ONE)]);
-        write(&root, "a.py", &format!("{ONE}\n\n{ONE}"));
+        write(&root, "a.py", TWICE);
         let output = seedbed(&root, &["check"]);
         assert_eq!(code(&output), Some(1));
-        assert_eq!(out(&output), [ROW.to_owned(), ROW.replace(":3:", ":9:")]);
+        assert_eq!(out(&output), [ROW.to_owned(), ROW.replace(":3:", ":6:")]);
         assert!(
             err(&output).contains("nesting: 1 new (1 in the baseline)"),
             "{}",
@@ -140,7 +141,7 @@ mod tests {
 
     #[test]
     fn a_fixed_finding_lowers_the_count_on_a_local_run() {
-        let root = recorded("lowers", &[("a.py", &format!("{ONE}\n\n{ONE}"))]);
+        let root = recorded("lowers", &[("a.py", TWICE)]);
         write(&root, "a.py", ONE);
         let output = seedbed_under(Some(""), &root, &["check"]);
         assert_eq!(code(&output), Some(0), "{}", err(&output));
@@ -188,7 +189,7 @@ mod tests {
         let output = seedbed(&root, &["baseline", "--force"]);
         assert_eq!(code(&output), Some(1));
         assert!(err(&output).contains("syntax-error cannot be recorded"));
-        assert!(!baseline(&root).contains("syntax-error"));
+        assert!(!baseline(&root).contains("\"syntax-error\""));
         let output = seedbed(&root, &["check"]);
         assert_eq!(code(&output), Some(1));
         assert_eq!(out(&output), ["a.py:1:1: syntax-error: invalid syntax"]);
@@ -374,7 +375,7 @@ mod tests {
         assert!(err(&output).contains("run `seedbed baseline`"));
     }
 
-    const RUN: &str = "import subprocess\n";
+    const RUN: &str = "import subprocess\n\n__all__ = [\"subprocess\"]\n";
     const RUN_KEY: &str =
         "app/run.py::subprocess starts a process outside the modules in owners.processes";
     const GONE_KEY: &str = "pyproject.toml::owners.processes names `app/gone.py`, which covers nothing; delete the entry";
@@ -485,7 +486,7 @@ mod tests {
     fn findings_are_printed_when_the_baseline_cannot_be_written() {
         use std::os::unix::fs::PermissionsExt;
 
-        let locked = recorded("unwritable", &[("a.py", &format!("{ONE}\n\n{ONE}"))]);
+        let locked = recorded("unwritable", &[("a.py", TWICE)]);
         write(&locked, "a.py", ONE);
         write(&locked, "s.py", BROKEN);
         let folder = locked.join("seedbed");

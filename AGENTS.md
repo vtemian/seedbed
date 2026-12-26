@@ -3258,8 +3258,10 @@ fn is_control(kind: &NodeKind) -> bool {
   with `push_path` on paths that are not Python files, such as `pyproject.toml`. When it is
   skipped, the counts of those paths are kept, and only allow entries about a file that was read
   are reported as stale. `baseline` records what the file part found.
-- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
-  project's `root`, from which `ModuleRoots::new(root, config)` names modules.
+- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config`, the project's
+  `root`, from which `ModuleRoots::new(root, config)` names modules, and the `tree`, the one walk of
+  its folders. A rule that needs other files asks the `tree`; it never walks the folders itself. A
+  partial run walks the source roots only (`SourceTree`) and builds no `ProjectContext`.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
@@ -3289,8 +3291,8 @@ fn is_control(kind: &NodeKind) -> bool {
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
   of a function belong to that function, although they run outside it. Where code runs is a
   question for `seedbed_python_semantic`.
-- Names are compared as written: NFKC is not applied, so `ﬁ` and `fi` are two names to every rule,
-  where Python and the references read one.
+- Names are compared after NFKC, as Python reads them: `ﬁ` and `fi` are one name to every rule. Get a
+  name from `Ast::identifier`.
 - `cognitive-complexity` does not score `and` or `or` in a match guard, as its reference does not.
 - `measures.rs` counts statements, branches, returns and paths as ruff does for `PLR0915`, `PLR0912`,
   `PLR0911` and `C901`, with the limits of D2. A rule about the size of a function uses these.
@@ -3626,17 +3628,35 @@ the pinned ruff reports: same path, line and column. The message is ours.
   seedbed cannot read or that show too little. A file there is named after a code of the inventory,
   or the run fails.
 - `tools/rules/diff_ruff.py` runs ruff with `tools/rules/ruff.toml` (line length 120 and the limits of
-  D2, nothing else) and `--ignore-noqa`, and compares each registered code on every fixture file for
-  Python 3.14 and 3.10. With `--corpus`, a part of `make rules-corpus`, it compares them on the three
-  projects and the standard library. A code for which ruff finds nothing in its own fixtures fails the
-  run. A predicate that explains no difference fails only with `--corpus`, so `make rules` passes with
-  one.
-- A fixture that seedbed or ruff refuses is listed in `tools/rules/ruff_refused.tsv`.
+  D2, nothing else) and `--ignore-noqa`, and compares each registered code on every fixture file in five
+  runs: Python 3.14, 3.13, 3.12, 3.10, and `fixtures-stubs`, where each `.py` file is staged as a `.pyi`.
+  With `--corpus`, a part of `make rules-corpus`, it also compares them on the three projects and the
+  standard library. A code for which ruff finds nothing in its own fixtures fails the run. A predicate
+  that explains no difference fails only with `--corpus`, so `make rules` passes with one.
+- A fixture that seedbed or ruff refuses is listed in `tools/rules/ruff_refused.tsv`, as
+  `<run>:<path>` when it is refused in one run only.
+- A predicate that depends on scope reads the syntax tree through `tools/rules/ruff_scopes.py`, never the
+  text of the file. `Difference.both` holds the places both tools report: a predicate for a double
+  report requires its place to be there.
 - `tools/rules/ruff_exempt.tsv` holds the roles of D9. A rule whose `exempt_roles` differ fails.
 - A difference that is meant has a predicate in `tools/rules/ruff_expected/<group>.py` and an entry
   in `crates/seedbed_rules/differences/<group>.md`, under the same contract as `differences.md`.
 - `ruff/trees.rs` gives a rule the file and its quoted annotations as separate trees, for the codes
   that ruff also reports inside a quoted annotation.
+- `Semantic::linear` replays the order in which ruff visits a file: which binding a read sees, what a
+  binding shadows and whether it is used. `ruff/seen_name.rs` resolves a name or a callee through it. `Semantic::in_type_definition` says whether an expression or
+  a string is a type to ruff. Rules ask these two instead of deciding it themselves.
+- `ruff/shared.rs`: rules that walk the same nodes compute their matches once per file and filter by
+  code.
+- Before a new helper, look in `ruff.rs`: `star_builtins` (a builtin, also after a star import),
+  `reached_binding` and `typed_bindings` (the binding and the value behind a name), `python_type`,
+  `comparable` (same code), `call_arguments`, `side_effects`, `truthiness`, `immutability`.
+- `target_version::targets` is false for a project without `requires-python`, where ruff assumes 3.11:
+  seedbed has no default version, so a rule that asks for a version stays silent there. Only
+  `Semantic::new`, whose `Dialect` holds the lowest version, reads such a project as 3.11.
+- `tools/gen_nfkc.py` writes `seedbed_python_ast/src/nfkc/table.rs`; run it by hand with
+  `python3.14`. `Ast::identifier` returns a name after NFKC, as Python reads it. Compare names through
+  it, never through the text of the node.
 
 ### References
 

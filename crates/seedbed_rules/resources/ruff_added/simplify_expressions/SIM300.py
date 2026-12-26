@@ -1,0 +1,30 @@
+import os
+
+a = b = 1
+print(1 == a)
+print(a == 1)
+print(YODA == a)
+print(YODA == 1)
+print(a.YODA == a)
+print(_1 == a)
+print(os.SEP == a)
+print(() == a)
+print([] == YODA)
+print((1, a) == b)
+print((1, *a) == b)
+print({1: 2, **A} == b)
+print({1, 2} == b)
+print(-1 == a)
+print(~A == a)
+print(not 1 == a)
+print(1 + A == a)
+print(1 + a == a)
+print("a" "b" < a)
+print(f"a" == a)
+print(None != a)
+print(1 is a)
+print(1 in a)
+print(1 < a < 3)
+print((1) >= (a))
+x: "Annotated[int, 1 == a]" = 1
+value: "1 == a"

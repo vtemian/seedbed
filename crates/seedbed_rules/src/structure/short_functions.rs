@@ -73,6 +73,9 @@ fn is_short(function: &Function<'_>) -> bool {
 
 fn is_exempt_by_decorator(ast: &Ast, definition: &Definition) -> bool {
     definition.decorators.iter().any(|decorator| {
+        if decorator.is_half_read {
+            return true;
+        }
         let written = last_name(ast, decorator.node);
         let denoted = decorator.names.iter();
         let denoted = denoted.filter_map(|name| name.rsplit('.').next().map(str::to_owned));

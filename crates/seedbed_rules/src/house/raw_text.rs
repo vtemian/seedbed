@@ -9,7 +9,7 @@ const EXTERNAL: [&str; 6] = ["output", "text", "error", "body", "stdout", "stder
 const PASSING: [&str; 4] = ["str", "repr", "format", "ascii"];
 const SAFE_CALLS: [&str; 2] = ["excerpt", "len"];
 
-pub(super) type Tainted<'run> = HashSet<&'run str>;
+pub(super) type Tainted<'run> = HashSet<Cow<'run, str>>;
 
 pub(super) fn last_part<'run>(file: &FileContext<'run>, node: NodeId) -> Cow<'run, str> {
     if let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(node) {
@@ -27,7 +27,7 @@ pub(super) fn is_raw(file: &FileContext<'_>, value: NodeId, tainted: &Tainted<'_
         match file.ast.kind(node) {
             NodeKind::Expr(Expr::Name { id, .. }) => {
                 let name = file.ast.identifier(*id);
-                if is_external(&name) || tainted.contains(file.ast.text(*id)) {
+                if is_external(&name) || tainted.contains(&*file.ast.identifier(*id)) {
                     return true;
                 }
             }

@@ -4,11 +4,14 @@ use std::time::{Duration, Instant};
 
 use seedbed_python::NodeId;
 
-use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target, VariableFact};
+use crate::facts::{
+    CallFact, DefinitionFact, FileFacts, ImportFact, Target, ValueFact, VariableFact,
+};
 use crate::graph::{ExternalImport, ImportEdge, ImportGraph, ModuleId};
 use crate::names::{EndKind, Names, Settled};
-use crate::parallel::{in_parallel, worker_count};
+use crate::parallel::{both, in_parallel, worker_count};
 use crate::role::Role;
+use crate::unread::UnreadFact;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FileId(pub(crate) usize);
@@ -47,11 +50,13 @@ pub struct Decorator {
     pub node: NodeId,
     pub written: Option<String>,
     pub names: Vec<String>,
+    pub is_half_read: bool,
 }
 
 pub struct Base {
     pub node: NodeId,
     pub names: Vec<String>,
+    pub is_half_read: bool,
 }
 
 pub struct Definition {
@@ -121,6 +126,8 @@ pub struct ProjectIndex {
     calls: BTreeMap<String, Vec<CallSite>>,
     names_read: HashSet<String>,
     unread: Vec<Unread>,
+    half_read: HashSet<String>,
+    is_lost: bool,
     saved: Duration,
 }
 
@@ -130,15 +137,57 @@ struct Merge {
     index: ProjectIndex,
 }
 
+struct Uses {
+    variables: Vec<VariableFact>,
+    unread: Vec<UnreadFact>,
+    names: HashSet<String>,
+}
+
 struct Reached {
     values: Vec<Vec<String>>,
     calls: Vec<Vec<String>>,
+    half_read: HashSet<String>,
     spent: Duration,
 }
 
 impl ProjectIndex {
     #[must_use]
     pub fn new(mut files: Vec<FileFacts>) -> Self {
+        let read = files.iter_mut().map(|file| Uses {
+            variables: take(&mut file.variables),
+            unread: take(&mut file.unread),
+            names: take(&mut file.names),
+        });
+        let read = read.collect();
+        let (used, linked, saved) = both(|| Self::used(read), || Self::linked(files));
+        Self {
+            variables: used.variables,
+            unread: used.unread,
+            names_read: used.names_read,
+            saved: linked.saved + saved,
+            ..linked
+        }
+    }
+
+    fn used(files: Vec<Uses>) -> Self {
+        let mut index = Self::default();
+        for (at, file) in files.into_iter().enumerate() {
+            let unread = file.unread.into_iter();
+            index.unread.extend(unread.map(|one| Unread {
+                name: one.name,
+                kind: one.kind,
+                file: FileId(at),
+                node: one.node,
+            }));
+            index.add_variables(FileId(at), file.variables);
+            index.names_read.extend(file.names);
+        }
+        let names_read = &index.names_read;
+        index.unread.retain(|one| !names_read.contains(&one.name));
+        index
+    }
+
+    fn linked(mut files: Vec<FileFacts>) -> Self {
         let mut settled = Settled::default();
         let mut merge = Merge {
             names: Names::new(&mut files, &mut settled),
@@ -160,28 +209,23 @@ impl ProjectIndex {
             merge.reached_in(file)
         });
         let spent: Duration = reached.iter().map(|file| file.spent).sum();
-        merge.index.saved = spent.saturating_sub(started.elapsed());
-        let files = files.into_iter().zip(reached).zip(starts);
-        for (at, ((mut file, reached), start)) in files.enumerate() {
-            let unread = take(&mut file.unread).into_iter();
-            merge.index.unread.extend(unread.map(|one| Unread {
-                name: one.name,
-                kind: one.kind,
-                file: FileId(at),
-                node: one.node,
-            }));
-            merge.values(FileId(at), &file, &reached.values);
-            merge.variables(FileId(at), file.variables);
-            merge.calls(FileId(at), file.calls.into_iter().zip(reached.calls), start);
-            merge.index.names_read.extend(file.names);
+        let reached_saved = spent.saturating_sub(started.elapsed());
+        let mut values = Vec::with_capacity(files.len());
+        let mut calls = Vec::with_capacity(files.len());
+        for ((file, reached), start) in files.into_iter().zip(reached).zip(starts) {
+            values.push((file.values, reached.values));
+            calls.push((file.calls, reached.calls, start));
+            merge.index.half_read.extend(reached.half_read);
+            merge.index.is_lost |= file.is_lost;
         }
-        let mut index = ProjectIndex {
+        let (values, calls, saved) = both(|| values_by_name(values), || calls_by_name(calls));
+        Self {
             names: merge.names,
+            values,
+            calls,
+            saved: reached_saved + saved,
             ..merge.index
-        };
-        let names_read = &index.names_read;
-        index.unread.retain(|one| !names_read.contains(&one.name));
-        index
+        }
     }
 
     #[must_use]
@@ -273,18 +317,33 @@ impl ProjectIndex {
     }
 
     #[must_use]
+    pub fn is_half_read(&self, name: &str) -> bool {
+        self.is_lost || self.half_read.contains(name)
+    }
+
+    #[must_use]
+    pub fn doubtful(&self) -> HashSet<DefinitionId> {
+        let definitions = self.definitions();
+        let half = definitions.filter(|(_, one)| {
+            one.bases.iter().any(|base| base.is_half_read)
+                || one.decorators.iter().any(|applied| applied.is_half_read)
+        });
+        let half: Vec<(DefinitionId, &Definition)> = half.collect();
+        let names: Vec<&str> = half.iter().map(|(_, one)| one.name.as_str()).collect();
+        let mut found = self.descendants(&names);
+        found.extend(half.iter().map(|(id, _)| *id));
+        found
+    }
+
+    #[must_use]
     pub fn value_sites(&self, name: &str) -> &[ValueSite] {
         self.values.get(name).map_or(&[], Vec::as_slice)
     }
 
-    fn add_value(&mut self, name: &str, site: ValueSite) {
-        let Some(sites) = self.values.get_mut(name) else {
-            self.values.insert(name.to_owned(), vec![site]);
-            return;
-        };
-        let last = sites.last().map(|last| (last.file, last.node.0));
-        if last != Some((site.file, site.node.0)) {
-            sites.push(site);
+    fn add_variables(&mut self, file: FileId, variables: Vec<VariableFact>) {
+        for VariableFact { name, node } in variables {
+            let known = self.variables.entry(name.clone()).or_default();
+            known.push(Variable { name, file, node });
         }
     }
 
@@ -433,15 +492,17 @@ impl Merge {
                 node: decorator.node,
                 written: decorator.written,
                 names: self.denoted(&decorator.targets),
+                is_half_read: decorator.is_half,
             });
             let decorators = decorators.collect();
-            let bases = bases.into_iter().map(|(node, targets)| Base {
-                node,
+            let bases = bases.into_iter().map(|base| Base {
+                node: base.node,
                 names: {
-                    let mut names = self.denoted(&targets);
+                    let mut names = self.denoted(&base.targets);
                     names.retain(|name| !name.starts_with('.'));
                     names
                 },
+                is_half_read: base.is_half,
             });
             let bases = bases.collect();
             let id = DefinitionId(self.index.definitions.len());
@@ -459,11 +520,11 @@ impl Merge {
     }
 
     fn denoted(&mut self, targets: &[Target]) -> Vec<String> {
+        let mut seen: HashSet<String> = HashSet::new();
         let mut found: Vec<String> = Vec::new();
         for target in targets.iter().filter(|target| !target.path.is_empty()) {
-            let mut names = self.names.denoted(target, &mut self.settled);
-            names.retain(|name| !found.contains(name));
-            found.append(&mut names);
+            let names = self.names.denoted(target, &mut self.settled).into_iter();
+            found.extend(names.filter(|name| seen.insert(name.clone())));
         }
         found
     }
@@ -483,7 +544,11 @@ impl Merge {
             names
         });
         let calls = calls.collect();
+        let half_read = file.half_read.iter();
+        let half_read = half_read.flat_map(|target| self.reached(target, &mut settled));
+        let half_read = half_read.collect();
         Reached {
+            half_read,
             values,
             calls,
             spent: started.elapsed(),
@@ -508,34 +573,46 @@ impl Merge {
         }
         found
     }
+}
 
-    fn values(&mut self, file: FileId, facts: &FileFacts, names: &[Vec<String>]) {
-        for value in &facts.values {
+fn values_by_name(
+    files: Vec<(Vec<ValueFact>, Vec<Vec<String>>)>,
+) -> HashMap<String, Vec<ValueSite>> {
+    let mut found = HashMap::new();
+    for (at, (values, names)) in files.into_iter().enumerate() {
+        for value in values {
             let site = ValueSite {
-                file,
+                file: FileId(at),
                 node: value.node,
             };
             for name in &names[value.target] {
-                self.index.add_value(name, site);
+                add_value(&mut found, name, site);
             }
         }
     }
+    found
+}
 
-    fn variables(&mut self, file: FileId, variables: Vec<VariableFact>) {
-        for VariableFact { name, node } in variables {
-            let known = self.index.variables.entry(name.clone()).or_default();
-            known.push(Variable { name, file, node });
-        }
+fn add_value(values: &mut HashMap<String, Vec<ValueSite>>, name: &str, site: ValueSite) {
+    let Some(sites) = values.get_mut(name) else {
+        values.insert(name.to_owned(), vec![site]);
+        return;
+    };
+    let last = sites.last().map(|last| (last.file, last.node.0));
+    if last != Some((site.file, site.node.0)) {
+        sites.push(site);
     }
+}
 
-    fn calls<Calls>(&mut self, file: FileId, calls: Calls, start: usize)
-    where
-        Calls: Iterator<Item = (CallFact, Vec<String>)>,
-    {
-        for (call, names) in calls {
+fn calls_by_name(
+    files: Vec<(Vec<CallFact>, Vec<Vec<String>>, usize)>,
+) -> BTreeMap<String, Vec<CallSite>> {
+    let mut found: BTreeMap<String, Vec<CallSite>> = BTreeMap::new();
+    for (at, (calls, names, start)) in files.into_iter().enumerate() {
+        for (call, names) in calls.into_iter().zip(names) {
             for name in names {
-                self.index.calls.entry(name).or_default().push(CallSite {
-                    file,
+                found.entry(name).or_default().push(CallSite {
+                    file: FileId(at),
                     node: call.node,
                     function: call.function.map(|at| DefinitionId(start + at)),
                     in_case: call.in_case,
@@ -543,6 +620,7 @@ impl Merge {
             }
         }
     }
+    found
 }
 
 fn files_of<Item>(items: &[Item], file: impl Fn(&Item) -> FileId) -> impl Iterator<Item = FileId> {

@@ -1,11 +1,12 @@
 #[cfg(test)]
 mod tests {
     use std::fs;
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
 
     use seedbed_project::{
-        Config, ProjectError, Role, SourceFile, discover, listed_files, templates,
-        unmatched_pattern,
+        Config, ProjectError, Role, SourceFile, SourceTree, Tree, discover, unmatched_pattern,
     };
 
     fn resource(name: &str) -> PathBuf {
@@ -615,22 +616,85 @@ mod tests {
         );
         let config = Config::parse("[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"vendor\"]\n")
             .expect("valid");
+        let tree = Tree::new(&folder, &config).expect("readable");
         assert_eq!(
-            listed_files(&folder, &config, "").expect("readable").files,
+            tree.listed("").files,
             ["AGENTS.md", "apps/x/CLAUDE.md", "apps/x/a.py"]
         );
         assert_eq!(
-            listed_files(&folder, &config, "apps")
-                .expect("readable")
-                .files,
+            tree.listed("apps").files,
             ["apps/x/CLAUDE.md", "apps/x/a.py"]
         );
-        assert!(
-            listed_files(&folder, &config, "absent")
-                .expect("readable")
-                .files
-                .is_empty()
+        assert!(tree.listed("absent").files.is_empty());
+    }
+
+    #[test]
+    fn a_source_tree_opens_no_folder_outside_the_roots_and_a_tree_opens_every_shown_one() {
+        let folder = project(
+            "source_tree",
+            &[
+                ("src/pkg/a.py", ""),
+                ("data/deep/b.md", ""),
+                ("docs/c.py", ""),
+            ],
         );
+        let config = Config::parse("[tool.seedbed]\nsource = [\"src\"]\n").expect("valid");
+        let sources = SourceTree::new(&folder, &config).expect("readable");
+        let mut folders: Vec<_> = sources.folders().collect();
+        folders.sort_unstable();
+        assert_eq!(folders, ["src", "src/pkg"].map(Path::new));
+        let files = sources.sources(&config).expect("readable");
+        let paths: Vec<_> = files.iter().map(|file| file.path.as_str()).collect();
+        assert_eq!(paths, ["src/pkg/a.py"]);
+        let tree = Tree::new(&folder, &config).expect("readable");
+        assert_eq!(tree.sources(&config), Ok(files));
+        let shown = ["data/deep/b.md", "docs/c.py", "src/pkg/a.py"];
+        assert_eq!(tree.listed("").files, shown);
+    }
+
+    #[test]
+    fn one_tree_serves_the_hidden_roots_and_the_shown_files_outside_them() {
+        let folder = project(
+            "one_tree",
+            &[
+                (".jobs/a.py", ""),
+                (".cache/b.py", ""),
+                ("docs/c.py", ""),
+                ("docs/d.md", ""),
+            ],
+        );
+        let config = Config::parse("[tool.seedbed]\nsource = [\".jobs\"]\n").expect("valid");
+        let tree = Tree::new(&folder, &config).expect("readable");
+        let sources = tree.sources(&config).expect("readable");
+        let paths: Vec<_> = sources.iter().map(|file| file.path.as_str()).collect();
+        assert_eq!(paths, [".jobs/a.py"]);
+        assert_eq!(tree.listed("").files, ["docs/c.py", "docs/d.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_outside_the_roots_is_listed_and_does_not_stop_the_run() {
+        let folder = project("unreadable_outside", &[("src/a.py", ""), ("data/b.md", "")]);
+        let mode =
+            |bits| fs::set_permissions(folder.join("data"), fs::Permissions::from_mode(bits));
+        let config = |root| {
+            Config::parse(&format!("[tool.seedbed]\nsource = [\"{root}\"]\n")).expect("valid")
+        };
+        mode(0o000).expect("the mode changes");
+        let tree = Tree::new(&folder, &config("src")).expect("the project folder is readable");
+        let refused = Tree::new(&folder, &config(".")).and_then(|tree| tree.sources(&config(".")));
+        mode(0o755).expect("the mode changes");
+        assert_eq!(tree.sources(&config("src")).map(|files| files.len()), Ok(1));
+        assert!(refused.is_err());
+        let listing = tree.listed("");
+        assert_eq!(listing.files, ["src/a.py"]);
+        let folders: Vec<_> = listing
+            .unreadable
+            .iter()
+            .map(|(at, _)| at.as_str())
+            .collect();
+        assert_eq!(folders, ["data"]);
+        assert!(tree.listed("src").unreadable.is_empty());
     }
 
     #[test]
@@ -655,7 +719,9 @@ mod tests {
         let body = "[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"legacy\"]\n";
         let config = Config::parse(body).expect("valid");
         assert_eq!(
-            templates(&folder, &config).expect("readable"),
+            Tree::new(&folder, &config)
+                .and_then(|tree| tree.templates(&config))
+                .expect("readable"),
             [
                 "apps/web/templates/web/b.html",
                 "templates/a.html",

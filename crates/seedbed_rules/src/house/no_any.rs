@@ -1,3 +1,4 @@
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, HashSet};
 
 use seedbed_project::Role;
@@ -25,10 +26,12 @@ pub(crate) const NO_ANY: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let ast = file.ast;
-    let arguments = type_arguments(file);
     let typing = Typing::new(file);
-    let types = typing.type_positions(ast, Model::Known(None), |node| {
-        arguments.contains(&node.0) || opens_type(file, node)
+    let types = LazyCell::new(|| {
+        let arguments = type_arguments(file);
+        typing.type_positions(ast, Model::Known(None), |node| {
+            arguments.contains(&node.0) || opens_type(file, node)
+        })
     });
     let mut lines = BTreeMap::new();
     for node in ast.of_kinds(&[
@@ -37,7 +40,8 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         NodeType::Attribute,
         NodeType::Constant,
     ]) {
-        let quoted = types.contains(node) && quotes_any(&typing, ast, node);
+        let quoted =
+            text_holds(ast, node, &[ANY]) && types.contains(node) && quotes_any(&typing, node);
         if quoted || is_any(ast, node) {
             let line = file.place.lines.position(ast.range(node).start).line;
             lines.entry(line).or_insert(node);
@@ -64,10 +68,7 @@ fn is_any(ast: &Ast, node: NodeId) -> bool {
     last_name(ast, node).is_some_and(|name| name == ANY)
 }
 
-fn quotes_any(typing: &Typing<'_>, ast: &Ast, node: NodeId) -> bool {
-    if !text_holds(ast, node, &[ANY]) {
-        return false;
-    }
+fn quotes_any(typing: &Typing<'_>, node: NodeId) -> bool {
     let mut quotes = false;
     typing.walk_quoted(node, &[ANY], |inner, node| {
         quotes |= is_any(inner, node);

@@ -1,5 +1,5 @@
 use crate::diagnostic::Diagnostics;
-use crate::house::no_suppressions::{is_suppression, report_comment};
+use crate::house::no_suppressions::{is_suppression, report_comments};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -13,12 +13,5 @@ pub(crate) const NO_COMMENTS: Rule = Rule {
 };
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let definitions = file.ast.definitions();
-    for comment in file.ast.comments() {
-        if comment.shebang || is_suppression(comment.text) {
-            continue;
-        }
-        let message = format!("comment: {}", comment.text.trim_end());
-        report_comment(file, &definitions, comment.range, message, found);
-    }
+    report_comments(file, "comment:", |text| !is_suppression(text), found);
 }

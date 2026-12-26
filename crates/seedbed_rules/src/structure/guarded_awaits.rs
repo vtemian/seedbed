@@ -55,7 +55,7 @@ fn check_row<'config>(
         let definition = index.definition(*id);
         let is_decorated = definition.decorators.iter().any(|applied| {
             let mut wanted = decorator.iter().flat_map(|name| &name.denoted);
-            wanted.any(|name| applied.names.contains(name))
+            applied.is_half_read || wanted.any(|name| applied.names.contains(name))
         });
         if is_decorated {
             continue;

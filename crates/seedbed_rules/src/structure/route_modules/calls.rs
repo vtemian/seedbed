@@ -34,6 +34,7 @@ pub(super) struct Calls {
     pub(super) exceptions: Nodes,
     pub(super) errors: Nodes,
     pub(super) responses: Nodes,
+    pub(super) are_half_read: bool,
 }
 
 impl Calls {
@@ -44,6 +45,9 @@ impl Calls {
         rows.extend(nodes(index, &own));
         let routers = ROUTERS.map(str::to_owned);
         let registering = registering(project, &routers);
+        let mut looked_up = own.iter().chain(&routers).chain(&registering);
+        let are_half_read =
+            index.is_half_read(ROUTE) || looked_up.any(|name| index.is_half_read(name));
         let responses = RESPONSE_MODULES
             .iter()
             .flat_map(|module| RESPONSES.map(|class| format!("{module}.{class}")));
@@ -56,6 +60,7 @@ impl Calls {
             exceptions: nodes(index, &EXCEPTIONS.map(str::to_owned)),
             errors: nodes(index, &errors),
             responses: nodes(index, &responses),
+            are_half_read,
         }
     }
 }

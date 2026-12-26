@@ -3,7 +3,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use seedbed_project::{Config, PathPattern, SourceFile, contains, unmatched_pattern};
+use seedbed_project::{
+    Config, PathPattern, SourceFile, Tree, contains, discover, unmatched_pattern,
+};
 use seedbed_rules::{Check, Diagnostic, Report, Rule, Runner};
 
 use crate::failure::Failure;
@@ -93,7 +95,15 @@ pub(crate) fn analyse(
         )));
     };
     let config = Config::load(root)?;
-    let mut files = seedbed_project::discover(root, &config)?;
+    let tree = if paths.is_empty() {
+        Some(Tree::new(root, &config)?)
+    } else {
+        None
+    };
+    let mut files = match &tree {
+        Some(tree) => tree.sources(&config)?,
+        None => discover(root, &config)?,
+    };
     let known = files.iter().map(|file| file.path.clone()).collect();
     let project = Project {
         root,
@@ -105,6 +115,11 @@ pub(crate) fn analyse(
     if !partial {
         refuse_missing_files(root, &config, &files)?;
     }
+    let tree = match tree {
+        Some(tree) => Some(tree),
+        None if partial => None,
+        None => Some(Tree::new(root, &config)?),
+    };
     if partial {
         files.retain(|file| selection.wanted.contains(&file.path));
     }
@@ -114,10 +129,9 @@ pub(crate) fn analyse(
         config: &config,
         rules,
     };
-    let report = if partial {
-        runner.run_part(files)?
-    } else {
-        runner.run(files)?
+    let report = match &tree {
+        Some(tree) => runner.run(files, tree)?,
+        None => runner.run_part(files)?,
     };
     Ok(Analysis {
         root: root.to_path_buf(),

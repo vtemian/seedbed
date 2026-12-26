@@ -1,0 +1,7 @@
+raise ValueError("a\N{TAB}b")
+raise ValueError("a\N{line feed}b")
+raise ValueError("a\N{EM QUAD}b")
+raise ValueError("a\N{NO-BREAK SPACE}b")
+raise ValueError("a\N{ZERO WIDTH SPACE}b")
+raise ValueError("a\N{SYMBOL FOR SPACE}b")
+raise ValueError("a\N{BULLET}b")

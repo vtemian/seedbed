@@ -1,0 +1,18 @@
+query.extra(select={"a": "b"})
+query.extra(select={"a": value})
+query.extra(select={value: "b"})
+query.extra(select={**value})
+query.extra(select=value)
+query.extra(where=["a"])
+query.extra(where=[value])
+query.extra(where=("a",))
+query.extra({}, [value])
+query.extra({}, [], [], value)
+query.extra({}, [], value)
+query.extra(tables=value)
+query.extra(*value)
+query.extra()
+extra(select=value)
+(query.extra)(
+    where=value,
+)

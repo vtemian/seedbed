@@ -167,7 +167,7 @@ fn recursive_calls(ast: &Ast, function: NodeId) -> usize {
     let mut calls = 0;
     let mut waiting = vec![function];
     while let Some(node) = waiting.pop() {
-        calls += usize::from(calls_name(ast, node, name));
+        calls += usize::from(calls_name(ast, node, &name));
         waiting.extend(ast.children(node));
     }
     calls

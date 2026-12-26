@@ -1,12 +1,17 @@
+mod aliases;
 mod binding;
 mod builtins;
 mod definition;
+mod dialect;
 mod exports;
 mod expression;
 mod flow;
+mod forward;
 mod generics;
 mod id;
 mod import;
+mod latest;
+mod linear;
 mod meaning;
 mod name;
 mod qualified;
@@ -16,37 +21,36 @@ mod reference;
 mod resolve;
 mod scope;
 mod statement;
+mod typed_dict;
 mod typing;
 mod walk;
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use seedbed_python::{NodeId, NodeKind, Stmt, TextRange};
-use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_ast::{Annotation, Ast, Constant};
 
 pub use binding::{Binding, BindingKind, Declaration, DeclarationKind, Symbol};
 pub use builtins::is_builtin;
+pub use dialect::Dialect;
 pub use exports::{Export, Exports};
 pub use id::{BindingId, ImportId, NameId, QuotedId, ReferenceId, ScopeId, SymbolId};
 pub use import::{Import, StarImport};
-pub use qualified::{QualifiedName, Root};
+pub use linear::{Exported, Linear, Redeclared, Shadow, Shadowing, Target};
+pub use qualified::{NamesWithin, QualifiedName, Root};
 pub use quoted::Quoted;
 pub use reference::{Reaching, Reference, ReferenceKind, Resolution};
 pub use scope::{Place, Runs, Scope, ScopeKind};
 
+use aliases::Aliases;
 use flow::Flow;
 use id::position;
 use meaning::Meanings;
 use name::Names;
 use scope::ancestors;
-use typing::TypeArguments;
+use typing::Readings;
 use walk::Facts;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Annotations {
-    Evaluated,
-    Deferred,
-}
 
 pub struct Semantic {
     names: Names,
@@ -63,18 +67,35 @@ pub struct Semantic {
     quoted: Vec<Quoted>,
     trees: Vec<Vec<Facts>>,
     meanings: Meanings,
+    aliases: OnceLock<Aliases>,
+    dialect: Dialect,
+    deferred: bool,
+    unparsed: Vec<Unparsed>,
+    linear: OnceLock<Linear>,
+}
+
+pub struct Unparsed {
+    pub place: Place,
+    pub range: TextRange,
 }
 
 impl Semantic {
     #[must_use]
-    pub fn new(ast: &Ast, annotations: Annotations) -> Self {
-        let deferred = annotations == Annotations::Deferred || defers_annotations(ast);
-        let model = resolve::resolve(walk::walk(ast, deferred, &TypeArguments::default()));
-        let types = TypeArguments::of(&model, ast, annotations);
-        if types.is_empty() {
-            return model;
-        }
-        resolve::resolve(walk::walk(ast, deferred, &types))
+    pub fn new(ast: &Ast, dialect: Dialect) -> Self {
+        let deferred = dialect.defers_annotations() || defers_annotations(ast);
+        let model = resolve::resolve(walk::walk(ast, deferred, &Readings::default()), dialect);
+        let readings = Readings::of(&model, ast);
+        let model = if readings.differs() {
+            resolve::resolve(walk::walk(ast, deferred, &readings), dialect)
+        } else {
+            model
+        };
+        Self { deferred, ..model }
+    }
+
+    #[must_use]
+    pub fn defers_annotations(&self) -> bool {
+        self.deferred
     }
 
     #[must_use]
@@ -126,6 +147,12 @@ impl Semantic {
     }
 
     #[must_use]
+    pub fn imports_member(&self, local: &str, modules: &[&str], member: &str) -> bool {
+        let aliases = self.aliases.get_or_init(|| Aliases::of(self));
+        aliases.holds(local, modules, member)
+    }
+
+    #[must_use]
     pub fn binding(&self, id: BindingId) -> &Binding {
         &self.bindings[id.at()]
     }
@@ -153,6 +180,15 @@ impl Semantic {
     }
 
     #[must_use]
+    pub fn in_type_definition(&self, place: Place) -> bool {
+        self.facts(place).is_some_and(|facts| facts.names_types)
+    }
+
+    fn in_literal(&self, place: Place) -> bool {
+        self.facts(place).is_some_and(|facts| facts.in_literal)
+    }
+
+    #[must_use]
     pub fn reference_at(&self, place: Place) -> Option<ReferenceId> {
         self.facts(place)?.reference
     }
@@ -174,6 +210,11 @@ impl Semantic {
         }
     }
 
+    #[must_use]
+    pub fn imported_name(&self, id: ImportId) -> QualifiedName {
+        qualified::of_import(self, id)
+    }
+
     pub fn declarations(&self) -> impl Iterator<Item = &Declaration> + '_ {
         self.declarations.iter()
     }
@@ -193,14 +234,40 @@ impl Semantic {
     }
 
     #[must_use]
+    pub fn forward_texts(&self, ast: &Ast) -> Vec<Annotation> {
+        forward::texts(self, ast)
+    }
+
+    #[must_use]
     pub fn quoted_annotation(&self, id: QuotedId) -> &Quoted {
         &self.quoted[id.at()]
+    }
+
+    #[must_use]
+    pub fn quoted_root(&self, quoted: QuotedId) -> NodeId {
+        let mut place = self.quoted[quoted.at()].place;
+        while let Some(outer) = place.quoted {
+            place = self.quoted[outer.at()].place;
+        }
+        place.node
     }
 
     #[must_use]
     pub fn reported_range(&self, quoted: QuotedId, node: NodeId) -> TextRange {
         let range = self.quoted[quoted.at()].annotation.ast().range(node);
         quoted::reported_range(&self.quoted, quoted, range)
+    }
+
+    #[must_use]
+    pub fn is_in_indented(&self, place: Place) -> bool {
+        place
+            .quoted
+            .is_some_and(|quoted| linear::is_indented(self, quoted))
+    }
+
+    #[must_use]
+    pub fn verbatim_range(&self, quoted: QuotedId, range: TextRange) -> Option<TextRange> {
+        quoted::verbatim_range(&self.quoted, quoted, range)
     }
 
     #[must_use]
@@ -218,7 +285,7 @@ impl Semantic {
 
     #[must_use]
     pub fn qualified_name(&self, ast: &Ast, place: Place) -> Option<QualifiedName> {
-        qualified::named(self, ast, place).only()
+        qualified::only(self, ast, place)
     }
 
     #[must_use]
@@ -232,6 +299,24 @@ impl Semantic {
     }
 
     #[must_use]
+    pub fn names_within(&self, ast: &Ast, place: Place, most: usize) -> NamesWithin {
+        qualified::names_within(self, ast, place, most)
+    }
+
+    #[must_use]
+    pub fn every_name(&self, ast: &Ast, symbol: SymbolId) -> Vec<QualifiedName> {
+        meaning::every_name(self, ast, symbol)
+    }
+
+    #[must_use]
+    pub fn closest_bindings(&self, reference: &Reference) -> Vec<BindingId> {
+        let Resolution::Symbol(symbol) = reference.resolution else {
+            return Vec::new();
+        };
+        reaching::close(self, symbol, reference, reaching::ENOUGH)
+    }
+
+    #[must_use]
     pub fn may_name(&self, ast: &Ast, place: Place, paths: &[&str]) -> bool {
         qualified::may_name(self, ast, place, paths)
     }
@@ -239,6 +324,15 @@ impl Semantic {
     #[must_use]
     pub fn exports(&self, ast: &Ast) -> Option<Exports> {
         exports::exports(self, ast)
+    }
+
+    pub fn unparsed(&self) -> impl Iterator<Item = &Unparsed> + '_ {
+        self.unparsed.iter()
+    }
+
+    #[must_use]
+    pub fn linear(&self, ast: &Ast) -> &Linear {
+        self.linear.get_or_init(|| Linear::new(self, ast))
     }
 
     fn facts(&self, place: Place) -> Option<&Facts> {
@@ -280,7 +374,7 @@ fn imports_annotations(ast: &Ast, statement: NodeId) -> bool {
         && ast.children(statement).any(|alias| {
             matches!(
                 ast.kind(alias),
-                NodeKind::Alias(alias) if ast.text(alias.name) == "annotations"
+                NodeKind::Alias(alias) if ast.identifier(alias.name) == "annotations"
             )
         })
 }

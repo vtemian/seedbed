@@ -1,8 +1,10 @@
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use crate::Semantic;
 use crate::binding::{DeclarationKind, Symbol};
 use crate::builtins::{is_builtin, is_class_attribute, is_module_attribute};
+use crate::dialect::Dialect;
 use crate::id::{BindingId, NameId, ReferenceId, ScopeId, SymbolId};
 use crate::meaning::Meanings;
 use crate::reaching::nearest;
@@ -12,7 +14,7 @@ use crate::walk::Draft;
 
 type Declared = HashMap<(ScopeId, NameId), DeclarationKind>;
 
-pub(crate) fn resolve(draft: Draft) -> Semantic {
+pub(crate) fn resolve(draft: Draft, dialect: Dialect) -> Semantic {
     let mut model = Semantic {
         names: draft.names,
         flow: draft.flow,
@@ -28,6 +30,11 @@ pub(crate) fn resolve(draft: Draft) -> Semantic {
         quoted: draft.quoted,
         trees: draft.trees,
         meanings: Meanings::new(0),
+        aliases: OnceLock::new(),
+        dialect,
+        deferred: false,
+        unparsed: draft.unparsed,
+        linear: OnceLock::new(),
     };
     let declared: Declared = model
         .declarations

@@ -5,8 +5,7 @@ use crate::definition;
 use crate::flow::Split;
 use crate::reference::ReferenceKind;
 use crate::scope::ScopeKind;
-use crate::typing;
-use crate::walk::{Context, Definition, Special, Walker};
+use crate::walk::{Context, Definition, Special, Texts, Walker};
 
 pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, expression: &Expr, context: Context) {
     match expression {
@@ -47,11 +46,11 @@ pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, expression: &Expr, co
         }
         Expr::Subscript { value, slice, .. } => subscript(walker, (*value, *slice), context),
         Expr::Constant { .. } => {
-            if context.names_types && walker.is_text(node) {
+            if context.names_types && context.texts == Texts::Plain && walker.is_text(node) {
                 walker.quote(node, context);
             }
         }
-        Expr::Call { .. } => typing::call(walker, node, context),
+        Expr::Call { func, .. } => call(walker, node, *func, context),
         Expr::FormattedValue { .. }
         | Expr::Interpolation { .. }
         | Expr::JoinedStr { .. }
@@ -146,16 +145,26 @@ fn comprehension(
     }
 }
 
+fn call(walker: &mut Walker<'_>, node: NodeId, function: NodeId, context: Context) {
+    for child in walker.ast.children(node) {
+        let is_function = child.0 == function.0;
+        walker.visit(
+            child,
+            context.names_types(is_function && context.names_types),
+        );
+    }
+}
+
 fn subscript(walker: &mut Walker<'_>, (value, slice): (NodeId, NodeId), context: Context) {
     walker.visit(value, context);
-    let special = if context.names_types {
+    let special = if context.names_types && walker.reading(slice).is_none() {
         walker.special(value)
     } else {
         None
     };
     match special {
-        None | Some(Special::TypeAlias) => walker.visit(slice, context),
-        Some(Special::Literal) => walker.visit(slice, context.names_types(false)),
+        None => walker.visit(slice, context),
+        Some(Special::Literal) => walker.visit(slice, context.literal()),
         Some(Special::Annotated) => annotated(walker, slice, context),
     }
 }

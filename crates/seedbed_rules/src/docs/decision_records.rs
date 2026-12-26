@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use seedbed_python_ast::Position;
@@ -33,6 +33,12 @@ struct Plan {
     path: String,
     date: String,
     links: BTreeMap<(usize, String), usize>,
+}
+
+impl Plan {
+    fn linked(&self) -> impl Iterator<Item = &str> {
+        self.links.keys().map(|(_, name)| name.as_str())
+    }
 }
 
 fn check(context: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
@@ -147,16 +153,17 @@ fn check_plans(context: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         plans.push(Plan { path, date, links });
     }
     let folder = context.root.join(DECISIONS);
+    let linked: BTreeSet<&str> = plans.iter().flat_map(Plan::linked).collect();
+    let dead: BTreeSet<&str> = linked
+        .into_iter()
+        .filter(|name| !folder.join(name).is_file())
+        .collect();
     for plan in &plans {
-        check_links(&folder, found, plan);
+        check_links(&dead, found, plan);
     }
     let first = plans
         .iter()
-        .filter(|plan| {
-            plan.links
-                .keys()
-                .any(|(_, name)| folder.join(name).is_file())
-        })
+        .filter(|plan| plan.linked().any(|name| !dead.contains(name)))
         .map(|plan| plan.date.as_str())
         .min();
     let Some(first) = first else {
@@ -170,12 +177,9 @@ fn check_plans(context: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
     }
 }
 
-fn check_links(folder: &Path, found: &mut ProjectDiagnostics, plan: &Plan) {
-    let dead = plan
-        .links
-        .iter()
-        .filter(|((_, name), _)| !folder.join(name).is_file());
-    for ((line, name), column) in dead {
+fn check_links(dead: &BTreeSet<&str>, found: &mut ProjectDiagnostics, plan: &Plan) {
+    let links = plan.links.iter();
+    for ((line, name), column) in links.filter(|((_, name), _)| dead.contains(name.as_str())) {
         let position = Position {
             line: *line,
             column: *column,
@@ -196,7 +200,10 @@ fn date_of(name: &str) -> Option<String> {
 
 fn links_of(text: &str) -> BTreeMap<(usize, String), usize> {
     let mut links = BTreeMap::new();
-    for line in lines(text).into_iter().filter(|line| !line.fenced) {
+    for line in lines(text)
+        .into_iter()
+        .filter(|line| !line.fenced && line.text.contains('/'))
+    {
         let mentioned = mentions(&line);
         let linked = line.links();
         let relative = linked

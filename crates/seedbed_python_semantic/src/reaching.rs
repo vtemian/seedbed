@@ -23,12 +23,32 @@ struct Search<'model> {
     unbound: bool,
     bindings: Vec<BindingId>,
     wants_one: bool,
+    left: usize,
+    is_cut: bool,
 }
 
-const ENOUGH: usize = 64;
+pub(crate) struct Within {
+    pub(crate) reaching: Option<Reaching>,
+    pub(crate) scanned: usize,
+}
+
+pub(crate) const ENOUGH: usize = 64;
 
 pub(crate) fn reaching(model: &Semantic, id: SymbolId, reference: &Reference) -> Reaching {
     search(model, id, reference, usize::MAX)
+}
+
+pub(crate) fn within(model: &Semantic, id: SymbolId, reference: &Reference, most: usize) -> Within {
+    let mut search = Search::new(model, id, reference);
+    search.left = most;
+    let unbound = search.run(model, id, usize::MAX);
+    Within {
+        scanned: most - search.left,
+        reaching: (!search.is_cut).then_some(Reaching {
+            bindings: search.bindings,
+            may_be_unbound: unbound,
+        }),
+    }
 }
 
 pub(crate) fn nearest(model: &Semantic, id: SymbolId, reference: &Reference) -> Reaching {
@@ -49,18 +69,30 @@ pub(crate) fn reaches(model: &Semantic, id: SymbolId, reference: &Reference) -> 
     !search.bindings.is_empty()
 }
 
-fn search(model: &Semantic, id: SymbolId, reference: &Reference, enough: usize) -> Reaching {
+pub(crate) fn close(
+    model: &Semantic,
+    id: SymbolId,
+    reference: &Reference,
+    enough: usize,
+) -> Vec<BindingId> {
     let mut search = Search::new(model, id, reference);
-    if let Some(remote) = model.remote.get(&id) {
-        search.bindings.clone_from(remote);
-    }
     let (before, after) = search.split(model, id);
     search.back(model, before, enough);
-    let mut unbound = search.unbound || search.certain.is_none();
     if search.bindings.len() < enough {
-        unbound = search.ahead(model, after, unbound);
-        search.bindings.sort_unstable();
+        let after = &after[..after.len().min(enough)];
+        search.ahead(model, after, false);
     }
+    search
+        .bindings
+        .extend(model.remote.get(&id).into_iter().flatten());
+    search.bindings.sort_unstable();
+    search.bindings.dedup();
+    search.bindings
+}
+
+fn search(model: &Semantic, id: SymbolId, reference: &Reference, enough: usize) -> Reaching {
+    let mut search = Search::new(model, id, reference);
+    let unbound = search.run(model, id, enough);
     Reaching {
         bindings: search.bindings,
         may_be_unbound: unbound,
@@ -96,7 +128,30 @@ impl<'model> Search<'model> {
             unbound: false,
             bindings: Vec::new(),
             wants_one: false,
+            left: usize::MAX,
+            is_cut: false,
         }
+    }
+
+    fn run(&mut self, model: &'model Semantic, id: SymbolId, enough: usize) -> bool {
+        if let Some(remote) = model.remote.get(&id) {
+            self.left = self.left.saturating_sub(remote.len());
+            self.bindings.clone_from(remote);
+        }
+        let (before, after) = self.split(model, id);
+        self.back(model, before, enough);
+        let mut unbound = self.unbound || self.certain.is_none();
+        if self.bindings.len() < enough {
+            unbound = self.ahead(model, after, unbound);
+            self.bindings.sort_unstable();
+        }
+        unbound
+    }
+
+    fn may_scan(&mut self) -> bool {
+        self.is_cut |= self.left == 0;
+        self.left = self.left.saturating_sub(1);
+        !self.is_cut
     }
 
     fn split(
@@ -111,6 +166,9 @@ impl<'model> Search<'model> {
 
     fn back(&mut self, model: &Semantic, before: &[BindingId], enough: usize) {
         for id in before.iter().rev() {
+            if !self.may_scan() {
+                break;
+            }
             self.earlier(*id, model.binding(*id));
             if self.certain.is_some() || self.bindings.len() >= enough {
                 break;
@@ -205,7 +263,7 @@ impl<'model> Search<'model> {
     fn eventually(&mut self, model: &Semantic, after: &[BindingId], unbound: bool) -> bool {
         let mut unbound = unbound;
         for id in after {
-            if self.is_done() {
+            if self.is_done() || !self.may_scan() {
                 break;
             }
             let binding = model.binding(*id);
@@ -230,7 +288,7 @@ impl<'model> Search<'model> {
             return unbound;
         }
         for id in after {
-            if self.is_done() {
+            if self.is_done() || !self.may_scan() {
                 break;
             }
             let binding = model.binding(*id);
