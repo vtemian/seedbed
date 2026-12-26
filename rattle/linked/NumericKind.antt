@@ -8,7 +8,7 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt
 from ml.SeedbedPython.FunsPart001 use number_kind, has_float_mark, only_zeros, closed-07836c1086ad as one,
-    closed-42a00af5f58a as zero, closed-e60bd9616aea as octal, number_kind-proof_7, number_kind-proof_6,
+    closed-8d59b146f02a as zero, closed-e60bd9616aea as octal, number_kind-proof_6, number_kind-proof_5,
     number_kind-proof_4, number_kind-proof_3, number_kind-proof_1, string-kind-proof_1, string-kind-proof_2
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -48,7 +48,7 @@ abbrev integer : Op
 integer = give model.LiteralKind-Int-con
 
 abbrev imag : List Byte
-imag = U8-of_nat 106 number_kind-proof_7 ∷ U8-of_nat 74 number_kind-proof_6 ∷ []
+imag = U8-of_nat 106 number_kind-proof_6 ∷ U8-of_nat 74 number_kind-proof_5 ∷ []
 
 abbrev bases : List Byte
 bases = U8-of_nat 120 number_kind-proof_4 ∷ U8-of_nat 88 number_kind-proof_3 ∷ octal ∷

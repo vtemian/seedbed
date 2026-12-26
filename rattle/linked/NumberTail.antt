@@ -13,7 +13,7 @@ from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, List-nil-con as nil, List-cons-c
 from ml.Proofs.Lexical.NumberModel use zero_or_underscore
 from ml.Proofs.Lexical.NumberScan use only_zeros_eq
 from ml.Proofs.Parser.Bridge use spec_src
-from ml.SeedbedPython.FunsPart001 use only_zeros, closed-07836c1086ad as one, number_kind-proof_7, number_kind-proof_6
+from ml.SeedbedPython.FunsPart001 use only_zeros, closed-07836c1086ad as one, number_kind-proof_6, number_kind-proof_5
 from ml.SeedbedPython.FunsPart022 use skip_byte, lex_imaginary, end_of_number
 from Rattle.seedbed_python.specs.Blanks use Native, view
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
@@ -152,6 +152,6 @@ Imaginary = Lex lex_imaginary
 pub lex_imaginary_model : (xs : List ℕ) (i : ℕ) (v : Native) →
     ((j : ℕ) × Skip xs i 106 74 j × (j ≤ length xs) × End xs j v) → Imaginary xs i v
 lex_imaginary_model xs i v h src p same pos =
-    let a = h.1 src p (U8-of_nat 106 number_kind-proof_7) (U8-of_nat 74 number_kind-proof_6) same pos refl refl in
+    let a = h.1 src p (U8-of_nat 106 number_kind-proof_6) (U8-of_nat 74 number_kind-proof_5) same pos refl refl in
     let b = h.3 h.2 src a.0 same a.2 in
     (b.0, advance index_code (code index_code) _ a.0 (end_of_number src) a.1 ∙ b.1, b.2)

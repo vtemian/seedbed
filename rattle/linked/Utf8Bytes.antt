@@ -14,7 +14,7 @@ from ml.Proofs.Lexical.Decode use second_in_range_iff
 from ml.Proofs.Lexical.StartState use has_bom_eq, bom_get_d
 from ml.Proofs.Parser.Bridge use spec_src
 from ml.SeedbedPython.FunsPart022 use payload, second_in_range
-from ml.SeedbedPython.FunsPart023 use has_byte_order_mark
+from ml.SeedbedPython.FunsPart022 use has_byte_order_mark
 from ml.Spec.Lexical.Encoding use Spec-byte_order_mark
 from Rattle.core.specs.Text.Str use lowest_after, highest_after
 from Rattle.seedbed_python.specs.Arena use word_code
