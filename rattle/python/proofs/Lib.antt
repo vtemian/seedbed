@@ -24,6 +24,8 @@ from Rattle.seedbed_python.crate.needs use
     parser-memo_put-extra_index-allowed-goal,
     lexer-tokenize-returns-in_err-state-clause-declaration-goal,
     lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal, lexer-tokenize-returns-clause-declaration-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal, lexer-tokenize_batched-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
@@ -284,6 +286,22 @@ lexer-tokenize-returns-in_err-lex_step-clause-declaration known = λ _ e bad.
 
 pub lexer-tokenize-returns-clause-declaration {𝓁} : lexer-tokenize-returns-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-clause-declaration known = λ _ e bad.
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-declaration {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-declaration known = λ _ e bad.
+    let same = encoding_unique known.args.source.now (Err known.in_err-state.field-0) (Err e)
+        (grind only (known.start_state-state.ensures.value, known.in_err-state.is)) bad in
+    grind only same
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration known = λ _ e bad.
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+
+pub lexer-tokenize_batched-returns-clause-declaration {𝓁} : lexer-tokenize_batched-returns-clause-declaration-goal {𝓁}
+lexer-tokenize_batched-returns-clause-declaration known = λ _ e bad.
     absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
 
 pub lexer-keywords-keyword-returns-then-not-matches-clause-classification {𝓁} :
