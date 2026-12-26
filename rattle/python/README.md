@@ -139,10 +139,11 @@ for balanced rotation. Record how each binary was trained.
 
 The default order is by path. With `--compact`, all variants process the
 largest files first, breaking ties by path. The extra `rattle-compact` row
-uses the same binary as `rattle`. It releases cached allocations before a
-change of 32 KiB size band and before each file of at least 256 KiB. This
-lets nearby files reuse their buffers while limiting the pages retained
-from larger files. The timer includes the cost of releasing those pages.
+uses the same binary as `rattle`. It releases cached allocations immediately
+after parsing each file of at least 256 KiB, before reading the next file.
+For smaller files it reuses buffers in the same 32 KiB size band and
+releases them when the next input falls into a lower band. The timer
+includes the cost of releasing those pages.
 These thresholds are heuristics for batches, with no bound on a single
 file's working set.
 
