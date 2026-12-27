@@ -258,6 +258,10 @@ mod tests {
             assert!(issue(b"let x:number;", tsx, false).is_none());
             assert!(matches!(issue(b"let x:number?;", tsx, false), Some((6, 326, 13))));
             assert!(issue(b"let x:[number?];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[?number];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[!number?];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[number!?];", tsx, false), Some((7, 326, 14))));
+            assert!(matches!(issue(b"let x:!number?;", tsx, false), Some((6, 325, 13))));
         }
     }
 
