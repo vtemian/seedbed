@@ -220,7 +220,7 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (check.reference.check_loop_target_using src all node hdr env bytes kind
     (Full.CheckCursor.path fs))
   intro targets targetsHit
-  apply WP.spec_bind (check.operator.check_operator_check_using src all node path env bytes kind)
+  apply WP.spec_bind (check.operator.check_operator_check_using src all node hdr path env bytes kind)
   intro op opHit
   apply WP.spec_bind (check.meta.check_meta_check_using src all node hdr path env bytes)
   intro metaUse metaHit
@@ -232,7 +232,7 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro rest restHit
   apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node hdr path env bytes kind)
   intro spread spreadHit
-  apply WP.spec_bind (check.object_check.check_objects_ready all node path env bytes)
+  apply WP.spec_bind (check.object_check.check_objects_ready all node hdr path env bytes)
   intro object objectHit
   apply WP.spec_bind (check.variable_context.check_variable_context_using src all node hdr path env
     bytes kind external)
@@ -276,7 +276,7 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro heritage hh
   apply WP.spec_bind (check.class_private.check_class_private_ready all node hdr env bytes)
   intro hidden hPrivate
-  apply WP.spec_bind (check.field_check.check_fields_ready all node path env bytes kind)
+  apply WP.spec_bind (check.field_check.check_fields_ready all node hdr path env bytes kind)
   rintro fields ⟨hField, initialHit⟩
   apply WP.spec_bind (check.decorator_check.check_decorator_check_ready all node hdr path env bytes kind)
   intro decorator hd

@@ -27,12 +27,11 @@ private theorem comma_eq (t : Tag) : comma t = ok (t.view == .commaToken) := by
   cases t <;> rfl
 
 theorem marker_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     {key : Usize} {role : String} (known : Full.CheckView.roleKey key.val = some role)
     (env : Full.CheckEnv) (outer : List Full.Ancestor) :
-    marker x h key ⦃ r => r.map specSpan = Full.badMarker role env ⟨n, outer⟩ ⦄ := by
+    marker x h info key ⦃ r => r.map specSpan = Full.badMarker role env ⟨n, outer⟩ ⦄ := by
   rw [marker, Full.badMarker]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [data_eq, hdr.tag, Std.bind_ok]
   cases n.kind.dataProperty with
   | false => exact (WP.spec_ok _).mpr rfl
@@ -71,12 +70,11 @@ private theorem covers_eq (env : Full.CheckEnv) (P : List Full.Ancestor) :
         cases Full.assignmentPath outer <;> cases n.atRole "equalsToken" <;> rfl
 
 theorem cover_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv) :
-    cover x h s ⦃ r => r.map specSpan =
+    cover x h info s ⦃ r => r.map specSpan =
       Full.coverDefault env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [cover, covers_eq, covers]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [shorthand_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .shorthandPropertyAssignment with
   | false => exact (WP.spec_ok _).mpr rfl
@@ -190,16 +188,14 @@ private theorem key_owner_spec (all : Complete (specSource src) x)
             rintro _ ⟨info, rfl, hdr⟩
             exact (WP.spec_ok _).mpr (congrArg some hdr.tag)
 
-theorem private_name_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n)
+theorem private_name_spec (all : Complete (specSource src) x)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv) :
-    private_name x h s ⦃ r => r.map specSpan =
+    private_name x info s ⦃ r => r.map specSpan =
       Full.badKey .privateIdentifier env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [private_name, bad_key_eq]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   rw [← hdr.span]
   have own := key_owner_spec all path
-  dsimp only
   apply WP.spec_bind (Pₘ := fun b => b = (n.kind == .privateIdentifier)) (by
     rw [← hdr.tag]
     cases info.tag <;> exact (WP.spec_ok _).mpr rfl)
@@ -213,16 +209,14 @@ theorem private_name_spec (all : Complete (specSource src) x) (node : At (specSo
     rw [← eq]
     cases got <;> exact (WP.spec_ok _).mpr rfl
 
-theorem bigint_name_spec (all : Complete (specSource src) x) (node : At (specSource src) x h n)
+theorem bigint_name_spec (all : Complete (specSource src) x)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv) :
-    bigint_name x h s ⦃ r => r.map specSpan =
+    bigint_name x info s ⦃ r => r.map specSpan =
       Full.badKey .bigIntLiteral env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [bigint_name, bad_key_eq]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   rw [← hdr.span]
   have own := key_owner_spec all path
-  dsimp only
   apply WP.spec_bind (Pₘ := fun b => b = (n.kind == .bigIntLiteral)) (by
     rw [← hdr.tag]
     cases info.tag <;> exact (WP.spec_ok _).mpr rfl)
@@ -246,8 +240,9 @@ theorem bigint_name_spec (all : Complete (specSource src) x) (node : At (specSou
 
 theorem computed_comma_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs) (env : Full.CheckEnv) :
-    computed_comma x h s ⦃ r => r.map specSpan =
+    computed_comma x h info s ⦃ r => r.map specSpan =
       Full.computedComma env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   have shape : Full.computedComma env ⟨n, Full.CheckCursor.path fs⟩ = (do
       guard (n.kind == .computedPropertyName)
@@ -257,10 +252,7 @@ theorem computed_comma_spec (all : Complete (specSource src) x)
       guard ((expr.atRole "operatorToken").any (·.kind == .commaToken))
       return expr.span) := rfl
   rw [computed_comma, shape]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   have above := signatures.owner_spec path
-  dsimp only
   apply WP.spec_bind (Pₘ := fun b => b = (n.kind == .computedPropertyName)) (by
     rw [← hdr.tag]
     cases info.tag <;> exact (WP.spec_ok _).mpr rfl)
@@ -328,23 +320,24 @@ structure Hits.Rel (r : Hits) (env : Full.CheckEnv) (v : Full.Visit) : Prop wher
 
 theorem check_objects_ready (all : Complete (specSource src) x)
     (node : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_objects src x h s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+    check_objects src x h info s ⦃ r => r.Rel env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_objects]
-  apply WP.spec_bind (cover_spec all node path env)
+  apply WP.spec_bind (cover_spec all node hdr path env)
   intro a ha
-  apply WP.spec_bind (check_object_check_ready all node path env bytes)
+  apply WP.spec_bind (check_object_check_ready all node hdr path env bytes)
   intro b hb
-  apply WP.spec_bind (marker_spec (key := 5#usize) all node rfl env _)
+  apply WP.spec_bind (marker_spec (key := 5#usize) all node hdr rfl env _)
   intro c hc
-  apply WP.spec_bind (marker_spec (key := 24#usize) all node rfl env _)
+  apply WP.spec_bind (marker_spec (key := 24#usize) all node hdr rfl env _)
   intro d hd
-  apply WP.spec_bind (private_name_spec all node path env)
+  apply WP.spec_bind (private_name_spec all hdr path env)
   intro e he
-  apply WP.spec_bind (bigint_name_spec all node path env)
+  apply WP.spec_bind (bigint_name_spec all hdr path env)
   intro f hf
-  apply WP.spec_bind (computed_comma_spec all node path env)
+  apply WP.spec_bind (computed_comma_spec all node hdr path env)
   intro g hg
   exact (WP.spec_ok _).mpr ⟨ha, hb, hc, hd, he, hf, hg⟩
 

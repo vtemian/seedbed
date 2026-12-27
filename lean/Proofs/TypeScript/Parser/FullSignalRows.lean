@@ -17,12 +17,12 @@ def InspectTotal : Prop :=
     inspect src t id n ⦃ _ => True ⦄
 
 variable {src : Slice U8} {t : Table} {out : full.Table}
-  {xs : List full.Node} {rows : alloc.vec.Vec Row} {row : Row} {n : full.Node} {i j : Usize}
+  {xs : List full.Node} {rows : alloc.vec.Vec Stored} {row : Stored} {n : full.Node} {i j : Usize}
 
 private theorem push_row (h : Valid (specSource src) out t (decode (specSource src) xs))
     (size : t.entries.val.length = xs.length) (entry : rows.val = t.entries.val ++ [row])
     (good : ∀ v, decodeNode (specSource src) (decode (specSource src) xs) n = some v →
-      row.view out = Full.FileSignal.inspect (specSource src) v) :
+      row.restore.view out = Full.FileSignal.inspect (specSource src) v) :
     Valid (specSource src) out ⟨rows⟩ (decode (specSource src) (xs ++ [n])) := by
   intro id v hit
   by_cases inside : id.val < xs.length
@@ -43,7 +43,7 @@ structure Ready (src : Slice U8) (nodes : List full.Node) (t : Table) (i : Usize
     (decode (specSource src) (nodes.take i.val))
 
 theorem Ready.initial (src : Slice U8) (nodes : List full.Node) :
-    Ready src nodes ⟨alloc.vec.Vec.new Row⟩ 0#usize := by
+    Ready src nodes ⟨alloc.vec.Vec.new Stored⟩ 0#usize := by
   refine ⟨rfl, Nat.zero_le _, ?_⟩
   intro id v hit
   have bad := resolve_lt hit
@@ -52,7 +52,7 @@ theorem Ready.initial (src : Slice U8) (nodes : List full.Node) :
 theorem Ready.advance (h : Ready src xs t i) (hi : i.val < xs.length)
     (next : j.val = i.val + 1) (entry : rows.val = t.entries.val ++ [row])
     (good : ∀ v, decodeNode (specSource src) (decode (specSource src) (xs.take i.val)) xs[i.val] =
-      some v → row.view (decode (specSource src) xs) = Full.FileSignal.inspect (specSource src) v) :
+      some v → row.restore.view (decode (specSource src) xs) = Full.FileSignal.inspect (specSource src) v) :
     Ready src xs ⟨rows⟩ j := by
   constructor
   · dsimp only

@@ -47,7 +47,7 @@ fn copied(item: &Token) -> Token {
     Token {
         kind: item.kind,
         span: item.span,
-        leading: join(Vec::new(), &item.leading),
+        leading: join(Vec::with_capacity(item.leading.len()), &item.leading),
         goal: item.goal,
         flags: item.flags,
     }

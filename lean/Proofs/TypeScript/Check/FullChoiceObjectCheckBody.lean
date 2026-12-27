@@ -156,14 +156,13 @@ decreasing_by all_goals scalar_decr_tac
 
 theorem check_object_check_ready (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src) :
-    check_object_check src x h s ⦃ r => Found r
+    check_object_check src x h info s ⦃ r => Found r
       (Full.ChoiceObjectCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.duplicateIssue env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_object_check, Full.duplicateIssue, bytes]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [object_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .objectLiteralExpression with
   | false => exact (WP.spec_ok _).mpr .none
@@ -186,9 +185,11 @@ theorem check_object_check_ready (all : Complete (specSource src) x)
 
 theorem check_object_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_object_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
+    (path : (projection (specSource src) x).Path s fs) :
+    check_object_check src x h info s ⦃ r => Found r
       (Full.ChoiceObjectCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_object_check_ready (complete_file valid) incoming path f.env rfl
+  check_object_check_ready (complete_file valid) incoming hdr path f.env rfl
 
 end seedbed_typescript.check.object_check

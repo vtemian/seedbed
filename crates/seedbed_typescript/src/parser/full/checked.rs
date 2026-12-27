@@ -294,13 +294,13 @@ impl<'a> Suite<'a> {
         let assignment_target = check_assignment_target(self.src, self.file, node, path);
         let update_target = check_update_target(self.src, self.file, node, info);
         let loop_target = check_loop_target(self.src, self.file, node, info);
-        let operators = check_operator_check(self.src, self.file, node, path);
+        let operators = check_operator_check(self.src, self.file, node, info, path);
         let meta = check_meta_check(self.src, self.file, node, info, path);
         let private_use = check_private_check(self.src, self.file, node, info, path);
         let super_use = check_super_check(self.file, node, info, path);
         let rest = check_rest_pattern(self.src, self.file, node, info, path);
         let spread = check_spread_pattern(self.src, self.file, node, info, path);
-        let objects = check_objects(self.src, self.file, node, path);
+        let objects = check_objects(self.src, self.file, node, info, path);
         let resources = check_variable_context(self.src, self.file, node, info, path);
         let parameters = check_parameter_check(self.src, self.file, node, info, path);
         let receiver = check_receiver_check(self.src, self.file, node, info, path);
@@ -314,7 +314,7 @@ impl<'a> Suite<'a> {
         let generator = check_generator_check(self.file, node, info, path, method);
         let heritage = check_heritage_check(self.src, self.file, node, info, path);
         let class_private = check_class_private(self.src, self.file, node, info, path);
-        let fields = check_fields(self.src, self.file, node, path);
+        let fields = check_fields(self.src, self.file, node, info, path);
         let decorator = check_decorator_check(self.src, self.file, node, info, path);
         let members = member_candidates(self.src, self.file, node, info, path);
         let overload = check_overload_check(self.src, self.file, node, path, entry);

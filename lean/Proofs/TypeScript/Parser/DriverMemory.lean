@@ -46,7 +46,7 @@ def Fact (src : Source) (m : Missed) : Prop :=
 
 def Memory.Sound (src : Source) (m : Memory) : Prop :=
   m.size.val ≤ 65536 ∧ (∀ n, m.limit = some n → Full.ranks.fuel src ≤ n.val) ∧
-    ∀ x, some x ∈ m.rows.val → Fact src x
+    ∀ x, Slot.Saved x ∈ m.rows.val → Fact src x
 
 structure Eligible (src : reader.Input) (s : full.Parser) (k : rule.Rule) (q : full.Request)
     (m : Missed) : Prop where
@@ -109,8 +109,8 @@ theorem knows_spec {src : Source} {m : Memory} (sound : m.Sound src) (x : Attemp
       exact Nat.mod_lt _ (by simpa using positive)
     step as ⟨old, ho⟩
     cases old with
-    | none => simp
-    | some y =>
+    | Empty => simp
+    | Saved y =>
       have fact : Fact src y := sound.2.2 y (by
         rw [ho]
         exact List.getElem_mem _)
@@ -130,29 +130,22 @@ theorem known_spec {src : Source} {m : Memory} (sound : m.Sound src) (a : Option
     intro r known eq
     exact ⟨x, rfl, known eq⟩
 
-theorem blank_loop_spec (rows : Usize) (slots : alloc.vec.Vec (Option Missed))
-    (empty : ∀ x, some x ∉ slots.val) :
-    blank_loop rows slots ⦃ out => ∀ x, some x ∉ out.val ⦄ := by
-  rw [blank_loop]
-  split
-  · step as ⟨next, hn⟩
-    apply blank_loop_spec rows next
-    intro x
-    rw [hn]
-    simpa using empty x
-  · simpa using empty
-termination_by rows.val - slots.val.length
-decreasing_by simp_all; scalar_tac
+theorem blank_spec (rows : Usize) :
+    blank rows ⦃ slots => ∀ x, Slot.Saved x ∉ slots.val ⦄ := by
+  unfold blank
+  apply WP.spec_mono (alloc.vec.from_elem_global_spec Slot.Insts.CoreCloneClone Slot.Empty rows rfl)
+  rintro slots ⟨eq, _⟩ x
+  simp [eq]
 
 private theorem place_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Missed}
-    (fact : Fact src x) (v : alloc.vec.Vec (Option Missed))
-    (facts : ∀ y, some y ∈ v.val → Fact src y) :
+    (fact : Fact src x) (v : alloc.vec.Vec Slot)
+    (facts : ∀ y, Slot.Saved y ∈ v.val → Fact src y) :
     (if decide (v.length = 0) = true then ok { m with rows := v } else do
       let i ← index x
       let j ← i % alloc.vec.Vec.len v
       let (_, back) ← alloc.vec.Vec.index_mut
-        (core.slice.index.SliceIndexUsizeSlice (Option Missed)) v j
-      ok { m with rows := back (some x) }) ⦃ out => out.Sound src ⦄ := by
+        (core.slice.index.SliceIndexUsizeSlice Slot) v j
+      ok { m with rows := back (Slot.Saved x) }) ⦃ out => out.Sound src ⦄ := by
   split
   · rw [WP.spec_ok]
     exact ⟨sound.1, sound.2.1, facts⟩
@@ -180,7 +173,7 @@ theorem insert_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Misse
   unfold Memory.insert
   simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
   split
-  · apply WP.spec_bind (blank_loop_spec m.size (alloc.vec.Vec.new (Option Missed)) (by simp))
+  · apply WP.spec_bind (blank_spec m.size)
     intro v none
     exact place_spec sound fact v fun y mem => (none y mem).elim
   · rw [Std.bind_ok]

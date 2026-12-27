@@ -120,10 +120,10 @@ pub(crate) fn check_field_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && (declared(info.tag) || signature(info.tag))
+    if (declared(info.tag) || signature(info.tag))
         && let Some(owner) = parent(path, 0)
         && let Some(outer) = header(file, owner)
         && let Some(key) = first(file, node, 4)
@@ -136,14 +136,13 @@ pub(crate) fn check_field_check(
         if let Some(issue) = member(src, file, node, &name, outer.tag) {
             return Some(issue);
         }
-        return definite(file, node, &info, outer.tag);
+        return definite(file, node, info, outer.tag);
     }
     None
 }
 
-fn abstract_initializer(file: &SourceFile, node: Handle) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && declared(info.tag)
+fn abstract_initializer(file: &SourceFile, node: Handle, info: &Header) -> Option<Span> {
+    if declared(info.tag)
         && let Some(name) = read(file, node, 4)
         && first(file, node, 7).is_some()
         && collect(file, node).is_abstract
@@ -153,9 +152,15 @@ fn abstract_initializer(file: &SourceFile, node: Handle) -> Option<Span> {
     None
 }
 
-pub(crate) fn check_fields(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Hits {
+pub(crate) fn check_fields(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Hits {
     Hits {
-        problem: check_field_check(src, file, node, path),
-        initializer: abstract_initializer(file, node),
+        problem: check_field_check(src, file, node, info, path),
+        initializer: abstract_initializer(file, node, info),
     }
 }
