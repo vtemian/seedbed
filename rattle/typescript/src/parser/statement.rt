@@ -588,8 +588,12 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
     };
     p.bump();
     if kind == DO_STATEMENT {
-        required_statement(p)?;
-        p.expect(WHILE_KW)?;
+        if let Err(error) = required_statement(p) {
+            return Err(control_error(p, error));
+        }
+        if let Err(error) = p.expect(WHILE_KW) {
+            return Err(control_error(p, error));
+        }
         condition(p)?;
         p.eat(SEMICOLON);
     } else {

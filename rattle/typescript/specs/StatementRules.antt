@@ -45,6 +45,12 @@ pub pretest-priority : (b : Parser) (e : Diagnostic) →
         ((winner.offset < e.offset) ⊎ (winner.offset ≡ e.offset × e.code ≡ 1110)))
 pretest-priority b e = grind
 
+abbrev pub body-report : Parser → Parser → Diagnostic → Diagnostic
+body-report a b e = cond (eqb a.token.kind 92) (pretest b e) e
+
+pub body-depth : (a b : Parser) (e : Diagnostic) → ((body-report a b e).code ≡ 2321 ↔ e.code ≡ 2321)
+body-depth a b e = grind only (pretest-depth b e)
+
 abbrev pub adjusted : Parser → Step → Step
 adjusted _ (Ok _) = Ok tt
 adjusted b (Err e) = Err (pretest b e)
@@ -101,7 +107,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err (pretest b e))
     body-error : {m : Mark} {a q u b : Parser} {e : Diagnostic} →
-        Header a q u → Derive required u b (Err e) → Derive (flow m) a b (Err e)
+        Header a q u → Derive required u b (Err e) → Derive (flow m) a b (Err (body-report a b e))
     plain : {m : Mark} {a q u x b : Parser} →
         Header a q u → Derive required u x (Ok tt) → ¬ (a.token.kind ≡ 92) →
         ¬ (Otherwise a x) → b ≡ close m (control a.token.kind) x → Derive (flow m) a b (Ok tt)
@@ -110,7 +116,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive required y z r → Finish m 246 z b r → Derive (flow m) a b r
     while-error : {m : Mark} {a q x b : Parser} {e : Diagnostic} →
         a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
-        Expect 117 x b (Err e) → Derive (flow m) a b (Err e)
+        Expect 117 x b (Err e) → Derive (flow m) a b (Err (pretest b e))
     condition-error : {m : Mark} {a q x y b : Parser} {e : Diagnostic} →
         a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
         Expect 117 x y (Ok tt) → Condition y b (Err e) → Derive (flow m) a b (Err e)

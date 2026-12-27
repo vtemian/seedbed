@@ -24,7 +24,7 @@ pub data Tail (m : Mark) (a x : Parser) : Parser → Step → Type 0 where
         Else a x → Skip x y → b ≡ elim r [ | Ok _ ↦ close m 246 z | Err _ ↦ z ] → Tail m a x b r
 
 pub data Post (m : Mark) (x : Parser) : Parser → Step → Type 0 where
-    keyword : {b : Parser} {e : Diagnostic} → Expect 117 x b (Err e) → Post m x b (Err e)
+    keyword : {b : Parser} {e out : Diagnostic} → Expect 117 x b (Err e) → Winner b e out → Post m x b (Err out)
     predicate : {y b : Parser} {e : Diagnostic} → Expect 117 x y (Ok tt) → Post m x b (Err e)
     complete : {y z u b : Parser} → Expect 117 x y (Ok tt) →
         (z.token.kind ≡ 27 → Skip z u) → (¬ (z.token.kind ≡ 27) → u ≡ z) →
@@ -33,8 +33,9 @@ pub data Post (m : Mark) (x : Parser) : Parser → Step → Type 0 where
 pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     header : {q b : Parser} {e out : Diagnostic} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Winner b e out → Match m a b (Err out)
-    failed : {q u b : Parser} {e : Diagnostic} →
-        Skip a q → (a.token.kind ≡ 92 → u ≡ q) → Match m a b (Err e)
+    failed : {q u b : Parser} {e out : Diagnostic} →
+        Skip a q → (a.token.kind ≡ 92 → u ≡ q) → (a.token.kind ≡ 92 → Winner b e out) →
+        (¬ (a.token.kind ≡ 92) → out ≡ e) → Match m a b (Err out)
     before : {q u x b : Parser} {r : Step} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Tail m a x b r → Match m a b r
     after : {q x b : Parser} {r : Step} →
@@ -42,13 +43,13 @@ pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
 
 abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
 calls {b = b} (header {q} {e = e} _ _ _) = one (condition q b (Err e))
-calls {a = a} {b} (failed {q} {u} {e = e} _ _) =
+calls {a = a} {b} (failed {q} {u} {e = e} _ _ _ _) =
     both (unless a.token.kind 92 (one (condition q u (Ok tt)))) (one (required u b (Err e)))
 calls (before {q} {u} {x} _ _ (done _ _)) =
     both (one (condition q u (Ok tt))) (one (required u x (Ok tt)))
 calls {r = r} (before {q} {u} {x} _ _ (otherwise {y} {z} _ _ _)) =
     both (one (condition q u (Ok tt))) (both (one (required u x (Ok tt))) (one (required y z r)))
-calls (after {q} {x} _ _ (keyword _)) = one (required q x (Ok tt))
+calls (after {q} {x} _ _ (keyword _ _)) = one (required q x (Ok tt))
 calls {b = b} (after {q} {x} _ _ (predicate {y} {e = e} _)) =
     both (one (required q x (Ok tt))) (one (condition y b (Err e)))
 calls (after {q} {x} _ _ (complete {y} {z} _ _ _ _)) =

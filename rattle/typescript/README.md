@@ -2041,9 +2041,9 @@ diagnostic later. For a missing type at EOF with trailing trivia,
 `if (a as /*bad` reports TS1109 at byte 8. This includes adjacent
 comments like `if (a as/*bad` where the comment starts at the end of
 the keyword. With no trailing trivia, `if (a as` keeps TS1110. The raw
-child call keeps its original result for replay at greater depth. Allowing a depth error to lose to TS1109
-broke both the depth theorem and the replay proof. This rule covers
-condition failures only.
+child call keeps its original result for replay at greater depth.
+Allowing a depth error to lose to TS1109 broke both the depth theorem
+and the replay proof.
 
 After a complete header, a label, `do` or `else`, a required statement
 can be missing. The parser still calls the statement rule. On a failure
@@ -2105,6 +2105,15 @@ the priority rule for a missing body. Failure of a trailing condition
 passes its error through unchanged. [The parser contract](src/parser/statement.rt)
 requires equivalence to this grammar for all seven returns, including
 the exact enclosing node and final state on success.
+
+For `do`, the pending condition can produce a missing expression even
+when the body failed or the `while` keyword is absent. In `do{} /*bad`,
+TS1109 at byte 4 wins over the later scanner error. In `do x as`, TS1110
+wins at byte 7 unless trivia follows. [ControlGrammar.Winner](specs/ControlGrammar.antt)
+specifies the priority independently of the parser. The proof keeps
+the raw failed statement call and checks that the diagnostic for a
+failed body of `if`, `while` or `with` stays unchanged.
+The `do-recovery` group compares 808 cases in TS and TSX.
 
 For `if`, the contract also proves equivalence to
 [IfStatement](specs/PhraseGrammar.antt) on every proposed success.

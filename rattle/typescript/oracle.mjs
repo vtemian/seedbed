@@ -254,6 +254,45 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'do-recovery') {
+      const complete = [
+        'do{}', 'do ;', 'do x;', 'do if(a) {}', 'do while(a);', 'do { f(π) }', 'do { /*π*/ }',
+        'do label:;', 'do return;', 'do const a = 2;', 'do for(;;){}'
+      ]
+      const automatic = [
+        'do x', 'do x()', 'do return', 'do break', 'do debugger', 'do if(x)y', 'do () => {}',
+        'do let a = 1', 'do throw x'
+      ]
+      const tails = [
+        '', ' ', ' /*π*/', '/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad', ' //a\n', ';', ' )', 'x',
+        ' while', ' while(x);', ' while (x) /*bad'
+      ]
+      let i = 0
+      function pair(source, status) {
+        for (const ext of ['.ts', '.tsx']) example('do-recovery-' + i, source, status, ext)
+        i++
+      }
+      for (const head of [...complete, ...automatic]) {
+        for (const tail of tails) pair(head + tail, complete.includes(head) && tail === ' while(x);' ? 0 : 1)
+      }
+      const incomplete = [
+        'do {', 'do {x', 'do {return', 'do {f();', 'do y +', 'do if', 'do if(', 'do if(a)',
+        'do function f()', 'do try{}', 'do throw', 'do [', 'do x(', 'do x[',
+        'do x.y', 'do x.', 'do /x/', 'do let a =', 'do let a = π', 'do for(;;)', 'do class A',
+        'do class X {}', 'do try {', 'do (() => {}', 'do (() => {})', 'do (x', 'do async () =>',
+        'do switch(x){', 'do if(a) {', 'do /*ok*/', 'do import', 'do const π: A', 'do }', 'do do {}'
+      ]
+      for (const head of incomplete) pair(head + ' /*bad', 1)
+      const types = [
+        'do x as', 'do x satisfies', 'do let a:', 'do function f(x:', 'do type X =', 'do let x: A |',
+        'do ({x:', 'do if (x as', 'do throw x as', 'do return x as', 'do let a: T = x as', 'do (x as',
+        'do function f<T extends', 'do x! as', 'do ({p: x as'
+      ]
+      for (const head of types) {
+        for (const tail of ['', ' ', ' /*bad', '/*π*/', '/*bad', '\n']) pair(head + tail, 1)
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'condition-opener') {
       const heads = ['if', 'while', 'with', 'switch', 'do {} while']
       const tails = ['', ' ', '\n', ' /*good*/', '/*π*/', ' /*bad', '/*bad', '//comment', ' x', ' ;', ' )', ' (a']
@@ -2956,7 +2995,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

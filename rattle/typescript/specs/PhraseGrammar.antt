@@ -140,16 +140,18 @@ expand block-rule _ (forms.stalled _ more _ le e) children =
     prepend-block (children _ (inl refl)) (steps.stuck more tt le e) (λ c h. children c (inr h))
 expand control-rule eq (forms.header-error {q = q} {b} {e} step k _) children =
     branch control-rule eq (flow.header {q = q} {e = e} step k ((header-winner b e _).1 refl)) children
-expand control-rule eq (forms.body-error {q = q} {u} h _) children =
-    branch control-rule eq (flow.failed {q = q} {u = u} h.0 h.1) children
+expand control-rule eq (forms.body-error {q = q} {u} {b} {e} h _) children =
+    branch control-rule eq (flow.failed {q = q} {u = u} {e = e} h.0 h.1
+        (λ k. (header-winner b e _).1 (grind only (k))) (λ k. grind only (k))) children
 expand control-rule eq (forms.plain {a = a} {q} {u} {x} h _ k omit root) children =
     branch control-rule eq (flow.before {q = q} {u = u} {x = x} h.0 k
         (flow.done omit (rw (kind-agrees a.token.kind k) root))) children
 expand control-rule eq (forms.alternative {m} {a} {q} {u} {x} {y} {z} {b} {r} h _ take step _ root) children =
     branch control-rule eq (flow.before {q = q} {u = u} {x = x} h.0 (grind only (take))
         (flow.otherwise {y = y} {z = z} take step ((finish-else m z b r).0 root))) children
-expand control-rule eq (forms.while-error {q = q} {x} k step _ bad) children =
-    branch control-rule eq (flow.after {q = q} {x = x} step k (flow.keyword bad)) children
+expand control-rule eq (forms.while-error {q = q} {x} {b} {e} k step _ bad) children =
+    branch control-rule eq (flow.after {q = q} {x = x} step k
+        (flow.keyword {e = e} bad ((header-winner b e _).1 refl))) children
 expand control-rule eq (forms.condition-error {q = q} {x} {y} k step _ tok _) children =
     branch control-rule eq (flow.after {q = q} {x = x} step k (flow.predicate {y = y} tok)) children
 expand control-rule eq (forms.post-test {q = q} {x} {y} {z} {u} k step _ tok _ semi root) children =
@@ -190,9 +192,10 @@ collapse (control-rule {m} {a} {b}) (flow.header {q} {e = e} {out} step k h) chi
     let child = children _ refl in
     rw ((header-winner b e out).0 h)
         (node (forms.header-error {q = q} {e = e} step k (project child)) (λ _ eq. rw eq child))
-collapse control-rule (flow.failed {q} {u} step same) children =
-    node (forms.body-error {q = q} {u = u} (step, same, λ k. project (children _ (inl (k, refl))))
-        (project (children _ (inr refl)))) children
+collapse (control-rule {m} {a} {b}) (flow.failed {q} {u} {e = e} {out} step same won kept) children =
+    let selected : out ≡ forms.body-report a b e = grind only (won, kept, header-winner b e out) in
+    rw selected (node (forms.body-error {q = q} {u = u} {e = e} (step, same, λ k. project (children _ (inl (k, refl))))
+        (project (children _ (inr refl)))) children)
 collapse (control-rule {a = a}) (flow.before {q} {u} {x} step k (flow.done omit root)) children =
     node (forms.plain {q = q} {u = u} {x = x} (step, λ h. absurd (k h), λ _. project (children _ (inl refl)))
         (project (children _ (inr refl))) k omit (rw (← kind-agrees a.token.kind k) root)) children
@@ -202,8 +205,9 @@ collapse (control-rule {m} {a} {b} {r})
         (step, λ h. absurd (k h), λ _. project (children _ (inl refl)))
         (project (children _ (inr (inl refl)))) take skip (project (children _ (inr (inr refl))))
         ((finish-else m z b r).1 root)) children
-collapse control-rule (flow.after {q} {x} step k (flow.keyword bad)) children =
-    node (forms.while-error {q = q} {x = x} k step (project (children _ refl)) bad) children
+collapse (control-rule {b = b}) (flow.after {q} {x} step k (flow.keyword {e = e} {out} bad won)) children =
+    rw ((header-winner b e out).0 won)
+        (node (forms.while-error {q = q} {x = x} {e = e} k step (project (children _ refl)) bad) children)
 collapse control-rule (flow.after {q} {x} step k (flow.predicate {y} tok)) children =
     node (forms.condition-error {q = q} {x = x} {y = y} k step (project (children _ (inl refl))) tok
         (project (children _ (inr refl)))) children
