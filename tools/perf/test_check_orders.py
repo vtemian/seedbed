@@ -1,7 +1,7 @@
 import unittest
 
 from check_orders import collect, margins
-from projects import ORDERS, PROJECTS
+from projects import ORDERS, PROJECTS, REJECT
 
 
 def report(order, cpu=2, seed=0):
@@ -11,7 +11,10 @@ def report(order, cpu=2, seed=0):
         data["seed"] = seed
     for name in PROJECTS:
         samples = {d: [{"ns": v, "peak_kib": v} for _ in drivers] for d, v in drivers.items()}
-        data["projects"][name] = {"files": 1, "bytes": 4, "seedbed_tokens": 5, "rejected": [], "samples": samples}
+        rejected = [REJECT] if name == "django" else []
+        data["projects"][name] = {
+            "files": 1, "bytes": 4, "seedbed_tokens": 5, "rejected": rejected, "samples": samples,
+        }
     return data
 
 
@@ -48,6 +51,29 @@ class CheckOrders(unittest.TestCase):
                         self.reports + [report("shuffle", seed=1)]):
             with self.assertRaises(ValueError):
                 collect(reports)
+
+    def test_consistently_wrong_rejections_fail(self):
+        for name, rejected in (("django", []), ("django", [7]), ("django", ["wrong.py"]), ("pandas", 7)):
+            with self.subTest(name=name, rejected=rejected):
+                reports = [report(order) for order in ORDERS]
+                for run in reports:
+                    run["projects"][name]["rejected"] = rejected
+                with self.assertRaisesRegex(ValueError, "unexpected rejections"):
+                    collect(reports)
+
+    def test_malformed_collections_fail_cleanly(self):
+        for field in ("sha256", "projects", "samples", "rust"):
+            with self.subTest(field=field):
+                run = report("path")
+                data = run["projects"]["django"]
+                if field == "rust":
+                    data["samples"][field] = {}
+                elif field == "samples":
+                    data[field] = []
+                else:
+                    run[field] = list(run[field])
+                with self.assertRaisesRegex(ValueError, "expected"):
+                    collect([run])
 
     def test_reject_drift_and_missing_measurements(self):
         for change in ("hash", "input", "sample", "rounds"):

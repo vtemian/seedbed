@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from projects import ORDERS, PROJECTS
+from projects import ORDERS, PROJECTS, REJECT
 
 REFERENCES = ("rust", "ruff")
 METRICS = ("ns", "peak_kib")
@@ -34,19 +34,26 @@ def collect(reports):
             raise ValueError(f"duplicate {label} on CPU {cpu}")
 
         hashes = report["sha256"]
+        projects = report["projects"]
+        if not isinstance(hashes, dict) or not isinstance(projects, dict):
+            raise ValueError("expected objects for sha256 and projects")
         if binaries is None:
             binaries = hashes
-            if (not {"rattle", *REFERENCES} <= hashes.keys()
+            if (not {"rattle", *REFERENCES} <= hashes.keys() or "rattle-compact" in hashes
                     or len(set(hashes.values())) != len(hashes)
                     or not all(re.fullmatch("[0-9a-f]{64}", h) for h in hashes.values())):
                 raise ValueError("expected distinct Rattle, Rust and Ruff executables")
-        if hashes != binaries or set(report["projects"]) != PROJECTS.keys():
+        if hashes != binaries or projects.keys() != PROJECTS.keys():
             raise ValueError("executables or projects changed")
-        for project, data in report["projects"].items():
-            inputs = data["files"], data["bytes"], data["seedbed_tokens"], data["rejected"]
-            if any(type(n) is not int or n <= 0 for n in inputs[:3]) or workloads.setdefault(project, inputs) != inputs:
+        for project, data in projects.items():
+            if data["rejected"] != ([REJECT] if project == "django" else []):
+                raise ValueError(f"{project} unexpected rejections")
+            inputs = data["files"], data["bytes"], data["seedbed_tokens"]
+            if any(type(n) is not int or n <= 0 for n in inputs) or workloads.setdefault(project, inputs) != inputs:
                 raise ValueError(f"{project} workload changed")
             samples = data["samples"]
+            if not isinstance(samples, dict):
+                raise ValueError(f"{project} expected samples by driver")
             if drivers is None:
                 # The optional compact row shares the Rattle executable.
                 drivers = set(hashes)
@@ -55,13 +62,15 @@ def collect(reports):
             if samples.keys() != drivers:
                 raise ValueError(f"{project} missing or unexpected driver")
             for rows in samples.values():
+                if not isinstance(rows, list) or not rows:
+                    raise ValueError(f"{project} expected a nonempty list of samples")
                 if rounds is None:
                     rounds = len(rows)
-                if not rows or len(rows) != rounds or rounds % len(drivers):
+                if len(rows) != rounds or rounds % len(drivers):
                     raise ValueError("use equal rounds and complete driver rotations")
                 if any(type(r[m]) is not int or r[m] <= 0 for r in rows for m in METRICS):
                     raise ValueError(f"{project} invalid measurement")
-        groups[label][cpu] = report["projects"]
+        groups[label][cpu] = projects
 
     if orders != set(ORDERS) or any(set(group) != cpus for group in groups.values()):
         raise ValueError("need every order and the same CPUs for every order and shuffle seed")
