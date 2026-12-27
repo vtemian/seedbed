@@ -25,7 +25,7 @@ before h (template-more {x = x} pre d span advance) =
     let moved = before h pre in
     (template-more {x = x} moved.0 (entry h tt d) span advance, join moved.1 (same tt))
 
-template : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+pub template : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Template (Entry lo) 205 false 204 m a b r) →
     (u : Template (Entry hi) 205 false 204 m a b r) × Carries (TypeTemplateCalls lo d) (TypeTemplateCalls hi u)
 template _ _ (template-simple k start emit) = (template-simple k start emit, none)

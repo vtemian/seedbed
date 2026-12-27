@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.TypeTemplateResult as template_result };
 ghost { use Rattle.seedbed_typescript.specs.AssertionResult as assertion_result };
 ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
 ghost { use Rattle.seedbed_typescript.specs.TupleElementResult as tuple_element };
@@ -1191,6 +1192,7 @@ fn parse_attributes(p: &mut Parser) -> Step
 fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 16 }
     ensures derivation { links.TypeTemplate mark p.old p.new result }
+    ensures choice { template_result.Result 256 mark p.old p.new result }
     ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → template_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 204 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+mod TypeTemplateProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, issue, TemplatePrefix, Template, template-head,
+    template-more, template-simple, template-error, template-brace, template-stalled, template-tail
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeSpanCalls, TypeTemplateCalls
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf
+use Rattle.seedbed_typescript.specs.TypeTemplateSpan cap as span
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Execution : Mark → Parser → Parser → Step → Type 0
+Execution m a b r = (d : Template Entry 205 false 204 m a b r) × Children (TypeTemplateCalls d)
+
+abbrev Prefix : Parser → Parser → Type 0
+Prefix a p = (d : TemplatePrefix Entry 205 false a p) × Children (TypeSpanCalls d)
+
+pub data Walk (a : Parser) : Parser → Type 0 where
+    head : {p : Parser} → a.token.kind ≡ ts.template_head → p ≡ leaf a.token.kind a → Walk a p
+    more : {p x q : Parser} → Walk a p → span.Meaning p x false q → p.token.start < q.token.start → Walk a q
+
+walk : {a p : Parser} → Prefix a p → Walk a p
+walk (template-head k d, _) = head k (span.literal.0 d)
+walk (template-more {x = x} pre d h lt, sub) =
+    more {x = x} (walk (pre, λ g n. sub g (inl n)))
+        (span.forward (span.aligned pre) ((d, sub _ (inr refl)), h)) lt
+
+prefix : {a p : Parser} → Walk a p → Prefix a p
+prefix {a} {p} (head k eq) = (template-head k ((span.literal {a = a} {b = p}).1 eq), λ _ n. absurd n)
+prefix (more {x = x} w d lt) =
+    let pre = prefix w in
+    let u = span.reverse d in
+    (template-more {x = x} pre.0 u.0.0 u.1 lt,
+        λ g n. elim n [ | inl l ↦ pre.1 g l | inr h ↦ rw h u.0.1 ])
+
+pub data Spans (a : Parser) : Parser → Step → Type 0 where
+    rejected : {p b : Parser} {e : Diagnostic} → Walk a p → span.Parsed p b (Err e) → Spans a b (Err e)
+    missing : {p b : Parser} {e : Diagnostic} → Walk a p → span.Parsed p b (Ok tt) →
+        ¬ (b.token.kind ≡ ts.template_brace) → Priority b ts.template_expected e → Spans a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Walk a p → span.Meaning p x false b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Spans a b (Err e)
+    final : {p x b : Parser} → Walk a p → span.Meaning p x true b → Spans a b (Ok tt)
+
+abbrev pub Meaning : Mark → Parser → Parser → Step → Type 0
+Meaning m a b r = (q : Parser) × Spans a q r ×
+    b ≡ elim r [ | Ok _ ↦ close m ts.template_root q | Err _ ↦ q ]
+
+pub forward : {m : Mark} {a b : Parser} {r : Step} → Execution m a b r → Meaning m a b r
+forward (template-simple bad _ _, _) = absurd (grind only (bad))
+forward {b = b} (template-error pre d, sub) =
+    (b, rejected (walk (pre, λ g n. sub g (inl n))) (span.parse.0 (d, sub _ (inr refl))), refl)
+forward {b = b} (template-brace pre d miss e, sub) =
+    (b, missing (walk (pre, λ g n. sub g (inl n))) (span.parse.0 (d, sub _ (inr refl))) miss e, refl)
+forward {b = b} (template-stalled {x = x} pre d h le eq, sub) =
+    (b, stalled {x = x} (walk (pre, λ g n. sub g (inl n)))
+        (span.forward (span.aligned pre) ((d, sub _ (inr refl)), h)) le eq, refl)
+forward (template-tail {x = x} {y} pre d h eq, sub) =
+    (y, final {x = x} (walk (pre, λ g n. sub g (inl n)))
+        (span.forward (span.aligned pre) ((d, sub _ (inr refl)), h)), eq)
+
+pub reverse : {m : Mark} {a b : Parser} {r : Step} → Meaning m a b r → Execution m a b r
+reverse (q, rejected w d, eq) =
+    let pre = prefix w in
+    let u = span.parse.1 d in
+    rw eq (template-error pre.0 u.0, λ g n. elim n [ | inl l ↦ pre.1 g l | inr h ↦ rw h u.1 ])
+reverse (q, missing w d miss e, eq) =
+    let pre = prefix w in
+    let u = span.parse.1 d in
+    rw eq (template-brace pre.0 u.0 miss e, λ g n. elim n [ | inl l ↦ pre.1 g l | inr h ↦ rw h u.1 ])
+reverse (q, stalled {x = x} w d le e, eq) =
+    let pre = prefix w in
+    let u = span.reverse d in
+    rw eq (template-stalled {x = x} pre.0 u.0.0 u.1 le e,
+        λ g n. elim n [ | inl l ↦ pre.1 g l | inr h ↦ rw h u.0.1 ])
+reverse (q, final {x = x} w d, eq) =
+    let pre = prefix w in
+    let u = span.reverse d in
+    (template-tail {x = x} {y = q} pre.0 u.0.0 u.1 eq,
+        λ g n. elim n [ | inl l ↦ pre.1 g l | inr h ↦ rw h u.0.1 ])
+
+pub agreement : {m : Mark} {a b : Parser} {r : Step} → (Execution m a b r ↔ Meaning m a b r)
+agreement = (forward, reverse)
