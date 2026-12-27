@@ -333,7 +333,7 @@ parser-significant = record {
 
 abbrev pub parser-impl-Parser-a-matching_angle {𝓁} : parser-impl-Parser-a-matching_angle-given {𝓁, _}
 parser-impl-Parser-a-matching_angle = record {
-  loop-fuel = λ now. balance.State now.args.self.now now.start now.gap now.i now.level now.fuel;
+  loop-fuel = λ now. balance.State now.args.self.now now.start now.gap now.i now.stack now.fuel;
   loop-fuel-measure = λ now. now.fuel;
 }
 

@@ -3299,8 +3299,13 @@ from just after the outer opening angle or the previous retry comma.
 [AngleScan.Match](specs/AngleScan.antt) relates the scan to a sequence of
 names, dots, commas and balanced angle tokens. At the specified byte the
 scanner must find a comma inside a nested list. The scan stops on the
-closing angle that brings nesting back to zero after that comma. The
-AnTT proof gives both directions for every proposed positive end offset.
+closing angle that empties the stack after that comma. After the gap,
+parentheses, brackets and braces push their own closing tokens. Each
+close must match the top of the stack. A closing parenthesis may also
+consume the following arrow. The scan recognizes group boundaries and
+can cross type members, literal types, unions and intersections inside
+them. It does not construct a type tree for this recovery path.
+The AnTT proof gives both directions for every proposed positive end offset.
 Every transition consumes at least one byte, so a token budget equal to
 the byte length suffices. The grammar for the scan has no budget.
 
@@ -3315,10 +3320,11 @@ parser rolls back and reports 1109. The `angle-nested` group exercises 74
 TS and TSX cases including member access, constructors and an earlier
 omission. The `angle-nested-open` group covers 60 cases, including the
 eight earlier differences with omitted, preceding and following arguments
-and deeper nesting. Both run in the main suite. The separate
-`angle-nested-structured` group records remaining differences for
-function, tuple and object types after a missing argument. The scan
-currently stops at their opening delimiter.
+and deeper nesting. The `angle-nested-structured` group adds 120 calls,
+property accesses and rollback probes with structured types and mismatched
+delimiters. All three groups run in the main suite. The separate
+`angle-nested-unclosed` group records eight differences when the compiler
+inserts a missing closing bracket or brace after an omitted argument.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
