@@ -133,7 +133,7 @@ ROOTS = (
 
 
 def validate(folder, result):
-    manifest = json.loads((result / "manifest.json").read_text())
+    manifest = port_proofs.checked_manifest(result)
     if manifest != json.loads((folder / "manifest.json").read_text()):
         raise ValueError("the implementation and its proof result differ")
     if "implementation" not in manifest or manifest["modules"] or manifest["theorems"] or not manifest["grammar"]:
@@ -143,8 +143,6 @@ def validate(folder, result):
     port_proofs.check_sources(manifest["sources"])
     if manifest["sha256"] != port_proofs.hashes(folder):
         raise ValueError("proof dump changed since extraction")
-    if (result / "left-out.tsv").stat().st_size or (result / "out/fail.tsv").stat().st_size:
-        raise ValueError("incomplete proof check")
 
 
 def library(result, target):

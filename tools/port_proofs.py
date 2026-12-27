@@ -66,6 +66,42 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+def result_hashes(work):
+    for name in ("left-out.tsv", "out/fail.tsv"):
+        if (work / name).stat().st_size:
+            raise ValueError(f"incomplete proof check: {name}")
+    files = [work / "manifest.json", work / "tree/antt-project.json"]
+    for directory in ("out/draft", "tree/src", "statements"):
+        paths = sorted(path for path in (work / directory).rglob("*") if path.is_file())
+        if not paths:
+            raise ValueError(f"missing proof artifacts in {directory}")
+        files.extend(paths)
+    return {path.relative_to(work).as_posix(): digest(path) for path in files}
+
+
+def publish_result(work, reference):
+    artifacts = result_hashes(work)
+    if ("out/draft/Parity.jsonl" in artifacts) != (reference is not None):
+        raise ValueError("unexpected proof comparison scope")
+    record = dict(artifacts=artifacts, against=reference)
+    pending = work / "complete.tmp"
+    pending.write_text(json.dumps(record, sort_keys=True))
+    pending.replace(work / "complete.json")
+
+
+def checked_manifest(work):
+    completion = work / "complete.json"
+    if not completion.is_file():
+        raise ValueError("missing completed proof check, rerun check")
+    record = json.loads(completion.read_text())
+    artifacts = result_hashes(work)
+    if record["artifacts"] != artifacts:
+        raise ValueError("proof artifacts changed since checking")
+    if ("out/draft/Parity.jsonl" in artifacts) != (record["against"] is not None):
+        raise ValueError("unexpected proof comparison scope")
+    return json.loads((work / "manifest.json").read_text())
+
+
 def reference_modules(folder):
     yield "Memo"
     prefixes = ("Spec.Lexical.start_", "Spec.Lexical.continue_")
@@ -482,10 +518,12 @@ def check(args, tools):
         port_chunks.split(draft)
         env.setdefault("BATCH_MB", "24")
     check_draft(draft, names, manifest["modules"], manifest["grammar"])
+    reference = None
     if args.against:
         import compare_witnesses
 
         compare_witnesses.attach(args.against, draft)
+        reference = digest(args.against / "complete.json")
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
@@ -493,6 +531,8 @@ def check(args, tools):
         raise SystemExit("incomplete proof check")
     if args.link:
         link_rattle.verify(work, args.rattle.resolve(), jobs, manifest["modules"])
+    if not names and not manifest["modules"] and manifest["grammar"]:
+        publish_result(work, reference)
 
 
 def main():

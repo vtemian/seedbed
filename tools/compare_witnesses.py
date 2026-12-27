@@ -1,4 +1,3 @@
-import json
 import re
 
 import compare_lean
@@ -60,12 +59,10 @@ def write(reference, implementation, expected):
 
 
 def attach(result, draft):
-    manifest = json.loads((result / "manifest.json").read_text())
+    manifest = port_proofs.checked_manifest(result)
     port_proofs.check_sources(manifest["sources"])
     if "implementation" in manifest or manifest["modules"] or manifest["theorems"] or not manifest["grammar"]:
         raise ValueError("expected the complete Rust reference result")
-    if (result / "out/fail.tsv").stat().st_size or (result / "left-out.tsv").stat().st_size:
-        raise ValueError("incomplete reference result")
     expected = compare_proofs.inventory(port_proofs.LEAN)
     write(result / "out/draft", draft, expected)
     print(f"Added {len(expected)} AnTT witnesses against the Rust statements", flush=True)

@@ -4139,6 +4139,14 @@ their Lean names and the helper and bound mappings below. Both kernels
 check the declarations with the rest of the implementation. This permits
 different binder names and let bindings without relaxing the type check.
 
+For a full export, the driver publishes `complete.json` only after both
+kernels finish successfully. It records hashes of the manifest, drafts,
+project, checked sources and final statements, plus the reference record
+for `--against`.
+Witness generation and native linking recheck these hashes and both
+diagnostic files. Rerun `check` in a fresh directory for older results
+or if a run was interrupted before publication.
+
 The first comparison reads the theorem types in the pinned translator's
 `LNDUMP1` format. It compares elaborated expressions structurally, using
 bound variable indices and fully qualified constant names. The two
