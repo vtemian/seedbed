@@ -195,6 +195,7 @@ pub mod AtomicRules
 pub mod Derivations
 pub mod Phrases
 pub mod CommaGrammar
+pub mod RequiredGrammar
 pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart
