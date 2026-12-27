@@ -64,8 +64,8 @@ derive h _ (bad-name {a = a} value test token err) =
     bad-name (evaluated {a = a} h value) test token err
 derive h _ (bare {a = a} value name test semi end) =
     bare (evaluated {a = a} h value) name test semi end
-derive h clear (header-error skip test d) =
-    header-error skip test (condition h clear d).0
+derive h clear (header-error {e = e} skip test d) =
+    header-error {e = e} skip test (condition h (grind only (clear)) d).0
 derive h clear (body-error {a = a} pre d) =
     body-error (header {a = a} h pre) (derive h clear d)
 derive h _ (plain {a = a} pre d test other end) =

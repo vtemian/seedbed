@@ -17,7 +17,7 @@ use Rattle.seedbed_typescript.specs.BodyAt cap as body
 abbrev Header : Clause
 Header mode a b r =
     (q : Parser) × Skip a q × (a.token.kind ≡ 92 → b ≡ q × r ≡ Ok tt) ×
-    (¬ (a.token.kind ≡ 92) → Evidence mode (condition q b r))
+    (¬ (a.token.kind ≡ 92) → (t : Step) × Evidence mode (condition q b t) × r ≡ statementRules.adjusted b t)
 
 header : Agrees Header
 header a _ c _ s x y =
@@ -25,7 +25,11 @@ header a _ c _ s x y =
     let cases : (a.token.kind ≡ 92) ⊎ ¬ (a.token.kind ≡ 92) = grind in
     elim cases [
       | inl k ↦ grind only (x.2 k, y.2 k, same)
-      | inr h ↦ x.3 h c s (rw same (y.3 h))
+      | inr h ↦
+          let left = x.3 h in
+          let right = y.3 h in
+          let eq = left.1 c right.0 (rw same right.1) in
+          grind only (eq, left.2, right.2)
     ]
 
 abbrev End : Mark → Clause
@@ -74,15 +78,15 @@ Plan m a = Then Header (Then (Call required) (Tail m a))
 
 plan : (mode : Bool) → {m : Mark} {a b : Parser} {r : Step} → (d : Derive (statementForms.flow m) a b r) →
     ((g : Goal) → Needs (links.control m a b r) d g → Evidence mode g) → Plan m a mode a b r
-plan _ (statementRules.header-error {q = q} step h _) child =
-    stop (q, step, λ k. absurd (h k), λ _. child _ refl)
+plan _ (statementRules.header-error {q = q} {e = e} step h _) child =
+    stop (q, step, λ k. absurd (h k), λ _. (Err e, child _ refl, refl))
 plan _ (statementRules.body-error {q = q} d _) child =
-    next (q, d.0, λ k. (d.1 k, refl), λ h. child _ (inl (h, refl))) (stop (child _ (inr refl)))
+    next (q, d.0, λ k. (d.1 k, refl), λ h. (Ok tt, child _ (inl (h, refl)), refl)) (stop (child _ (inr refl)))
 plan _ (statementRules.plain {q = q} d _ k h root) child =
-    next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
+    next (q, d.0, λ i. (d.1 i, refl), λ _. (Ok tt, child _ (inl refl), refl))
         (next (child _ (inr refl)) (simple k h root))
 plan _ (statementRules.alternative {q = q} d _ k step _ root) child =
-    next (q, d.0, λ i. (d.1 i, refl), λ _. child _ (inl refl))
+    next (q, d.0, λ i. (d.1 i, refl), λ _. (Ok tt, child _ (inl refl), refl))
         (next (child _ (inr (inl refl))) (alternative k step (child _ (inr (inr refl))) root))
 plan _ (statementRules.while-error {q = q} k step _ err) child =
     next (q, step, λ _. (refl, refl), λ h. absurd (h k))

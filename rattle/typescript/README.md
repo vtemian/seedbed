@@ -2015,9 +2015,22 @@ Moving that start to the last comma broke both translations. The
 returns, including a failed progress check.
 
 The `condition-sequences` group exercises 50 TS and TSX cases in the main
-suite. The separate `condition-eof` probe records six first-diagnostic
-differences with trailing trivia. In `if (   `, the compiler reports 1109
-at the end of the opening parenthesis and Rattle reports it at EOF.
+suite. The `condition-eof` group adds 502 comparisons, including six
+previous differences with trailing trivia. If the condition fails in
+`if`, `while` or `with`, recovery may also find a missing statement at
+the preceding token end. For `if (   `, TS1109 at byte 4 wins over the
+error at EOF. A switch or trailing do-while condition needs no following
+statement and keeps its original error.
+
+[StatementRules.pretest](specs/StatementRules.antt) specifies the
+selection for EOF and unterminated comment lookahead. A missing type
+can tie at the same byte as the missing expression. The priority proof
+shows that only TS1110 can lose a tie and no adjustment moves the
+diagnostic later. The raw child call keeps its original result for
+replay at greater depth. Allowing a depth error to lose to TS1109
+broke both the depth theorem and the replay proof. This rule covers
+condition failures only. Recovery after a successfully closed condition
+is a separate step.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters

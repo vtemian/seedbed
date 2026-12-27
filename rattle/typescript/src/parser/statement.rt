@@ -559,7 +559,17 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
         condition(p)?;
         p.eat(SEMICOLON);
     } else {
-        condition(p)?;
+        if let Err(error) = condition(p) {
+            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+            let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
+            let tied = error.code == 1110 && error.offset == p.end && p.end < p.token.start;
+            let report = if at_end && (earlier || tied) {
+                Diagnostic { code: 1109, offset: p.end }
+            } else {
+                error
+            };
+            return Err(report);
+        }
         required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {
             required_statement(p)?;

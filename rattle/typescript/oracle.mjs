@@ -140,12 +140,25 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'condition-eof') {
-      const cases = ['if (   ', 'if (a, b /*π*/', 'while (a, /*open']
+    if (!recovery || recovery === 'condition-eof') {
+      const endings = ['', ' ', '\n', ' /*π*/', ' /*open']
+      const incomplete = [
+        '', ' (', ' (a', ' (a,', ' (a, b', ' (a &&', ' (a.', ' (a ? b', ' (a +', ' (a =',
+        ' (a as', ' (f(', ' (a[', ' (a + (b', ' (a ?? b', ' (a, /*π*/x'
+      ]
+      const cases = ['if (   ']
+      for (const kw of ['if', 'while', 'with']) {
+        for (const body of incomplete) {
+          for (const end of endings) cases.push(kw + body + end)
+        }
+      }
+      for (const kw of ['switch', 'do ; while']) {
+        for (const end of endings) cases.push(kw + ' (a, b' + end)
+      }
       for (const [i, source] of cases.entries()) {
         for (const ext of ['.ts', '.tsx']) example(`condition-eof-${i}`, source, 1, ext)
       }
-      return
+      if (recovery) return
     }
     if (!recovery || recovery === 'assignment-operators') {
       const operators = '= += -= *= **= /= %= <<= >>= >>>= &= |= ^= &&= ||= ??='.split(' ')
