@@ -49,3 +49,12 @@ fn assigned_spreads_end_a_literal() {
     accept("({...x,y});");
     accept("({...(x.y)}=z);");
 }
+
+#[test]
+fn nested_spreads_only_end_a_pattern_when_the_owner_is_a_target() {
+    accept("const a = {x: [...y,]};");
+    accept("const b = [{...x,}];");
+    reject("var {x: [...y,]} = z;", REST_COMMA, ",");
+    reject("({x: [...y,]} = z);", REST_COMMA, ",");
+    reject("[{...x, y}] = z;", SPREAD_LAST_OBJECT, "...x");
+}

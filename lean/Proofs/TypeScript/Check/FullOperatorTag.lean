@@ -30,14 +30,13 @@ private theorem template_spec (all : Complete src x) (incoming : At src x h n)
     exact (WP.spec_ok _).mpr (congrArg some rel.span)
 
 theorem optional_tag_spec (all : Complete src x) (incoming : At src x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (env : Full.CheckEnv) (path : List Full.Ancestor) :
-    optional_tag x h ⦃ r => r.map specSpan = optionalTag.run env ⟨n, path⟩ ⦄ := by
+    optional_tag x h info ⦃ r => r.map specSpan = optionalTag.run env ⟨n, path⟩ ⦄ := by
   rw [optional_tag, optionalTag_run]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, rel⟩
   have flag : info.flags.optional_chain = n.flags.optionalChain :=
-    congrArg Full.Flags.optionalChain rel.flags
-  simp only [tagged_eq, rel.tag, Std.bind_ok, beq_iff_eq]
+    congrArg Full.Flags.optionalChain hdr.flags
+  simp only [tagged_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   split
   next yes =>
     rw [Full.OperatorCheck.tagged, flag]

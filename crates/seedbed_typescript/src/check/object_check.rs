@@ -4,7 +4,7 @@ use super::site::role;
 use super::write::path::assigned;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Issue, Stack};
-use crate::parser::full::check_view::{Tag, child, header};
+use crate::parser::full::check_view::{Header, Tag, child, header};
 use crate::parser::full::roles::{first, locate, read};
 use crate::text::Span;
 use alloc::vec::Vec;
@@ -199,19 +199,15 @@ fn key_owner(file: &SourceFile, path: &Stack) -> Option<Tag> {
     None
 }
 
-fn private_name(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && matches!(info.tag, Tag::PrivateIdentifier)
-        && key_owner(file, path).is_some()
-    {
+fn private_name(file: &SourceFile, info: &Header, path: &Stack) -> Option<Span> {
+    if matches!(info.tag, Tag::PrivateIdentifier) && key_owner(file, path).is_some() {
         return Some(info.span);
     }
     None
 }
 
-fn bigint_name(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && matches!(info.tag, Tag::BigIntLiteral)
+fn bigint_name(file: &SourceFile, info: &Header, path: &Stack) -> Option<Span> {
+    if matches!(info.tag, Tag::BigIntLiteral)
         && let Some(owner) = key_owner(file, path)
         && data(owner)
     {
@@ -238,9 +234,8 @@ fn comma(tag: Tag) -> bool {
     matches!(tag, Tag::CommaToken)
 }
 
-fn computed_comma(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && matches!(info.tag, Tag::ComputedPropertyName)
+fn computed_comma(file: &SourceFile, node: Handle, info: &Header, path: &Stack) -> Option<Span> {
+    if matches!(info.tag, Tag::ComputedPropertyName)
         && let Some(owner) = parent(path, 0)
         && let Some(outer) = header(file, owner)
         && named(outer.tag)
@@ -258,10 +253,10 @@ pub(crate) fn check_object_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Option<Issue> {
-    if let Some(info) = header(file, node)
-        && object(info.tag)
+    if object(info.tag)
         && let Some(slot) = locate(file, node, 96)
         && !assigned(file, path, 0)
     {
@@ -270,9 +265,8 @@ pub(crate) fn check_object_check(
     None
 }
 
-fn cover(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && shorthand(info.tag)
+fn cover(file: &SourceFile, node: Handle, info: &Header, path: &Stack) -> Option<Span> {
+    if shorthand(info.tag)
         && let Some(mark) = read(file, node, 25)
         && let Some(owner) = parent(path, 0)
         && let Some(outer) = header(file, owner)
@@ -284,9 +278,8 @@ fn cover(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
     None
 }
 
-fn marker(file: &SourceFile, node: Handle, key: usize) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && data(info.tag)
+fn marker(file: &SourceFile, node: Handle, info: &Header, key: usize) -> Option<Span> {
+    if data(info.tag)
         && let Some(mark) = read(file, node, key)
     {
         return Some(mark.span);
@@ -294,14 +287,20 @@ fn marker(file: &SourceFile, node: Handle, key: usize) -> Option<Span> {
     None
 }
 
-pub(crate) fn check_objects(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Hits {
+pub(crate) fn check_objects(
+    src: &[u8],
+    file: &SourceFile,
+    node: Handle,
+    info: &Header,
+    path: &Stack,
+) -> Hits {
     Hits {
-        cover: cover(file, node, path),
-        problem: check_object_check(src, file, node, path),
-        optional: marker(file, node, 5),
-        definite: marker(file, node, 24),
-        private_name: private_name(file, node, path),
-        bigint_name: bigint_name(file, node, path),
-        computed_comma: computed_comma(file, node, path),
+        cover: cover(file, node, info, path),
+        problem: check_object_check(src, file, node, info, path),
+        optional: marker(file, node, info, 5),
+        definite: marker(file, node, info, 24),
+        private_name: private_name(file, info, path),
+        bigint_name: bigint_name(file, info, path),
+        computed_comma: computed_comma(file, node, info, path),
     }
 }

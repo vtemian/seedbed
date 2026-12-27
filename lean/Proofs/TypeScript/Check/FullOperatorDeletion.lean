@@ -46,15 +46,18 @@ private theorem private_key_spec (all : Complete (specSource src) x)
     exact (WP.spec_ok _).mpr rfl
 
 theorem deletion_spec (src : Slice U8) (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
+    (incoming : At (specSource src) x h n)
+    {info : Header} (hdr : HeaderRel info n)
+    (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) (priv : Bool) :
-    deletion src x h s priv ⦃ r => r.map specSpan =
+    deletion src x (h, info.tag) s priv ⦃ r => r.map specSpan =
       (Full.OperatorCheck.deletion priv).run env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [deletion, deletion_run]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
-  simp only [candidate_eq, hdr.tag, Std.bind_ok]
+  have test : candidate info.tag priv ⦃ r => r = Full.OperatorCheck.candidate priv n.kind ⦄ := by
+    rw [candidate_eq, hdr.tag, WP.spec_ok]
+  apply WP.spec_bind test
+  rintro _ rfl
   split
   next admissible =>
     apply WP.spec_bind (outside_spec all path)

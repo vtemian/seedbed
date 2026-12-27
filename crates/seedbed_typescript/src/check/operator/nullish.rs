@@ -1,6 +1,6 @@
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Tag, child, header};
+use crate::parser::full::check_view::{Header, Tag, child, header};
 use crate::text::Span;
 
 #[derive(Clone, Copy)]
@@ -82,11 +82,8 @@ fn parent(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
     None
 }
 
-pub(super) fn check(file: &SourceFile, node: Handle, path: &Stack) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && binary(info.tag)
-        && symbol(file, node, Token::Question)
-    {
+pub(super) fn check(file: &SourceFile, node: Handle, info: &Header, path: &Stack) -> Option<Span> {
+    if binary(info.tag) && symbol(file, node, Token::Question) {
         return parent(file, node, path);
     }
     None
