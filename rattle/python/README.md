@@ -125,8 +125,12 @@ ordinary classifier. Generation checks that every keyword kind is present
 and that no two spellings compete for the same slot.
 
 The packed parser selects an attribute, call or subscript from the next
-token after a cached primary. It still tries a generator before an ordinary
-call and caches each intermediate attribute. For binary operations it
+token after a cached primary and caches each intermediate attribute.
+If the generator probe finds a plain argument followed by a comma or a
+closing parenthesis, the call reuses that expression. Calls with up to
+three positional arguments can write the argument list directly from
+a local array. Other calls retain the generator and keyword alternatives.
+For binary operations the parser
 walks the left operand once, then parses each right operand with the
 original precedence rule and depth budget. Near the depth limit it uses
 the original layered rules.

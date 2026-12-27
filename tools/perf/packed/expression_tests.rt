@@ -28,3 +28,65 @@ fn binary_prefix_and_depth_match_the_layered_rules() {
         }
     }
 }
+
+#[cfg(test)]
+fn original_call(source: &[u8], state: &mut Parser, budget: usize, func: &super::Hit<NodeId>) -> Step<NodeId> {
+    let Some(generator) = parse_genexp(source, state, func.end, budget)? else {
+        return call(source, state, 0, budget, func);
+    };
+    let args = add_list(state, &singleton_seq(generator.value))?;
+    let keywords = add_list(state, &[])?;
+    let kind = crate::tree::ShortKind::ExprCall(func.value, args, keywords);
+    super::action::finish_ready(state, kind, 0, generator.end)
+}
+
+#[cfg(test)]
+#[test]
+fn ordinary_calls_preserve_probe_state_at_each_budget() {
+    for text in [
+        "f()", "f(a)", "f(a,b)", "f(a,b,c)", "f(a,b,c,d)", "f(a,b,c,)",
+        "f(k=1)", "f(a,k=1)", "f(a,b,k=1)", "f(x for x in a)", "f(x:=y)",
+        "f(a,b:=1)", "f(a,*b,**c)", "f(a,b,**c)", "f(a, b, c, *args, k=1)",
+        "f(a,b=)", "f(a,b.c=1)", "f(a,b,c=)", "f(a,b,,c)", "f(a,b,c d)",
+        "f(a,b:=)", "f(a,b,c:=)", "f(a,b,c,*)", "f(a,,)", "f(a,b, c for x in y)",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for budget in 0..65usize {
+            let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(left) = add_name(&mut a, ExprContext::Load, 0) else { panic!("name"); };
+            let Ok(right) = add_name(&mut b, ExprContext::Load, 0) else { panic!("name"); };
+            let old = original_call(source, &mut a, budget, &super::Hit { value: left, end: 1 });
+            let new = call_with_generator(source, &mut b, 0, budget, &super::Hit { value: right, end: 1 });
+            match (old, new) {
+                (Ok(Some(x)), Ok(Some(y))) if x.end == y.end && x.value.0 == y.value.0 => {}
+                (Ok(None), Ok(None)) => {}
+                (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) if x == y => {}
+                _ => panic!("call mismatch on {text} with budget {budget}"),
+            }
+            assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
+            assert_eq!(a.arena.lists.len(), b.arena.lists.len());
+            for i in 0..a.arena.lists.len() {
+                assert_eq!(a.arena.lists[i].0, b.arena.lists[i].0);
+            }
+            for i in 0..a.memo.rows.len() {
+                for rule in [
+                    Memoized::Primary, Memoized::Expression, Memoized::BitwiseOr,
+                    Memoized::StarExpression, Memoized::Strings, Memoized::Disjunction,
+                    Memoized::SimpleStmt, Memoized::StarTarget, Memoized::TargetWithStarAtom,
+                    Memoized::TPrimary, Memoized::DelTarget, Memoized::DottedName,
+                    Memoized::ClosedPattern, Memoized::Attr,
+                ] {
+                    match (super::memo_get(&a, i, rule), super::memo_get(&b, i, rule)) {
+                        (super::Memo::NoMatch, super::Memo::NoMatch) => {}
+                        (super::Memo::Unknown, super::Memo::Unknown) => {}
+                        (super::Memo::Matched { node: x, end: s }, super::Memo::Matched { node: y, end: t })
+                            if x.0 == y.0 && s == t => {}
+                        _ => panic!("memo mismatch on {text} with budget {budget} at {i}"),
+                    }
+                }
+            }
+        }
+    }
+}

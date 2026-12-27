@@ -50,9 +50,63 @@ def pack_expressions(package):
     text = replace_once(text, old, (HERE / "primary.rt").read_text() + "\n")
     for name, argument in (("call_with_generator", "func"), ("call", "func"), ("subscript", "value")):
         text = accept_base(text, name, argument)
+    text = pack_calls(parser, text)
     path.write_text(text + "\n" + (HERE / "expression_tests.rt").read_text())
     examples = '            "f(x).items[0]",'
     edit(parser.parent / "parser.rt", (examples, examples + """
             "f(x for x in xs).a.b[0].c.d()",
             "x.a.b()[0].c.d ** -y + 3",
             "a | b ^ c & d << e + f * -g ** h","""))
+
+
+def pack_calls(parser, text):
+    path = parser / "argument.rt"
+    args = path.read_text()
+    args = replace_once(args, """    let sequence = repeat_separated(
+        source,
+        state,
+        budget,
+        Separated::CommaArgument,
+        first_item(first.value, first.end),
+    )?;
+""", """    positional_tail(source, state, budget, first_item(first.value, first.end), true)
+}
+
+pub(super) fn positional_tail(
+    source: &[u8], state: &mut Parser, budget: usize, mut sequence: super::Sequence, more: bool,
+) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
+    while more && at(state, sequence.end, TokenKind::Comma) {
+        let Some(next) = argument_item(source, state, sequence.end + 1, budget)? else {
+            break;
+        };
+        if next.end <= sequence.end {
+            break;
+        }
+        sequence.items.push(next.value);
+        sequence.end = next.end;
+    }
+""")
+    args = replace_once(args, "Parser, Separated, Step", "Parser, Step")
+    args = replace_once(args, "no_match, repeat_separated,", "no_match,")
+    # At zero budget even a prefix mismatch can be a depth error.
+    for rule, condition in (
+        ("parse_starred_expression", "at(state, pos, TokenKind::Star)"),
+        ("parse_assignment_expression", "(at(state, pos, TokenKind::Name) && at(state, pos + 1, TokenKind::ColonEqual))"),
+    ):
+        old = f"""    let found = {rule}(source, state, pos, budget)?;
+    if let Some(hit) = found {{
+        return Ok(Some(hit));
+    }}"""
+        new = f"""    if budget == 0 || {condition} {{
+        if let Some(hit) = {rule}(source, state, pos, budget)? {{
+            return Ok(Some(hit));
+        }}
+    }}"""
+        args = replace_once(args, old, new)
+    path.write_text(args)
+    start = text.index("fn call_with_generator(")
+    end = text.index("\n}", start) + 2
+    old = text[start:end]
+    if old.count("parse_genexp(source, state, func.end, budget)?") != 1:
+        raise ValueError("review packed generator argument probe")
+    return replace_once(text, old, (HERE / "calls.rt").read_text().rstrip())

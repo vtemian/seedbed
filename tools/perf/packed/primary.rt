@@ -6,11 +6,7 @@
     let found = if at(state, base.end, TokenKind::Dot) {
         attribute(state, pos, &base)?
     } else if at(state, base.end, TokenKind::Lpar) {
-        let found = call_with_generator(source, state, pos, budget, &base)?;
-        if let Some(hit) = found {
-            return Ok(Some(hit));
-        }
-        call(source, state, pos, budget, &base)?
+        call_with_generator(source, state, pos, budget, &base)?
     } else if at(state, base.end, TokenKind::Lsqb) {
         subscript(source, state, pos, budget, &base)?
     } else {
