@@ -48,8 +48,8 @@ recover a f p h kids =
     let first = restore h.0 h.1 (Ok tt) h.3 kids in
     ((h.0, h.1, h.2, first.0, h.4), first.1)
 
-pub test : (p q : Parser) {f : Bool} → (d : loop.Tested f p q) → f ≡ false × spec.Test p q
-test p q d = (d.1.0, (d.0, d.2, λ h. (d.3.0 h).0))
+abbrev pub test : (p q : Parser) → loop.Tested false p q → spec.Test p q
+test p q d = (d.0, d.2, λ h. (d.3.0 h).0)
 
 pub tested : (p q : Parser) → (h : spec.Test p q) → Children (spec.test {p = p} {q = q} h) →
     (d : loop.Tested false p q) × loop.TestedCalls {awaited = false} {p = p} {q = q} d ≡ spec.test {p = p} {q = q} h
@@ -59,7 +59,6 @@ tested p q h kids =
 
 pub header : {a b : Parser} {k : ℕ} → (d : loop.Header a b k) →
     (h : spec.Header a b k) × spec.calls h ≡ loop.HeaderCalls d
-unfolding test
 header {a} (loop.of-loop {awaited = f} {p} {x} d sep item eq) =
     let pre = prefix a f p d in
     rw eq (spec.each {f = f} {p = p} {x = x} pre.0 sep item, rw pre.1 refl)
@@ -70,8 +69,7 @@ header {a} (loop.in-loop {awaited = false} {p} {x} d _ sep _ eq) =
 header (loop.classic {awaited = true} _ t _ _ _) = absurd (grind only (t.1.0))
 header {a} (loop.classic {awaited = false} {p} {q} {x} d t semi inc eq) =
     let pre = prefix a false p d in
-    let probe = test p q {f = false} t in
-    rw eq (spec.classic {p = p} {q = q} {x = x} pre.0 probe.1 semi
+    rw eq (spec.classic {p = p} {q = q} {x = x} pre.0 (test p q t) semi
         (λ omit. (inc.0 omit).0), rw pre.1 refl)
 
 pub rebuild : {a b : Parser} {k : ℕ} → (h : spec.Header a b k) → Children (spec.calls h) →

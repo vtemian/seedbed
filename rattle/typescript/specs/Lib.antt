@@ -203,6 +203,8 @@ pub mod JumpGrammar
 pub mod HandlerGrammar
 pub mod ForHead
 pub mod ForHeadAgreement
+pub mod ForRefusal
+pub mod ForRefusalAgreement
 pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart
