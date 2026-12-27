@@ -1999,8 +1999,9 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Three of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq` and `required`. The other 51 use `pending`,
+statement series. Four of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required` and `control`.
+The other 50 use `pending`,
 which keeps their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -2067,6 +2068,26 @@ For `if(a) /*open`, the compiler reports the missing body before the
 unterminated comment. This ordering differs from the Rust and Lean
 lexical error path. Lean's `missingExpressionReply` recovers a miss
 at the incoming position but propagates a scanner failure.
+
+[ControlGrammar](specs/ControlGrammar.antt) separates the condition
+before a body from the test after a `do` body. The first form requires
+a condition and a statement. Its tail takes `else` exactly when the
+head is `if` and that token follows the body. The second form requires
+a statement, `while`, a condition and an optional semicolon. Failure
+of a leading condition retains the child's original error alongside
+the priority rule for a missing body. Failure of a trailing condition
+passes its error through unchanged. [The parser contract](src/parser/statement.rt)
+requires equivalence to this grammar for all seven returns, including
+the exact enclosing node and final state on success.
+
+For `if`, the contract also proves equivalence to
+[IfStatement](specs/PhraseGrammar.antt) on every proposed success.
+The condition and first body must have child trees. At the end of that
+body either the next token is not `else` and the node closes there, or
+the grammar consumes `else`, requires the second body tree and closes
+after it. In `if (a) if (b) x(); else y();` the inner statement cannot
+stop before `else`. The reverse proof reconstructs the parser derivation
+from those child trees and the chosen end.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters

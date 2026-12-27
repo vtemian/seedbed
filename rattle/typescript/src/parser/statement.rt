@@ -549,6 +549,7 @@ fn condition(p: &mut Parser) -> Step
 fn parse_control(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
     ensures run { links.Run (links.control mark p.old p.new result) }
+    ensures grammar { phrases.ControlResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.control p.old.token.kind) p.new }
