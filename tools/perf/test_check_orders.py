@@ -1,6 +1,6 @@
 import unittest
 
-from check_orders import collect, margins
+from check_orders import collect, margins, passes
 from projects import ORDERS, PROJECTS, REJECT
 
 
@@ -31,6 +31,31 @@ class CheckOrders(unittest.TestCase):
         self.assertEqual([x[:4] for x in results if x[-1] <= 0], [
             ("sympy", "shuffle-42", "ns", "rust"),
             ("sympy", "shuffle-42", "peak_kib", "rust"),
+        ])
+
+    def test_rust_time_target_and_packed_rss_allow_exact_boundaries(self):
+        for run in self.reports:
+            for data in run["projects"].values():
+                for driver, ns in (("rattle", 90), ("rust", 100), ("ruff", 91)):
+                    for row in data["samples"][driver]:
+                        row["ns"] = ns
+                for row in data["samples"]["base"]:
+                    row["peak_kib"] = 10
+
+        def failures():
+            rows = list(margins(collect(self.reports), "base"))
+            self.assertEqual(len(rows), len(ORDERS) * len(PROJECTS) * 5)
+            return [r[:4] for r in rows if not passes(*r[2:], 10, "base")]
+
+        self.assertEqual(failures(), [])
+        for run in self.reports:
+            if run["order"] == "size":
+                for row in run["projects"]["sympy"]["samples"]["rattle"]:
+                    row.update(ns=91, peak_kib=11)
+        self.assertEqual(failures(), [
+            ("sympy", "size", "ns", "rust"),
+            ("sympy", "size", "ns", "ruff"),
+            ("sympy", "size", "peak_kib", "base"),
         ])
 
     def test_compact_is_a_separate_rotation_slot_with_the_same_binary(self):
