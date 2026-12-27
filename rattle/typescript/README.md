@@ -2005,11 +2005,11 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Ten of the 54 goal constructors have separate bodies
+statement series. Twelve of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression`, `jump`, `handler` and `iteration`. The other 44 use
-`pending`, which keeps their local derivation and checks their children
-recursively.
+`block`, `expression`, `jump`, `handler`, `iteration`, `cases` and `clause`.
+The other 42 use `pending`, which keeps their local derivation and checks
+their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -2072,6 +2072,15 @@ with its grammar derivation. Given a valid cursor, forest prefix, entry
 mark and `for` keyword, success identifies the loop kind and uniquely
 determines the [classic](specs/LoopAction.antt) or
 [in and of](specs/EachAction.antt) fields at any depth budget.
+
+[CaseGrammar](specs/CaseGrammar.antt) describes the completed list of
+switch clauses and the open clause separately. A `case` label reads a
+comma sequence with `in` enabled, then restores the outer flag before
+the colon. A `default` label proceeds directly to the colon. The
+[agreement proof](specs/CaseAgreement.antt) preserves a failed sequence
+as well as the child calls on success. Each appended statement advances
+the cursor. A clause closes only at a token in the switch statement
+list's stop set, which includes EOF during error recovery.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand

@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, cond, eqb, ◌&&◌, length, ◌<◌, true
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, iteration, handler, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, cases, clause, iteration, handler, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
 from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
@@ -51,6 +51,10 @@ use Rattle.seedbed_typescript.specs.LoopRules cap as loop
 use Rattle.seedbed_typescript.specs.LoopAction as classic
 use Rattle.seedbed_typescript.specs.EachAction as each
 from Rattle.seedbed_typescript.specs.Fields use closed
+
+use Rattle.seedbed_typescript.specs.CaseGrammar cap as labels
+use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 
 catch-error : (q : Parser) (d e : Diagnostic) → handlers.Winner q d e ↔ e ≡ heads.binding-error q d
 catch-error q d e = grind
@@ -148,6 +152,8 @@ pub data Rule : Goal → Type 0 where
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    cases-rule : {g : Mark} {a b : Parser} → Rule (cases g a b)
+    clause-rule : {g c : Mark} {k : ℕ} {a b : Parser} → Rule (clause g c k a b)
     iteration-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (iteration m a b r)
     handler-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (handler m a b r)
     jump-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (jump m a b r)
@@ -164,6 +170,8 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (cases _ _ _) = cases-rule
+select (clause _ _ _ _ _) = clause-rule
 select (iteration _ _ _ _) = iteration-rule
 select (handler _ _ _ _) = handler-rule
 select (jump _ _ _ _) = jump-rule
@@ -176,6 +184,8 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (cases-rule {g} {a} {b}) = labels.Cases g a b
+Body (clause-rule {g} {c} {k} {a} {b}) = labels.Clause g c k a b
 Body (iteration-rule {m} {a} {b} {r}) = loops.Match m a b r
 Body (handler-rule {m} {a} {b} {r}) = handlers.Match m a b r
 Body (jump-rule {m} {a} {b} {r}) = jumps.Match m a b r
@@ -188,6 +198,8 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child cases-rule d = Need (labels.list d)
+Child clause-rule d = Need (labels.items d)
 Child iteration-rule h = Need (loops.calls h)
 Child handler-rule h = Need (handlers.calls h)
 Child jump-rule d = Need (jumps.calls d)
@@ -226,6 +238,15 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand cases-rule eq (forms.case-open {x = x} d start brace) kids =
+    branch cases-rule eq (labels.opening {q = d.0} {x = x} d.1 start brace) kids
+expand cases-rule eq (forms.case-advance {c = c} {p = p} {k = k} _ boundary end lt) kids =
+    branch cases-rule eq (labels.complete {c = c} {k = k} {p = p} ((case-proof.stop p).0 boundary) end lt) kids
+expand clause-rule eq (forms.clause-start {p = p} _ start d) kids =
+    let h = case-proof.label {a = p} d in
+    branch clause-rule eq (labels.first {p = p} start h.0) (rw h.1 kids)
+expand clause-rule eq (forms.clause-advance {p = p} _ more ok _ lt) kids =
+    branch clause-rule eq (labels.append {p = p} ((lists.statements p).0 more) ok lt) kids
 expand iteration-rule eq (forms.for-error {b = b} {e} d) children =
     let h = rejected.refused d in
     branch iteration-rule eq (loops.refused {d = e} h.0 ((header-winner b e _).1 refl)) (rw h.1 children)
@@ -386,6 +407,16 @@ payload (jumps.bare empty) _ =
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse cases-rule (labels.opening {q} {x} step start brace) kids =
+    node (forms.case-open {x = x} (q, step, project (kids _ refl)) start brace) kids
+collapse cases-rule (labels.complete {c} {k} {p} boundary end lt) kids =
+    node (forms.case-advance {c = c} {p = p} {k = k} (project (kids _ refl)) ((case-proof.stop p).1 boundary) end lt) kids
+collapse clause-rule (labels.first {p} start h) kids =
+    let local = case-proof.rebuild h (λ g path. kids g (inr path)) in
+    node (forms.clause-start {p = p} (project (kids _ (inl refl))) start local.0) (rw local.1 kids)
+collapse clause-rule (labels.append {p} more ok lt) kids =
+    node (forms.clause-advance {p = p} (project (kids _ (inl refl))) ((lists.statements p).1 more) ok
+        (blocks.derive (kids _ (inr refl))) lt) kids
 collapse iteration-rule (loops.refused {b} {d} {e} h won) kids =
     let local = rejected.rebuild h kids in
     rw ((header-winner b d e).0 won) (node (forms.for-error {e = d} local.0) (rw local.1 kids))

@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, refl, ◌≡◌, ◌↔◌
+mod CaseAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Need, Goal
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause, LabelCalls, InClause
+use Rattle.seedbed_typescript.specs.CaseGrammar cap as spec
+
+pub stop : (p : Parser) → (¬ (InClause p)) ↔ spec.Stop p
+stop p = grind
+
+pub label : {a b : Parser} {k : ℕ} {r : Step} → (d : Clause a b k r) →
+    (h : spec.Label a b k r) × spec.expression h ≡ LabelCalls {a = a} {b = b} {k = k} {r = r} d
+label (q, skip, inl (kw, code, bad-sequence _)) = (spec.broken {q = q} (kw, skip) code, refl)
+label (q, skip, inl (kw, code, grouped {x} _ colon)) =
+    (spec.matching {q = q} {x = x} (kw, skip) code colon, refl)
+label (q, skip, inr (kw, code, colon)) = (spec.fallback {q = q} (kw, skip) code colon, refl)
+
+pub rebuild : {a b : Parser} {k : ℕ} {r : Step} → (h : spec.Label a b k r) →
+    ((g : Goal) → Need (spec.expression h) g → Run g) →
+    (d : Clause a b k r) × LabelCalls {a = a} {b = b} {k = k} {r = r} d ≡ spec.expression h
+rebuild (spec.broken {q} kw code) kids =
+    ((q, kw.1, inl (kw.0, code, bad-sequence (project (kids _ refl)))), refl)
+rebuild (spec.matching {q} {x} kw code colon) kids =
+    ((q, kw.1, inl (kw.0, code, grouped {x = x} (project (kids _ refl)) colon)), refl)
+rebuild (spec.fallback {q} kw code colon) _ =
+    ((q, kw.1, inr (kw.0, code, colon)), refl)
