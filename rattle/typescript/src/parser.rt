@@ -315,6 +315,7 @@ impl<'a> Parser<'a> {
         }
         prove! { balance.closing t.kind ≡ false };
         if is_name(t.kind) || t.kind == DOT || t.kind == COMMA
+            || (t.kind == DOT_DOT_DOT && matches!(expected, CLOSE_PAREN | CLOSE_BRACKET))
             || (matches!(expected, CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET)
                 && matches!(t.kind, SEMICOLON | QUESTION | COLON | AMPERSAND | BAR
                     | NUMERIC_LITERAL..=STRING_LITERAL | NO_SUBSTITUTION_TEMPLATE_LITERAL))
@@ -1019,6 +1020,11 @@ mod tests {
         assert_eq!(close(b"A, B<T>>", 1), 0);
         assert_eq!(close(b"A<,() => T>>", 2), 11);
         assert_eq!(close(b"A<,[T]>>", 2), 7);
+        assert_eq!(close(b"A<,[...T[]]>>", 2), 12);
+        assert_eq!(close(b"A<,(...xs:T[])=>T>>", 2), 18);
+        assert_eq!(close(b"A<,[X,...xs:T[]]>>", 2), 17);
+        assert_eq!(close(b"A<,...T>>", 2), 0);
+        assert_eq!(close(b"A<,[...T}>>", 2), 0);
         assert_eq!(close(b"A<,{p: T}>>", 2), 10);
         assert_eq!(close(b"A<,([T]) => B<C>>>", 2), 17);
         assert_eq!(close(b"A<,[T}>>", 2), 0);

@@ -19,6 +19,7 @@ top stack = cond (eqb (length stack) 0) 0 (get_or stack (length stack - 1) 0)
 
 abbrev pub plain : ℕ → ℕ → Bool
 plain k expected = eqb k 80 || (ltb 82 k && ltb k 167) || eqb k 25 || eqb k 28 ||
+    (eqb k 26 && (eqb expected 22 || eqb expected 24)) ||
     ((eqb expected 20 || eqb expected 22 || eqb expected 24) && (eqb k 27 || eqb k 58 || eqb k 59 ||
         eqb k 51 || eqb k 52 || (ltb 8 k && ltb k 12) || eqb k 15))
 
