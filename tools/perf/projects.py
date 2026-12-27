@@ -80,9 +80,30 @@ def child_seconds():
     return usage.ru_utime + usage.ru_stime
 
 
-def compare(folder, paths, binaries, rounds, *, compact=False):
+ORDERS = ("path", "reverse", "size", "smallest", "alternating", "shuffle")
+
+
+def ordered(paths, order, seed=0):
+    """Use ranks in the sorted inventory, independent of the checkout path."""
+    if order == "path":
+        return paths
+    if order == "reverse":
+        return paths[::-1]
+    if order == "shuffle":
+        # Hash path ranks so different checkouts and Python versions agree.
+        ranks = sorted(range(len(paths)), key=lambda i: hashlib.sha256(f"{seed}/{i}".encode()).digest())
+        return [paths[i] for i in ranks]
+    if order in ("size", "smallest"):
+        return sorted(paths, key=lambda p: p.stat().st_size, reverse=order == "size")
+    if order != "alternating":
+        raise ValueError(f"unknown order {order}")
+    by_size = sorted(paths, key=lambda p: p.stat().st_size)
+    return [by_size[-1 - i // 2 if i % 2 == 0 else i // 2] for i in range(len(paths))]
+
+
+def compare(folder, paths, binaries, rounds, *, compact=False, order=None, seed=0):
+    paths = ordered(paths, order or ("size" if compact else "path"), seed)
     if compact:
-        paths = sorted(paths, key=lambda path: -path.stat().st_size)
         binaries = binaries | {"rattle-compact": binaries["rattle"]}
     refusals = [folder / REJECT] if folder.name == "django" else []
     accepted = [path for path in paths if path not in refusals]
@@ -91,8 +112,8 @@ def compare(folder, paths, binaries, rounds, *, compact=False):
     samples = {name: [] for name in binaries}
     for index in range(-1, rounds):
         names = list(binaries)
-        order = names[index % len(names):] + names[:index % len(names)]
-        for name in order:
+        rotation = names[index % len(names):] + names[:index % len(names)]
+        for name in rotation:
             warm = index == -1
             before = child_seconds()
             tokens, ns, kib = run(binaries[name], paths if warm else accepted, refusals if warm else [], size,
@@ -119,7 +140,9 @@ def main():
     parser.add_argument("--binary", nargs=2, action="append", required=True, metavar=("NAME", "PATH"))
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument("--compact", action="store_true",
-                        help="also measure Rattle's compact mode and run every parser largest file first")
+                        help="also measure Rattle's compact mode (defaults to largest first)")
+    parser.add_argument("--order", choices=ORDERS, help="override the shared input order for all parsers")
+    parser.add_argument("--seed", type=int, help="deterministic shuffle seed (default 0)")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     binaries = {name: Path(path).resolve(strict=True) for name, path in args.binary}
@@ -129,14 +152,20 @@ def main():
         parser.error("rattle-compact is reserved for --compact")
     if len(set(binaries.values())) != len(binaries) or args.rounds < 1:
         parser.error("choose distinct executables and a positive round count")
+    order = args.order or ("size" if args.compact else "path")
+    if args.seed is not None and order != "shuffle":
+        parser.error("--seed requires --order shuffle")
     os.sched_setaffinity(0, {args.cpu})
     root = args.root.resolve()
     root.mkdir(exist_ok=True, parents=True)
     hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in binaries.items()}
-    report = {"cpu": args.cpu, "sha256": hashes, "order": "size" if args.compact else "path", "projects": {}}
+    report = {"cpu": args.cpu, "sha256": hashes, "order": order, "projects": {}}
+    if order == "shuffle":
+        report["seed"] = args.seed or 0
     for project in PROJECTS:
         paths = prepare(root, project)
-        report["projects"][project] = compare(root / project, paths, binaries, args.rounds, compact=args.compact)
+        report["projects"][project] = compare(root / project, paths, binaries, args.rounds, compact=args.compact,
+                                              order=order, seed=args.seed or 0)
         args.output.write_text(json.dumps(report, indent=2) + "\n")
 
 

@@ -102,11 +102,22 @@ all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence.
 
-The default packed driver tracks the largest file in whole KiB since
-the last reset. Starting at 32 KiB it resets buffers before a new maximum
-and releases unused allocator blocks after parsing. Files of at least
-384 KiB also drop their buffers immediately. The separate `--compact`
-mode retains the original size-band policy.
+For ASCII-starting names of two to eight bytes, the packed batch lexer
+uses the first byte, last byte and length to select a keyword candidate.
+It compares the entire name as a zero-padded word. Name bytes cannot
+include NUL. With fewer than eight bytes left in the source it calls the
+ordinary classifier. Generation checks that every keyword kind is present
+and that no two spellings compete for the same slot.
+
+The packed projects driver reuses a 2 MiB input buffer in both modes.
+It clears the buffer before each read and replaces it after larger inputs.
+File reads remain outside the parser timer. In the default mode, the first
+timed parse reserves space for 262,144 tokens and memo rows, 8,192 extra
+rows and a corresponding tree arena. These empty vectors use more virtual
+address space up front. On Linux the pages become resident as the parser
+writes to them. The vectors can grow. A rejection or a file over 2 MiB
+drops the parser buffers and releases cached allocations. The next parse
+starts fresh. The separate `--compact` mode keeps its size-band policy.
 
 To profile the packed batch driver, start with the same inlining hints
 as the original parser. Build `rattle/python/hot.txt` with the training
@@ -240,8 +251,23 @@ executable for `rattle` and add `--binary baseline rattle/bazel-bin/python/proje
 to keep the original O3 result. Use a multiple of the number of variants
 for balanced rotation. Record how each binary was trained.
 
-The default order is by path. With `--compact`, all variants process the
-largest files first, breaking ties by path. The extra `rattle-compact` row
+The default order is by path, or largest first with `--compact`.
+Use `--order path`, `reverse`, `size` (largest first), `smallest`, `alternating`
+(largest then smallest remaining) or `shuffle` to set the same order for all
+binaries. With `--order shuffle`, pass `--seed N` to vary the permutation.
+The JSON records the order and any shuffle seed (default zero).
+
+To check a sweep, save one report per order and CPU in a dedicated directory.
+Use all six orders with at least one shuffle seed, the same binaries and
+the same number of complete driver rotations throughout. For example, with
+eight rounds and four drivers including the previous packed build, run
+`python3.14 tools/perf/check_orders.py target/orders/*.json`. It pools the
+samples across CPUs separately for each project and order, keeping different
+shuffle seeds separate. It exits unsuccessfully if the `rattle` median ties
+or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
+such as the previous packed build remain in the reports for comparison.
+
+The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
 cached allocations immediately after parsing each file of at least 256 KiB,
 before reading the next file. For smaller files it reuses buffers in the same

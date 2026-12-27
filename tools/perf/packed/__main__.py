@@ -16,6 +16,7 @@ from link_rattle import replace_once
 from packed.access import by_value
 from packed.batch import batch
 from packed.direct import direct_writes
+from packed.keywords import pack_keywords
 from packed.nodes import pack_nodes
 from packed.tokens import pack_tokens
 
@@ -72,6 +73,7 @@ def generate(package):
     direct_writes(package)
     pack_tokens(package)
     batch(package)
+    pack_keywords(package)
 
 
 def main():
