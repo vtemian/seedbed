@@ -1,0 +1,92 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ltb, true, inl, inr, ◌||◌, ◌&&◌, ◌⊎◌, ◌+◌, ◌↔◌, ◌≤◌, ◌<◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+
+abbrev pub peek : Parser → ℕ → Token
+peek x i = (ahead x i).0
+
+abbrev pub word : ℕ → Bool
+word k = eqb k 80 || (ltb 82 k && ltb k 167)
+
+abbrev pub basic : ℕ → Bool
+basic k = eqb k 80 || (ltb 118 k && ltb k 167) || (ltb 8 k && ltb k 12) ||
+    eqb k 15 || eqb k 97 || eqb k 106 || eqb k 110 || eqb k 112 || eqb k 116
+
+unfoldable pub atom : ℕ → Bool
+atom k = basic k
+
+pub atom-rule : (k : ℕ) → atom k ≡ basic k
+unfolding atom
+atom-rule k = grind
+
+abbrev pub key : ℕ → ℕ → Bool
+key k name = cond (eqb k 19) (word name) (eqb name 80 || (ltb 118 name && ltb name 167))
+
+abbrev pub colon : Parser → Token → Token
+colon x t = cond (eqb t.kind 58) (peek x t.end) t
+
+abbrev pub marked : Parser → ℕ → Token → Token → ℕ
+marked x k name next =
+    let c = colon x next in
+    let value = peek x c.end in
+    cond (eqb k 23 && eqb next.kind 58 && atom name.kind && eqb c.kind 32) next.end
+      (cond (key k name.kind && eqb c.kind 59 && atom value.kind && eqb (peek x value.end).kind 32) value.end 0)
+
+abbrev pub read : Parser → Token → ℕ
+read x t =
+    let k = t.kind in
+    let a = peek x t.end in
+    let b = peek x a.end in
+    cond (eqb a.kind 32) (cond (eqb k 21) 0 t.end)
+      (cond ((eqb k 21 || eqb k 23) && atom a.kind && eqb b.kind 32) a.end
+        (cond (eqb k 23 && eqb a.kind 26 && atom b.kind && eqb (peek x b.end).kind 32)
+          b.end (marked x k a b)))
+
+abbrev pub Opening : ℕ → Type 0
+Opening k = (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23)
+
+abbrev pub Body : Parser → Token → ℕ → Type 0
+Body x t j =
+    let k = t.kind in
+    let a = peek x t.end in
+    let b = peek x a.end in
+    let c = colon x b in
+    let d = peek x c.end in
+    (¬ (k ≡ 21) × j ≡ t.end) ⊎
+    (¬ (k ≡ 19) × atom a.kind ≡ true × j ≡ a.end) ⊎
+    (k ≡ 23 × a.kind ≡ 26 × atom b.kind ≡ true × j ≡ b.end) ⊎
+    (k ≡ 23 × atom a.kind ≡ true × b.kind ≡ 58 × j ≡ b.end) ⊎
+    (key k a.kind ≡ true × c.kind ≡ 59 × atom d.kind ≡ true × j ≡ d.end)
+
+abbrev pub Missing : Parser → Token → ℕ → Type 0
+Missing x t j = Opening t.kind × 0 < t.end × t.end ≤ j × Body x t j × (peek x j).kind ≡ 32
+
+pub exact : (x : Parser) (t : Token) (j : ℕ) → Opening t.kind → 0 < t.end →
+    (t.end ≤ j × read x t ≡ j) ↔ Missing x t j
+exact x t j h pos =
+    let a = peek x t.end in
+    let not-atom : (k : ℕ) → atom k ≡ true → ¬ (k ≡ 32) × ¬ (k ≡ 26) × ¬ (k ≡ 59) × ¬ (k ≡ 58) =
+        λ k ok. grind only (ok, atom-rule k) in
+    let not-name : key t.kind a.kind ≡ true → ¬ (a.kind ≡ 32) × ¬ (a.kind ≡ 26) = λ ok. grind only (ok) in
+    grind only (h, pos, not-atom a.kind, not-name)
+
+abbrev pub edge : Parser → ℕ → ℕ → Token → ℕ
+edge x gap i t = cond (eqb i (gap + 1) && (eqb t.kind 19 || eqb t.kind 21 || eqb t.kind 23)) (read x t) 0
+
+abbrev pub Elided : Parser → ℕ → ℕ → Token → ℕ → Type 0
+Elided x gap i t j = i ≡ gap + 1 × Missing x t j
+
+pub edge-exact : (x : Parser) (gap i : ℕ) (t : Token) (j : ℕ) → 0 < t.end →
+    (t.end ≤ edge x gap i t × edge x gap i t ≡ j) ↔ Elided x gap i t j
+edge-exact x gap i t j pos =
+    let group : Opening t.kind ⊎ ¬ (Opening t.kind) = grind in
+    elim group [
+      | inl eligible ↦ grind only (eligible, pos, exact x t j eligible pos)
+      | inr other ↦ grind only (other, pos)
+    ]
+
+pub keep : (x : Parser) (gap i : ℕ) (t : Token) → 0 < t.end →
+    edge x gap i t < t.end ↔ ((j : ℕ) → ¬ (Elided x gap i t j))
+keep x gap i t pos =
+    (λ small j h. absurd (grind only (small, (edge-exact x gap i t j pos).1 h)),
+     λ absent. grind only (absent (edge x gap i t), edge-exact x gap i t (edge x gap i t) pos))
