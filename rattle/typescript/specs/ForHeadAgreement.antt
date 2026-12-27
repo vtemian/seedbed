@@ -1,0 +1,90 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+mod ForHeadAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.PredictionDriver use variables
+from Rattle.seedbed_typescript.specs.Prediction use Variables
+from Rattle.seedbed_typescript.specs.VariableLookahead use Starts, result
+use Rattle.seedbed_typescript.specs.ForHead cap as spec
+use Rattle.seedbed_typescript.specs.LoopRules cap as loop
+
+abbrev pub Children : Calls → Type 0
+Children calls = (g : Goal) → Need calls g → Run g
+
+predict : (q : Parser) → (Starts true q → Variables true q true) × (¬ (Starts true q) → Variables true q false)
+predict q =
+    let d = variables true q in
+    let eq = result d.1 in
+    (λ h. rw (eq.1 h) at d.1, λ h.
+        let skip : d.0 ≡ false = grind only (h, eq) in rw skip at d.1)
+
+pub initial : (p x : Parser) (r : Step) → (d : loop.Initial p x r) →
+    (h : spec.Initial p x r) × spec.initial h ≡ loop.InitialCalls p x r d
+initial p x r (inl d) = (spec.declarations ((result d.0).0 refl), refl)
+initial p x r (inr d) = (spec.optional (λ h. absurd (grind only ((result d.0).1 h))) d.1, refl)
+
+pub restore : (p x : Parser) (r : Step) → (h : spec.Initial p x r) → Children (spec.initial h) →
+    (d : loop.Initial p x r) × loop.InitialCalls p x r d ≡ spec.initial h
+restore p x r (spec.declarations h) kids =
+    (inl ((predict (spec.restricted p)).0 h, project (kids _ refl)), refl)
+restore p x r (spec.optional h empty) kids =
+    (inr ((predict (spec.restricted p)).1 h, empty, λ more. project (kids _ (more, refl))), refl)
+
+pub prefix : (a : Parser) (f : Bool) (p : Parser) → (d : loop.Prefix a f p) →
+    (h : spec.Prefix a f p) × spec.before {a = a} {b = p} {f = f} h ≡
+        loop.LoopPrefixCalls {a = a} {awaited = f} {p = p} d
+prefix a f p d =
+    let first = initial d.0 d.1 (Ok tt) d.3 in
+    ((d.0, d.1, d.2, first.0, d.4), first.1)
+
+pub recover : (a : Parser) (f : Bool) (p : Parser) → (h : spec.Prefix a f p) →
+    Children (spec.before {a = a} {b = p} {f = f} h) →
+    (d : loop.Prefix a f p) × loop.LoopPrefixCalls {a = a} {awaited = f} {p = p} d ≡
+        spec.before {a = a} {b = p} {f = f} h
+recover a f p h kids =
+    let first = restore h.0 h.1 (Ok tt) h.3 kids in
+    ((h.0, h.1, h.2, first.0, h.4), first.1)
+
+pub test : (p q : Parser) {f : Bool} → (d : loop.Tested f p q) → f ≡ false × spec.Test p q
+test p q d = (d.1.0, (d.0, d.2, λ h. (d.3.0 h).0))
+
+pub tested : (p q : Parser) → (h : spec.Test p q) → Children (spec.test {p = p} {q = q} h) →
+    (d : loop.Tested false p q) × loop.TestedCalls {awaited = false} {p = p} {q = q} d ≡ spec.test {p = p} {q = q} h
+tested p q h kids =
+    ((h.0, (refl, grind only (h.1.0), grind only (h.1.0)), h.1,
+        (λ omit. (h.2 omit, refl), λ more. project (kids _ (λ x. more (inl x), (λ x. more (inr x), refl))))), refl)
+
+pub header : {a b : Parser} {k : ℕ} → (d : loop.Header a b k) →
+    (h : spec.Header a b k) × spec.calls h ≡ loop.HeaderCalls d
+unfolding test
+header {a} (loop.of-loop {awaited = f} {p} {x} d sep item eq) =
+    let pre = prefix a f p d in
+    rw eq (spec.each {f = f} {p = p} {x = x} pre.0 sep item, rw pre.1 refl)
+header (loop.in-loop {awaited = true} _ plain _ _ _) = absurd (grind only (plain))
+header {a} (loop.in-loop {awaited = false} {p} {x} d _ sep _ eq) =
+    let pre = prefix a false p d in
+    rw eq (spec.keys {p = p} {x = x} pre.0 sep, rw pre.1 refl)
+header (loop.classic {awaited = true} _ t _ _ _) = absurd (grind only (t.1.0))
+header {a} (loop.classic {awaited = false} {p} {q} {x} d t semi inc eq) =
+    let pre = prefix a false p d in
+    let probe = test p q {f = false} t in
+    rw eq (spec.classic {p = p} {q = q} {x = x} pre.0 probe.1 semi
+        (λ omit. (inc.0 omit).0), rw pre.1 refl)
+
+pub rebuild : {a b : Parser} {k : ℕ} → (h : spec.Header a b k) → Children (spec.calls h) →
+    (d : loop.Header a b k) × loop.HeaderCalls d ≡ spec.calls h
+rebuild {a} (spec.each {f} {p} {x} h sep item) kids =
+    let pre = recover a f p h (λ g path. kids g (inl path)) in
+    (loop.of-loop {awaited = f} {p = p} {x = x} pre.0 sep item refl, rw pre.1 refl)
+rebuild {a} (spec.keys {p} {x} h sep) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    (loop.in-loop {awaited = false} {p = p} {x = x} pre.0 refl sep (project (kids _ (inr refl))) refl, rw pre.1 refl)
+rebuild {a} (spec.classic {p} {q} {x} h t semi omit) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    let probe = tested p q t (λ g path. kids g (inr (inl path))) in
+    (loop.classic {awaited = false} {p = p} {q = q} {x = x} pre.0 probe.0 semi
+        (λ end. (omit end, refl), λ more. project (kids _ (inr (inr (more, refl))))) refl,
+        rw (pre.1, probe.1) refl)

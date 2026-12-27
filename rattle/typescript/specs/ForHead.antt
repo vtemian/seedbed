@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ◌≡◌, ◌⊎◌, ◌↔◌
+mod ForHead (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Roots use Builds, Expression
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Take
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, unless, variables, seq, operand
+from Rattle.seedbed_typescript.specs.VariableLookahead use Starts
+
+abbrev pub Open : Parser → Bool → Parser → Step → Type 0
+Open a awaited b r =
+    (p q : Parser) × Skip a p × Take 135 p q × ((awaited ≡ true) ↔ (p.token.kind ≡ 135)) × Expect 21 q b r
+
+abbrev pub restricted : Parser → Parser
+restricted p = record p { no_in = true }
+
+pub data Initial (p x : Parser) (r : Step) : Type 0 where
+    declarations : Starts true (restricted p) → Initial p x r
+    optional : ¬ (Starts true (restricted p)) →
+        (p.token.kind ≡ 27 → x ≡ restricted p × r ≡ Ok tt) → Initial p x r
+
+abbrev pub initial : {p x : Parser} {r : Step} → Initial p x r → Calls
+initial {p} {x} {r} (declarations _) = one (variables true (restricted p) x r)
+initial {p} {x} {r} (optional _ _) = unless p.token.kind 27 (one (seq true (restricted p) x r))
+
+abbrev pub Prefix : Parser → Bool → Parser → Type 0
+Prefix a awaited b =
+    (p x : Parser) × Open a awaited p (Ok tt) × Initial p x (Ok tt) × b ≡ record x { no_in = false }
+
+abbrev pub before : {a b : Parser} {f : Bool} → Prefix a f b → Calls
+before pre = initial pre.3
+
+abbrev pub Blank : Parser → Type 0
+Blank x = (x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 22)
+
+abbrev pub Test : Parser → Parser → Type 0
+Test p q = (x : Parser) × Expect 27 p x (Ok tt) × (Blank x → q ≡ x)
+
+abbrev pub test : {p q : Parser} → Test p q → Calls
+test {p} {q} d = unless d.0.token.kind 27 (unless d.0.token.kind 22 (one (seq true d.0 q (Ok tt))))
+
+abbrev pub Operand : Parser → Parser → Step → Type 0
+Operand x b r = Frame x b × (r ≡ Ok tt → Builds Expression x b × b.depth ≡ x.depth)
+
+pub data Header (a b : Parser) : ℕ → Type 0 where
+    each : {f : Bool} {p x : Parser} → Prefix a f p → Expect 165 p x (Ok tt) →
+        Operand x b (Ok tt) → Header a b 251
+    keys : {p x : Parser} → Prefix a false p → Expect 103 p x (Ok tt) → Header a b 250
+    classic : {p q x : Parser} → Prefix a false p → Test p q → Expect 27 q x (Ok tt) →
+        (x.token.kind ≡ 22 → b ≡ x) → Header a b 249
+
+abbrev pub calls : {a b : Parser} {k : ℕ} → Header a b k → Calls
+calls {a} {b} (each {f} {p} {x} pre _ _) =
+    both (before {a = a} {b = p} {f = f} pre) (one (operand x b (Ok tt)))
+calls {a} {b} (keys {p} {x} pre _) =
+    both (before {a = a} {b = p} {f = false} pre) (one (seq true x b (Ok tt)))
+calls {a} {b} (classic {p} {q} {x} pre d _ _) =
+    both (before {a = a} {b = p} {f = false} pre)
+        (both (test {p = p} {q = q} d) (unless x.token.kind 22 (one (seq true x b (Ok tt)))))
