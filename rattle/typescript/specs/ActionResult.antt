@@ -18,6 +18,16 @@ use Rattle.seedbed_typescript.specs.StatementOrder as order
 from Rattle.seedbed_typescript.specs.Tree use File
 from Rattle.seedbed_typescript.specs.ViewCheck use valid
 from Rattle.seedbed_typescript.specs.VerdictProof use Correct
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.NestedFields use Seen, extract
+use Rattle.seedbed_typescript.specs.PhraseGrammar as grammar
+
+abbrev pub Expansions : List ℕ → Bool → View → Type 0
+Expansions s tsx v =
+    (cap : ℕ) (p : Program cap s tsx v) (g : Goal) → Seen p.5 g → grammar.Expansion cap g
+
+pub expansions : {s : List ℕ} {tsx : Bool} {v : View} → Expansions s tsx v
+expansions cap p g seen = grammar.open-tree cap (grammar.derive cap (extract p.5 g seen))
 
 abbrev pub Stable : List ℕ → Bool → View → Type 0
 Stable s tsx v =
@@ -27,13 +37,13 @@ Stable s tsx v =
     Infixes s tsx v × Elements s tsx v × Unary s tsx v × Expressions s tsx v ×
     Parameters s tsx v × Generics s tsx v × Bindings s tsx v × Decorators s tsx v ×
     Properties s tsx v × Members s tsx v × source.Source (length s) v ×
-    Entries s tsx v × Types s tsx v
+    Entries s tsx v × Types s tsx v × Expansions s tsx v
 
 pub stable : {s : List ℕ} {tsx : Bool} {v : View} → Program 256 s tsx v → Stable s tsx v
 stable d = (λ _ h. raise h d, λ _ _ other. unique other d, document d, blocks, clauses, controls,
     accessible (document d), through (document d), infix-trees, elements, unary-trees, expressions,
     parameter-trees, generic-trees, binding-trees, decorator-trees, property-trees, member-trees, source.prove (document d),
-    entries, type-runs)
+    entries, type-runs, expansions)
 
 abbrev pub Agreement : (View → Type 0) → Output → Type 0
 Agreement accepts out =

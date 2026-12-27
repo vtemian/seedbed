@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal, expression, required, state
 from Rattle.seedbed_typescript.specs.Replay use Lift, Transport, identical, Clear
 use Rattle.seedbed_typescript.specs.StatementForms as form
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, Nested, opening, append, closing, missing-open,
-    missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, expression-error,
+    missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, failed-body, expression-error,
     labeled, standalone-declare, bad-name, bare
 from Rattle.seedbed_typescript.specs.StatementSteps use Evaluation, Required, Prefix, Block
 from Rattle.seedbed_typescript.specs.DerivationReplay use derive
@@ -41,7 +41,8 @@ unfolding derive
 require-calls _ clear (restricted-depth _ _ _ exhausted) = absurd (clear (grind only (exhausted)))
 require-calls _ clear (restricted-body _ _ _ _) = identical λ _ eq. rw eq clear
 require-calls _ _ (missing-body _ _ _) = identical λ _ err. elim err [ ]
-require-calls _ clear (body _ _) = identical λ _ eq. rw eq clear
+require-calls _ _ (body _ _) = identical λ _ eq. rw eq tt
+require-calls _ clear (failed-body _ _) = identical λ _ eq. rw eq (grind only (clear))
 
 pub require : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (required a b r)

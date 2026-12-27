@@ -1,0 +1,30 @@
+#[cfg(test)]
+fn layered(source: &[u8], state: &mut Parser, budget: usize) -> Step<NodeId> {
+    let first = parse_bitwise_xor(source, state, 0, budget)?;
+    binary_more(source, state, (0, first), budget, BinaryLevel::BitwiseOr)
+}
+
+#[cfg(test)]
+#[test]
+fn binary_prefix_and_depth_match_the_layered_rules() {
+    for text in ["a + b *", "-x ** y", "a | b ^ c & d >> e - f @ g // h % j", "a.b.c."] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for budget in 0..32usize {
+            let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+            match (layered(source, &mut a, budget), bitwise_or_raw(source, &mut b, 0, budget)) {
+                (Ok(Some(left)), Ok(Some(right))) => {
+                    assert_eq!(left.end, right.end);
+                    assert_eq!(left.value.0, right.value.0);
+                }
+                (Ok(None), Ok(None)) => {}
+                (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) => {
+                    assert_eq!(x, y);
+                }
+                _ => panic!("prefix mismatch on {text} with budget {budget}"),
+            }
+            assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
+        }
+    }
+}

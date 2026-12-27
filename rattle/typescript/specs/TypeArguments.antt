@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Result, Option, None, Some, cond, eqb, Boo
 mod TypeArguments (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step, Split, Skip, Expect, issue
-from Rattle.seedbed_typescript.specs.Restart use Gap, Reopen, Blocked, keep
+from Rattle.seedbed_typescript.specs.Restart use Gap, extent, Reopen, Blocked, keep
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, type-arguments, typed
@@ -46,7 +46,7 @@ Missing q x e = Gap q.token.start q.depth x e
 pub data Trail (a : Parser) : Parser → Option Diagnostic → Type 0 where
     opening : {q : Parser} → Split a q → Trail a q None
     missing : {p x q : Parser} {first : Option Diagnostic} {e : Diagnostic} →
-        Trail a p first → Arguments p x (Err e) → Missing p x e → Reopen a e.offset q →
+        Trail a p first → Arguments p x (Err e) → Missing p x e → Reopen a e.offset (extent p.token.start p.depth x) q →
         Trail a q (Some (keep first e))
 
 abbrev pub Settled : Parser → Parser → Parser → Step → Type 0

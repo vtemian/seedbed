@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr,
 mod PrimaryDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Skip, issue, mark, close, enter
-from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Constructor, Import, Unsupported, Tag, Slash, Reserved, PrimaryName
+from Rattle.seedbed_typescript.specs.AtomStart use missing-expression, Leaf, Constructor, Import, Unsupported, Tag, Slash, Reserved, PrimaryName
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
 from Rattle.seedbed_typescript.specs.PrimaryRules cap use function, class, decorated, construct, import-target,
@@ -81,8 +81,9 @@ new ctor deco a cur inputs hit =
 
 reject : (ctor deco : Bool) (a : Parser) (n : ℕ) → Ready cap 3 a → Unsupported ctor a n → Result ctor deco a
 reject ctor deco a n cur miss =
-    bad a (issue a.token 1109) (invalid {n = n} miss (refl, refl), λ _ j. absurd j)
-        (fail cap 1109 a cur.0 (grind only (cur.1)))
+    let basic = fail cap 1109 a cur.0 (grind only (cur.1)) in
+    bad a (missing-expression a) (invalid {n = n} miss (refl, refl), λ _ j. absurd j)
+        (basic.0, basic.1, grind only (basic.2), λ ok. absurd (grind only (ok)))
 
 keyword : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
     (a.token.kind ≡ 102) ⊎ (a.token.kind ≡ 105) → Result ctor deco a

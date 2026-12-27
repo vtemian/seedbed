@@ -7,7 +7,7 @@ use seedbed_python_semantic::{Place, QualifiedName, ScopeKind};
 use super::casing::{is_ignored, is_lowercase};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::class_bases;
+use crate::ruff::class_bases::{self, Kin};
 use crate::ruff::method_kind::{MethodKind, method_kind};
 use crate::ruff::resolved_names;
 use crate::ruff::seen_name::{self, When};
@@ -229,25 +229,46 @@ fn named(file: &FileContext<'_>, node: NodeId) -> Option<QualifiedName> {
 }
 
 fn metaclass(file: &FileContext<'_>, class: NodeId) -> Metaclass {
-    let mut is_called = false;
-    let is_derived = class_bases::any_base(file, (class, When::End), |base| {
-        if let Some(call) = call_arguments::call(file.ast, base) {
-            is_called = true;
-            return call.args.len() + call.keywords.len() == 1
-                && is_builtin(file, call.func, "type");
-        }
-        let subscripted = class_bases::subscripted(file.ast, base);
-        if subscripted.0 != base.0 {
-            return is_builtin(file, subscripted, "type");
-        }
-        named(file, base).is_some_and(|name| METACLASSES.iter().any(|path| name.is(path)))
+    let is_derived = class_bases::any_base(file, (class, When::End, Kin::Metaclass), |base, _| {
+        is_metaclass(file, base)
     });
-    match (is_derived, is_called) {
-        (true, true) => Metaclass::Maybe,
-        (true, false) => Metaclass::Yes,
-        (false, _) if has_metaclass_constructor(file, class) => Metaclass::Maybe,
-        (false, _) => Metaclass::No,
+    if is_derived {
+        return if is_called_first(file, class) {
+            Metaclass::Maybe
+        } else {
+            Metaclass::Yes
+        };
     }
+    if has_metaclass_constructor(file, class) {
+        Metaclass::Maybe
+    } else {
+        Metaclass::No
+    }
+}
+
+fn is_metaclass(file: &FileContext<'_>, base: NodeId) -> bool {
+    if let Some(call) = call_arguments::call(file.ast, base) {
+        return call.args.len() + call.keywords.len() == 1 && is_builtin(file, call.func, "type");
+    }
+    let subscripted = class_bases::subscripted(file.ast, base);
+    if subscripted.0 != base.0 {
+        return is_builtin(file, subscripted, "type");
+    }
+    named(file, base).is_some_and(|name| METACLASSES.iter().any(|path| name.is(path)))
+}
+
+fn is_called_first(file: &FileContext<'_>, class: NodeId) -> bool {
+    let is_call = |base| call_arguments::call(file.ast, base).is_some();
+    let search = (class, When::End, Kin::CalledBase);
+    if !class_bases::any_base(file, search, |base, _| is_call(base)) {
+        return false;
+    }
+    let mut is_called = false;
+    class_bases::first_base(file, (class, When::End), |base| {
+        is_called |= is_call(base);
+        is_called || is_metaclass(file, base)
+    });
+    is_called
 }
 
 fn is_builtin(file: &FileContext<'_>, node: NodeId, name: &str) -> bool {

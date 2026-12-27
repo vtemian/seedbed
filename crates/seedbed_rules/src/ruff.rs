@@ -10,7 +10,7 @@ mod brace_format;
 mod branches;
 mod bugbear_definitions;
 mod bugbear_expressions;
-mod call_arguments;
+pub(crate) mod call_arguments;
 mod char_width;
 mod class_bases;
 mod comment_spans;

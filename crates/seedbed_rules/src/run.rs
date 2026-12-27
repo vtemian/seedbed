@@ -1,15 +1,19 @@
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::mem::take;
 use std::path::Path;
 use std::time::Duration;
 
 use seedbed_project::{
-    AllowEntry, Allowances, Config, FileFacts, Module, ModuleRoots, ProjectError, ProjectIndex,
-    PythonVersion, Role, SourceFile, Tree, drop_in_parallel, in_parallel, read_file, worker_count,
+    AllowEntry, Allowances, Config, Definition, DefinitionId, FileFacts, FileId, Module,
+    ModuleRoots, ProjectError, ProjectIndex, PythonVersion, Resolved, Role, SourceFile, Tree,
+    drop_in_parallel, in_parallel, read_file, worker_count,
 };
-use seedbed_python::TextRange;
+use seedbed_python::{Expr, NodeKind, TextRange};
 use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
-use seedbed_python_semantic::{Dialect, Semantic};
+use seedbed_python_semantic::{
+    Dialect, Place as NamePlace, QualifiedName, Resolution, Root, Semantic,
+};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::ruff::Shared;
@@ -84,6 +88,83 @@ impl<'run> Place<'run> {
             role: file.role,
             lines: LineIndex::new(source),
         }
+    }
+}
+
+impl FileContext<'_> {
+    #[must_use]
+    pub fn names_of(&self, place: NamePlace) -> Vec<String> {
+        let names = self.semantic.qualified_names(self.ast, place);
+        names
+            .into_iter()
+            .filter_map(|name| self.absolute(name))
+            .collect()
+    }
+
+    fn absolute(&self, name: QualifiedName) -> Option<String> {
+        match name.root {
+            Root::Absolute => Some(name.path),
+            Root::Local => Some(self.in_module(&name.path)),
+            Root::Relative(level) => self.module?.resolve(level, Some(&name.path)),
+        }
+    }
+
+    fn in_module(&self, path: &str) -> String {
+        let module = self.module.map_or(self.place.path, |module| &module.name);
+        format!("{module}.{path}")
+    }
+
+    fn starred_name(&self, place: NamePlace) -> Option<String> {
+        let ast = self.semantic.tree(self.ast, place);
+        let mut parts = Vec::new();
+        let mut head = place;
+        while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(head.node) {
+            parts.push(ast.identifier(*attr));
+            head.node = *value;
+        }
+        let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(head.node) else {
+            return None;
+        };
+        let reference = self.semantic.reference(self.semantic.reference_at(head)?);
+        if !matches!(
+            reference.resolution,
+            Resolution::StarImport | Resolution::BuiltinOrStar
+        ) {
+            return None;
+        }
+        parts.push(ast.identifier(*id));
+        parts.reverse();
+        Some(self.in_module(&parts.join(".")))
+    }
+}
+
+impl<'run> ProjectContext<'run> {
+    #[must_use]
+    pub fn file(&self, id: FileId) -> &FileContext<'run> {
+        &self.files[id.at()]
+    }
+
+    #[must_use]
+    pub fn definitions_at(
+        &self,
+        file: &FileContext<'_>,
+        place: NamePlace,
+    ) -> Vec<(DefinitionId, &'run Definition)> {
+        let mut seen = HashSet::new();
+        let mut found = Vec::new();
+        for name in file
+            .names_of(place)
+            .into_iter()
+            .chain(file.starred_name(place))
+        {
+            if let Resolved::Names(names) = self.index.resolve(&name) {
+                let defined = names
+                    .iter()
+                    .flat_map(|name| self.index.definitions_of(name));
+                found.extend(defined.filter(|(id, _)| seen.insert(*id)));
+            }
+        }
+        found
     }
 }
 
@@ -318,6 +399,7 @@ impl Runner<'_> {
             range: TextRange { start: 0, end: 0 },
             position: Position { line: 0, column: 0 },
             message: format!("allow entry `{}` {fault}", entry.key),
+            marks: Vec::new(),
             subject: None,
             fault: true,
             named: None,

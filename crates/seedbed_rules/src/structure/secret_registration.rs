@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use seedbed_project::{DefinitionKind, Module, Resolved, Variable};
+use seedbed_project::{DefinitionKind, Resolved, Variable};
 use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Constant, Field, Position};
-use seedbed_python_semantic::{Place, QualifiedName, Root};
+use seedbed_python_semantic::Place;
 
 use crate::diagnostic::ProjectDiagnostics;
 use crate::house::annotation::{child_in, last_name};
@@ -131,35 +131,18 @@ fn read_variable(
 
 fn referred(project: &ProjectContext<'_>, from: &Variable, node: NodeId) -> Vec<String> {
     let file = &project.files[from.file.at()];
-    let indexed = project.index.file(from.file);
-    let module = Module {
-        name: project.index.graph().name(indexed.module).to_owned(),
-        is_package: indexed.path.ends_with("__init__.py"),
-        is_private: false,
-        is_in_package: false,
-    };
-    let qualified = file.semantic.qualified_names(file.ast, Place::file(node));
-    let mut written: Vec<String> = qualified
-        .into_iter()
-        .filter_map(|name| full_name(&module, name))
-        .collect();
+    let mut written = file.names_of(Place::file(node));
     if written.is_empty()
         && let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(node)
     {
-        written.push(format!("{}.{}", module.name, file.ast.identifier(*id)));
+        let module = project.index.file(from.file).module;
+        let module = project.index.graph().name(module);
+        written.push(format!("{module}.{}", file.ast.identifier(*id)));
     }
     written
         .iter()
         .flat_map(|name| names(project, name))
         .collect()
-}
-
-fn full_name(module: &Module, name: QualifiedName) -> Option<String> {
-    match name.root {
-        Root::Absolute => Some(name.path),
-        Root::Local => Some(format!("{}.{}", module.name, name.path)),
-        Root::Relative(level) => module.resolve(level, Some(&name.path)),
-    }
 }
 
 fn subtree(ast: &Ast, root: NodeId) -> Vec<NodeId> {
@@ -182,6 +165,7 @@ fn is_credential(name: &str) -> bool {
         || name.contains("apikey")
         || name.contains("private_key")
         || name == "database_url"
+        || name.ends_with("_database_url")
 }
 
 fn credentials(ast: &Ast, class: NodeId) -> Vec<(NodeId, String)> {

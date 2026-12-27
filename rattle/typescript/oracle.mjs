@@ -121,6 +121,127 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'condition-sequences') {
+      const accepted = [
+        'if (a, b, c) f();', 'if (a in b, c) ;', 'if (a) b(); else if (c, d) c();',
+        'while (a,b in c) break;', 'while (a, b, c) {}', 'do {} while (a, b) f();', 'do {} while (a, b);',
+        'for (; (a in b, c);) {}', 'switch (a,b,c) {case x, y: break;}', 'with (a, b) x();',
+        'if (/*前*/π, b, (()=>c)()) ;', 'if (a,b ? c : d, e = f) {}', 'while (a = b, c) ;'
+      ]
+      const rejected = [
+        'if(a,b,c,){}', 'switch (a, b) {case x, : break;}', 'if a,b);', 'if (){}',
+        'if (a, ){}', 'if (,a) {}', 'if (a,,b) {}', 'if (a,b] {}', 'switch (a,) {default:}',
+        'do ; while (a,,b);', 'with (a,,b) {}', "if (a, 'unterminated) {}"
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, source] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`condition-sequence-${status}-${i}`, source, status, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'required-eof') {
+      const heads = [
+        'if (a)', 'while(a)', 'for(;;)', 'for(x in y)', 'for(x of y)', 'do', 'label:',
+        'if(a) x(); else', 'with(a)', 'if(x) if(y)', 'if(a)/*π*/x();else', 'if(a) ; else if(b)'
+      ]
+      const tails = ['', ' ', ' /*π*/', '\n', ' /*open', ' //a\n', ';', ' }', ' )', ' else', ' catch', ' =>']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          const status = tail === ';' && head !== 'do' ? 0 : 1
+          for (const ext of ['.ts', '.tsx']) example('required-eof-' + i + '-' + j, head + tail, status, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'primary-eof' || recovery === 'condition-recovery') {
+      const endings = ['', ' ', '\n', ' /*good*/', ' /*bad']
+      const incomplete = [
+        ' (', ' (a', ' (a,', ' (a +', ' (a.', ' (a;', ' (a ?', ' (a ? b :', ' ([', ' (a[',
+        ' (a &&', ' (a ||', ' (a ? b', ' (a ? b : c', ' (a,b,', ' ((a,', ' (f(', ' (x =>',
+        ' (x => y', ' (++', ' (x as A,'
+      ]
+      const cases = []
+      const heads = ['do {} while', 'switch']
+      if (recovery === 'condition-recovery') {
+        heads.push('if', 'while', 'with')
+        incomplete.push('', ' (a as')
+      }
+      for (const head of heads) {
+        for (const part of incomplete) {
+          for (const end of endings) cases.push([head + part + end, 1])
+        }
+      }
+      if (recovery !== 'condition-recovery') {
+        for (const head of ['const π =', 'x +=', 'new', 'π &&', 'x =>', 'a ? b :', 'x = /z/ +', 'x,']) {
+          for (const end of [...endings, ' //eof', ' /*π*/ ;', ' #']) cases.push([head + end, 1])
+          cases.push([head + ' Ω;', 0])
+        }
+      }
+      for (const [i, [source, status]] of cases.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('primary-eof-' + i, source, status, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'condition-opener') {
+      const heads = ['if', 'while', 'with', 'switch', 'do {} while']
+      const tails = ['', ' ', '\n', ' /*good*/', '/*π*/', ' /*bad', '/*bad', '//comment', ' x', ' ;', ' )', ' (a']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('condition-opener-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'missing-type-eof') {
+      const heads = [
+        'type X =', 'type X = A |', 'const x:', 'function f(x:', 'const x = a as',
+        'const x = a satisfies', 'interface A { x:', 'function f<T extends'
+      ]
+      for (const kw of ['if', 'while', 'with', 'switch', 'do {} while']) {
+        for (const op of ['as', 'satisfies']) heads.push(kw + ' (π ' + op)
+      }
+      const tails = ['', ' ', ' /*bad', '/*bad', '/*π*/', ' /*π*/ ', '\n', ' //comment', '//comment', '/**']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('missing-type-eof-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'condition-eof') {
+      const endings = ['', ' ', '\n', ' /*π*/', ' /*open']
+      const incomplete = [
+        '', ' (', ' (a', ' (a,', ' (a, b', ' (a &&', ' (a.', ' (a ? b', ' (a +', ' (a =',
+        ' (a as', ' (f(', ' (a[', ' (a + (b', ' (a ?? b', ' (a, /*π*/x'
+      ]
+      const cases = ['if (   ']
+      for (const kw of ['if', 'while', 'with']) {
+        for (const body of incomplete) {
+          for (const end of endings) cases.push(kw + body + end)
+        }
+      }
+      for (const kw of ['switch', 'do ; while']) {
+        for (const end of endings) cases.push(kw + ' (a, b' + end)
+      }
+      for (const [i, source] of cases.entries()) {
+        for (const ext of ['.ts', '.tsx']) example(`condition-eof-${i}`, source, 1, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'assignment-operators') {
+      const operators = '= += -= *= **= /= %= <<= >>= >>>= &= |= ^= &&= ||= ??='.split(' ')
+      const near = ['a == b;', 'a === b;', 'a => b;', 'a >= b;', 'a >> b;', 'a >>> b;', 'a >>= b >>>= c;']
+      for (const ext of ['.ts', '.tsx']) {
+        for (const [i, op] of operators.entries()) {
+          example(`assignment-${i}`, `π /*前*/ ${op} b = c;`, 0, ext)
+          example(`assignment-missing-${i}`, `a ${op} ;`, 1, ext)
+          example(`assignment-target-${i}`, `a+b ${op} c;`, 1, ext)
+        }
+        for (const [i, source] of near.entries()) example(`assignment-near-${i}`, source, 0, ext)
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'name-diagnostics') {
       const invalid = [
         'type 0x', 'interface "x', 'module 123abc', 'namespace 0b2', 'type "open', 'module 0o8',
@@ -363,9 +484,71 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'angle-nested') {
-      for (const ext of ['.ts', '.tsx']) example('angle-nested', 'f<A<,>>();', 1, ext)
-      return
+    if (!recovery || recovery === 'angle-nested') {
+      const invalid = [
+        'f<A<,>>();', 'f<A< , > /*c*/ >();', 'f<A<,>,T>();', 'new C<A<,>>();', 'f<A<,>>.x;', 'f<A<,>>?.x;',
+        'super<A<,>>();', 'f<A<,>> + x', 'f<A<,>>x;', 'f<A<,>>=x;', 'f<A<,>>>();', 'f<,>>();',
+        'f<keyof ,>>();', 'f<<,>>();', 'f<A<,> B>();', 'f<A<,> /*c*/ >+x;', 'f<A<,>,>();', 'f<T,A<,>>();',
+        'f<A<,> /*x*/ , B>();', 'f<   <,>>();', 'f</*x*/<,>>();', 'f<,A<,>>();', 'f<A<,>>`tmpl`;',
+        'f<A<,>>;', 'f<A<,>>[x];', 'type T = A<B<,>>;', 'f<A<,> >();', 'f<A<,> >= 1;',
+        'f<A<,> /*x*/ >?.();', 'f<A< ,/*a*/ > /*b*/ >();', 'f<A<,>>`a${b}`;', 'f<("a"<,>>();',
+        'f<X < , >> ();', 'f<B<C,D>, A<,>>();', 'f<A<, /*x*/> >.x;', 'f<A<,> ?? >();'
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        example('nested-control', 'f<A<T>>();', 0, ext)
+        invalid.forEach((source, i) => example('nested-argument-' + i, source, 1, ext))
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'angle-nested-open') {
+      const inputs = [
+        'f<A<,T>>();', 'f<A<T,,>>();', 'f<A<B<,>>>();', 'f<A< B, ,> >();',
+        'f<keyof A<,>>>();', 'f<keyof A<,>>();', 'f<A<B<,>>();', 'f<A<,T,U>>();',
+        'f<A<,T>>>();', 'f<A<,T>> + x;', 'f<A<,T>>.x;', 'f<_<,boolean>>();',
+        'f< /*λ*/ α < β < X, , T > /*h*/ > >();', 'f<A<B<C<D<,>>>>>();', 'f<A<B<C<D<,T>>>>>();', 'f<A<B<,C>>> + y;',
+        'f<A<,> B>();', 'f<A<T,,>> + x;', 'f<keyof ,>>();', 'f<A<,T> >x;',
+        'f<T, A<,T>>();', 'new X<A<,T>>();', 'f<A<,T,>>();', 'f<A<,,>>();',
+        'f<A<,T.Y>>();', 'f<A<,U<V>>>();', 'f<(A<,>>>();', 'f<A<,T>,B>();',
+        'f<A<,\\u0041>>();', 'f<A<, T >>=x;'
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        inputs.forEach((source, i) => example('nested-open-' + i, source, 1, ext))
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'angle-nested-structured') {
+      for (const ext of ['.ts', '.tsx']) {
+        const types = [
+          '() => T', '[T]', '{p: T}', '(p:T)=>[U]', '[T,U<V>]', '{p:()=>[X]}', '[A,[B,C]]', '({p:T})=>X',
+          '{p?:T;q:U}', '[A | B]', '{a: 1}', 'T[]', '[T /*]*/]', '() => () => A', '[Y,[A,B],X<() => Y>]',
+          '[...T[]]', '[T,...U[]]', '(...xs:T[])=>T', '(x:T,...xs:U[])=>R', '[...xs:T[]]',
+          '{m(...xs:T[]):T}', '[(...xs:T[])=>T]', '[...T}', '(...xs:T[]]=>T',
+          '[T}', '{p:T]', '() => T>', 'T=>U', '(T]'
+        ]
+        for (const [i, type] of types.entries()) {
+          example('nested-call-' + i, 'f<A<,' + type + '>>();', 1, ext)
+          example('nested-dot-' + i, 'f<A<,' + type + '>>.p;', 1, ext)
+          example('nested-roll-' + i, 'f<A<,' + type + '>> + y;', 1, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'angle-nested-unclosed') {
+      for (const ext of ['.ts', '.tsx']) {
+        const types = [
+          '[T', '{p:T', '(T', '[', '{', '[ /*π*/ T ', '{ /*π*/ p : T /*}*/ ',
+          '( /*π*/ T /*)*/ ', '[keyof', '[boolean', '{p:boolean', '{α:β', '[...T', '{p?:T',
+          '[T?', '(p:T', '[x?:T', '[10', '["x"', '(`x`', '[...number',
+          '{default:T', '(', '{p', 'T{a:T', 'T(U', '[T}', '(T]',
+          '{p:T]', '[T>', '[break', '(if', '[class'
+        ]
+        for (const [i, type] of types.entries()) {
+          example('unclosed-call-' + i, 'f<A<,' + type + '>>();', 1, ext)
+          example('unclosed-dot-' + i, 'f<A<,' + type + '>>.p;', 1, ext)
+          example('unclosed-roll-' + i, 'f<A<,' + type + '>> + y;', 1, ext)
+        }
+      }
+      if (recovery) return
     }
     if (recovery === 'await-recovery') {
       for (const ext of ['.ts', '.tsx']) {
@@ -449,6 +632,36 @@ function generatedFixtures(test, recovery = false) {
     }
     const braceTails = ['`;', ' "unterminated', ' "\\u"', ' 01', ' @', ' /*', ';', '', '  ', ' \n ',
       ' /*ok*/', ' \n"unterminated', ' \\?', ' +', ' ]', ' )', ' ;', ' \u0001']
+    if (!recovery || recovery === 'template-types') {
+      const valid = [
+        'type T = `plain`;',
+        'type Q<T> = `${T extends true ? 1 : 0}`;',
+        'type Q<T> = T extends `${T extends true ? 1 : 0}` ? 1 : 0;',
+        'type Q<T> = T extends `${T extends infer K ? K : 0}` ? 1 : 0;',
+        'type Q<T> = `${T}a${T extends 2 ? 1 : 0}`;',
+        'type T = `a${X}b${Y}c${Z}`;',
+        'type T = `🐦${/*α*/ K}β${`b${V}`}`;',
+        'type T = `a${X}b${Y}c${Z}d`;',
+        'type T = `${T extends infer K extends string ? K : never}`;'
+      ]
+      const invalid = [
+        'type T = `${}`;',
+        'type T = `a${X`;',
+        'type T = `a${X}b${}`;',
+        'type T = `a${X}b${(Y) Z}`;',
+        'type T = `a${X}b${Y}',
+        'type T = `\\xZ${X}`;',
+        'type T = `a${X}\\xZ`;',
+        'type T = `a${X}b${Y}c${Z`;',
+        'type T = `a${X}b${Y}c${Z abc`;'
+      ]
+      for (const [status, sources] of [valid, invalid].entries()) {
+        for (const [i, source] of sources.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`template-type-${status}-${i}`, source, status, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'template-recovery') {
       for (const [i, tail] of braceTails.entries()) {
         example('tag-recovery-' + i, 'tag`${T' + tail, 1)
@@ -2672,7 +2885,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

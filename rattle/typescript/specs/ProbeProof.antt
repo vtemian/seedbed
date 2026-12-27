@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.Prediction use Instantiation
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Angle, Decision, Speculate, exhausted, absent, attempt,
     recovered, Trail, opening, missing, Missing, Settled
-from Rattle.seedbed_typescript.specs.Restart use Reopen, angle-at, keep
+from Rattle.seedbed_typescript.specs.Restart use Reopen, extent, angle-at, keep
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, type-arguments
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
@@ -54,18 +54,18 @@ finish {heritage} {x = x} {t = t} (done _ l u v e) (done _ r p q f) =
 
 data Rest (heritage mode : Bool) (a : Parser) : Parser → Option Diagnostic → Parser → Continue → Type 0 where
     again : {q x n b : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
-        Evidence mode (type-arguments q x (Err e)) → Missing q x e → Reopen a e.offset n →
+        Evidence mode (type-arguments q x (Err e)) → Missing q x e → Reopen a e.offset (extent q.token.start q.depth x) n →
         Rest heritage mode a n (Some (keep first e)) b r → Rest heritage mode a q first b r
     last : {q x b : Parser} {first : Option Diagnostic} {t : Step} {r : Continue} →
         Evidence mode (type-arguments q x t) → End heritage a q x first t b r → Rest heritage mode a q first b r
 
-reopened : {a p q : Parser} {i : ℕ} → Reopen a i p → Reopen a i q → p ≡ q
-reopened {a} l r =
+reopened : {a p q : Parser} {i stop : ℕ} → Reopen a i stop p → Reopen a i stop q → p ≡ q
+reopened {a} {stop = stop} l r =
     let same = move.reset {a = a} l.1 r.1 in
-    l.3 ∙ ap angle-at same ∙ sym r.3
+    l.3 ∙ ap (angle-at stop) same ∙ sym r.3
 
 stuck : {heritage : Bool} {a q x b n : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
-    Missing q x e → Reopen a e.offset n → End heritage a q x first (Err e) b r → ⊥
+    Missing q x e → Reopen a e.offset (extent q.token.start q.depth x) n → End heritage a q x first (Err e) b r → ⊥
 stuck gap _ (depth k) = absurd (grind only (gap.0, k))
 stuck gap _ (done (inl miss) _ _ _ _) = miss gap
 stuck {a = a} _ next (done (inr shut) _ _ _ _) =
@@ -82,7 +82,7 @@ agree {a = a} same flag (again {q = p} {x} {n} {first = first} {e = e} call gap 
     (again {q = q} {x = y} {n = m} {first = other} {e = f} step hole shut tail) =
     let eq = call y (Err f) (rw (← same) at step) in
     let code : e ≡ f = grind only (eq.1) in
-    agree (reopened {a = a} next (rw (← code) at shut)) (grind only (flag, code)) rest tail
+    agree (reopened {a = a} next (rw (← code, ← same, ← eq.0) at shut)) (grind only (flag, code)) rest tail
 agree {b = b} {c = c} {s = s} same flag (again {q = p} {x} {first = first} {e = e} call gap next rest)
     (last {x = y} {t = t} step end) =
     let eq = call y t (rw (← same) at step) in

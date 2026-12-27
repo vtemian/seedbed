@@ -1,19 +1,14 @@
-        // Restart on growth so the old arrays need not coexist with their
-        // replacements. Reuse the new capacity across smaller files.
-        let mut high_kib = 0usize;
+        // Reserve on the first timed parse. An error may consume some of
+        // the buffers, so start a fresh batch on the next file.
+        let mut fresh = true;
         return driver::run(move |bytes| {
-            let size_kib = bytes.len() / 1024;
-            if size_kib >= 32 && size_kib > high_kib {
-                buffers = ParseBuffers::new();
-                std::alloc::release_kept();
-                high_kib = size_kib;
+            if fresh {
+                buffers = ParseBuffers::for_batch();
             }
             let result = seedbed::parse(bytes, &mut buffers);
-            if size_kib >= 384 {
+            fresh = result.is_none() || bytes.len() > driver::SOURCE_CAPACITY;
+            if fresh {
                 buffers = ParseBuffers::new();
-                high_kib = 0;
-            }
-            if size_kib >= 32 {
                 std::alloc::release_kept();
             }
             result

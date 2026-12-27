@@ -1,6 +1,7 @@
 """Feed significant tokens straight from the lexer to the owned parser."""
 
 from packed.access import HERE, edit
+from packed.scanner import pack_scanner
 
 LEX = """    run_batch(source, None, false).map(|(tokens, _)| tokens)
 }
@@ -38,10 +39,10 @@ def batch_lexer(src):
     lexer = src / "lexer.rt"
     init = "    let mut state = start_state(source)?;\n"
     edit(lexer,
-         ("    tokens: Vec<Token>,", "    tokens: Vec<Token>,\n    seen: usize,\n    significant_only: bool,"),
+         ("    tokens: Vec<Token>,", "    tokens: Vec<Token>,\n    discarded: usize,\n    significant_only: bool,"),
          ("fn start_state(source: &[u8])",
           "fn start_state(source: &[u8], spare: Option<Vec<Token>>, significant_only: bool)"),
-         ("tokens: Vec::with_capacity(token_capacity(source.len())),", """seen: 0,
+         ("tokens: Vec::with_capacity(token_capacity(source.len())),", """discarded: 0,
         significant_only,
         tokens: match spare {
             Some(mut tokens) => {
@@ -53,14 +54,20 @@ def batch_lexer(src):
          ("65_536", "262_144", 4),
          ("assert_eq!(token_capacity(262_144), 262_144);",
           "assert_eq!(token_capacity(262_144), 65_536);\n        assert_eq!(token_capacity(1_048_576), 262_144);"),
-         ("    state.tokens.push(Token::new", """    state.seen += 1;
-    if state.significant_only && !crate::parser::is_significant(kind) {
+         ("    state.tokens.push(Token::new", """    if state.significant_only && !crate::parser::is_significant(kind) {
+        state.discarded += 1;
         return;
     }
     state.tokens.push(Token::new"""),
          ("fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>",
           "fn finish(source: &[u8], mut state: Lexer) -> Result<(Vec<Token>, usize), LexError>"),
-         ("Ok(state.tokens)", "Ok((state.tokens, state.seen))"),
+         ("Ok(state.tokens)", "let total = state.tokens.len() + state.discarded;\n    Ok((state.tokens, total))"),
+         # Only emit marks a line as having code. Trivia goes through push.
+         ("""    push(state, kind, start, end);
+    state.pos = end;
+    state.line_has_token = true;""", """    state.tokens.push(Token::new(kind, TextRange { start, end }).unwrap());
+    state.pos = end;
+    state.line_has_token = true;"""),
          (init + "    while state.pos < source.len() {\n        batch_step(",
           LEX + "    while state.pos < source.len() {\n        batch_step("),
          (init, "    let mut state = start_state(source, None, false)?;\n"),
@@ -71,6 +78,21 @@ def batch_lexer(src):
 def batch_parser(src):
     edit(src / "lib.rt", ("pub use check::{check,", "pub use check::{check, parse_batch,"))
     edit(src / "parser.rt",
+         ("impl ParseBuffers {", """impl ParseBuffers {
+    // Large, empty vectors get separate mappings. Only the prefixes used
+    // by the parser need physical pages. These are hints, not limits.
+    pub fn for_batch() -> ParseBuffers {
+        let slots = 262_144;
+        ParseBuffers {
+            tree: Some(owned_arena(slots, None)),
+            tokens: Some(Vec::with_capacity(slots)),
+            memo: Some(MemoTable {
+                rows: Vec::with_capacity(slots),
+                extra: Vec::with_capacity(slots / 32),
+            }),
+        }
+    }
+"""),
          ("    pub tree: Option<Tree>,", "    pub tree: Option<Tree>,\n    pub(crate) tokens: Option<Vec<Token>>,"),
          ("ParseBuffers { tree: None, memo: None }", "ParseBuffers { tree: None, memo: None, tokens: None }"),
          ("    let significant = compact_tokens(tokens);", """    start_significant(compact_tokens(tokens), buffers)
@@ -110,7 +132,19 @@ fn start_significant(significant: Vec<Token>, buffers: &mut ParseBuffers) -> Res
 
 def batch(package):
     batch_lexer(package / "src")
+    pack_scanner(package / "src")
     batch_parser(package / "src")
+    edit(package / "examples/projects/driver.rt",
+         ("use std::io::{self, BufRead};", "use std::io::{self, BufRead, Read};"),
+         ("pub(super) fn run(", "pub(super) const SOURCE_CAPACITY: usize = 2 * 1024 * 1024;\n\npub(super) fn run("),
+         ("    for path in io::stdin()", """    let mut source = Vec::with_capacity(SOURCE_CAPACITY);
+    for path in io::stdin()"""),
+         ("        let source = fs::read(&path)?;", """        if source.len() > SOURCE_CAPACITY {
+            source = Vec::with_capacity(SOURCE_CAPACITY);
+            std::alloc::release_kept();
+        }
+        source.clear();
+        fs::File::open(&path)?.read_to_end(&mut source)?;"""))
     edit(package / "examples/projects/main.rt",
          ("        return driver::run(move |bytes| seedbed::parse(bytes, &mut buffers));\n",
           (HERE / "reuse.rt").read_text()))

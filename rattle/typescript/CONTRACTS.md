@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 339 |
+| Total with postcondition | 348 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 339 |
+| All | 348 |
 
 ## Grammar obligations
 
@@ -66,9 +66,9 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 33 |
+| Local theorem and contract | 34 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 372 |
+| No local theorem in this inventory | 371 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -105,6 +105,7 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 | `parseTupleType` | `parse_tuple` | [TupleProduction](specs/TupleProduction.antt) | `parseTupleType` → `finishNode` |
 | `parseTupleElementNameOrTupleElementType` | `parse_tuple_member` | [TupleMember](specs/TupleMember.antt) | `parseTupleElementNameOrTupleElementType` → `finishNode` |
 | `parseTupleElementType` | `parse_tuple_type` | [TupleElement](specs/TupleElement.antt) | `parseTupleElementType` → `finishNode` |
+| `parseTemplateType` | `parse_template_type` | [TypeTemplateProduction](specs/TypeTemplateProduction.antt) | `parseTemplateType` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references
@@ -401,7 +402,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/check.rt](src/check.rt)
 
-**Total with postcondition** — `binary_operator`, `binary`, `children`, `spans`, `check`, `parse_checked`, `parse_declaration_file_checked`
+**Total with postcondition** — `binary_operator`, `binary`, `children`, `spans`, `check`, `preferred`, `type_issue`, `syntax_issue`, `parse_checked`, `parse_syntax`, `parse_declaration_file_checked`
 
 ## [src/kind.rt](src/kind.rt)
 
@@ -425,7 +426,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
+**Total with postcondition** — `append_nodes`, `group_atom`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `missing_group`, `angle_step`, `matching_angle`, `nested_close`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 

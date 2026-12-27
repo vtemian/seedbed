@@ -39,7 +39,8 @@ impl Quote<'_> {
     }
 }
 
-pub(crate) fn last_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {
+#[must_use]
+pub fn last_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {
     let kind = ast.kind(node);
     if let NodeKind::Expr(Expr::Name { id: name, .. } | Expr::Attribute { attr: name, .. }) = kind {
         return Some(ast.identifier(*name));
@@ -47,14 +48,15 @@ pub(crate) fn last_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {
     None
 }
 
-pub(crate) fn parameters(ast: &Ast, function: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+pub fn parameters(ast: &Ast, function: NodeId) -> impl Iterator<Item = NodeId> + '_ {
     ast.children(function)
         .filter(|child| ast.field(*child) == Some(Field::Args))
         .flat_map(|arguments| ast.children(arguments))
         .filter(|child| matches!(ast.kind(*child), NodeKind::Arg(_)))
 }
 
-pub(crate) fn child_in(ast: &Ast, parent: NodeId, field: Field) -> Option<NodeId> {
+#[must_use]
+pub fn child_in(ast: &Ast, parent: NodeId, field: Field) -> Option<NodeId> {
     ast.children(parent)
         .find(|child| ast.field(*child) == Some(field))
 }

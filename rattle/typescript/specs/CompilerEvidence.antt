@@ -57,6 +57,8 @@ use Rattle.seedbed_typescript.specs.TupleMemberResult as TupleMemberResult
 use Rattle.seedbed_typescript.specs.TupleHeading as TupleHeading
 use Rattle.seedbed_typescript.specs.TupleElement as TupleElement
 use Rattle.seedbed_typescript.specs.TupleElementResult as TupleElementResult
+use Rattle.seedbed_typescript.specs.TypeTemplateProduction as TypeTemplateProduction
+use Rattle.seedbed_typescript.specs.TypeTemplateResult as TypeTemplateResult
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -279,3 +281,8 @@ pub parseTupleElementType : {cap : ℕ} {a b : Parser} {r : Step} →
     (TupleElementResult.Result cap a b r → TupleElement.Meaning cap a b r)
 parseTupleElementType {cap} =
     (TupleElement.agreement cap, λ d. d.0.0.0)
+
+pub parseTemplateType : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    (TypeTemplateProduction.Execution cap m a b r ↔ TypeTemplateProduction.Meaning cap m a b r) ×
+    (TypeTemplateResult.Result cap m a b r → TypeTemplateProduction.Meaning cap m a b r)
+parseTemplateType {cap} = (TypeTemplateProduction.agreement cap, λ d. d.0.0.0)

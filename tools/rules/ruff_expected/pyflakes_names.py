@@ -176,6 +176,8 @@ def after_an_unchecked_function(difference: Difference) -> bool:
     module = read(difference)
     if difference.only_in != "seedbed" or module is None:
         return False
+    if difference.both or difference.theirs:
+        return False
     for kinds in REVISITED:
         found = [node for node in ast.walk(module.tree) if isinstance(node, kinds)]
         if found:
@@ -192,6 +194,26 @@ def is_in_mangling_class(module: Module, node: ast.expr) -> bool:
     scopes = module.scopes_at(module.start(node))
     owner = next((scope for scope in scopes if isinstance(scope, ast.ClassDef)), None)
     return owner is not None and bool(owner.name.strip("_"))
+
+
+def mangled(module: Module, node: ast.expr) -> str:
+    scopes = module.scopes_at(module.start(node))
+    owner = next(scope.name for scope in scopes if isinstance(scope, ast.ClassDef))
+    name = node.id if isinstance(node, ast.Name) else ""
+    return f"_{owner.lstrip('_')}{name}"
+
+
+def parameter_names(scope: ast.AST) -> list[str]:
+    if not isinstance(scope, FUNCTIONS):
+        return []
+    return [node.arg for node in ast.walk(scope.args) if isinstance(node, ast.arg)]
+
+
+def is_bound_around(module: Module, node: ast.expr, name: str) -> bool:
+    inner = [scope for scope in module.scopes_at(module.start(node)) if not isinstance(scope, ast.Module)]
+    return any(
+        name in parameter_names(scope) or any(name in bound_names(own) for own in own_nodes(scope)) for scope in inner
+    )
 
 
 def bound_names(node: ast.AST) -> list[str]:
@@ -216,7 +238,10 @@ def a_private_name_read_in_a_class(difference: Difference) -> bool:
     ]
     if not found or not is_in_mangling_class(module, found[0]):
         return False
-    return any(found[0].id in bound_names(node) for node in own_nodes(module.tree))
+    if is_bound_around(module, found[0], found[0].id):
+        return False
+    bound = {name for node in own_nodes(module.tree) for name in bound_names(node)}
+    return found[0].id in bound and mangled(module, found[0]) not in bound
 
 
 def a_private_import_read_in_a_class(difference: Difference) -> bool:
@@ -230,6 +255,8 @@ def a_private_import_read_in_a_class(difference: Difference) -> bool:
         if isinstance(node, ast.alias) and module.start(node) <= place < module.end(node)
     ]
     if not names or not is_private(names[0]):
+        return False
+    if any(isinstance(scope, ast.ClassDef) and scope.name.strip("_") for scope in module.scopes_at(place)):
         return False
     reads = [node for node in ast.walk(module.tree) if isinstance(node, ast.Name) and node.id == names[0]]
     return bool(reads) and all(is_in_mangling_class(module, node) for node in reads)

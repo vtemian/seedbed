@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use join, Output, Item
 from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+from Rattle.seedbed_typescript.specs.AssignmentSpelling use Spelling
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional, Layout
@@ -22,7 +23,8 @@ pub data Shape (s : List ℕ) : ℕ → ℕ → View → Type 0 where
     yielding : {i j x : ℕ} {pre v : View} →
         Shape s x j v → Layout 230 (join pre v) → Shape s i j (add nil 230 i j (join pre v))
     pair : {i j k left op end right : ℕ} {v w : View} →
-        Shape s i left v → Assign k → Item ts.Left i left v → Shape s right j w → Layout 227 (join (add v k op end nil) w) →
+        Shape s i left v → (Assign k × Spelling s op end k) → Item ts.Left i left v → Shape s right j w →
+        Layout 227 (join (add v k op end nil) w) →
         Shape s i j (add nil 227 i j (join (add v k op end nil) w))
     comma : {i j left op end right : ℕ} {v w : View} →
         Shape s i left v → Shape s right j w → Layout 227 (join (add v 28 op end nil) w) →
@@ -63,7 +65,7 @@ assignment (operands.yielding {j = j} {x} flag d) =
     yielding (assignment d) (schema.yield-expression (star flag) (inr (x, j, roots.assignment d)))
 assignment (operands.assignment {i} {j} {left = l} {right = r} d target op rhs) =
     pair (base (binary.prove d.1)) op target (assignment rhs)
-        (binary.pair (i, l, roots.binary d.1) (grind only (op)) (r, j, roots.assignment rhs))
+        (binary.pair (i, l, roots.binary d.1) (grind only (op.0)) (r, j, roots.assignment rhs))
 assignment (operands.choice {i} {j} {left = l} {x = x} {mid} {y = y} d a b) =
     choice (binary.prove d.1) (assignment a) (assignment b)
         (conditional (i, l, roots.binary d.1) (x, mid, roots.assignment a) (y, j, roots.assignment b))

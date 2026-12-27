@@ -447,7 +447,7 @@ mod tests {
             out(&output),
             ["app/other.py:1:1: syntax-error: invalid syntax"]
         );
-        assert!(!err(&output).contains("fewer"), "{}", err(&output));
+        assert!(!err(&output).contains("commit it"), "{}", err(&output));
         assert!(
             !err(&output).contains("seedbed baseline"),
             "{}",
@@ -479,6 +479,286 @@ mod tests {
         let text = baseline(&root);
         assert!(!text.contains(RUN_KEY), "{text}");
         assert!(text.contains(GONE_KEY), "{text}");
+    }
+
+    const NAMES: [&str; 14] = [
+        "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india",
+        "juliett", "kilo", "lima", "mike", "november",
+    ];
+
+    fn holding(locals: usize) -> String {
+        let names = &NAMES[..locals];
+        let assigned: Vec<String> = names
+            .iter()
+            .map(|name| format!("    {name} = rows\n"))
+            .collect();
+        let assigned = assigned.concat();
+        format!(
+            "def load(rows: list[int]) -> object:\n{assigned}    return [{}]\n\n\n__all__ = [\"load\"]\n",
+            names.join(", ")
+        )
+    }
+
+    fn wide(widths: &[usize]) -> String {
+        let lines = NAMES.iter().zip(widths).map(|(name, width)| {
+            let opened = format!("{name} = \"x ");
+            let filler = "x".repeat(width - opened.len() - 1);
+            format!("{opened}{filler}\"\n")
+        });
+        let text = lines.collect::<Vec<_>>().concat();
+        format!(
+            "{text}\n__all__ = [\"{}\"]\n",
+            NAMES[..widths.len()].join("\", \"")
+        )
+    }
+
+    fn holds(path: &str, locals: usize) -> String {
+        format!("\"{path}::load holds {locals} local names (at most 8)\": 1")
+    }
+
+    fn too_long(width: usize, count: usize) -> String {
+        format!("\"a.py::line too long ({width} > 120)\": {count}")
+    }
+
+    fn passes(root: &Path, ci: Option<&str>) {
+        let output = seedbed_under(ci, root, &["check"]);
+        assert_eq!(
+            code(&output),
+            Some(0),
+            "{:?} {}",
+            out(&output),
+            err(&output)
+        );
+    }
+
+    #[test]
+    fn a_measurement_that_shrinks_passes_and_lowers_the_record() {
+        let root = recorded("shrinks", &[("a.py", &holding(13))]);
+        assert!(baseline(&root).contains(&holds("a.py", 13)));
+        write(&root, "a.py", &holding(12));
+        passes(&root, None);
+        let text = baseline(&root);
+        assert!(text.contains(&holds("a.py", 12)), "{text}");
+        assert!(!text.contains("load holds 13"), "{text}");
+        passes(&root, Some("1"));
+        write(&root, "a.py", &holding(13));
+        assert_eq!(code(&seedbed(&root, &["check"])), Some(1));
+    }
+
+    #[test]
+    fn a_measurement_that_grows_fails_and_leaves_the_record() {
+        let root = recorded("grows", &[("a.py", &holding(12))]);
+        let before = baseline(&root);
+        write(&root, "a.py", &holding(13));
+        for ci in [None, Some("1")] {
+            let output = seedbed_under(ci, &root, &["check"]);
+            assert_eq!(code(&output), Some(1));
+            assert_eq!(
+                out(&output),
+                ["a.py:1:1: function-size: load holds 13 local names (at most 8)"]
+            );
+            assert!(
+                err(&output).contains("function-size: 1 new (1 in the baseline)"),
+                "{}",
+                err(&output)
+            );
+            assert_eq!(baseline(&root), before);
+        }
+        assert_eq!(code(&seedbed(&root, &["baseline"])), Some(0));
+        assert_eq!(baseline(&root), before);
+        assert_eq!(code(&seedbed(&root, &["baseline", "--force"])), Some(0));
+        assert!(baseline(&root).contains(&holds("a.py", 13)));
+    }
+
+    #[test]
+    fn a_record_above_the_measurement_fails_under_ci() {
+        let root = recorded("shrinks_ci", &[("a.py", &holding(13))]);
+        let before = baseline(&root);
+        write(&root, "a.py", &holding(12));
+        let output = seedbed_under(Some("1"), &root, &["check"]);
+        assert_eq!(code(&output), Some(1));
+        assert!(out(&output).is_empty(), "{:?}", out(&output));
+        assert!(
+            err(&output).contains("run `seedbed baseline`"),
+            "{}",
+            err(&output)
+        );
+        assert!(
+            err(&output).contains("load holds 13 local names"),
+            "{}",
+            err(&output)
+        );
+        assert_eq!(baseline(&root), before);
+        assert_eq!(code(&seedbed(&root, &["baseline"])), Some(0));
+        assert!(baseline(&root).contains(&holds("a.py", 12)));
+        passes(&root, Some("1"));
+    }
+
+    #[test]
+    fn measurements_of_one_shape_are_matched_in_order() {
+        let root = recorded("same_shape", &[("a.py", &wide(&[140, 130]))]);
+        write(&root, "a.py", &wide(&[129, 135]));
+        passes(&root, None);
+        let text = baseline(&root);
+        assert!(text.contains(&too_long(129, 1)), "{text}");
+        assert!(text.contains(&too_long(135, 1)), "{text}");
+        assert!(!text.contains("(140 >"), "{text}");
+        assert!(!text.contains("(130 >"), "{text}");
+        write(&root, "a.py", &wide(&[129, 129]));
+        passes(&root, None);
+        assert!(baseline(&root).contains(&too_long(129, 2)));
+        write(&root, "a.py", &wide(&[129, 130]));
+        let output = seedbed(&root, &["check"]);
+        assert_eq!(code(&output), Some(1));
+        assert_eq!(
+            out(&output),
+            ["a.py:2:121: line-too-long: line too long (130 > 120)"]
+        );
+    }
+
+    #[test]
+    fn one_large_measurement_beside_recorded_ones_is_the_only_new_finding() {
+        let root = recorded("one_large", &[("a.py", &wide(&[130, 140]))]);
+        write(&root, "a.py", &wide(&[130, 140, 200]));
+        let output = seedbed(&root, &["check"]);
+        assert_eq!(code(&output), Some(1));
+        let long: Vec<String> = out(&output)
+            .into_iter()
+            .filter(|row| row.contains("line-too-long"))
+            .collect();
+        assert_eq!(
+            long,
+            ["a.py:3:121: line-too-long: line too long (200 > 120)"]
+        );
+        assert!(
+            err(&output).contains("line-too-long: 1 new (2 in the baseline)"),
+            "{}",
+            err(&output)
+        );
+    }
+
+    #[test]
+    fn a_shape_with_a_new_finding_keeps_its_whole_record() {
+        let root = recorded("kept_shape", &[("a.py", &wide(&[131, 146]))]);
+        let before = baseline(&root);
+        write(&root, "a.py", &wide(&[136, 146]));
+        keeps_record(&root, &before, &["check"], 1);
+        keeps_record(&root, &before, &["baseline"], 0);
+        write(&root, "a.py", &wide(&[150, 125]));
+        keeps_record(&root, &before, &["check"], 1);
+        keeps_record(&root, &before, &["baseline"], 0);
+        write(&root, "a.py", &wide(&[131, 146]));
+        passes(&root, Some("1"));
+    }
+
+    fn keeps_record(root: &Path, before: &str, arguments: &[&str], status: i32) {
+        let output = seedbed(root, arguments);
+        assert_eq!(code(&output), Some(status), "{}", err(&output));
+        assert!(baseline(root) == before, "{arguments:?} changed the record");
+    }
+
+    #[test]
+    fn a_measurement_that_was_not_looked_at_keeps_its_record() {
+        let files = [("a.py", holding(13)), ("b.py", holding(13))];
+        let files = files.each_ref().map(|(path, text)| (*path, text.as_str()));
+        let root = recorded("unseen_measure", &files);
+        write(&root, "a.py", &holding(12));
+        write(&root, "b.py", &holding(12));
+        let output = seedbed(&root, &["check", "a.py"]);
+        assert_eq!(code(&output), Some(0), "{}", err(&output));
+        let text = baseline(&root);
+        assert!(text.contains(&holds("a.py", 12)), "{text}");
+        assert!(text.contains(&holds("b.py", 13)), "{text}");
+        write(&root, "b.py", BROKEN);
+        for arguments in [&["baseline"][..], &["baseline", "--force"]] {
+            seedbed(&root, arguments);
+            assert_eq!(baseline(&root), text, "{arguments:?}");
+        }
+    }
+
+    const CALLED: &str = "def _doubled(value: int) -> int:\n    return value * value\n\n\ndef load(value: int) -> int:\n    return _doubled(value) + value\n\n\n__all__ = [\"load\"]\n";
+    const CALLED_IN_TWO: &str = "def _doubled(value: int) -> int:\n    print(value)\n    return value * value\n\n\ndef load(value: int) -> int:\n    return _doubled(value) + value\n\n\n__all__ = [\"load\"]\n";
+
+    fn inlined(statements: usize, place: &str) -> String {
+        format!(
+            "\"a.py::private '_doubled' has {statements} statement(s) (need >= 3); inline it at {place}\": 1"
+        )
+    }
+
+    #[test]
+    fn a_line_named_in_a_message_is_not_part_of_the_record() {
+        let shadowed = "import os\n\nfor os in []:\n    print(os)\n";
+        let again = "import json\nimport json\n\njson.dumps([])\n";
+        let early = "def load() -> None:\n    print(total)\n    global total\n\n\nload()\n";
+        let files = [
+            ("a.py", CALLED),
+            ("b.py", shadowed),
+            ("c.py", again),
+            ("d.py", early),
+        ];
+        let root = recorded("named_line", &files);
+        let before = baseline(&root);
+        let keys = [
+            inlined(1, "a.py"),
+            "\"b.py::import `os` shadowed by loop variable\": 1".to_owned(),
+            "\"c.py::redefinition of unused `json`\": 1".to_owned(),
+            "\"d.py::total is used before the global declaration\": 1".to_owned(),
+        ];
+        for key in keys {
+            assert!(before.contains(&key), "{key}\n{before}");
+        }
+        for (path, text) in files {
+            write(&root, path, &format!("print()\n\n\n{text}"));
+        }
+        let output = seedbed_under(Some("1"), &root, &["check"]);
+        let rows = out(&output);
+        assert!(
+            rows.iter()
+                .all(|row| !row.contains("line ") && !row.contains("inline it")),
+            "{rows:?}"
+        );
+        assert!(
+            !err(&output).contains("run `seedbed baseline`"),
+            "{}",
+            err(&output)
+        );
+        let moved = out(&seedbed(&root, &["survey", "--rows"])).join("\n");
+        assert!(moved.contains("inline it at a.py:9"), "{moved}");
+    }
+
+    #[test]
+    fn a_record_that_names_a_line_still_holds_until_it_is_written_again() {
+        let root = recorded("old_line", &[("a.py", CALLED)]);
+        let new = baseline(&root);
+        let old = new.replace(&inlined(1, "a.py"), &inlined(1, "a.py:38"));
+        assert_ne!(old, new);
+        write(&root, "seedbed/baseline.json", &old);
+        for ci in [Some("1"), None] {
+            passes(&root, ci);
+            assert_eq!(baseline(&root), old);
+        }
+        assert_eq!(code(&seedbed(&root, &["baseline"])), Some(0));
+        assert_eq!(baseline(&root), new);
+    }
+
+    #[test]
+    fn a_measurement_below_a_minimum_may_only_rise() {
+        let root = recorded("rises", &[("a.py", CALLED)]);
+        write(&root, "a.py", CALLED_IN_TWO);
+        let rows = out(&seedbed(&root, &["check"]));
+        assert!(
+            rows.iter().all(|row| !row.contains("short-functions")),
+            "{rows:?}"
+        );
+        assert_eq!(code(&seedbed(&root, &["baseline"])), Some(0));
+        let text = baseline(&root);
+        assert!(text.contains(&inlined(2, "a.py")), "{text}");
+        write(&root, "a.py", CALLED);
+        let rows = out(&seedbed(&root, &["check"]));
+        assert!(
+            rows.iter().any(|row| row.contains("short-functions")),
+            "{rows:?}"
+        );
     }
 
     #[cfg(unix)]

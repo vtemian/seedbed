@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
 use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.TypeTemplateResult as template-result
 use Rattle.seedbed_typescript.specs.AssertionResult as assertion-result
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.TupleElementResult as tuple-element
@@ -985,3 +986,27 @@ pub parser-types-parse_tuple-returns-clause-choice :
 parser-types-parse_tuple-returns-clause-choice known =
     let d = parser-types-parse_tuple-returns-clause-derivation known in
     tuple-result.result (grind) (d.0, links.supply (links.TupleCalls d.0) d.1)
+
+pub parser-types-parse_template_type-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_template_type-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation known in
+    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+
+pub parser-types-parse_template_type-returns-then-not-at-clause-choice :
+    needs.parser-types-parse_template_type-returns-then-not-at-clause-choice-goal
+parser-types-parse_template_type-returns-then-not-at-clause-choice known =
+    let d = parser-types-parse_template_type-returns-then-not-at-clause-derivation known in
+    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+
+pub parser-types-parse_template_type-returns-then-last-clause-choice :
+    needs.parser-types-parse_template_type-returns-then-last-clause-choice-goal
+parser-types-parse_template_type-returns-then-last-clause-choice known =
+    let d = parser-types-parse_template_type-returns-then-last-clause-derivation known in
+    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)
+
+pub parser-types-parse_template_type-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_template_type-returns-in_err-progress-clause-choice-goal
+parser-types-parse_template_type-returns-in_err-progress-clause-choice known =
+    let d = parser-types-parse_template_type-returns-in_err-progress-clause-derivation known in
+    template-result.result (grind) (d.0, links.supply (links.TypeTemplateCalls d.0) d.1)

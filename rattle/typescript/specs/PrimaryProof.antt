@@ -2,9 +2,9 @@ from RattleGenerated.Prelude use Bool, None, Some, true, false, ℕ, Ok, Err, co
 mod PrimaryProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use
-    Step, Skip, Emit, Take, Ident, IdentifierName, issue, mark, close, depth-limit, enter
+    Step, Skip, Emit, Take, Ident, IdentifierName, mark, close, depth-limit, enter
 from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
-from Rattle.seedbed_typescript.specs.AtomStart use Regex, End
+from Rattle.seedbed_typescript.specs.AtomStart use missing-expression, Regex, End
 from Rattle.seedbed_typescript.specs.SuperProof cap use Base, base
 from Rattle.seedbed_typescript.specs.ItemRules cap use Items
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ListCalls, PrimaryCalls, GroupCalls
@@ -57,7 +57,7 @@ constructor _ a _ c _ s l u = l.2 c s (rw (move.skip {a = enter a} l.1 u.1) u.2)
 abbrev Outcome : Bool → Bool → Target → Clause
 Outcome _ _ pick.literal _ a b r = Emit a.token.kind a b × r ≡ Ok tt
 Outcome ctor _ pick.base mode a b r = Base ctor mode a b r
-Outcome _ _ pick.reject _ a b r = b ≡ a × r ≡ Err (issue a.token 1109)
+Outcome _ _ pick.reject _ a b r = b ≡ a × r ≡ Err (missing-expression a)
 Outcome _ _ pick.meta mode a b r = Wrap 237 Meta mode a b r
 Outcome _ _ pick.dynamic _ a b r = Emit 102 a b × r ≡ Ok tt
 Outcome _ _ pick.limit _ a b r = b ≡ a × r ≡ Err (depth-limit a)
@@ -113,7 +113,7 @@ plan _ _ (atoms.super-error {p} _ h None e) _ =
     (p, h, inl (e.1.0, grind only (e.0), inr (e.0, grind only (e.1.1))))
 plan _ _ (atoms.super-error {p} _ h (Some r) e) child =
     (p, h, inr (e.0, r, child _ refl, grind only (e.1)))
-plan _ _ (atoms.import-target _ _ e) _ = (e.0, grind only (e.1))
+plan _ _ (atoms.import-target _ hit e) _ = (e.0, grind only (hit, e.1))
 plan _ _ {a = a} {b} {r} (atoms.meta {p} {q} {x} _ _ h k d end) _ =
     (x, (p, q, h, k, d), items.wrap a 237 x b r end)
 plan _ _ (atoms.dynamic _ _ _ h) _ = (h, refl)
@@ -129,7 +129,7 @@ plan _ _ (atoms.decorated _ _ _) sub = sub _ refl
 plan _ _ (atoms.class _ _ _ _) sub = sub _ refl
 plan _ _ (atoms.template _ _) sub = sub _ refl
 plan _ _ (atoms.regex _ d) _ = d
-plan _ _ (atoms.reserved _ e) _ = (e.0, grind only (e.1))
+plan _ _ (atoms.reserved hit e) _ = (e.0, grind only (hit, e.1))
 plan _ _ (atoms.name _ d) _ = d
 plan _ _ (atoms.invalid _ e) _ = (e.0, grind only (e.1))
 

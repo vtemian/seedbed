@@ -18,6 +18,7 @@ from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
 from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+from Rattle.seedbed_typescript.specs.AssignmentSpelling use Spelling
 use Rattle.seedbed_typescript.specs.BinaryFields cap as operators
 use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
 
@@ -30,7 +31,7 @@ pub data Shape (s : List ℕ) : ℕ → ℕ → View → Type 0 where
     yielding : {i j x : ℕ} {pre v : View} → Star pre → Shape s x j v →
         Shape s i j (add nil 230 i j (join pre v))
     assignment : {i j k left op end right : ℕ} {v w : View} →
-        operators.Tree 1 i left v → Item Left i left v → Assign k → Shape s right j w →
+        operators.Tree 1 i left v → Item Left i left v → (Assign k × Spelling s op end k) → Shape s right j w →
         Shape s i j (add nil 227 i j (join (add v k op end nil) w))
     choice : {i j left q qe x mid colon ce y : ℕ} {v w z : View} →
         operators.Tree 1 i left v → Shape s x mid w → Shape s y j z →
@@ -109,13 +110,15 @@ build (value {allow} {a} {b}) (node (assign {p = p} {q} {x} head k target op _ e
     let first = run left in
     let now = advance (enter a) p cur first in
     let root = field Left (enter a) p cur.1 first.0 (span head.1) target in
+    let spelling = (v.3 cur.0 p.token.kind p.token.end).0 (k, refl, refl) in
     let at-left : Item Left a.token.start p.end v.0 = rw (agree (enter a) p v.2 root.2) root.1 in
     let move = emit {a = p} {b = q} {k = p.token.kind} op in
     let w = build value (calls (operand-in allow q x (Ok tt)) (inr (inr refl))) (advance p q now move) in
     let out = merge a q x (merge a p q v.2 (leaf p.token.kind p q op)) w.2 in
     let rows = join (add v.0 p.token.kind p.token.start p.token.end nil) w.0 in
     (add nil 227 a.token.start b.end rows,
-     assignment {right = q.token.start} v.1 at-left k (grind only ((first.1 cur.0).3, op.1, w.1, end)),
+     assignment {right = q.token.start} v.1 at-left (k, rw ((first.1 cur.0).3) spelling)
+        (grind only ((first.1 cur.0).3, op.1, w.1, end)),
      finish a x (enter b) 227 out end)
 build (value {allow} {a} {b}) (node (conditional {p = p} {q} {x} {y} {z} d _ _ op _ end) calls) = λ cur.
     let left = calls (precedence 1 (enter a) p) (inr (inl refl)) in

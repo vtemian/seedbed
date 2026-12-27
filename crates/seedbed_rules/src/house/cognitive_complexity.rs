@@ -2,6 +2,7 @@ use seedbed_python::{ExceptHandler, Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Field};
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -38,8 +39,9 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let score = score(file.ast, function);
         if score > MAX_SCORE {
             let name = file.ast.function_name(function).unwrap_or_default();
-            let message =
-                format!("{name} has a cognitive complexity of {score} (at most {MAX_SCORE})");
+            let message = Message::from(format!("{name} has a cognitive complexity of "))
+                .above_maximum(score)
+                .text(&format!(" (at most {MAX_SCORE})"));
             let subject = file.ast.dotted_name(function).unwrap_or_default();
             found.push_named(file, function, &subject, message);
         }

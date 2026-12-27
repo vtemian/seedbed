@@ -31,6 +31,11 @@ pub mod Forest
 pub mod ForestCheck
 pub mod SiblingScan
 pub mod DescendantScan
+pub mod SyntaxOrder
+pub mod SyntaxScan
+pub mod TypeChecks
+pub mod TupleIssues
+pub mod SyntaxFile
 pub mod ModuleIndicator
 pub mod MetaProperty
 pub mod ExternalFile
@@ -125,6 +130,8 @@ pub mod PowerAgreement
 pub mod TypeEntry
 pub mod EntryReplay
 pub mod Restart
+pub mod AngleScan
+pub mod TypeGap
 pub mod TypeArguments
 pub mod TypeArgumentRestart
 pub mod AnnotationRules
@@ -186,6 +193,10 @@ pub mod Assignments
 pub mod DispatchRules
 pub mod AtomicRules
 pub mod Derivations
+pub mod Phrases
+pub mod CommaGrammar
+pub mod RequiredGrammar
+pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart
 pub mod YieldAgreement
@@ -374,6 +385,7 @@ pub mod OperandReplay
 pub mod SeparatedReplay
 pub mod UnionReplay
 pub mod Cursor
+pub mod AssignmentSpelling
 pub mod Tracking
 pub mod Transitions
 pub mod GrowthAt
@@ -723,6 +735,9 @@ pub mod UnionAgreement
 pub mod TypeResult
 pub mod TypeProduction
 pub mod TemplateTypeAgreement
+pub mod TypeTemplateSpan
+pub mod TypeTemplateProduction
+pub mod TypeTemplateResult
 pub mod LiteralAgreement
 pub mod MappedAgreement
 pub mod ReferenceAgreement

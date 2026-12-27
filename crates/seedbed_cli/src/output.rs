@@ -174,7 +174,11 @@ pub(crate) fn timings(analysis: &Analysis, total: Duration) -> String {
     text
 }
 
-pub(crate) fn advice(counts: &BTreeMap<&str, u64>, rules: &[&Rule], baseline: &Baseline) -> String {
+pub(crate) fn advice(
+    counts: &BTreeMap<&str, usize>,
+    rules: &[&Rule],
+    baseline: &Baseline,
+) -> String {
     let mut text = String::new();
     for rule in rules {
         if let Some(count) = counts.get(rule.name) {

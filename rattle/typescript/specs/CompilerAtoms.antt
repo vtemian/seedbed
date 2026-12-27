@@ -119,3 +119,30 @@ TupleEnd k = (k ≡ 1) ⊎ (k ≡ 24)
 
 abbrev pub TupleOptional : ℕ → ℕ → ℕ → Type 0
 TupleOptional k i j = k ≡ tuple_nullable × i ≡ j
+
+abbrev pub template_head : ℕ
+template_head = 16
+
+abbrev pub template_middle : ℕ
+template_middle = 17
+
+abbrev pub template_tail : ℕ
+template_tail = 18
+
+abbrev pub template_brace : ℕ
+template_brace = 20
+
+abbrev pub template_tagged : Bool
+template_tagged = false
+
+abbrev pub template_expected : ℕ
+template_expected = 1005
+
+abbrev pub template_root : ℕ
+template_root = 204
+
+abbrev pub template_span : ℕ
+template_span = 205
+
+abbrev pub TemplateMore : ℕ → Type 0
+TemplateMore k = k ≡ template_middle

@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl
 from Prim.Native.Nat use zero, suc
 mod BaseDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, mark, issue
-from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.TypeEntry cap use BaseStart, missing-type
 from Rattle.seedbed_typescript.specs.Types use Literals, InvalidBase
 from Rattle.seedbed_typescript.specs.TypeForms cap use Star
 from Rattle.seedbed_typescript.specs.AtomicRules cap use Atomic, Question
@@ -92,8 +92,10 @@ total a cur inputs evaluate =
         literals.Start a ⊎ literals.All a) ⊎ Special a = grind only (cur.1) in
     elim cases [
       | inl (inl hit) ↦
-          let r = Err (issue a.token 1110) in
-          simple a a r (fail cap 1110 a cur.0 (grind only (hit))) (λ ok. absurd (grind only (ok)))
+          let r = Err (missing-type a) in
+          let basic = fail cap 1110 a cur.0 (grind only (hit)) in
+          simple a a r (basic.0, basic.1, grind only (basic.2), λ ok. absurd (grind only (ok)))
+              (λ ok. absurd (grind only (ok)))
               (absent a a r (grind only (hit))) (nonliteral a a r (grind only (hit)))
               (λ h. absurd (grind only (hit, h))) (λ _. (refl, refl)) (grind only (hit))
       | inl (inr (inl hit)) ↦

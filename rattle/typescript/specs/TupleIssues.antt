@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, List, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_or, get_elem?-eq-get_or
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc
+from Rattle.seedbed_typescript.specs.SyntaxOrder use Issue, NoLater
+
+abbrev Empty : View → Type 0
+Empty v = v ≡ nil
+
+abbrev Leaf : ℕ → (View → Type 0) → View → Type 0
+Leaf _ _ nil = ⊥
+Leaf k earlier (add pre j _ _ kids) = j ≡ k × kids ≡ nil × earlier pre
+
+abbrev pub Markers : View → Type 0
+Markers = Leaf 58 (Leaf 80 (Leaf 26 Empty))
+
+abbrev Row : List Node → ℕ → Node → ℕ → (ℕ → Type 0) → ℕ → Type 0
+Row xs lo d k earlier hi =
+    let n = get_or xs (hi - 1) d in
+    lo < hi × n.kind ≡ k × n.first + 1 ≡ hi × earlier (hi - 1)
+
+abbrev pub Flags : List Node → Node → ℕ → Type 0
+Flags xs n = Row xs n.first n 58 (Row xs n.first n 80 (Row xs n.first n 26 (λ i. i ≡ n.first)))
+
+abbrev Equiv : List Node → ℕ → (ℕ → Type 0) → (View → Type 0) → Type 0
+Equiv xs lo check spec = (hi : ℕ) (v : View) → Means xs lo hi v → check hi ↔ spec v
+
+base : (xs : List Node) (lo : ℕ) → Equiv xs lo (λ i. i ≡ lo) Empty
+base _ _ _ _ empty = (λ _. refl, λ _. refl)
+base _ _ _ _ (snoc _ _ left right _ _) = grind only (left, right)
+
+vacant : {xs : List Node} {lo hi : ℕ} {v : View} → Means xs lo hi v → lo ≡ hi ↔ Empty v
+vacant empty = (λ _. refl, λ _. refl)
+vacant (snoc _ _ left right _ _) = grind only (left, right)
+
+leaf : {xs : List Node} {lo : ℕ} {check : ℕ → Type 0} {spec : View → Type 0} →
+    (d : Node) (k : ℕ) → Equiv xs lo check spec → Equiv xs lo (Row xs lo d k check) (Leaf k spec)
+leaf _ _ _ _ _ empty = (λ h. absurd (grind only (h.0)), λ h. absurd h)
+leaf {xs} d _ eq _ _ (snoc {i = i} {n} {children = v} hit room left right pre kids) =
+    let row : get_or xs i d ≡ n = grind only (hit, get_elem?-eq-get_or xs d room) in
+    let leaf : n.first ≡ i ↔ Empty v = vacant kids in
+    grind only (row, leaf, eq _ _ pre, left, right)
+
+abbrev Candidate : ℕ → ℕ → Type 0 → ℕ → ℕ → ℕ → Issue → Type 0
+Candidate start stop both k i j x =
+    (both × x ≡ (start, 190, stop)) ⊎
+    (k ≡ 191 × x ≡ (i, 191, j)) ⊎ (k ≡ 192 × x ≡ (i, 192, j))
+
+abbrev Best : ℕ → ℕ → Type 0 → ℕ → ℕ → ℕ → Issue → Type 0
+Best start stop both k i j x =
+    Candidate start stop both k i j x ×
+    ((y : Issue) → Candidate start stop both k i j y → NoLater x y)
+
+abbrev Choice : ℕ → ℕ → Type 0 → ℕ → ℕ → ℕ → Issue → Type 0
+Choice start stop both k i j x =
+    let member = both × ((¬ (k ≡ 191) × ¬ (k ≡ 192)) ⊎ start ≤ i) in
+    (member × x ≡ (start, 190, stop)) ⊎
+    (¬ member × ((k ≡ 191 × x ≡ (i, 191, j)) ⊎ (k ≡ 192 × x ≡ (i, 192, j))))
+
+minimum : {start stop : ℕ} {both : Type 0} {k i j : ℕ} {x : Issue} →
+    Choice start stop both k i j x ↔ Best start stop both k i j x
+minimum {start} {stop} {i = i} {j} =
+    (λ h. (grind only (h), λ _ d. grind only (h, d)),
+     λ h. grind only (h.0, h.1 (start, 190, stop), h.1 (i, 191, j), h.1 (i, 192, j)))
+
+abbrev pub Local : ℕ → ℕ → View → Issue → Type 0
+Local _ _ nil _ = ⊥
+Local start stop (add pre k i j _) x = Best start stop (Markers pre) k i j x
+
+pub unique : {start stop : ℕ} {v : View} {x y : Issue} →
+    Local start stop v x → Local start stop v y → x ≡ y
+unique {v = nil} h _ = absurd h
+unique {v = add _ _ _ _ _} a b = grind only (a.0, b.0, a.1 _ b.0, b.1 _ a.0)
+
+abbrev pub At : List Node → ℕ → Node → Issue → Type 0
+At xs i n x =
+    let ty = get_or xs (i - 1) n in
+    n.first < i × ty.first < i × Choice n.start n.end (Flags xs n ty.first) ty.kind ty.start ty.end x
+
+pub agree : {xs : List Node} {i : ℕ} {n : Node} {v : View} →
+    Means xs n.first i v → (x : Issue) → At xs i n x ↔ Local n.start n.end v x
+agree empty _ = (λ h. absurd (grind only (h.0)), λ h. absurd h)
+agree {xs} {n = n} (snoc {i = j} {n = m} {siblings = pre-v} hit room left right pre _) x =
+    let row : get_or xs j n ≡ m = grind only (hit, get_elem?-eq-get_or xs n room) in
+    let flags = leaf n 58 (leaf n 80 (leaf n 26 (base xs n.first))) _ _ pre in
+    let best = minimum {start = n.start} {stop = n.end} {both = Markers pre-v}
+        {k = m.kind} {i = m.start} {j = m.end} {x = x} in
+    grind only (row, flags, left, right, best)

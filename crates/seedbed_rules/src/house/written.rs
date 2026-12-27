@@ -43,7 +43,8 @@ impl Written {
     }
 }
 
-pub(crate) fn written(ast: &Ast, annotation: NodeId) -> String {
+#[must_use]
+pub fn written(ast: &Ast, annotation: NodeId) -> String {
     let range = ast.range(annotation);
     let strings = strings(ast, annotation);
     let tokens = ast.tokens();

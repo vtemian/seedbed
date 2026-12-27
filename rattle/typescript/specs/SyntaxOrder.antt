@@ -1,0 +1,96 @@
+from RattleGenerated.Prelude use ℕ, List, ⊤, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌, ◌<◌
+from native.List use get_elem?
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
+
+abbrev pub Issue : Type 0
+Issue = ℕ × ℕ × ℕ
+
+abbrev pub Check : Type 1
+Check = ℕ → ℕ → ℕ → View → Issue → Type 0
+
+abbrev pub Earlier : Issue → Issue → Type 0
+Earlier x y = (x.0 < y.0) ⊎ (x.0 ≡ y.0 × x.1 < y.1)
+
+abbrev pub NoLater : Issue → Issue → Type 0
+NoLater x y = (x.0 < y.0) ⊎ (x.0 ≡ y.0 × x.1 ≤ y.1)
+
+abbrev At : Check → (Issue → Type 0) → ℕ → ℕ → ℕ → View → Type 0
+At test p k start stop kids = (x : Issue) → test k start stop kids x → p x
+
+unfoldable pub All : Check → (Issue → Type 0) → View → Type 0
+All _ _ nil = ⊤
+All test p (add pre k start stop kids) =
+    All test p pre × At test p k start stop kids × All test p kids
+
+pub data First (test : Check) (x : Issue) : View → Type 0 where
+    sibling : {pre kids : View} {k start stop : ℕ} →
+        First test x pre → At test (NoLater x) k start stop kids → All test (NoLater x) kids →
+        First test x (add pre k start stop kids)
+    root : {pre kids : View} {k start stop : ℕ} →
+        All test (Earlier x) pre → test k start stop kids x → At test (NoLater x) k start stop kids →
+        All test (NoLater x) kids → First test x (add pre k start stop kids)
+    child : {pre kids : View} {k start stop : ℕ} →
+        All test (Earlier x) pre → At test (Earlier x) k start stop kids → First test x kids →
+        First test x (add pre k start stop kids)
+
+abbrev pub Row : Check → List Node → ℕ → ℕ → Issue → Type 0
+Row test xs first i x = (n : Node) × (kids : View) × get_elem? xs i ≡ some n ×
+    n.first ≡ first × Means xs first i kids × test n.kind n.start n.end kids x
+
+abbrev pub Wins : ℕ → ℕ → Issue → ℕ → ℕ → Issue → Type 0
+Wins a i x b j y = Earlier x y ⊎ (NoLater x y × ((a < b) ⊎ (a ≡ b × j ≤ i)))
+
+pub trans : {a i b j c h : ℕ} {x y z : Issue} →
+    Wins a i x b j y → Wins b j y c h z → Wins a i x c h z
+trans p q = grind only (p, q)
+
+pub total : {a i b j : ℕ} {x y : Issue} → ¬ (Wins a i x b j y) → Wins b j y a i x
+total h = grind only (h)
+
+pub all : {test : Check} {xs : List Node} {lo hi : ℕ} {v : View} {p : Issue → Type 0} →
+    Means xs lo hi v → ((b j : ℕ) (y : Issue) → lo ≤ b → b ≤ j → j < hi → Row test xs b j y → p y) →
+    All test p v
+unfolding All
+all empty _ = grind
+all (snoc {i = i} {n} {children = kids} hit _ left inside pre below) ok =
+    (all pre (λ b j y l m u. ok b j y l m (grind only (u, inside))),
+     λ y here. ok n.first i y left inside (grind) (n, kids, hit, refl, below, here),
+     all below (λ b j y l m u. ok b j y (grind only (left, l)) m (grind only (u))))
+
+abbrev pub Minimum : Check → List Node → ℕ → ℕ → ℕ → Issue → Type 0
+Minimum test xs hi a i x = i < hi × Row test xs a i x ×
+    ((b j : ℕ) (y : Issue) → j < hi → Row test xs b j y → Wins a i x b j y)
+
+pub first : {test : Check} {xs : List Node} {top lo hi a i : ℕ} {x : Issue} {v : View} →
+    Means xs lo hi v → lo ≤ i → i < hi → hi ≤ top → Minimum test xs top a i x → lo ≤ a × First test x v
+first empty l u _ _ = absurd (grind only (l, u))
+first {test} {a = a} {i} {x} (snoc {i = j} {n} {children = kids} hit _ left inside pre below) l u room best =
+    let entry = best.1 in
+    let wins : At test (Wins a i x n.first j) n.kind n.start n.end kids =
+        λ y here. best.2 n.first j y (grind only (room)) (n, kids, hit, refl, below, here) in
+    let later : At test (NoLater x) n.kind n.start n.end kids =
+        λ y here. grind only (wins y here) in
+    let after = all {test = test} {p = NoLater x} below (λ b h y _ _ high r.
+        grind only (best.2 b h y (grind only (high, room)) r)) in
+    let cases : (i < n.first) ⊎ (i ≡ j) ⊎ (n.first ≤ i × i < j) = grind only (u) in
+    elim cases [
+      | inl early ↦
+          let old = first pre l early (grind only (inside, room)) best in
+          (old.0, sibling old.1 later after)
+      | inr (inl eq) ↦
+          let same : entry.0 ≡ n = grind only (entry.2, hit, eq) in
+          let start : a ≡ n.first = grind only (same, entry.3) in
+          let shape : entry.1 ≡ kids = unique (rw (start, eq) at entry.4) below in
+          (grind only (left, start), root (all pre (λ b h y _ mid high r.
+              grind only (best.2 b h y (grind only (high, inside, room)) r, start, mid, high)))
+              (rw (same, shape) at entry.5) later after)
+      | inr (inr nested) ↦
+          let inner = first below nested.0 nested.1 (grind only (room)) best in
+          let low = inner.0 in
+          (grind only (left, low), child (all pre (λ b h y _ mid high r.
+              grind only (best.2 b h y (grind only (high, inside, room)) r, low, mid, high)))
+              (λ y here. grind only (wins y here, low, nested.1))
+              inner.1)
+    ]

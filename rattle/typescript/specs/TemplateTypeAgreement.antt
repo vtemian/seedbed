@@ -30,7 +30,7 @@ many : {tail : Bool} {v : View} → Spans tail v → Many TemplateLiteralTypeSpa
 many empty = schema.empty
 many (span d _) = schema.append (many d) refl
 
-live : {a b : Parser} → Entry a b (Ok tt) → Live a
+pub live : {a b : Parser} → Entry a b (Ok tt) → Live a
 live (enter body _) eof =
     let bad = body.3 (grind only (body.0.0)) (inl eof) in
     grind only (bad)

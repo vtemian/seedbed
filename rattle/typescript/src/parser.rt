@@ -35,6 +35,8 @@ ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.Restart as restart };
+ghost { use Rattle.seedbed_typescript.specs.AngleScan as balance };
+ghost { use Rattle.seedbed_typescript.specs.TypeGap as missing };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
@@ -132,6 +134,18 @@ fn append_nodes(out: &mut Vec<Node>, src: &[Node]) -> bool
         i += 1;
     }
     true
+}
+
+#[total]
+fn group_atom(k: usize) -> bool
+    ensures kinds { result ≡ missing.basic k }
+    ensures atom { result ≡ missing.atom k }
+{
+    matches!(
+        k,
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW | NUMERIC_LITERAL..=STRING_LITERAL
+        | NO_SUBSTITUTION_TEMPLATE_LITERAL | FALSE_KW | NULL_KW | THIS_KW | TRUE_KW | VOID_KW
+    )
 }
 
 #[total]
@@ -270,12 +284,169 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn missing_group(&self, t: Token) -> usize
+        requires { missing.Opening t.kind }
+        ensures body { result ≡ missing.read self.now t }
+    {
+        let first = self.scan_at(t.end).0;
+        if first.kind == GREATER_THAN {
+            return if t.kind == OPEN_PAREN { 0 } else { t.end };
+        }
+        let next = self.scan_at(first.end).0;
+        prove! { first ≡ missing.peek self.now t.end × next ≡ missing.peek self.now first.end };
+        if t.kind != OPEN_BRACE && next.kind == GREATER_THAN && group_atom(first.kind) {
+            return first.end;
+        }
+        prove! {
+            ¬ (t.kind ≡ 19) → missing.atom first.kind ≡ true → ¬ (next.kind ≡ 32)
+        };
+        if t.kind == OPEN_BRACKET && first.kind == DOT_DOT_DOT && group_atom(next.kind)
+            && self.scan_at(next.end).0.kind == GREATER_THAN
+        {
+            return next.end;
+        }
+        prove! { missing.read self.now t ≡ missing.marked self.now t.kind first next };
+        let colon = if next.kind == QUESTION { self.scan_at(next.end).0 } else { next };
+        if t.kind == OPEN_BRACKET && next.kind == QUESTION
+            && colon.kind == GREATER_THAN && group_atom(first.kind)
+        {
+            return next.end;
+        }
+        let name = if t.kind == OPEN_BRACE {
+            is_name(first.kind)
+        } else {
+            matches!(first.kind, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+        };
+        prove! { name ≡ missing.key t.kind first.kind × colon ≡ missing.colon self.now next };
+        if !name || colon.kind != COLON {
+            return 0;
+        }
+        let value = self.scan_at(colon.end).0;
+        prove! { value ≡ missing.peek self.now colon.end };
+        if !group_atom(value.kind) || self.scan_at(value.end).0.kind != GREATER_THAN {
+            return 0;
+        }
+        value.end
+    }
+
+    #[total]
+    fn angle_step(&self, gap: usize, i: usize, stack: &mut Vec<usize>) -> (bool, usize)
+        ensures action {
+            (result.0, result.1, stack.new) ≡ balance.step self.now gap i stack.old
+        }
+    {
+        let t = self.scan_at(i).0;
+        let size = stack.len();
+        if t.end <= i || (i <= gap && gap < t.end
+            && (t.start != gap || t.kind != COMMA || size == 0))
+        {
+            return (false, 0);
+        }
+        prove! { balance.Visible gap i stack.old t × t ≡ (doc_scan.ahead self.now i).0 };
+        if t.kind == LESS_THAN {
+            stack.push(GREATER_THAN);
+            return (true, t.end);
+        }
+        if i > gap && matches!(t.kind, OPEN_PAREN | OPEN_BRACKET | OPEN_BRACE) {
+            if i - gap == 1 {
+                let stop = self.missing_group(t);
+                if stop >= t.end {
+                    return (true, stop);
+                }
+            }
+            prove! { missing.edge self.now gap i t < t.end };
+            stack.push(t.kind + 1);
+            return (true, t.end);
+        }
+        prove! { 0 < balance.pair t.kind → i ≤ gap };
+        let expected = if size == 0 { 0 } else { stack[size - 1] };
+        prove! { expected ≡ balance.top stack.old };
+        if matches!(t.kind, GREATER_THAN | CLOSE_PAREN | CLOSE_BRACKET | CLOSE_BRACE) {
+            prove! { balance.closing t.kind ≡ true × balance.pair t.kind ≡ 0 };
+            if size == 0 || expected != t.kind {
+                return (false, 0);
+            }
+            if size == 1 && t.kind == GREATER_THAN && gap < t.start {
+                return (false, t.end);
+            }
+            stack.truncate(size - 1);
+            if t.kind == CLOSE_PAREN {
+                let arrow = self.scan_at(t.end).0;
+                if arrow.kind == EQUALS_GREATER_THAN {
+                    return (true, arrow.end);
+                }
+            }
+            prove! { balance.resume self.now t ≡ t.end };
+            return (true, t.end);
+        }
+        prove! { balance.closing t.kind ≡ false };
+        if is_name(t.kind) || t.kind == DOT || t.kind == COMMA
+            || (t.kind == DOT_DOT_DOT && matches!(expected, CLOSE_PAREN | CLOSE_BRACKET))
+            || (matches!(expected, CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET)
+                && matches!(t.kind, SEMICOLON | QUESTION | COLON | AMPERSAND | BAR
+                    | NUMERIC_LITERAL..=STRING_LITERAL | NO_SUBSTITUTION_TEMPLATE_LITERAL))
+        {
+            prove! { balance.plain t.kind expected ≡ true };
+            return (true, t.end);
+        }
+        prove! { balance.plain t.kind expected ≡ false };
+        (false, 0)
+    }
+
+    #[total]
+    fn matching_angle(&self, start: usize, gap: usize) -> usize
+        ensures close { balance.Result self.now start gap result }
+    {
+        if gap < start {
+            return 0;
+        }
+        let mut i = start;
+        let mut stack = Vec::new();
+        let mut fuel = self.source.len();
+        while fuel > 0 {
+            let action = self.angle_step(gap, i, &mut stack);
+            if !action.0 {
+                return action.1;
+            }
+            i = action.1;
+            fuel -= 1;
+        }
+        0
+    }
+
+    #[total]
+    fn nested_close(&self, start: usize, offset: usize) -> usize
+        ensures choice { restart.Closing start offset self.now result }
+    {
+        if self.token.kind != COMMA || self.token.start != offset
+            || self.end <= start || self.end - start <= 2
+        {
+            return 0;
+        }
+        let previous = crate::ascii::byte_at(self.source, self.end - 1);
+        if previous != b'<' && previous != b',' {
+            return 0;
+        }
+        let stop = self.matching_angle(start + 1, offset);
+        if stop > 0 && self.scan_at(stop).0.kind == GREATER_THAN {
+            stop
+        } else {
+            0
+        }
+    }
+
+    #[total]
     fn reopen(&mut self, saved: Checkpoint, start: usize, error: Diagnostic) -> bool
         ensures choice { restart.Retry saved start self.old error result self.new }
     {
+        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth >= 2 {
+            self.nested_close(start, error.offset)
+        } else {
+            0
+        };
         let missing = error.code == 1110
             && self.depth > saved.depth
-            && self.depth - saved.depth == 1
+            && (self.depth - saved.depth == 1 || stop > 0)
             && start < error.offset
             && error.offset < self.source.len();
         self.restore(saved);
@@ -284,6 +455,9 @@ impl<'a> Parser<'a> {
         }
         self.reset(error.offset);
         self.token.kind = LESS_THAN;
+        if self.token.end < stop {
+            self.token.end = stop;
+        }
         true
     }
 
@@ -894,6 +1068,79 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
     };
+
+    #[test]
+    fn nested_omission_matches_its_own_list() {
+        fn close(s: &[u8], gap: usize) -> usize {
+            pass(s, false, &[], false).0.matching_angle(0, gap)
+        }
+        assert_eq!(close(b"A<,T>>", 2), 5);
+        assert_eq!(close(b"A<B<,>>>", 4), 7);
+        assert_eq!(close(b"A<T,,>>", 4), 6);
+        assert_eq!(close(b"A<B>, C<,X.Y>>", 8), 13);
+        assert_eq!(close(b"A<,D<E>>>", 2), 8);
+        assert_eq!(close(b"A< /*,*/ , >>", 5), 0);
+        assert_eq!(close(b"A< /*,*/ , >>", 9), 12);
+        assert_eq!(close(b"A<,T>", 3), 0);
+        assert_eq!(close(b"A<,B<C>", 2), 0);
+        assert_eq!(close(b"A, B<T>>", 1), 0);
+        assert_eq!(close(b"A<,() => T>>", 2), 11);
+        assert_eq!(close(b"A<,[T]>>", 2), 7);
+        assert_eq!(close(b"A<,[...T[]]>>", 2), 12);
+        assert_eq!(close(b"A<,(...xs:T[])=>T>>", 2), 18);
+        assert_eq!(close(b"A<,[X,...xs:T[]]>>", 2), 17);
+        assert_eq!(close(b"A<,...T>>", 2), 0);
+        assert_eq!(close(b"A<,[...T}>>", 2), 0);
+        assert_eq!(close(b"A<,{p: T}>>", 2), 10);
+        assert_eq!(close(b"A<,([T]) => B<C>>>", 2), 17);
+        assert_eq!(close(b"A<,[T}>>", 2), 0);
+        assert_eq!(close(b"A<,{p: T]>>", 2), 0);
+        assert_eq!(close(b"A<,T=>U>>", 2), 0);
+        assert_eq!(close(b"A<,T>>", 40), 0);
+        let p = pass(b"f<A<,T>>", true, &[], false).0;
+        assert_eq!(p.matching_angle(2, 4), 7);
+        assert_eq!(p.matching_angle(2, 1), 0);
+    }
+
+    #[test]
+    fn nested_missing_type_argument_respects_the_outer_follower() {
+        fn check(s: &[u8], code: usize, offset: usize) {
+            let Err(e) = parse(s, false) else {
+                assert!(false);
+                return;
+            };
+            assert_eq!(e.code, code);
+            assert_eq!(e.offset, offset);
+        }
+        check(b"f<A<,>>();", 1110, 4);
+        check(b"f<A<,T>>();", 1110, 4);
+        check(b"f<A<,[T>>();", 1110, 4);
+        check(b"f<A<,{p:T>>();", 1110, 4);
+        check(b"f<A<,{p:T>>.p;", 1477, 1);
+        check(b"f<A<,(U>>();", 1110, 4);
+        check(b"f<A<,[...T>>();", 1110, 4);
+        check(b"f<A<,[x?:T>>();", 1110, 4);
+        check(b"f<A<,[T>> + y;", 1109, 4);
+        check(b"f<A<,{p>>();", 1109, 4);
+        check(b"f<A<,T{a:T>>();", 1109, 4);
+        check(b"f<A<,(>>();", 1109, 4);
+        check(b"f<A<,[break>>();", 1109, 4);
+        check(b"f<A<T,,>>();", 1110, 6);
+        check(b"f<A< B, ,> >();", 1110, 8);
+        check(b"f<A<B<,>>>();", 1110, 6);
+        check(b"f<A<B<,C>>> + y;", 1109, 6);
+        check(b"f<A<,U<V>>>();", 1110, 4);
+        check(b"f<A<,T>>.x;", 1477, 1);
+        check(b"f<keyof A<,>>>();", 1005, 8);
+        check(b"f<keyof A<,>>();", 1110, 10);
+        check(b"f<A< , > /*c*/ >();", 1110, 5);
+        check(b"f<,A<,>>();", 1110, 2);
+        check(b"f<A<,>>.x;", 1477, 1);
+        check(b"f<A<,>> + x;", 1109, 4);
+        check(b"f<A<,> B>();", 1109, 4);
+        check(b"f<,>>();", 1109, 2);
+        check(b"f<keyof ,>>();", 1109, 9);
+    }
 
     #[test]
     fn doc_modes_survive_rollback() {

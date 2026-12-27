@@ -39,13 +39,15 @@ answer mode a cap cur =
 
 abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
 Result cap mode a b r = Verified (Spec mode a) cap b r (Ready cap 2 a) ×
-    (r ≡ Ok tt → fields.Meaning cap a b)
+    (r ≡ Ok tt → fields.Meaning cap a b) ×
+    (r ≡ Ok tt → fields.Classified cap mode a b)
 
 pub result : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     Execution cap mode a b r → Result cap mode a b r
 result {cap} {mode} {a} d =
     (actual (Spec mode a) (unique mode a) (move mode a) (forward cap d) (answer mode a cap),
-     λ ok. let v = rw ok at d in fields.derive cap v.0 v.1)
+     (λ ok. let v = rw ok at d in fields.derive cap v.0 v.1),
+     λ ok. let v = rw ok at d in fields.classify cap v.0 v.1)
 
 pub total : (mode : Bool) (a : Parser) → State a →
     (b : Parser) × (r : Step) × Clear r × Stable (Spec mode a) (bound a) b r

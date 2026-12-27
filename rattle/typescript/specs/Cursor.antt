@@ -1,5 +1,9 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, false, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use List, ℕ, Bool, false, length, refl, inl, inr, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Lexeme use symbol
+use Rattle.seedbed_typescript.specs.SymbolDriver as symbols
+from Rattle.seedbed_typescript.specs.Restart use angle-at
 from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advance, Split, Following, scanned, octal
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.FileRules use Start
@@ -34,11 +38,39 @@ agree d h = grind only ((doc.agree d.2 h).0, d.3, d.4, d.5)
 abbrev pub Aligned : Point → Type 0
 Aligned x =
     (stop k : ℕ) × Seen x.5 x.1 x.6 x.2 stop k ×
-        ((stop ≡ x.3 × k ≡ x.4) ⊎ (((k ≡ 48) ⊎ (k ≡ 28)) × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 × ¬ (x.4 ≡ 30)))
+        ((stop ≡ x.3 × k ≡ x.4) ⊎ (((k ≡ 48) ⊎ (k ≡ 28)) × x.4 ≡ 30) ⊎ (k ≡ 32 × Contextual x.4 ×
+          ¬ (x.4 ≡ 30) × longest x.5 x.2 ≡ (x.4, x.3)))
 
 abbrev pub Valid : Point → Type 0
 Valid x = x.1 ≤ x.2 × x.2 ≤ x.3 × x.3 ≤ x.0 × (x.4 ≡ 1 → x.2 ≡ x.0) ×
     (1 < x.4 → x.2 < x.3) × Aligned x
+
+abbrev pub Compound : ℕ → Type 0
+Compound k = (k ≡ 34) ⊎ (k ≡ 49) ⊎ (k ≡ 50) ⊎ (k ≡ 72) ⊎ (k ≡ 73)
+
+pub punctuation : {s : List ℕ} {i start stop k : ℕ} {m : Bool} →
+    Seen s i m start stop k → 19 ≤ k × k ≤ 79 →
+    let pair = symbol (get_or s start 0) (get_or s (start + 1) 0) (get_or s (start + 2) 0) in
+    k ≡ pair.0 × stop ≡ start + pair.1
+punctuation seen range =
+    let d = symbols.seen (doc.physical seen.2).3 (grind only (range, seen.5)) in
+    grind only (d.0, d.1, seen.3, seen.4, seen.5)
+
+pub combined : {x : Point} → Valid x → Compound x.4 →
+    Seen x.5 x.1 x.6 x.2 (x.2 + 1) 32 × longest x.5 x.2 ≡ (x.4, x.3)
+combined {x} cur kind =
+    let s = x.5 in
+    let i = x.2 in
+    let b = get_or s i 0 in
+    let y = get_or s (i + 1) 0 in
+    let z = get_or s (i + 2) 0 in
+    let different : ¬ (cur.5.1 ≡ x.4) = λ eq.
+        let raw = punctuation cur.5.2 (grind only (kind, eq)) in
+        absurd (grind only (raw.0, eq, kind, symbols.single-greater b y z)) in
+    let k : cur.5.1 ≡ 32 = grind only (kind, different, cur.5.3) in
+    let raw = punctuation cur.5.2 (grind only (k)) in
+    let end : cur.5.0 ≡ i + 1 = grind only (k, raw, (symbols.single-greater b y z).0) in
+    (rw (← k, ← end) cur.5.2, grind only (cur.5.3, kind, different))
 
 abbrev pub Delimiter : ℕ → Type 0
 Delimiter k = ¬ (Contextual k) × ¬ (k ≡ 48) × ¬ (k ≡ 28)
@@ -145,11 +177,12 @@ split a b d cur =
       | inr h ↦ rw (d.1 h) (identity cur)
     ]
 
-pub reopen : (a : Parser) → Valid (point a) → a.token.kind ≡ 28 →
-    Moves (point a) (point (record a { token = record a.token { kind = 30 } }))
-reopen a cur k _ =
+pub reopen : (a : Parser) (stop : ℕ) → Valid (point a) → a.token.kind ≡ 28 →
+    stop ≤ length a.source.now → Moves (point a) (point (angle-at stop a))
+reopen a stop cur k hi _ =
     let seen = current cur (grind only (k)) in
-    ((cur.0, cur.1, cur.2, λ e. absurd (grind only (e)), λ _. cur.4 (grind only (k)),
+    ((cur.0, grind only (cur.1), grind only (cur.2, hi), λ e. absurd (grind only (e)),
+        λ _. grind only (cur.4 (grind only (k))),
         (a.token.end, a.token.kind, seen, inr (inl (inr k, refl)))), refl, grind, refl, λ _. refl)
 
 greater : (s : List ℕ) (i : ℕ) →
@@ -165,7 +198,7 @@ scan _ a b d cur =
           let changed = greater a.source.now a.token.start in
           let raw : cur.5.1 ≡ 32 = grind only (cur.5.3, h) in
           rw (d.1 h) ((cur.0, range.0, range.1, λ e. absurd (range.2 e), changed.2,
-              (cur.5.0, cur.5.1, cur.5.2, inr (inr (raw, changed.0, changed.1)))), refl, grind, refl, λ _. refl)
+              (cur.5.0, cur.5.1, cur.5.2, inr (inr (raw, changed.0, changed.1, grind)))), refl, grind, refl, λ _. refl)
       | inr h ↦ rw (d.0 h) (identity cur)
     ]
 

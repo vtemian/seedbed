@@ -2,6 +2,7 @@ use seedbed_python::{NodeKind, Stmt};
 
 use crate::diagnostic::Diagnostics;
 use crate::measures;
+use crate::message::Message;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -25,11 +26,11 @@ fn check_complex_structure(file: &FileContext<'_>, found: &mut Diagnostics) {
         else {
             continue;
         };
-        let message = format!(
-            "{} is too complex ({complexity} > {})",
-            file.ast.identifier(*name),
-            measures::MAX_COMPLEXITY
-        );
+        let message = Message::default()
+            .text(&file.ast.identifier(*name))
+            .text(" is too complex (")
+            .above_maximum(complexity)
+            .text(&format!(" > {})", measures::MAX_COMPLEXITY));
         found.push_range(&file.place, *name, message);
     }
 }

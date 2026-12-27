@@ -4,7 +4,7 @@ use seedbed_python_semantic::{Place, ScopeKind};
 
 use super::casing::{is_ignored, is_lowercase};
 use crate::diagnostic::Diagnostics;
-use crate::ruff::class_bases;
+use crate::ruff::class_bases::{self, Kin};
 use crate::ruff::naming::arguments::{enclosing_kind, is_decorated_as};
 use crate::ruff::seen_name::{self, When};
 use crate::rule::{Check, Origin, Rule};
@@ -108,28 +108,25 @@ fn function_names(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn overrides_by_base(file: &FileContext<'_>, function: &Named<'_>) -> bool {
-    let bases: &[&str] = if function.name.starts_with("visit_") {
-        &VISITORS
+    let (kin, bases): (Kin, &[&str]) = if function.name.starts_with("visit_") {
+        (Kin::Visitor, &VISITORS)
     } else if function.name.starts_with("do_") {
-        &HANDLERS
+        (Kin::Handler, &HANDLERS)
     } else {
         return false;
     };
     let Some(class) = file.ast.parent(function.node) else {
         return false;
     };
-    class_bases::any_base(file, (class, When::After(function.node)), |base| {
+    let search = (class, When::After(function.node), kin);
+    class_bases::any_base(file, search, |base, when| {
         seen_name::qualified_name(file, Place::file(base))
             .is_some_and(|name| bases.iter().any(|path| name.is(path)))
-            || is_own_class(file, (base, function.node), bases)
+            || is_own_class(file, (base, when), bases)
     })
 }
 
-fn is_own_class(
-    file: &FileContext<'_>,
-    (base, function): (NodeId, NodeId),
-    paths: &[&str],
-) -> bool {
+fn is_own_class(file: &FileContext<'_>, (base, when): (NodeId, When), paths: &[&str]) -> bool {
     let NodeKind::Expr(Expr::Name { id, .. }) = file.ast.kind(base) else {
         return false;
     };
@@ -140,7 +137,7 @@ fn is_own_class(
     paths.iter().any(|path| {
         path.rsplit_once('.')
             .is_some_and(|(owner, member)| owner == module.name && member == name)
-    }) && class_bases::local_class(file, base, When::After(function)).is_some()
+    }) && class_bases::local_class(file, base, when).is_some()
 }
 
 fn dunder_names(file: &FileContext<'_>, found: &mut Diagnostics) {

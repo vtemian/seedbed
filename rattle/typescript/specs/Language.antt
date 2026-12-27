@@ -65,10 +65,10 @@ pub data Answer (accepts : View → Type 0) : Output → Type 0 where
     accepted : {v : View} → accepts v → Answer accepts (Ok (encode v []))
     rejected : {e : Diagnostic} → ¬ (e.code ≡ 2321) → ((v : View) → ¬ (accepts v)) → Answer accepts (Err e)
 
-pub data Decision (s : List ℕ) (accepts : View → Type 0) : Output → Output → Type 0 where
-    ordinary : {out : Output} → Answer accepts out → Agreement accepts out → Decision s accepts out out
-    exhausted : {e : Diagnostic} {answer : Output} → e.code ≡ 2321 → 256 < budget s →
-        Answer accepts answer → Agreement accepts answer → Decision s accepts (Err e) answer
+pub data Decision (cap : ℕ) (s : List ℕ) (accepts : View → Type 0) : Output → Output → Type 0 where
+    ordinary : {out : Output} → Answer accepts out → Agreement accepts out → Decision cap s accepts out out
+    exhausted : {e : Diagnostic} {answer : Output} → e.code ≡ 2321 → cap < budget s →
+        Answer accepts answer → Agreement accepts answer → Decision cap s accepts (Err e) answer
 
 read : {accepts : View → Type 0} {out : Output} → Agreement accepts out → Clear out → Answer accepts out
 read {out = Ok xs} d _ =
@@ -76,8 +76,8 @@ read {out = Ok xs} d _ =
     rw v.2 (accepted v.1)
 read {out = Err e} d clear = rejected clear (λ v h. absurd (grind only ((d.1 v).1 h)))
 
-compare : {s : List ℕ} {accepts : View → Type 0} {out answer : Output} →
-    reference.Agrees s out answer → Agreement accepts answer → Clear answer → Decision s accepts out answer
+compare : {cap : ℕ} {s : List ℕ} {accepts : View → Type 0} {out answer : Output} →
+    reference.AgreesAt cap s out answer → Agreement accepts answer → Clear answer → Decision cap s accepts out answer
 compare {out = Ok xs} h d clear = rw (h.0.0 tt) (ordinary (read d clear) d)
 compare {out = Err e} h d clear =
     let cases : (e.code ≡ 2321) ⊎ ¬ (e.code ≡ 2321) = grind in
@@ -87,13 +87,17 @@ compare {out = Err e} h d clear =
     ]
 
 abbrev pub Raw : List ℕ → Bool → Output → Type 0
-Raw s tsx out = Decision s (Accept s tsx) out (reference.parse s tsx).0
+Raw s tsx out = Decision 256 s (Accept s tsx) out (reference.parse s tsx).0
 
 abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
-AfterCheck s tsx out = Decision s (Valid s tsx) out (reference.check s tsx).0
+AfterCheck s tsx out = Decision 256 s (Valid s tsx) out (reference.check s tsx).0
 
-pub parse : {s : List ℕ} {tsx : Bool} {out : Output} → reference.Raw s tsx out → Raw s tsx out
-parse {s} {tsx} h = compare h (raw s tsx) (reference.parse s tsx).1.0
+pub parse : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    reference.Result cap Parse s tsx out (reference.parse s tsx).0 →
+    Decision cap s (Accept s tsx) out (reference.parse s tsx).0
+parse {s = s} {tsx} h = compare h.0 (raw s tsx) (reference.parse s tsx).1.0
 
-pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → reference.AfterCheck s tsx out → AfterCheck s tsx out
-after-check {s} {tsx} h = compare h (checked s tsx) (reference.check s tsx).1.0
+pub after-check : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    reference.Result cap Checked s tsx out (reference.check s tsx).0 →
+    Decision cap s (Valid s tsx) out (reference.check s tsx).0
+after-check {s = s} {tsx} h = compare h.0 (checked s tsx) (reference.check s tsx).1.0
