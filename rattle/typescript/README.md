@@ -228,6 +228,12 @@ labels, including in an unbraced control body.
 [SwitchFields](specs/SwitchFields.antt) constructs the discriminant and
 case block, preserving each clause's ordered list of statements. A case
 has a leading expression. A default clause has none.
+For every completed clause in a successful switch, the
+[boundary proof](specs/SwitchPath.antt) observes the next significant
+token from the clause's end byte. It must be `case`, `default` or `}`.
+A prefix ending at EOF can still report a missing brace. The
+`switch-boundary` group exercises all four endings, implicit semicolons
+and incomplete labels and bodies in TS and TSX.
 [SwitchPath](specs/SwitchPath.antt) excludes the leading expression when
 descending to a statement in a clause. Changing the case block kind to
 269 or treating a default as a case broke the derivation.

@@ -1,7 +1,8 @@
-from RattleGenerated.Prelude use ℕ, List, true, false, Ok, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod SwitchLabels (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Cursor use Observed
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, seq, LabelCalls
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use grouped
@@ -18,10 +19,13 @@ pub data Head : ℕ → View → Type 0 where
     matched : {v : View} → Test v → Head 297 v
     fallback : Head 298 nil
 
+abbrev pub Boundary : List ℕ → ℕ → Type 0
+Boundary s i = (start stop k : ℕ) × Observed s i start stop k × ((k ≡ 84) ⊎ (k ≡ 90) ⊎ (k ≡ 20))
+
 pub data Clauses (s : List ℕ) : View → Type 0 where
     empty : Clauses s nil
     extend : {k start stop i : ℕ} {pre test body : View} →
-        Clauses s pre → Head k test → Body s i body stop →
+        Clauses s pre → Head k test → Body s i body stop → Boundary s stop →
         Clauses s (add pre k start stop (join test body))
 
 pub read : (a b : Parser) (k : ℕ) → (d : Clause a b k (Ok tt)) →

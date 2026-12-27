@@ -293,6 +293,39 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'switch-boundary') {
+      const starts = [
+        '', 'case', 'case π', 'case x,', 'case x as', 'case x +', 'case 1:', 'case 1: x()',
+        'case 1: throw', 'case 1: break', 'case 1:default', 'default', 'default:', 'default: case',
+        'default: let', 'default: case x:', 'case 1: try {}', 'case 1: import', 'case 1: /*α*/case',
+        'default: catch', 'default: finally'
+      ]
+      const tails = ['', ' ', '\n', ' /*good*/ ', '/*π*/', ' /*bad', '/*bad', ' //comment']
+      for (const [i, head] of starts.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('switch-prefix-' + i + '-' + j, 'switch(s) {' + head + tail, 1, ext)
+        }
+      }
+      const complete = [
+        '', ';', 'π;', 'break;', '{}', 'if(x);', 'throw\n', 'class C{}', 'let a=1;', 'export {};',
+        'case 1:break;', 'default:', '//π\n', 'try{}catch{}'
+      ]
+      const implicit = ['fallthrough()', 'return']
+      const incomplete = ['if(x)', 'throw ', 'const a = ', 'try{}', 'x:', 'a,', 'x?y:', 'else']
+      const bodies = [...complete, ...implicit, ...incomplete]
+      const ends = [' case x,y: break; }', ' default: }', ' }', '']
+      for (const [i, body] of bodies.entries()) {
+        for (const [j, tail] of ends.entries()) {
+          for (const [k, label] of ['case a,b:', 'default:'].entries()) {
+            const source = 'switch(s) {' + label + body + tail
+            const name = 'switch-boundary-' + i + '-' + j + '-' + k
+            const valid = tail && (complete.includes(body) || (implicit.includes(body) && tail === ' }'))
+            for (const ext of ['.ts', '.tsx']) example(name, source, valid ? 0 : 1, ext)
+          }
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'for-header') {
       const heads = [
         'for', 'for await', 'for (', 'for (;', 'for (;;', 'for (let x;', 'for (let x;;',
@@ -3035,7 +3068,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
