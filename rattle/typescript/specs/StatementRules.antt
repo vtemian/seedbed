@@ -148,9 +148,9 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Expect 98 q x (Ok tt) → Derive block x y r → Finish m 259 y b r → Derive (handler m) a b r
 
     for-error : {m : Mark} {a b : Parser} {e : Diagnostic} →
-        loops.Error a b e → Derive (iteration m) a b (Err e)
+        loops.Error a b e → Derive (iteration m) a b (Err (pretest b e))
     for-close : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
-        loops.Header a x k → loops.Close a x b (Err e) → Derive (iteration m) a b (Err e)
+        loops.Header a x k → loops.Close a x b (Err e) → Derive (iteration m) a b (Err (pretest b e))
     for-body : {m : Mark} {k : ℕ} {a x y z b : Parser} {r : Step} →
         loops.Header a x k → loops.Close a x y (Ok tt) → Derive required y z r →
         Finish m k z b r → Derive (iteration m) a b r

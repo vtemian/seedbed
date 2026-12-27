@@ -662,6 +662,7 @@ fn required_statement(p: &mut Parser) -> Step
 #[total]
 fn parse_for(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.iteration mark p.old p.new result) }
+    ensures grammar { phrases.IterationResult 256 mark p.old p.new result }
     ensures fields { loopAction.Result mark p.old p.new result }
     ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
     ensures choice { for_boundary.Meaning 256 mark p.old p.new result }
@@ -672,40 +673,61 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
 {
     p.bump();
     let awaited = p.take(AWAIT_KW);
-    p.expect(OPEN_PAREN)?;
+    if let Err(error) = p.expect(OPEN_PAREN) {
+        return Err(control_error(p, error));
+    }
     let saved = p.no_in;
     p.no_in = true;
     if starts_variables(p, true) {
-        parse_variables(p, true)?;
+        if let Err(error) = parse_variables(p, true) {
+            return Err(control_error(p, error));
+        }
     } else if !p.at(SEMICOLON) {
-        parse_sequence(p)?;
+        if let Err(error) = parse_sequence(p) {
+            return Err(control_error(p, error));
+        }
     }
     p.no_in = false;
     prove! { links.LoopPrefix args.p.old awaited p.old };
     if awaited && !p.at(OF_KW) {
-        return Err(p.fail(1005));
+        let error = p.fail(1005);
+        return Err(control_error(p, error));
     }
     let kind = if p.eat(OF_KW) {
-        parse_expr(p, true)?;
+        if let Err(error) = parse_expr(p, true) {
+            return Err(control_error(p, error));
+        }
         FOR_OF_STATEMENT
     } else if p.eat(IN_KW) {
-        parse_sequence(p)?;
+        if let Err(error) = parse_sequence(p) {
+            return Err(control_error(p, error));
+        }
         FOR_IN_STATEMENT
     } else {
-        p.expect(SEMICOLON)?;
-        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
-            parse_sequence(p)?;
+        if let Err(error) = p.expect(SEMICOLON) {
+            return Err(control_error(p, error));
         }
-        p.expect(SEMICOLON)?;
+        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
+            if let Err(error) = parse_sequence(p) {
+                return Err(control_error(p, error));
+            }
+        }
+        if let Err(error) = p.expect(SEMICOLON) {
+            return Err(control_error(p, error));
+        }
         if !p.at(CLOSE_PAREN) {
-            parse_sequence(p)?;
+            if let Err(error) = parse_sequence(p) {
+                return Err(control_error(p, error));
+            }
         }
         FOR_STATEMENT
     };
     prove! { grammar.Frame args.p.old p.old };
     prove! { links.LoopHeader args.p.old p.old kind };
     p.no_in = saved;
-    p.expect(CLOSE_PAREN)?;
+    if let Err(error) = p.expect(CLOSE_PAREN) {
+        return Err(control_error(p, error));
+    }
     required_statement(p)?;
     p.finish(mark, kind);
     Ok(())

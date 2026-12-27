@@ -1,0 +1,75 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod ForRefusalAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.ForHeadAgreement cap use Children, initial, restore, prefix, recover, test, tested
+use Rattle.seedbed_typescript.specs.ForRefusal cap as spec
+use Rattle.seedbed_typescript.specs.LoopRules cap as loop
+
+pub refused : {a b : Parser} {e : Diagnostic} → (d : loop.Error a b e) →
+    (h : spec.Failure a b e) × spec.calls h ≡ loop.LoopErrorCalls d
+refused (loop.opening {awaited = f} op) = (spec.opening {f = f} op, refl)
+refused {a} {b} {e} (loop.initial {awaited = f} {p} op d) =
+    let init = initial p b (Err e) d in
+    (spec.start {f = f} {p = p} op init.0, init.1)
+refused {a} (loop.missing-of {awaited = f} {p} d await eq bad code) =
+    let pre = prefix a f p d in
+    (spec.separator {f = f} {p = p} pre.0 (λ v. grind only (v, await, eq, bad)) eq (rw eq at code), pre.1)
+refused {a} (loop.first-semi {awaited = f} {p} d classic sep) =
+    let pre = prefix a f p d in
+    (spec.separator {f = f} {p = p} pre.0 (λ v. grind only (v, classic, sep.0)) sep.1.0 sep.1.1, pre.1)
+refused {a} (loop.of-error {awaited = f} {p} {x} d sep item) =
+    let pre = prefix a f p d in
+    (spec.each {f = f} {p = p} {x = x} pre.0 sep item, rw pre.1 refl)
+refused (loop.in-error {awaited = true} _ plain _ _) = absurd (grind only (plain))
+refused {a} (loop.in-error {awaited = false} {p} {x} d _ sep _) =
+    let pre = prefix a false p d in
+    (spec.keys {p = p} {x = x} pre.0 sep, rw pre.1 refl)
+refused (loop.test-error {awaited = true} _ classic _ _) = absurd (grind only (classic.0))
+refused {a} (loop.test-error {awaited = false} {p} {x} d _ sep t) =
+    let pre = prefix a false p d in
+    (spec.predicate {p = p} {x = x} pre.0 sep (λ omit. grind only ((t.0 omit).1)), rw pre.1 refl)
+refused (loop.second-semi {awaited = true} _ t _) = absurd (grind only (t.1.0))
+refused {a} (loop.second-semi {awaited = false} {p} {q} d t semi) =
+    let pre = prefix a false p d in
+    (spec.second {p = p} {q = q} pre.0 (test p q t) semi, rw pre.1 refl)
+refused (loop.increment-error {awaited = true} _ t _ _) = absurd (grind only (t.1.0))
+refused {a} (loop.increment-error {awaited = false} {p} {q} {x} d t semi inc) =
+    let pre = prefix a false p d in
+    (spec.increment {p = p} {q = q} {x = x} pre.0 (test p q t) semi
+        (λ omit. grind only ((inc.0 omit).1)), rw pre.1 refl)
+
+pub rebuild : {a b : Parser} {e : Diagnostic} → (h : spec.Failure a b e) → Children (spec.calls h) →
+    (d : loop.Error a b e) × loop.LoopErrorCalls d ≡ spec.calls h
+rebuild (spec.opening {f} op) _ = (loop.opening {awaited = f} op, refl)
+rebuild {a} {b} {e} (spec.start {f} {p} op h) kids =
+    let init = restore p b (Err e) h kids in
+    (loop.initial {awaited = f} {p = p} op init.0, init.1)
+rebuild {a} (spec.separator {f = true} {p} h bad eq code) kids =
+    let pre = recover a true p h kids in
+    (loop.missing-of {awaited = true} {p = p} pre.0 refl eq
+        (λ sep. bad (inl (rw eq at sep))) (rw eq code), pre.1)
+rebuild {a} (spec.separator {f = false} {p} h bad eq code) kids =
+    let pre = recover a false p h kids in
+    (loop.first-semi {awaited = false} {p = p} pre.0
+        (refl, λ sep. bad (inl sep), λ sep. bad (inr (refl, inl sep)))
+        (λ sep. bad (inr (refl, inr sep)), (eq, code)), pre.1)
+rebuild {a} (spec.each {f} {p} {x} h sep item) kids =
+    let pre = recover a f p h (λ g path. kids g (inl path)) in
+    (loop.of-error {awaited = f} {p = p} {x = x} pre.0 sep item, rw pre.1 refl)
+rebuild {a} (spec.keys {p} {x} h sep) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    (loop.in-error {awaited = false} {p = p} {x = x} pre.0 refl sep (project (kids _ (inr refl))), rw pre.1 refl)
+rebuild {a} (spec.predicate {p} {x} h sep more) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    (loop.test-error {awaited = false} {p = p} {x = x} pre.0 (refl, grind only (sep.0), grind only (sep.0)) sep
+        (λ omit. absurd (more omit), λ _. project (kids _ (inr refl))), rw pre.1 refl)
+rebuild {a} (spec.second {p} {q} h t semi) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    let probe = tested p q t (λ g path. kids g (inr path)) in
+    (loop.second-semi {awaited = false} {p = p} {q = q} pre.0 probe.0 semi, rw (pre.1, probe.1) refl)
+rebuild {a} (spec.increment {p} {q} {x} h t semi more) kids =
+    let pre = recover a false p h (λ g path. kids g (inl path)) in
+    let probe = tested p q t (λ g path. kids g (inr (inl path))) in
+    (loop.increment-error {awaited = false} {p = p} {q = q} {x = x} pre.0 probe.0 semi
+        (λ omit. absurd (more omit), λ _. project (kids _ (inr (inr refl)))), rw (pre.1, probe.1) refl)

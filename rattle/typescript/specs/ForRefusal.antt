@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+mod ForRefusal (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Expect, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, seq, operand
+from Rattle.seedbed_typescript.specs.ForHead cap use Open, Initial, initial, Prefix, before, Blank, Test, test, Operand
+
+abbrev pub Valid : Bool → Parser → Type 0
+Valid f p = (p.token.kind ≡ 165) ⊎ (f ≡ false × ((p.token.kind ≡ 103) ⊎ (p.token.kind ≡ 27)))
+
+pub data Failure (a b : Parser) (e : Diagnostic) : Type 0 where
+    opening : {f : Bool} → Open a f b (Err e) → Failure a b e
+    start : {f : Bool} {p : Parser} → Open a f p (Ok tt) → Initial p b (Err e) → Failure a b e
+    separator : {f : Bool} {p : Parser} → Prefix a f p → ¬ (Valid f p) →
+        b ≡ p → e ≡ issue p.token 1005 → Failure a b e
+    each : {f : Bool} {p x : Parser} → Prefix a f p → Expect 165 p x (Ok tt) →
+        Operand x b (Err e) → Failure a b e
+    keys : {p x : Parser} → Prefix a false p → Expect 103 p x (Ok tt) → Failure a b e
+    predicate : {p x : Parser} → Prefix a false p → Expect 27 p x (Ok tt) →
+        ¬ (Blank x) → Failure a b e
+    second : {p q : Parser} → Prefix a false p → Test p q → Expect 27 q b (Err e) → Failure a b e
+    increment : {p q x : Parser} → Prefix a false p → Test p q → Expect 27 q x (Ok tt) →
+        ¬ (x.token.kind ≡ 22) → Failure a b e
+
+abbrev pub calls : {a b : Parser} {e : Diagnostic} → Failure a b e → Calls
+calls (opening _) = empty
+calls (start _ init) = initial init
+calls {a} (separator {f} {p} pre _ _ _) = before {a = a} {b = p} {f = f} pre
+calls {a} {b} {e} (each {f} {p} {x} pre _ _) =
+    both (before {a = a} {b = p} {f = f} pre) (one (operand x b (Err e)))
+calls {a} {b} {e} (keys {p} {x} pre _) =
+    both (before {a = a} {b = p} {f = false} pre) (one (seq true x b (Err e)))
+calls {a} {b} {e} (predicate {p} {x} pre _ _) =
+    both (before {a = a} {b = p} {f = false} pre) (one (seq true x b (Err e)))
+calls {a} (second {p} {q} pre d _) =
+    both (before {a = a} {b = p} {f = false} pre) (test {p = p} {q = q} d)
+calls {a} {b} {e} (increment {p} {q} {x} pre d _ _) =
+    both (before {a = a} {b = p} {f = false} pre) (both (test {p = p} {q = q} d) (one (seq true x b (Err e))))

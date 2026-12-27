@@ -1999,10 +1999,11 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Nine of the 54 goal constructors have separate bodies
+statement series. Ten of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression`, `jump` and `handler`. The other 45 use `pending`, which keeps their local
-derivation and checks their children recursively.
+`block`, `expression`, `jump`, `handler` and `iteration`. The other 44 use
+`pending`, which keeps their local derivation and checks their children
+recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -2045,6 +2046,26 @@ is visible in `try{}catch{}/*`. Lean's `controlCheck` can return the lexical
 error on lookahead after the catch. Rattle finishes the try statement
 and leaves the unterminated comment for the enclosing file. Both file
 and rule boundaries matter when comparing error results.
+
+[IterationGrammar](specs/IterationGrammar.antt) covers the 13 returns of
+[parse_for](proofs/Loops.antt). [ForHead](specs/ForHead.antt) distinguishes
+a declaration from an expression by looking at the source. It disables
+`in` in the initializer. The right side of `of` requires one assignment
+expression, while `in` permits a comma sequence. After `for await`, only
+`of` is a valid separator. Changing either of these rules broke the
+agreement proofs.
+
+[ForRefusal](specs/ForRefusal.antt) keeps the failed child and its own
+diagnostic. An earlier missing expression can win through the closing
+parenthesis. A body error is returned unchanged. The `for-header` oracle
+group compares 44 prefixes with eight endings in TS and TSX. For example,
+in `for //comment` the missing expression starts at byte 3.
+
+[IterationResult](specs/PhraseGrammar.antt) equates each state and result
+with its grammar derivation. Given a valid cursor, forest prefix, entry
+mark and `for` keyword, success identifies the loop kind and uniquely
+determines the [classic](specs/LoopAction.antt) or
+[in and of](specs/EachAction.antt) fields at any depth budget.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
@@ -4164,7 +4185,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 340 functions marked total, each with a
+The current library has 349 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
