@@ -363,8 +363,27 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'angle-nested') {
-      for (const ext of ['.ts', '.tsx']) example('angle-nested', 'f<A<,>>();', 1, ext)
+    if (!recovery || recovery === 'angle-nested') {
+      const invalid = [
+        'f<A<,>>();', 'f<A< , > /*c*/ >();', 'f<A<,>,T>();', 'new C<A<,>>();', 'f<A<,>>.x;', 'f<A<,>>?.x;',
+        'super<A<,>>();', 'f<A<,>> + x', 'f<A<,>>x;', 'f<A<,>>=x;', 'f<A<,>>>();', 'f<,>>();',
+        'f<keyof ,>>();', 'f<<,>>();', 'f<A<,> B>();', 'f<A<,> /*c*/ >+x;', 'f<A<,>,>();', 'f<T,A<,>>();',
+        'f<A<,> /*x*/ , B>();', 'f<   <,>>();', 'f</*x*/<,>>();', 'f<,A<,>>();', 'f<A<,>>`tmpl`;',
+        'f<A<,>>;', 'f<A<,>>[x];', 'type T = A<B<,>>;', 'f<A<,> >();', 'f<A<,> >= 1;',
+        'f<A<,> /*x*/ >?.();', 'f<A< ,/*a*/ > /*b*/ >();', 'f<A<,>>`a${b}`;', 'f<("a"<,>>();',
+        'f<X < , >> ();', 'f<B<C,D>, A<,>>();', 'f<A<, /*x*/> >.x;', 'f<A<,> ?? >();'
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        example('nested-control', 'f<A<T>>();', 0, ext)
+        invalid.forEach((source, i) => example('nested-argument-' + i, source, 1, ext))
+      }
+      if (recovery) return
+    }
+    if (recovery === 'angle-nested-open') {
+      const inputs = ['f<A<,T>>();', 'f<A<T,,>>();', 'f<A<B<,>>>();', 'f<A< B, ,> >();']
+      for (const ext of ['.ts', '.tsx']) {
+        inputs.forEach((source, i) => example('nested-open-' + i, source, 1, ext))
+      }
       return
     }
     if (recovery === 'await-recovery') {
@@ -2702,7 +2721,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

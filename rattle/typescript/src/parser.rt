@@ -270,12 +270,38 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn nested_close(&self, start: usize, offset: usize) -> usize
+        ensures choice { restart.Closing start offset self.now result }
+    {
+        if self.token.kind != COMMA || self.token.start != offset
+            || self.end <= start || self.end - start <= 2
+            || crate::ascii::byte_at(self.source, self.end - 1) != b'<'
+        {
+            return 0;
+        }
+        let inner = self.scan_at(self.token.end).0;
+        let outer = self.scan_at(inner.end).0;
+        if inner.kind == GREATER_THAN && outer.kind == GREATER_THAN
+            && inner.end > 0 && inner.end <= self.source.len()
+        {
+            inner.end
+        } else {
+            0
+        }
+    }
+
+    #[total]
     fn reopen(&mut self, saved: Checkpoint, start: usize, error: Diagnostic) -> bool
         ensures choice { restart.Retry saved start self.old error result self.new }
     {
+        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth == 2 {
+            self.nested_close(start, error.offset)
+        } else {
+            0
+        };
         let missing = error.code == 1110
             && self.depth > saved.depth
-            && self.depth - saved.depth == 1
+            && (self.depth - saved.depth == 1 || stop > 0)
             && start < error.offset
             && error.offset < self.source.len();
         self.restore(saved);
@@ -284,6 +310,9 @@ impl<'a> Parser<'a> {
         }
         self.reset(error.offset);
         self.token.kind = LESS_THAN;
+        if self.token.end < stop {
+            self.token.end = stop;
+        }
         true
     }
 
@@ -894,6 +923,26 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
     };
+
+    #[test]
+    fn nested_missing_type_argument_respects_the_outer_follower() {
+        fn check(s: &[u8], code: usize, offset: usize) {
+            let Err(e) = parse(s, false) else {
+                assert!(false);
+                return;
+            };
+            assert_eq!(e.code, code);
+            assert_eq!(e.offset, offset);
+        }
+        check(b"f<A<,>>();", 1110, 4);
+        check(b"f<A< , > /*c*/ >();", 1110, 5);
+        check(b"f<,A<,>>();", 1110, 2);
+        check(b"f<A<,>>.x;", 1477, 1);
+        check(b"f<A<,>> + x;", 1109, 4);
+        check(b"f<A<,> B>();", 1109, 4);
+        check(b"f<,>>();", 1109, 2);
+        check(b"f<keyof ,>>();", 1109, 9);
+    }
 
     #[test]
     fn doc_modes_survive_rollback() {

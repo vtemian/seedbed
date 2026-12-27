@@ -4,7 +4,7 @@ from native.List use take, length-take, get_or-take, ext_get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
     parser-Checkpoint as Checkpoint, parser-Node as Node
 from Rattle.seedbed_typescript.specs.Budget use Frame
-from Rattle.seedbed_typescript.specs.Restart use rewind, keep, Retry, Reopen, Blocked
+from Rattle.seedbed_typescript.specs.Restart use rewind, keep, Retry, extent, Reopen, Blocked
 from Rattle.seedbed_typescript.specs.Grammar use Split
 from Rattle.seedbed_typescript.specs.TypeArguments use Trail, opening, missing, Missing, Settled
 
@@ -58,9 +58,9 @@ restored _ s a x d h =
 
 pub retried : {cap : ℕ} {e : Diagnostic} {hit : Bool} (s : Checkpoint) (a q x b : Parser) →
     rewind s x ≡ a → s.depth ≡ q.depth → Retry s q.token.start x e hit b →
-    (hit ≡ true → Missing cap q x e × Reopen a e.offset b) × (hit ≡ false → Settled cap a q x (Err e))
+    (hit ≡ true → Missing cap q x e × Reopen a e.offset (extent q.depth x) b) × (hit ≡ false → Settled cap a q x (Err e))
 retried {e = e} s a q x b home deep d =
-    (λ eq. (grind only (deep, (d.0 eq).0), subst (λ z. Reopen z e.offset b) home (d.0 eq).1),
+    (λ eq. (grind only (deep, (d.0 eq).0), rw (← deep, ← home) (d.0 eq).1),
      λ eq. elim (d.1 eq).0 [
        | inl miss ↦ inl (λ gap. miss (grind only (deep, gap)))
        | inr shut ↦ inr (subst (λ z. Blocked z e.offset) home shut)

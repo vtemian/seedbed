@@ -3222,14 +3222,27 @@ and commits to it if the next token allows a type argument list. For
 `f<,>.x;` it then reports 1477 at byte 1 and for `super<,>();` 2754 at
 byte 5. The parser rereads the list from the comma and keeps the first error.
 The verified binary with this change (tree SHA-256 `9d49f93aa5c1…`)
-matches all 74. The group now
-runs in the main suite with 20 further cases. In `f<A<,>>();` the omitted
-argument is in a nested list. TypeScript reports 1110 at byte 4 and this
-parser reports 1109 there. Run the group `angle-nested` for that input.
+matches all 74. The group now runs in the main suite with 20 further cases.
 
-[Restart](specs/Restart.antt) states when the list may resume. The error
-must be 1110, one level inside the list and after the previous start, and
-the token at its offset must be a comma.
+[Restart](specs/Restart.antt) states when the list may resume. Error 1110
+must point to a comma after the previous start. One level inside the list,
+the retry consumes just the comma. Two levels inside, `nested_close` checks
+for an inner opening angle after at least one intervening byte and two
+successive closing angles after the comma. The scanner can skip comments
+and whitespace between the delimiters. The retry token starts at the comma
+and ends after the inner close. The outer list still has to consume its own
+close and pass the usual follower test. The loop measure uses the strictly
+increasing start. The cursor proof bounds the extended end by the source
+length.
+
+For `f<A<,>>();` this gives 1110 at byte 4. With `+ x` after the angles the
+parser rolls back and reports 1109. The `angle-nested` group exercises 74
+TS and TSX cases including member access, constructors and an earlier
+omission. It runs in the main suite. The separate `angle-nested-open`
+group records eight remaining differences. An argument after the omission,
+a preceding argument in the same inner list or another nesting level can
+still give 1109 where TypeScript gives 1110.
+
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
 the same parser and answer. [ProbeDriver](specs/ProbeDriver.antt) constructs
@@ -3752,7 +3765,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 339 functions marked total, each with a
+The current library has 340 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
