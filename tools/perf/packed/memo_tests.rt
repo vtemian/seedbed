@@ -32,3 +32,58 @@
         assert!(matches!(memo_get(&state, 3, Memoized::Expression),
             Memo::Matched { node: NodeId(n), end: 0 } if n == node.0));
     }
+
+    #[test]
+    fn bitwise_or_and_expression_share_only_identical_results() {
+        let Ok(tokens) = tokenize(b"x + y") else { panic!("lexer"); };
+        let Ok(mut state) = start_parser(&tokens) else { panic!("parser"); };
+        let hit = Memo::Matched { node: NodeId(9), end: 3 };
+        memo_put(&mut state, 0, Memoized::Primary, Memo::NoMatch);
+        memo_put(&mut state, 0, Memoized::BitwiseOr, hit);
+        assert!(matches!(memo_get(&state, 0, Memoized::Expression), Memo::Unknown));
+        assert!(matches!(memo_get(&state, 0, Memoized::BitwiseOr),
+            Memo::Matched { node: NodeId(9), end: 3 }));
+        memo_put(&mut state, 0, Memoized::Expression, hit);
+        assert!(state.memo.extra.is_empty());
+        assert!(matches!(memo_get(&state, 0, Memoized::Expression),
+            Memo::Matched { node: NodeId(9), end: 3 }));
+        memo_put(&mut state, 0, Memoized::Strings, Memo::NoMatch);
+        assert_eq!(state.memo.extra.len(), 1);
+        assert!(matches!(memo_get(&state, 0, Memoized::Primary), Memo::NoMatch));
+        assert!(matches!(memo_get(&state, 0, Memoized::Expression),
+            Memo::Matched { node: NodeId(9), end: 3 }));
+        memo_put(&mut state, 0, Memoized::Expression, Memo::Unknown);
+        assert!(matches!(memo_get(&state, 0, Memoized::BitwiseOr),
+            Memo::Matched { node: NodeId(9), end: 3 }));
+
+        memo_put(&mut state, 1, Memoized::BitwiseOr, hit);
+        memo_put(&mut state, 1, Memoized::Expression,
+            Memo::Matched { node: NodeId(9), end: 4 });
+        assert_eq!(state.memo.extra.len(), 2);
+        assert!(matches!(memo_get(&state, 1, Memoized::Expression),
+            Memo::Matched { node: NodeId(9), end: 4 }));
+        assert!(matches!(memo_get(&state, 1, Memoized::BitwiseOr),
+            Memo::Matched { node: NodeId(9), end: 3 }));
+    }
+
+    #[test]
+    fn tagged_memo_handles_missing_and_oversized_results() {
+        let Ok(tokens) = tokenize(b"x + y") else { panic!("lexer"); };
+        let Ok(mut state) = start_parser(&tokens) else { panic!("parser"); };
+        memo_put(&mut state, 0, Memoized::BitwiseOr, Memo::NoMatch);
+        memo_put(&mut state, 0, Memoized::Expression, Memo::NoMatch);
+        assert!(state.memo.extra.is_empty());
+        memo_put(&mut state, 0, Memoized::BitwiseOr, Memo::Unknown);
+        assert!(matches!(memo_get(&state, 0, Memoized::BitwiseOr), Memo::Unknown));
+        assert!(matches!(memo_get(&state, 0, Memoized::Expression), Memo::NoMatch));
+        let node = NodeId(super::SHARED_LIMIT / super::RADIX - 1);
+        memo_put(&mut state, 1, Memoized::BitwiseOr, Memo::Matched { node, end: 1022 });
+        assert_eq!(state.memo.extra.len(), 1);
+        assert!(matches!(memo_get(&state, 1, Memoized::BitwiseOr),
+            Memo::Matched { node: NodeId(n), end: 1022 } if n == node.0));
+        memo_put(&mut state, 2, Memoized::BitwiseOr, Memo::Matched { node, end: 1024 });
+        assert_eq!(state.memo.extra.len(), 2);
+        assert!(matches!(memo_get(&state, 2, Memoized::BitwiseOr),
+            Memo::Matched { node: NodeId(n), end: 1024 } if n == node.0));
+        assert!(matches!(memo_get(&state, 2, Memoized::Expression), Memo::Unknown));
+    }

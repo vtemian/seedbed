@@ -83,9 +83,11 @@ python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
 python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects
 ```
 
-The two common memo entries share an eight-byte row. Each entry stores a
-node ID and a length relative to the current token position. A longer match,
-a large ID or another rule moves both entries to a full-width row.
+Each eight-byte memo row holds a primary and an expression result as
+node IDs and relative token lengths. A pending bitwise OR result can use
+the empty expression slot. If both rules return the same result, two tag
+bits let them share it. Distinct results, large values and other rules
+move the row to full-width storage without losing any of the entries.
 
 Common nodes take 32 bytes including their range. The tree keeps uncommon
 shapes, extra metadata and spans beyond 32 bits in a separate full-width
