@@ -89,6 +89,19 @@ the recursive tree and EOF, a reason for each failure, and both depth
 guarantees. Contextual scans use the source at the parser’s restart
 position. The parser does not take a precomputed token vector.
 
+[SyntaxOrder](specs/SyntaxOrder.antt) specifies how later syntax checks
+select a diagnostic, following [Lean's ordering](../../lean/Spec/TypeScript/Full/CheckOrder.lean).
+An issue records its first byte, check priority and exclusive end byte.
+The earliest byte wins, then the lowest priority number, then the first
+visit in preorder. [SyntaxScan](specs/SyntaxScan.antt) proves that a single
+pass over the postorder rows can implement this policy. For tied keys,
+compare the first row of each subtree in ascending order, then its root
+row in descending order. This puts a parent before its first child.
+Reversing the second comparison broke the child case of `first` in AnTT.
+The proof is conditional on each visit reporting its best local issue or
+correctly ruling out every local issue. It does not establish which
+TypeScript checks the executable performs.
+
 [StatementOrder](specs/StatementOrder.antt) proves that each statement
 in a file, block or switch clause advances the preceding byte end strictly.
 The cursor proof uses uniqueness of the next token at a fixed offset.
