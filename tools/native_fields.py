@@ -69,14 +69,28 @@ def attach(target, paths):
     step(target, paths)
     native_visit.attach(target, paths)
     loop(target, paths)
-    before = ("subst (Literals known.args.source.now known.args.tokens.now) known.in_{}-check_literals.is"
+    inputs = "known.args.source.now known.args.tokens.now"
+    stream = f"subst (StreamDone {inputs}) (grind default_tactic) known.check_stream.ensures.model"
+    retry = f"subst (StreamDone {inputs}) known.in-Err.is known.check_stream.ensures.model"
+    ascii_test = ("subst (AsciiChecked known.args.source.now) known.if-ascii_source.is "
+                  "known.ascii_source.ensures.model")
+    before = (f"subst (Literals {inputs}) known.in_{{}}-check_literals.is"
               " known.check_literals.ensures.exact")
+    evidence = {
+        "-then-ascii_source": f"(inl ({stream}, inl ({ascii_test}, refl)))",
+        "-in-Ok": f"(inl ({stream}, inr ({ascii_test}, known.check_fields.ensures.model)))",
+        "-in_err-check_literals": f"""(inr (_, {retry},
+        inl (known.in_err-check_literals.field-0, {before.format("err")}, refl)))""",
+        "": f"""(inr (_, {retry},
+        inr ({before.format("ok")}, known.check_fields-2.ensures.model)))""",
+    }
     paths(target, "check", "check_tokens",
           "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
-          "CheckChain", "Checked", "checked_tokens", ("-in_err-check_literals",),
-          ("source.now", "tokens.now"), evidence={
-              "-in_err-check_literals": f"(inl (known.in_err-check_literals.field-0, {before.format('err')}, refl))",
-              "": f"(inr ({before.format('ok')}, known.check_fields.ensures.model))"}, label="exact")
+          "CheckChain", "Checked", "checked_tokens", tuple(k for k in evidence if k),
+          ("source.now", "tokens.now"), evidence=evidence, label="exact")
     lib = target / "proofs/Lib.antt"
-    lib.write_text(link.replace_once(lib.read_text(), "CheckChain use checked_tokens",
-                                     "CheckChain use checked_tokens, Literals"))
+    home = "from Rattle.seedbed_python.specs"
+    lib.write_text(link.replace_once(lib.read_text(), f"{home}.CheckChain use checked_tokens",
+                                     f"""{home}.CheckChain use checked_tokens, Literals
+{home}.StreamLoop use Finished as StreamDone
+{home}.AsciiSource use Ascii as AsciiChecked"""))

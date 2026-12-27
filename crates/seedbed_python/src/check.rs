@@ -113,8 +113,37 @@ fn check_parsed(
 }
 
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    if let Ok(()) = check_stream(source, tokens) {
+        if ascii_source(source) {
+            return Ok(());
+        }
+        return check_fields(source, tokens);
+    }
     check_literals(source, tokens)?;
     check_fields(source, tokens)
+}
+
+#[expect(
+    clippy::assign_op_pattern,
+    clippy::needless_bitwise_bool,
+    reason = "use the same vectorizable bitwise reduction in both extracted implementations"
+)]
+fn ascii_source(source: &[u8]) -> bool {
+    let mut pos = 0;
+    let mut clean = true;
+    while pos < source.len() {
+        clean = clean & (source[pos] < 128);
+        pos += 1;
+    }
+    clean
+}
+
+#[expect(
+    clippy::needless_bitwise_bool,
+    reason = "check the token and current string depth without a branch"
+)]
+fn retry_fields(kind: TokenKind, depth: usize) -> bool {
+    (kind == TokenKind::Equal) & (depth > 0)
 }
 
 fn is_debug_end(kind: TokenKind) -> bool {
@@ -224,9 +253,6 @@ fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
 }
 
 fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
-    if let Ok(()) = check_stream(source, tokens) {
-        return Ok(());
-    }
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
     check_escapes(source, tokens)?;
@@ -267,6 +293,9 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut index = 0;
     while index < tokens.len() {
         let tok = tokens[index];
+        if retry_fields(tok.kind, nest.depth) {
+            return Err(refuse(tok.range.start));
+        }
         if !needs_check(tok.kind, run, bang) {
             index += 1;
             continue;
@@ -1418,6 +1447,16 @@ mod tests {
         let offset = text.len() + 2;
         text.push_str("\n'\\x'\n");
         assert!(refused_at(&text, offset));
+    }
+
+    #[test]
+    fn field_retries_preserve_errors_and_offsets() {
+        assert!(accepted("x = 0\ns = f'{x=}'\n"));
+        assert!(accepted("x = t'{call(key=3)}'\n"));
+        assert!(refused_at("f'{x:{y:{z=}}}'\n", 11));
+        assert!(refused_at("f'{x:{y:{z=}}}'\n'a' b'b'\n", 20));
+        assert!(refused_at("Ｎone = 1\nf'{x!z}'\n", 16));
+        assert!(refused_at("s = f'{x=}'\nＴrue\n", 12));
     }
 
     #[test]

@@ -8,6 +8,7 @@ import Proofs.CheckFutureMain
 import Proofs.CheckComplexMain
 import Proofs.CheckStream
 import Proofs.CheckFields
+import Proofs.AsciiSource
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
@@ -68,27 +69,39 @@ def LiteralBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
 
 theorem check_literals_correct (source : Slice U8) (tokens : Slice token.Token) :
     check.check_literals source tokens ⦃ r => CheckResult (LiteralBad (specSrc source) (sigToks tokens)) r ⦄ := by
+  unfold check.check_literals LiteralBad
+  step with check_mixed_bytes_correct source tokens as ⟨r1, h1⟩
+  refine chain_step _ r1 h1 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+  intro n1
+  step with check_conversions_correct source tokens as ⟨r2, h2⟩
+  refine chain_step _ r2 h2 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+  intro n2
+  step with check_escapes_correct source tokens as ⟨r3, h3⟩
+  refine chain_step _ r3 h3 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+  intro n3
+  step with check_int_digits_correct source tokens as ⟨r4, h4⟩
+  exact h4.congr (by tauto)
+
+theorem check_stream_correct (source : Slice U8) (tokens : Slice token.Token) :
+    check.check_stream source tokens ⦃ r => r = .Ok () →
+      ¬ LiteralBad (specSrc source) (sigToks tokens) ∧
+      ((∀ i j, Spec.constantName (specSrc source) i j = false) →
+        ¬ Spec.invalidField (specSrc source) (sigToks tokens)) ⦄ := by
   obtain ⟨r1, hm, h1⟩ := stream_inputs (check_mixed_bytes_correct source tokens)
   obtain ⟨r2, hc, h2⟩ := stream_inputs (check_conversions_correct source tokens)
   obtain ⟨r3, he, h3⟩ := stream_inputs (check_escapes_correct source tokens)
   obtain ⟨r4, hd, h4⟩ := stream_inputs (check_int_digits_correct source tokens)
-  unfold check.check_literals check.check_stream
-  step with check_stream_loop_eq source tokens r1 r2 r3 r4 _ _ _ _ hm hc he hd as ⟨r, hr⟩
-  unfold LiteralBad
-  cases r
-  · obtain ⟨p, q, u, v⟩ := hr rfl
-    simp only [WP.spec_ok]
-    exact CheckResult.ok (not_or.mpr ⟨h1.1.mp p,
-      not_or.mpr ⟨h2.1.mp q, not_or.mpr ⟨h3.1.mp u, h4.1.mp v⟩⟩⟩)
-  · simp only [hm, hc, he, hd, bind_ok]
-    refine chain_step _ r1 h1 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
-    intro n1
-    refine chain_step _ r2 h2 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
-    intro n2
-    refine chain_step _ r3 h3 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
-    intro n3
-    simp only [WP.spec_ok]
-    exact h4.congr (by tauto)
+  unfold check.check_stream LiteralBad
+  refine WP.spec_mono (check_stream_loop_eq source tokens r1 r2 r3 r4 _ _ _ _ hm hc he hd) ?_
+  intro r hr ok
+  obtain ⟨p, q, u, v, clear⟩ := hr ok
+  refine ⟨not_or.mpr ⟨h1.1.mp p,
+    not_or.mpr ⟨h2.1.mp q, not_or.mpr ⟨h3.1.mp u, h4.1.mp v⟩⟩⟩, ?_⟩
+  intro ascii
+  have clean := clear ascii ⟨[], 0, false⟩ [] rfl rfl ⟨by simp, by simp⟩ (by simp)
+  change Spec.Check.fieldsBad _ _ (sigDrop tokens 0) = false at clean
+  rw [sigDrop_zero] at clean
+  simp [Spec.invalidField, clean]
 
 def TokenBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
   LiteralBad src toks ∨ Spec.invalidField src toks
@@ -96,6 +109,16 @@ def TokenBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
 theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
     check.check_tokens source tokens ⦃ r => CheckResult (TokenBad (specSrc source) (sigToks tokens)) r ⦄ := by
   unfold check.check_tokens TokenBad
+  step with check_stream_correct source tokens as ⟨stream, hs⟩
+  cases stream
+  · obtain ⟨good, clear⟩ := hs rfl
+    step with ascii_source_eq source as ⟨ascii, ha⟩
+    split
+    next h =>
+      rw [WP.spec_ok]
+      exact CheckResult.ok (not_or.mpr ⟨good, clear (ha h)⟩)
+    step with check_fields_correct source tokens as ⟨r, h⟩
+    exact CheckResult.or_left good h
   step with check_literals_correct source tokens as ⟨r, hr⟩
   refine chain_step _ r hr _ _ ?_ (fun e he h => CheckResult.err (.inl h) e he)
   intro ok

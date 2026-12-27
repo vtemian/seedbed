@@ -9,6 +9,7 @@ from pathlib import Path
 
 import link_rattle as link
 import native_actions
+import native_ascii_source
 import native_atoms
 import native_batch
 import native_binary
@@ -9018,7 +9019,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
-               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "StreamLoop", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -9377,6 +9378,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_check.stream_loop(target, paths)
     native_check.token_pass(target, paths)
     native_fields.attach(target, paths)
+    native_ascii_source.attach(target, paths)
     native_check.tree_views(target, paths)
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)

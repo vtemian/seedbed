@@ -4086,11 +4086,21 @@ and token stream, and for `check` every tree. They fix the returned tree
 or the error with its offset. `check_mixed_bytes`, `check_conversions`, `check_escapes`
 and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
-`linked/CheckLoop.antt` proves the token loop they share. The combined
-`check_stream` and `check_literals` match on every source and token
-stream too, including which of the four checks reports first.
+`linked/CheckLoop.antt` proves the token loop they share.
 
-`check_tokens` runs `check_fields` after the literal checks succeed.
+`check_tokens` first tries a combined scan. `check_stream` requests a
+retry if it encounters an equals sign inside an interpolated string or
+if a literal check fails. On retry, `check_literals` runs the four checks
+in order before `check_fields`. This preserves diagnostic priority even
+when the equals sign occurs earlier in the file.
+
+After a successful combined scan, `check_tokens` runs `check_fields`
+only for non-ASCII input. `Proofs.CheckStream` relates the string
+depth to the field stack for arbitrary token slices. An equals sign
+outside a string cannot introduce a debug field. `Proofs.AsciiSource`
+rules out constant aliases in ASCII input. The linked proofs follow
+both decisions and the full retry path.
+
 `linked/ConstantWord.antt` follows each decoded letter of an identifier
 that could normalize to `None`, `True` or `False`. The lexer preserves
 the raw name. The check rejects aliases of those three constants and

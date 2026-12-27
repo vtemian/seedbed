@@ -340,6 +340,8 @@ def stream_loop(target, paths):
     home = "from Rattle.seedbed_python.specs.StreamLoop use"
     inputs = "known.args.source.now known.args.tokens.now"
     state = "known.loop-index.index known.loop-index.run known.loop-index.bang known.loop-index.nest"
+    paths(target, "check", "retry_fields", "fn retry_fields(kind: TokenKind, depth: usize) -> bool",
+          "StreamLoop", "Retry", "retry_model", (), ("kind", "depth"))
     leaf = "λ i. KindSpecial ({way}.is i)"
     hits = way_chain("hit.matches!in-String.is", len(SPECIAL), leaf)
     other = other_chain(target, len(SPECIAL), leaf)
@@ -364,7 +366,10 @@ def stream_loop(target, paths):
                                      "StreamLoop use needs_model, wanted_open, wanted_bytes, wanted_bang, wanted_kind, wanted_value,\n    special as KindSpecial"))
     at = "known.element-tokens.value"
     here = "(grind default_tactic, known.element-tokens.is)"
-    need = f"""(subst (NeedsAt {at}.kind known.loop-index.run known.loop-index.bang)
+    retry = f"""subst (RetryAt {at}.kind known.loop-index.nest.depth)
+            known.if-retry_fields.is known.retry_fields.ensures.model"""
+    need = f"""({retry},
+        subst (NeedsAt {at}.kind known.loop-index.run known.loop-index.bang)
             known.if-not-needs_check.is known.needs_check.ensures.model)"""
 
     def step(name, law, call):
@@ -386,7 +391,7 @@ def stream_loop(target, paths):
     keep = "grind default_tactic, " * 3
     loop_steps(target, "check_stream", ("× now.nest.depth ≤ now.index;", """× now.nest.depth ≤ now.index ×
       WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest;"""),
-               (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream, Needs as NeedsAt",
+               (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream, Needs as NeedsAt, Retry as RetryAt",
                 "from Rattle.seedbed_python.specs.MixedStep use Mixed as MixedAt",
                 "from Rattle.seedbed_python.specs.ConversionStep use Converted as ConvertedAt",
                 "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
@@ -403,7 +408,8 @@ def stream_loop(target, paths):
     }
     evidence = {f"-in_err-{name}": f"(inl ({at}, known.in_err-{name}.field-0, {here}, {need}, {fault}, refl))"
                 for name, fault in faults.items()}
-    ended = "(inr (grind default_tactic, grind default_tactic))"
+    evidence["-then-retry_fields"] = f"(inr (inl ({at}, {here}, {retry}, grind default_tactic)))"
+    ended = "(inr (inr (grind default_tactic, grind default_tactic)))"
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "StreamLoop", "Finished", "end_stream", (*evidence, "-then-waiting"), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
@@ -415,8 +421,7 @@ def token_pass(target, paths):
     inputs = "known.args.source.now known.args.tokens.now"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    lib.write_text(link.replace_once(lib.read_text(), needs, f"""{home}.StreamLoop use Finished as StreamDone
-{home}.MixedLoop use Finished as MixedDone
+    lib.write_text(link.replace_once(lib.read_text(), needs, f"""{home}.MixedLoop use Finished as MixedDone
 {home}.ConversionLoop use Finished as ConversionsDone
 {home}.EscapeLoop use Finished as EscapesDone
 {needs}"""))
@@ -424,12 +429,10 @@ def token_pass(target, paths):
     def outcome(done, call, state):
         return f"(subst ({done} {inputs}) known.{state}-{call}.is known.{call}.ensures.model)"
 
-    stream = f"(subst (StreamDone {inputs}) (grind default_tactic) known.check_stream.ensures.model)"
     names = (("check_mixed_bytes", "MixedDone"), ("check_conversions", "ConversionsDone"),
              ("check_escapes", "EscapesDone"))
-    evidence = {"-in-Ok": f"(inl ({stream}, refl))"}
-    stream = stream.replace("(grind default_tactic)", "known.in-Err.is")
-    prefix, suffix = f"(inr (_, {stream}, ", "))"
+    evidence = {}
+    prefix, suffix = "(", ")"
     for name, done in names:
         evidence[f"-in_err-{name}"] = f"{prefix}inl (_, {outcome(done, name, 'in_err')}, refl){suffix}"
         prefix, suffix = f"{prefix}inr ({outcome(done, name, 'in_ok')}, ", f"){suffix}"

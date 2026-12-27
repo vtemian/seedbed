@@ -659,6 +659,8 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
         self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
         self.assertEqual(1, source.count("ensures model { streamloop.Finished source.now tokens.now result }"))
+        self.assertIn("ensures model { streamloop.Retry kind depth result }", source)
+        self.assertEqual(1, proof.count("\ncheck-check_stream-returns-then-retry_fields-clause-model known ="))
         for branch in ("run", "bang", "escape_token", "int_digits_step"):
             self.assertEqual(1, proof.count(f"\ncheck-check_stream-returns-in_err-{branch}-clause-model known ="))
         self.assertIn("role_other known.args.tok.kind", proof)
@@ -672,7 +674,7 @@ class ImplementationLinks(unittest.TestCase):
                       (self.root / "src/check.rt").read_text())
         last = proof[proof.index("\ncheck-check_literals-returns-clause-exact known ="):]
         places = [last.index(f"known.{name}.ensures.model") for name in
-                  ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
+                  ("check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
         self.assertEqual(sorted(places), places)
 
     def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
@@ -681,9 +683,11 @@ class ImplementationLinks(unittest.TestCase):
         original = (self.root / "src/check.rt").read_text()
         native_check.token_pass(self.root, native_model.paths)
         native_model.native_fields.attach(self.root, native_model.paths)
+        native_model.native_ascii_source.attach(self.root, native_model.paths)
         linked = (self.root / "src/check.rt").read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
         for contract in ("exact { checkchain.Checked source.now tokens.now result }",
+                         "model { asciisource.Ascii source.now result }",
                          "model { fieldstep.Step source.now tok fields result }",
                          "model { fieldvisit.Needs source.now tok pending result }",
                          "model { fieldloop.Finished source.now tokens.now result }"):
@@ -695,7 +699,12 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("(skip_field "), 1)
         self.assertEqual(proof.count("(visit_field "), 2)
         self.assertEqual(proof.count("known = end_fields "), 2)
-        self.assertEqual(proof.count("known = checked_tokens "), 2)
+        self.assertEqual(proof.count("known = checked_tokens "), 4)
+        self.assertEqual(proof.count("known.ascii_source.ensures.model"), 2)
+        self.assertEqual(proof.count("known.check_stream.ensures.model"), 4)
+        self.assertIn("WalkAscii now.source.now now.pos now.clean", (self.root / "proofs/Invariants.antt").read_text())
+        for step in ("ascii_begin", "ascii_more", "ascii_end"):
+            self.assertEqual(1, proof.count(f"known = {step} "))
         self.assertIn("known.constant_name.ensures.model", proof)
         self.assertIn("known.check_fields.ensures.model", proof)
 

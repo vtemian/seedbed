@@ -111,6 +111,12 @@ check-check_stream = record {
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
+abbrev pub check-ascii_source {𝓁} : parser_frames.check-ascii_source-given {𝓁, _}
+check-ascii_source = record {
+  loop-pos = λ now. Unit {0};
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
 abbrev pub check-string_prefix {𝓁} : parser_frames.check-string_prefix-given {𝓁, _}
 check-string_prefix = record {
   loop-pos = λ _. Unit {0};
