@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Run, Needs, node, seq
 from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Property
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Contract, Advance
-from Rattle.seedbed_typescript.specs.ConditionRules cap use Condition, left-error, tested
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Condition, Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
 use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
@@ -54,8 +54,17 @@ pub group : (k : ℕ) → Agrees (Group k)
 group k a = bind {f = Call (seq true)} {g = Closing k a.no_in}
     (λ _ _ c _ s left right. left c s right) (closing k a.no_in) (record a { no_in = false })
 
+abbrev Opener : Clause
+Opener _ = Opening
+
+opener : Agrees Opener
+opener a b c (Ok _) (Ok _) x y = terminal.expect 21 a b c (Ok tt) (Ok tt) x y
+opener _ _ _ (Ok _) (Err _) x y = absurd (y.0 x.0)
+opener _ _ _ (Err _) (Ok _) x y = absurd (x.0 y.0)
+opener _ _ _ (Err _) (Err _) x y = grind only (x, y)
+
 abbrev Test : Clause
-Test = Then (Token 21) (Group 22)
+Test = Then Opener (Group 22)
 
 plan : (mode : Bool) → {a b : Parser} {r : Step} → (d : Condition a b r) →
     ((g : Goal) → Needs (links.condition a b r) d g → Evidence mode g) → Test mode a b r
@@ -65,5 +74,5 @@ plan _ (tested d (grouped _ close)) child = next d (next (child _ refl) close)
 
 pub condition : (a b : Parser) (r : Step) → Advance (links.condition a b r)
 condition a b r d children _ c s (node y other) =
-    bind {f = Token 21} {g = Group 22} (token 21) (group 22) a b c r s
+    bind {f = Opener} {g = Group 22} opener (group 22) a b c r s
         (plan true d children) (plan false y other)

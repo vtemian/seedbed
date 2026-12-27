@@ -2018,9 +2018,19 @@ The `condition-sequences` group exercises 50 TS and TSX cases in the main
 suite. The `condition-eof` group adds 502 comparisons, including six
 previous differences with trailing trivia. If the condition fails in
 `if`, `while` or `with`, recovery may also find a missing statement at
-the preceding token end. For `if (   `, TS1109 at byte 4 wins over the
-error at EOF. A switch or trailing do-while condition needs no following
-statement and keeps its original error.
+the preceding token end. For `if (   `, the missing primary expression
+already reports TS1109 at byte 4. A switch or trailing do-while
+condition needs no following statement and keeps its condition error.
+
+The `condition-opener` group covers 120 cases in both dialects.
+[The opening rule](specs/Phrases.antt) distinguishes a missing
+parenthesis from a missing expression at EOF. With just `switch`,
+TS1005 wins the tie. For `switch /*π*/`, the expression would start at
+byte 6, before the missing opener's diagnostic. The parser chooses
+TS1109 at byte 6. The same rule handles an unterminated comment with
+a later TS1010. [ConditionRules.opening-error](specs/ConditionRules.antt)
+implements this selection in the operational grammar. Its equivalence
+to the independent priority rule is checked in both directions.
 
 [StatementRules.pretest](specs/StatementRules.antt) specifies the
 selection for EOF and unterminated comment lookahead. A missing type
