@@ -33,7 +33,10 @@ use Rattle.seedbed_typescript.specs.ForestCheck as children
 use Rattle.seedbed_typescript.specs.TypeChecks as checks
 use Rattle.seedbed_typescript.specs.SyntaxFile as syntax
 from Rattle.seedbed_typescript.crate.needs use check-parse_syntax-returns-in_err-nodes-clause-exact-goal,
-    check-parse_syntax-returns-in-Some-clause-exact-goal, check-parse_syntax-returns-clause-exact-goal
+    check-parse_syntax-returns-in-Some-clause-exact-goal, check-parse_syntax-returns-clause-exact-goal,
+    check-parse_syntax-returns-in_err-nodes-clause-language-goal,
+    check-parse_syntax-returns-in-Some-clause-language-goal,
+    check-parse_syntax-returns-clause-language-goal
 use Rattle.seedbed_typescript.specs.SyntaxScan as syntax-scan
 from Rattle.seedbed_typescript.crate.needs use check-syntax_issue-loop-i-preserved-goal,
     check-syntax_issue-returns-clause-preorder-goal
@@ -687,6 +690,24 @@ check-parse_syntax-returns-clause-exact known =
     syntax.accepted {tsx = known.args.tsx} {r = known.args.restricted}
         (rw known.in_ok-nodes.is at known.parse_checked-nodes.ensures.verified)
         (rw (same, known.in-None.is) at known.syntax_issue.ensures.preorder)
+
+pub check-parse_syntax-returns-in_err-nodes-clause-language {𝓁} :
+    check-parse_syntax-returns-in_err-nodes-clause-language-goal {𝓁}
+check-parse_syntax-returns-in_err-nodes-clause-language known =
+    syntax.language {tsx = known.args.tsx} {r = known.args.restricted}
+        known.parse_checked-nodes.ensures.verified (check-parse_syntax-returns-in_err-nodes-clause-exact known)
+
+pub check-parse_syntax-returns-in-Some-clause-language {𝓁} :
+    check-parse_syntax-returns-in-Some-clause-language-goal {𝓁}
+check-parse_syntax-returns-in-Some-clause-language known =
+    syntax.language {tsx = known.args.tsx} {r = known.args.restricted}
+        known.parse_checked-nodes.ensures.verified (check-parse_syntax-returns-in-Some-clause-exact known)
+
+pub check-parse_syntax-returns-clause-language {𝓁} :
+    check-parse_syntax-returns-clause-language-goal {𝓁}
+check-parse_syntax-returns-clause-language known =
+    syntax.language {tsx = known.args.tsx} {r = known.args.restricted}
+        known.parse_checked-nodes.ensures.verified (check-parse_syntax-returns-clause-exact known)
 
 pub check-syntax_issue-loop-i-preserved {𝓁} : check-syntax_issue-loop-i-preserved-goal {𝓁}
 check-syntax_issue-loop-i-preserved known =

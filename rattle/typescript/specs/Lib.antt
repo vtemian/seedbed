@@ -129,6 +129,7 @@ pub mod PowerAgreement
 pub mod TypeEntry
 pub mod EntryReplay
 pub mod Restart
+pub mod AngleScan
 pub mod TypeArguments
 pub mod TypeArgumentRestart
 pub mod AnnotationRules

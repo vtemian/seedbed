@@ -265,7 +265,8 @@ const required = {
     preorder: 'TypeChecks.Result restricted nodes.now result'
   }],
   parse_syntax: ['check', {
-    exact: 'SyntaxFile.Exact source.now tsx restricted result'
+    exact: 'SyntaxFile.Exact source.now tsx restricted result',
+    language: 'SyntaxFile.Language source.now tsx restricted result'
   }],
   parse_checked: ['check', {
     run: 'File.Checked source.now tsx result',

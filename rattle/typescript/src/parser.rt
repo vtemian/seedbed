@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.Restart as restart };
+ghost { use Rattle.seedbed_typescript.specs.AngleScan as balance };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
@@ -270,21 +271,73 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn angle_step(&self, gap: usize, i: usize, level: usize) -> (bool, usize, usize)
+        requires { level ≤ i }
+        ensures action { result ≡ balance.step self.now gap i level }
+        ensures bound { result.0 ≡ true → result.2 ≤ result.1 }
+    {
+        let t = self.scan_at(i).0;
+        if t.end <= i || (i <= gap && gap < t.end
+            && (t.start != gap || t.kind != COMMA || level == 0))
+        {
+            return (false, 0, 0);
+        }
+        if t.kind == LESS_THAN {
+            return (true, t.end, level + 1);
+        }
+        if t.kind == GREATER_THAN {
+            if level == 0 {
+                return (false, 0, 0);
+            }
+            if level == 1 && gap < t.start {
+                return (false, t.end, 0);
+            }
+            return (true, t.end, level - 1);
+        }
+        if is_name(t.kind) || t.kind == DOT || t.kind == COMMA {
+            return (true, t.end, level);
+        }
+        (false, 0, 0)
+    }
+
+    #[total]
+    fn matching_angle(&self, start: usize, gap: usize) -> usize
+        ensures close { balance.Result self.now start gap result }
+    {
+        if gap < start {
+            return 0;
+        }
+        let mut i = start;
+        let mut level = 0;
+        let mut fuel = self.source.len();
+        while fuel > 0 {
+            let action = self.angle_step(gap, i, level);
+            if !action.0 {
+                return action.1;
+            }
+            i = action.1;
+            level = action.2;
+            fuel -= 1;
+        }
+        0
+    }
+
+    #[total]
     fn nested_close(&self, start: usize, offset: usize) -> usize
         ensures choice { restart.Closing start offset self.now result }
     {
         if self.token.kind != COMMA || self.token.start != offset
             || self.end <= start || self.end - start <= 2
-            || crate::ascii::byte_at(self.source, self.end - 1) != b'<'
         {
             return 0;
         }
-        let inner = self.scan_at(self.token.end).0;
-        let outer = self.scan_at(inner.end).0;
-        if inner.kind == GREATER_THAN && outer.kind == GREATER_THAN
-            && inner.end > 0 && inner.end <= self.source.len()
-        {
-            inner.end
+        let previous = crate::ascii::byte_at(self.source, self.end - 1);
+        if previous != b'<' && previous != b',' {
+            return 0;
+        }
+        let stop = self.matching_angle(start + 1, offset);
+        if stop > 0 && self.scan_at(stop).0.kind == GREATER_THAN {
+            stop
         } else {
             0
         }
@@ -294,7 +347,7 @@ impl<'a> Parser<'a> {
     fn reopen(&mut self, saved: Checkpoint, start: usize, error: Diagnostic) -> bool
         ensures choice { restart.Retry saved start self.old error result self.new }
     {
-        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth == 2 {
+        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth >= 2 {
             self.nested_close(start, error.offset)
         } else {
             0
@@ -925,6 +978,28 @@ mod tests {
     };
 
     #[test]
+    fn nested_omission_matches_its_own_list() {
+        fn close(s: &[u8], gap: usize) -> usize {
+            pass(s, false, &[], false).0.matching_angle(0, gap)
+        }
+        assert_eq!(close(b"A<,T>>", 2), 5);
+        assert_eq!(close(b"A<B<,>>>", 4), 7);
+        assert_eq!(close(b"A<T,,>>", 4), 6);
+        assert_eq!(close(b"A<B>, C<,X.Y>>", 8), 13);
+        assert_eq!(close(b"A<,D<E>>>", 2), 8);
+        assert_eq!(close(b"A< /*,*/ , >>", 5), 0);
+        assert_eq!(close(b"A< /*,*/ , >>", 9), 12);
+        assert_eq!(close(b"A<,T>", 3), 0);
+        assert_eq!(close(b"A<,B<C>", 2), 0);
+        assert_eq!(close(b"A, B<T>>", 1), 0);
+        assert_eq!(close(b"A<,() => T>>", 2), 0);
+        assert_eq!(close(b"A<,T>>", 40), 0);
+        let p = pass(b"f<A<,T>>", true, &[], false).0;
+        assert_eq!(p.matching_angle(2, 4), 7);
+        assert_eq!(p.matching_angle(2, 1), 0);
+    }
+
+    #[test]
     fn nested_missing_type_argument_respects_the_outer_follower() {
         fn check(s: &[u8], code: usize, offset: usize) {
             let Err(e) = parse(s, false) else {
@@ -935,6 +1010,15 @@ mod tests {
             assert_eq!(e.offset, offset);
         }
         check(b"f<A<,>>();", 1110, 4);
+        check(b"f<A<,T>>();", 1110, 4);
+        check(b"f<A<T,,>>();", 1110, 6);
+        check(b"f<A< B, ,> >();", 1110, 8);
+        check(b"f<A<B<,>>>();", 1110, 6);
+        check(b"f<A<B<,C>>> + y;", 1109, 6);
+        check(b"f<A<,U<V>>>();", 1110, 4);
+        check(b"f<A<,T>>.x;", 1477, 1);
+        check(b"f<keyof A<,>>>();", 1005, 8);
+        check(b"f<keyof A<,>>();", 1110, 10);
         check(b"f<A< , > /*c*/ >();", 1110, 5);
         check(b"f<,A<,>>();", 1110, 2);
         check(b"f<A<,>>.x;", 1477, 1);

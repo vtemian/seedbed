@@ -117,7 +117,7 @@ failed h a q x first e angle cur pre run step =
           elim kind [
             | inr shut ↦ inl (undone h a q x first (Err e) angle cur pre run (inr (r.0, r.1, shut)) (step.2, refl))
             | inl comma ↦
-                let stop = extent q.depth x in
+                let stop = extent q.token.start q.depth x in
                 let hi : stop ≤ length a.source.now = grind only (bounded gap, step.0.0, moved.3) in
                 let done = reopened a r.0 e.offset stop cur.0 r.1 comma range hi in
                 let d : Trail a (angle-at stop r.0) (Some (keep first e)) =

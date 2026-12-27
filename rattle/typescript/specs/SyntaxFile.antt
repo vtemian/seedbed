@@ -1,11 +1,16 @@
-from RattleGenerated.Prelude use ℕ, List, length, [], Bool, Option, Some, None, Result, Ok, Err, refl, ◌↔◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, length, [], Bool, Option, Some, None, Result, Ok, Err, refl, ◌↔◌, ◌≡◌, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.SyntaxOrder use Check, Issue, All, First, sibling, root, child
 from Rattle.seedbed_typescript.specs.SyntaxScan use Clean, conflict
 from Rattle.seedbed_typescript.specs.TypeChecks use Local
 use Rattle.seedbed_typescript.specs.TypeChecks as checks
-from Rattle.seedbed_typescript.specs.File use Checked
+from Rattle.seedbed_typescript.specs.File use Checked, Output as Raw
+from Rattle.seedbed_typescript.specs.FileRules use Checked as CheckedAt
+from Rattle.seedbed_typescript.specs.FileBudget use Finite
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+from Rattle.seedbed_typescript.specs.Language use Valid, checked
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
 from Rattle.seedbed_typescript.specs.CheckedFile use Agrees
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, exact
 from Rattle.seedbed_typescript.specs.ActionResult use Stable
@@ -82,3 +87,50 @@ rejected {xs = xs} {x} d run =
            λ bad.
               let rows : xs ≡ encode bad.0 [] = grind only ((d.2.1 bad.0).1 bad.1) in
               grind only (unique ((run bad.0 ((exact bad.0 xs).0 rows)).1 x refl) bad.2)))
+
+abbrev pub Meaning : List ℕ → Bool → Bool → Output → Type 0
+Meaning s tsx r out =
+    ((e : Diagnostic) → out ≡ Err e ↔ Finite CheckedAt s tsx (Err e)) ×
+    ((xs : List Node) → out ≡ Ok (Ok xs) ↔
+        ((v : View) × Valid s tsx v × Clean (Local r) v × xs ≡ encode v [])) ×
+    ((x : Issue) → out ≡ Ok (Err x) ↔
+        ((v : View) × Valid s tsx v × First (Local r) x v))
+
+abbrev pub Language : List ℕ → Bool → Bool → Output → Type 0
+Language s tsx r out =
+    (Clear out ↔ Meaning s tsx r out) × (budget s ≤ 256 → Clear out)
+
+ordinary : {s : List ℕ} {tsx r : Bool} {out : Output} → Meaning s tsx r out → Clear out
+ordinary {out = Ok _} _ = tt
+ordinary {out = Err e} d = ((d.0 e).0 refl).1.0
+
+preserved : {s : List ℕ} {tsx r : Bool} {raw : Raw} {out : Output} →
+    Agrees s tsx raw → Exact s tsx r out → Clear out ↔ Clear raw
+preserved {raw = Err e} d h =
+    (λ clear. refusal {e = e} clear ((h.0 e).1 ((d.1 (Err e)).0 refl)), λ clear.
+        rw ((h.0 e).1 ((d.1 (Err e)).0 refl)) clear)
+preserved {raw = Ok _} {out = Ok _} _ _ = (λ _. tt, λ _. tt)
+preserved {raw = Ok _} {out = Err e} d h =
+    absurd (grind only ((d.1 (Err e)).1 ((h.0 e).0 refl)))
+
+pub language : {s : List ℕ} {tsx r : Bool} {raw : Raw} {out : Output} →
+    Agrees s tsx raw → Exact s tsx r out → Language s tsx r out
+language {s} {tsx} {raw = raw} d h =
+    let same = preserved d h in
+    let tree : Clear raw → (v : View) → Tree s tsx v ↔ Valid s tsx v = λ ok v.
+        let eq = d.6.0.0 ok in
+        let actual = d.2.1 v in
+        let spec = (checked s tsx).1 v in
+        (λ t. spec.0 (rw (← eq) (actual.1 t)), λ t. actual.0 (rw eq (spec.1 t))) in
+    ((λ clear.
+        let ok = same.0 clear in
+        let trees = tree ok in
+        (λ e. let finite = d.5.0 ok (Err e) in
+              let bounded = d.1 (Err e) in
+              (λ eq. finite.0 (bounded.1 ((h.0 e).0 eq)), λ t. (h.0 e).1 (bounded.0 (finite.1 t))),
+         λ xs. (λ eq. let t = (h.1 xs).0 eq in (t.0, (trees t.0).0 t.1, t.2, t.3),
+                λ t. (h.1 xs).1 (t.0, (trees t.0).1 t.1, t.2, t.3)),
+         λ x. (λ eq. let t = (h.2 x).0 eq in (t.0, (trees t.0).0 t.1, t.2),
+               λ t. (h.2 x).1 (t.0, (trees t.0).1 t.1, t.2))),
+      ordinary),
+     λ room. same.1 (d.6.0.1 (d.6.1 room)))
