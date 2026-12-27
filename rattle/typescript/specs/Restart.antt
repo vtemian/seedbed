@@ -1,14 +1,20 @@
-from RattleGenerated.Prelude use ℕ, Bool, Option, None, Some, true, false, length, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, Option, None, Some, true, false, length, cond, eqb, ltb, ◌≤◌, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
 from native.List use take
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
     parser-Checkpoint as Checkpoint
 from Rattle.seedbed_typescript.specs.Grammar use Reset
+from Rattle.seedbed_typescript.specs.DocScan use ahead
 
-abbrev pub angle-at : Parser → Parser
-angle-at r = record r { token = record r.token { kind = 30 } }
+abbrev pub extent : ℕ → Parser → ℕ
+extent depth x = cond (eqb x.depth (depth + 1)) 0 (ahead x x.token.end).0.end
 
-abbrev pub Reopen : Parser → ℕ → Parser → Type 0
-Reopen a i q = (r : Parser) × Reset a i r × r.token.kind ≡ 28 × q ≡ angle-at r
+abbrev pub angle-at : ℕ → Parser → Parser
+angle-at stop r = record r {
+    token = record r.token { kind = 30; end = cond (ltb r.token.end stop) stop r.token.end }
+}
+
+abbrev pub Reopen : Parser → ℕ → ℕ → Parser → Type 0
+Reopen a i stop q = (r : Parser) × Reset a i r × r.token.kind ≡ 28 × q ≡ angle-at stop r
 
 abbrev pub Blocked : Parser → ℕ → Type 0
 Blocked a i = (r : Parser) × Reset a i r × ¬ (r.token.kind ≡ 28)
@@ -20,6 +26,10 @@ keep (Some first) _ = first
 abbrev pub Gap : ℕ → ℕ → Parser → Diagnostic → Type 0
 Gap start depth x e = e.code ≡ 1110 × x.depth ≡ depth + 1 × start < e.offset × e.offset < length x.source.now
 
+pub bounded : {start depth : ℕ} {x : Parser} {e : Diagnostic} →
+    Gap start depth x e → extent depth x ≤ length x.source.now
+bounded d = grind only (d.1)
+
 abbrev pub rewind : Checkpoint → Parser → Parser
 rewind s x = record x {
     token = s.token; end = s.end; line = s.line; error = s.error; depth = s.depth; nodes = take s.count x.nodes;
@@ -29,5 +39,5 @@ rewind s x = record x {
 
 abbrev pub Retry : Checkpoint → ℕ → Parser → Diagnostic → Bool → Parser → Type 0
 Retry s start x e hit b =
-    (hit ≡ true → Gap start s.depth x e × Reopen (rewind s x) e.offset b) ×
+    (hit ≡ true → Gap start s.depth x e × Reopen (rewind s x) e.offset (extent s.depth x) b) ×
     (hit ≡ false → (¬ (Gap start s.depth x e) ⊎ Blocked (rewind s x) e.offset) × b ≡ rewind s x)
