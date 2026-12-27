@@ -399,6 +399,7 @@ impl Runner<'_> {
             range: TextRange { start: 0, end: 0 },
             position: Position { line: 0, column: 0 },
             message: format!("allow entry `{}` {fault}", entry.key),
+            marks: Vec::new(),
             subject: None,
             fault: true,
             named: None,

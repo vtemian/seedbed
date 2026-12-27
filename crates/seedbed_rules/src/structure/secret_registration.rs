@@ -165,6 +165,7 @@ fn is_credential(name: &str) -> bool {
         || name.contains("apikey")
         || name.contains("private_key")
         || name == "database_url"
+        || name.ends_with("_database_url")
 }
 
 fn credentials(ast: &Ast, class: NodeId) -> Vec<(NodeId, String)> {

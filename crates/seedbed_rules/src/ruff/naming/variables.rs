@@ -10,7 +10,7 @@ use seedbed_python_semantic::{
 use super::casing::{is_ignored, is_lowercase, is_mixed_case};
 use crate::diagnostic::Diagnostics;
 use crate::ruff::call_arguments;
-use crate::ruff::class_bases;
+use crate::ruff::class_bases::{self, Kin};
 use crate::ruff::constant_values;
 use crate::ruff::seen_name::{self, When};
 use crate::ruff::typing_places;
@@ -259,8 +259,7 @@ fn is_named_tuple(file: &FileContext<'_>, node: NodeId) -> bool {
 }
 
 fn is_typed_dict_class(file: &FileContext<'_>, class: NodeId) -> bool {
-    let when = When::Read;
-    class_bases::any_base(file, (class, when), |base| {
+    class_bases::any_base(file, (class, When::Read, Kin::TypedDict), |base, when| {
         let base = class_bases::subscripted(file.ast, base);
         typing_places::is_typing_when(file, (Place::file(base), when), "TypedDict")
     })

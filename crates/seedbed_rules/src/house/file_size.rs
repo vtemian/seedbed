@@ -3,6 +3,7 @@ use std::iter::once;
 use seedbed_python::TextRange;
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -25,7 +26,9 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     };
     let count = MAX_LINES + 1 + starts.count();
     let range = TextRange { start, end: start };
-    let message = format!("{count} lines, maximum {MAX_LINES}");
+    let message = Message::default()
+        .above_maximum(count)
+        .text(&format!(" lines, maximum {MAX_LINES}"));
     found.push_range(&file.place, range, message);
 }
 

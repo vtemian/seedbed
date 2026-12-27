@@ -2,6 +2,7 @@ use seedbed_python::{Expr, NodeId, NodeKind, Stmt};
 use seedbed_python_semantic::{Binding, Place, Redeclared, ScopeKind, Shadowing};
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::ruff::binding_facts::{self, Flavor};
 use crate::ruff::branches;
 use crate::ruff::seen_name;
@@ -43,7 +44,8 @@ fn redefinitions(file: &FileContext<'_>, found: &mut Diagnostics) {
             let earlier = file.semantic.binding(pair.earlier);
             let name = file.semantic.name(later.name);
             let line = file.place.lines.position(earlier.range.start).line;
-            let message = format!("redefinition of unused `{name}` from line {line}");
+            let message =
+                Message::from(format!("redefinition of unused `{name}`")).line(" from line ", line);
             found.push_range(&file.place, later.range, message);
         }
     }
@@ -52,7 +54,8 @@ fn redefinitions(file: &FileContext<'_>, found: &mut Diagnostics) {
             let later = file.semantic.binding(again.later);
             let name = file.semantic.name(later.name);
             let line = file.place.lines.position(again.range.start).line;
-            let message = format!("redefinition of unused `{name}` from line {line}");
+            let message =
+                Message::from(format!("redefinition of unused `{name}`")).line(" from line ", line);
             found.push_range(&file.place, later.range, message);
         }
     }
@@ -204,7 +207,9 @@ fn shadowing_loops(file: &FileContext<'_>, found: &mut Diagnostics) {
         {
             let name = file.semantic.name(later.name);
             let line = file.place.lines.position(earlier.range.start).line;
-            let message = format!("import `{name}` from line {line} shadowed by loop variable");
+            let message = Message::from(format!("import `{name}`"))
+                .line(" from line ", line)
+                .text(" shadowed by loop variable");
             found.push_range(&file.place, later.range, message);
         }
     }

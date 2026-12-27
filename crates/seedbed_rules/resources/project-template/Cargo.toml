@@ -8,5 +8,5 @@ publish = false
 [workspace]
 
 [dependencies]
-seedbed_cli = { git = "https://github.com/vtemian/seedbed", rev = "a5f0a6e92980d5178d63589edaeeee5a70c1c596" }
-seedbed_rules = { git = "https://github.com/vtemian/seedbed", rev = "a5f0a6e92980d5178d63589edaeeee5a70c1c596" }
+seedbed_cli = { git = "https://github.com/vtemian/seedbed", rev = "5b8a172023d36d9cc133d26e32100df66168b0d4" }
+seedbed_rules = { git = "https://github.com/vtemian/seedbed", rev = "5b8a172023d36d9cc133d26e32100df66168b0d4" }

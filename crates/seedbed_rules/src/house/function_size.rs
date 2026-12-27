@@ -5,6 +5,7 @@ use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, TextRange};
 use seedbed_python_ast::{Ast, Field};
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -25,18 +26,22 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
         let name = file.ast.function_name(function).unwrap_or_default();
         let lines = body_lines(file.ast, function);
         if lines > MAX_LINES {
-            let message = format!("{name} is {lines} lines long (at most {MAX_LINES})");
+            let message = Message::from(format!("{name} is "))
+                .above_maximum(lines)
+                .text(&format!(" lines long (at most {MAX_LINES})"));
             report(file, function, message, found);
         }
         let locals = local_names(file.ast, function).len();
         if locals > MAX_LOCALS {
-            let message = format!("{name} holds {locals} local names (at most {MAX_LOCALS})");
+            let message = Message::from(format!("{name} holds "))
+                .above_maximum(locals)
+                .text(&format!(" local names (at most {MAX_LOCALS})"));
             report(file, function, message, found);
         }
     }
 }
 
-fn report(file: &FileContext<'_>, function: NodeId, message: String, found: &mut Diagnostics) {
+fn report(file: &FileContext<'_>, function: NodeId, message: Message, found: &mut Diagnostics) {
     let subject = file.ast.dotted_name(function).unwrap_or_default();
     found.push_named(file, function, &subject, message);
 }

@@ -5,18 +5,24 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 use seedbed_project::read_text;
-use seedbed_rules::{Check, Diagnostic, Report, Rule};
+use seedbed_rules::{Check, Rule};
 
 use crate::failure::Failure;
 use crate::project::Analysis;
 
+mod comparison;
 mod json;
+mod shape;
+
+pub(crate) use comparison::Comparison;
+use shape::Shape;
 
 const FOLDER: &str = "seedbed";
 const FILE: &str = "baseline.json";
 const ATTEMPTS: u32 = 8;
 
 type Counts = BTreeMap<String, u64>;
+type Shapes = BTreeMap<Shape, Vec<u64>>;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct Baseline {
@@ -24,43 +30,42 @@ pub(crate) struct Baseline {
 }
 
 pub(crate) struct Found {
-    rules: BTreeMap<&'static str, Counts>,
+    rules: BTreeMap<&'static str, Shapes>,
 }
 
-fn key(report: &Report, found: &Diagnostic) -> String {
-    format!("{}::{}", report.path(found.path), found.message)
+fn add(counts: &mut Counts, key: String, count: u64) {
+    let held = counts.entry(key).or_default();
+    *held = held.saturating_add(count);
 }
 
 impl Found {
     pub(crate) fn of(analysis: &Analysis) -> Self {
         let report = &analysis.report;
-        let mut rules: BTreeMap<&'static str, Counts> = BTreeMap::new();
+        let mut rules: BTreeMap<&'static str, Shapes> = BTreeMap::new();
         let recordable = report
             .diagnostics
             .iter()
             .filter(|found| analysis.records(found));
         for found in recordable {
-            let counts = rules.entry(found.rule).or_default();
-            *counts.entry(key(report, found)).or_default() += 1;
+            let (shape, excess) = Shape::of(report, found);
+            let shapes = rules.entry(found.rule).or_default();
+            shapes.entry(shape).or_default().push(excess);
+        }
+        for found in rules.values_mut().flat_map(BTreeMap::values_mut) {
+            found.sort_unstable();
         }
         Self { rules }
     }
 
-    pub(crate) fn count(&self, report: &Report, found: &Diagnostic) -> u64 {
-        count_in(&self.rules, found.rule, &key(report, found))
+    fn counts(&self, rule: &str) -> Counts {
+        let mut counts = Counts::new();
+        for (shape, found) in self.rules.get(rule).into_iter().flatten() {
+            for excess in found {
+                add(&mut counts, shape.key(*excess), 1);
+            }
+        }
+        counts
     }
-}
-
-fn count_in<K: Ord + std::borrow::Borrow<str>>(
-    rules: &BTreeMap<K, Counts>,
-    rule: &str,
-    key: &str,
-) -> u64 {
-    rules
-        .get(rule)
-        .and_then(|counts| counts.get(key))
-        .copied()
-        .unwrap_or(0)
 }
 
 fn unseen<'run>(analysis: &'run Analysis, rule: &str) -> impl Fn(&str) -> bool + use<'run> {
@@ -96,10 +101,6 @@ impl Baseline {
         self.rules.contains_key(rule)
     }
 
-    pub(crate) fn allows(&self, report: &Report, found: &Diagnostic) -> u64 {
-        count_in(&self.rules, found.rule, &key(report, found))
-    }
-
     pub(crate) fn sum(&self, rule: &str) -> u64 {
         self.rules
             .get(rule)
@@ -120,23 +121,9 @@ impl Baseline {
             .collect()
     }
 
-    pub(crate) fn lowered(&self, found: &Found, analysis: &Analysis) -> Self {
-        let rules = self.rules.iter().map(|(rule, counts)| {
-            let unseen = unseen(analysis, rule);
-            let kept = counts.iter().filter_map(|(key, count)| {
-                let now = still_held(found, rule, key, unseen(key)).min(*count);
-                (now > 0).then(|| (key.clone(), now))
-            });
-            (rule.clone(), kept.collect())
-        });
-        Self {
-            rules: rules.collect(),
-        }
-    }
-
     pub(crate) fn record(&mut self, rule: &Rule, found: &Found, analysis: &Analysis) {
         let unseen = unseen(analysis, rule.name);
-        let mut counts = found.rules.get(rule.name).cloned().unwrap_or_default();
+        let mut counts = found.counts(rule.name);
         let held = self.rules.remove(rule.name).unwrap_or_default();
         for (key, count) in held {
             if unseen(&key) {
@@ -146,23 +133,16 @@ impl Baseline {
         self.rules.insert(rule.name.to_owned(), counts);
     }
 
-    pub(crate) fn gone(&self, lowered: &Self) -> String {
+    fn gone(&self, lowered: &Self) -> String {
         let mut gone = String::new();
         for (rule, counts) in &self.rules {
-            let changed = counts
-                .iter()
-                .filter(|(key, count)| count_in(&lowered.rules, rule, key) < **count);
+            let left = lowered.rules.get(rule);
+            let left = |key| left.and_then(|left| left.get(key)).copied().unwrap_or(0);
+            let changed = counts.iter().filter(|(key, count)| left(*key) < **count);
             gone.extend(changed.map(|(key, _)| format!("    {rule}: {}\n", key.escape_debug())));
         }
         gone
     }
-}
-
-fn still_held(found: &Found, rule: &str, key: &str, unseen: bool) -> u64 {
-    if unseen {
-        return u64::MAX;
-    }
-    count_in(&found.rules, rule, key)
 }
 
 fn summed<'counts>(counts: impl Iterator<Item = &'counts u64>) -> u64 {

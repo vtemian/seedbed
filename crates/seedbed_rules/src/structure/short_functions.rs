@@ -3,6 +3,7 @@ use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::Ast;
 
 use crate::diagnostic::ProjectDiagnostics;
+use crate::message::Message;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::ProjectContext;
 use crate::structure::function::{
@@ -49,10 +50,13 @@ fn check(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
             .place
             .lines
             .position(caller.ast.range(site.node).start);
-        let message = format!(
-            "{kind} '{}' has {} statement(s) (need >= {MIN_STATEMENTS}); inline it at {}:{}",
-            function.name, function.definition.statements, caller.place.path, line.line
-        );
+        let message = Message::from(format!("{kind} '{}' has ", function.name))
+            .below_minimum(function.definition.statements)
+            .text(&format!(
+                " statement(s) (need >= {MIN_STATEMENTS}); inline it at {}",
+                caller.place.path
+            ))
+            .line(":", line.line);
         let subject = function.report_subject();
         found.push_named(function.file, function.definition.node, &subject, message);
     }

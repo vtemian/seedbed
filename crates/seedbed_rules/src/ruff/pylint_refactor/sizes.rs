@@ -5,6 +5,7 @@ use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
 use crate::measures;
+use crate::message::Message;
 use crate::ruff::binding_facts;
 use crate::ruff::pylint_refactor::names;
 use crate::ruff::seen_name;
@@ -119,7 +120,11 @@ fn check_parameters(file: &FileContext<'_>, found: &mut Diagnostics, keyword_onl
         } else {
             "positional arguments"
         };
-        let message = format!("too many {kind} in function definition ({count} > {MAX_ARGUMENTS})");
+        let message = too_many(
+            &format!("{kind} in function definition"),
+            count,
+            MAX_ARGUMENTS,
+        );
         found.push_range(&file.place, function.name, message);
     }
 }
@@ -206,7 +211,7 @@ fn check_too_many_branches(file: &FileContext<'_>, found: &mut Diagnostics) {
         let count = measures::branches(file.ast, function.node);
         let limit = measures::MAX_BRANCHES;
         if count > limit {
-            let message = format!("too many branches ({count} > {limit})");
+            let message = too_many("branches", count, limit);
             found.push_range(&file.place, function.name, message);
         }
     }
@@ -221,7 +226,7 @@ fn check_too_many_return_statements(file: &FileContext<'_>, found: &mut Diagnost
         }
         let count = measures::returns(file.ast, function.node).len();
         if count > limit {
-            let message = format!("too many return statements ({count} > {limit})");
+            let message = too_many("return statements", count, limit);
             found.push_range(&file.place, function.name, message);
         }
     }
@@ -232,8 +237,14 @@ fn check_too_many_statements(file: &FileContext<'_>, found: &mut Diagnostics) {
         let count = measures::statements(file.ast, function.node);
         let limit = measures::MAX_STATEMENTS;
         if count > limit {
-            let message = format!("too many statements ({count} > {limit})");
+            let message = too_many("statements", count, limit);
             found.push_range(&file.place, function.name, message);
         }
     }
+}
+
+fn too_many(what: &str, count: usize, limit: usize) -> Message {
+    Message::from(format!("too many {what} ("))
+        .above_maximum(count)
+        .text(&format!(" > {limit})"))
 }

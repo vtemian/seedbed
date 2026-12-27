@@ -3083,7 +3083,8 @@ Left as documented differences, none of which the pass can refuse:
 ## Rules
 
 Follow [the rules plan](plans/2026-12-23-rules.md). Its batches fill the crates below in, and
-`crates/seedbed_rules/pending.txt` lists the house rules that are still to be written.
+`crates/seedbed_rules/pending.txt` lists the rules that have an inventory row and are still to be
+written; it is empty when every one is registered.
 
 ```text
 crates/
@@ -3284,6 +3285,12 @@ fn is_control(kind: &NodeKind) -> bool {
   file or a template, at a line and column or at line 0 for the whole file. No role exempts such a
   path; if it names a file of the run, that file's role applies as to any finding. Allow entries by
   path and the baseline apply.
+- A message that names a line or holds a measurement is built with `Message`, not `format!`:
+  `.line(" from line ", line)`, `.above_maximum(count)`, `.below_minimum(count)`. The printed text is
+  the same. The baseline leaves the line and the text before it (the first argument) out of its key,
+  and a finding passes when the same message was recorded with an equal or worse measurement. Several
+  of one shape in a file are matched by size. A local run lowers the recorded value; with `CI` set, a
+  recorded value worse than the found one fails. A shape with a new finding keeps its whole record.
 - An allow entry is `"<path>" = "<reason>"` or `"<path>::<subject>" = "<reason>"` (the subject of
   a function or class is its dotted name, `path::Dotted.name`) under
   `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that

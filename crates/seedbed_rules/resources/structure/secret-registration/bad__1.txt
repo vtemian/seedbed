@@ -5,3 +5,5 @@ app/config.py:14:5: credential apikey is not read from an env var in from_env; t
 app/config.py:14:5: credential apikey is not read in secrets(), so redaction never sees it
 app/config.py:15:5: credential code_pepper is not read in secrets(), so redaction never sees it
 app/config.py:15:5: credential code_pepper reads CODE_PEPPER, which app.shell.STRIPPED_ENV does not name
+app/config.py:17:5: credential broker_database_url is not read in secrets(), so redaction never sees it
+app/config.py:17:5: credential broker_database_url reads BROKER_DATABASE_URL, which app.shell.STRIPPED_ENV does not name
