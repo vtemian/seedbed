@@ -614,7 +614,17 @@ fn required_statement(p: &mut Parser) -> Step
         }
         return Err(p.fail(error));
     }
-    parse_statement(p, false)
+    let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+    let offset = p.end;
+    if let Err(error) = parse_statement(p, false) {
+        let report = if at_end && matches!(error.code, 1010 | 1109) && offset < error.offset {
+            Diagnostic { code: 1109, offset }
+        } else {
+            error
+        };
+        return Err(report);
+    }
+    Ok(())
 }
 
 #[total]

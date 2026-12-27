@@ -261,6 +261,19 @@ pub parser-statement-required_statement-returns-then-error-ne0-clause-derivation
 parser-statement-required_statement-returns-then-error-ne0-clause-derivation known =
     links.project (parser-statement-required_statement-returns-then-error-ne0-clause-run known)
 
+pub parser-statement-required_statement-returns-in-Err-clause-run :
+    needs.parser-statement-required_statement-returns-in-Err-clause-run-goal
+parser-statement-required_statement-returns-in-Err-clause-run known =
+    let e = known.in-Err.field-0 in
+    let selected : known.after-if-at_end.report ≡ statements.absent known.args.p.old e = grind in
+    rw selected (links.node (statements.failed-body {e = e} (grind) (links.checked (grind with_elements) (grind) (grind)))
+        (λ g eq. rw eq (links.select (grind with_elements) (grind) (grind))))
+
+pub parser-statement-required_statement-returns-in-Err-clause-derivation :
+    needs.parser-statement-required_statement-returns-in-Err-clause-derivation-goal
+parser-statement-required_statement-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-required_statement-returns-in-Err-clause-run known)
+
 pub parser-statement-required_statement-returns-clause-run :
     needs.parser-statement-required_statement-returns-clause-run-goal
 parser-statement-required_statement-returns-clause-run known =

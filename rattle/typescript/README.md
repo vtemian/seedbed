@@ -2029,8 +2029,21 @@ shows that only TS1110 can lose a tie and no adjustment moves the
 diagnostic later. The raw child call keeps its original result for
 replay at greater depth. Allowing a depth error to lose to TS1109
 broke both the depth theorem and the replay proof. This rule covers
-condition failures only. Recovery after a successfully closed condition
-is a separate step.
+condition failures only.
+
+After a complete header, a label, `do` or `else`, a required statement
+can be missing. The parser still calls the statement rule. On a failure
+at EOF or an unterminated block comment, [StatementRules.absent](specs/StatementRules.antt)
+selects TS1109 at the preceding token end if TS1010 or TS1109 points
+later. The replay proof retains the raw child error. `absent-earlier`
+proves a changed error is strictly earlier and `absent-depth` proves
+depth exhaustion is preserved in both directions. The `required-eof`
+group compares 288 TS and TSX cases including comments and valid bodies.
+
+For `if(a) /*open`, the compiler reports the missing body before the
+unterminated comment. This ordering differs from the Rust and Lean
+lexical error path. Lean's `missingExpressionReply` recovers a miss
+at the incoming position but propagates a scanner failure.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters

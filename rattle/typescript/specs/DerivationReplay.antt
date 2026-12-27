@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
 from Rattle.seedbed_typescript.specs.LoopReplay use header as loop, failure as loop-error
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, dispatch, specialized, ordinary, opening,
     append, closing, missing-open, missing-close, rejected, stalled, restricted-depth, restricted-body,
-    missing-body, body, expression-error, labeled, standalone-declare, bad-name, bare, header-error,
+    missing-body, body, failed-body, expression-error, labeled, standalone-declare, bad-name, bare, header-error,
     body-error, plain, alternative, while-error, condition-error, post-test, try-error, protected-body,
     missing-handler, catch-error, handler-error, caught, uncaught, no-finally, finalized, for-error,
     for-close, for-body, discriminant-error, case-open-error, case-open, case-invalid, clause-error,
@@ -52,8 +52,8 @@ derive h clear (restricted-body misplaced restricted free d) =
     restricted-body misplaced restricted (grind only (h, free)) (derive h clear d)
 derive _ _ (missing-body misplaced allowed err) =
     missing-body misplaced allowed err
-derive h clear (body test d) =
-    body test (derive h clear d)
+derive h _ (body test d) = body test (derive h tt d)
+derive h clear (failed-body {e = e} test d) = failed-body {e = e} test (derive h (grind only (clear)) d)
 derive h _ (expression-error d eq) =
     expression-error (sequence h d) eq
 derive h clear (labeled {a = a} value name skip d end) =
