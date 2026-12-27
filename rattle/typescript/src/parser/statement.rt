@@ -787,7 +787,16 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
     let clause = p.mark();
     if p.eat(CATCH_KW) {
         if p.eat(OPEN_PAREN) {
-            parse_variable(p, false)?;
+            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+            let start = p.end;
+            if let Err(error) = parse_variable(p, false) {
+                let report = if at_end && matches!(error.code, 1003 | 1010) && start < error.offset {
+                    Diagnostic { code: 1003, offset: start }
+                } else {
+                    error
+                };
+                return Err(report);
+            }
             p.expect(CLOSE_PAREN)?;
         }
         prove! { links.Handling clause args.p.old p.old };

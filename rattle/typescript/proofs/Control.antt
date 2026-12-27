@@ -199,17 +199,17 @@ pub parser-statement-parse_try-prove :
 parser-statement-parse_try-prove known =
     (rules.protected-body known.bump.ensures.transition (grind), grind)
 
-pub parser-statement-parse_try-returns-in_err-parse_variable-clause-run :
-    needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-run-goal
-parser-statement-parse_try-returns-in_err-parse_variable-clause-run known =
+pub parser-statement-parse_try-returns-in-Err-clause-run :
+    needs.parser-statement-parse_try-returns-in-Err-clause-run-goal
+parser-statement-parse_try-returns-in-Err-clause-run known =
     links.checked-handler (rules.catch-error known.prove.0
         (rules.bad-binding {p = known.borrow-eat.new} {q = known.borrow-eat-then-eat.new}
-            (grind) (grind) (grind))) (known.prove.1, grind)
+            {d = known.in-Err.field-0} (grind) (grind) (grind) (grind))) (known.prove.1, grind)
 
-pub parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation :
-    needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation-goal
-parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation known =
-    links.project (parser-statement-parse_try-returns-in_err-parse_variable-clause-run known)
+pub parser-statement-parse_try-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_try-returns-in-Err-clause-derivation-goal
+parser-statement-parse_try-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_try-returns-in-Err-clause-run known)
 
 pub parser-statement-parse_try-returns-in_err-expect-clause-run :
     needs.parser-statement-parse_try-returns-in_err-expect-clause-run-goal

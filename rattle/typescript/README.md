@@ -2047,6 +2047,18 @@ the preceding token end. For `if (   `, the missing primary expression
 already reports TS1109 at byte 4. A switch or trailing do-while
 condition needs no following statement and keeps its condition error.
 
+The `catch-binding` group covers 192 cases in both dialects. With
+`try{}catch(   `, TS1003 points to byte 11 immediately after `(`.
+Previously, trailing whitespace or a comment at EOF changed the first
+diagnostic on 84 of those inputs. [The catch rule](specs/ConditionRules.antt)
+keeps the original failed declarator as a child. It reports a missing
+identifier at the opening parenthesis end when TS1003 or TS1010
+would point later and the binding starts at EOF or an unterminated
+comment. A real closing parenthesis still gets its own position.
+`binding-depth` proves that this selection preserves TS2321 in both
+directions, for [replay](specs/ConditionReplay.antt) and the
+[termination proof](specs/HandlerDriver.antt).
+
 The `condition-opener` group covers 120 cases in both dialects.
 [The opening rule](specs/Phrases.antt) distinguishes a missing
 parenthesis from a missing expression at EOF. With just `switch`,
