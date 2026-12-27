@@ -4085,7 +4085,12 @@ or t-string. CPython 3.14.10 raises `ValueError` on a debug expression
 inside two format specifications, as in `f"{x:{y:{z=}}}"`. The next
 significant token after the equals sign distinguishes a debug expression
 from a keyword argument. A string nested in an expression has its own
-starting depth. The comparison with CPython is a fixture test. The proof
+starting depth. The check keeps the current depth in the loop state and
+saves earlier depths in a vector only when entering a nested string.
+`needs_field` skips ordinary tokens while no equals sign is pending.
+For names, only a non-ASCII byte or an initial `N`, `T` or `F` can start
+a constant alias. Lean proves that each skipped token leaves the state
+unchanged. The comparison with CPython is a fixture test. The proof
 compares the two implementations with the shared specification.
 
 `check_future_imports` matches on every source and tree, including

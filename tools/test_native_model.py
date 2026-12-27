@@ -675,7 +675,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(sorted(places), places)
 
     def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
-        for path in ("src/check.rt", "proofs/Invariants.antt"):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
         original = (self.root / "src/check.rt").read_text()
         native_check.token_pass(self.root, native_model.paths)
@@ -684,11 +684,15 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
         for contract in ("exact { checkchain.Checked source.now tokens.now result }",
                          "model { fieldstep.Step source.now tok fields result }",
+                         "model { fieldvisit.Needs source.now tok pending result }",
                          "model { fieldloop.Finished source.now tokens.now result }"):
             self.assertEqual(1, linked.count(f"ensures {contract}"))
         self.assertIn("WalkFields now.source.now now.tokens.now", (self.root / "proofs/Invariants.antt").read_text())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known = field_step_model "), 9)
+        self.assertEqual(proof.count("known.needs_field.ensures.model"), 3)
+        self.assertEqual(proof.count("(skip_field "), 1)
+        self.assertEqual(proof.count("(visit_field "), 2)
         self.assertEqual(proof.count("known = end_fields "), 2)
         self.assertEqual(proof.count("known = checked_tokens "), 2)
         self.assertIn("known.constant_name.ensures.model", proof)

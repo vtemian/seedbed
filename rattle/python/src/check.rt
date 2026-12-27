@@ -49,6 +49,8 @@ struct Fields {
     saved: Vec<usize>,
     level: usize,
     braces: usize,
+    base: usize,
+    active: bool,
     pending: bool,
 }
 
@@ -152,6 +154,7 @@ fn is_debug_end(kind: TokenKind) -> bool {
         || PartialEq::eq(&kind, &TokenKind::Rbrace)
 }
 
+#[inline(always)]
 #[total]
 fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, ParseError>
     requires {
@@ -179,12 +182,16 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
     if PartialEq::eq(&tok.kind, &TokenKind::FstringStart)
         || PartialEq::eq(&tok.kind, &TokenKind::TstringStart)
     {
-        if fields.level < fields.saved.len() {
-            fields.saved[fields.level] = fields.braces;
-        } else {
-            fields.saved.push(fields.braces);
+        if fields.active {
+            if fields.level < fields.saved.len() {
+                fields.saved[fields.level] = fields.base;
+            } else {
+                fields.saved.push(fields.base);
+            }
+            fields.level += 1;
         }
-        fields.level += 1;
+        fields.active = true;
+        fields.base = fields.braces;
         return Ok(fields);
     }
     if PartialEq::eq(&tok.kind, &TokenKind::FstringEnd)
@@ -192,6 +199,9 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
     {
         if fields.level > 0 {
             fields.level -= 1;
+            fields.base = fields.saved[fields.level];
+        } else {
+            fields.active = false;
         }
         return Ok(fields);
     }
@@ -205,10 +215,29 @@ fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, P
         }
         return Ok(fields);
     }
-    if PartialEq::eq(&tok.kind, &TokenKind::Equal) && fields.level > 0 && fields.braces >= 3 {
-        fields.pending = fields.saved[fields.level - 1] == fields.braces - 3;
+    if PartialEq::eq(&tok.kind, &TokenKind::Equal) && fields.active && fields.braces >= 3 {
+        fields.pending = fields.base == fields.braces - 3;
     }
     Ok(fields)
+}
+
+#[inline(always)]
+#[total]
+fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool {
+    let first = byte_at(source, tok.range.start);
+    let control = matches!(
+        tok.kind,
+        TokenKind::Lbrace
+            | TokenKind::Rbrace
+            | TokenKind::FstringStart
+            | TokenKind::TstringStart
+            | TokenKind::FstringEnd
+            | TokenKind::TstringEnd
+            | TokenKind::Equal
+    );
+    let name = matches!(tok.kind, TokenKind::Name);
+    let candidate = (first >= 128) | (first == b'N') | (first == b'T') | (first == b'F');
+    pending | control | (name & candidate)
 }
 
 #[total]
@@ -217,11 +246,18 @@ fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
         saved: Vec::new(),
         level: 0,
         braces: 0,
+        base: 0,
+        active: false,
         pending: false,
     };
     let mut index = 0;
     while index < tokens.len() {
-        fields = field_step(source, tokens[index], fields)?;
+        let tok = tokens[index];
+        if !needs_field(source, tok, fields.pending) {
+            index += 1;
+            continue;
+        }
+        fields = field_step(source, tok, fields)?;
         index += 1;
     }
     Ok(())

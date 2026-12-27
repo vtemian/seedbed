@@ -1,4 +1,5 @@
 import link_rattle as link
+import native_visit
 from native_check import loop_steps
 
 
@@ -9,7 +10,8 @@ def step(target, paths):
     name = f"""inl ({grind}, known.constant_name.result, known.constant_name.ensures.model, {grind})"""
     cases = {"-then-constant_name": name, "-then-eq": name}
     for number in range(2, 6):
-        cases[f"-then-eq-{number}"] = "inr (" * (number - 1) + f"inl ({grind}, {grind})" + ")" * (number - 1)
+        result = "grind (with_elements, get_elem?-eq-get_or known.args.fields.saved 0)" if number == 3 else grind
+        cases[f"-then-eq-{number}"] = "inr (" * (number - 1) + f"inl ({grind}, {result})" + ")" * (number - 1)
     other = " ".join([f"({grind})"] * 7)
     cases[""] = f"inr (inr (inr (inr (inr (field_other known.args.tok.kind {other}, {grind}, {grind})))))"
     evidence = {
@@ -31,25 +33,41 @@ def loop(target, paths):
     home = "from Rattle.seedbed_python.specs.FieldLoop use"
     inputs = "known.args.source.now known.args.tokens.now"
     bounds = "now.fields.braces ≤ now.index"
-    read = "(known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic)"
+    at = "known.element-tokens.value"
+    fields = "known.loop-index.fields"
+    read = f"{inputs} known.loop-index.index {at} {fields}"
+    need = f"""(grind default_tactic) known.element-tokens.is
+            (subst (NeedsField known.args.source.now {at} {fields}.pending)
+                known.if-not-needs_field.is known.needs_field.ensures.model)"""
+
+    def visit(outcome):
+        return f"""(visit_field {read} _ {need}
+            (subst (SteppedField known.args.source.now {at} {fields})
+                known.in_{outcome}-fields.is known.field_step-fields.ensures.model))"""
+
     init = f"(grind, grind, grind, begin_fields {inputs} _ (grind default_tactic))"
     more = f"""(grind default_tactic, grind default_tactic, grind default_tactic,
-    more_fields {inputs} known.loop-index.index known.loop-index.fields
-        known.index.result known.in_ok-fields.field-0 known.loop-index.invariant.3
-        {read} known.index.is)"""
+    more_fields {inputs} known.loop-index.index {fields} known.index.result"""
+    skip = f"""{more} {fields} known.loop-index.invariant.3
+        (skip_field {read} {need}) known.index.is)"""
+    keep = f"""{more} known.in_ok-fields.field-0 known.loop-index.invariant.3
+        {visit("ok")} known.index.is)"""
     loop_steps(target, "check_fields",
                (bounds + ";", bounds + " ×\n      WalkFields now.source.now now.tokens.now now.index now.fields;"),
-               (f"{home} Walk as WalkFields", f"{home} begin_fields, more_fields"),
-               (("loop-index-init", init), ("loop-index-preserved", more)))
+               (f"{home} Walk as WalkFields", f"{home} begin_fields, more_fields, skip_field, visit_field",
+                "from Rattle.seedbed_python.specs.FieldVisit use Needs as NeedsField",
+                "from Rattle.seedbed_python.specs.FieldStep use Step as SteppedField"),
+               (("loop-index-init", init), ("loop-index-preserved", skip), ("loop-index-preserved-2", keep)))
     paths(target, "check", "check_fields", "fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "FieldLoop", "Finished", "end_fields", ("-in_err-fields",), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.fields", "loop-index.invariant.3"), evidence={
-              "-in_err-fields": f"(inl (known.in_err-fields.field-0, {read}, refl))",
+              "-in_err-fields": f"(inl (known.in_err-fields.field-0, {visit('err')}, refl))",
               "": "(inr (grind default_tactic, refl))"})
 
 
 def attach(target, paths):
     step(target, paths)
+    native_visit.attach(target, paths)
     loop(target, paths)
     before = ("subst (Literals known.args.source.now known.args.tokens.now) known.in_{}-check_literals.is"
               " known.check_literals.ensures.exact")

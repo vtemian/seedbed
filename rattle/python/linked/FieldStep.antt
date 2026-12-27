@@ -34,9 +34,9 @@ from Rattle.seedbed_python.specs.Stack use put, store, stored, vec, increment
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.Trace use Run
-from RattleGenerated.Prelude use List, Result, Ok, Err, length, Some, cond, ◌&&◌
+from RattleGenerated.Prelude use List, Result, Ok, Err, length, cond, ltb, ◌&&◌
 from native.Decide use dec_lt, dec_le
-from native.List use get_elem?
+from native.List use get_or, get_elem?-eq-get_or
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
@@ -113,56 +113,110 @@ pub field_end_model : (k : Kind) (b : Bool) → b ≡ ending k → Ends k b
 field_end_model k b eq = (eq, transport Bool-coded project.token-TokenKind (λ b. b) is_debug_end ending
     (λ k. (ending (project.token-TokenKind k), end_table k, refl)) k b eq)
 
-abbrev fields : Vec Count → Count → Count → Bool → State
-fields saved level braces pending = record { saved = saved; level = level; braces = braces; pending = pending }
-
 abbrev fresh : Shown → Bool → Shown
-fresh v b = record { saved = v.saved; level = v.level; braces = v.braces; pending = b }
+fresh v b = record v { pending = b }
 
 abbrev mark : State → Bool → Op
-mark s b = give (success (fields s.saved s.level s.braces b))
+mark s b = give (success (record s { pending = b }))
 
-abbrev raised : Shown → Shown
-raised v = record { saved = put v.saved v.level v.braces; level = v.level + 1; braces = v.braces; pending = false }
+abbrev raised : Shown → Bool → Shown
+raised v a = cond a
+    (record v { saved = put v.saved v.level v.base; level = v.level + 1; base = v.braces; active = true; pending = false })
+    (record v { base = v.braces; active = true; pending = false })
 
-abbrev lower : Shown → ℕ → Shown
-lower v n = record { saved = v.saved; level = n; braces = v.braces; pending = false }
+abbrev restored : Shown → ℕ → ℕ → Shown
+restored v i x = record v { level = i; base = x; pending = false }
+
+abbrev lower : Shown → Shown
+lower v = cond (ltb 0 v.level)
+    (restored v (v.level - 1) (get_or v.saved (v.level - 1) 0))
+    (record v { active = false; pending = false })
 
 abbrev nest : Shown → ℕ → Shown
-nest v n = record { saved = v.saved; level = v.level; braces = n; pending = false }
+nest v n = record v { braces = n; pending = false }
 
 mod _ (s : State) where
   abbrev shown : Shown
   shown = project.check-Fields s
 
+  abbrev push : Bool → Vec Count → Count → Op
+  push b v d = give (success (record s { saved = v; level = d; base = s.braces; pending = b }))
+
   abbrev higher : Bool → Vec Count → Op
   higher b v = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.level one)
-      (λ d. give (success (fields v d s.braces b)))
+      (push b v)
 
-  abbrev enter : Bool → Op
-  enter b = bind ⦃cα = vec index_code⦄ ⦃cβ = code state⦄ (store index_code s.saved s.level s.braces) (higher b)
+  abbrev enter : Bool → Bool → Op
+  enter b a = when (code state) a
+      (bind ⦃cα = vec index_code⦄ ⦃cβ = code state⦄ (store index_code s.saved s.level s.base) (higher b))
+      (give (success (record s { base = s.braces; active = true; pending = b })))
 
-  entered : shown.level < 18446744073709551615 → Gives (enter false) (Ok (raised shown))
-  entered small =
+  entered : (a : Bool) → s.active ≡ a → shown.level < 18446744073709551615 →
+      Gives (enter false a) (Ok (raised shown a))
+  entered false _ _ = (success (record s { base = s.braces; active = true; pending = false }), refl, refl)
+  entered true active small =
       let bound : count s.level < 18446744073709551615 = small in
-      let v = stored index_code count s.saved s.level s.braces (grind only (bound, max64)) in
+      let v = stored index_code count s.saved s.level s.base (grind only (bound, max64)) in
       let d = increment s.level (grind only (bound, max64)) in
-      (success (fields v.0 d.0 s.braces false),
+      (success (record s { saved = v.0; level = d.0; base = s.braces; pending = false }),
           advance (vec index_code) (code state) _ v.0 (higher false) v.1 ∙
-          advance index_code (code state) _ d.0 (λ n. give (success (fields v.0 n s.braces false))) d.1,
-          λ i. Ok record { saved = v.2 i; level = d.2 i; braces = count s.braces; pending = false })
+          advance index_code (code state) _ d.0 (push false v.0) d.1,
+          λ i. Ok (record shown { saved = v.2 i; level = d.2 i; base = count s.braces;
+              active = sym active i; pending = false }))
 
   abbrev left : Bool → Op
   left b = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.braces one)
-      (λ n. give (success (fields s.saved s.level n b)))
+      (λ n. give (success (record s { braces = n; pending = b })))
 
   opening : shown.braces < 18446744073709551615 → Gives (left false) (Ok (nest shown (shown.braces + 1)))
   opening small =
       let bound : count s.braces < 18446744073709551615 = small in
       let d = increment s.braces (grind only (bound, max64)) in
-      (success (fields s.saved s.level d.0 false),
-          advance index_code (code state) _ d.0 (λ n. give (success (fields s.saved s.level n false))) d.1,
+      (success (record s { braces = d.0; pending = false }),
+          advance index_code (code state) _ d.0 (λ n. give (success (record s { braces = n; pending = false }))) d.1,
           λ i. Ok (nest shown (d.2 i)))
+
+  abbrev restore : Bool → Count → Count → Op
+  restore b j x = give (success (record s { level = j; base = x; pending = b }))
+
+  abbrev read : Bool → Count → Op
+  read b j = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (access index_code s.saved j) (restore b j)
+
+  abbrev pop : Bool → Op
+  pop b = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.level one) (read b)
+
+  abbrev stop : Bool → Op
+  stop b = give (success (record s { active = false; pending = b }))
+
+  abbrev leave : Bool → Op
+  leave b = ite (Nat-Ltᵖ 0 (count s.level)) ⦃h = Nat-dec_lt 0 (count s.level)⦄ (pop b) (stop b)
+
+  closed : shown.level ≤ length shown.saved → Gives (leave false) (Ok (lower shown))
+  closed fits =
+      let n = count s.level in
+      let P = Nat-Ltᵖ 0 n in
+      let d = Nat-dec_lt 0 n in
+      let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
+      elim (dec_lt 0 n) [
+        | yes pos ↦
+            let k = difference s.level one (grind only pos) in
+            let xs = vector index_code count s.saved in
+            let size : n ≤ length xs = fits in
+            let lt : count k.0 < length xs = grind only (size, pos, k.2) in
+            let x = vector_item index_code count s.saved k.0 lt in
+            let base : get_or xs (n - 1) 0 ≡ count x.0 =
+                grind only (x.2, k.2, get_elem?-eq-get_or xs 0 lt) in
+            let eq : lower shown ≡ restored shown (n - 1) (get_or xs (n - 1) 0) = grind only pos in
+            (success (record s { level = k.0; base = x.0; pending = false }),
+                ite-eq_left P d (to_lt 0 n pos) Op c (pop false) (stop false) ∙
+                advance index_code (code state) _ k.0 (read false) k.1 ∙
+                advance index_code (code state) _ x.0 (restore false k.0) x.1,
+                ap Ok (eq ∙ (λ i. restored shown (k.2 i) (base i))))
+        | no neg ↦
+            let eq : lower shown ≡ record shown { active = false; pending = false } = grind only neg in
+            (success (record s { active = false; pending = false }),
+                ite-eq_right P d (λ p. neg (from_lt 0 n p)) Op c (pop false) (stop false), ap Ok eq)
+      ]
 
 mod _ (n : Count) (next : Count → State) where
   abbrev reduced : Op
@@ -199,7 +253,7 @@ equal_table model.TokenKind-equal-con = refl
 equal_table _ = refl
 
 abbrev Test : Bool → Shown → Type 0
-Test a v = (a ≡ true) × (0 < v.level) × (3 ≤ v.braces) × (get_elem? v.saved (v.level - 1) ≡ Some (v.braces - 3))
+Test a v = (a ≡ true) × (v.active ≡ true) × (3 ≤ v.braces) × (v.base ≡ v.braces - 3)
 
 abbrev compared : Count → Count → Bool
 compared x y = (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con x y).decide
@@ -210,78 +264,58 @@ agree false true f g = g refl
 agree false false f g = refl
 
 mod _ (s : State) where
-  abbrev check : Count → Op
-  check x = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.braces three)
-      (λ y. mark s (compared x y))
-
-  abbrev read : Count → Op
-  read j = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (access index_code s.saved j) check
-
-  abbrev lookup : Op
-  lookup = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.level one) read
+  abbrev check : Op
+  check = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.braces three)
+      (λ y. mark s (compared s.base y))
 
   abbrev enough : Bool → Op
-  enough b = ite (Nat-Leᵖ 3 (count s.braces)) ⦃h = Nat-dec_le 3 (count s.braces)⦄ lookup (mark s b)
+  enough b = ite (Nat-Leᵖ 3 (count s.braces)) ⦃h = Nat-dec_le 3 (count s.braces)⦄ check (mark s b)
 
   abbrev inside : Bool → Op
-  inside b = ite (Nat-Ltᵖ 0 (count s.level)) ⦃h = Nat-dec_lt 0 (count s.level)⦄ (enough b) (mark s b)
+  inside b = when (code state) s.active (enough b) (mark s b)
 
   abbrev marked : Bool → Native
   marked b = Ok (fresh (shown s) b)
 
   cleared : (b : Bool) → ¬ (b ≡ true) → Gives (mark s false) (marked b)
-  cleared b h = (success (fields s.saved s.level s.braces false), refl, ap marked (grind only h))
+  cleared b h = (success (record s { pending = false }), refl, ap marked (grind only h))
 
-  found : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → (shown s).level ≤ length (shown s).saved →
-      0 < count s.level → 3 ≤ count s.braces → Gives lookup (marked b)
-  found b h fits pos big =
-      let k = difference s.level one (grind only pos) in
-      let xs = vector index_code count s.saved in
-      let size : count s.level ≤ length xs = fits in
-      let x = vector_item index_code count s.saved k.0 (grind only (size, pos, k.2)) in
+  found : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → s.active ≡ true → 3 ≤ count s.braces →
+      Gives check (marked b)
+  found b h active big =
       let z = difference s.braces three big in
-      let at : get_elem? xs (count s.level - 1) ≡ Some (count x.0) = ap (get_elem? xs) k.2 ∙ x.2 in
-      let P = Eqᵖ Count x.0 z.0 in
-      let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con x.0 z.0 in
-      let eq = equal_count x.0 z.0 in
-      let path = agree b (compared x.0 z.0)
-          (λ e. decide-eq_true P d (eq.1 (grind only (at, (h.0 e).3, z.2))))
-          (λ e. h.1 (refl, pos, big, at ∙ ap Some (eq.0 (of_decide-eq_true P d e) ∙ sym z.2))) in
-      (success (fields s.saved s.level s.braces (compared x.0 z.0)),
-          advance index_code (code state) _ k.0 read k.1 ∙
-          advance index_code (code state) _ x.0 check x.1 ∙
-          advance index_code (code state) _ z.0 (λ y. mark s (compared x.0 y)) z.1, ap marked path)
+      let P = Eqᵖ Count s.base z.0 in
+      let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con s.base z.0 in
+      let eq = equal_count s.base z.0 in
+      let path = agree b (compared s.base z.0)
+          (λ e. decide-eq_true P d (eq.1 ((h.0 e).3 ∙ z.2)))
+          (λ e. h.1 (refl, active, big, eq.0 (of_decide-eq_true P d e) ∙ sym z.2)) in
+      (success (record s { pending = compared s.base z.0 }),
+          advance index_code (code state) _ z.0 (λ y. mark s (compared s.base y)) z.1, ap marked path)
 
-  prepared : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → (shown s).level ≤ length (shown s).saved →
-      0 < count s.level → Gives (enough false) (marked b)
-  prepared b h fits pos =
+  prepared : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → s.active ≡ true → Gives (enough false) (marked b)
+  prepared b h active =
       let n = count s.braces in
       let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
       elim (dec_le 3 n) [
         | yes big ↦
-            let r = found b h fits pos big in
-            (r.0, ite-eq_left (Nat-Leᵖ 3 n) (Nat-dec_le 3 n) ((at_most 3 n).1 big) Op c lookup (mark s false) ∙ r.1, r.2)
+            let r = found b h active big in
+            (r.0, ite-eq_left (Nat-Leᵖ 3 n) (Nat-dec_le 3 n) ((at_most 3 n).1 big) Op c check (mark s false) ∙ r.1, r.2)
         | no small ↦
             let r = cleared b (λ e. small (h.0 e).2) in
             (r.0, ite-eq_right (Nat-Leᵖ 3 n) (Nat-dec_le 3 n) (λ p. small ((at_most 3 n).0 p))
-                Op c lookup (mark s false) ∙ r.1, r.2)
+                Op c check (mark s false) ∙ r.1, r.2)
       ]
 
-  tested : (a b : Bool) → ((b ≡ true) ↔ Test a (shown s)) → (shown s).level ≤ length (shown s).saved →
+  tested : (a b : Bool) → ((b ≡ true) ↔ Test a (shown s)) →
       Gives (when (code state) a (inside false) (mark s false)) (marked b)
-  tested false b h fits = cleared b (λ e. grind only (h.0 e).0)
-  tested true b h fits =
-      let n = count s.level in
-      let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
-      elim (dec_lt 0 n) [
-        | yes pos ↦
-            let r = prepared b h fits pos in
-            (r.0, ite-eq_left (Nat-Ltᵖ 0 n) (Nat-dec_lt 0 n) (to_lt 0 n pos) Op c (enough false) (mark s false) ∙ r.1, r.2)
-        | no neg ↦
-            let r = cleared b (λ e. neg (h.0 e).1) in
-            (r.0, ite-eq_right (Nat-Ltᵖ 0 n) (Nat-dec_lt 0 n) (λ p. neg (from_lt 0 n p))
-                Op c (enough false) (mark s false) ∙ r.1, r.2)
-      ]
+  tested false b h = cleared b (λ e. grind only (h.0 e).0)
+  tested true b h =
+      elim s.active as (λ flag. s.active ≡ flag →
+          Gives (when (code state) flag (enough false) (mark s false)) (marked b)) [
+        | true ↦ prepared b h
+        | false ↦ λ inactive. cleared b (λ e. grind only ((h.0 e).1, inactive))
+      ] refl
 
 pub data Role : Type 0 where
   Identifier : Role
@@ -338,10 +372,10 @@ mod _ (src : Bytes) (s : State) (r : model.TextRange) where
   mod _ (j : Bool) where
     abbrev act : model.TokenKind → Role → Op
     act k Identifier = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (constant_name src r.start r.end) (named j)
-    act k Start = enter s j
-    act k End = down s.level (λ x. fields s.saved x s.braces j)
+    act k Start = enter s j s.active
+    act k End = leave s j
     act k Left = left s j
-    act k Right = down s.braces (λ x. fields s.saved s.level x j)
+    act k Right = down s.braces (λ x. record s { braces = x; pending = j })
     act k Other = choose (code state) (same k model.TokenKind-equal-con) (inside s j) (mark s j)
 
     mod _ (k : model.TokenKind) where
@@ -437,8 +471,8 @@ waited (Err _) = false
 abbrev Cases : List ℕ → rt.token-Token → Shown → Native → Type 0
 Cases xs t v out = ((role t.kind ≡ Identifier) × (b : Bool) × Name xs t.range.start t.range.end b ×
     (out ≡ output t.range.start v b)) ⊎
-    ((role t.kind ≡ Start) × (out ≡ Ok (raised v))) ⊎
-    ((role t.kind ≡ End) × (out ≡ Ok (lower v (v.level - 1)))) ⊎
+    ((role t.kind ≡ Start) × (out ≡ Ok (raised v v.active))) ⊎
+    ((role t.kind ≡ End) × (out ≡ Ok (lower v))) ⊎
     ((role t.kind ≡ Left) × (out ≡ Ok (nest v (v.braces + 1)))) ⊎
     ((role t.kind ≡ Right) × (out ≡ Ok (nest v (v.braces - 1)))) ⊎
     ((role t.kind ≡ Other) × (out ≡ Ok (fresh v (waited out))) × ((waited out ≡ true) ↔ Test (equal t.kind) v))
@@ -458,21 +492,21 @@ action xs tok old out valid h src t s text token initial =
           (q.0, kind Identifier a.0 ∙ advance Bool-coded (code state) _ b (named src s t.range false) op ∙ q.1,
               a.3 ∙ (λ i. output (token i).range.start (initial i) b) ∙ q.2)
       | inr (inl a) ↦
-          let q = entered s small.1 in
-          (q.0, kind Start a.0 ∙ q.1, a.1 ∙ (λ i. Ok (raised (initial i))) ∙ q.2)
+          let q = entered s s.active refl small.1 in
+          (q.0, kind Start a.0 ∙ q.1, a.1 ∙ (λ i. Ok (raised (initial i) (initial i).active)) ∙ q.2)
       | inr (inr (inl a)) ↦
-          let q = lowered s.level (λ x. fields s.saved x s.braces false) (lower (shown s)) (λ _. refl) in
-          (q.0, kind End a.0 ∙ q.1, a.1 ∙ (λ i. Ok (lower (initial i) ((initial i).level - 1))) ∙ q.2)
+          let q = closed s small.0 in
+          (q.0, kind End a.0 ∙ q.1, a.1 ∙ (λ i. Ok (lower (initial i))) ∙ q.2)
       | inr (inr (inr (inl a))) ↦
           let q = opening s small.2 in
           (q.0, kind Left a.0 ∙ q.1, a.1 ∙ (λ i. Ok (nest (initial i) ((initial i).braces + 1))) ∙ q.2)
       | inr (inr (inr (inr (inl a)))) ↦
-          let q = lowered s.braces (λ x. fields s.saved s.level x false) (nest (shown s)) (λ _. refl) in
+          let q = lowered s.braces (λ x. record s { braces = x; pending = false }) (nest (shown s)) (λ _. refl) in
           (q.0, kind Right a.0 ∙ q.1, a.1 ∙ (λ i. Ok (nest (initial i) ((initial i).braces - 1))) ∙ q.2)
       | inr (inr (inr (inr (inr a)))) ↦
           let m = equal (project.token-TokenKind t.kind) in
           let q = tested s m (waited out) (subst (λ P. (waited out ≡ true) ↔ P)
-              (λ i. Test (equal (token i).kind) (initial i)) a.2) small.0 in
+              (λ i. Test (equal (token i).kind) (initial i)) a.2) in
           (q.0, kind Other a.0 ∙ advance Bool-coded (code state) _ m
               (λ b. when (code state) b (inside s false) (mark s false)) (equal_table t.kind) ∙ q.1,
               a.1 ∙ (λ i. Ok (fresh (initial i) (waited out))) ∙ q.2)
