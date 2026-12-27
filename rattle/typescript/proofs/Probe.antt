@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.AngleScan as balance
+use Rattle.seedbed_typescript.specs.TypeGap as missing
 use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as fields
 from Rattle.seedbed_typescript.specs.TypeArgumentRestart use restored, retried
 from Rattle.seedbed_typescript.specs.Restart use rewind, keep
@@ -12,6 +13,9 @@ from Rattle.seedbed_typescript.specs.Grammar use frame-compose
 from Rattle.seedbed_typescript.specs.FrameDriver use same
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, refl, true, false, Ok, Err, Some, None, ◌<◌, ◌≡◌
+
+pub parser-group_atom-returns-clause-atom : needs.parser-group_atom-returns-clause-atom-goal
+parser-group_atom-returns-clause-atom known = grind (missing.atom-rule known.args.k)
 
 pub parser-impl-Parser-a-matching_angle-returns-then-not-action-clause-close :
     needs.parser-impl-Parser-a-matching_angle-returns-then-not-action-clause-close-goal

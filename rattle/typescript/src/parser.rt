@@ -36,6 +36,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.Restart as restart };
 ghost { use Rattle.seedbed_typescript.specs.AngleScan as balance };
+ghost { use Rattle.seedbed_typescript.specs.TypeGap as missing };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
@@ -133,6 +134,18 @@ fn append_nodes(out: &mut Vec<Node>, src: &[Node]) -> bool
         i += 1;
     }
     true
+}
+
+#[total]
+fn group_atom(k: usize) -> bool
+    ensures kinds { result ≡ missing.basic k }
+    ensures atom { result ≡ missing.atom k }
+{
+    matches!(
+        k,
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW | NUMERIC_LITERAL..=STRING_LITERAL
+        | NO_SUBSTITUTION_TEMPLATE_LITERAL | FALSE_KW | NULL_KW | THIS_KW | TRUE_KW | VOID_KW
+    )
 }
 
 #[total]
@@ -271,6 +284,52 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn missing_group(&self, t: Token) -> usize
+        requires { missing.Opening t.kind }
+        ensures body { result ≡ missing.read self.now t }
+    {
+        let first = self.scan_at(t.end).0;
+        if first.kind == GREATER_THAN {
+            return if t.kind == OPEN_PAREN { 0 } else { t.end };
+        }
+        let next = self.scan_at(first.end).0;
+        prove! { first ≡ missing.peek self.now t.end × next ≡ missing.peek self.now first.end };
+        if t.kind != OPEN_BRACE && next.kind == GREATER_THAN && group_atom(first.kind) {
+            return first.end;
+        }
+        prove! {
+            ¬ (t.kind ≡ 19) → missing.atom first.kind ≡ true → ¬ (next.kind ≡ 32)
+        };
+        if t.kind == OPEN_BRACKET && first.kind == DOT_DOT_DOT && group_atom(next.kind)
+            && self.scan_at(next.end).0.kind == GREATER_THAN
+        {
+            return next.end;
+        }
+        prove! { missing.read self.now t ≡ missing.marked self.now t.kind first next };
+        let colon = if next.kind == QUESTION { self.scan_at(next.end).0 } else { next };
+        if t.kind == OPEN_BRACKET && next.kind == QUESTION
+            && colon.kind == GREATER_THAN && group_atom(first.kind)
+        {
+            return next.end;
+        }
+        let name = if t.kind == OPEN_BRACE {
+            is_name(first.kind)
+        } else {
+            matches!(first.kind, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+        };
+        prove! { name ≡ missing.key t.kind first.kind × colon ≡ missing.colon self.now next };
+        if !name || colon.kind != COLON {
+            return 0;
+        }
+        let value = self.scan_at(colon.end).0;
+        prove! { value ≡ missing.peek self.now colon.end };
+        if !group_atom(value.kind) || self.scan_at(value.end).0.kind != GREATER_THAN {
+            return 0;
+        }
+        value.end
+    }
+
+    #[total]
     fn angle_step(&self, gap: usize, i: usize, stack: &mut Vec<usize>) -> (bool, usize)
         ensures action {
             (result.0, result.1, stack.new) ≡ balance.step self.now gap i stack.old
@@ -289,6 +348,13 @@ impl<'a> Parser<'a> {
             return (true, t.end);
         }
         if i > gap && matches!(t.kind, OPEN_PAREN | OPEN_BRACKET | OPEN_BRACE) {
+            if i - gap == 1 {
+                let stop = self.missing_group(t);
+                if stop >= t.end {
+                    return (true, stop);
+                }
+            }
+            prove! { missing.edge self.now gap i t < t.end };
             stack.push(t.kind + 1);
             return (true, t.end);
         }
@@ -1048,6 +1114,17 @@ mod tests {
         }
         check(b"f<A<,>>();", 1110, 4);
         check(b"f<A<,T>>();", 1110, 4);
+        check(b"f<A<,[T>>();", 1110, 4);
+        check(b"f<A<,{p:T>>();", 1110, 4);
+        check(b"f<A<,{p:T>>.p;", 1477, 1);
+        check(b"f<A<,(U>>();", 1110, 4);
+        check(b"f<A<,[...T>>();", 1110, 4);
+        check(b"f<A<,[x?:T>>();", 1110, 4);
+        check(b"f<A<,[T>> + y;", 1109, 4);
+        check(b"f<A<,{p>>();", 1109, 4);
+        check(b"f<A<,T{a:T>>();", 1109, 4);
+        check(b"f<A<,(>>();", 1109, 4);
+        check(b"f<A<,[break>>();", 1109, 4);
         check(b"f<A<T,,>>();", 1110, 6);
         check(b"f<A< B, ,> >();", 1110, 8);
         check(b"f<A<B<,>>>();", 1110, 6);

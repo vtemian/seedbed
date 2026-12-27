@@ -3347,12 +3347,24 @@ from just after the outer opening angle or the previous retry comma.
 names, dots, commas and balanced angle tokens. At the specified byte the
 scanner must find a comma inside a nested list. The scan stops on the
 closing angle that empties the stack after that comma. After the gap,
-parentheses, brackets and braces push their own closing tokens. Each
-close must match the top of the stack. A closing parenthesis may also
+parentheses, brackets and braces normally push their own closing
+tokens. Each explicit close must match the top of the stack. A closing parenthesis may also
 consume the following arrow. The scan recognizes group boundaries and
 can cross type members, literal types, unions and intersections inside
 them. A rest marker can occur within a bracket or parenthesis pair.
 This recovery path does not construct a type tree.
+
+Immediately after the omitted argument, [TypeGap.Missing](specs/TypeGap.antt)
+also permits an inferred close before a real `>`. Its alternatives cover
+an empty tuple or object, a single atom in a tuple or parentheses, a rest
+or optional tuple element, and a single typed name with an optional question
+mark. An atom here is a name, a literal or one of the listed keywords.
+The next scan still has to consume the angle. A bare `(`, an untyped
+property or a mismatched closer does not select this recovery. The rule
+does not handle an unclosed group containing multiple members or a
+compound type. The `edge-exact` theorem proves the inferred boundary
+in both directions. Skipping the empty-body case failed the AnTT check.
+
 The AnTT proof gives both directions for every proposed positive end offset.
 Every transition consumes at least one byte, so a token budget equal to
 the byte length suffices. The grammar for the scan has no budget.
@@ -3370,9 +3382,12 @@ omission. The `angle-nested-open` group covers 60 cases, including the
 eight earlier differences with omitted, preceding and following arguments
 and deeper nesting. The `angle-nested-structured` group adds 174 calls,
 property accesses and rollback probes with structured types and mismatched
-delimiters. All three groups run in the main suite. The separate
-`angle-nested-unclosed` group records eight differences when the compiler
-inserts a missing closing bracket or brace after an omitted argument.
+delimiters. The `angle-nested-unclosed` group includes the eight former
+differences with missing brackets and braces. Its 198 comparisons also
+test the diagnostic at the preceding angle for a following property access,
+rollback on a following plus, and the distinction between empty brackets
+and an empty parenthesis without a close. All four groups run in the main
+suite.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give

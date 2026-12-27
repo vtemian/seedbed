@@ -5,6 +5,8 @@ from native.List use take, get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.DocScan use ahead, Ahead, bounds
 
+use Rattle.seedbed_typescript.specs.TypeGap as missing
+
 abbrev Action : Type 0
 Action = Bool × ℕ × List ℕ
 
@@ -38,8 +40,11 @@ next x gap i stack t =
     let push = ltb 0 (pair k) && (eqb k 30 || ltb gap i) in
     let pop = closing k && eqb (top stack) k && ltb 0 (length stack) in
     let again = good && cond last false (push || pop || plain k (top stack)) in
-    (again, cond again (cond pop (resume x t) t.end) (cond (good && last) t.end 0),
-        cond (again && push) (stack ++ [ pair k ]) (cond (again && pop) (take (length stack - 1) stack) stack))
+    let stop = missing.edge x gap i t in
+    let insert = good && push && ltb stop t.end in
+    (again, cond again (cond push (cond insert t.end stop) (cond pop (resume x t) t.end))
+        (cond (good && last) t.end 0),
+        cond insert (stack ++ [ pair k ]) (cond (again && pop) (take (length stack - 1) stack) stack))
 
 abbrev pub step : Parser → ℕ → ℕ → List ℕ → Action
 step x gap i stack = next x gap i stack (ahead x i).0
@@ -80,7 +85,9 @@ Final gap stack t = length stack ≡ 1 × top stack ≡ 32 × t.kind ≡ 32 × g
 
 abbrev Balance : Parser → ℕ → ℕ → List ℕ → Token → ℕ → List ℕ → Type 0
 Balance x gap i stack t j after =
-    (0 < pair t.kind × ((t.kind ≡ 30) ⊎ gap < i) × after ≡ stack ++ [ pair t.kind ] × j ≡ t.end) ⊎
+    (0 < pair t.kind × ((t.kind ≡ 30) ⊎ gap < i) ×
+        ((((b : ℕ) → ¬ (missing.Elided x gap i t b)) × after ≡ stack ++ [ pair t.kind ] × j ≡ t.end) ⊎
+        (missing.Elided x gap i t j × after ≡ stack))) ⊎
     (closing t.kind ≡ true × 0 < length stack × top stack ≡ t.kind × ¬ (Final gap stack t) ×
         after ≡ take (length stack - 1) stack × j ≡ resume x t) ⊎
     (plain t.kind (top stack) ≡ true × after ≡ stack × j ≡ t.end)
@@ -114,9 +121,11 @@ complete {x} {gap} (last {i} {stack} {t} d v k) (suc n) _ =
     grind only (done)
 complete {x} {gap} (more {i} {j} {stack = stack} {after} {t} d v change tail) (suc n) room =
     let eq = ((ahead x i).3 _ _ d).0 in
-    let keep : step x gap i stack ≡ (true, j, after) = grind only (eq, v, change) in
+    let edge = missing.edge-exact x gap i t j (grind only (v.0)) in
+    let insert = missing.keep x gap i t (grind only (v.0)) in
+    let keep : step x gap i stack ≡ (true, j, after) = grind only (eq, v, change, edge, insert) in
     let b = (bounds (ahead x t.end).2.1).0 in
-    let lt : i < j = grind only (v.0, change, b.0, b.1) in
+    let lt : i < j = grind only (v.0, change, edge, b.0, b.1) in
     let rest = complete tail n (grind only (room, lt)) in
     grind only (keep, rest)
 
@@ -135,7 +144,11 @@ continued x gap i stack t keep =
     let push = ltb 0 (pair t.kind) && (eqb t.kind 30 || ltb gap i) in
     let cases : (push ≡ true) ⊎ (pop ≡ true) ⊎ (push ≡ false × pop ≡ false) = grind in
     elim cases [
-      | inl left ↦ (grind only (keep), inl (grind only (left, keep)))
+      | inl left ↦
+          let pos : 0 < t.end = grind only (keep) in
+          let hit = missing.edge-exact x gap i t (next x gap i stack t).1 pos in
+          let retain = missing.keep x gap i t pos in
+          (grind only (keep), inl (grind only (left, keep, hit, retain)))
       | inr rest ↦ elim rest [
           | inl right ↦ (grind only (keep), inr (inl (grind only (right, keep))))
           | inr atom ↦ (grind only (keep), inr (inr (grind only (atom, keep))))

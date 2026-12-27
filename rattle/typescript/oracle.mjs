@@ -412,14 +412,22 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'angle-nested-unclosed') {
+    if (!recovery || recovery === 'angle-nested-unclosed') {
       for (const ext of ['.ts', '.tsx']) {
-        for (const [i, type] of ['[T', '{p:T'].entries()) {
+        const types = [
+          '[T', '{p:T', '(T', '[', '{', '[ /*π*/ T ', '{ /*π*/ p : T /*}*/ ',
+          '( /*π*/ T /*)*/ ', '[keyof', '[boolean', '{p:boolean', '{α:β', '[...T', '{p?:T',
+          '[T?', '(p:T', '[x?:T', '[10', '["x"', '(`x`', '[...number',
+          '{default:T', '(', '{p', 'T{a:T', 'T(U', '[T}', '(T]',
+          '{p:T]', '[T>', '[break', '(if', '[class'
+        ]
+        for (const [i, type] of types.entries()) {
           example('unclosed-call-' + i, 'f<A<,' + type + '>>();', 1, ext)
           example('unclosed-dot-' + i, 'f<A<,' + type + '>>.p;', 1, ext)
+          example('unclosed-roll-' + i, 'f<A<,' + type + '>> + y;', 1, ext)
         }
       }
-      return
+      if (recovery) return
     }
     if (recovery === 'await-recovery') {
       for (const ext of ['.ts', '.tsx']) {
