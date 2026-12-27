@@ -97,7 +97,7 @@ pub parser-statement-parse_control-returns-in-Err-clause-run :
 parser-statement-parse_control-returns-in-Err-clause-run known =
     let p = known.args.p.new in
     let e = known.in-Err.field-0 in
-    let selected : known.after-if-at_end.report ≡ statements.pretest p e = grind in
+    let selected : known.control_error.result ≡ statements.pretest p e = grind in
     rw selected (links.checked-control (rules.header-error {e = e} known.bump.ensures.transition (grind) (grind))
         (grind))
 

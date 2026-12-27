@@ -13,6 +13,7 @@ ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
@@ -555,6 +556,21 @@ fn condition(p: &mut Parser) -> Step
 }
 
 #[total]
+fn control_error(p: &Parser, error: Diagnostic) -> Diagnostic
+    ensures selection { result ≡ control_rules.pretest 256 p.now error }
+{
+    let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+    let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
+    let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
+    let tied = error.code == 1110 && error.offset == p.end && trivia;
+    if at_end && (earlier || tied) {
+        Diagnostic { code: 1109, offset: p.end }
+    } else {
+        error
+    }
+}
+
+#[total]
 fn parse_control(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
     ensures run { links.Run (links.control mark p.old p.new result) }
@@ -578,16 +594,7 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
         p.eat(SEMICOLON);
     } else {
         if let Err(error) = condition(p) {
-            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
-            let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
-            let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
-            let tied = error.code == 1110 && error.offset == p.end && trivia;
-            let report = if at_end && (earlier || tied) {
-                Diagnostic { code: 1109, offset: p.end }
-            } else {
-                error
-            };
-            return Err(report);
+            return Err(control_error(p, error));
         }
         required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {

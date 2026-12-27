@@ -14,10 +14,17 @@ use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.BodyAt cap as body
 
+abbrev Report : (Parser → Step → Step) → Clause → Clause
+Report choose rule mode a b r =
+    (t : Step) × rule mode a b t × r ≡ choose b t
+
+report : (choose : Parser → Step → Step) → {rule : Clause} → Agrees rule → Agrees (Report choose rule)
+report _ agree a b c _ _ x y = grind only (agree a b c x.0 y.0 x.1 y.1, x.2, y.2)
+
 abbrev Header : Clause
 Header mode a b r =
     (q : Parser) × Skip a q × (a.token.kind ≡ 92 → b ≡ q × r ≡ Ok tt) ×
-    (¬ (a.token.kind ≡ 92) → (t : Step) × Evidence mode (condition q b t) × r ≡ statementRules.adjusted b t)
+    (¬ (a.token.kind ≡ 92) → Report statementRules.adjusted (Call condition) mode q b r)
 
 header : Agrees Header
 header a _ c _ s x y =
@@ -26,10 +33,8 @@ header a _ c _ s x y =
     elim cases [
       | inl k ↦ grind only (x.2 k, y.2 k, same)
       | inr h ↦
-          let left = x.3 h in
-          let right = y.3 h in
-          let eq = left.1 c right.0 (rw same right.1) in
-          grind only (eq, left.2, right.2)
+          report statementRules.adjusted {rule = Call condition} (λ _ _ p _ t l u. l p t u)
+              x.0 _ c _ s (x.3 h) (rw same (y.3 h))
     ]
 
 abbrev End : Mark → Clause
