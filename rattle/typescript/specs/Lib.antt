@@ -193,6 +193,8 @@ pub mod Assignments
 pub mod DispatchRules
 pub mod AtomicRules
 pub mod Derivations
+pub mod Phrases
+pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart
 pub mod YieldAgreement

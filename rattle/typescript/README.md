@@ -1984,6 +1984,28 @@ sequence with `in` enabled and the closing parenthesis in the original
 context. Letting a successful first call end the composition with an
 error broke the proof.
 
+[Phrases](specs/Phrases.antt) defines a second grammar for parenthesized
+control conditions. Its primitives are a required token, an expression
+call, sequencing and a scope allowing `in`. A failed call propagates its
+state. Only success restores the outer flag before checking `)`.
+[PhraseGrammar](specs/PhraseGrammar.antt) proves both translations between
+the grammar tree and the parser derivation at every depth bound.
+The [condition contract](src/parser/statement.rt) says that a proposed
+final parser and result equal the actual pair if and only if the
+grammar derives that pair. This includes a missing opener, a failing
+expression and a missing closer. Leaving `in` enabled after the expression
+broke both translations. Requiring `]` in the implementation broke the
+[return proof](proofs/Control.antt).
+
+[ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
+grammar body and its child trees for every call visited in an accepted
+statement series. Of the 54 goal constructors, only `condition` has a
+separate body in this grammar so far. The other 53 use `pending`, which
+keeps their local derivation and checks their children recursively.
+In particular the expression between parentheses still uses the
+existing sequence rules. These counts are separate from the function
+contracts and compiler inventory.
+
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
 the body without a condition and requires a later `while` and test.

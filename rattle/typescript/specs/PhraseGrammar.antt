@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+mod PhraseGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, seq, condition
+from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
+from Rattle.seedbed_typescript.specs.ConditionRules cap use left-error, tested
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.Phrases use Match, calls, terminal, call, propagate, restore, stop, next
+use Rattle.seedbed_typescript.specs.Phrases as phrase
+from Rattle.seedbed_typescript.specs.Induction cap use agreement
+
+pub data Rule : Goal → Type 0 where
+    pending : {g : Goal} → Rule g
+    test : {a b : Parser} {r : Step} → Rule (condition a b r)
+
+abbrev pub select : (g : Goal) → Rule g
+select (condition _ _ _) = test
+select _ = pending
+
+abbrev pub Body : {g : Goal} → Rule g → Type 0
+Body (pending {g}) = Local g
+Body (test {a} {b} {r}) = Match phrase.condition a b r
+
+abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Type 0
+Child (pending {g}) d = Needs g d
+Child test d = Need (calls d)
+
+pub data Tree : Goal → Type 0 where
+    branch : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Body rule) →
+        ((c : Goal) → Child rule d c → Tree c) → Tree g
+
+expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
+    ((c : Goal) → Needs g d c → Tree c) → Tree g
+expand pending eq d children = branch pending eq d children
+expand test eq (left-error d) _ = branch test eq (stop (terminal d)) (λ _ h. absurd h)
+expand test eq (tested d (bad-sequence _)) children =
+    branch test eq (next (terminal d) (stop (propagate call)))
+        (λ c h. elim h [ | inl bad ↦ absurd bad | inr path ↦ children c path ])
+expand test eq (tested d (grouped {x} _ close)) children =
+    branch test eq (next (terminal d) (next (restore {b = x} call) (terminal close)))
+        (λ c h. elim h [ | inl bad ↦ absurd bad | inr (inl path) ↦ children c path | inr (inr bad) ↦ absurd bad ])
+
+pub derive : {g : Goal} → Run g → Tree g
+derive (node {g} d children) = expand (select g) refl d (λ c h. derive (children c h))
+
+project : {g : Goal} → Run g → Local g
+project (node d _) = d
+
+collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
+    ((c : Goal) → Child rule d c → Run c) → Run g
+collapse pending d children = node d children
+collapse test (stop (terminal d)) _ = node (left-error d) (λ _ h. absurd h)
+collapse test (next {p = q} (terminal d) (stop (propagate call))) children =
+    let child = children _ (inr refl) in
+    node (tested {q = q} d (bad-sequence (project child))) (λ _ h. rw h child)
+collapse test (next {p = q} (terminal d) (next (restore {b = x} call) (terminal close))) children =
+    let child = children _ (inr (inl refl)) in
+    node (tested {q = q} d (grouped {x = x} (project child) close)) (λ _ h. rw h child)
+
+pub replay : {g : Goal} → Tree g → Run g
+replay (branch rule _ d children) = collapse rule d (λ c h. replay (children c h))
+
+pub exact : (g : Goal) → Run g ↔ Tree g
+exact _ = (derive, replay)
+
+abbrev pub Expansion : Goal → Type 0
+Expansion g = (d : Body (select g)) × ((c : Goal) → Child (select g) d c → Tree c)
+
+pub open-tree : {g : Goal} → Tree g → Expansion g
+open-tree (branch rule eq d children) = rw eq (d, children)
+
+pub close-tree : {g : Goal} → Expansion g → Tree g
+close-tree {g} pair = branch (select g) refl pair.0 pair.1
+
+abbrev pub Condition : Parser → Parser → Step → Type 0
+Condition a b r =
+    (d : Match phrase.condition a b r) × ((c : Goal) → Need (calls d) c → Tree c)
+
+abbrev pub Result : Parser → Parser → Step → Type 0
+Result a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Condition a c s)
+
+pub checked : {a b : Parser} {r : Step} → Run (condition a b r) → Result a b r
+checked {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = condition a c s} proof)))

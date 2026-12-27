@@ -3,6 +3,7 @@ mod Control {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.InvalidNameAgreement 256 as name-test
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.TagError as tags
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -15,6 +16,11 @@ pub parser-statement-condition-returns-in_err-expect-clause-run :
 parser-statement-condition-returns-in_err-expect-clause-run known =
     links.checked-test (rules.left-error (grind)) tt
 
+pub parser-statement-condition-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-condition-returns-in_err-expect-clause-grammar-goal
+parser-statement-condition-returns-in_err-expect-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-in_err-expect-clause-run known)
+
 pub parser-statement-condition-returns-in_err-expect-clause-derivation :
     needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
 parser-statement-condition-returns-in_err-expect-clause-derivation known =
@@ -25,6 +31,11 @@ pub parser-statement-condition-returns-clause-run :
 parser-statement-condition-returns-clause-run known =
     let grouped = known.grouped.ensures.derivation in
     links.checked-test (rules.tested {q = known.borrow-expect.new} (grind) grouped.0) grouped.1
+
+pub parser-statement-condition-returns-clause-grammar :
+    needs.parser-statement-condition-returns-clause-grammar-goal
+parser-statement-condition-returns-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-clause-run known)
 
 pub parser-statement-condition-returns-clause-derivation :
     needs.parser-statement-condition-returns-clause-derivation-goal
