@@ -205,6 +205,7 @@ pub mod ForHead
 pub mod ForHeadAgreement
 pub mod ForRefusal
 pub mod ForRefusalAgreement
+pub mod IterationGrammar
 pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart

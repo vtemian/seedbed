@@ -662,6 +662,7 @@ fn required_statement(p: &mut Parser) -> Step
 #[total]
 fn parse_for(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.iteration mark p.old p.new result) }
+    ensures grammar { phrases.IterationResult 256 mark p.old p.new result }
     ensures fields { loopAction.Result mark p.old p.new result }
     ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
     ensures choice { for_boundary.Meaning 256 mark p.old p.new result }

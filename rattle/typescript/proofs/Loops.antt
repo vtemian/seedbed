@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, ◌≡◌
 mod Loops {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.VariableLoop 256 as boundary
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.LoopAction as action
 use Rattle.seedbed_typescript.specs.Loops as loop
@@ -22,6 +23,11 @@ pub parser-statement-parse_for-returns-in-Err-clause-derivation :
 parser-statement-parse_for-returns-in-Err-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-clause-run known)
+
 pub parser-statement-parse_for-returns-in-Err-2-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-2-clause-run-goal
 parser-statement-parse_for-returns-in-Err-2-clause-run known =
@@ -34,6 +40,11 @@ pub parser-statement-parse_for-returns-in-Err-2-clause-derivation :
     needs.parser-statement-parse_for-returns-in-Err-2-clause-derivation-goal
 parser-statement-parse_for-returns-in-Err-2-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-2-clause-run known)
+
+pub parser-statement-parse_for-returns-in-Err-2-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-2-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-2-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-2-clause-run known)
 
 pub parser-statement-parse_for-returns-in-Err-3-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-3-clause-run-goal
@@ -48,6 +59,11 @@ pub parser-statement-parse_for-returns-in-Err-3-clause-derivation :
 parser-statement-parse_for-returns-in-Err-3-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-3-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-3-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-3-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-3-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-3-clause-run known)
+
 pub parser-statement-parse_for-returns-in-Err-4-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-4-clause-run-goal
 parser-statement-parse_for-returns-in-Err-4-clause-run known =
@@ -60,6 +76,11 @@ pub parser-statement-parse_for-returns-in-Err-4-clause-derivation :
     needs.parser-statement-parse_for-returns-in-Err-4-clause-derivation-goal
 parser-statement-parse_for-returns-in-Err-4-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-4-clause-run known)
+
+pub parser-statement-parse_for-returns-in-Err-4-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-4-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-4-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-4-clause-run known)
 
 pub parser-statement-parse_for-returns-in-Err-5-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-5-clause-run-goal
@@ -74,6 +95,11 @@ pub parser-statement-parse_for-returns-in-Err-5-clause-derivation :
 parser-statement-parse_for-returns-in-Err-5-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-5-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-5-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-5-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-5-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-5-clause-run known)
+
 pub parser-statement-parse_for-returns-in-Err-6-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-6-clause-run-goal
 parser-statement-parse_for-returns-in-Err-6-clause-run known =
@@ -87,6 +113,11 @@ pub parser-statement-parse_for-returns-in-Err-6-clause-derivation :
 parser-statement-parse_for-returns-in-Err-6-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-6-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-6-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-6-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-6-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-6-clause-run known)
+
 pub parser-statement-parse_for-returns-in-Err-7-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-7-clause-run-goal
 parser-statement-parse_for-returns-in-Err-7-clause-run known =
@@ -99,6 +130,11 @@ pub parser-statement-parse_for-returns-in-Err-7-clause-derivation :
     needs.parser-statement-parse_for-returns-in-Err-7-clause-derivation-goal
 parser-statement-parse_for-returns-in-Err-7-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-7-clause-run known)
+
+pub parser-statement-parse_for-returns-in-Err-7-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-7-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-7-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-7-clause-run known)
 
 pub parser-statement-parse_for-returns-in-Err-8-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-8-clause-run-goal
@@ -114,6 +150,11 @@ pub parser-statement-parse_for-returns-in-Err-8-clause-derivation :
 parser-statement-parse_for-returns-in-Err-8-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-8-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-8-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-8-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-8-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-8-clause-run known)
+
 pub parser-statement-parse_for-returns-in-Err-9-clause-run :
     needs.parser-statement-parse_for-returns-in-Err-9-clause-run-goal
 parser-statement-parse_for-returns-in-Err-9-clause-run known =
@@ -128,6 +169,11 @@ pub parser-statement-parse_for-returns-in-Err-9-clause-derivation :
 parser-statement-parse_for-returns-in-Err-9-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-9-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-9-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-9-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-9-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-9-clause-run known)
+
 pub parser-statement-parse_for-returns-then-not-at-clause-run :
     needs.parser-statement-parse_for-returns-then-not-at-clause-run-goal
 parser-statement-parse_for-returns-then-not-at-clause-run known =
@@ -140,6 +186,11 @@ pub parser-statement-parse_for-returns-then-not-at-clause-derivation :
     needs.parser-statement-parse_for-returns-then-not-at-clause-derivation-goal
 parser-statement-parse_for-returns-then-not-at-clause-derivation known =
     links.project (parser-statement-parse_for-returns-then-not-at-clause-run known)
+
+pub parser-statement-parse_for-returns-then-not-at-clause-grammar :
+    needs.parser-statement-parse_for-returns-then-not-at-clause-grammar-goal
+parser-statement-parse_for-returns-then-not-at-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-then-not-at-clause-run known)
 
 pub parser-statement-parse_for-prove :
     needs.parser-statement-parse_for-prove-goal
@@ -177,6 +228,11 @@ pub parser-statement-parse_for-returns-in-Err-10-clause-derivation :
 parser-statement-parse_for-returns-in-Err-10-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in-Err-10-clause-run known)
 
+pub parser-statement-parse_for-returns-in-Err-10-clause-grammar :
+    needs.parser-statement-parse_for-returns-in-Err-10-clause-grammar-goal
+parser-statement-parse_for-returns-in-Err-10-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in-Err-10-clause-run known)
+
 pub parser-statement-parse_for-returns-in_err-required_statement-clause-run :
     needs.parser-statement-parse_for-returns-in_err-required_statement-clause-run-goal
 parser-statement-parse_for-returns-in_err-required_statement-clause-run known =
@@ -187,6 +243,11 @@ pub parser-statement-parse_for-returns-in_err-required_statement-clause-derivati
     needs.parser-statement-parse_for-returns-in_err-required_statement-clause-derivation-goal
 parser-statement-parse_for-returns-in_err-required_statement-clause-derivation known =
     links.project (parser-statement-parse_for-returns-in_err-required_statement-clause-run known)
+
+pub parser-statement-parse_for-returns-in_err-required_statement-clause-grammar :
+    needs.parser-statement-parse_for-returns-in_err-required_statement-clause-grammar-goal
+parser-statement-parse_for-returns-in_err-required_statement-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-in_err-required_statement-clause-run known)
 
 pub parser-statement-parse_for-returns-clause-run :
     needs.parser-statement-parse_for-returns-clause-run-goal
@@ -203,6 +264,11 @@ pub parser-statement-parse_for-returns-clause-derivation :
     needs.parser-statement-parse_for-returns-clause-derivation-goal
 parser-statement-parse_for-returns-clause-derivation known =
     links.project (parser-statement-parse_for-returns-clause-run known)
+
+pub parser-statement-parse_for-returns-clause-grammar :
+    needs.parser-statement-parse_for-returns-clause-grammar-goal
+parser-statement-parse_for-returns-clause-grammar known =
+    phrases.iteration-result (parser-statement-parse_for-returns-clause-run known)
 
 pub parser-statement-parse_for-prove-2 :
     needs.parser-statement-parse_for-prove-2-goal
