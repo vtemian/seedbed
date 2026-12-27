@@ -41,6 +41,15 @@ In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 script pass. Their unconditional contracts require exact results and
 the same depth stability, sufficient bound and 2321 implications. The
 checked path uses the same decision on the encoded recursive tree.
+The `settled` postconditions of all four entry points include
+[FileResult.Sufficient](specs/FileResult.antt) on every ordinary result.
+They prove the exact answer across all finite ordinary derivations and
+at every limit above or equal to the sufficient bound, even if that
+limit is below the one used to parse. [FileBudget.StableAt](specs/FileBudget.antt)
+and `FileResult.agrees` prove this for any limit. The executable contracts
+instantiate those theorems at 256. At any limit large enough for the
+input, the same result follows without assuming an ordinary return.
+
 The following language and path theorems use the ordinary file entry.
 
 [Language](specs/Language.antt) defines tree acceptance by existence of

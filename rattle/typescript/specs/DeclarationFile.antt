@@ -7,8 +7,8 @@ from Rattle.seedbed_typescript.specs.File use Report, Output
 from Rattle.seedbed_typescript.specs.FileProof use Exact
 from Rattle.seedbed_typescript.specs.FileAgreement use same-file, same-check
 from Rattle.seedbed_typescript.specs.FileReplay use file, ordinary
-from Rattle.seedbed_typescript.specs.FileBudget use Grammar, Stable, establish, finite
-from Rattle.seedbed_typescript.specs.FileResult use Evaluation, Agrees, agrees
+from Rattle.seedbed_typescript.specs.FileBudget use Grammar, StableAt, establish, finite
+from Rattle.seedbed_typescript.specs.FileResult use Evaluation, Result, agrees
 from Rattle.seedbed_typescript.specs.DepthRoom use budget
 from Rattle.seedbed_typescript.specs.StatementInduction use file as statements
 from Rattle.seedbed_typescript.specs.SettledDriver use seed, answer
@@ -54,10 +54,12 @@ raise-checked : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
 raise-checked h clear (Err e, d, x) = (Err e, raise h (refusal {e = e} clear x) d, x)
 raise-checked h _ (Ok nodes, d, x) = (Ok nodes, raise h tt d, x)
 
-pub stable : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Stable Parse s tsx out
+pub stable : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Parse cap s tsx out → StableAt cap Parse s tsx out
 stable d = establish {spec = Parse} (λ _ _ _ h ok x. raise h ok x) (λ _ _. exact) d
 
-pub checked-stable : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → Stable Checked s tsx out
+pub checked-stable : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Checked cap s tsx out → StableAt cap Checked s tsx out
 checked-stable d = establish {spec = Checked} (λ _ _ _ h ok x. raise-checked h ok x) (λ _ _. checked-exact) d
 
 pub parse : (s : List ℕ) (tsx : Bool) → Evaluation Parse s tsx
@@ -96,13 +98,15 @@ check s tsx =
         λ hi le. checked-exact (raise-checked le d.2 d.1)))
 
 abbrev pub Raw : List ℕ → Bool → Output → Type 0
-Raw s tsx out = Agrees s out (parse s tsx).0
+Raw s tsx out = Result 256 Parse s tsx out (parse s tsx).0
 
 abbrev pub AfterCheck : List ℕ → Bool → Output → Type 0
-AfterCheck s tsx out = Agrees s out (check s tsx).0
+AfterCheck s tsx out = Result 256 Checked s tsx out (check s tsx).0
 
-pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Parse s tsx out → Raw s tsx out
-raw {s} {tsx} h = agrees {spec = Parse} h (parse s tsx)
+pub raw : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    StableAt cap Parse s tsx out → Result cap Parse s tsx out (parse s tsx).0
+raw {s = s} {tsx} h = agrees {spec = Parse} h (parse s tsx)
 
-pub after-check : {s : List ℕ} {tsx : Bool} {out : Output} → Stable Checked s tsx out → AfterCheck s tsx out
-after-check {s} {tsx} h = agrees {spec = Checked} h (check s tsx)
+pub after-check : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    StableAt cap Checked s tsx out → Result cap Checked s tsx out (check s tsx).0
+after-check {s = s} {tsx} h = agrees {spec = Checked} h (check s tsx)

@@ -118,7 +118,7 @@ pub language : {s : List ℕ} {tsx r : Bool} {raw : Raw} {out : Output} →
 language {s} {tsx} {raw = raw} d h =
     let same = preserved d h in
     let tree : Clear raw → (v : View) → Tree s tsx v ↔ Valid s tsx v = λ ok v.
-        let eq = d.6.0.0 ok in
+        let eq = d.6.0.0.0 ok in
         let actual = d.2.1 v in
         let spec = (checked s tsx).1 v in
         (λ t. spec.0 (rw (← eq) (actual.1 t)), λ t. actual.0 (rw eq (spec.1 t))) in
@@ -133,4 +133,4 @@ language {s} {tsx} {raw = raw} d h =
          λ x. (λ eq. let t = (h.2 x).0 eq in (t.0, (trees t.0).0 t.1, t.2),
                λ t. (h.2 x).1 (t.0, (trees t.0).1 t.1, t.2))),
       ordinary),
-     λ room. same.1 (d.6.0.1 (d.6.1 room)))
+     λ room. same.1 (d.6.2 room).0)
