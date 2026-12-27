@@ -1,0 +1,65 @@
+import unittest
+
+from check_orders import collect, margins
+from projects import ORDERS, PROJECTS
+
+
+def report(order, cpu=2, seed=0):
+    drivers = {"rust": 12, "ruff": 15, "rattle": 10, "base": 9}
+    data = {"order": order, "cpu": cpu, "sha256": {d: f"{v:064x}" for d, v in drivers.items()}, "projects": {}}
+    if order == "shuffle":
+        data["seed"] = seed
+    for name in PROJECTS:
+        samples = {d: [{"ns": v, "peak_kib": v} for _ in drivers] for d, v in drivers.items()}
+        data["projects"][name] = {"files": 1, "bytes": 4, "seedbed_tokens": 5, "rejected": [], "samples": samples}
+    return data
+
+
+class CheckOrders(unittest.TestCase):
+    def setUp(self):
+        self.reports = [report(order, cpu) for cpu in (2, 6) for order in ORDERS]
+
+    def test_pool_equal_rounds_and_flag_every_tie_and_loss(self):
+        self.reports.extend([report("shuffle", 2, 42), report("shuffle", 6, 42)])
+        for row in self.reports[-1]["projects"]["sympy"]["samples"]["rattle"]:
+            row.update(ns=14, peak_kib=16)
+        results = list(margins(collect(self.reports)))
+        self.assertEqual(len(results), 7 * 5 * 2 * 2)
+        self.assertEqual([x[:4] for x in results if x[-1] <= 0], [
+            ("sympy", "shuffle-42", "ns", "rust"),
+            ("sympy", "shuffle-42", "peak_kib", "rust"),
+        ])
+
+    def test_compact_is_a_separate_rotation_slot_with_the_same_binary(self):
+        for run in self.reports:
+            for data in run["projects"].values():
+                samples = data["samples"]
+                for rows in samples.values():
+                    rows.append(rows[0])
+                samples["rattle-compact"] = samples["rattle"]
+        self.assertTrue(all(x[-1] > 0 for x in margins(collect(self.reports))))
+        del self.reports[0]["projects"]["django"]["samples"]["rattle-compact"]
+        with self.assertRaises(ValueError):
+            collect(self.reports)
+
+    def test_incomplete_or_duplicate_reports_fail(self):
+        for reports in ([], self.reports[:-1], self.reports + self.reports,
+                        [r for r in self.reports if r["order"] != "path"],
+                        self.reports + [report("shuffle", seed=1)]):
+            with self.assertRaises(ValueError):
+                collect(reports)
+
+    def test_reject_drift_and_missing_measurements(self):
+        for change in ("hash", "input", "sample", "rounds"):
+            other = report("shuffle", seed=2)
+            data = other["projects"]["pandas"]
+            if change == "hash":
+                other["sha256"]["ruff"] = "a" * 64
+            elif change == "input":
+                data["seedbed_tokens"] += 1
+            elif change == "sample":
+                data["samples"]["rust"][1]["ns"] = 0
+            else:
+                data["samples"]["rust"].pop()
+            with self.assertRaises(ValueError):
+                collect([r for r in self.reports if r["cpu"] == 2] + [other])

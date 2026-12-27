@@ -257,6 +257,16 @@ Use `--order path`, `reverse`, `size` (largest first), `smallest`, `alternating`
 binaries. With `--order shuffle`, pass `--seed N` to vary the permutation.
 The JSON records the order and any shuffle seed (default zero).
 
+To check a sweep, save one report per order and CPU in a dedicated directory.
+Use all six orders with at least one shuffle seed, the same binaries and
+the same number of complete driver rotations throughout. For example, with
+eight rounds and four drivers including the previous packed build, run
+`python3.14 tools/perf/check_orders.py target/orders/*.json`. It pools the
+samples across CPUs separately for each project and order, keeping different
+shuffle seeds separate. It exits unsuccessfully if the `rattle` median ties
+or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
+such as the previous packed build remain in the reports for comparison.
+
 The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
 cached allocations immediately after parsing each file of at least 256 KiB,
