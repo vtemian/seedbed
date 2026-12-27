@@ -31,7 +31,8 @@ abbrev pub pretest : Parser → Diagnostic → Diagnostic
 pretest b e =
     let eof = eqb b.token.kind 1 || eqb b.token.kind 3 in
     let later = (eqb e.code 1005 || eqb e.code 1109 || eqb e.code 1010) && ltb b.end e.offset in
-    let missing-type = eqb e.code 1110 && eqb b.end e.offset && ltb b.end b.token.start in
+    let trivia = ltb b.end b.token.start || eqb b.token.kind 3 in
+    let missing-type = eqb e.code 1110 && eqb b.end e.offset && trivia in
     cond (eof && (later || missing-type)) record { code = 1109; offset = b.end } e
 
 pub pretest-depth : (b : Parser) (e : Diagnostic) → ((pretest b e).code ≡ 2321 ↔ e.code ≡ 2321)

@@ -2036,8 +2036,11 @@ to the independent priority rule is checked in both directions.
 selection for EOF and unterminated comment lookahead. A missing type
 can tie at the same byte as the missing expression. The priority proof
 shows that only TS1110 can lose a tie and no adjustment moves the
-diagnostic later. The raw child call keeps its original result for
-replay at greater depth. Allowing a depth error to lose to TS1109
+diagnostic later. For a missing type at EOF with trailing trivia,
+`if (a as /*bad` reports TS1109 at byte 8. This includes adjacent
+comments like `if (a as/*bad` where the comment starts at the end of
+the keyword. With no trailing trivia, `if (a as` keeps TS1110. The raw
+child call keeps its original result for replay at greater depth. Allowing a depth error to lose to TS1109
 broke both the depth theorem and the replay proof. This rule covers
 condition failures only.
 
@@ -2592,6 +2595,19 @@ from this directory after `make check`.
 [LiteralTypeProof](specs/LiteralTypeProof.antt) proves agreement for negative numeric types, wildcard types and nullable or unknown types. It uses the one-byte boundary for splitting `*=` and `??` and assumes agreement for the recursive nullable operand. Resuming at the end of the question token instead failed three implementation obligations.
 
 [AtomicProof](specs/AtomicProof.antt) combines the alternatives for every starting token except `!`. It separates end of file from invalid starts and includes the ordinary, rescanned, object, tuple, template and named type branches. Moving the end-of-file diagnostic from the preceding token end to the end-of-file token start failed the implementation proof.
+
+[TypeEntry.missing-type](specs/TypeEntry.antt) reports TS1110 at the
+preceding token end for EOF and for an unterminated block comment.
+[AtomicProduction.Invalid](specs/AtomicProduction.antt) requires this
+position on the invalid comment branch and the ordinary scanner
+diagnostic on other invalid tokens. The scanner still reports TS1010
+when called directly. The `missing-type-eof` group covers 360 TS and
+TSX cases including annotations, type aliases, constraints and the
+different priorities after `as` and `satisfies` in control statements.
+The separate `condition-recovery` probe crosses all five control heads,
+23 incomplete conditions and five trivia endings in TS and TSX. Run
+`node oracle.mjs tree condition-recovery ../bazel-bin/typescript/tree`
+from this directory after building to compare all 1,150 cases.
 
 [TypeProof](specs/TypeProof.antt) discharges atomic type agreement by
 induction over `!` prefixes. It tracks the mark of each nested type,

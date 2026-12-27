@@ -891,7 +891,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             return Ok(());
         }
         k if k >= IDENTIFIER => return parse_reference(p, mark),
-        END_OF_FILE => return Err(Diagnostic { code: 1110, offset: p.end }),
+        END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA => return Err(Diagnostic { code: 1110, offset: p.end }),
         _ => return Err(p.fail(1110)),
     }
     Ok(())

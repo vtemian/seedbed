@@ -73,9 +73,13 @@ BaseStart k =
 abbrev pub Missing : ℕ → Type 0
 Missing k = (k ≡ 1) ⊎ (¬ (BaseStart k) × ¬ (k ≡ 30) × ¬ (k ≡ 51) × ¬ (k ≡ 52))
 
+abbrev pub missing-type : Parser → Diagnostic
+missing-type a =
+    let missing : Diagnostic = record { code = 1110; offset = a.end } in
+    cond (eqb a.token.kind 1) missing (cond (eqb a.token.kind 3) missing (issue a.token 1110))
+
 abbrev pub Rejected : Parser → Parser → Step → Type 0
-Rejected a b r =
-    b ≡ a × r ≡ Err (cond (eqb a.token.kind 1) record { code = 1110; offset = a.end } (issue a.token 1110))
+Rejected a b r = b ≡ a × r ≡ Err (missing-type a)
 
 abbrev pub MissingResult : Parser → Parser → Step → Type 0
 MissingResult a b r = a.depth < cap → Missing a.token.kind → Rejected (entered a) b r
