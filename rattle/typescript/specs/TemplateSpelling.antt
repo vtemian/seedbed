@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, inl, inr,
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Rescan
-from Rattle.seedbed_typescript.specs.Lexeme use symbol, Raw, Look, found
+from Rattle.seedbed_typescript.specs.Lexeme use symbol, Look
+use Rattle.seedbed_typescript.specs.SymbolDriver as symbols
 from Rattle.seedbed_typescript.specs.DocScan use physical
 from Rattle.seedbed_typescript.specs.Cursor use point, Valid, ordinary
 from Rattle.seedbed_typescript.specs.Quoted use Scan, outside, closed, splice, line-end, dangling, exhausted
@@ -17,21 +18,12 @@ right x y z eq =
       | inr (inr (inr d)) ↦ grind only (eq, d)
     ]
 
-raw : {s : List ℕ} {i : ℕ} {t : Token} → Raw s i t → t.kind ≡ 20 → get_or s t.start 0 ≡ 125
-raw {s} {i} {t} d eq =
-    let lt : i < length s = grind only (eq, d.1) in
-    let h = d.2 lt in
-    let b = get_or s i 0 in
-    let y = get_or s (i + 1) 0 in
-    let sym : t.kind ≡ (symbol b y (get_or s (i + 2) 0)).0 =
-        (h.14 (grind only (eq, h.10)) (grind only (eq, h.11)) (grind only (eq, h.6, h.7))
-            (grind only (eq, h.3, h.8, h.9, h.12)) (grind only (eq, h.3))
-            (grind only (eq, h.4)) (grind only (eq, h.13))).0 in
-    rw d.0 (right b y (get_or s (i + 2) 0) (grind only (eq, sym)))
-
 seen : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Look s i t line → t.kind ≡ 20 → get_or s t.start 0 ≡ 125
-seen (found _ d _) = raw d
+seen {s} {t = t} d eq =
+    let pair = symbols.seen d (grind only (eq)) in
+    right (get_or s t.start 0) (get_or s (t.start + 1) 0) (get_or s (t.start + 2) 0)
+        (grind only (eq, pair.0))
 
 abbrev pub Continuation : ℕ → Type 0
 Continuation k = (k ≡ 17) ⊎ (k ≡ 18)

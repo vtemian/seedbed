@@ -4109,11 +4109,15 @@ a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound.
 
 Every valid cursor has a raw scan from the preceding end at the same
-token start. Its end and kind also agree unless the parser splits `<<`
-or rescans `>`. The `delimiter` equivalence proves both presence and
-absence of ordinary delimiters against an independent scan. The exceptions
-include both raw and contextual operator kinds. Treating raw `<<` as
-an ordinary delimiter broke the reverse implication.
+token start. Its end and kind also agree unless the parser splits `<<`,
+reopens a type argument list at a comma during recovery or rescans `>`.
+For `>=`, `>>`, `>>>`, `>>=` and `>>>=`, `combined` proves that the
+raw token is a single `>` and the current kind and end match the
+longest operator in the source. [SymbolDriver](specs/SymbolDriver.antt)
+rules out all five compound tokens in an ordinary scan.
+The `delimiter` equivalence proves both presence and absence of ordinary
+delimiters against an independent scan. Treating raw `<<` as an ordinary
+delimiter broke the reverse implication.
 Every kind above EOF has positive width.
 Consuming one strictly increases the preceding end. These properties
 apply to successful steps with a valid starting cursor.
