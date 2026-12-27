@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, Skip
 from Rattle.seedbed_typescript.specs.StatementEntry cap use control
 from Rattle.seedbed_typescript.specs.StatementRules cap use
-    header-error, body-error, plain, alternative, while-error, condition-error, post-test
+    pretest, pretest-depth, header-error, body-error, plain, alternative, while-error, condition-error, post-test
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Header, Otherwise, OptionalSemi
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, condition, required
 from Rattle.seedbed_typescript.specs.DispatchAt cap use flow
@@ -102,8 +102,10 @@ ordinary a q u other moved checked pre cur evaluate (x, Ok _, child, d) =
 tested : (a q : Parser) → ¬ (a.token.kind ≡ 92) → Skip a q → Ready cap 6 q →
     Done cap a q (Ok tt) → Bodies (cost cap 4 a) → Test q → Body flow a
 tested a q other moved _ pre _ (b, Err e, bad, d, _) =
-    rejected flow a b e (frame.compose a q b pre d)
-        (node (header-error moved other (project bad)) (λ _ eq. rw eq bad))
+    let kept : Done cap q b (Err (pretest b e)) =
+        (d.0, d.1, λ h. d.2 ((pretest-depth b e).0 h), λ h. absurd (grind only (h))) in
+    rejected flow a b (pretest b e) (frame.compose a q b pre kept)
+        (node (header-error {e = e} moved other (project bad)) (λ _ eq. rw eq bad))
 tested a q other moved cur pre evaluate (u, Ok _, checked, d, advance) =
     let left = frame.compose a q u pre d in
     let room : Ready cap 7 u = progressed q u cur (d.3 refl).1 (advance refl)

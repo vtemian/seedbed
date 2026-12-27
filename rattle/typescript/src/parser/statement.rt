@@ -13,6 +13,7 @@ ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
 ghost { use Rattle.seedbed_typescript.specs.ExportFields as export_fields };
@@ -528,6 +529,7 @@ pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
 fn condition(p: &mut Parser) -> Step
     ensures derivation { forms.Condition p.old p.new result }
     ensures run { links.Run (links.condition p.old p.new result) }
+    ensures grammar { phrases.Result 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -557,7 +559,17 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
         condition(p)?;
         p.eat(SEMICOLON);
     } else {
-        condition(p)?;
+        if let Err(error) = condition(p) {
+            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+            let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
+            let tied = error.code == 1110 && error.offset == p.end && p.end < p.token.start;
+            let report = if at_end && (earlier || tied) {
+                Diagnostic { code: 1109, offset: p.end }
+            } else {
+                error
+            };
+            return Err(report);
+        }
         required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {
             required_statement(p)?;

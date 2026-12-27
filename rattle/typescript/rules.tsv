@@ -39,7 +39,7 @@ parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.Class
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField	FieldDriver.total
 class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total
-parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
+parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
 try_arrow	composition	derivation=Links.ArrowDecision	ArrowChoiceDriver.total
@@ -63,7 +63,7 @@ expression_statement	composition	derivation=Statements.Derive,run=Links.Run,comp
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	BlockDriver.total
 parse_variables	composition	derivation=Declarations.Variables,run=Links.Run,compiler=VariableAgreement.Declarations,choice=VariableResult.Declarations	VariableListDriver.total
 parse_variable	composition	derivation=Declarations.Variable,run=Links.Run,compiler=VariableAgreement.Meaning,choice=VariableResult.Declarator	VariableDriver.total
-condition	composition	derivation=Statements.Condition,run=Links.Run	GroupDriver.test
+condition	composition	derivation=Statements.Condition,run=Links.Run,grammar=PhraseGrammar.Result	GroupDriver.test
 parse_control	composition	derivation=Statements.Derive,run=Links.Run	FlowDriver.total
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.require
 parse_for	composition	derivation=Statements.Derive,run=Links.Run,choice=VariableLoop.Meaning	LoopDriver.total

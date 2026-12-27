@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Expect, Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, seq
+
+pub data Phrase : Type 0 where
+    token : ℕ → Phrase
+    expression : Phrase
+    allow-in : Phrase → Phrase
+    followed : Phrase → Phrase → Phrase
+
+abbrev pub group : ℕ → Phrase
+group k = followed (allow-in expression) (token k)
+
+abbrev pub condition : Phrase
+condition = followed (token 21) (group 22)
+
+pub data Match : Phrase → Parser → Parser → Step → Type 0 where
+    terminal : {k : ℕ} {a b : Parser} {r : Step} →
+        Expect k a b r → Match (token k) a b r
+    call : {a b : Parser} {r : Step} → Match expression a b r
+    propagate : {x : Phrase} {a b : Parser} {e : Diagnostic} →
+        Match x (record a { no_in = false }) b (Err e) → Match (allow-in x) a b (Err e)
+    restore : {x : Phrase} {a b : Parser} →
+        Match x (record a { no_in = false }) b (Ok tt) →
+        Match (allow-in x) a (record b { no_in = a.no_in }) (Ok tt)
+    stop : {x y : Phrase} {a b : Parser} {e : Diagnostic} →
+        Match x a b (Err e) → Match (followed x y) a b (Err e)
+    next : {x y : Phrase} {a p b : Parser} {r : Step} →
+        Match x a p (Ok tt) → Match y p b r → Match (followed x y) a b r
+
+abbrev pub calls : {x : Phrase} {a b : Parser} {r : Step} → Match x a b r → Calls
+calls (terminal _) = empty
+calls (call {a} {b} {r}) = one (seq true a b r)
+calls (propagate d) = calls d
+calls (restore d) = calls d
+calls (stop d) = calls d
+calls (next d h) = both (calls d) (calls h)

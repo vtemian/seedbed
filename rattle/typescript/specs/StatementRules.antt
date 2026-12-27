@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, ltb, ◌||◌, ◌&&◌, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod StatementRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, issue, mark, Expect, close, Reject, Skip, enter
@@ -13,6 +13,27 @@ from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.TagError use Ended, report
 from RattleGenerated.Prelude use length
 use Rattle.seedbed_typescript.specs.LoopRules cap as loops
+
+abbrev pub pretest : Parser → Diagnostic → Diagnostic
+pretest b e =
+    let eof = eqb b.token.kind 1 || eqb b.token.kind 3 in
+    let later = (eqb e.code 1005 || eqb e.code 1109 || eqb e.code 1010) && ltb b.end e.offset in
+    let missing-type = eqb e.code 1110 && eqb b.end e.offset && ltb b.end b.token.start in
+    cond (eof && (later || missing-type)) record { code = 1109; offset = b.end } e
+
+pub pretest-depth : (b : Parser) (e : Diagnostic) → ((pretest b e).code ≡ 2321 ↔ e.code ≡ 2321)
+pretest-depth b e = grind
+
+pub pretest-priority : (b : Parser) (e : Diagnostic) →
+    let winner = pretest b e in
+    winner.offset ≤ e.offset ×
+    (¬ (winner ≡ e) → winner.code ≡ 1109 × winner.offset ≡ b.end ×
+        ((winner.offset < e.offset) ⊎ (winner.offset ≡ e.offset × e.code ≡ 1110)))
+pretest-priority b e = grind
+
+abbrev pub adjusted : Parser → Step → Step
+adjusted _ (Ok _) = Ok tt
+adjusted b (Err e) = Err (pretest b e)
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
     dispatch : {a b : Parser} {r : Step} →
@@ -62,7 +83,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Ended (length a.nodes) a.depth p x r → Finish (mark a) 245 x b r → Derive expression a b r
 
     header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
-        Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)
+        Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err (pretest b e))
     body-error : {m : Mark} {a q u b : Parser} {e : Diagnostic} →
         Header a q u → Derive required u b (Err e) → Derive (flow m) a b (Err e)
     plain : {m : Mark} {a q u x b : Parser} →

@@ -3,6 +3,8 @@ mod Control {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.InvalidNameAgreement 256 as name-test
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.StatementRules 256 as statements
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.TagError as tags
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -15,6 +17,11 @@ pub parser-statement-condition-returns-in_err-expect-clause-run :
 parser-statement-condition-returns-in_err-expect-clause-run known =
     links.checked-test (rules.left-error (grind)) tt
 
+pub parser-statement-condition-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-condition-returns-in_err-expect-clause-grammar-goal
+parser-statement-condition-returns-in_err-expect-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-in_err-expect-clause-run known)
+
 pub parser-statement-condition-returns-in_err-expect-clause-derivation :
     needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
 parser-statement-condition-returns-in_err-expect-clause-derivation known =
@@ -25,6 +32,11 @@ pub parser-statement-condition-returns-clause-run :
 parser-statement-condition-returns-clause-run known =
     let grouped = known.grouped.ensures.derivation in
     links.checked-test (rules.tested {q = known.borrow-expect.new} (grind) grouped.0) grouped.1
+
+pub parser-statement-condition-returns-clause-grammar :
+    needs.parser-statement-condition-returns-clause-grammar-goal
+parser-statement-condition-returns-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-clause-run known)
 
 pub parser-statement-condition-returns-clause-derivation :
     needs.parser-statement-condition-returns-clause-derivation-goal
@@ -65,15 +77,19 @@ pub parser-statement-parse_control-returns-in_err-condition-clause-derivation :
 parser-statement-parse_control-returns-in_err-condition-clause-derivation known =
     links.project (parser-statement-parse_control-returns-in_err-condition-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-condition-2-clause-run :
-    needs.parser-statement-parse_control-returns-in_err-condition-2-clause-run-goal
-parser-statement-parse_control-returns-in_err-condition-2-clause-run known =
-    links.checked-control (rules.header-error known.bump.ensures.transition (grind) (grind)) (grind)
+pub parser-statement-parse_control-returns-in-Err-clause-run :
+    needs.parser-statement-parse_control-returns-in-Err-clause-run-goal
+parser-statement-parse_control-returns-in-Err-clause-run known =
+    let p = known.args.p.new in
+    let e = known.in-Err.field-0 in
+    let selected : known.after-if-at_end.report ≡ statements.pretest p e = grind in
+    rw selected (links.checked-control (rules.header-error {e = e} known.bump.ensures.transition (grind) (grind))
+        (grind))
 
-pub parser-statement-parse_control-returns-in_err-condition-2-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-condition-2-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-condition-2-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-condition-2-clause-run known)
+pub parser-statement-parse_control-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_control-returns-in-Err-clause-derivation-goal
+parser-statement-parse_control-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in-Err-clause-run known)
 
 pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-run :
     needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-run-goal

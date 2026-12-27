@@ -1984,6 +1984,54 @@ sequence with `in` enabled and the closing parenthesis in the original
 context. Letting a successful first call end the composition with an
 error broke the proof.
 
+[Phrases](specs/Phrases.antt) defines a second grammar for parenthesized
+control conditions. Its primitives are a required token, an expression
+call, sequencing and a scope allowing `in`. A failed call propagates its
+state. Only success restores the outer flag before checking `)`.
+[PhraseGrammar](specs/PhraseGrammar.antt) proves both translations between
+the grammar tree and the parser derivation at every depth bound.
+The [condition contract](src/parser/statement.rt) says that a proposed
+final parser and result equal the actual pair if and only if the
+grammar derives that pair. This includes a missing opener, a failing
+expression and a missing closer. Leaving `in` enabled after the expression
+broke both translations. Requiring `]` in the implementation broke the
+[return proof](proofs/Control.antt).
+
+[ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
+grammar body and its child trees for every call visited in an accepted
+statement series. Two of the 54 goal constructors have separate bodies
+so far, `condition` and both modes of `seq`. The other 52 use `pending`,
+which keeps their local derivation and checks their children recursively.
+These counts are separate from the function contracts and compiler inventory.
+
+[CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
+[SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
+requires its assignment call, including an operand that failed. The
+`prepend` proof turns a tree of completed prefixes into a first operand
+and a tail. In reverse, `finish` accumulates a left-associated tree,
+checking the comma, progress and the original start of each binary node.
+Moving that start to the last comma broke both translations. The
+[parse_sequence contract](src/parser/expression.rt) covers all four
+returns, including a failed progress check.
+
+The `condition-sequences` group exercises 50 TS and TSX cases in the main
+suite. The `condition-eof` group adds 502 comparisons, including six
+previous differences with trailing trivia. If the condition fails in
+`if`, `while` or `with`, recovery may also find a missing statement at
+the preceding token end. For `if (   `, TS1109 at byte 4 wins over the
+error at EOF. A switch or trailing do-while condition needs no following
+statement and keeps its original error.
+
+[StatementRules.pretest](specs/StatementRules.antt) specifies the
+selection for EOF and unterminated comment lookahead. A missing type
+can tie at the same byte as the missing expression. The priority proof
+shows that only TS1110 can lose a tie and no adjustment moves the
+diagnostic later. The raw child call keeps its original result for
+replay at greater depth. Allowing a depth error to lose to TS1109
+broke both the depth theorem and the replay proof. This rule covers
+condition failures only. Recovery after a successfully closed condition
+is a separate step.
+
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
 the body without a condition and requires a later `while` and test.
