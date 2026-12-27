@@ -14,6 +14,19 @@ from Rattle.seedbed_typescript.specs.TagError use Ended, report
 from RattleGenerated.Prelude use length
 use Rattle.seedbed_typescript.specs.LoopRules cap as loops
 
+abbrev pub absent : Parser → Diagnostic → Diagnostic
+absent a e =
+    let end = eqb a.token.kind 1 || eqb a.token.kind 3 in
+    let missing = eqb e.code 1010 || eqb e.code 1109 in
+    cond (end && missing && ltb a.end e.offset) record { code = 1109; offset = a.end } e
+
+pub absent-depth : (a : Parser) (e : Diagnostic) → ((absent a e).code ≡ 2321 ↔ e.code ≡ 2321)
+absent-depth a e = grind
+
+pub absent-earlier : (a : Parser) (e : Diagnostic) →
+    ¬ (absent a e ≡ e) → (absent a e).offset ≡ a.end × a.end < e.offset × (absent a e).code ≡ 1109
+absent-earlier a e = grind
+
 abbrev pub pretest : Parser → Diagnostic → Diagnostic
 pretest b e =
     let eof = eqb b.token.kind 1 || eqb b.token.kind 3 in
@@ -68,7 +81,9 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         a.depth < cap → Derive expression (enter a) (child b r) r → Derive required a b r
     missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true → ¬ (Restricted a.token.kind) →
         Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
-    body : {a b : Parser} {r : Step} → Misplaced a false → Derive statement a b r → Derive required a b r
+    body : {a b : Parser} → Misplaced a false → Derive statement a b (Ok tt) → Derive required a b (Ok tt)
+    failed-body : {a b : Parser} {e : Diagnostic} → Misplaced a false → Derive statement a b (Err e) →
+        Derive required a b (Err (absent a e))
 
     expression-error : {a b : Parser} {d e : Diagnostic} →
         Sequence true record a { no_in = false } b (Err d) → e ≡ report b (length a.nodes) a.depth d →

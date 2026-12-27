@@ -1999,8 +1999,8 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Two of the 54 goal constructors have separate bodies
-so far, `condition` and both modes of `seq`. The other 52 use `pending`,
+statement series. Three of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq` and `required`. The other 51 use `pending`,
 which keeps their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -2029,8 +2029,31 @@ shows that only TS1110 can lose a tie and no adjustment moves the
 diagnostic later. The raw child call keeps its original result for
 replay at greater depth. Allowing a depth error to lose to TS1109
 broke both the depth theorem and the replay proof. This rule covers
-condition failures only. Recovery after a successfully closed condition
-is a separate step.
+condition failures only.
+
+After a complete header, a label, `do` or `else`, a required statement
+can be missing. The parser still calls the statement rule. On a failure
+at EOF or an unterminated block comment, [StatementRules.absent](specs/StatementRules.antt)
+selects TS1109 at the preceding token end if TS1010 or TS1109 points
+later. The replay proof retains the raw child error. `absent-earlier`
+proves a changed error is strictly earlier and `absent-depth` proves
+depth exhaustion is preserved in both directions. The `required-eof`
+group compares 288 TS and TSX cases including comments and valid bodies.
+
+[RequiredGrammar](specs/RequiredGrammar.antt) specifies the statement
+after a header or label. The ordinary alternative requires a child
+statement even when it fails. Its `Winner` relation compares the missing
+expression with the raw child error. An otherwise misplaced modifier can
+start an expression statement, subject to the depth bound. Other invalid
+starts use TS1005 for `catch`, `finally` and `=>`, TS1109 elsewhere, with
+scanner errors taking precedence. The [required_statement contract](src/parser/statement.rt)
+proves both directions for every final state and result, including the
+depth refusal and all six return paths.
+
+For `if(a) /*open`, the compiler reports the missing body before the
+unterminated comment. This ordering differs from the Rust and Lean
+lexical error path. Lean's `missingExpressionReply` recovers a miss
+at the incoming position but propagates a scanner failure.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
