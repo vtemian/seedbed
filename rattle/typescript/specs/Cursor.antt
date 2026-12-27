@@ -1,5 +1,6 @@
 from RattleGenerated.Prelude use List, ℕ, Bool, false, length, refl, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Restart use angle-at
 from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advance, Split, Following, scanned, octal
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.FileRules use Start
@@ -145,11 +146,12 @@ split a b d cur =
       | inr h ↦ rw (d.1 h) (identity cur)
     ]
 
-pub reopen : (a : Parser) → Valid (point a) → a.token.kind ≡ 28 →
-    Moves (point a) (point (record a { token = record a.token { kind = 30 } }))
-reopen a cur k _ =
+pub reopen : (a : Parser) (stop : ℕ) → Valid (point a) → a.token.kind ≡ 28 →
+    stop ≤ length a.source.now → Moves (point a) (point (angle-at stop a))
+reopen a stop cur k hi _ =
     let seen = current cur (grind only (k)) in
-    ((cur.0, cur.1, cur.2, λ e. absurd (grind only (e)), λ _. cur.4 (grind only (k)),
+    ((cur.0, grind only (cur.1), grind only (cur.2, hi), λ e. absurd (grind only (e)),
+        λ _. grind only (cur.4 (grind only (k))),
         (a.token.end, a.token.kind, seen, inr (inl (inr k, refl)))), refl, grind, refl, λ _. refl)
 
 greater : (s : List ℕ) (i : ℕ) →
