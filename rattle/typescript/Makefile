@@ -2,7 +2,7 @@ BAZEL ?= bazel
 BAZEL_FLAGS ?=
 BIN := ../bazel-bin/typescript
 
-.PHONY: setup build generated coverage check corpus bench
+.PHONY: setup build generated coverage check syntax-reference corpus bench
 
 setup:
 	npm ci --ignore-scripts --no-audit --no-fund
@@ -16,6 +16,7 @@ generated:
 
 coverage:
 	node --check oracle.mjs
+	node --check syntax.mjs
 	node --test rules.test.mjs
 	node coverage.mjs
 
@@ -23,6 +24,10 @@ check: generated coverage build
 	cd .. && $(BAZEL) test $(BAZEL_FLAGS) //typescript:unit
 	node oracle.mjs tokens fixtures $(BIN)/tokens
 	node oracle.mjs tree fixtures $(BIN)/tree
+	node syntax.mjs $(BIN)/tree
+
+syntax-reference: build
+	node syntax.mjs --reference | node syntax.mjs $(BIN)/tree --stdin
 
 corpus: check
 	node oracle.mjs tokens corpus $(BIN)/tokens

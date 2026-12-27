@@ -136,6 +136,30 @@ fn type_issue(nodes: &[Node], i: usize, n: Node, restricted: bool) -> Option<Sit
     requires { i < length nodes.now }
     ensures choice { checks.Decision restricted nodes.now i n result }
 {
+    if n.kind == NAMED_TUPLE_MEMBER {
+        if n.first >= i {
+            return None;
+        }
+        let ty = nodes[i - 1];
+        let end = ty.first;
+        if end >= i {
+            return None;
+        }
+        if (n.start <= ty.start || (ty.kind != OPTIONAL_TYPE && ty.kind != REST_TYPE))
+            && end >= 3 && n.first == end - 3
+            && nodes[end - 1].kind == QUESTION && nodes[end - 1].first == end - 1
+            && nodes[end - 2].kind == IDENTIFIER && nodes[end - 2].first == end - 2
+            && nodes[end - 3].kind == DOT_DOT_DOT && nodes[end - 3].first == end - 3
+        {
+            return Some((n.first, i, (n.start, 190, n.end)));
+        }
+        let rank = match ty.kind {
+            OPTIONAL_TYPE => 191,
+            REST_TYPE => 192,
+            _ => return None,
+        };
+        return Some((n.first, i, (ty.start, rank, ty.end)));
+    }
     let rank = match n.kind {
         JSDOC_ALL_TYPE | JSDOC_UNKNOWN_TYPE | JSDOC_FUNCTION_TYPE | JSDOC_VARIADIC_TYPE => 324,
         JSDOC_NULLABLE_TYPE | JSDOC_NON_NULLABLE_TYPE => {
@@ -264,6 +288,42 @@ mod tests {
             assert!(matches!(issue(b"let x:[number!?];", tsx, false), Some((7, 326, 14))));
             assert!(matches!(issue(b"let x:!number?;", tsx, false), Some((6, 325, 13))));
         }
+    }
+
+    #[test]
+    fn distinguishes_named_tuple_markers_from_type_wrappers() {
+        for tsx in [false, true] {
+            assert!(matches!(issue(b"let x:[...xs?: number[]];", tsx, false), Some((7, 190, 23))));
+            assert!(issue(b"let x:[...xs: number[]];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[x: string?];", tsx, false), Some((10, 191, 17))));
+            assert!(issue(b"let x:[x?: string];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[x: ...boolean[]];", tsx, false), Some((10, 192, 22))));
+            assert!(issue(b"let x:[...boolean[]];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[...xs?: number[]?];", tsx, false), Some((7, 190, 24))));
+            assert!(matches!(issue(b"let x:[...xs?: ...number[]];", tsx, false), Some((7, 190, 26))));
+            assert!(matches!(issue(b"let x:[x: (number | string)?];", tsx, false), Some((10, 191, 28))));
+            assert!(matches!(issue(b"let x:[x: number | string?];", tsx, false), Some((19, 326, 26))));
+            assert!(matches!(issue(b"let x:[x: /*\xcf\x80*/...boolean[]];", tsx, false), Some((16, 192, 28))));
+            assert!(matches!(issue(b"let x:[...type?: (number | string)[]];", tsx, false), Some((7, 190, 36))));
+            assert!(issue(b"let x:[x: [inner?: number]];", tsx, false).is_none());
+        }
+    }
+
+    #[test]
+    fn compares_both_tuple_candidates_even_without_span_containment() {
+        let Ok(mut nodes) = parse_checked(b"let x:[...xs?: number[]?];", false) else {
+            assert!(false);
+            return;
+        };
+        let mut i = 0;
+        while i < nodes.len() && nodes[i].kind != super::NAMED_TUPLE_MEMBER {
+            i += 1;
+        }
+        assert!(i < nodes.len());
+        nodes[i].start = 15;
+        assert!(matches!(super::syntax_issue(&nodes, false), Some((15, 190, 24))));
+        nodes[i].start = 16;
+        assert!(matches!(super::syntax_issue(&nodes, false), Some((15, 191, 24))));
     }
 
     #[test]

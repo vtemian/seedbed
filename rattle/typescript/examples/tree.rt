@@ -3,19 +3,52 @@
 mod mode;
 
 use mode::Mode;
-use seedbed_typescript::compiler_start;
+use seedbed_typescript::{Diagnostic, compiler_start, parse_syntax, syntax_issue};
 use std::env;
 use std::fs;
 use std::process::ExitCode;
 
+fn syntax(mode: &Mode, path: &str, source: &[u8]) -> Result<Option<(usize, usize, usize)>, Diagnostic> {
+    let restricted = path.ends_with(".mts") || path.ends_with(".cts");
+    if matches!(mode, Mode::Declaration) {
+        let nodes = mode.run(source, true)?;
+        return Ok(syntax_issue(&nodes, restricted));
+    }
+    match parse_syntax(source, matches!(mode, Mode::Tsx), restricted)? {
+        Ok(_) => Ok(None),
+        Err(issue) => Ok(Some(issue)),
+    }
+}
+
 fn main() -> ExitCode {
-    let Some(path) = env::args().nth(1) else {
+    let mut args = env::args().skip(1);
+    let Some(path) = args.next() else {
         return ExitCode::from(2);
     };
     let Ok(source) = fs::read(&path) else {
         return ExitCode::from(2);
     };
-    match Mode::from_path(&path).run(&source, true) {
+    let mode = Mode::from_path(&path);
+    if let Some(flag) = args.next() {
+        if flag != "--syntax" || args.next().is_some() {
+            return ExitCode::from(2);
+        }
+        return match syntax(&mode, &path, &source) {
+            Ok(None) => {
+                println!("ok");
+                ExitCode::SUCCESS
+            }
+            Ok(Some((start, priority, end))) => {
+                println!("issue {start} {priority} {end}");
+                ExitCode::FAILURE
+            }
+            Err(e) => {
+                println!("error {} {}", e.code, e.offset);
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match mode.run(&source, true) {
         Ok(nodes) => {
             for (i, node) in nodes.iter().enumerate() {
                 let start = compiler_start(&source, &nodes, i);
