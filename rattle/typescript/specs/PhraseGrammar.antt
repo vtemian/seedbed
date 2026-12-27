@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, cond, eqb, ◌&&◌, length, ◌<◌, true
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, expression, seq, condition, required, control, block, statement, prefix as block-prefix
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
 from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
@@ -33,7 +33,40 @@ use Rattle.seedbed_typescript.specs.InvalidNameAgreement cap as invalid
 from Rattle.seedbed_typescript.specs.CompilerLookahead use DeclarationHead
 from Rattle.seedbed_typescript.specs.FrameDriver use append
 
-from Rattle.seedbed_typescript.specs.TagError use report
+from Rattle.seedbed_typescript.specs.TagError use report, thrown, Unfinished
+use Rattle.seedbed_typescript.specs.JumpGrammar as jumps
+use Rattle.seedbed_typescript.specs.JumpRules cap as local-jump
+
+choose-throw : (k : ℕ) (q : Parser) (d e other : Diagnostic) →
+    let same = k ≡ 258 × q.line ≡ false in
+    ((same → e ≡ other) × (¬ same → e ≡ d)) ↔ e ≡ cond (eqb k 258) (cond q.line d other) d
+choose-throw k q d e other = grind
+
+throw-error : (k : ℕ) (q u : Parser) (d e : Diagnostic) → jumps.Winner k q u d e ↔ e ≡ thrown k q u d
+throw-error k q u d e = choose-throw k q d e (report u (length q.nodes) q.depth d)
+
+throw-name : (k : ℕ) (q u : Parser) → jumps.Name k q u ↔ Unfinished k q u
+throw-name k q u = grind
+
+value : (k : ℕ) (q : Parser) → jumps.Value k q ↔ local-jump.HasOperand k q
+value k q = grind
+
+argument : (t : ℕ) {q u : Parser} {s : Step} →
+    local-jump.Payload (jumps.kind t) q u s → jumps.Argument (jumps.kind t) q u s
+argument t {q} d =
+    let k = jumps.kind t in
+    let expr = local-jump.HasOperand k q in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × local-jump.JumpTail q in
+    let gap = k ≡ 258 × q.line ≡ true in
+    let cases : expr ⊎ label ⊎ gap ⊎ (¬ expr × ¬ label × ¬ gap) = grind only in
+    elim cases [
+      | inl v ↦ jumps.operand ((value k q).1 v)
+      | inr (inl name) ↦ jumps.label name.0 (grind only (name.1)) (d.1 name)
+      | inr (inr (inl hole)) ↦ rw ((d.2 hole).0, (d.2 hole).1) (jumps.gap hole.0 hole.1)
+      | inr (inr (inr empty)) ↦
+          let eq = d.3 empty.0 empty.1 empty.2 in
+          rw (eq.0, eq.1) (jumps.bare (grind only (empty)))
+    ]
 
 choose-error : (a : Parser) (d e other : Diagnostic) →
     let comment = a.token.kind ≡ 3 × a.token.code ≡ 1010 × d.code ≡ 1109 in
@@ -72,12 +105,24 @@ winner a e out = grind
 refusal : (a b : Parser) (e : Diagnostic) → bodies.Refusal a b e ↔ Reject (BodyError a.token.kind) a b e
 refusal a b e = grind
 
+abbrev ReadValue : (Goal → Type 0) → ℕ → Parser → Parser → Step → Type 0
+ReadValue P k q u s = (g : Goal) → jumps.Value k q × g ≡ seq true q u s → P g
+
+use-value : {P : Goal → Type 0} {k : ℕ} {q u : Parser} {s : Step} →
+    ((g : Goal) → local-jump.PayloadChild k q u s g → P g) → ReadValue P k q u s
+use-value {k = k} {q} children g h = children g ((value k q).0 h.0, h.1)
+
+give-value : {k : ℕ} {q u : Parser} {s : Step} → ReadValue Run k q u s →
+    (g : Goal) → local-jump.PayloadChild k q u s g → Run g
+give-value {k} {q} children g h = children g ((value k q).1 h.0, h.1)
+
 pub data Rule : Goal → Type 0 where
     pending : {g : Goal} → Rule g
     prefix : {a b : Parser} {r : Step} → Rule (seq false a b r)
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    jump-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (jump m a b r)
     expression-rule : {a b : Parser} {r : Step} → Rule (expression a b r)
     control-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (control m a b r)
     body : {a b : Parser} {r : Step} → Rule (required a b r)
@@ -91,6 +136,7 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (jump _ _ _ _) = jump-rule
 select (expression _ _ _) = expression-rule
 select _ = pending
 
@@ -100,6 +146,7 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (jump-rule {m} {a} {b} {r}) = jumps.Match m a b r
 Body (expression-rule {a} {b} {r}) = evals.Match a b r
 Body (control-rule {m} {a} {b} {r}) = flow.Match m a b r
 Body (body {a} {b} {r}) = bodies.Match a b r
@@ -109,6 +156,7 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child jump-rule d = Need (jumps.calls d)
 Child expression-rule d = Need (evals.calls d)
 Child control-rule d = Need (flow.calls d)
 Child body d = Need (bodies.calls d)
@@ -144,6 +192,23 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand (jump-rule {a = a}) eq (local-jump.operand-error {q} {b} {d} {e} tok part err) children =
+    branch jump-rule eq (jumps.read {q = q} {u = b} {s = Err d} tok (argument a.token.kind part)
+        (jumps.failed ((throw-error _ q b d e).1 err))) (use-value children)
+expand (jump-rule {a = a}) eq (local-jump.unfinished {q} {b} {e} tok part name k err) children =
+    branch jump-rule eq (jumps.read {q = q} {u = b} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.invalid ((throw-name _ q b).1 name) k ((name-error q b e).1 err))) (use-value children)
+expand (jump-rule {a = a}) eq (local-jump.standalone {q} {u} tok part name k root) children =
+    branch jump-rule eq (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.declare ((throw-name _ q u).1 name) k root)) (use-value children)
+expand (jump-rule {a = a}) _ (local-jump.separator-error {q} {u} {b} {d} {e} tok part other semi err) children =
+    let won : jumps.Winner (jumps.kind a.token.kind) q u (issue u.token 1005) e =
+        (throw-error _ q u (issue u.token 1005) e).1 (grind only (semi.2, err)) in
+    rw semi.2.0 (branch jump-rule refl (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.missing (λ h. other ((throw-name _ q u).0 h)) (semi.0, semi.1) won)) (use-value children))
+expand (jump-rule {a = a}) eq (local-jump.jumped {q} {u} {v} tok part semi root) children =
+    branch jump-rule eq (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.done {v = v} semi root)) (use-value children)
 expand expression-rule eq (forms.expression-error {a} {b} {d} {e} _ end) children =
     branch expression-rule eq (evals.failed {d = d} ((statement-error a b d e).1 end)) children
 expand expression-rule eq (forms.labeled {a} {p} {q} {x} {b} {r} ev tag colon _ root) children =
@@ -229,9 +294,38 @@ derive (node {g} d children) = expand (select g) refl d (λ c h. derive (childre
 project : {g : Goal} → Run g → Local g
 project (node d _) = d
 
+payload : {k : ℕ} {q u : Parser} {s : Step} → jumps.Argument k q u s →
+    ReadValue Run k q u s → local-jump.Payload k q u s
+payload {k} {q} (jumps.operand v) children =
+    (λ _. project (children _ (v, refl)), grind only (v), grind only (v),
+        λ absent. absurd (absent ((value k q).0 v)))
+payload (jumps.label name more id) _ =
+    (grind only (name), λ _. id, grind only (name),
+        λ _ absent. absurd (absent (name, grind only (more))))
+payload (jumps.gap kind line) _ =
+    (grind only (kind, line), grind only (kind), λ _. (refl, refl),
+        λ _ _ absent. absurd (absent (kind, line)))
+payload (jumps.bare empty) _ =
+    (grind only (empty), grind only (empty), grind only (empty), λ _ _ _. (refl, refl))
+
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.failed {d = d} {e} won)) children =
+    node (local-jump.operand-error {q = q} {d = d} tok (payload arg children)
+        ((throw-error _ q u d e).0 won)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.invalid {e = e} name k err)) children =
+    node (local-jump.unfinished {q = q} tok (payload arg children)
+        ((throw-name _ q u).0 name) k ((name-error q u e).0 err)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.declare name k root)) children =
+    node (local-jump.standalone {q = q} {u = u} tok (payload arg children)
+        ((throw-name _ q u).0 name) k root) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.missing {e = e} other semi won)) children =
+    node (local-jump.separator-error {q = q} {u = u} {d = issue u.token 1005} tok (payload arg children)
+        (λ h. other ((throw-name _ q u).1 h)) (semi.0, semi.1, (refl, refl))
+        ((throw-error _ q u (issue u.token 1005) e).0 won)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.done {v = v} semi root)) children =
+    node (local-jump.jumped {q = q} {u = u} {v = v} tok (payload arg children) semi root) (give-value children)
 collapse (expression-rule {a} {b}) (evals.failed {d = d} {e} end) children =
     node (forms.expression-error {d = d} (project (children _ refl)) ((statement-error a b d e).0 end)) children
 collapse (expression-rule {a} {b} {r}) (evals.read {x} {p} added reset (evals.label {q} {u} tag skip root)) children =
@@ -472,3 +566,25 @@ expression-result {a} {b} {r} d =
     (exact, λ c. (λ h. label ((exact c (Ok tt)).0 (h.0, h.1)) h.2,
         λ proof. let built = assemble-label proof in
             let eq = (exact c (Ok tt)).1 built.0 in (eq.0, eq.1, built.1)))
+
+abbrev pub Jump : Mark → Parser → Parser → Step → Type 0
+Jump m a b r =
+    let k = jumps.kind a.token.kind in
+    (q u : Parser) × (s : Step) × Skip (evals.inner a) q × jumps.Argument k q u s ×
+        (jumps.Value k q → Tree (seq true q u s)) × jumps.End m a q u s b r
+
+read-jump : {m : Mark} {a b : Parser} {r : Step} → Expansion (jump m a b r) → Jump m a b r
+read-jump (jumps.read {q} {u} {s = s} skip arg end, kids) =
+    (q, u, s, skip, arg, λ value. kids _ (value, refl), end)
+
+write-jump : {m : Mark} {a b : Parser} {r : Step} → Jump m a b r → Expansion (jump m a b r)
+write-jump (q, u, s, skip, arg, child, end) =
+    (jumps.read {q = q} {u = u} {s = s} skip arg end, λ _ h. rw h.1 (child h.0))
+
+abbrev pub JumpResult : Mark → Parser → Parser → Step → Type 0
+JumpResult m a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Jump m a c s)
+
+pub jump-result : {m : Mark} {a b : Parser} {r : Step} → Run (jump m a b r) → JumpResult m a b r
+jump-result {m} {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (read-jump (open-tree (derive d))),
+     λ proof. agreement d c s (replay (close-tree {g = jump m a c s} (write-jump proof))))

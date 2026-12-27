@@ -1999,9 +1999,9 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Seven of the 54 goal constructors have separate bodies
+statement series. Eight of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block` and `expression`. The other 47 use `pending`, which keeps their local
+`block`, `expression` and `jump`. The other 46 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -2016,6 +2016,18 @@ those positions. The error cases keep the original sequence or body
 failure, subject to the statement diagnostic rules. A bare name before
 a missing terminator uses a separate rule for `declare` and the
 [invalid-name cases](specs/InvalidNameAgreement.antt).
+
+[JumpGrammar](specs/JumpGrammar.antt) separates the operand from the
+terminator. A same-line `throw` requires an expression even before `;`.
+A newline after `throw` creates an identifier with both ends at the end
+of the keyword. A label after `break` or `continue` and an expression
+after `return` require a same-line token that permits a continuation.
+The [jump contract](proofs/Jumps.antt) covers all nine returns, including
+a failed operand and a failed terminator. The expression subtree must
+derive the exact intermediate state and step used by the terminator.
+The statement dispatcher checks the keyword. As in the helper itself,
+a direct call on any token outside the four operand-taking keywords
+uses the debugger production.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
