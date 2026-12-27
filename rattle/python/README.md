@@ -100,7 +100,13 @@ both offsets of a caller-supplied range and `token.range()` widens them.
 The packed projects driver and `tree --owned` use `parse_batch`. It counts
 all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
-points still return the complete sequence.
+points still return the complete sequence. The lexer counts discarded
+trivia separately and reserves the existing 200 bracket slots inline.
+
+The batch loop scans ASCII name continuations until it needs the Unicode
+scanner. It emits a single digit directly only before EOF or an ASCII
+separator other than a dot. Radix prefixes, underscores, decimal points,
+exponents and Unicode tails go through the ordinary number scanner.
 
 For ASCII-starting names of two to eight bytes, the packed batch lexer
 uses the first byte, last byte and length to select a keyword candidate.
@@ -108,6 +114,18 @@ It compares the entire name as a zero-padded word. Name bytes cannot
 include NUL. With fewer than eight bytes left in the source it calls the
 ordinary classifier. Generation checks that every keyword kind is present
 and that no two spellings compete for the same slot.
+
+The packed parser selects an attribute, call or subscript from the next
+token after a cached primary. It still tries a generator before an ordinary
+call and caches each intermediate attribute. For binary operations it
+walks the left operand once, then parses each right operand with the
+original precedence rule and depth budget. Near the depth limit it uses
+the original layered rules.
+
+The first token also selects simple statements where a compound statement
+cannot start. The parser still checks the soft keyword `match`. A bare
+name assignment skips the temporary target vector only when the existing
+lookahead rules out another target.
 
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
@@ -266,6 +284,12 @@ samples across CPUs separately for each project and order, keeping different
 shuffle seeds separate. It exits unsuccessfully if the `rattle` median ties
 or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
 such as the previous packed build remain in the reports for comparison.
+
+For a stricter comparison, include a previous build as `--binary base PATH`
+on every run. Use `python3.14 tools/perf/check_orders.py --min-rust-percent 10
+--rss-baseline base target/orders/*.json` to require median parser time at
+most 90% of Rust's and median peak RSS at most the previous build's on
+every project and order. The strict wins against both references still apply.
 
 The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
