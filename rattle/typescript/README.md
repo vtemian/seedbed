@@ -98,9 +98,31 @@ pass over the postorder rows can implement this policy. For tied keys,
 compare the first row of each subtree in ascending order, then its root
 row in descending order. This puts a parent before its first child.
 Reversing the second comparison broke the child case of `first` in AnTT.
-The proof is conditional on each visit reporting its best local issue or
-correctly ruling out every local issue. It does not establish which
-TypeScript checks the executable performs.
+The proof requires each visit to report its best local issue or to rule
+out every local issue.
+
+Call [syntax_issue](src/check.rt) on the rows returned by `parse_checked`
+or `parse_declaration_file_checked`. Pass `restricted = true` for MTS and
+CTS, including their declaration files. The return value is `None` or
+`Some((start_byte, priority, end_byte))`. The [AnTT postcondition](specs/TypeChecks.antt)
+applies to every recursive tree encoded by those rows. It proves that
+`None` is equivalent to absence of the following four issues and that
+a reported issue wins in preorder.
+
+| Lean alternative | Priority | TypeScript diagnostic |
+| --- | ---: | ---: |
+| `jsdoc_type_check.documentation_only` | 324 | 8020 |
+| `jsdoc_type_check.prefix` | 325 | 17020 |
+| `jsdoc_type_check.postfix` | 326 | 17019 |
+| `angle_check.assertion` | 332 | 7059 |
+
+The postfix test compares the wrapper's start with its operand's start.
+Tuple optional elements have their own kind. AnTT rejected mutations
+that reversed either the operand comparison or the order of tied roots.
+The compiler reports both postfix markers of `let x:number!!;`. The
+outer marker wins under Lean's preorder rule. The remaining 348 checks
+in Lean's inventory are outside this pass, including dotted type
+arguments and the module restriction on generic arrows.
 
 [StatementOrder](specs/StatementOrder.antt) proves that each statement
 in a file, block or switch clause advances the preceding byte end strictly.
