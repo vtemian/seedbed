@@ -121,6 +121,32 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'condition-sequences') {
+      const accepted = [
+        'if (a, b, c) f();', 'if (a in b, c) ;', 'if (a) b(); else if (c, d) c();',
+        'while (a,b in c) break;', 'while (a, b, c) {}', 'do {} while (a, b) f();', 'do {} while (a, b);',
+        'for (; (a in b, c);) {}', 'switch (a,b,c) {case x, y: break;}', 'with (a, b) x();',
+        'if (/*前*/π, b, (()=>c)()) ;', 'if (a,b ? c : d, e = f) {}', 'while (a = b, c) ;'
+      ]
+      const rejected = [
+        'if(a,b,c,){}', 'switch (a, b) {case x, : break;}', 'if a,b);', 'if (){}',
+        'if (a, ){}', 'if (,a) {}', 'if (a,,b) {}', 'if (a,b] {}', 'switch (a,) {default:}',
+        'do ; while (a,,b);', 'with (a,,b) {}', "if (a, 'unterminated) {}"
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, source] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`condition-sequence-${status}-${i}`, source, status, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (recovery === 'condition-eof') {
+      const cases = ['if (   ', 'if (a, b /*π*/', 'while (a, /*open']
+      for (const [i, source] of cases.entries()) {
+        for (const ext of ['.ts', '.tsx']) example(`condition-eof-${i}`, source, 1, ext)
+      }
+      return
+    }
     if (!recovery || recovery === 'assignment-operators') {
       const operators = '= += -= *= **= /= %= <<= >>= >>>= &= |= ^= &&= ||= ??='.split(' ')
       const near = ['a == b;', 'a === b;', 'a => b;', 'a >= b;', 'a >> b;', 'a >>> b;', 'a >>= b >>>= c;']
@@ -2777,7 +2803,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

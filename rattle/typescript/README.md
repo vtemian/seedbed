@@ -1999,12 +1999,25 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Of the 54 goal constructors, only `condition` has a
-separate body in this grammar so far. The other 53 use `pending`, which
-keeps their local derivation and checks their children recursively.
-In particular the expression between parentheses still uses the
-existing sequence rules. These counts are separate from the function
-contracts and compiler inventory.
+statement series. Two of the 54 goal constructors have separate bodies
+so far, `condition` and both modes of `seq`. The other 52 use `pending`,
+which keeps their local derivation and checks their children recursively.
+These counts are separate from the function contracts and compiler inventory.
+
+[CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
+[SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
+requires its assignment call, including an operand that failed. The
+`prepend` proof turns a tree of completed prefixes into a first operand
+and a tail. In reverse, `finish` accumulates a left-associated tree,
+checking the comma, progress and the original start of each binary node.
+Moving that start to the last comma broke both translations. The
+[parse_sequence contract](src/parser/expression.rt) covers all four
+returns, including a failed progress check.
+
+The `condition-sequences` group exercises 50 TS and TSX cases in the main
+suite. The separate `condition-eof` probe records six first-diagnostic
+differences with trailing trivia. In `if (   `, the compiler reports 1109
+at the end of the opening parenthesis and Rattle reports it at EOF.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters

@@ -10,29 +10,63 @@ from Rattle.seedbed_typescript.specs.Phrases use Match, calls, terminal, call, p
 use Rattle.seedbed_typescript.specs.Phrases as phrase
 from Rattle.seedbed_typescript.specs.Induction cap use agreement
 
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.SequenceAt cap as list
+use Rattle.seedbed_typescript.specs.CommaGrammar cap as commas
+
 pub data Rule : Goal → Type 0 where
     pending : {g : Goal} → Rule g
+    prefix : {a b : Parser} {r : Step} → Rule (seq false a b r)
+    sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     test : {a b : Parser} {r : Step} → Rule (condition a b r)
 
 abbrev pub select : (g : Goal) → Rule g
 select (condition _ _ _) = test
+select (seq false _ _ _) = prefix
+select (seq true _ _ _) = sequence
 select _ = pending
 
 abbrev pub Body : {g : Goal} → Rule g → Type 0
 Body (pending {g}) = Local g
+Body (prefix {a} {b} {r}) = commas.Prefix a b r
+Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (test {a} {b} {r}) = Match phrase.condition a b r
 
 abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Type 0
 Child (pending {g}) d = Needs g d
 Child test d = Need (calls d)
+Child prefix d = Need (commas.before d)
+Child sequence d = Need (commas.calls d)
 
 pub data Tree : Goal → Type 0 where
     branch : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Body rule) →
         ((c : Goal) → Child rule d c → Tree c) → Tree g
 
+prepend : {a p b : Parser} {r : Step} → Tree (seq false a p (Ok tt)) →
+    (tail : commas.Rest a b r p) → ((c : Goal) → Need (commas.after tail) c → Tree c) →
+    Tree (seq true a b r)
+prepend (branch pending eq _ _) _ _ = absurd (grind only (eq))
+prepend (branch prefix _ (commas.single item) children) tail rest =
+    branch sequence refl (list.begin item tail)
+        (λ c h. elim h [ | inl path ↦ children c path | inr path ↦ rest c path ])
+prepend (branch prefix _ (commas.append {p} {q} {u} comma item end lt) children) tail rest =
+    prepend (children _ (inl refl)) (list.next {q = q} {u = u} comma item end lt tail)
+        (λ c h. elim h [ | inl path ↦ children c (inr path) | inr path ↦ rest c path ])
+
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand prefix eq (expr.first item) children = branch prefix eq (commas.single item) children
+expand prefix eq (expr.pair {b = p} {rhs} {stop} _ comma item end lt) children =
+    branch prefix eq (commas.append {p = p} {q = rhs} {u = stop} comma item end lt) children
+expand sequence _ (expr.missing item) children = branch sequence refl (list.error item) children
+expand sequence _ (expr.done _ halt) children =
+    prepend (children _ refl) (list.stop halt) (λ _ h. absurd h)
+expand sequence _ (expr.rejected {rhs = q} _ comma item) children =
+    prepend (children _ (inl refl)) (list.fail {q = q} comma item) (λ c h. children c (inr h))
+expand sequence _ (expr.stalled {rhs = q} {stop} _ comma item end le diagnostic) children =
+    prepend (children _ (inl refl)) (list.stuck {q = q} {u = stop} comma item end le diagnostic)
+        (λ c h. children c (inr h))
 expand test eq (left-error d) _ = branch test eq (stop (terminal d)) (λ _ h. absurd h)
 expand test eq (tested d (bad-sequence _)) children =
     branch test eq (next (terminal d) (stop (propagate call)))
@@ -50,6 +84,8 @@ project (node d _) = d
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse prefix d children = commas.prefix d children
+collapse sequence d children = commas.replay d children
 collapse test (stop (terminal d)) _ = node (left-error d) (λ _ h. absurd h)
 collapse test (next {p = q} (terminal d) (stop (propagate call))) children =
     let child = children _ (inr refl) in
@@ -84,3 +120,15 @@ pub checked : {a b : Parser} {r : Step} → Run (condition a b r) → Result a b
 checked {a} d c s =
     (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
      λ proof. agreement d c s (replay (close-tree {g = condition a c s} proof)))
+
+abbrev pub Sequence : Parser → Parser → Step → Type 0
+Sequence a b r =
+    (d : commas.Series a b r) × ((c : Goal) → Need (commas.calls d) c → Tree c)
+
+abbrev pub Commas : Parser → Parser → Step → Type 0
+Commas a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Sequence a c s)
+
+pub parsed : {a b : Parser} {r : Step} → Run (seq true a b r) → Commas a b r
+parsed {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = seq true a c s} proof)))

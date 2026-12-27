@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌
+mod CommaGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, operand, seq, empty, one, both
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use Assignment, Comma, first, pair, done, missing, rejected, stalled
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Local, node
+from Rattle.seedbed_typescript.specs.SequenceAt cap use Plan, Tail, begin, error, stop, fail, stuck, next
+
+pub data Prefix (a : Parser) : Parser → Step → Type 0 where
+    single : {b : Parser} → Assignment a b (Ok tt) → Prefix a b (Ok tt)
+    append : {p q u b : Parser} → Comma p q → Assignment q u (Ok tt) →
+        b ≡ close (mark a) 227 u → p.token.start < b.token.start → Prefix a b (Ok tt)
+
+abbrev pub before : {a b : Parser} {r : Step} → Prefix a b r → Calls
+before {a} (single {b} _) = one (operand a b (Ok tt))
+before {a} (append {p} {q} {u} _ _ _ _) = both (one (seq false a p (Ok tt))) (one (operand q u (Ok tt)))
+
+abbrev pub Rest : Parser → Parser → Step → Parser → Type 0
+Rest = Tail Assignment
+
+abbrev pub Series : Parser → Parser → Step → Type 0
+Series = Plan Assignment
+
+abbrev pub after : {a p b : Parser} {r : Step} → Rest a b r p → Calls
+after (stop _) = empty
+after (fail {q = q} {b} {e} _ _) = one (operand q b (Err e))
+after (stuck {q = q} {u} _ _ _ _ _) = one (operand q u (Ok tt))
+after (next {q = q} {u} _ _ _ _ tail) = both (one (operand q u (Ok tt))) (after tail)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Series a b r → Calls
+calls {a} (error {b} {e} _) = one (operand a b (Err e))
+calls {a} (begin {p} _ tail) = both (one (operand a p (Ok tt))) (after tail)
+
+abbrev pub Supply : Calls → Type 0
+Supply d = (c : Goal) → Need d c → Run c
+
+project : {g : Goal} → Run g → Local g
+project (node d _) = d
+
+pub prefix : {a b : Parser} {r : Step} → (d : Prefix a b r) → Supply (before d) → Run (seq false a b r)
+prefix (single item) supply = node (first item) supply
+prefix (append {p} {q} {u} comma item end lt) supply =
+    let prev = supply _ (inl refl) in
+    node (pair {b = p} {rhs = q} {stop = u} (project prev) comma item end lt) supply
+
+finish : {a p b : Parser} {r : Step} → Run (seq false a p (Ok tt)) →
+    (tail : Rest a b r p) → Supply (after tail) → Run (seq true a b r)
+finish pre (stop halt) _ = node (done (project pre) halt) (λ _ h. rw h pre)
+finish pre (fail {q = q} comma item) supply =
+    node (rejected {rhs = q} (project pre) comma item)
+        (λ c h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply c path ])
+finish pre (stuck {q = q} {u} comma item end le diagnostic) supply =
+    node (stalled {rhs = q} {stop = u} (project pre) comma item end le diagnostic)
+        (λ c h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply c path ])
+finish pre (next {q = q} {u} comma item end lt tail) supply =
+    let more = node (pair {rhs = q} {stop = u} (project pre) comma item end lt)
+        (λ c h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply c (inl path) ]) in
+    finish more tail (λ c h. supply c (inr h))
+
+pub replay : {a b : Parser} {r : Step} → (d : Series a b r) → Supply (calls d) → Run (seq true a b r)
+replay (error item) supply = node (missing item) supply
+replay (begin item tail) supply =
+    finish (node (first item) (λ c h. supply c (inl h))) tail (λ c h. supply c (inr h))
