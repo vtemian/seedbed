@@ -328,16 +328,16 @@ impl<'a> Parser<'a> {
     {
         if self.token.kind != COMMA || self.token.start != offset
             || self.end <= start || self.end - start <= 2
-            || crate::ascii::byte_at(self.source, self.end - 1) != b'<'
         {
             return 0;
         }
-        let inner = self.scan_at(self.token.end).0;
-        let outer = self.scan_at(inner.end).0;
-        if inner.kind == GREATER_THAN && outer.kind == GREATER_THAN
-            && inner.end > 0 && inner.end <= self.source.len()
-        {
-            inner.end
+        let previous = crate::ascii::byte_at(self.source, self.end - 1);
+        if previous != b'<' && previous != b',' {
+            return 0;
+        }
+        let stop = self.matching_angle(start + 1, offset);
+        if stop > 0 && self.scan_at(stop).0.kind == GREATER_THAN {
+            stop
         } else {
             0
         }
@@ -347,7 +347,7 @@ impl<'a> Parser<'a> {
     fn reopen(&mut self, saved: Checkpoint, start: usize, error: Diagnostic) -> bool
         ensures choice { restart.Retry saved start self.old error result self.new }
     {
-        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth == 2 {
+        let stop = if error.code == 1110 && self.depth > saved.depth && self.depth - saved.depth >= 2 {
             self.nested_close(start, error.offset)
         } else {
             0
@@ -1010,6 +1010,15 @@ mod tests {
             assert_eq!(e.offset, offset);
         }
         check(b"f<A<,>>();", 1110, 4);
+        check(b"f<A<,T>>();", 1110, 4);
+        check(b"f<A<T,,>>();", 1110, 6);
+        check(b"f<A< B, ,> >();", 1110, 8);
+        check(b"f<A<B<,>>>();", 1110, 6);
+        check(b"f<A<B<,C>>> + y;", 1109, 6);
+        check(b"f<A<,U<V>>>();", 1110, 4);
+        check(b"f<A<,T>>.x;", 1477, 1);
+        check(b"f<keyof A<,>>>();", 1005, 8);
+        check(b"f<keyof A<,>>();", 1110, 10);
         check(b"f<A< , > /*c*/ >();", 1110, 5);
         check(b"f<,A<,>>();", 1110, 2);
         check(b"f<A<,>>.x;", 1477, 1);

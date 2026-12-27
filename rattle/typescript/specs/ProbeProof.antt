@@ -54,7 +54,7 @@ finish {heritage} {x = x} {t = t} (done _ l u v e) (done _ r p q f) =
 
 data Rest (heritage mode : Bool) (a : Parser) : Parser → Option Diagnostic → Parser → Continue → Type 0 where
     again : {q x n b : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
-        Evidence mode (type-arguments q x (Err e)) → Missing q x e → Reopen a e.offset (extent q.depth x) n →
+        Evidence mode (type-arguments q x (Err e)) → Missing q x e → Reopen a e.offset (extent q.token.start q.depth x) n →
         Rest heritage mode a n (Some (keep first e)) b r → Rest heritage mode a q first b r
     last : {q x b : Parser} {first : Option Diagnostic} {t : Step} {r : Continue} →
         Evidence mode (type-arguments q x t) → End heritage a q x first t b r → Rest heritage mode a q first b r
@@ -65,7 +65,7 @@ reopened {a} {stop = stop} l r =
     l.3 ∙ ap (angle-at stop) same ∙ sym r.3
 
 stuck : {heritage : Bool} {a q x b n : Parser} {first : Option Diagnostic} {e : Diagnostic} {r : Continue} →
-    Missing q x e → Reopen a e.offset (extent q.depth x) n → End heritage a q x first (Err e) b r → ⊥
+    Missing q x e → Reopen a e.offset (extent q.token.start q.depth x) n → End heritage a q x first (Err e) b r → ⊥
 stuck gap _ (depth k) = absurd (grind only (gap.0, k))
 stuck gap _ (done (inl miss) _ _ _ _) = miss gap
 stuck {a = a} _ next (done (inr shut) _ _ _ _) =

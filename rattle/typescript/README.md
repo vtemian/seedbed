@@ -3292,22 +3292,33 @@ matches all 74. The group now runs in the main suite with 20 further cases.
 
 [Restart](specs/Restart.antt) states when the list may resume. Error 1110
 must point to a comma after the previous start. One level inside the list,
-the retry consumes just the comma. Two levels inside, `nested_close` checks
-for an inner opening angle after at least one intervening byte and two
-successive closing angles after the comma. The scanner can skip comments
-and whitespace between the delimiters. The retry token starts at the comma
-and ends after the inner close. The outer list still has to consume its own
-close and pass the usual follower test. The loop measure uses the strictly
-increasing start. The cursor proof bounds the extended end by the source
-length.
+the retry consumes just the comma. Deeper inside, the token before the
+gap must end with an opening angle or a comma. The parser scans again
+from just after the outer opening angle or the previous retry comma.
+
+[AngleScan.Match](specs/AngleScan.antt) relates the scan to a sequence of
+names, dots, commas and balanced angle tokens. At the specified byte the
+scanner must find a comma inside a nested list. The scan stops on the
+closing angle that brings nesting back to zero after that comma. The
+AnTT proof gives both directions for every proposed positive end offset.
+Every transition consumes at least one byte, so a token budget equal to
+the byte length suffices. The grammar for the scan has no budget.
+
+The retry token starts at the comma and ends after the matched close.
+The next token must close the outer list. The outer parser still consumes
+its own close and applies the ordinary follower test. The loop measure
+uses the strictly increasing start. The cursor proof bounds the extended
+end by the source length.
 
 For `f<A<,>>();` this gives 1110 at byte 4. With `+ x` after the angles the
 parser rolls back and reports 1109. The `angle-nested` group exercises 74
 TS and TSX cases including member access, constructors and an earlier
-omission. It runs in the main suite. The separate `angle-nested-open`
-group records eight remaining differences. An argument after the omission,
-a preceding argument in the same inner list or another nesting level can
-still give 1109 where TypeScript gives 1110.
+omission. The `angle-nested-open` group covers 60 cases, including the
+eight earlier differences with omitted, preceding and following arguments
+and deeper nesting. Both run in the main suite. The separate
+`angle-nested-structured` group records remaining differences for
+function, tuple and object types after a missing argument. The scan
+currently stops at their opening delimiter.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
