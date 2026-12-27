@@ -35,7 +35,7 @@ pub semicolon : Agrees [ 59 ]
     [ token 27 0 1, token 1 1 1 ]
     (Ok [ node 243 0 1 0, node 1 1 1 1, node 308 0 1 0 ])
 semicolon =
-    let t0 : Raw [ 59 ] 0 (token 27 0 1) = grind with_elements in
+    let t0 : Raw [ 59 ] 0 (token 27 0 1) = grind only (with_elements) in
     accept [ node 243 0 1 0 ] (grind with_elements)
         ([ token 27 0 1 ], (next {t = token 27 0 1} begin t0 (grind with_elements)), grind with_elements)
         (semi (grind) done) (grind with_elements)
@@ -44,8 +44,8 @@ pub block : Agrees [ 123, 125 ]
     [ token 19 0 1, token 20 1 2, token 1 2 2 ]
     (Ok [ node 242 0 2 0, node 1 2 2 1, node 308 0 2 0 ])
 block =
-    let t0 : Raw [ 123, 125 ] 0 (token 19 0 1) = grind with_elements in
-    let t1 : Raw [ 123, 125 ] 1 (token 20 1 2) = grind with_elements in
+    let t0 : Raw [ 123, 125 ] 0 (token 19 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 123, 125 ] 1 (token 20 1 2) = grind only (with_elements) in
     accept [ node 242 0 2 0 ] (grind with_elements)
         ([ token 19 0 1, token 20 1 2 ], (next {t = token 20 1 2} (next {t = token 19 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
         (brace (grind) done (grind) done) (grind with_elements)
@@ -54,12 +54,12 @@ pub nested : Agrees [ 59, 123, 59, 123, 125, 125 ]
     [ token 27 0 1, token 19 1 2, token 27 2 3, token 19 3 4, token 20 4 5, token 20 5 6, token 1 6 6 ]
     (Ok [ node 243 0 1 0, node 243 2 3 1, node 242 3 5 2, node 242 1 6 1, node 1 6 6 4, node 308 0 6 0 ])
 nested =
-    let t0 : Raw [ 59, 123, 59, 123, 125, 125 ] 0 (token 27 0 1) = grind with_elements in
-    let t1 : Raw [ 59, 123, 59, 123, 125, 125 ] 1 (token 19 1 2) = grind with_elements in
-    let t2 : Raw [ 59, 123, 59, 123, 125, 125 ] 2 (token 27 2 3) = grind with_elements in
-    let t3 : Raw [ 59, 123, 59, 123, 125, 125 ] 3 (token 19 3 4) = grind with_elements in
-    let t4 : Raw [ 59, 123, 59, 123, 125, 125 ] 4 (token 20 4 5) = grind with_elements in
-    let t5 : Raw [ 59, 123, 59, 123, 125, 125 ] 5 (token 20 5 6) = grind with_elements in
+    let t0 : Raw [ 59, 123, 59, 123, 125, 125 ] 0 (token 27 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 59, 123, 59, 123, 125, 125 ] 1 (token 19 1 2) = grind only (with_elements) in
+    let t2 : Raw [ 59, 123, 59, 123, 125, 125 ] 2 (token 27 2 3) = grind only (with_elements) in
+    let t3 : Raw [ 59, 123, 59, 123, 125, 125 ] 3 (token 19 3 4) = grind only (with_elements) in
+    let t4 : Raw [ 59, 123, 59, 123, 125, 125 ] 4 (token 20 4 5) = grind only (with_elements) in
+    let t5 : Raw [ 59, 123, 59, 123, 125, 125 ] 5 (token 20 5 6) = grind only (with_elements) in
     accept [ node 243 0 1 0, node 243 2 3 1, node 242 3 5 2, node 242 1 6 1 ] (grind with_elements)
         ([ token 27 0 1, token 19 1 2, token 27 2 3, token 19 3 4, token 20 4 5, token 20 5 6 ], (next {t = token 20 5 6} (next {t = token 20 4 5} (next {t = token 19 3 4} (next {t = token 27 2 3} (next {t = token 19 1 2} (next {t = token 27 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)) t3 (grind with_elements)) t4 (grind with_elements)) t5 (grind with_elements)), grind with_elements)
         (semi (grind) (brace (grind) (semi (grind) (brace (grind) done (grind) done)) (grind) done)) (grind with_elements)
@@ -68,12 +68,12 @@ pub siblings : Agrees [ 123, 59, 125, 123, 125, 59 ]
     [ token 19 0 1, token 27 1 2, token 20 2 3, token 19 3 4, token 20 4 5, token 27 5 6, token 1 6 6 ]
     (Ok [ node 243 1 2 0, node 242 0 3 0, node 242 3 5 2, node 243 5 6 3, node 1 6 6 4, node 308 0 6 0 ])
 siblings =
-    let t0 : Raw [ 123, 59, 125, 123, 125, 59 ] 0 (token 19 0 1) = grind with_elements in
-    let t1 : Raw [ 123, 59, 125, 123, 125, 59 ] 1 (token 27 1 2) = grind with_elements in
-    let t2 : Raw [ 123, 59, 125, 123, 125, 59 ] 2 (token 20 2 3) = grind with_elements in
-    let t3 : Raw [ 123, 59, 125, 123, 125, 59 ] 3 (token 19 3 4) = grind with_elements in
-    let t4 : Raw [ 123, 59, 125, 123, 125, 59 ] 4 (token 20 4 5) = grind with_elements in
-    let t5 : Raw [ 123, 59, 125, 123, 125, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let t0 : Raw [ 123, 59, 125, 123, 125, 59 ] 0 (token 19 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 123, 59, 125, 123, 125, 59 ] 1 (token 27 1 2) = grind only (with_elements) in
+    let t2 : Raw [ 123, 59, 125, 123, 125, 59 ] 2 (token 20 2 3) = grind only (with_elements) in
+    let t3 : Raw [ 123, 59, 125, 123, 125, 59 ] 3 (token 19 3 4) = grind only (with_elements) in
+    let t4 : Raw [ 123, 59, 125, 123, 125, 59 ] 4 (token 20 4 5) = grind only (with_elements) in
+    let t5 : Raw [ 123, 59, 125, 123, 125, 59 ] 5 (token 27 5 6) = grind only (with_elements) in
     accept [ node 243 1 2 0, node 242 0 3 0, node 242 3 5 2, node 243 5 6 3 ] (grind with_elements)
         ([ token 19 0 1, token 27 1 2, token 20 2 3, token 19 3 4, token 20 4 5, token 27 5 6 ], (next {t = token 27 5 6} (next {t = token 20 4 5} (next {t = token 19 3 4} (next {t = token 20 2 3} (next {t = token 27 1 2} (next {t = token 19 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)) t3 (grind with_elements)) t4 (grind with_elements)) t5 (grind with_elements)), grind with_elements)
         (brace (grind) (semi (grind) done) (grind) (brace (grind) done (grind) (semi (grind) done))) (grind with_elements)
@@ -87,7 +87,7 @@ bare-break =
     let t0 : Raw [ 98, 114, 101, 97, 107 ] 0 (token 83 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 98, 114, 101, 97, 107 ] 0 (token 83 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 98, 114, 101, 97, 107 ] 5 (token 1 5 5) = grind with_elements in
+    let t1 : Raw [ 98, 114, 101, 97, 107 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a1 : statement.At [ 98, 114, 101, 97, 107 ] 5 (token 1 5 5) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     words.accept [ node 253 0 5 0 ] (grind with_elements)
@@ -103,10 +103,10 @@ terminated-break =
     let t0 : Raw [ 98, 114, 101, 97, 107, 59 ] 0 (token 83 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 98, 114, 101, 97, 107, 59 ] 0 (token 83 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 98, 114, 101, 97, 107, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let t1 : Raw [ 98, 114, 101, 97, 107, 59 ] 5 (token 27 5 6) = grind only (with_elements) in
     let a1 : statement.At [ 98, 114, 101, 97, 107, 59 ] 5 (token 27 5 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 98, 114, 101, 97, 107, 59 ] 6 (token 1 6 6) = grind with_elements in
+    let t2 : Raw [ 98, 114, 101, 97, 107, 59 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a2 : statement.At [ 98, 114, 101, 97, 107, 59 ] 6 (token 1 6 6) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     words.accept [ node 253 0 6 0 ] (grind with_elements)
@@ -122,7 +122,7 @@ bare-continue =
     let t0 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101 ] 0 (token 88 0 8) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 99, 111, 110, 116, 105, 110, 117, 101 ] 0 (token 88 0 8) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101 ] 8 (token 1 8 8) = grind with_elements in
+    let t1 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101 ] 8 (token 1 8 8) = grind only (with_elements) in
     let a1 : statement.At [ 99, 111, 110, 116, 105, 110, 117, 101 ] 8 (token 1 8 8) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     words.accept [ node 252 0 8 0 ] (grind with_elements)
@@ -138,10 +138,10 @@ terminated-continue =
     let t0 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 0 (token 88 0 8) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 0 (token 88 0 8) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 8 (token 27 8 9) = grind with_elements in
+    let t1 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 8 (token 27 8 9) = grind only (with_elements) in
     let a1 : statement.At [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 8 (token 27 8 9) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 9 (token 1 9 9) = grind with_elements in
+    let t2 : Raw [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 9 (token 1 9 9) = grind only (with_elements) in
     let a2 : statement.At [ 99, 111, 110, 116, 105, 110, 117, 101, 59 ] 9 (token 1 9 9) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     words.accept [ node 252 0 9 0 ] (grind with_elements)
@@ -157,7 +157,7 @@ bare-return =
     let t0 : Raw [ 114, 101, 116, 117, 114, 110 ] 0 (token 107 0 6) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 114, 101, 116, 117, 114, 110 ] 0 (token 107 0 6) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 114, 101, 116, 117, 114, 110 ] 6 (token 1 6 6) = grind with_elements in
+    let t1 : Raw [ 114, 101, 116, 117, 114, 110 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a1 : statement.At [ 114, 101, 116, 117, 114, 110 ] 6 (token 1 6 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     words.accept [ node 254 0 6 0 ] (grind with_elements)
@@ -173,10 +173,10 @@ terminated-return =
     let t0 : Raw [ 114, 101, 116, 117, 114, 110, 59 ] 0 (token 107 0 6) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 114, 101, 116, 117, 114, 110, 59 ] 0 (token 107 0 6) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 114, 101, 116, 117, 114, 110, 59 ] 6 (token 27 6 7) = grind with_elements in
+    let t1 : Raw [ 114, 101, 116, 117, 114, 110, 59 ] 6 (token 27 6 7) = grind only (with_elements) in
     let a1 : statement.At [ 114, 101, 116, 117, 114, 110, 59 ] 6 (token 27 6 7) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 114, 101, 116, 117, 114, 110, 59 ] 7 (token 1 7 7) = grind with_elements in
+    let t2 : Raw [ 114, 101, 116, 117, 114, 110, 59 ] 7 (token 1 7 7) = grind only (with_elements) in
     let a2 : statement.At [ 114, 101, 116, 117, 114, 110, 59 ] 7 (token 1 7 7) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     words.accept [ node 254 0 7 0 ] (grind with_elements)
@@ -192,7 +192,7 @@ bare-debugger =
     let t0 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114 ] 0 (token 89 0 8) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114 ] 0 (token 89 0 8) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114 ] 8 (token 1 8 8) = grind with_elements in
+    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114 ] 8 (token 1 8 8) = grind only (with_elements) in
     let a1 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114 ] 8 (token 1 8 8) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     words.accept [ node 260 0 8 0 ] (grind with_elements)
@@ -208,10 +208,10 @@ terminated-debugger =
     let t0 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 0 (token 89 0 8) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 0 (token 89 0 8) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 8 (token 27 8 9) = grind with_elements in
+    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 8 (token 27 8 9) = grind only (with_elements) in
     let a1 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 8 (token 27 8 9) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 9 (token 1 9 9) = grind with_elements in
+    let t2 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 9 (token 1 9 9) = grind only (with_elements) in
     let a2 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59 ] 9 (token 1 9 9) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     words.accept [ node 260 0 9 0 ] (grind with_elements)
@@ -227,7 +227,7 @@ successive-jumps =
     let t0 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 0 (token 83 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 0 (token 83 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 5 (token 27 5 6) = grind with_elements in
+    let t1 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 5 (token 27 5 6) = grind only (with_elements) in
     let a1 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 5 (token 27 5 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let w2 = words.word [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] (token 88 6 14) refl refl (grind) (grind) (grind) (grind with_elements)
@@ -235,7 +235,7 @@ successive-jumps =
     let t2 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 6 (token 88 6 14) = grind only (w2.0, with_elements) in
     let a2 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 6 (token 88 6 14) =
         (false, found empty t2 (grind with_elements), refl, w2.1) in
-    let t3 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 14 (token 27 14 15) = grind with_elements in
+    let t3 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 14 (token 27 14 15) = grind only (with_elements) in
     let a3 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 14 (token 27 14 15) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     let w4 = words.word [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] (token 107 15 21) refl refl (grind) (grind) (grind) (grind with_elements)
@@ -243,7 +243,7 @@ successive-jumps =
     let t4 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 15 (token 107 15 21) = grind only (w4.0, with_elements) in
     let a4 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 15 (token 107 15 21) =
         (false, found empty t4 (grind with_elements), refl, w4.1) in
-    let t5 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 21 (token 1 21 21) = grind with_elements in
+    let t5 : Raw [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 21 (token 1 21 21) = grind only (with_elements) in
     let a5 : statement.At [ 98, 114, 101, 97, 107, 59, 99, 111, 110, 116, 105, 110, 117, 101, 59, 114, 101, 116, 117, 114, 110 ] 21 (token 1 21 21) =
         (false, found empty t5 (grind with_elements), refl, refl) in
     words.accept [ node 253 0 6 0, node 252 6 15 1, node 254 15 21 2 ] (grind with_elements)
@@ -259,7 +259,7 @@ successive-terminated =
     let t0 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 0 (token 89 0 8) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 0 (token 89 0 8) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 8 (token 27 8 9) = grind with_elements in
+    let t1 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 8 (token 27 8 9) = grind only (with_elements) in
     let a1 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 8 (token 27 8 9) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let w2 = words.word [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] (token 107 9 15) refl refl (grind) (grind) (grind) (grind with_elements)
@@ -267,10 +267,10 @@ successive-terminated =
     let t2 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 9 (token 107 9 15) = grind only (w2.0, with_elements) in
     let a2 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 9 (token 107 9 15) =
         (false, found empty t2 (grind with_elements), refl, w2.1) in
-    let t3 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 15 (token 27 15 16) = grind with_elements in
+    let t3 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 15 (token 27 15 16) = grind only (with_elements) in
     let a3 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 15 (token 27 15 16) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 16 (token 1 16 16) = grind with_elements in
+    let t4 : Raw [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 16 (token 1 16 16) = grind only (with_elements) in
     let a4 : statement.At [ 100, 101, 98, 117, 103, 103, 101, 114, 59, 114, 101, 116, 117, 114, 110, 59 ] 16 (token 1 16 16) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     words.accept [ node 260 0 9 0, node 254 9 16 1 ] (grind with_elements)
@@ -286,7 +286,7 @@ bare-var =
     let t0 : Raw [ 118, 97, 114 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114 ] 3 (token 1 3 3) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114 ] 3 (token 1 3 3) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114 ] 3 (token 1 3 3) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 262 0 3 0, node 244 0 3 0 ] (grind with_elements)
@@ -302,10 +302,10 @@ terminated-var =
     let t0 : Raw [ 118, 97, 114, 59 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114, 59 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114, 59 ] 3 (token 27 3 4) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114, 59 ] 3 (token 27 3 4) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114, 59 ] 3 (token 27 3 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 118, 97, 114, 59 ] 4 (token 1 4 4) = grind with_elements in
+    let t2 : Raw [ 118, 97, 114, 59 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a2 : statement.At [ 118, 97, 114, 59 ] 4 (token 1 4 4) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 262 0 3 0, node 244 0 4 0 ] (grind with_elements)
@@ -321,13 +321,13 @@ var-array =
     let t0 : Raw [ 118, 97, 114, 91, 93 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114, 91, 93 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114, 91, 93 ] 3 (token 23 3 4) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114, 91, 93 ] 3 (token 23 3 4) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114, 91, 93 ] 3 (token 23 3 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 118, 97, 114, 91, 93 ] 4 (token 24 4 5) = grind with_elements in
+    let t2 : Raw [ 118, 97, 114, 91, 93 ] 4 (token 24 4 5) = grind only (with_elements) in
     let a2 : statement.At [ 118, 97, 114, 91, 93 ] 4 (token 24 4 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 118, 97, 114, 91, 93 ] 5 (token 1 5 5) = grind with_elements in
+    let t3 : Raw [ 118, 97, 114, 91, 93 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a3 : statement.At [ 118, 97, 114, 91, 93 ] 5 (token 1 5 5) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 208 3 5 0, node 261 3 5 0, node 262 0 5 0, node 244 0 5 0 ] (grind with_elements)
@@ -343,16 +343,16 @@ var-array-semi =
     let t0 : Raw [ 118, 97, 114, 91, 93, 59 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114, 91, 93, 59 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114, 91, 93, 59 ] 3 (token 23 3 4) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114, 91, 93, 59 ] 3 (token 23 3 4) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114, 91, 93, 59 ] 3 (token 23 3 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 118, 97, 114, 91, 93, 59 ] 4 (token 24 4 5) = grind with_elements in
+    let t2 : Raw [ 118, 97, 114, 91, 93, 59 ] 4 (token 24 4 5) = grind only (with_elements) in
     let a2 : statement.At [ 118, 97, 114, 91, 93, 59 ] 4 (token 24 4 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 118, 97, 114, 91, 93, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let t3 : Raw [ 118, 97, 114, 91, 93, 59 ] 5 (token 27 5 6) = grind only (with_elements) in
     let a3 : statement.At [ 118, 97, 114, 91, 93, 59 ] 5 (token 27 5 6) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 118, 97, 114, 91, 93, 59 ] 6 (token 1 6 6) = grind with_elements in
+    let t4 : Raw [ 118, 97, 114, 91, 93, 59 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a4 : statement.At [ 118, 97, 114, 91, 93, 59 ] 6 (token 1 6 6) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 208 3 5 0, node 261 3 5 0, node 262 0 5 0, node 244 0 6 0 ] (grind with_elements)
@@ -368,13 +368,13 @@ var-object =
     let t0 : Raw [ 118, 97, 114, 123, 125 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114, 123, 125 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114, 123, 125 ] 3 (token 19 3 4) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114, 123, 125 ] 3 (token 19 3 4) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114, 123, 125 ] 3 (token 19 3 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 118, 97, 114, 123, 125 ] 4 (token 20 4 5) = grind with_elements in
+    let t2 : Raw [ 118, 97, 114, 123, 125 ] 4 (token 20 4 5) = grind only (with_elements) in
     let a2 : statement.At [ 118, 97, 114, 123, 125 ] 4 (token 20 4 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 118, 97, 114, 123, 125 ] 5 (token 1 5 5) = grind with_elements in
+    let t3 : Raw [ 118, 97, 114, 123, 125 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a3 : statement.At [ 118, 97, 114, 123, 125 ] 5 (token 1 5 5) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 207 3 5 0, node 261 3 5 0, node 262 0 5 0, node 244 0 5 0 ] (grind with_elements)
@@ -390,16 +390,16 @@ var-object-semi =
     let t0 : Raw [ 118, 97, 114, 123, 125, 59 ] 0 (token 115 0 3) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 118, 97, 114, 123, 125, 59 ] 0 (token 115 0 3) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 118, 97, 114, 123, 125, 59 ] 3 (token 19 3 4) = grind with_elements in
+    let t1 : Raw [ 118, 97, 114, 123, 125, 59 ] 3 (token 19 3 4) = grind only (with_elements) in
     let a1 : statement.At [ 118, 97, 114, 123, 125, 59 ] 3 (token 19 3 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 118, 97, 114, 123, 125, 59 ] 4 (token 20 4 5) = grind with_elements in
+    let t2 : Raw [ 118, 97, 114, 123, 125, 59 ] 4 (token 20 4 5) = grind only (with_elements) in
     let a2 : statement.At [ 118, 97, 114, 123, 125, 59 ] 4 (token 20 4 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 118, 97, 114, 123, 125, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let t3 : Raw [ 118, 97, 114, 123, 125, 59 ] 5 (token 27 5 6) = grind only (with_elements) in
     let a3 : statement.At [ 118, 97, 114, 123, 125, 59 ] 5 (token 27 5 6) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 118, 97, 114, 123, 125, 59 ] 6 (token 1 6 6) = grind with_elements in
+    let t4 : Raw [ 118, 97, 114, 123, 125, 59 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a4 : statement.At [ 118, 97, 114, 123, 125, 59 ] 6 (token 1 6 6) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 207 3 5 0, node 261 3 5 0, node 262 0 5 0, node 244 0 6 0 ] (grind with_elements)
@@ -415,7 +415,7 @@ literal-true =
     let t0 : Raw [ 116, 114, 117, 101 ] 0 (token 112 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 116, 114, 117, 101 ] 0 (token 112 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 116, 114, 117, 101 ] 4 (token 1 4 4) = grind with_elements in
+    let t1 : Raw [ 116, 114, 117, 101 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a1 : statement.At [ 116, 114, 117, 101 ] 4 (token 1 4 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 112 0 4 0, node 245 0 4 0 ] (grind with_elements)
@@ -431,10 +431,10 @@ literal-true-semi =
     let t0 : Raw [ 116, 114, 117, 101, 59 ] 0 (token 112 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 116, 114, 117, 101, 59 ] 0 (token 112 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 116, 114, 117, 101, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let t1 : Raw [ 116, 114, 117, 101, 59 ] 4 (token 27 4 5) = grind only (with_elements) in
     let a1 : statement.At [ 116, 114, 117, 101, 59 ] 4 (token 27 4 5) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 116, 114, 117, 101, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let t2 : Raw [ 116, 114, 117, 101, 59 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a2 : statement.At [ 116, 114, 117, 101, 59 ] 5 (token 1 5 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 112 0 4 0, node 245 0 5 0 ] (grind with_elements)
@@ -450,7 +450,7 @@ literal-false =
     let t0 : Raw [ 102, 97, 108, 115, 101 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 102, 97, 108, 115, 101 ] 0 (token 97 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 102, 97, 108, 115, 101 ] 5 (token 1 5 5) = grind with_elements in
+    let t1 : Raw [ 102, 97, 108, 115, 101 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a1 : statement.At [ 102, 97, 108, 115, 101 ] 5 (token 1 5 5) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 97 0 5 0, node 245 0 5 0 ] (grind with_elements)
@@ -466,10 +466,10 @@ literal-false-semi =
     let t0 : Raw [ 102, 97, 108, 115, 101, 59 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 102, 97, 108, 115, 101, 59 ] 0 (token 97 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 102, 97, 108, 115, 101, 59 ] 5 (token 27 5 6) = grind with_elements in
+    let t1 : Raw [ 102, 97, 108, 115, 101, 59 ] 5 (token 27 5 6) = grind only (with_elements) in
     let a1 : statement.At [ 102, 97, 108, 115, 101, 59 ] 5 (token 27 5 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 102, 97, 108, 115, 101, 59 ] 6 (token 1 6 6) = grind with_elements in
+    let t2 : Raw [ 102, 97, 108, 115, 101, 59 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a2 : statement.At [ 102, 97, 108, 115, 101, 59 ] 6 (token 1 6 6) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 97 0 5 0, node 245 0 6 0 ] (grind with_elements)
@@ -485,7 +485,7 @@ literal-this =
     let t0 : Raw [ 116, 104, 105, 115 ] 0 (token 110 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 116, 104, 105, 115 ] 0 (token 110 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 116, 104, 105, 115 ] 4 (token 1 4 4) = grind with_elements in
+    let t1 : Raw [ 116, 104, 105, 115 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a1 : statement.At [ 116, 104, 105, 115 ] 4 (token 1 4 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 110 0 4 0, node 245 0 4 0 ] (grind with_elements)
@@ -501,10 +501,10 @@ literal-this-semi =
     let t0 : Raw [ 116, 104, 105, 115, 59 ] 0 (token 110 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 116, 104, 105, 115, 59 ] 0 (token 110 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 116, 104, 105, 115, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let t1 : Raw [ 116, 104, 105, 115, 59 ] 4 (token 27 4 5) = grind only (with_elements) in
     let a1 : statement.At [ 116, 104, 105, 115, 59 ] 4 (token 27 4 5) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 116, 104, 105, 115, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let t2 : Raw [ 116, 104, 105, 115, 59 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a2 : statement.At [ 116, 104, 105, 115, 59 ] 5 (token 1 5 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 110 0 4 0, node 245 0 5 0 ] (grind with_elements)
@@ -520,7 +520,7 @@ literal-null =
     let t0 : Raw [ 110, 117, 108, 108 ] 0 (token 106 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 110, 117, 108, 108 ] 0 (token 106 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 110, 117, 108, 108 ] 4 (token 1 4 4) = grind with_elements in
+    let t1 : Raw [ 110, 117, 108, 108 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a1 : statement.At [ 110, 117, 108, 108 ] 4 (token 1 4 4) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 106 0 4 0, node 245 0 4 0 ] (grind with_elements)
@@ -536,10 +536,10 @@ literal-null-semi =
     let t0 : Raw [ 110, 117, 108, 108, 59 ] 0 (token 106 0 4) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 110, 117, 108, 108, 59 ] 0 (token 106 0 4) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 110, 117, 108, 108, 59 ] 4 (token 27 4 5) = grind with_elements in
+    let t1 : Raw [ 110, 117, 108, 108, 59 ] 4 (token 27 4 5) = grind only (with_elements) in
     let a1 : statement.At [ 110, 117, 108, 108, 59 ] 4 (token 27 4 5) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 110, 117, 108, 108, 59 ] 5 (token 1 5 5) = grind with_elements in
+    let t2 : Raw [ 110, 117, 108, 108, 59 ] 5 (token 1 5 5) = grind only (with_elements) in
     let a2 : statement.At [ 110, 117, 108, 108, 59 ] 5 (token 1 5 5) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 106 0 4 0, node 245 0 5 0 ] (grind with_elements)
@@ -554,7 +554,7 @@ literal-0 =
     let t0 : Raw [ 48 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48 ] 1 (token 1 1 1) = grind with_elements in
+    let t1 : Raw [ 48 ] 1 (token 1 1 1) = grind only (with_elements) in
     let a1 : statement.At [ 48 ] 1 (token 1 1 1) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 245 0 1 0 ] (grind with_elements)
@@ -569,10 +569,10 @@ literal-0-semi =
     let t0 : Raw [ 48, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48, 59 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48, 59 ] 1 (token 27 1 2) = grind with_elements in
+    let t1 : Raw [ 48, 59 ] 1 (token 27 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 48, 59 ] 1 (token 27 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 48, 59 ] 2 (token 1 2 2) = grind with_elements in
+    let t2 : Raw [ 48, 59 ] 2 (token 1 2 2) = grind only (with_elements) in
     let a2 : statement.At [ 48, 59 ] 2 (token 1 2 2) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 245 0 2 0 ] (grind with_elements)
@@ -587,7 +587,7 @@ literal-7 =
     let t0 : Raw [ 55 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 55 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 55 ] 1 (token 1 1 1) = grind with_elements in
+    let t1 : Raw [ 55 ] 1 (token 1 1 1) = grind only (with_elements) in
     let a1 : statement.At [ 55 ] 1 (token 1 1 1) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 245 0 1 0 ] (grind with_elements)
@@ -602,10 +602,10 @@ literal-7-semi =
     let t0 : Raw [ 55, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 55, 59 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 55, 59 ] 1 (token 27 1 2) = grind with_elements in
+    let t1 : Raw [ 55, 59 ] 1 (token 27 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 55, 59 ] 1 (token 27 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
-    let t2 : Raw [ 55, 59 ] 2 (token 1 2 2) = grind with_elements in
+    let t2 : Raw [ 55, 59 ] 2 (token 1 2 2) = grind only (with_elements) in
     let a2 : statement.At [ 55, 59 ] 2 (token 1 2 2) =
         (false, found empty t2 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 245 0 2 0 ] (grind with_elements)
@@ -620,14 +620,14 @@ sum =
     let t0 : Raw [ 48, 43, 49 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48, 43, 49 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48, 43, 49 ] 1 (token 40 1 2) = grind with_elements in
+    let t1 : Raw [ 48, 43, 49 ] 1 (token 40 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 48, 43, 49 ] 1 (token 40 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 48, 43, 49 ] 2 (token 9 2 3) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 48, 43, 49 ] 2 (token 9 2 3) = grind only (n2, with_elements) in
     let a2 : statement.At [ 48, 43, 49 ] 2 (token 9 2 3) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 48, 43, 49 ] 3 (token 1 3 3) = grind with_elements in
+    let t3 : Raw [ 48, 43, 49 ] 3 (token 1 3 3) = grind only (with_elements) in
     let a3 : statement.At [ 48, 43, 49 ] 3 (token 1 3 3) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 40 1 2 1, node 9 2 3 2, node 227 0 3 0, node 245 0 3 0 ] (grind with_elements)
@@ -642,17 +642,17 @@ sum-semi =
     let t0 : Raw [ 48, 43, 49, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48, 43, 49, 59 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48, 43, 49, 59 ] 1 (token 40 1 2) = grind with_elements in
+    let t1 : Raw [ 48, 43, 49, 59 ] 1 (token 40 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 48, 43, 49, 59 ] 1 (token 40 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 48, 43, 49, 59 ] 2 (token 9 2 3) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 48, 43, 49, 59 ] 2 (token 9 2 3) = grind only (n2, with_elements) in
     let a2 : statement.At [ 48, 43, 49, 59 ] 2 (token 9 2 3) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 48, 43, 49, 59 ] 3 (token 27 3 4) = grind with_elements in
+    let t3 : Raw [ 48, 43, 49, 59 ] 3 (token 27 3 4) = grind only (with_elements) in
     let a3 : statement.At [ 48, 43, 49, 59 ] 3 (token 27 3 4) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 48, 43, 49, 59 ] 4 (token 1 4 4) = grind with_elements in
+    let t4 : Raw [ 48, 43, 49, 59 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a4 : statement.At [ 48, 43, 49, 59 ] 4 (token 1 4 4) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 40 1 2 1, node 9 2 3 2, node 227 0 3 0, node 245 0 4 0 ] (grind with_elements)
@@ -667,14 +667,14 @@ product =
     let t0 : Raw [ 55, 42, 50 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 55, 42, 50 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 55, 42, 50 ] 1 (token 42 1 2) = grind with_elements in
+    let t1 : Raw [ 55, 42, 50 ] 1 (token 42 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 55, 42, 50 ] 1 (token 42 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 55, 42, 50 ] 2 (token 9 2 3) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 55, 42, 50 ] 2 (token 9 2 3) = grind only (n2, with_elements) in
     let a2 : statement.At [ 55, 42, 50 ] 2 (token 9 2 3) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 55, 42, 50 ] 3 (token 1 3 3) = grind with_elements in
+    let t3 : Raw [ 55, 42, 50 ] 3 (token 1 3 3) = grind only (with_elements) in
     let a3 : statement.At [ 55, 42, 50 ] 3 (token 1 3 3) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 42 1 2 1, node 9 2 3 2, node 227 0 3 0, node 245 0 3 0 ] (grind with_elements)
@@ -689,17 +689,17 @@ product-semi =
     let t0 : Raw [ 55, 42, 50, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 55, 42, 50, 59 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 55, 42, 50, 59 ] 1 (token 42 1 2) = grind with_elements in
+    let t1 : Raw [ 55, 42, 50, 59 ] 1 (token 42 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 55, 42, 50, 59 ] 1 (token 42 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 55, 42, 50, 59 ] 2 (token 9 2 3) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 55, 42, 50, 59 ] 2 (token 9 2 3) = grind only (n2, with_elements) in
     let a2 : statement.At [ 55, 42, 50, 59 ] 2 (token 9 2 3) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 55, 42, 50, 59 ] 3 (token 27 3 4) = grind with_elements in
+    let t3 : Raw [ 55, 42, 50, 59 ] 3 (token 27 3 4) = grind only (with_elements) in
     let a3 : statement.At [ 55, 42, 50, 59 ] 3 (token 27 3 4) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 55, 42, 50, 59 ] 4 (token 1 4 4) = grind with_elements in
+    let t4 : Raw [ 55, 42, 50, 59 ] 4 (token 1 4 4) = grind only (with_elements) in
     let a4 : statement.At [ 55, 42, 50, 59 ] 4 (token 1 4 4) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 42 1 2 1, node 9 2 3 2, node 227 0 3 0, node 245 0 4 0 ] (grind with_elements)
@@ -715,14 +715,14 @@ left-word =
     let t0 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 102, 97, 108, 115, 101, 43, 49 ] 0 (token 97 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 5 (token 40 5 6) = grind with_elements in
+    let t1 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 5 (token 40 5 6) = grind only (with_elements) in
     let a1 : statement.At [ 102, 97, 108, 115, 101, 43, 49 ] 5 (token 40 5 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 102, 97, 108, 115, 101, 43, 49 ] 6 (token 9 6 7) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 6 (token 9 6 7) = grind only (n2, with_elements) in
     let a2 : statement.At [ 102, 97, 108, 115, 101, 43, 49 ] 6 (token 9 6 7) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 7 (token 1 7 7) = grind with_elements in
+    let t3 : Raw [ 102, 97, 108, 115, 101, 43, 49 ] 7 (token 1 7 7) = grind only (with_elements) in
     let a3 : statement.At [ 102, 97, 108, 115, 101, 43, 49 ] 7 (token 1 7 7) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 97 0 5 0, node 40 5 6 1, node 9 6 7 2, node 227 0 7 0, node 245 0 7 0 ] (grind with_elements)
@@ -738,17 +738,17 @@ left-word-semi =
     let t0 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 0 (token 97 0 5) = grind only (w0.0, with_elements) in
     let a0 : statement.At [ 102, 97, 108, 115, 101, 43, 49, 59 ] 0 (token 97 0 5) =
         (false, found empty t0 (grind with_elements), refl, w0.1) in
-    let t1 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 5 (token 40 5 6) = grind with_elements in
+    let t1 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 5 (token 40 5 6) = grind only (with_elements) in
     let a1 : statement.At [ 102, 97, 108, 115, 101, 43, 49, 59 ] 5 (token 40 5 6) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let n2 = atom.decimal [ 102, 97, 108, 115, 101, 43, 49, 59 ] 6 (token 9 6 7) refl (grind with_elements) refl refl refl refl refl in
     let t2 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 6 (token 9 6 7) = grind only (n2, with_elements) in
     let a2 : statement.At [ 102, 97, 108, 115, 101, 43, 49, 59 ] 6 (token 9 6 7) =
         (false, found empty t2 (grind with_elements), refl, refl) in
-    let t3 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 7 (token 27 7 8) = grind with_elements in
+    let t3 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 7 (token 27 7 8) = grind only (with_elements) in
     let a3 : statement.At [ 102, 97, 108, 115, 101, 43, 49, 59 ] 7 (token 27 7 8) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 8 (token 1 8 8) = grind with_elements in
+    let t4 : Raw [ 102, 97, 108, 115, 101, 43, 49, 59 ] 8 (token 1 8 8) = grind only (with_elements) in
     let a4 : statement.At [ 102, 97, 108, 115, 101, 43, 49, 59 ] 8 (token 1 8 8) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 97 0 5 0, node 40 5 6 1, node 9 6 7 2, node 227 0 7 0, node 245 0 8 0 ] (grind with_elements)
@@ -763,7 +763,7 @@ right-word =
     let t0 : Raw [ 48, 42, 116, 114, 117, 101 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48, 42, 116, 114, 117, 101 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48, 42, 116, 114, 117, 101 ] 1 (token 42 1 2) = grind with_elements in
+    let t1 : Raw [ 48, 42, 116, 114, 117, 101 ] 1 (token 42 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 48, 42, 116, 114, 117, 101 ] 1 (token 42 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let w2 = words.word [ 48, 42, 116, 114, 117, 101 ] (token 112 2 6) refl refl (grind) (grind) (grind) (grind with_elements)
@@ -771,7 +771,7 @@ right-word =
     let t2 : Raw [ 48, 42, 116, 114, 117, 101 ] 2 (token 112 2 6) = grind only (w2.0, with_elements) in
     let a2 : statement.At [ 48, 42, 116, 114, 117, 101 ] 2 (token 112 2 6) =
         (false, found empty t2 (grind with_elements), refl, w2.1) in
-    let t3 : Raw [ 48, 42, 116, 114, 117, 101 ] 6 (token 1 6 6) = grind with_elements in
+    let t3 : Raw [ 48, 42, 116, 114, 117, 101 ] 6 (token 1 6 6) = grind only (with_elements) in
     let a3 : statement.At [ 48, 42, 116, 114, 117, 101 ] 6 (token 1 6 6) =
         (false, found empty t3 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 42 1 2 1, node 112 2 6 2, node 227 0 6 0, node 245 0 6 0 ] (grind with_elements)
@@ -786,7 +786,7 @@ right-word-semi =
     let t0 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 0 (token 9 0 1) = grind only (n0, with_elements) in
     let a0 : statement.At [ 48, 42, 116, 114, 117, 101, 59 ] 0 (token 9 0 1) =
         (false, found empty t0 (grind with_elements), refl, refl) in
-    let t1 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 1 (token 42 1 2) = grind with_elements in
+    let t1 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 1 (token 42 1 2) = grind only (with_elements) in
     let a1 : statement.At [ 48, 42, 116, 114, 117, 101, 59 ] 1 (token 42 1 2) =
         (false, found empty t1 (grind with_elements), refl, refl) in
     let w2 = words.word [ 48, 42, 116, 114, 117, 101, 59 ] (token 112 2 6) refl refl (grind) (grind) (grind) (grind with_elements)
@@ -794,10 +794,10 @@ right-word-semi =
     let t2 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 2 (token 112 2 6) = grind only (w2.0, with_elements) in
     let a2 : statement.At [ 48, 42, 116, 114, 117, 101, 59 ] 2 (token 112 2 6) =
         (false, found empty t2 (grind with_elements), refl, w2.1) in
-    let t3 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 6 (token 27 6 7) = grind with_elements in
+    let t3 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 6 (token 27 6 7) = grind only (with_elements) in
     let a3 : statement.At [ 48, 42, 116, 114, 117, 101, 59 ] 6 (token 27 6 7) =
         (false, found empty t3 (grind with_elements), refl, refl) in
-    let t4 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 7 (token 1 7 7) = grind with_elements in
+    let t4 : Raw [ 48, 42, 116, 114, 117, 101, 59 ] 7 (token 1 7 7) = grind only (with_elements) in
     let a4 : statement.At [ 48, 42, 116, 114, 117, 101, 59 ] 7 (token 1 7 7) =
         (false, found empty t4 (grind with_elements), refl, refl) in
     single.accept [ node 9 0 1 0, node 42 1 2 1, node 112 2 6 2, node 227 0 6 0, node 245 0 7 0 ] (grind with_elements)
@@ -808,7 +808,7 @@ pub closing-brace : Agrees [ 125 ]
     [ token 20 0 1, token 1 1 1 ]
     (failure 1128 0)
 closing-brace =
-    let t0 : Raw [ 125 ] 0 (token 20 0 1) = grind with_elements in
+    let t0 : Raw [ 125 ] 0 (token 20 0 1) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 20 0 1 ], (next {t = token 20 0 1} begin t0 (grind with_elements)), grind with_elements)
         (bad.invalid {t = token 20 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind))
@@ -817,7 +817,7 @@ pub closing-paren : Agrees [ 41 ]
     [ token 22 0 1, token 1 1 1 ]
     (failure 1128 0)
 closing-paren =
-    let t0 : Raw [ 41 ] 0 (token 22 0 1) = grind with_elements in
+    let t0 : Raw [ 41 ] 0 (token 22 0 1) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 22 0 1 ], (next {t = token 22 0 1} begin t0 (grind with_elements)), grind with_elements)
         (bad.invalid {t = token 22 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind))
@@ -826,7 +826,7 @@ pub closing-bracket : Agrees [ 93 ]
     [ token 24 0 1, token 1 1 1 ]
     (failure 1128 0)
 closing-bracket =
-    let t0 : Raw [ 93 ] 0 (token 24 0 1) = grind with_elements in
+    let t0 : Raw [ 93 ] 0 (token 24 0 1) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 24 0 1 ], (next {t = token 24 0 1} begin t0 (grind with_elements)), grind with_elements)
         (bad.invalid {t = token 24 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind))
@@ -835,8 +835,8 @@ pub late-brace : Agrees [ 59, 125 ]
     [ token 27 0 1, token 20 1 2, token 1 2 2 ]
     (failure 1128 1)
 late-brace =
-    let t0 : Raw [ 59, 125 ] 0 (token 27 0 1) = grind with_elements in
-    let t1 : Raw [ 59, 125 ] 1 (token 20 1 2) = grind with_elements in
+    let t0 : Raw [ 59, 125 ] 0 (token 27 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 59, 125 ] 1 (token 20 1 2) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 27 0 1, token 20 1 2 ], (next {t = token 20 1 2} (next {t = token 27 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)), grind with_elements)
         (bad.semi {t = token 27 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind) (bad.invalid {t = token 20 1 2} {line = false} (found empty t1 (grind with_elements)) (grind) (grind)))
@@ -845,9 +845,9 @@ pub late-paren : Agrees [ 59, 59, 41 ]
     [ token 27 0 1, token 27 1 2, token 22 2 3, token 1 3 3 ]
     (failure 1128 2)
 late-paren =
-    let t0 : Raw [ 59, 59, 41 ] 0 (token 27 0 1) = grind with_elements in
-    let t1 : Raw [ 59, 59, 41 ] 1 (token 27 1 2) = grind with_elements in
-    let t2 : Raw [ 59, 59, 41 ] 2 (token 22 2 3) = grind with_elements in
+    let t0 : Raw [ 59, 59, 41 ] 0 (token 27 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 59, 59, 41 ] 1 (token 27 1 2) = grind only (with_elements) in
+    let t2 : Raw [ 59, 59, 41 ] 2 (token 22 2 3) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 27 0 1, token 27 1 2, token 22 2 3 ], (next {t = token 22 2 3} (next {t = token 27 1 2} (next {t = token 27 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)), grind with_elements)
         (bad.semi {t = token 27 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind) (bad.semi {t = token 27 1 2} {line = false} (found empty t1 (grind with_elements)) (grind) (grind) (bad.invalid {t = token 22 2 3} {line = false} (found empty t2 (grind with_elements)) (grind) (grind))))
@@ -856,10 +856,10 @@ pub late-bracket : Agrees [ 59, 59, 59, 93 ]
     [ token 27 0 1, token 27 1 2, token 27 2 3, token 24 3 4, token 1 4 4 ]
     (failure 1128 3)
 late-bracket =
-    let t0 : Raw [ 59, 59, 59, 93 ] 0 (token 27 0 1) = grind with_elements in
-    let t1 : Raw [ 59, 59, 59, 93 ] 1 (token 27 1 2) = grind with_elements in
-    let t2 : Raw [ 59, 59, 59, 93 ] 2 (token 27 2 3) = grind with_elements in
-    let t3 : Raw [ 59, 59, 59, 93 ] 3 (token 24 3 4) = grind with_elements in
+    let t0 : Raw [ 59, 59, 59, 93 ] 0 (token 27 0 1) = grind only (with_elements) in
+    let t1 : Raw [ 59, 59, 59, 93 ] 1 (token 27 1 2) = grind only (with_elements) in
+    let t2 : Raw [ 59, 59, 59, 93 ] 2 (token 27 2 3) = grind only (with_elements) in
+    let t3 : Raw [ 59, 59, 59, 93 ] 3 (token 24 3 4) = grind only (with_elements) in
     reject (grind with_elements)
         ([ token 27 0 1, token 27 1 2, token 27 2 3, token 24 3 4 ], (next {t = token 24 3 4} (next {t = token 27 2 3} (next {t = token 27 1 2} (next {t = token 27 0 1} begin t0 (grind with_elements)) t1 (grind with_elements)) t2 (grind with_elements)) t3 (grind with_elements)), grind with_elements)
         (bad.semi {t = token 27 0 1} {line = false} (found empty t0 (grind with_elements)) (grind) (grind) (bad.semi {t = token 27 1 2} {line = false} (found empty t1 (grind with_elements)) (grind) (grind) (bad.semi {t = token 27 2 3} {line = false} (found empty t2 (grind with_elements)) (grind) (grind) (bad.invalid {t = token 24 3 4} {line = false} (found empty t3 (grind with_elements)) (grind) (grind)))))

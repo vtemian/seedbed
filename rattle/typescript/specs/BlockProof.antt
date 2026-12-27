@@ -5,6 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Skip, Following, sc
 from Rattle.seedbed_typescript.specs.BlockGrammar use Byte, node, Forest, empty, semi, brace
 from Rattle.seedbed_typescript.specs.Depth use no-trivia, brace-look
 use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.LookProof as view-token
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.File as file
@@ -201,9 +202,10 @@ exact-block l body r cur run =
 
 eof : {s : List ℕ} {t : Token} {line : Bool} → scan.Look s (length s) t line →
     t.kind ≡ 1 × t.start ≡ length s × t.end ≡ length s × t.code ≡ 0
-eof (scan.found _ raw sig) =
-    let token = raw.1 (grind only (sig.0, raw.0)) in
-    grind only (raw.0, token, sig.0, sig.1, sig.3)
+eof h =
+    let sig = view-token.significant h in
+    let token = (view-token.restart h).0.2.1 sig.0 in
+    grind only (token, sig.0, sig.1, sig.3)
 
 end-file : {s : List ℕ} → Match s (length s) 1 (length s) (length s)
 end-file _ _ look = eof look
