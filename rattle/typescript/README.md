@@ -1999,10 +1999,10 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Four of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq`, `required` and `control`.
-The other 50 use `pending`,
-which keeps their local derivation and checks their children recursively.
+statement series. Six of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`
+and `block`. The other 48 use `pending`, which keeps their local
+derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
@@ -2891,6 +2891,23 @@ the emitted commas, the right operands, the binary nodes built after
 each operand and the positions used by the progress check. Reversing
 the stalled-step inequality broke both the conversion and the proof
 that a stalled step cannot also advance.
+
+[BlockSeries](specs/BlockSeries.antt) describes the opening brace and
+zero or more statements in source order using [BlocksAt.Plan](specs/BlocksAt.antt).
+The public [Block](specs/PhraseGrammar.antt) contract places each
+statement's child tree directly in this series. The `attach` and
+`detach` proofs relate those positions to the calls required by the
+recursive grammar tree.
+A failed statement carries its own error. A stalled statement carries
+a successful call and a separate progress error. Reaching EOF before
+the closing brace requires the failed delimiter check.
+
+[PhraseGrammar](specs/PhraseGrammar.antt) converts a prefix tree into
+the start of that series, then proves the converse by rebuilding the
+loop prefix after each statement. A prefix can have several stopping
+points. The [parse_block contract](src/parser/statement.rt) proves the
+equivalence for every proposed final state and result of the complete
+block on all five return paths.
 
 [BlockAgreement.Agreement](specs/BlockAgreement.antt) applies to
 `parse_block` with arbitrary contents. It turns the actual run into

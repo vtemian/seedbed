@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, ⊤, false, Ok, Err, inl, inr, refl, ◌<◌
+mod BlockSeries (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, empty, one, both, statement, prefix, block
+from Rattle.seedbed_typescript.specs.ConditionRules cap use More
+from Rattle.seedbed_typescript.specs.BlocksAt cap use Plan, Tail, error, begin, stop, fail, stuck, next
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project, derive
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    start : {p : Parser} → Expect 19 a p (Ok tt) → Prefix a p
+    append : {p u : Parser} → More p → p.token.start < u.token.start → Prefix a u
+
+abbrev pub before : {a p : Parser} → Prefix a p → Calls
+before (start _) = empty
+before {a} (append {p} {u} _ _) = both (one (prefix a p)) (one (statement false p u (Ok tt)))
+
+abbrev Item : Parser → Parser → Step → Type 0
+Item _ _ _ = ⊤
+
+abbrev pub Rest : Parser → Parser → Step → Parser → Type 0
+Rest = Tail 242 Item
+
+abbrev pub Block : Parser → Parser → Step → Type 0
+Block = Plan 242 Item
+
+abbrev pub after : {a b p : Parser} {r : Step} → Rest a b r p → Calls
+after (stop _ _ _) = empty
+after (fail {p} {b} {e} _ _) = one (statement false p b (Err e))
+after (stuck {p} {b} _ _ _ _) = one (statement false p b (Ok tt))
+after (next {p} {u} _ _ _ tail) = both (one (statement false p u (Ok tt))) (after tail)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Block a b r → Calls
+calls (error _) = empty
+calls (begin _ tail) = after tail
+
+abbrev Supply : Calls → Type 0
+Supply calls = (g : Goal) → Need calls g → Run g
+
+pub resume : {a p : Parser} → (d : Prefix a p) → Supply (before d) → Run (prefix a p)
+resume (start tok) supply = node (forms.opening tok) supply
+resume (append {p} more lt) supply =
+    node (forms.append {b = p} (project (supply _ (inl refl))) more
+        (derive (supply _ (inr refl))) lt) supply
+
+finish : {a p b : Parser} {r : Step} → Run (prefix a p) →
+    (tail : Rest a b r p) → Supply (after tail) → Run (block a b r)
+finish pre (stop {r = Ok _} _ tok root) _ =
+    node (forms.closing (project pre) tok.0 tok root) (λ _ h. rw h pre)
+finish pre (stop {r = Err _} end tok root) _ =
+    rw root (node (forms.missing-close (project pre) (grind only (end, tok.0)) tok) (λ _ h. rw h pre))
+finish pre (fail more _) supply =
+    node (forms.rejected (project pre) more (derive (supply _ refl)))
+        (λ _ h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply _ path ])
+finish pre (stuck more _ le e) supply =
+    node (forms.stalled (project pre) more (derive (supply _ refl)) le e)
+        (λ _ h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply _ path ])
+finish pre (next more _ lt tail) supply =
+    let longer = node (forms.append (project pre) more (derive (supply _ (inl refl))) lt)
+        (λ g h. elim h [ | inl path ↦ rw path pre | inr path ↦ supply g (inl path) ]) in
+    finish longer tail (λ g h. supply g (inr h))
+
+pub replay : {a b : Parser} {r : Step} → (d : Block a b r) → Supply (calls d) → Run (block a b r)
+replay (error bad) supply = node (forms.missing-open bad) supply
+replay (begin tok tail) supply = finish (node (forms.opening tok) (λ _ h. absurd h)) tail supply
