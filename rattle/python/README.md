@@ -115,6 +115,13 @@ include NUL. With fewer than eight bytes left in the source it calls the
 ordinary classifier. Generation checks that every keyword kind is present
 and that no two spellings compete for the same slot.
 
+The packed parser selects an attribute, call or subscript from the next
+token after a cached primary. It still tries a generator before an ordinary
+call and caches each intermediate attribute. For binary operations it
+walks the left operand once, then parses each right operand with the
+original precedence rule and depth budget. Near the depth limit it uses
+the original layered rules.
+
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
 File reads remain outside the parser timer. In the default mode, the first
