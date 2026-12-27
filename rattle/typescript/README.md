@@ -1999,9 +1999,9 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Eight of the 54 goal constructors have separate bodies
+statement series. Nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression` and `jump`. The other 46 use `pending`, which keeps their local
+`block`, `expression`, `jump` and `handler`. The other 45 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -2028,6 +2028,23 @@ derive the exact intermediate state and step used by the terminator.
 The statement dispatcher checks the keyword. As in the helper itself,
 a direct call on any token outside the four operand-taking keywords
 uses the debugger production.
+
+[HandlerGrammar](specs/HandlerGrammar.antt) requires a protected block
+followed by a catch clause, a finally block or both. An opening parenthesis
+after `catch` commits to a binding. The header records the variable parser's
+own diagnostic even when an earlier missing identifier wins. The
+[parse_try contract](proofs/Control.antt) gives an equivalence on all
+seven returns. For a valid cursor, a well-formed preceding forest and
+the statement's opening mark, a successful call also builds exactly the
+[specified tree](specs/HandlerFields.antt). A catch clause contains the
+optional declaration and its block. A finally block belongs directly to
+the try statement.
+
+One difference from [the Lean rule](../../lean/Spec/TypeScript/Full/TryRun.lean)
+is visible in `try{}catch{}/*`. Lean's `controlCheck` can return the lexical
+error on lookahead after the catch. Rattle finishes the try statement
+and leaves the unterminated comment for the enclosing file. Both file
+and rule boundaries matter when comparing error results.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand

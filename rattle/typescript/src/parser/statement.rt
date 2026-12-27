@@ -776,6 +776,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
 fn parse_try(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.handler mark) p.old p.new result }
     ensures run { links.Run (links.handler mark p.old p.new result) }
+    ensures grammar { phrases.HandlerResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 259 p.new }

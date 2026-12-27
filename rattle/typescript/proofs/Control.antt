@@ -194,6 +194,11 @@ pub parser-statement-parse_try-returns-in_err-parse_block-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-clause-run known)
+
 pub parser-statement-parse_try-prove :
     needs.parser-statement-parse_try-prove-goal
 parser-statement-parse_try-prove known =
@@ -211,6 +216,11 @@ pub parser-statement-parse_try-returns-in-Err-clause-derivation :
 parser-statement-parse_try-returns-in-Err-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in-Err-clause-run known)
 
+pub parser-statement-parse_try-returns-in-Err-clause-grammar :
+    needs.parser-statement-parse_try-returns-in-Err-clause-grammar-goal
+parser-statement-parse_try-returns-in-Err-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in-Err-clause-run known)
+
 pub parser-statement-parse_try-returns-in_err-expect-clause-run :
     needs.parser-statement-parse_try-returns-in_err-expect-clause-run-goal
 parser-statement-parse_try-returns-in_err-expect-clause-run known =
@@ -223,6 +233,11 @@ pub parser-statement-parse_try-returns-in_err-expect-clause-derivation :
 parser-statement-parse_try-returns-in_err-expect-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-expect-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-expect-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-expect-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-expect-clause-run known)
+
 pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-run :
     needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-run-goal
 parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known =
@@ -234,6 +249,11 @@ pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known)
+
 pub parser-statement-parse_try-returns-then-not-at-clause-run :
     needs.parser-statement-parse_try-returns-then-not-at-clause-run-goal
 parser-statement-parse_try-returns-then-not-at-clause-run known =
@@ -243,6 +263,11 @@ pub parser-statement-parse_try-returns-then-not-at-clause-derivation :
     needs.parser-statement-parse_try-returns-then-not-at-clause-derivation-goal
 parser-statement-parse_try-returns-then-not-at-clause-derivation known =
     links.project (parser-statement-parse_try-returns-then-not-at-clause-run known)
+
+pub parser-statement-parse_try-returns-then-not-at-clause-grammar :
+    needs.parser-statement-parse_try-returns-then-not-at-clause-grammar-goal
+parser-statement-parse_try-returns-then-not-at-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-then-not-at-clause-run known)
 
 pub parser-statement-parse_try-prove-then-eat :
     needs.parser-statement-parse_try-prove-then-eat-goal
@@ -276,6 +301,11 @@ pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known)
+
 pub parser-statement-parse_try-returns-clause-run :
     needs.parser-statement-parse_try-returns-clause-run-goal
 parser-statement-parse_try-returns-clause-run known =
@@ -289,6 +319,11 @@ pub parser-statement-parse_try-returns-clause-derivation :
     needs.parser-statement-parse_try-returns-clause-derivation-goal
 parser-statement-parse_try-returns-clause-derivation known =
     links.project (parser-statement-parse_try-returns-clause-run known)
+
+pub parser-statement-parse_try-returns-clause-grammar :
+    needs.parser-statement-parse_try-returns-clause-grammar-goal
+parser-statement-parse_try-returns-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-clause-run known)
 
 pub parser-statement-required_statement-returns-then-error-ne0-clause-run :
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-run-goal

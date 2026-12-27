@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, cond, eqb, ◌&&◌, length, ◌<◌, true
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, handler, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
 from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
@@ -36,6 +36,24 @@ from Rattle.seedbed_typescript.specs.FrameDriver use append
 from Rattle.seedbed_typescript.specs.TagError use report, thrown, Unfinished
 use Rattle.seedbed_typescript.specs.JumpGrammar as jumps
 use Rattle.seedbed_typescript.specs.JumpRules cap as local-jump
+
+use Rattle.seedbed_typescript.specs.HandlerGrammar as handlers
+use Rattle.seedbed_typescript.specs.HandlerFields cap as fields
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+use Rattle.seedbed_typescript.specs.ConditionRules cap as heads
+
+catch-error : (q : Parser) (d e : Diagnostic) → handlers.Winner q d e ↔ e ≡ heads.binding-error q d
+catch-error q d e = grind
+
+header : {a b : Parser} {r : Step} → (d : heads.Catch a b r) →
+    (h : handlers.Header a b r) × handlers.binding h ≡ heads.CatchCalls d
+header (heads.unbound kw omit) = (handlers.bare kw omit, refl)
+header (heads.bad-binding {p} {q} {b} {d} {e} kw tok _ whereat) =
+    (handlers.failed {p = p} {q = q} {d = d} kw tok ((catch-error q d e).1 whereat), refl)
+header (heads.bound {p} {q} {x} kw tok _ end) =
+    (handlers.bound {p = p} {q = q} {x = x} kw tok end, refl)
 
 choose-throw : (k : ℕ) (q : Parser) (d e other : Diagnostic) →
     let same = k ≡ 258 × q.line ≡ false in
@@ -122,6 +140,7 @@ pub data Rule : Goal → Type 0 where
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    handler-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (handler m a b r)
     jump-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (jump m a b r)
     expression-rule : {a b : Parser} {r : Step} → Rule (expression a b r)
     control-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (control m a b r)
@@ -136,6 +155,7 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (handler _ _ _ _) = handler-rule
 select (jump _ _ _ _) = jump-rule
 select (expression _ _ _) = expression-rule
 select _ = pending
@@ -146,6 +166,7 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (handler-rule {m} {a} {b} {r}) = handlers.Match m a b r
 Body (jump-rule {m} {a} {b} {r}) = jumps.Match m a b r
 Body (expression-rule {a} {b} {r}) = evals.Match a b r
 Body (control-rule {m} {a} {b} {r}) = flow.Match m a b r
@@ -156,6 +177,7 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child handler-rule h = Need (handlers.calls h)
 Child jump-rule d = Need (jumps.calls d)
 Child expression-rule d = Need (evals.calls d)
 Child control-rule d = Need (flow.calls d)
@@ -192,6 +214,27 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand handler-rule eq (forms.try-error {q = p} skip _) children =
+    branch handler-rule eq (handlers.refused {p = p} skip) children
+expand handler-rule eq (forms.missing-handler (forms.protected-body {q = p} skip _) k f err) children =
+    branch handler-rule eq (handlers.missing {p = p} skip k f err) children
+expand handler-rule eq (forms.catch-error {q = q} (forms.protected-body {q = p} skip _) h) children =
+    branch handler-rule eq (handlers.invalid {p = p} {q = q} skip (header h).0) (rw (header h).1 children)
+expand handler-rule eq (forms.handler-error {q = q} {x} (forms.protected-body {q = p} skip _) h _) children =
+    branch handler-rule eq (handlers.broken {p = p} {q = q} {x = x} skip (header h).0) (rw (header h).1 children)
+expand handler-rule _ (forms.no-finally (forms.uncaught _ k) omit _) _ = absurd (omit k)
+expand handler-rule eq (forms.no-finally {q = u}
+    (forms.caught {q = q} {x} {y} (forms.protected-body {q = p} skip _) h _ arm) omit root) children =
+    branch handler-rule eq (handlers.caught {p = p} {q = q} {x = x} {y = y} {u = u}
+        skip (header h).0 arm omit root) (rw (header h).1 children)
+expand (handler-rule {m} {a} {b} {r}) eq (forms.finalized {q = q} {x = v} {y = z}
+    (forms.uncaught (forms.protected-body {q = p} skip _) _) token _ root) children =
+    branch handler-rule eq (handlers.cleanup {p = p} {q = q} {v = v} {z = z}
+        skip token ((finish m 259 z b r).0 root)) children
+expand (handler-rule {m} {a} {b} {r}) eq (forms.finalized {q = u} {x = v} {y = z}
+    (forms.caught {q = q} {x} {y} (forms.protected-body {q = p} skip _) h _ arm) token _ root) children =
+    branch handler-rule eq (handlers.complete {p = p} {q = q} {x = x} {y = y} {u = u} {v = v} {z = z}
+        skip (header h).0 arm token ((finish m 259 z b r).0 root)) (rw (header h).1 children)
 expand (jump-rule {a = a}) eq (local-jump.operand-error {q} {b} {d} {e} tok part err) children =
     branch jump-rule eq (jumps.read {q = q} {u = b} {s = Err d} tok (argument a.token.kind part)
         (jumps.failed ((throw-error _ q b d e).1 err))) (use-value children)
@@ -294,6 +337,15 @@ derive (node {g} d children) = expand (select g) refl d (λ c h. derive (childre
 project : {g : Goal} → Run g → Local g
 project (node d _) = d
 
+local-header : {a b : Parser} {r : Step} → (h : handlers.Header a b r) →
+    ((c : Goal) → Need (handlers.binding h) c → Run c) →
+    (d : heads.Catch a b r) × heads.CatchCalls d ≡ handlers.binding h
+local-header (handlers.bare kw omit) _ = (heads.unbound kw omit, refl)
+local-header (handlers.failed {p} {q} {b} {d} {e} kw tok won) kids =
+    (heads.bad-binding {p = p} {q = q} {d = d} kw tok (project (kids _ refl)) ((catch-error q d e).0 won), refl)
+local-header (handlers.bound {p} {q} {x} kw tok end) kids =
+    (heads.bound {p = p} {q = q} {x = x} kw tok (project (kids _ refl)) end, refl)
+
 payload : {k : ℕ} {q u : Parser} {s : Step} → jumps.Argument k q u s →
     ReadValue Run k q u s → local-jump.Payload k q u s
 payload {k} {q} (jumps.operand v) children =
@@ -311,6 +363,33 @@ payload (jumps.bare empty) _ =
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse handler-rule (handlers.refused {p} skip) kids =
+    node (forms.try-error {q = p} skip (project (kids _ refl))) kids
+collapse handler-rule (handlers.missing {p} skip k f err) kids =
+    node (forms.missing-handler (forms.protected-body {q = p} skip (project (kids _ refl))) k f err) kids
+collapse handler-rule (handlers.invalid {p} {q} skip h) kids =
+    let local = local-header h (λ c path. kids c (inr path)) in
+    node (forms.catch-error {q = q} (forms.protected-body {q = p} skip (project (kids _ (inl refl))))
+        local.0) (rw local.1 kids)
+collapse handler-rule (handlers.broken {p} {q} {x} skip h) kids =
+    let local = local-header h (λ c path. kids c (inr (inl path))) in
+    node (forms.handler-error {q = q} {x = x} (forms.protected-body {q = p} skip (project (kids _ (inl refl))))
+        local.0 (project (kids _ (inr (inr refl))))) (rw local.1 kids)
+collapse (handler-rule {m} {a} {b} {r}) (handlers.cleanup {p} {q} {v} {z} skip token root) kids =
+    node (forms.finalized {q = q} {x = v} {y = z}
+        (forms.uncaught (forms.protected-body {q = p} skip (project (kids _ (inl refl)))) token.0)
+        token (project (kids _ (inr refl))) ((finish m 259 z b r).1 root)) kids
+collapse handler-rule (handlers.caught {p} {q} {x} {y} {u} skip h arm omit root) kids =
+    let local = local-header h (λ c path. kids c (inr (inl path))) in
+    node (forms.no-finally {q = u} (forms.caught {q = q} {x = x} {y = y}
+        (forms.protected-body {q = p} skip (project (kids _ (inl refl)))) local.0
+        (project (kids _ (inr (inr refl)))) arm) omit root) (rw local.1 kids)
+collapse (handler-rule {m} {a} {b} {r}) (handlers.complete {p} {q} {x} {y} {u} {v} {z} skip h arm token root) kids =
+    let local = local-header h (λ c path. kids c (inl (inr (inl path)))) in
+    node (forms.finalized {q = u} {x = v} {y = z} (forms.caught {q = q} {x = x} {y = y}
+        (forms.protected-body {q = p} skip (project (kids _ (inl (inl refl))))) local.0
+        (project (kids _ (inl (inr (inr refl))))) arm) token
+        (project (kids _ (inr refl))) ((finish m 259 z b r).1 root)) (rw local.1 kids)
 collapse jump-rule (jumps.read {q} {u} tok arg (jumps.failed {d = d} {e} won)) children =
     node (local-jump.operand-error {q = q} {d = d} tok (payload arg children)
         ((throw-error _ q u d e).0 won)) (give-value children)
@@ -588,3 +667,19 @@ pub jump-result : {m : Mark} {a b : Parser} {r : Step} → Run (jump m a b r) �
 jump-result {m} {a} d c s =
     (λ h. rw (← h.0, ← h.1) (read-jump (open-tree (derive d))),
      λ proof. agreement d c s (replay (close-tree {g = jump m a c s} (write-jump proof))))
+
+abbrev pub Handler : Mark → Parser → Parser → Step → Type 0
+Handler m a b r =
+    (h : handlers.Match m a b r) × ((c : Goal) → Need (handlers.calls h) c → Tree c)
+
+abbrev pub HandlerResult : Mark → Parser → Parser → Step → Type 0
+HandlerResult m a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Handler m a c s)) ×
+    (m ≡ mark a → Ready a → r ≡ Ok tt →
+        (kids : View) × fields.Shape a.source.now kids × Builds a b 259 kids)
+
+pub handler-result : {m : Mark} {a b : Parser} {r : Step} → Run (handler m a b r) → HandlerResult m a b r
+handler-result {m} {a} {b} d =
+    (λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = handler m a c s} proof))),
+     λ entry ready ok. fields.derive a b (rw (← entry, ← ok) d) ready)

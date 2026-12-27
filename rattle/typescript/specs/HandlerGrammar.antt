@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌<◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, binding-variable, block
+
+abbrev pub Winner : Parser → Diagnostic → Diagnostic → Type 0
+Winner q d e =
+    let end = (q.token.kind ≡ 1) ⊎ (q.token.kind ≡ 3) in
+    let later = end × q.end < d.offset × ((d.code ≡ 1003) ⊎ (d.code ≡ 1010)) in
+    (later → e ≡ record { code = 1003; offset = q.end }) × (¬ later → e ≡ d)
+
+pub data Header (a : Parser) : Parser → Step → Type 0 where
+    bare : {b : Parser} → Expect 85 a b (Ok tt) → ¬ (b.token.kind ≡ 21) → Header a b (Ok tt)
+    failed : {p q b : Parser} {d e : Diagnostic} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Winner q d e → Header a b (Err e)
+    bound : {p q x b : Parser} {r : Step} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Expect 22 x b r → Header a b r
+
+abbrev pub binding : {a b : Parser} {r : Step} → Header a b r → Calls
+binding (bare _ _) = empty
+binding (failed {q = q} {b} {d} _ _ _) = one (binding-variable false q b (Err d))
+binding (bound {q = q} {x} _ _ _) = one (binding-variable false q x (Ok tt))
+
+abbrev pub Finish : Mark → Parser → Parser → Step → Type 0
+Finish m z b r = b ≡ elim r [ | Ok _ ↦ close m 259 z | Err _ ↦ z ]
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    refused : {p b : Parser} {e : Diagnostic} → Skip a p → Match m a b (Err e)
+    missing : {p b : Parser} {e : Diagnostic} → Skip a p →
+        ¬ (b.token.kind ≡ 85) → ¬ (b.token.kind ≡ 98) → e ≡ issue b.token 1472 → Match m a b (Err e)
+    invalid : {p q b : Parser} {e : Diagnostic} → Skip a p → Header q b (Err e) → Match m a b (Err e)
+    broken : {p q x b : Parser} {e : Diagnostic} → Skip a p → Header q x (Ok tt) → Match m a b (Err e)
+    cleanup : {p q v z b : Parser} {r : Step} → Skip a p → Expect 98 q v (Ok tt) →
+        Finish m z b r → Match m a b r
+    caught : {p q x y u b : Parser} → Skip a p → Header q x (Ok tt) →
+        u ≡ close (mark q) 300 y → ¬ (u.token.kind ≡ 98) → b ≡ close m 259 u → Match m a b (Ok tt)
+    complete : {p q x y u v z b : Parser} {r : Step} → Skip a p → Header q x (Ok tt) →
+        u ≡ close (mark q) 300 y → Expect 98 u v (Ok tt) → Finish m z b r → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls {b = b} (refused {p} {e = e} _) = one (block p b (Err e))
+calls {b = b} (missing {p} _ _ _ _) = one (block p b (Ok tt))
+calls (invalid {p} {q} _ h) = both (one (block p q (Ok tt))) (binding h)
+calls {b = b} (broken {p} {q} {x} {e = e} _ h) =
+    both (one (block p q (Ok tt))) (both (binding h) (one (block x b (Err e))))
+calls {r = r} (cleanup {p} {q} {v} {z} _ _ _) = both (one (block p q (Ok tt))) (one (block v z r))
+calls (caught {p} {q} {x} {y} _ h _ _ _) =
+    both (one (block p q (Ok tt))) (both (binding h) (one (block x y (Ok tt))))
+calls {r = r} (complete {p} {q} {x} {y} {u} {v} {z} _ h _ _ _) =
+    both (both (one (block p q (Ok tt))) (both (binding h) (one (block x y (Ok tt))))) (one (block v z r))
