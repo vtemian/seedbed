@@ -20,7 +20,7 @@ from Rattle.seedbed_typescript.specs.Cursor use consumes
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.TerminalDriver as token
 
-prior : (a b : Parser) (e : Diagnostic) → Done cap a b (Err e) → Done cap a b (Err (pretest b e))
+pub prior : (a b : Parser) (e : Diagnostic) → Done cap a b (Err e) → Done cap a b (Err (pretest b e))
 prior _ b e d = (d.0, d.1, λ h. d.2 ((pretest-depth b e).0 h), λ h. absurd (grind only (h)))
 
 semi : (p : Parser) → State p → (q : Parser) × OptionalSemi p q × Done cap p q (Ok tt)

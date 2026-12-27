@@ -63,7 +63,7 @@ handle h d clear = (derive h clear d, read (handle-calls h clear d))
 iterate-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
     (d : Derive lo (form.iteration m) a b r) → Carries (IterationCalls lo d) (IterationCalls hi (derive h clear d))
 unfolding derive
-iterate-calls h clear (for-error d) = (failure h clear d).1
+iterate-calls h clear (for-error d) = (failure h (grind only (clear)) d).1
 iterate-calls h _ (for-close d _) = (header h d).1
 iterate-calls h clear (for-body d _ _ _) = join (header h d).1 (same clear)
 

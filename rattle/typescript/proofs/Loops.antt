@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr
+from RattleGenerated.Prelude use ThisTarget, inl, inr, ◌≡◌
 mod Loops {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.VariableLoop 256 as boundary
@@ -6,104 +6,135 @@ use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.LoopAction as action
 use Rattle.seedbed_typescript.specs.Loops as loop
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.StatementRules 256 as statements
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
-pub parser-statement-parse_for-returns-in_err-expect-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-expect-clause-run-goal
-parser-statement-parse_for-returns-in_err-expect-clause-run known =
-    links.checked-iteration (rules.for-error (loop.opening {awaited = known.take-awaited.result} (grind))) tt
+pub parser-statement-parse_for-returns-in-Err-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-clause-run-goal
+parser-statement-parse_for-returns-in-Err-clause-run known =
+    let e = known.in-Err.field-0 in
+    let selected : known.control_error.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.opening {awaited = known.take-awaited.result} (grind))) tt)
 
-pub parser-statement-parse_for-returns-in_err-expect-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-expect-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-expect-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-expect-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_variables-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_variables-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_variables-clause-run known =
-    links.checked-iteration (rules.for-error (loop.initial {awaited = known.take-awaited.result} {p = known.borrow-expect.new} (grind) (inl (grind)))) (grind)
+pub parser-statement-parse_for-returns-in-Err-2-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-2-clause-run-goal
+parser-statement-parse_for-returns-in-Err-2-clause-run known =
+    let e = known.in-Err-parse_variables.field-0 in
+    let selected : known.control_error-in-Err.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.initial {awaited = known.take-awaited.result} {p = known.borrow-expect.new} (grind) (inl (grind)))) (grind))
 
-pub parser-statement-parse_for-returns-in_err-parse_variables-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_variables-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_variables-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_variables-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-2-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-2-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-2-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-2-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-clause-run known =
-    links.checked-iteration (rules.for-error (loop.initial {awaited = known.take-awaited.result} {p = known.borrow-expect.new} (grind) (inr (grind)))) (grind)
+pub parser-statement-parse_for-returns-in-Err-3-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-3-clause-run-goal
+parser-statement-parse_for-returns-in-Err-3-clause-run known =
+    let e = known.in-Err-parse_sequence.field-0 in
+    let selected : known.control_error-in-Err-2.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.initial {awaited = known.take-awaited.result} {p = known.borrow-expect.new} (grind) (inr (grind)))) (grind))
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_sequence-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-3-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-3-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-3-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-3-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_expr-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_expr-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_expr-clause-run known =
-    links.checked-iteration (rules.for-error (loop.of-error {x = known.borrow-eat.new} known.prove.0 (grind) (grind with_elements))) (known.prove.1, grind)
+pub parser-statement-parse_for-returns-in-Err-4-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-4-clause-run-goal
+parser-statement-parse_for-returns-in-Err-4-clause-run known =
+    let e = known.in-Err-parse_expr.field-0 in
+    let selected : known.control_error-in-Err-3.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.of-error {x = known.borrow-eat.new} known.prove.0 (grind) (grind with_elements))) (known.prove.1, grind))
 
-pub parser-statement-parse_for-returns-in_err-parse_expr-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_expr-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_expr-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_expr-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-4-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-4-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-4-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-4-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run known =
-    links.checked-iteration (rules.for-error (loop.in-error {x = known.borrow-eat-else-eat.new} known.prove.0 (grind) (grind) (grind))) (known.prove.1, grind)
+pub parser-statement-parse_for-returns-in-Err-5-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-5-clause-run-goal
+parser-statement-parse_for-returns-in-Err-5-clause-run known =
+    let e = known.in-Err-parse_sequence-2.field-0 in
+    let selected : known.control_error-in-Err-4.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.in-error {x = known.borrow-eat-else-eat.new} known.prove.0 (grind) (grind) (grind))) (known.prove.1, grind))
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-5-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-5-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-5-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-5-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-expect-2-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-expect-2-clause-run-goal
-parser-statement-parse_for-returns-in_err-expect-2-clause-run known =
-    links.checked-iteration (rules.for-error (loop.first-semi known.prove.0 (grind) (grind))) known.prove.1
+pub parser-statement-parse_for-returns-in-Err-6-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-6-clause-run-goal
+parser-statement-parse_for-returns-in-Err-6-clause-run known =
+    let e = known.in-Err-expect.field-0 in
+    let selected : known.control_error-in-Err-5.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.first-semi known.prove.0 (grind) (grind))) known.prove.1)
 
-pub parser-statement-parse_for-returns-in_err-expect-2-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-expect-2-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-expect-2-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-expect-2-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-6-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-6-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-6-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-6-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run known =
-    links.checked-iteration (rules.for-error (loop.test-error {x = known.borrow-expect-else-eat.new} known.prove.0 (grind) (grind) (grind))) (known.prove.1, grind)
+pub parser-statement-parse_for-returns-in-Err-7-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-7-clause-run-goal
+parser-statement-parse_for-returns-in-Err-7-clause-run known =
+    let e = known.in-Err-parse_sequence-3.field-0 in
+    let selected : known.control_error-in-Err-6.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.test-error {x = known.borrow-expect-else-eat.new} known.prove.0 (grind) (grind) (grind))) (known.prove.1, grind))
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-7-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-7-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-7-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-7-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-expect-3-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-expect-3-clause-run-goal
-parser-statement-parse_for-returns-in_err-expect-3-clause-run known =
-    links.checked-iteration (rules.for-error (loop.second-semi {q = known.if-not-matches.p} known.prove.0
-        (known.borrow-expect-else-eat.new, grind, grind, grind) (grind))) (known.prove.1, grind)
+pub parser-statement-parse_for-returns-in-Err-8-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-8-clause-run-goal
+parser-statement-parse_for-returns-in-Err-8-clause-run known =
+    let e = known.in-Err-expect-2.field-0 in
+    let selected : known.control_error-in-Err-7.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.second-semi {q = known.if-not-matches.p} known.prove.0
+            (known.borrow-expect-else-eat.new, grind, grind, grind) (grind))) (known.prove.1, grind))
 
-pub parser-statement-parse_for-returns-in_err-expect-3-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-expect-3-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-expect-3-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-expect-3-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-8-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-8-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-8-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-8-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run known =
-    links.checked-iteration (rules.for-error (loop.increment-error {q = known.if-not-matches.p} {x = known.borrow-expect-else-eat-2.new}
-        known.prove.0 (known.borrow-expect-else-eat.new, grind, grind, grind) (grind) (grind))) (known.prove.1, (grind, grind))
+pub parser-statement-parse_for-returns-in-Err-9-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-9-clause-run-goal
+parser-statement-parse_for-returns-in-Err-9-clause-run known =
+    let e = known.in-Err-parse_sequence-4.field-0 in
+    let selected : known.control_error-in-Err-8.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.increment-error {q = known.if-not-matches.p} {x = known.borrow-expect-else-eat-2.new}
+            known.prove.0 (known.borrow-expect-else-eat.new, grind, grind, grind) (grind) (grind))) (known.prove.1, (grind, grind)))
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-9-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-9-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-9-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-9-clause-run known)
 
 pub parser-statement-parse_for-returns-then-not-at-clause-run :
     needs.parser-statement-parse_for-returns-then-not-at-clause-run-goal
 parser-statement-parse_for-returns-then-not-at-clause-run known =
-    links.checked-iteration (rules.for-error (loop.missing-of known.prove.0 (grind) (grind) (grind) (grind))) known.prove.1
+    let e = known.fail-error.result in
+    let selected : known.control_error-then-not-at.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-error {e = e}
+        (loop.missing-of known.prove.0 (grind) (grind) (grind) (grind))) known.prove.1)
 
 pub parser-statement-parse_for-returns-then-not-at-clause-derivation :
     needs.parser-statement-parse_for-returns-then-not-at-clause-derivation-goal
@@ -133,15 +164,18 @@ parser-statement-parse_for-prove-3 known =
         ]
     ]
 
-pub parser-statement-parse_for-returns-in_err-expect-4-clause-run :
-    needs.parser-statement-parse_for-returns-in_err-expect-4-clause-run-goal
-parser-statement-parse_for-returns-in_err-expect-4-clause-run known =
-    links.checked-iteration (rules.for-close known.prove-3.0 (grind)) known.prove-3.1
+pub parser-statement-parse_for-returns-in-Err-10-clause-run :
+    needs.parser-statement-parse_for-returns-in-Err-10-clause-run-goal
+parser-statement-parse_for-returns-in-Err-10-clause-run known =
+    let e = known.in-Err-expect-3.field-0 in
+    let selected : known.control_error-in-Err-9.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-iteration (rules.for-close {e = e}
+        known.prove-3.0 (grind)) known.prove-3.1)
 
-pub parser-statement-parse_for-returns-in_err-expect-4-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-expect-4-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-expect-4-clause-derivation known =
-    links.project (parser-statement-parse_for-returns-in_err-expect-4-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-10-clause-derivation :
+    needs.parser-statement-parse_for-returns-in-Err-10-clause-derivation-goal
+parser-statement-parse_for-returns-in-Err-10-clause-derivation known =
+    links.project (parser-statement-parse_for-returns-in-Err-10-clause-run known)
 
 pub parser-statement-parse_for-returns-in_err-required_statement-clause-run :
     needs.parser-statement-parse_for-returns-in_err-required_statement-clause-run-goal
@@ -183,60 +217,60 @@ parser-statement-parse_for-prove-2 known =
         ]
     ]
 
-pub parser-statement-parse_for-returns-in_err-expect-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-expect-clause-choice-goal
-parser-statement-parse_for-returns-in_err-expect-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-expect-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_variables-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_variables-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_variables-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_variables-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-2-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-2-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-2-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-2-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-3-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-3-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-3-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-3-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_expr-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_expr-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_expr-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_expr-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-4-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-4-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-4-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-4-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-2-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-5-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-5-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-5-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-5-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-expect-2-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-expect-2-clause-choice-goal
-parser-statement-parse_for-returns-in_err-expect-2-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-expect-2-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-6-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-6-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-6-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-6-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-3-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-7-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-7-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-7-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-7-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-expect-3-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-expect-3-clause-choice-goal
-parser-statement-parse_for-returns-in_err-expect-3-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-expect-3-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-8-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-8-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-8-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-8-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice-goal
-parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-parse_sequence-4-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-9-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-9-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-9-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-9-clause-run known)
 
 pub parser-statement-parse_for-returns-then-not-at-clause-choice :
     needs.parser-statement-parse_for-returns-then-not-at-clause-choice-goal
 parser-statement-parse_for-returns-then-not-at-clause-choice known =
     boundary.forward (parser-statement-parse_for-returns-then-not-at-clause-run known)
 
-pub parser-statement-parse_for-returns-in_err-expect-4-clause-choice :
-    needs.parser-statement-parse_for-returns-in_err-expect-4-clause-choice-goal
-parser-statement-parse_for-returns-in_err-expect-4-clause-choice known =
-    boundary.forward (parser-statement-parse_for-returns-in_err-expect-4-clause-run known)
+pub parser-statement-parse_for-returns-in-Err-10-clause-choice :
+    needs.parser-statement-parse_for-returns-in-Err-10-clause-choice-goal
+parser-statement-parse_for-returns-in-Err-10-clause-choice known =
+    boundary.forward (parser-statement-parse_for-returns-in-Err-10-clause-run known)
 
 pub parser-statement-parse_for-returns-in_err-required_statement-clause-choice :
     needs.parser-statement-parse_for-returns-in_err-required_statement-clause-choice-goal

@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl
 mod LoopBoundary (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, Step, Skip, Take
-from Rattle.seedbed_typescript.specs.StatementRules cap use for-error, for-close, for-body
+from Rattle.seedbed_typescript.specs.StatementRules cap use for-error, for-close, for-body, pretest
+from Rattle.seedbed_typescript.specs.FlowDriver cap use prior
 from Rattle.seedbed_typescript.specs.LoopRules cap use
     Open, Initial, Prefix, Error, Header, InitialCalls, opening, initial
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, Need, LoopErrorCalls, LoopPrefixCalls, HeaderCalls
@@ -35,7 +36,8 @@ Result a = Body iteration a ⊎ ((awaited : Bool) × (p : Parser) × Start a awa
 
 pub fail : (a b : Parser) (e : Diagnostic) → Done cap a b (Err e) → (d : Error a b e) →
     ((g : Goal) → Need (LoopErrorCalls d) g → Run g) → Body iteration a
-fail a b e d bad children = rejected iteration a b e d (node (for-error bad) children)
+fail a b e d bad children =
+    rejected iteration a b (pretest b e) (prior a b e d) (node (for-error {e = e} bad) children)
 
 abbrev First : Parser → Type 0
 First p = (b : Parser) × (r : Step) × (d : Initial p b r) ×
@@ -97,7 +99,7 @@ closed : (a x : Parser) (k : ℕ) → Category iteration a k → Ready cap 6 x �
     Bodies (cost cap 5 a) → (h : Header a x k) → ((g : Goal) → Need (HeaderCalls h) g → Run g) →
     token.Answer cap (Expect 22) (restore a x) → Body iteration a
 closed a x k _ _ left _ h children (b, Err e, bad, d) =
-    rejected iteration a b e (frame.compose a x b left d) (node (for-close h bad) children)
+    rejected iteration a b (pretest b e) (prior a b e (frame.compose a x b left d)) (node (for-close {e = e} h bad) children)
 closed a x k category cur left evaluate h children (y, Ok _, close, d) =
     let strict = consumes (restore a x) y close.1 cur.0.0 (grind only (close.0)) in
     let ready : Ready cap 7 y = progressed x y cur (d.3 refl).1 strict

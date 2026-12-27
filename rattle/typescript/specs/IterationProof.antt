@@ -191,22 +191,24 @@ error mode (loops.increment-error pre d h inc) child =
             (next h (stop (inc.0, λ _. child _ (inr (inr refl))))))))
 
 data Outcome (m : Mark) (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
-    early : {b : Parser} {e : Diagnostic} → Plan through-close mode a b (Err e) → Outcome m mode a b (Err e)
+    early : {b : Parser} {e : Diagnostic} → Plan through-close mode a b (Err e) →
+        Outcome m mode a b (Err (statementRules.pretest b e))
     entered : {y b : Parser} {r : Step} → Plan through-close mode a y (Ok tt) →
         Plan (whole m) mode a b r → Outcome m mode a b r
 
 outcome : (m : Mark) → Agrees (Outcome m)
-outcome _ a b c r s (early x) (early y) = agree through-close a b c r s x y
-outcome _ a b _ r _ (early x) (entered {y} h _) =
-    absurd (grind only (agree through-close a b y r (Ok tt) x h))
-outcome _ a _ c _ s (entered {y} h _) (early x) =
-    absurd (grind only (agree through-close a y c (Ok tt) s h x))
+outcome _ a b c _ _ (early {e = d} x) (early {e = e} y) =
+    grind only (agree through-close a b c (Err d) (Err e) x y)
+outcome _ a b _ _ _ (early {e = d} x) (entered {y} h _) =
+    absurd (grind only (agree through-close a b y (Err d) (Ok tt) x h))
+outcome _ a _ c _ _ (entered {y} h _) (early {e = d} x) =
+    absurd (grind only (agree through-close a y c (Ok tt) (Err d) h x))
 outcome m a b c r s (entered _ x) (entered _ y) = agree (whole m) a b c r s x y
 
 plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Derive (forms.iteration m) a b r) →
     ((g : Goal) → Need (IterationCalls d) g → Evidence mode g) → Outcome m mode a b r
-plan mode (statementRules.for-error d) child = early (error mode d child)
-plan mode (statementRules.for-close d h) child = early (header mode d child (stop h))
+plan mode (statementRules.for-error {e = e} d) child = early {e = e} (error mode d child)
+plan mode (statementRules.for-close {e = e} d h) child = early {e = e} (header mode d child (stop h))
 plan mode (statementRules.for-body {y = y} {z} d h _ eq) child =
     entered {y = y} (header mode d (λ g req. child g (inl req)) (next h (refl, refl)))
         (header mode d (λ g req. child g (inl req)) (next h (z, child _ (inr refl), eq)))

@@ -293,6 +293,25 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'for-header') {
+      const heads = [
+        'for', 'for await', 'for (', 'for (;', 'for (;;', 'for (let x;', 'for (let x;;',
+        'for (let x', 'for (let x of', 'for (let x in', 'for await (x of', 'for (using x of',
+        'for (x', 'for (x of', 'for (x in', 'for (let', 'for (;x;', 'for (;x', 'for (;;x',
+        'for (;x; x++', 'for (const x of y', 'for (let x of y)', 'for (;;)', 'for (x in y)',
+        'for await (x', 'for await (let x', 'for await (let', 'for await (using x',
+        'for await (x in', 'for await (x;', 'for (x as', 'for (;x as', 'for (x of y as',
+        'for (const x:', 'for (const', 'for (;x.', 'for (x of y.', 'for (;;x.', 'for (let x,',
+        'for (; x =', 'for (x of y +', 'for (x of y ?', 'for (x of <T>', 'for (using'
+      ]
+      const tails = ['', ' ', '\n', ' /*good*/ ', '/*π*/', ' /*bad', '/*bad', ' //comment']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('for-header-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'catch-binding') {
       const heads = [
         'try{}catch(', 'try { π; } catch (', 'if (a) try {} catch (',
@@ -3016,7 +3035,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

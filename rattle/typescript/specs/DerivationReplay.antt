@@ -96,8 +96,8 @@ derive h _ (no-finally d token end) =
     no-finally (derive h tt d) token end
 derive h clear (finalized d token body-run end) =
     finalized (derive h tt d) token (derive h clear body-run) end
-derive h clear (for-error err) =
-    for-error (loop-error h clear err).0
+derive h clear (for-error {e = e} err) =
+    for-error {e = e} (loop-error h (grind only (clear)) err).0
 derive h _ (for-close d err) =
     for-close (loop h d).0 err
 derive h clear (for-body d close-paren body-run end) =
