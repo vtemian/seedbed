@@ -66,9 +66,9 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 33 |
+| Local theorem and contract | 34 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 372 |
+| No local theorem in this inventory | 371 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -105,6 +105,7 @@ proves uniqueness, stability for ordinary results and termination at sufficient 
 | `parseTupleType` | `parse_tuple` | [TupleProduction](specs/TupleProduction.antt) | `parseTupleType` → `finishNode` |
 | `parseTupleElementNameOrTupleElementType` | `parse_tuple_member` | [TupleMember](specs/TupleMember.antt) | `parseTupleElementNameOrTupleElementType` → `finishNode` |
 | `parseTupleElementType` | `parse_tuple_type` | [TupleElement](specs/TupleElement.antt) | `parseTupleElementType` → `finishNode` |
+| `parseTemplateType` | `parse_template_type` | [TypeTemplateProduction](specs/TypeTemplateProduction.antt) | `parseTemplateType` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references

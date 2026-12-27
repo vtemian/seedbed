@@ -2338,6 +2338,36 @@ proof supplies that fact for each member after the bracket or a comma.
 Closing with node 203, reporting 1005 for a stalled list in the
 specification or finishing node 203 in Rattle each failed the trial.
 
+[AtomicProduction](specs/AtomicProduction.antt) carries both the tuple and
+template results through non-array type dispatch. A template with no
+substitution takes the literal branch. For a template head,
+[TypeTemplateSpan](specs/TypeTemplateSpan.antt) uses the cursor after the
+head or preceding middle to justify rescanning the closing brace. It
+derives the exact untagged leaf and span row. The scanner can return only
+a middle or a tail here, so continuing on a middle agrees with stopping on
+a tail. [TypeTemplateProduction](specs/TypeTemplateProduction.antt) relates
+the loop in both directions to a nonempty sequence of substitutions. It
+includes child failure, missing-brace diagnostic priority, stalled progress
+and success. Each child has the conditional type production in enabled mode.
+
+[TypeTemplateResult](specs/TypeTemplateResult.antt) gives all four exits of
+`parse_template_type` a unique final state and result at depth limit 256.
+Ordinary outcomes persist at larger limits. For a valid entry state with a
+template head, `total` constructs an ordinary answer at the sufficient bound.
+Success with the original mark gives the ordered tree layout. In isolated
+trials AnTT rejected repeating on a tail, closing a span as node 204,
+stopping Rattle on a middle and substituting the initial state for the
+returned state. The last mutation failed at all four exits.
+
+The compiler inventory counts one entry for `parseTemplateType`. The two
+span helpers are inlined in this loop. The generator checks the compiler's
+invalid-head retry and untagged rescan calls. Scanner flags, cooked strings
+and recovered compiler trees remain outside the equivalence. With the
+optimized binaries of `fabe9cdb9`, the `template-types` group matched all
+36 standard scans, 18 accepted trees and 18 first syntactic errors across
+TS and TSX. Run `node oracle.mjs tree template-types ../bazel-bin/typescript/tree`
+from this directory after `make check`.
+
 [DocFunctionProof](specs/DocFunctionProof.antt) proves agreement for JSDoc function types given the parameter and annotation calls. It includes the opening and closing parentheses, stalled lists, failed parameters and the final function type span. Changing the required closing parenthesis to a bracket failed the implementation proof.
 
 [ReferenceProof](specs/ReferenceProof.antt) proves agreement for type references, queries and import types. It compares both optional keywords, the import argument and options, qualified names, line-sensitive type arguments, spans and diagnostics given agreement of recursive calls. Substituting a type reference node for an import type failed the derivation and tree checks.
@@ -4642,6 +4672,15 @@ of `34ddce7dd` ran twice on the same host on 2026-12-24.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 8.636 | 22.150 | 1.178 | 23.144 | 40.878 | 228.151 |
 | 2 | 8.641 | 22.242 | 1.188 | 23.200 | 41.273 | 231.425 |
+
+Two more runs on 2026-12-26 used the verified tree of `fabe9cdb9` on
+the same host and inputs. These timings exclude the tree dumper. Rattle
+builds flat rows and TypeScript builds compiler objects.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 8.734 | 21.920 | 1.182 | 23.078 | 38.727 | 296.778 |
+| 2 | 8.601 | 21.755 | 1.178 | 22.926 | 39.542 | 292.703 |
 
 For `d76267a98` the first run varied from 270.538 to 304.539 ms for
 TypeScript and 22.892 to 23.424 ms for Rattle checked parsing. Both

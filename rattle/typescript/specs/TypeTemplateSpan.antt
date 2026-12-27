@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod TypeTemplateSpan (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, TemplateToken, Rescan, TemplateSpan,
+    TemplatePrefix, template-head, template-more
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, typed
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TemplateTypeAgreement cap use live
+from Rattle.seedbed_typescript.specs.TemplateFields cap use token
+from Rattle.seedbed_typescript.specs.TemplateSpelling use derive as classify
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.QuoteDriver use total as quote
+from Rattle.seedbed_typescript.specs.QuoteProof use unique
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+abbrev pub Aligned : Parser → Type 0
+Aligned p = Live p → Valid (point p)
+
+pub aligned : {a p : Parser} → TemplatePrefix Entry 205 false a p → Aligned p
+aligned {a} {p} (template-head _ d) = (token false a p d).2
+aligned (template-more _ _ h _) = rw h.6 (token false h.0 h.1 h.5).2
+
+pub literal : {a b : Parser} → TemplateToken false a b ↔ b ≡ leaf a.token.kind a
+literal {a} {b} =
+    let emit = emission {k = a.token.kind} {a = a} {b = b} in
+    (λ h. emit.0 (h.0 (grind)), λ eq. (λ _. emit.1 eq, λ bad. absurd (grind only (bad.0))))
+
+abbrev pub resume : Parser → Parser
+resume x = record x { token = (quote x.source.now x.token.start ts.template_tagged).0 }
+
+pub scan : {x y : Parser} → Rescan x y ↔ y ≡ resume x
+scan {x} {y} =
+    let d = (quote x.source.now x.token.start ts.template_tagged).1.0 in
+    (λ h. grind only (h.1, unique h.0 d), λ eq. rw eq (d, refl))
+
+abbrev pub Parsed : Parser → Parser → Step → Type 0
+Parsed p x r = Entry p x r × ty.Meaning true p x r
+
+pub parse : {p x : Parser} {r : Step} →
+    (Entry p x r × Run (typed true p x r)) ↔ Parsed p x r
+parse = (λ d. (d.0, ty.result d.1), λ d. (d.0, ty.agreement.1 d.1))
+
+abbrev pub Execution : Parser → Parser → Bool → Parser → Type 0
+Execution p x tail b = (Entry p x (Ok tt) × Run (typed true p x (Ok tt))) × TemplateSpan 205 false p x tail b
+
+abbrev pub Meaning : Parser → Parser → Bool → Parser → Type 0
+Meaning p x tail b =
+    let y = resume x in
+    Parsed p x (Ok tt) × x.token.kind ≡ ts.template_brace ×
+    ((tail ≡ false × ts.TemplateMore y.token.kind) ⊎
+        (tail ≡ true × ¬ (ts.TemplateMore y.token.kind) × y.token.kind ≡ ts.template_tail)) ×
+    b ≡ close (mark p) ts.template_span (leaf y.token.kind y)
+
+pub forward : {p x b : Parser} {tail : Bool} → Aligned p → Execution p x tail b → Meaning p x tail b
+forward {p} {x} {b} {tail} site (d, h) =
+    let cur = ((run d.1).1 (site (live d.0))).0 in
+    let shape = classify {a = x} {b = h.0} h.3 cur h.2 in
+    let eq = (scan {x = x} {y = h.0}).0 h.3 in
+    let row = (literal {a = h.0} {b = h.1}).0 h.5 in
+    (parse.0 d, h.2, grind only (eq, shape, h.4), grind only (eq, row, h.6))
+
+pub reverse : {p x b : Parser} {tail : Bool} → Meaning p x tail b → Execution p x tail b
+reverse {p} {x} {b} {tail} d =
+    let y = resume x in
+    let z = leaf y.token.kind y in
+    (parse.1 d.0, (y, z, d.1, (scan {x = x} {y = y}).1 refl, grind only (d.2),
+        (literal {a = y} {b = z}).1 refl, d.3))
+
+pub agreement : {p x b : Parser} {tail : Bool} → Aligned p → (Execution p x tail b ↔ Meaning p x tail b)
+agreement site = (forward site, reverse)

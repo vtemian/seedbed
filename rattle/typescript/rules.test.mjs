@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, nodePositions, contextReaders } from './compiler.mjs'
+import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, templateProduction, tupleProduction, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases, tokenDecisions, nodePositions, contextReaders } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -166,6 +166,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=TupleResult.Result', '')), /Unlisted grammar clause parse_tuple choice/)
   assert.throws(() => inventory(table.replace(',choice=TupleMemberResult.Checked', '')), /Unlisted grammar clause parse_tuple_member choice/)
   assert.throws(() => inventory(table.replace(',choice=TupleElementResult.Result', '')), /Unlisted grammar clause parse_tuple_type choice/)
+  assert.throws(() => inventory(table.replace(',choice=TypeTemplateResult.Result', '')), /Unlisted grammar clause parse_template_type choice/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -432,6 +433,32 @@ test('non-array alternatives require the compiler guards, lookahead and child ar
   assert.throws(() => change('nextTokenIsIdentifierOrKeywordOnSameLine', '!scanner2', 'scanner2'), /SameLine/)
   assert.throws(() => change('parseJSDocFunctionType', 'tryParse', 'lookAhead'), /parseJSDocFunctionType/)
   assert.throws(() => change('parseAssertsTypePredicate', 'parseOptional', 'parseExpected'), /parseAssertsTypePredicate/)
+})
+
+test('template type substitutions use untagged rescans and repeat only on a middle fragment', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(templateProduction(parser), {
+    head: 16, middle: 17, tail: 18, brace: 20, tagged: false, expected: 1005, root: 204, span: 205
+  })
+  for (const [name, before, after] of [
+    ['parseTemplateType', 'false', 'true'],
+    ['parseTemplateTypeSpans', '17', '18'],
+    ['parseTemplateTypeSpans', 'list.push(node)', 'list.unshift(node)'],
+    ['parseTemplateTypeSpan', 'parseType()', 'parseUnionTypeOrHigher()'],
+    ['parseTemplateTypeSpan', 'false', 'true'],
+    ['parseTemplateHead', '26656', '0'],
+    ['parseLiteralOfTemplateSpan', '20', '19'],
+    ['parseLiteralOfTemplateSpan', 'Diagnostics._0_expected', 'Diagnostics.Type_expected'],
+    ['reScanTemplateToken', 'currentToken = ', ''],
+    ['parseTemplateMiddleOrTemplateTail', '18', '16']
+  ]) {
+    const original = parser.get(name).getText()
+    const source = original.replace(before, after)
+    assert.notEqual(source, original)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    assert.throws(() => templateProduction(new Map(parser).set(name, file.statements[0])), new RegExp(name))
+  }
 })
 
 test('tuple lists preserve labeled syntax, rest and optional element positions', () => {
@@ -1452,7 +1479,8 @@ test('typed production evidence requires the exact linked implementation clauses
     'parseTypeParameterOfInferType', 'parseNonArrayType', 'parseLiteralTypeNode', 'parseParenthesizedType',
     'parseJSDocAllType', 'parseJSDocUnknownOrNullableType', 'parseJSDocNonNullableType',
     'parseAssertsTypePredicate', 'parseThisTypeNode', 'parseThisTypePredicate', 'parseKeywordAndNoDot',
-    'parseTupleType', 'parseTupleElementNameOrTupleElementType', 'parseTupleElementType'
+    'parseTupleType', 'parseTupleElementNameOrTupleElementType', 'parseTupleElementType',
+    'parseTemplateType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1504,6 +1532,10 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('tuple_member.Checked 256 p.old', 'tuple_member.Checked 256 p.new'), /parse_tuple_member choice/)
   assert.throws(change('tuple_element.Result 256 p.old', 'tuple_element.Result 256 p.new'), /parse_tuple_type choice/)
   assert.throws(change('abbrev pub TupleOptional :', ''), /Missing compiler predicate for parseTupleElementType/)
+  assert.throws(change('template_result.Result 256 mark p.old p.new', 'template_result.Result 256 mark p.old p.old'),
+    /parse_template_type choice/)
+  assert.throws(change('abbrev pub TemplateMore :', ''), /Missing compiler predicate for parseTemplateType/)
+  assert.throws(change('pub parseTemplateType :', ''), /Missing typed evidence parseTemplateType/)
   assert.throws(change('pub parseLiteralTypeNode :', ''), /Missing typed evidence parseLiteralTypeNode/)
   assert.throws(change('parseJSDocUnknownOrNullableType\tmapped\tparse_base',
     'parseJSDocUnknownOrNullableType\tmapped\tparse_operand'), /Unmapped evidence parseJSDocUnknownOrNullableType/)
