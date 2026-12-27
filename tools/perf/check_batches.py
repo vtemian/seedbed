@@ -10,8 +10,7 @@ from projects import run
 def check(binary: Path) -> None:
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
-        # Each line takes six bytes. Cross both release thresholds and
-        # place files immediately below and exactly at 384 KiB.
+        # Cross both compact thresholds and the packed token reservation.
         lines = (1, 6000, 44000, 65535, 65536)
         counts = {root / f"{n}.py": n for n in lines}
         small, medium, large, below, limit = counts
@@ -19,9 +18,13 @@ def check(binary: Path) -> None:
             path.write_bytes(b"x = 1\n" * count)
         broken = root / "broken.py"
         broken.write_bytes(b"x =\n")
-        paths = [large, medium, medium, small, broken, small, medium, large, below, limit, small, below]
+        # Grow past the packed source reservation with one long comment.
+        # A stale prefix or suffix on the next read changes the totals.
+        oversized = root / "oversized.py"
+        oversized.write_bytes(b"#" + b"x" * (2 * 1024 * 1024) + b"\n")
+        paths = [large, medium, medium, small, broken, small, medium, large, below, limit, small, oversized, below]
         size = sum(path.stat().st_size for path in paths if path != broken)
-        expected = sum(4 * counts[path] + 1 for path in paths if path != broken)
+        expected = 3 + sum(4 * counts[path] + 1 for path in paths if path in counts)
         for compact in (False, True):
             for batch in (paths, paths[::-1]):
                 tokens, _, _ = run(binary, batch, [broken], size, compact=compact)

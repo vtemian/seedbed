@@ -71,6 +71,21 @@ def batch_lexer(src):
 def batch_parser(src):
     edit(src / "lib.rt", ("pub use check::{check,", "pub use check::{check, parse_batch,"))
     edit(src / "parser.rt",
+         ("impl ParseBuffers {", """impl ParseBuffers {
+    // Large, empty vectors get separate mappings. Only the prefixes used
+    // by the parser need physical pages. These are hints, not limits.
+    pub fn for_batch() -> ParseBuffers {
+        let slots = 262_144;
+        ParseBuffers {
+            tree: Some(owned_arena(slots, None)),
+            tokens: Some(Vec::with_capacity(slots)),
+            memo: Some(MemoTable {
+                rows: Vec::with_capacity(slots),
+                extra: Vec::with_capacity(slots / 32),
+            }),
+        }
+    }
+"""),
          ("    pub tree: Option<Tree>,", "    pub tree: Option<Tree>,\n    pub(crate) tokens: Option<Vec<Token>>,"),
          ("ParseBuffers { tree: None, memo: None }", "ParseBuffers { tree: None, memo: None, tokens: None }"),
          ("    let significant = compact_tokens(tokens);", """    start_significant(compact_tokens(tokens), buffers)
@@ -111,6 +126,17 @@ fn start_significant(significant: Vec<Token>, buffers: &mut ParseBuffers) -> Res
 def batch(package):
     batch_lexer(package / "src")
     batch_parser(package / "src")
+    edit(package / "examples/projects/driver.rt",
+         ("use std::io::{self, BufRead};", "use std::io::{self, BufRead, Read};"),
+         ("pub(super) fn run(", "pub(super) const SOURCE_CAPACITY: usize = 2 * 1024 * 1024;\n\npub(super) fn run("),
+         ("    for path in io::stdin()", """    let mut source = Vec::with_capacity(SOURCE_CAPACITY);
+    for path in io::stdin()"""),
+         ("        let source = fs::read(&path)?;", """        if source.len() > SOURCE_CAPACITY {
+            source = Vec::with_capacity(SOURCE_CAPACITY);
+            std::alloc::release_kept();
+        }
+        source.clear();
+        fs::File::open(&path)?.read_to_end(&mut source)?;"""))
     edit(package / "examples/projects/main.rt",
          ("        return driver::run(move |bytes| seedbed::parse(bytes, &mut buffers));\n",
           (HERE / "reuse.rt").read_text()))

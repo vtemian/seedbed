@@ -69,3 +69,28 @@ class Projects(unittest.TestCase):
     def test_token_drift_fails(self):
         with patch.object(projects, "run", return_value=(2, 1, 1)), self.assertRaisesRegex(ValueError, "token count"):
             projects.compare(Path("."), [Path(__file__)], BINARIES, 1)
+
+    def test_orders_are_reproducible_permutations(self):
+        with tempfile.TemporaryDirectory() as work:
+            paths = [Path(work) / name for name in "abcde"]
+            for path, length in zip(paths, (2, 1, 4, 3, 5)):
+                path.write_bytes(b"x" * length)
+            for order, names in [("path", "abcde"), ("reverse", "edcba"), ("size", "ecdab"),
+                                 ("smallest", "badce"), ("alternating", "ebcad")]:
+                self.assertEqual("".join(p.name for p in projects.ordered(paths, order)), names)
+            for count in range(6):
+                for order in projects.ORDERS:
+                    self.assertCountEqual(projects.ordered(paths[:count], order), paths[:count])
+            shuffled = projects.ordered(paths, "shuffle", 42)
+            self.assertEqual(shuffled, projects.ordered(paths, "shuffle", 42))
+            self.assertNotEqual(shuffled, projects.ordered(paths, "shuffle", 43))
+
+    def test_explicit_order_applies_to_every_driver_including_compact(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(projects, "run") as run:
+            folder = Path(work)
+            paths = [folder / name for name in ("a.py", "b.py")]
+            for path in paths:
+                path.write_bytes(b"x")
+            run.side_effect = lambda binary, *_, **kw: (4 - 2 * int(binary == Path("ruff")), 10, 4)
+            projects.compare(folder, paths, BINARIES, 1, compact=True, order="reverse")
+            self.assertEqual([call.args[1] for call in run.call_args_list], [paths[::-1]] * 8)
