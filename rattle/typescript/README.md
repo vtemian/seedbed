@@ -1999,11 +1999,23 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Six of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`
-and `block`. The other 48 use `pending`, which keeps their local
+statement series. Seven of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
+`block` and `expression`. The other 47 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
+
+[ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
+with `in` enabled. After success, it restores the outer flag before
+checking for a label or a statement terminator. For example, `x: y;`
+requires a statement after the colon. The [contract](src/parser/statement.rt)
+characterizes the final state and result on all six returns. Its second
+equivalence says a successful result has a LabeledStatement root exactly
+when the grammar derives the identifier, colon and required body at
+those positions. The error cases keep the original sequence or body
+failure, subject to the statement diagnostic rules. A bare name before
+a missing terminator uses a separate rule for `declare` and the
+[invalid-name cases](specs/InvalidNameAgreement.antt).
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
