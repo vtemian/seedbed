@@ -11,6 +11,9 @@ use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
 use Rattle.seedbed_typescript.specs.BinaryFields cap as fields
 use Rattle.seedbed_typescript.specs.UnaryAgreement cap as unary
 
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid
+from Rattle.seedbed_typescript.specs.AssignmentSpelling use Exact
+
 pub data Shape : ℕ → ℕ → View → Type 0 where
     atom : {i j : ℕ} {v : View} → unary.Shape i j v → Shape i j v
     assertion : {i end k t x j : ℕ} {left ty : View} →
@@ -46,7 +49,7 @@ prove (fields.binary {start = i} {end = j} {r = x} {stop = y} l _ rank a b _ r) 
         (pair (i, j, expressions.binary l) (grind only (rank.0, a, b)) (x, y, expressions.binary r))
 
 abbrev pub Meaning : Parser → Parser → Type 0
-Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v × (Valid (point a) → Exact b)
 
 pub certified : {limit : ℕ} {a b : Parser} → fields.Meaning limit a b → Meaning a b
-certified d = (d.0, prove d.1.1, d.2)
+certified d = (d.0, prove d.1.1, d.2, d.3)

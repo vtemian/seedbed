@@ -121,6 +121,19 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'assignment-operators') {
+      const operators = '= += -= *= **= /= %= <<= >>= >>>= &= |= ^= &&= ||= ??='.split(' ')
+      const near = ['a == b;', 'a === b;', 'a => b;', 'a >= b;', 'a >> b;', 'a >>> b;', 'a >>= b >>>= c;']
+      for (const ext of ['.ts', '.tsx']) {
+        for (const [i, op] of operators.entries()) {
+          example(`assignment-${i}`, `π /*前*/ ${op} b = c;`, 0, ext)
+          example(`assignment-missing-${i}`, `a ${op} ;`, 1, ext)
+          example(`assignment-target-${i}`, `a+b ${op} c;`, 1, ext)
+        }
+        for (const [i, source] of near.entries()) example(`assignment-near-${i}`, source, 0, ext)
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'name-diagnostics') {
       const invalid = [
         'type 0x', 'interface "x', 'module 123abc', 'namespace 0b2', 'type "open', 'module 0o8',
@@ -2764,7 +2777,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
