@@ -9,6 +9,18 @@ from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine
 
+abbrev pub missing-expression : Parser → Diagnostic
+missing-expression a =
+    let missing : Diagnostic = record { code = 1109; offset = a.end } in
+    cond (eqb a.token.kind 1) missing
+        (cond (eqb a.token.kind 3) missing (issue a.token 1109))
+
+pub missing-at-end : (a : Parser) →
+    ((a.token.kind ≡ 1) ⊎ (a.token.kind ≡ 3) →
+        missing-expression a ≡ record { code = 1109; offset = a.end }) ×
+    (¬ (a.token.kind ≡ 1) → ¬ (a.token.kind ≡ 3) → missing-expression a ≡ issue a.token 1109)
+missing-at-end a = grind
+
 abbrev pub Peek : Parser → ℕ → Type 0
 Peek a n =
     let k = a.token.kind in

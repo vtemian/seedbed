@@ -1147,7 +1147,14 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         YIELD_KW if p.generator => return Err(p.fail(1109)),
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
-        _ => return Err(p.fail(1109)),
+        _ => {
+            let error = if matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+                Diagnostic { code: 1109, offset: p.end }
+            } else {
+                p.fail(1109)
+            };
+            return Err(error);
+        }
     }
 }
 

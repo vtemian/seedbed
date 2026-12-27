@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, Root, enter
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
-from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Super, SuperAngle, super-error-at, Import, Constructor, Name, Reserved, Unsupported, End, Delimiters, Tag, Slash, Regex
+from Rattle.seedbed_typescript.specs.AtomStart use missing-expression, Leaf, Super, SuperAngle, super-error-at, Import, Constructor, Name, Reserved, Unsupported, End, Delimiters, Tag, Slash, Regex
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body, Items, GroupCalls, ListCalls
 from Rattle.seedbed_typescript.specs.Goals use Calls, one, empty, chain, decorated-class
@@ -48,7 +48,8 @@ pub data Primary (ctor : Bool) (a : Parser) : Parser → Step → Type 0 where
         Reserved a →
         Reject 1109 a b e → Primary ctor a b (Err e)
     name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary ctor a b r
-    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported ctor a n → Reject 1109 a b e → Primary ctor a b (Err e)
+    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported ctor a n →
+        b ≡ a × e ≡ missing-expression a → Primary ctor a b (Err e)
 
 abbrev pub PrimaryCalls : Bool → {ctor : Bool} {a b : Parser} {r : Step} → Primary ctor a b r → Calls
 PrimaryCalls _ (literal _ _) = empty

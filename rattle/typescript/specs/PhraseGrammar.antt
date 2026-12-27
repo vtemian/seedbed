@@ -4,9 +4,9 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use Goal, Need, seq, condition, required
 from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
-from Rattle.seedbed_typescript.specs.ConditionRules cap use left-error, tested
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
-from Rattle.seedbed_typescript.specs.Phrases use Match, calls, terminal, call, propagate, restore, stop, next
+from Rattle.seedbed_typescript.specs.Phrases use Match, calls, opened, absent, terminal, call, propagate, restore, stop, next
 use Rattle.seedbed_typescript.specs.Phrases as phrase
 from Rattle.seedbed_typescript.specs.Induction cap use agreement
 
@@ -20,6 +20,9 @@ use Rattle.seedbed_typescript.specs.BlockDriver as blocks
 from Rattle.seedbed_typescript.specs.StatementEntry cap use BodyError
 from Rattle.seedbed_typescript.specs.Grammar use Reject
 from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
+
+missing-open : (a b : Parser) (e : Diagnostic) → Opening a b (Err e) ↔ phrase.Missing a b e
+missing-open a b e = grind
 
 winner : (a : Parser) (e out : Diagnostic) → bodies.Winner a e out ↔ out ≡ forms.absent a e
 winner a e out = grind
@@ -93,12 +96,13 @@ expand body eq (forms.restricted-depth bad k limit h) children =
     branch body eq (bodies.exhausted bad k limit h) children
 expand body eq (forms.missing-body {a = a} {b} {e} bad k err) children =
     branch body eq (bodies.invalid bad k ((refusal a b e).1 err)) children
-expand test eq (left-error d) _ = branch test eq (stop (terminal d)) (λ _ h. absurd h)
+expand (test {a} {b}) eq (left-error {e = e} d) _ =
+    branch test eq (stop (absent ((missing-open a b e).0 d))) (λ _ h. absurd h)
 expand test eq (tested d (bad-sequence _)) children =
-    branch test eq (next (terminal d) (stop (propagate call)))
+    branch test eq (next (opened d) (stop (propagate call)))
         (λ c h. elim h [ | inl bad ↦ absurd bad | inr path ↦ children c path ])
 expand test eq (tested d (grouped {x} _ close)) children =
-    branch test eq (next (terminal d) (next (restore {b = x} call) (terminal close)))
+    branch test eq (next (opened d) (next (restore {b = x} call) (terminal close)))
         (λ c h. elim h [ | inl bad ↦ absurd bad | inr (inl path) ↦ children c path | inr (inr bad) ↦ absurd bad ])
 
 pub derive : {g : Goal} → Run g → Tree g
@@ -123,11 +127,12 @@ collapse body (bodies.exhausted bad k limit h) children =
     node (forms.restricted-depth bad k limit h) children
 collapse (body {a} {b}) (bodies.invalid {e = e} bad k h) children =
     node (forms.missing-body bad k ((refusal a b e).0 h)) children
-collapse test (stop (terminal d)) _ = node (left-error d) (λ _ h. absurd h)
-collapse test (next {p = q} (terminal d) (stop (propagate call))) children =
+collapse (test {a} {b}) (stop {e = e} (absent d)) _ =
+    node (left-error ((missing-open a b e).1 d)) (λ _ h. absurd h)
+collapse test (next {p = q} (opened d) (stop (propagate call))) children =
     let child = children _ (inr refl) in
     node (tested {q = q} d (bad-sequence (project child))) (λ _ h. rw h child)
-collapse test (next {p = q} (terminal d) (next (restore {b = x} call) (terminal close))) children =
+collapse test (next {p = q} (opened d) (next (restore {b = x} call) (terminal close))) children =
     let child = children _ (inr (inl refl)) in
     node (tested {q = q} d (grouped {x = x} (project child) close)) (λ _ h. rw h child)
 

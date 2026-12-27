@@ -533,7 +533,15 @@ fn condition(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.expect(OPEN_PAREN)?;
+    if let Err(error) = p.expect(OPEN_PAREN) {
+        let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+        let report = if at_end && matches!(error.code, 1005 | 1010) && p.end < error.offset {
+            Diagnostic { code: 1109, offset: p.end }
+        } else {
+            error
+        };
+        return Err(report);
+    }
     grouped(p, CLOSE_PAREN)
 }
 
@@ -562,7 +570,8 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
         if let Err(error) = condition(p) {
             let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
             let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
-            let tied = error.code == 1110 && error.offset == p.end && p.end < p.token.start;
+            let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
+            let tied = error.code == 1110 && error.offset == p.end && trivia;
             let report = if at_end && (earlier || tied) {
                 Diagnostic { code: 1109, offset: p.end }
             } else {

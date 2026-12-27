@@ -154,6 +154,61 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'primary-eof' || recovery === 'condition-recovery') {
+      const endings = ['', ' ', '\n', ' /*good*/', ' /*bad']
+      const incomplete = [
+        ' (', ' (a', ' (a,', ' (a +', ' (a.', ' (a;', ' (a ?', ' (a ? b :', ' ([', ' (a[',
+        ' (a &&', ' (a ||', ' (a ? b', ' (a ? b : c', ' (a,b,', ' ((a,', ' (f(', ' (x =>',
+        ' (x => y', ' (++', ' (x as A,'
+      ]
+      const cases = []
+      const heads = ['do {} while', 'switch']
+      if (recovery === 'condition-recovery') {
+        heads.push('if', 'while', 'with')
+        incomplete.push('', ' (a as')
+      }
+      for (const head of heads) {
+        for (const part of incomplete) {
+          for (const end of endings) cases.push([head + part + end, 1])
+        }
+      }
+      if (recovery !== 'condition-recovery') {
+        for (const head of ['const π =', 'x +=', 'new', 'π &&', 'x =>', 'a ? b :', 'x = /z/ +', 'x,']) {
+          for (const end of [...endings, ' //eof', ' /*π*/ ;', ' #']) cases.push([head + end, 1])
+          cases.push([head + ' Ω;', 0])
+        }
+      }
+      for (const [i, [source, status]] of cases.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('primary-eof-' + i, source, status, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'condition-opener') {
+      const heads = ['if', 'while', 'with', 'switch', 'do {} while']
+      const tails = ['', ' ', '\n', ' /*good*/', '/*π*/', ' /*bad', '/*bad', '//comment', ' x', ' ;', ' )', ' (a']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('condition-opener-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'missing-type-eof') {
+      const heads = [
+        'type X =', 'type X = A |', 'const x:', 'function f(x:', 'const x = a as',
+        'const x = a satisfies', 'interface A { x:', 'function f<T extends'
+      ]
+      for (const kw of ['if', 'while', 'with', 'switch', 'do {} while']) {
+        for (const op of ['as', 'satisfies']) heads.push(kw + ' (π ' + op)
+      }
+      const tails = ['', ' ', ' /*bad', '/*bad', '/*π*/', ' /*π*/ ', '\n', ' //comment', '//comment', '/**']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('missing-type-eof-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'condition-eof') {
       const endings = ['', ' ', '\n', ' /*π*/', ' /*open']
       const incomplete = [
@@ -2830,7 +2885,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'required-eof', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

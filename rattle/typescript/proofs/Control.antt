@@ -12,20 +12,20 @@ from RattleGenerated.Prelude use inl, inr
 from RattleGenerated.Prelude use ◌≡◌, false
 from Rattle.seedbed_typescript.specs.Grammar use enter, mark
 
-pub parser-statement-condition-returns-in_err-expect-clause-run :
-    needs.parser-statement-condition-returns-in_err-expect-clause-run-goal
-parser-statement-condition-returns-in_err-expect-clause-run known =
+pub parser-statement-condition-returns-in-Err-clause-run :
+    needs.parser-statement-condition-returns-in-Err-clause-run-goal
+parser-statement-condition-returns-in-Err-clause-run known =
     links.checked-test (rules.left-error (grind)) tt
 
-pub parser-statement-condition-returns-in_err-expect-clause-grammar :
-    needs.parser-statement-condition-returns-in_err-expect-clause-grammar-goal
-parser-statement-condition-returns-in_err-expect-clause-grammar known =
-    phrases.checked (parser-statement-condition-returns-in_err-expect-clause-run known)
+pub parser-statement-condition-returns-in-Err-clause-grammar :
+    needs.parser-statement-condition-returns-in-Err-clause-grammar-goal
+parser-statement-condition-returns-in-Err-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-in-Err-clause-run known)
 
-pub parser-statement-condition-returns-in_err-expect-clause-derivation :
-    needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
-parser-statement-condition-returns-in_err-expect-clause-derivation known =
-    links.project (parser-statement-condition-returns-in_err-expect-clause-run known)
+pub parser-statement-condition-returns-in-Err-clause-derivation :
+    needs.parser-statement-condition-returns-in-Err-clause-derivation-goal
+parser-statement-condition-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-condition-returns-in-Err-clause-run known)
 
 pub parser-statement-condition-returns-clause-run :
     needs.parser-statement-condition-returns-clause-run-goal

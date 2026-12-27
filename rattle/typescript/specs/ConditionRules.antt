@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, ltb, ◌||◌, ◌&&◌, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod ConditionRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use length, inl, inr
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close, issue
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Sequence, Group
 from Rattle.seedbed_typescript.specs.ItemRules cap use GroupCalls
 from Rattle.seedbed_typescript.specs.VariableRules cap use Variable
@@ -12,8 +12,19 @@ from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, binding-variab
 abbrev pub More : Parser → Type 0
 More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
 
+abbrev pub opening-error : Parser → Diagnostic
+opening-error a =
+    let e = issue a.token 1005 in
+    let at-end = eqb a.token.kind 1 || eqb a.token.kind 3 in
+    let candidate = eqb e.code 1005 || eqb e.code 1010 in
+    cond (at-end && candidate && ltb a.end e.offset) record { code = 1109; offset = a.end } e
+
+abbrev pub Opening : Parser → Parser → Step → Type 0
+Opening a b (Ok _) = Expect 21 a b (Ok tt)
+Opening a b (Err e) = ¬ (a.token.kind ≡ 21) × b ≡ a × e ≡ opening-error a
+
 pub data Condition (a : Parser) : Parser → Step → Type 0 where
-    left-error : {b : Parser} {e : Diagnostic} → Expect 21 a b (Err e) → Condition a b (Err e)
+    left-error : {b : Parser} {e : Diagnostic} → Opening a b (Err e) → Condition a b (Err e)
     tested : {q b : Parser} {r : Step} → Expect 21 a q (Ok tt) → Group 22 q b r → Condition a b r
 
 abbrev pub Flow : ℕ → Type 0
