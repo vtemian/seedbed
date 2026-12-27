@@ -938,7 +938,7 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
 
 pub(super) fn scan(src: &[u8], state: &Parser) -> Table {
     let mut t = Table {
-        entries: Vec::new(),
+        entries: Vec::with_capacity(state.nodes.len()),
     };
     let mut i = 0;
     while i < state.nodes.len() {

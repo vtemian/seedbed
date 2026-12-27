@@ -162745,9 +162745,11 @@ def parser.reader.logical
 /-- [seedbed_typescript::parser::reader::copied]:
     Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 46:0-54:1 -/
 def parser.reader.copied (item : token.Token) : Result token.Token := do
+  let i := alloc.vec.Vec.len item.leading
+  let v := alloc.vec.Vec.with_capacity token.Trivia i
   let s := alloc.vec.Vec.deref item.leading
-  let v ← parser.reader.join (alloc.vec.Vec.new token.Trivia) s
-  ok { item with leading := v }
+  let v1 ← parser.reader.join v s
+  ok { item with leading := v1 }
 
 /-- [seedbed_typescript::parser::reader::same_mode]:
     Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 42:0-44:1 -/
@@ -205782,13 +205784,13 @@ partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::memory::blank]:
     Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 145:0-151:1 -/
-@[reducible]
 def parser.driver.memory.blank
   (rows : Std.Usize) :
   Result (alloc.vec.Vec (Option parser.driver.memory.Missed))
   := do
-  parser.driver.memory.blank_loop rows (alloc.vec.Vec.new (Option
-    parser.driver.memory.Missed))
+  let slots :=
+    alloc.vec.Vec.with_capacity (Option parser.driver.memory.Missed) rows
+  parser.driver.memory.blank_loop rows slots
 
 /-- [seedbed_typescript::parser::driver::memory::sufficient_depth]:
     Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 154:0-159:1
@@ -211991,10 +211993,10 @@ def parser.driver.tokens.Tokens.new
   (src : Slice Std.U8) (mode : token.Mode) :
   Result parser.driver.tokens.Tokens
   := do
-  let slots ←
-    parser.driver.tokens.Tokens.new_loop src mode (alloc.vec.Vec.new
-      parser.reader.Ahead)
-  ok { slots }
+  let slots :=
+    alloc.vec.Vec.with_capacity parser.reader.Ahead parser.driver.tokens.SLOTS
+  let slots1 ← parser.driver.tokens.Tokens.new_loop src mode slots
+  ok { slots := slots1 }
 
 /-- [seedbed_typescript::parser::driver::tokens::{seedbed_typescript::parser::driver::tokens::Tokens}::load]:
     Source: 'crates/seedbed_typescript/src/parser/driver/tokens.rs', lines 21:4-26:5 -/
@@ -228891,21 +228893,21 @@ def parser.full.file_module.inspect
     Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 944:4-948:5 -/
 @[rust_loop]
 def parser.full.file_module.scan_loop
-  (src : Slice Std.U8) (state : parser.full.Parser)
-  (v : alloc.vec.Vec parser.full.file_module.Row) (i : Std.Usize) :
+  (src : Slice Std.U8) (v : alloc.vec.Vec parser.full.Node)
+  (v1 : alloc.vec.Vec parser.full.file_module.Row) (i : Std.Usize) :
   Result (alloc.vec.Vec parser.full.file_module.Row)
   := do
-  let i1 := alloc.vec.Vec.len state.nodes
+  let i1 := alloc.vec.Vec.len v
   if i < i1
   then
     let n ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        parser.full.Node) state.nodes i
-    let row ← parser.full.file_module.inspect src { entries := v } i n
-    let v1 ← alloc.vec.Vec.push v row
+        parser.full.Node) v i
+    let row ← parser.full.file_module.inspect src { entries := v1 } i n
+    let v2 ← alloc.vec.Vec.push v1 row
     let i2 ← i + 1#usize
-    parser.full.file_module.scan_loop src state v1 i2
-  else ok v
+    parser.full.file_module.scan_loop src v v2 i2
+  else ok v1
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::scan]:
@@ -228914,10 +228916,10 @@ def parser.full.file_module.scan
   (src : Slice Std.U8) (state : parser.full.Parser) :
   Result parser.full.file_module.Table
   := do
-  let v ←
-    parser.full.file_module.scan_loop src state (alloc.vec.Vec.new
-      parser.full.file_module.Row) 0#usize
-  ok { entries := v }
+  let i := alloc.vec.Vec.len state.nodes
+  let v := alloc.vec.Vec.with_capacity parser.full.file_module.Row i
+  let v1 ← parser.full.file_module.scan_loop src state.nodes v 0#usize
+  ok { entries := v1 }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::hints]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 274:4-280:5 -/
@@ -230537,9 +230539,11 @@ def trace.Trace.token
     Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 9:0-17:1 -/
 def parser.full.file_trace.duplicate
   (item : token.Token) : Result token.Token := do
+  let i := alloc.vec.Vec.len item.leading
+  let v := alloc.vec.Vec.with_capacity token.Trivia i
   let s := alloc.vec.Vec.deref item.leading
-  let v ← parser.reader.join (alloc.vec.Vec.new token.Trivia) s
-  ok { item with leading := v }
+  let v1 ← parser.reader.join v s
+  ok { item with leading := v1 }
 
 /-- [seedbed_typescript::parser::full::file_trace::append]: loop 0:
     Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 21:4-29:1 -/

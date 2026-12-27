@@ -40,7 +40,7 @@ pub(super) struct Attempt {
 pub(super) struct Memory {
     limit: Option<usize>,
     size: usize,
-    rows: Vec<Option<Missed>>,
+    rows: Vec<Option<Box<Missed>>>,
 }
 
 fn guess(rule: Rule) -> Option<Guess> {
@@ -142,8 +142,8 @@ fn size(length: usize) -> usize {
     SPREAD * WAYS
 }
 
-fn blank(rows: usize) -> Vec<Option<Missed>> {
-    let mut slots = Vec::new();
+fn blank(rows: usize) -> Vec<Option<Box<Missed>>> {
+    let mut slots = Vec::with_capacity(rows);
     while slots.len() < rows {
         slots.push(None);
     }
@@ -205,8 +205,8 @@ impl Memory {
         if self.rows.is_empty() {
             return false;
         }
-        if let Some(old) = self.rows[index(&attempt.missed) % self.rows.len()] {
-            return same(&old, &attempt.missed);
+        if let Some(old) = &self.rows[index(&attempt.missed) % self.rows.len()] {
+            return same(old, &attempt.missed);
         }
         false
     }
@@ -217,7 +217,7 @@ impl Memory {
         }
         if !self.rows.is_empty() {
             let i = index(&missed) % self.rows.len();
-            self.rows[i] = Some(missed);
+            self.rows[i] = Some(Box::new(missed));
         }
     }
 

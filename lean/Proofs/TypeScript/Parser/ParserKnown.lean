@@ -68,7 +68,7 @@ theorem join_spec (a : alloc.vec.Vec token.Trivia) (b : Slice token.Trivia)
 
 private theorem copied_spec (t : token.Token) :
     copied t ⦃ out => specToken out = specToken t ⦄ := by
-  unfold copied
+  unfold copied alloc.vec.Vec.with_capacity
   have deref : (alloc.vec.Vec.deref t.leading).val = t.leading.val := by simp [alloc.vec.Vec.deref]
   step with join_spec (alloc.vec.Vec.new token.Trivia) (alloc.vec.Vec.deref t.leading)
     (by simp [deref]) as ⟨leading, eq⟩

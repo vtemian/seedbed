@@ -177,7 +177,7 @@ private theorem place_spec {src : Source} {m : Memory} (sound : m.Sound src) {x 
 
 theorem insert_spec {src : Source} {m : Memory} (sound : m.Sound src) {x : Missed}
     (fact : Fact src x) : m.insert x ⦃ out => out.Sound src ⦄ := by
-  unfold Memory.insert
+  unfold Memory.insert blank alloc.vec.Vec.with_capacity
   simp only [alloc.vec.Vec.is_empty, Std.bind_ok]
   split
   · apply WP.spec_bind (blank_loop_spec m.size (alloc.vec.Vec.new (Option Missed)) (by simp))
