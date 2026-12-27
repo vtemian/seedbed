@@ -3,6 +3,7 @@ import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import native_actions
 import native_atoms
@@ -5827,6 +5828,42 @@ class ImplementationLinks(unittest.TestCase):
             native_xid.tables("")
         with self.assertRaisesRegex(ValueError, "unexpected comparison"):
             native_xid.parameterize("ordered", "abbrev pub ordered : (a : ℕ) → Bool\nordered a = true")
+
+    def public_package(self):
+        for path in ("src/lexer.rt", "src/parser.rt", "src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_file.parse(self.root, native_model.paths)
+        native_rules.public_rule(self.root, native_model.paths)
+        native_check.whole_check(self.root, native_model.paths)
+        native_check.whole_correct(self.root, native_model.paths)
+
+    def test_final_package_rejects_an_omitted_tokenizer_link(self):
+        self.public_package()
+        with patch.object(native_model, "assemble"):
+            with self.assertRaisesRegex(ValueError, "tokenize.startup_model"):
+                native_model.prepare(None, None, self.root)
+            native_model.token_startup(self.root)
+            native_model.prepare(None, None, self.root)
+
+    def test_public_contracts_reject_wrong_scope_and_weakened_statements(self):
+        self.public_package()
+        native_model.token_startup(self.root)
+        native_model.check_public_contracts(self.root)
+        for (file, name), clauses in native_model.PUBLIC_CONTRACTS.items():
+            path = self.root / f"src/{file}.rt"
+            original = path.read_text()
+            before, after = original.split(f"pub fn {name}(")
+            for label, statement in clauses.items():
+                with self.subTest(name=name, label=label):
+                    module, predicate = statement.split(".", 1)
+                    clause = f"    ensures {label} {{ {module.lower()}.{predicate} }}"
+                    for replacement in ("", f"    ensures {label} {{ ⊤ }}",
+                                        f"    requires {{ ⊥ }}\n{clause}"):
+                        path.write_text(f"{before}pub fn {name}(" + after.replace(clause, replacement, 1)
+                                        + "\n" + clause + "\n")
+                        with self.assertRaisesRegex(ValueError, name):
+                            native_model.check_public_contracts(self.root)
+                    path.write_text(original)
 
     def test_tokenize_links_both_early_errors_and_the_initial_loop_state(self):
         lexer = self.root / "src/lexer.rt"

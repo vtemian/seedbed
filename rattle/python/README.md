@@ -4147,6 +4147,12 @@ Witness generation and native linking recheck these hashes and both
 diagnostic files. Rerun `check` in a fresh directory for older results
 or if a run was interrupted before publication.
 
+After all native package transformations, `check_public_contracts`
+checks each required public postcondition against a separate inventory.
+It requires the named function, totality, the exact predicate and its
+arguments, and the import that resolves the predicate. The executable
+source comparison alone cannot detect an omitted postcondition.
+
 The first comparison reads the theorem types in the pinned translator's
 `LNDUMP1` format. It compares elaborated expressions structurally, using
 bound variable indices and fully qualified constant names. The two

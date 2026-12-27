@@ -2638,6 +2638,46 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           evidence=action, domain="compound")
 
 
+PUBLIC_CONTRACTS = {
+    ("lexer", "tokenize"): {
+        "startup_model": "Whole.Public source.now result",
+    },
+    ("parser", "parse_rule"): {
+        "model": "PublicRule.Public source.now tokens.now rule result",
+    },
+    ("parser", "parse"): {
+        "whole": "WholeFile.Parse source.now tokens.now result",
+        "correct": "WholeCorrect.Parsed source.now tokens.now result",
+    },
+    ("check", "check"): {
+        "exact": "WholeCheck.Alone source.now tokens.now arena.now result",
+    },
+    ("check", "parse_checked"): {
+        "exact": "WholeCheck.Outcome source.now tokens.now result",
+        "correct": "WholeCorrect.Correct source.now tokens.now result",
+    },
+}
+
+
+def check_public_contracts(target):
+    for (file, name), required in PUBLIC_CONTRACTS.items():
+        source = (target / f"src/{file}.rt").read_text().partition(port_runtime.TESTS)[0]
+        header = f"#[total]\npub fn {name}("
+        if source.count(header) != 1:
+            raise ValueError(f"expected one total public definition of {name}")
+        _, body = source.split(header)
+        contract, brace, _ = body.partition("\n{\n")
+        if not brace or re.search(r"\b(fn|requires|total_if|panics_only_if)\b", contract):
+            raise ValueError(f"expected unconditional contract on {name}")
+        for label, statement in required.items():
+            module, predicate = statement.split(".", 1)
+            alias = module.lower()
+            use = f"ghost {{ use Rattle.seedbed_python.specs.{module} as {alias} }};"
+            clause = f"    ensures {label} {{ {alias}.{predicate} }}"
+            if source.splitlines().count(use) != 1 or contract.splitlines().count(clause) != 1:
+                raise ValueError(f"expected {name}.{label} to require {statement}")
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -8887,6 +8927,11 @@ def lex_step(target):
 
 
 def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
+    assemble(folder, result, target, keyword_table=keyword_table, select_sign=select_sign)
+    check_public_contracts(target)
+
+
+def assemble(folder, result, target, *, keyword_table, select_sign):
     keyword_table = keyword_table or select_sign
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
