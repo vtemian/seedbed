@@ -102,6 +102,13 @@ all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence.
 
+For ASCII-starting names of two to eight bytes, the packed batch lexer
+uses the first byte, last byte and length to select a keyword candidate.
+It compares the entire name as a zero-padded word. Name bytes cannot
+include NUL. With fewer than eight bytes left in the source it calls the
+ordinary classifier. Generation checks that every keyword kind is present
+and that no two spellings compete for the same slot.
+
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
 File reads remain outside the parser timer. In the default mode, the first
