@@ -2667,6 +2667,17 @@ child agreements for recursive constructors, groups, collections, functions, cla
 templates. Changing the implementation to close a meta-property as a parenthesized
 expression failed the derivation and tree proofs.
 
+A missing primary expression at EOF uses the beginning of trailing
+trivia for TS1109. The compiler's `createIdentifier` calls
+`createMissingNode` with `reportAtCurrentPosition` at EOF. Rattle
+represents an unterminated block comment as a scanner error token, so
+[AtomStart.missing-expression](specs/AtomStart.antt) also takes the
+preceding end for that token. On all other tokens `missing-at-end`
+proves the ordinary diagnostic, including scanner error precedence.
+This covers an absent operand in `switch (a + /*open` as well as a
+standalone initializer like `const π = //comment`. The `primary-eof`
+group compares 564 TS and TSX cases including valid continuations.
+
 [TypeListProof](specs/TypeListProof.antt) distinguishes heritage type arguments from a
 speculative list, and proves agreement of the instantiation member test, including lookahead
 after `?.`. [InvocationProof](specs/InvocationProof.antt) handles the three invocation forms.
