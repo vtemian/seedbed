@@ -105,6 +105,13 @@ only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence. The lexer counts discarded
 trivia separately and reserves the existing 200 bracket slots inline.
 
+During lexing, the batch parser records whether any token could fail the
+mixed bytes, conversion, escape or integer length checks. A bytes literal,
+an uncertain conversion, a potentially invalid escape or an oversized
+number requests the full checks in their original order. Other streams
+avoid a second walk over the tokens. A caller supplying its own tokens
+always gets the full checks.
+
 The batch loop scans ASCII name continuations until it needs the Unicode
 scanner. It emits a single digit directly only before EOF or an ASCII
 separator other than a dot. Radix prefixes, underscores, decimal points,

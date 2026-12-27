@@ -24,6 +24,52 @@ mod batch_tests {
         kept.capacity()
     }
 
+    fn screen(text: &str, required: bool, accepted: bool) {
+        let source = text.as_bytes();
+        let Ok((tokens, _, needs_checks)) = crate::lexer::run_batch(source, None, true) else {
+            panic!("lexer");
+        };
+        assert_eq!(needs_checks, required);
+        assert_eq!(super::check_tokens(source, &tokens).is_ok(), accepted);
+        let mut buffers = ParseBuffers::new();
+        assert_eq!(matches!(parse_batch(source, &mut buffers), Ok(Ok(_))), accepted);
+    }
+
+    #[test]
+    fn lexer_flags_streams_that_can_fail_token_checks() {
+        for text in [
+            "x = 123\n", "'\\\\x'", "f'{x!r}'", "t'{x!s}'", "f'{x!a:>3}'", "'\\nα'",
+        ] {
+            screen(text, false, true);
+        }
+        for text in ["r'\\x'", "b'a' rb'b'", "'\\x41'", "rf'\\x{x}'"] {
+            screen(text, true, true);
+        }
+        for text in [
+            "'a' b'b'", "Br'a' 'b'", "f'{x!rs}'", "t'{x!z}'", "f'{x! r}'",
+            "'\\x'", "'''\\x'''", "'\\u12'", "'\\U00110000'", "'\\N{}'",
+            "f'{x:\\x}'", "t'\\u12{x}'", "rf'{f\"\\x\"}'", "'\\x'\n'fine'",
+        ] {
+            screen(text, true, false);
+        }
+        let mut digits = String::new();
+        while digits.len() < super::MAX_INT_DIGITS {
+            digits.push('1');
+        }
+        screen(&digits, false, true);
+        digits.push('1');
+        screen(&digits, true, false);
+    }
+
+    #[test]
+    fn batch_retains_token_check_priority() {
+        let mut buffers = ParseBuffers::new();
+        assert!(matches!(parse_batch(b"f'{x!z}'\n'a' b'b'\n", &mut buffers),
+            Ok(Err(crate::ParseError::InvalidSyntax { offset: 13 }))));
+        assert!(matches!(parse_batch(b"'\\x'\nf'{x!z}'\n", &mut buffers),
+            Ok(Err(crate::ParseError::InvalidSyntax { offset: 10 }))));
+    }
+
     #[test]
     fn owned_input_can_still_include_trivia() {
         let source = b"# before\nx # after\n";
