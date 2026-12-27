@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, List, length, [], Bool, Option, Some, None, Result, Ok, Err, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.SyntaxOrder use Check, Issue, All, First, sibling, root, child
+from Rattle.seedbed_typescript.specs.SyntaxScan use Clean, conflict
+from Rattle.seedbed_typescript.specs.TypeChecks use Local
+use Rattle.seedbed_typescript.specs.TypeChecks as checks
+from Rattle.seedbed_typescript.specs.File use Checked
+from Rattle.seedbed_typescript.specs.CheckedFile use Agrees
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, exact
+from Rattle.seedbed_typescript.specs.ActionResult use Stable
+from Rattle.seedbed_typescript.specs.TreeShape use Well
+use Rattle.seedbed_typescript.specs.StatementOrder as order
+
+selected : {test : Check} {p : Issue → Type 0} {x : Issue} {v : View} →
+    First test x v → All test p v → p x
+unfolding All
+selected (sibling win _ _) every = selected win every.0
+selected {x = x} (root _ hit _ _) every = every.1 x hit
+selected (child _ _ win) every = selected win every.2
+
+pub unique : {r : Bool} {x y : Issue} {v : View} →
+    First (Local r) x v → First (Local r) y v → x ≡ y
+unique (sibling a _ _) (sibling b _ _) = unique a b
+unique (sibling a b _) (root c d _ _) = absurd (grind only (selected a c, b _ d))
+unique (sibling a _ b) (child c _ d) = absurd (grind only (selected a c, selected d b))
+unique (root a b _ _) (sibling c d _) = absurd (grind only (selected c a, d _ b))
+unique (root _ a _ _) (root _ b _ _) = grind only (a, b)
+unique (root _ a _ b) (child _ c d) = absurd (grind only (c _ a, selected d b))
+unique (child a _ b) (sibling c _ d) = absurd (grind only (selected c a, selected b d))
+unique (child _ a b) (root _ c _ d) = absurd (grind only (a _ c, selected b d))
+unique (child _ _ a) (child _ _ b) = unique a b
+
+abbrev pub Output : Type 0
+Output = Result (Result (List Node) Issue) Diagnostic
+
+abbrev pub Tree : List ℕ → Bool → View → Type 0
+Tree s tsx v = Stable s tsx v × Well (length s) v × order.File s v
+
+abbrev pub Exact : List ℕ → Bool → Bool → Output → Type 0
+Exact s tsx r out =
+    ((e : Diagnostic) → out ≡ Err e ↔ Checked s tsx (Err e)) ×
+    ((xs : List Node) → out ≡ Ok (Ok xs) ↔
+        ((v : View) × Tree s tsx v × Clean (Local r) v × xs ≡ encode v [])) ×
+    ((x : Issue) → out ≡ Ok (Err x) ↔
+        ((v : View) × Tree s tsx v × First (Local r) x v))
+
+pub error : {s : List ℕ} {tsx r : Bool} {e : Diagnostic} →
+    Agrees s tsx (Err e) → Exact s tsx r (Err e)
+error {r = r} d =
+    (λ x. (λ eq. (d.1 (Err x)).0 (grind only (eq)),
+           λ bad. grind only ((d.1 (Err x)).1 bad)),
+     λ xs. (λ eq. absurd (grind only (eq)),
+            λ good. absurd (grind only ((d.2.1 good.0).1 good.1))),
+     λ x. (λ eq. absurd (grind only (eq)),
+           λ bad. absurd (grind only ((d.2.1 bad.0).1 bad.1))))
+
+pub accepted : {s : List ℕ} {tsx r : Bool} {xs : List Node} →
+    Agrees s tsx (Ok xs) → checks.Result r xs None → Exact s tsx r (Ok (Ok xs))
+accepted {xs = xs} d run =
+    let t = (d.2.0 xs).0 refl in
+    let clear = (run t.0 ((exact t.0 xs).0 t.2)).0.0 refl in
+    (λ e. (λ eq. absurd (grind only (eq)), λ bad. absurd (grind only ((d.1 (Err e)).1 bad))),
+     λ ys. (λ eq. (t.0, t.1, clear, grind only (eq, t.2)),
+            λ good. grind only ((d.2.1 good.0).1 good.1, good.3)),
+     λ x. (λ eq. absurd (grind only (eq)),
+           λ bad.
+              let rows : xs ≡ encode bad.0 [] = grind only ((d.2.1 bad.0).1 bad.1) in
+              absurd (conflict bad.2 ((run bad.0 ((exact bad.0 xs).0 rows)).0.0 refl))))
+
+pub rejected : {s : List ℕ} {tsx r : Bool} {xs : List Node} {x : Issue} →
+    Agrees s tsx (Ok xs) → checks.Result r xs (Some x) → Exact s tsx r (Ok (Err x))
+rejected {xs = xs} {x} d run =
+    let t = (d.2.0 xs).0 refl in
+    let winner = (run t.0 ((exact t.0 xs).0 t.2)).1 x refl in
+    (λ e. (λ eq. absurd (grind only (eq)), λ bad. absurd (grind only ((d.1 (Err e)).1 bad))),
+     λ ys. (λ eq. absurd (grind only (eq)),
+            λ good.
+                let rows : xs ≡ encode good.0 [] = grind only ((d.2.1 good.0).1 good.1) in
+                absurd (conflict ((run good.0 ((exact good.0 xs).0 rows)).1 x refl) good.2)),
+     λ y. (λ eq. let same : x ≡ y = grind only (eq) in (t.0, t.1, rw (← same) winner),
+           λ bad.
+              let rows : xs ≡ encode bad.0 [] = grind only ((d.2.1 bad.0).1 bad.1) in
+              grind only (unique ((run bad.0 ((exact bad.0 xs).0 rows)).1 x refl) bad.2)))

@@ -34,6 +34,7 @@ pub mod DescendantScan
 pub mod SyntaxOrder
 pub mod SyntaxScan
 pub mod TypeChecks
+pub mod SyntaxFile
 pub mod ModuleIndicator
 pub mod MetaProperty
 pub mod ExternalFile
