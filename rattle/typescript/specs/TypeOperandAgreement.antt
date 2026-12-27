@@ -1,7 +1,11 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, Ok, ◌↔◌, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌, ◌<◌, ◌+◌
 mod TypeOperandAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use last, mark, enter
+from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.DocScan use bounds
+use Rattle.seedbed_typescript.specs.TypeChecks as checks
 from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
@@ -29,7 +33,8 @@ use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 
 pub data Shape : View → Type 0 where
     atom : {i j k : ℕ} {kids : View} → Base k → (Reference k → Layout k kids) →
-        (k ≡ 315 → One ts.TypeNode kids) → (313 ≤ k × k ≤ 316 → Layout k kids) →
+        (k ≡ 315 → One ts.TypeNode kids × ¬ (checks.Postfix i kids)) →
+        (313 ≤ k × k ≤ 316 → Layout k kids) →
         Shape (add nil k i j kids)
     parameter : {i j : ℕ} {kids : View} → Layout 196 kids → Inferred j kids → Shape (add nil 196 i j kids)
     operator : {i j : ℕ} {kids : View} → Shape kids → Layout 199 kids → Shape (add nil 199 i j kids)
@@ -37,7 +42,7 @@ pub data Shape : View → Type 0 where
     indexed : {i j : ℕ} {obj key : View} → Shape obj → One ts.TypeNode key → Layout 200 (join obj key) →
         Shape (add nil 200 i j (join obj key))
     doc : {i j k : ℕ} {kids : View} → Shape kids → (k ≡ 315) ⊎ (k ≡ 316) →
-        Layout k kids → Shape (add nil k i j kids)
+        Layout k kids → checks.Postfix i kids → Shape (add nil k i j kids)
 
 pub type : {v : View} → Shape v → One ts.TypeNode v
 type (atom {k = k} h _ _ _) = row ((kinds.type-node cap k).1 (inl (inl (inl (inl h)))))
@@ -45,7 +50,7 @@ type (parameter _ _) = row (grind)
 type (operator _ _) = row (grind)
 type (array _ _) = row (grind)
 type (indexed _ _ _) = row (grind)
-type (doc _ h _) = row (grind only (h))
+type (doc _ h _ _) = row (grind only (h))
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = (v : View) × Shape v × Output a b v
@@ -53,13 +58,34 @@ Meaning a b = (v : View) × Shape v × Output a b v
 ref-kind : {a b : Parser} → Ref NamedSyntax (mark a) a b (Ok tt) → Reference (last b).kind
 ref-kind (reference-end _ _ end) = grind only (end, with_elements)
 
+abbrev pub MarkerSuffix : {a b : Parser} → Postfix BaseSyntax a b → Bool
+MarkerSuffix (atom-type _ _) = false
+MarkerSuffix (suffix-type _ (inl _) _) = true
+MarkerSuffix (suffix-type _ (inr _) _) = false
+
+abbrev pub Marked : Parser → Bool → View → Type 0
+Marked _ _ nil = ⊥
+Marked a suffix (add _ k i j kids) =
+    (k ≡ 315) ⊎ (k ≡ 316) → One ts.TypeNode kids ×
+        (Valid (point a) → (restricted : Bool) →
+            ((suffix ≡ true) ↔ checks.Postfix i kids) ×
+            checks.Local restricted k i j kids (i, cond suffix 326 325, j))
+
+abbrev Chain : {a b : Parser} → Postfix BaseSyntax a b → Type 0
+Chain {a} {b} d = (v : View) × Shape v × Output a b v × checks.Postfix a.token.start v × Marked a (MarkerSuffix d) v
+
 prefix : {a b : Parser} → (d : Nullable (mark a) a b (Ok tt)) →
     ((g : Goal) → Need (NullableCalls d) g → Run g) → (last b).kind ≡ 315 →
-    (v : View) × One ts.TypeNode v × Output a b (add nil 315 a.token.start b.end v)
+    (v : View) × One ts.TypeNode v × Output a b (add nil 315 a.token.start b.end v) ×
+        ¬ (checks.Postfix a.token.start v)
 prefix (unknown-type _ _ end) _ eq = absurd (grind only (end, eq, with_elements))
 prefix {a} {b} (nullable-type {p} {x} move _ entry end) next _ =
-    let t = child p x entry (next (typed true p x (Ok tt)) refl) in
-    (t.0, t.1, finish a x b 315 (grind only (move.2, t.2)) end)
+    let sub = next (typed true p x (Ok tt)) refl in
+    let t = child p x entry sub in
+    let root = target p x entry (run sub).0 in
+    let same = agree p x t.2 root.2 in
+    let later : a.token.start < p.token.start = grind only ((bounds move.1.1).0.0) in
+    (t.0, t.1, finish a x b 315 (grind only (move.2, t.2)) end, rw same (grind only (later)))
 
 all-type : (a b : Parser) → (a.token.kind ≡ 42) ⊎ (a.token.kind ≡ 67) → Star a b (Ok tt) →
     Output a b (add nil 313 a.token.start b.end nil)
@@ -82,7 +108,8 @@ unknown (nullable-type _ _ _ end) eq = absurd (grind only (end, eq, with_element
 
 non-null : {a b : Parser} → (d : Bang Atomic (mark a) a b (Ok tt)) →
     ((g : Goal) → Need (BangCalls d) g → Run g) →
-    (v : View) × One ts.TypeNode v × Output a b (add nil 316 a.token.start b.end v)
+    (v : View) × One ts.TypeNode v × Output a b (add nil 316 a.token.start b.end v) ×
+        (a.token.start < a.token.end → ¬ (checks.Postfix a.token.start v))
 non-null {a} {b} (bang-child {p = p} {x} op _ d more end) next =
     let move = basic cap (enter p) x (d, more) (λ g n. run (next g n)) in
     let built = (d.1 refl).0 in
@@ -90,10 +117,11 @@ non-null {a} {b} (bang-child {p = p} {x} op _ d more end) next =
     let kids = add nil (last x).kind p.token.start x.end v.0 in
     let child-type : One ts.TypeNode kids =
         row ((kinds.type-node cap (last x).kind).1 (inl (inl (inl (inl built.2))))) in
-    (kids, child-type, finish a (record x { depth = p.depth }) b 316 (after a p x op v.1) end)
+    (kids, child-type, finish a (record x { depth = p.depth }) b 316 (after a p x op v.1) end,
+        λ nonempty. grind only (nonempty, op.0.0.0))
 
 postfix : {a b : Parser} → (d : Postfix BaseSyntax a b) →
-    ((g : Goal) → Need (PostfixTypeCalls d) g → Run g) → Meaning a b
+    ((g : Goal) → Need (PostfixTypeCalls d) g → Run g) → Chain d
 postfix {a} {b} (atom-type _ d) sub =
     let move = basic cap a b d (λ g n. run (sub g n)) in
     let built = (d.0.1 refl).0 in
@@ -107,7 +135,7 @@ postfix {a} {b} (atom-type _ d) sub =
         let w = refs.build a b t in
         let eq : v.0 ≡ w.0 = grind only (agree a b v.1 w.2) in
         rw eq w.1 in
-    let nullable : (last b).kind ≡ 315 → One ts.TypeNode v.0 = λ eq.
+    let nullable : (last b).kind ≡ 315 → One ts.TypeNode v.0 × ¬ (checks.Postfix a.token.start v.0) = λ eq.
         let split : Question a ⊎ ReferenceWord a.token.kind = grind only (valid, eof, (h.1 refl).1, eq) in
         let question : Question a = elim split [
           | inl yes-question ↦ yes-question
@@ -115,7 +143,14 @@ postfix {a} {b} (atom-type _ d) sub =
         ] in
         let t = prefix (h.8.1 question) (λ g n. sub g (inl (inl (inr (inr (question, n)))))) eq in
         let same : v.0 ≡ t.0 = grind only (agree a b v.1 t.2) in
-        rw same t.1 in
+        rw same (t.1, t.3) in
+    let bang : (last b).kind ≡ 316 → One ts.TypeNode v.0 ×
+            (Valid (point a) → ¬ (checks.Postfix a.token.start v.0)) = λ eq.
+        let lead : ¬ (ReferenceWord a.token.kind) = λ word. grind only (eq, ref-kind (h.3.0 word)) in
+        let op : a.token.kind ≡ 54 = grind only (lead, valid, eof, (h.1 refl).1, eq) in
+        let t = non-null (d.1 op) (λ g n. sub g (inr (op, n))) in
+        let same : v.0 ≡ t.0 = grind only (eq, agree a b v.1 t.2) in
+        rw same (t.1, λ cur. t.3 (cur.4 (grind only (op)))) in
     let docs : 313 ≤ (last b).kind × (last b).kind ≤ 316 → Layout (last b).kind v.0 = λ range.
         let cases : ((last b).kind ≡ 313) ⊎ ((last b).kind ≡ 314) ⊎ ((last b).kind ≡ 315) ⊎ ((last b).kind ≡ 316) =
             grind only (range) in
@@ -127,28 +162,32 @@ postfix {a} {b} (atom-type _ d) sub =
           | inr (inl eq) ↦
               let out = unknown (h.8.1 (grind only (lead, valid, eof, (h.1 refl).1, eq))) eq in
               grind only (agree a b v.1 out, schema.js-doc-unknown-type)
-          | inr (inr (inl eq)) ↦ rw eq (schema.js-doc-nullable-type (nullable eq))
-          | inr (inr (inr eq)) ↦
-              let op : a.token.kind ≡ 54 = grind only (lead, valid, eof, (h.1 refl).1, eq) in
-              let t = non-null (d.1 op) (λ g n. sub g (inr (op, n))) in
-              grind only (agree a b v.1 t.2, schema.js-doc-non-nullable-type t.1)
+          | inr (inr (inl eq)) ↦ rw eq (schema.js-doc-nullable-type (nullable eq).0)
+          | inr (inr (inr eq)) ↦ rw eq (schema.js-doc-non-nullable-type (bang eq).0)
         ] in
-    (add nil (last b).kind a.token.start b.end v.0, atom built.2 reference nullable docs, v.1)
+    let direction : Marked a false (add nil (last b).kind a.token.start b.end v.0) = λ marker.
+        elim marker [
+          | inl eq ↦ ((nullable eq).0, λ _ _. grind only (eq, (nullable eq).1))
+          | inr eq ↦ ((bang eq).0, λ cur _. grind only (eq, (bang eq).1 cur))
+        ] in
+    (add nil (last b).kind a.token.start b.end v.0, atom built.2 reference nullable docs,
+        v.1, refl, direction)
 postfix {a} {b} (suffix-type {p} pre (inl d) _) sub =
     let v = postfix pre sub in
     let out = before a p d.0 v.2 d.1 in
     elim d.2 [
-      | inl end ↦ (add nil 316 a.token.start b.end v.0, doc v.1 (inr refl) (schema.js-doc-non-nullable-type (type v.1)),
-          finish a d.0 b 316 out end.1)
-      | inr end ↦ (add nil 315 a.token.start b.end v.0, doc v.1 (inl refl) (schema.js-doc-nullable-type (type v.1)),
-          finish a d.0 b 315 out end.1)
+      | inl end ↦ (add nil 316 a.token.start b.end v.0, doc v.1 (inr refl) (schema.js-doc-non-nullable-type (type v.1)) v.3,
+          finish a d.0 b 316 out end.1, refl, λ _. (type v.1, λ _ _. grind only (v.3)))
+      | inr end ↦ (add nil 315 a.token.start b.end v.0, doc v.1 (inl refl) (schema.js-doc-nullable-type (type v.1)) v.3,
+          finish a d.0 b 315 out end.1, refl, λ _. (type v.1, λ _ _. grind only (v.3)))
     ]
 postfix {a} {b} (suffix-type {p} pre (inr d) _) sub =
     let v = postfix pre (λ g n. sub g (inl n)) in
     let part = bracket d.1 (λ g n. sub g (inr n)) a refl v.0 (type v.1) v.2 in
     elim part [
-      | inl u ↦ (add nil 189 a.token.start b.end v.0, array v.1 u.0, u.1)
-      | inr u ↦ (add nil 200 a.token.start b.end (join v.0 u.0), indexed v.1 u.1 u.2, u.3)
+      | inl u ↦ (add nil 189 a.token.start b.end v.0, array v.1 u.0, u.1, refl, λ bad. absurd (grind only (bad)))
+      | inr u ↦ (add nil 200 a.token.start b.end (join v.0 u.0), indexed v.1 u.1 u.2,
+          u.3, refl, λ bad. absurd (grind only (bad)))
     ]
 
 pub derive : {mode : Bool} {a b : Parser} → (d : OperandParse BaseSyntax mode a b (Ok tt)) →
@@ -161,4 +200,31 @@ derive (operator-type {a} {p} {x} {b} _ token _ d _ end) sub =
 derive {a = a} {b} (inferred d) sub =
     let v = infer d sub in
     (add nil 196 a.token.start b.end v.0, parameter v.1 v.2, v.3)
-derive (suffix-end pre _) sub = postfix pre sub
+derive (suffix-end pre _) sub =
+    let v = postfix pre sub in (v.0, v.1, v.2)
+
+abbrev pub Suffix : {mode : Bool} {a b : Parser} → OperandParse BaseSyntax mode a b (Ok tt) → Bool
+Suffix (operator-type _ _ _ _ _ _) = false
+Suffix (inferred _) = false
+Suffix (suffix-end pre _) = MarkerSuffix pre
+
+abbrev pub Classified : Bool → Parser → Parser → Type 0
+Classified mode a b =
+    (d : OperandParse BaseSyntax mode a b (Ok tt)) ×
+    ((g : Goal) → Need (OperandTypeCalls d) g → Run g) ×
+    ((v : View) → Output a b v → Marked a (Suffix d) v)
+
+pub classify : {mode : Bool} {a b : Parser} → (d : OperandParse BaseSyntax mode a b (Ok tt)) →
+    ((g : Goal) → Need (OperandTypeCalls d) g → Run g) → Classified mode a b
+classify (operator-type {a} {p} {x} {b} op token room d depth end) sub =
+    let v = derive d sub in
+    let q = record x { depth = p.depth } in
+    let out = finish a q b 199 (after a p q token v.2) end in
+    (operator-type op token room d depth end, sub, λ _ rows.
+        rw (agree a b rows out) (λ bad. absurd (grind only (bad))))
+classify {a = a} {b} (inferred d) sub =
+    let v = infer d sub in
+    (inferred d, sub, λ _ rows. rw (agree a b rows v.3) (λ bad. absurd (grind only (bad))))
+classify {a = a} {b} (suffix-end pre stop) sub =
+    let v = postfix pre sub in
+    (suffix-end pre stop, sub, λ _ rows. rw (agree a b rows v.2) v.4)

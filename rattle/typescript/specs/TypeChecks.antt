@@ -14,7 +14,7 @@ Rule restricted k post rank =
     (((k ≡ 315) ⊎ (k ≡ 316)) × ((¬ post × rank ≡ 325) ⊎ (post × rank ≡ 326))) ⊎
     (restricted ≡ true × k ≡ 217 × rank ≡ 332)
 
-abbrev Postfix : ℕ → View → Type 0
+abbrev pub Postfix : ℕ → View → Type 0
 Postfix _ nil = ⊥
 Postfix start (add _ _ i _ _) = i ≡ start
 

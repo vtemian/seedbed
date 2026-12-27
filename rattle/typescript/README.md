@@ -116,7 +116,24 @@ a reported issue wins in preorder.
 | `jsdoc_type_check.postfix` | 326 | 17019 |
 | `angle_check.assertion` | 332 | 7059 |
 
+For ordinary files, `parse_syntax(source, tsx, restricted)` combines these
+steps. [SyntaxFile.Exact](specs/SyntaxFile.antt) proves each outcome in
+both directions. An outer `Err` preserves an error from `parse_checked`.
+An `Ok(Err(issue))` requires the unique first issue on the grammar tree.
+An `Ok(Ok(nodes))` requires the exact encoding of that tree and absence
+of all four issues. Declaration files use the separate two-step path above.
+
 The postfix test compares the wrapper's start with its operand's start.
+[TypeOperandAgreement.Classified](specs/TypeOperandAgreement.antt) retains
+the successful operand derivation in the [parse_operand result](specs/OperandResult.antt).
+For a valid input cursor and a nullable or non-nullable root, it proves
+that the sole child is a type and that the start comparison holds exactly
+when the grammar consumed a suffix. The local issue then has priority 326
+for a suffix or 325 for a prefix. A prefix question mark restarts scanning
+one byte later. A prefix exclamation consumes a nonempty token. A suffix
+retains the operand's original start even after indexing or an array type.
+Classifying suffixes as prefixes failed verification.
+
 Tuple optional elements have their own kind. AnTT rejected mutations
 that reversed either the operand comparison or the order of tied roots.
 The compiler reports both postfix markers of `let x:number!!;`. The

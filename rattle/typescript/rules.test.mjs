@@ -316,6 +316,9 @@ test('public contracts are unconditional and refer to the promised relations and
   const change = (pattern, replacement) => () => entryPoints(path =>
     readFileSync(path, 'utf8').replace(pattern, replacement))
   assert.throws(change(/^ +ensures verified.*\n/m, ''), /parse_checked verified/)
+  assert.throws(change('checks.Result restricted nodes.now', 'checks.Result false nodes.now'), /syntax_issue preorder/)
+  assert.throws(change('syntax.Exact source.now tsx restricted', 'syntax.Exact source.now restricted tsx'), /parse_syntax exact/)
+  assert.throws(change('SyntaxFile as syntax', 'File as syntax'), /parse_syntax exact/)
   assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
   assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
   assert.throws(change('ambient.Parse 256 source.now false', 'ambient.Parse 256 source.now true'), /parse_declaration_file run/)

@@ -6,6 +6,7 @@ use crate::{Diagnostic, Node, parse, parse_declaration_file};
 
 ghost { use Rattle.seedbed_typescript.specs.SyntaxScan as selection };
 ghost { use Rattle.seedbed_typescript.specs.TypeChecks as checks };
+ghost { use Rattle.seedbed_typescript.specs.SyntaxFile as syntax };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.ViewCheck as recursive };
 ghost { use Rattle.seedbed_typescript.specs.TreeMeaning as meaning };
@@ -203,6 +204,17 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 }
 
 #[total]
+pub fn parse_syntax(source: &[u8], tsx: bool, restricted: bool) -> Result<Result<Vec<Node>, (usize, usize, usize)>, Diagnostic>
+    ensures exact { syntax.Exact source.now tsx restricted result }
+{
+    let nodes = parse_checked(source, tsx)?;
+    if let Some(issue) = syntax_issue(&nodes, restricted) {
+        return Ok(Err(issue));
+    }
+    Ok(Ok(nodes))
+}
+
+#[total]
 pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures run { ambient.Checked 256 source.now false result }
     ensures exact { agreement.Exact (ambient.Checked 256) source.now false result }
@@ -246,6 +258,10 @@ mod tests {
             assert!(issue(b"let x:number;", tsx, false).is_none());
             assert!(matches!(issue(b"let x:number?;", tsx, false), Some((6, 326, 13))));
             assert!(issue(b"let x:[number?];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[?number];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[!number?];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[number!?];", tsx, false), Some((7, 326, 14))));
+            assert!(matches!(issue(b"let x:!number?;", tsx, false), Some((6, 325, 13))));
         }
     }
 
@@ -257,6 +273,30 @@ mod tests {
         assert!(matches!(issue(b"let x:?number!;", false, false), Some((6, 325, 14))));
         assert!(matches!(issue(b"const x = <number>1;", false, true), Some((10, 332, 19))));
         assert!(issue(b"const x = <number>1;", false, false).is_none());
+    }
+
+    #[test]
+    fn distinguishes_file_errors_from_later_type_issues() {
+        let source = b"let x:*; let y = ;";
+        let Err(original) = parse_checked(source, false) else {
+            assert!(false);
+            return;
+        };
+        let Err(reported) = super::parse_syntax(source, false, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(reported.code, original.code);
+        assert_eq!(reported.offset, original.offset);
+        assert!(matches!(super::parse_syntax(b"let x:*;", true, false), Ok(Err((6, 324, 7)))));
+        let source = b"const x = <number>1;";
+        assert!(matches!(super::parse_syntax(source, false, true), Ok(Err((10, 332, 19)))));
+        let Ok(Ok(nodes)) = super::parse_syntax(source, false, false) else {
+            assert!(false);
+            return;
+        };
+        assert!(check(&nodes, source.len()));
+        assert_eq!(nodes[nodes.len() - 2].start, source.len());
     }
 
     #[test]

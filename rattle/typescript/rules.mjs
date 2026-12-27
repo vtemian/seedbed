@@ -261,6 +261,12 @@ const required = {
   check: ['check', {
     recursive: '(result ≡ true) ↔ ViewCheck.Checked nodes.now size'
   }],
+  syntax_issue: ['check', {
+    preorder: 'TypeChecks.Result restricted nodes.now result'
+  }],
+  parse_syntax: ['check', {
+    exact: 'SyntaxFile.Exact source.now tsx restricted result'
+  }],
   parse_checked: ['check', {
     run: 'File.Checked source.now tsx result',
     exact: 'FileProof.Exact File.Checked source.now tsx result',
