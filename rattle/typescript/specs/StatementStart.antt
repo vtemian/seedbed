@@ -1,0 +1,34 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌⊎◌, ◌↔◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.DeclarationLookahead use Decision
+use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub following : Parser → ℕ
+following p = (doc.total p.source.now p.token.end (doc.mode p p.token.end)).0.kind
+
+abbrev pub ExpressionImport : ℕ → Type 0
+ExpressionImport n = (n ≡ 21) ⊎ (n ≡ 25) ⊎ (n ≡ 30)
+
+abbrev pub Restricted : ℕ → Type 0
+Restricted k = (k ≡ 123) ⊎ (k ≡ 124) ⊎ (k ≡ 125) ⊎ ts.Advance k ⊎ (k ≡ 129) ⊎ (k ≡ 148)
+
+abbrev pub Word : Parser → Type 0
+Word p =
+    let next = doc.total p.source.now p.token.end (doc.mode p p.token.end) in
+    next.1 ≡ false × 80 ≤ next.0.kind
+
+abbrev pub Invalid : ℕ → Type 0
+Invalid k =
+    (k ≡ 20) ⊎ (k ≡ 22) ⊎ (k ≡ 24) ⊎ (k ≡ 25) ⊎ (k ≡ 26) ⊎ (k ≡ 28) ⊎ (k ≡ 29) ⊎
+    (k ≡ 39) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (64 ≤ k × k ≤ 68) ⊎ (70 ≤ k × k ≤ 79) ⊎
+    (k ≡ 84) ⊎ (k ≡ 85) ⊎ (k ≡ 90) ⊎ (k ≡ 93) ⊎ (k ≡ 96) ⊎ (k ≡ 98)
+
+unfoldable pub Rejected : Parser → Type 0
+Rejected p =
+    let k = p.token.kind in
+    Invalid k ⊎ (ts.Imports k × ¬ (ts.ImportStart (following p) ⊎ ExpressionImport (following p))) ⊎
+    ((ts.Exports k ⊎ (Restricted k × Word p)) × Decision p false)
+
+abbrev pub Verdict : Parser → Bool → Type 0
+Verdict p answer = (answer ≡ true) ↔ Rejected p

@@ -3884,6 +3884,15 @@ which does not hold right after a template token is rescanned.
 The other three describe how the yield, await and `in` flags affect names
 and the start of an argument. The context setters are not covered.
 
+[StatementStart](specs/StatementStart.antt) specifies the source test
+for a misplaced statement. After `import`, it accepts both declaration
+followers and the expression starters `(`, `.` and `<`. An `export`
+requires a declaration. For restricted modifiers such as `public`, the
+declaration test applies when a word follows on the same line.
+[StartAgreement](specs/StartAgreement.antt) proves both directions
+against the lookahead traces. All four returns of
+[misplaced](src/parser/statement.rt) prove the exact Boolean verdict.
+
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
 postcondition of `parse_statement`, including returns on child errors.

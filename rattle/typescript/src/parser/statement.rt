@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
+ghost { use Rattle.seedbed_typescript.specs.StatementStart as statement_start };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
@@ -40,6 +41,7 @@ fn restricted(k: usize) -> bool
 #[total]
 fn misplaced(p: &Parser) -> bool
     ensures prediction { forms.Misplaced p.now result }
+    ensures agreement { statement_start.Verdict p.now result }
 {
     let kind = p.kind();
     if kind == IMPORT_KW {

@@ -12,6 +12,28 @@ from RattleGenerated.Prelude use inl, inr
 from RattleGenerated.Prelude use ◌≡◌, false
 from Rattle.seedbed_typescript.specs.Grammar use enter, mark
 
+use Rattle.seedbed_typescript.specs.StartAgreement 256 as starts
+
+pub parser-statement-misplaced-returns-then-kind-eq102-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-kind-eq102-clause-agreement-goal
+parser-statement-misplaced-returns-then-kind-eq102-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-then-kind-eq95-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-kind-eq95-clause-agreement-goal
+parser-statement-misplaced-returns-then-kind-eq95-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-then-restricted-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-restricted-clause-agreement-goal
+parser-statement-misplaced-returns-then-restricted-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-clause-agreement :
+    needs.parser-statement-misplaced-returns-clause-agreement-goal
+parser-statement-misplaced-returns-clause-agreement known =
+    starts.verdict (grind)
+
 pub parser-statement-condition-returns-in-Err-clause-run :
     needs.parser-statement-condition-returns-in-Err-clause-run-goal
 parser-statement-condition-returns-in-Err-clause-run known =
