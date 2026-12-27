@@ -183,6 +183,31 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'statement-comment') {
+      const heads = [
+        '', ';', 'x();', 'let π = 1;', 'if(a) ;', 'if(a){}', '{', '{;', '{{', '{ const x=1;',
+        'function f(){', 'type X = {', 'interface X {', 'namespace Foo {', 'switch (x) {',
+        'switch(x){case 0:', 'switch(x){case 0:x();', 'x\n', '{ return;', '{ throw x;',
+        'x +', 'if(a)', 'if(a);else', 'label:', 'while (a)', 'do', 'for(;;)', 'throw', 'x &&',
+        'const z =', 'const f = () =>', 'if(a) if (b)', 'try {', 'try {} catch {', 'try {} finally {',
+        'static {}', '(function(){', 'class X{static {', 'function f(){return\n', '//π\n', 'const g = `a${',
+        'x /*closed*/ \n', '(π);', '(() => {', 'for (const a of b) {',
+        'π', 'let', 'is', 'type', 'interface', 'module', 'namespace', 'declare', 'if(a) x', 'throw x',
+        'throw let', 'if(a) declare', 'let x = π', 'const f = () => x', 'x + y', 'a: x', 'function f(){π',
+        'if(a) x + y'
+      ]
+      const tails = ['/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('statement-comment-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      const closed = ['/*π*/', 'π /*ok*/', 'if(a) /*ok*/ ;', 'label: /*ok*/ {}', 'x + /*ok*/ y', '{/*ok*/}']
+      for (const [i, source] of closed.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('statement-comment-closed-' + i, source, 0, ext)
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'condition-opener') {
       const heads = ['if', 'while', 'with', 'switch', 'do {} while']
       const tails = ['', ' ', '\n', ' /*good*/', '/*π*/', ' /*bad', '/*bad', '//comment', ' x', ' ;', ' )', ' (a']
@@ -2885,7 +2910,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

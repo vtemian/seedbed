@@ -648,6 +648,12 @@ parser-statement-parse_statement-returns-in_err-parse_control-clause-choice know
     links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
         (grind) (grind with_elements)
 
+pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-start :
+    needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-start-goal
+parser-statement-parse_statement-returns-in_err-parse_jump-clause-start known =
+    grind only (known.enter, known.in_ok-enter, known.kind, known.after-match-kind-7,
+        known.misplaced, known.if-misplaced, known.parse_jump.ensures.frame, known.end-p)
+
 pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-run :
     needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-run-goal
 parser-statement-parse_statement-returns-in_err-parse_jump-clause-run known =

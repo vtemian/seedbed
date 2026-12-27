@@ -1,4 +1,4 @@
-from Rattle.seedbed_typescript.specs.TagError use Ended, report
+from Rattle.seedbed_typescript.specs.TagError use Ended
 from RattleGenerated.Prelude use length, ℕ, true, false, Ok, Err, inl, inr, refl, ◌≡◌
 mod BodyAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.FunctionalAt cap use Linked, Fixed, Propert
 from Rattle.seedbed_typescript.specs.StatementRules cap use restricted-depth, restricted-body, missing-body, body, failed-body, expression-error, labeled, standalone-declare, bad-name, bare
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
-from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError
+from Rattle.seedbed_typescript.specs.StatementForms use statement-report, LabelHead, UnterminatedName, nameError
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.DispatchAt cap use exclusive, restore
 use Rattle.seedbed_typescript.specs.Derivations cap as links
@@ -100,7 +100,7 @@ start a = record a { no_in = false }
 
 data Plan (evaluate nested : Property) (a : Parser) : Parser → Step → Type 0 where
     failed : {b : Parser} {d e : Diagnostic} → evaluate (start a) b (Err d) →
-        e ≡ report b (length a.nodes) a.depth d → Plan evaluate nested a b (Err e)
+        e ≡ statement-report a b d → Plan evaluate nested a b (Err e)
     tested : {x p b : Parser} {r : Step} → evaluate (start a) x (Ok tt) → p ≡ record x { no_in = a.no_in } →
         Tail nested a p b r → Plan evaluate nested a b r
 

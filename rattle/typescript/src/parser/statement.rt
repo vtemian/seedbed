@@ -134,11 +134,18 @@ fn expression_statement(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let head = p.kind();
+    let unfinished = head == MULTI_LINE_COMMENT_TRIVIA && p.token.code == 1010;
+    let offset = p.token.offset;
     let depth = p.depth;
     let outer = p.no_in;
     p.no_in = false;
     if let Err(error) = parse_sequence(p) {
-        return Err(tag_error(p, mark.first, depth, error));
+        let report = if unfinished && error.code == 1109 {
+            Diagnostic { code: 1010, offset }
+        } else {
+            tag_error(p, mark.first, depth, error)
+        };
+        return Err(report);
     }
     p.no_in = outer;
     let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
@@ -276,7 +283,8 @@ fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
         TYPE_KW => if p.at(EQUALS) { 1439 } else { 2457 },
         INTERFACE_KW => if p.at(OPEN_BRACE) { 1438 } else { 2427 },
         MODULE_KW | NAMESPACE_KW => if p.at(OPEN_BRACE) { 1437 } else { 2819 },
-        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => return p.fail(1434),
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA)
+            || (p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.code == 1010) => return p.fail(1434),
         _ => {
             let code = match head {
                 LET_KW => 1440,
