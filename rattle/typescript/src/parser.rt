@@ -192,16 +192,16 @@ fn significant(s: &[u8], start: usize) -> (Token, bool)
     let mut newline = false;
     loop {
         let t = scan(s, i);
+        if t.kind == NEW_LINE_TRIVIA {
+            newline = true;
+        } else if t.kind == MULTI_LINE_COMMENT_TRIVIA && !newline {
+            newline = !single_line(s, i, t.end);
+        }
         if t.kind < SINGLE_LINE_COMMENT_TRIVIA
             || t.kind > NON_TEXT_FILE_MARKER_TRIVIA
             || t.code != 0
         {
             return (t, newline);
-        }
-        if t.kind == NEW_LINE_TRIVIA {
-            newline = true;
-        } else if t.kind == MULTI_LINE_COMMENT_TRIVIA && !newline {
-            newline = !single_line(s, i, t.end);
         }
         i = t.end;
     }
@@ -1066,8 +1066,28 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
+        FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
+        significant,
     };
+
+    #[test]
+    fn unfinished_comment_line_breaks() {
+        let (token, line) = significant(b"x /*a\nb", 1);
+        assert!(line);
+        assert_eq!(token.kind, MULTI_LINE_COMMENT_TRIVIA);
+        assert_eq!(token.start, 2);
+        assert_eq!(token.end, 7);
+        assert_eq!(token.code, 1010);
+        assert_eq!(token.offset, 7);
+        assert!(significant(b"/*a\rb", 0).1);
+        assert!(significant(b"/*a\r\nb", 0).1);
+        assert!(significant(b"/*a\xe2\x80\xa8b", 0).1);
+        assert!(significant(b"/*a\xe2\x80\xa9b", 0).1);
+        assert!(significant(b"\n/*a", 0).1);
+        assert!(!significant(b"/*a\xc2\x85b", 0).1);
+        assert!(!significant(b"/*a\x0b\x0cb", 0).1);
+        assert!(!significant(b"/*a", 0).1);
+    }
 
     #[test]
     fn nested_omission_matches_its_own_list() {

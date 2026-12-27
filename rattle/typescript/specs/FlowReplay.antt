@@ -20,7 +20,7 @@ flow-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ 
     (d : Derive lo (form.flow m) a b r) → Carries (ControlCalls lo d) (ControlCalls hi (derive h clear d))
 unfolding derive
 flow-calls _ clear (header-error _ _ _) = same (grind only (clear))
-flow-calls _ clear (body-error _ _) = join (except (same tt)) (same clear)
+flow-calls _ clear (body-error _ _) = join (except (same tt)) (same (grind only (clear)))
 flow-calls _ _ (plain _ _ _ _ _) = join (same tt) (same tt)
 flow-calls _ clear (alternative _ _ _ _ _ _) = join (same tt) (join (same tt) (same clear))
 flow-calls _ _ (while-error _ _ _ _) = same tt

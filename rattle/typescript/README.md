@@ -1999,9 +1999,10 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Three of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq` and `required`. The other 51 use `pending`,
-which keeps their local derivation and checks their children recursively.
+statement series. Six of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`
+and `block`. The other 48 use `pending`, which keeps their local
+derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
@@ -2040,9 +2041,9 @@ diagnostic later. For a missing type at EOF with trailing trivia,
 `if (a as /*bad` reports TS1109 at byte 8. This includes adjacent
 comments like `if (a as/*bad` where the comment starts at the end of
 the keyword. With no trailing trivia, `if (a as` keeps TS1110. The raw
-child call keeps its original result for replay at greater depth. Allowing a depth error to lose to TS1109
-broke both the depth theorem and the replay proof. This rule covers
-condition failures only.
+child call keeps its original result for replay at greater depth.
+Allowing a depth error to lose to TS1109 broke both the depth theorem
+and the replay proof.
 
 After a complete header, a label, `do` or `else`, a required statement
 can be missing. The parser still calls the statement rule. On a failure
@@ -2052,6 +2053,32 @@ later. The replay proof retains the raw child error. `absent-earlier`
 proves a changed error is strictly earlier and `absent-depth` proves
 depth exhaustion is preserved in both directions. The `required-eof`
 group compares 288 TS and TSX cases including comments and valid bodies.
+
+At the start of an optional statement or after a bare name, an
+unterminated block comment keeps TS1010 at the end of the comment.
+[StatementForms.statement-report](specs/StatementForms.antt) distinguishes
+a missing expression on entry from a failed operand in `x + /*bad`.
+The original child result remains available for replay. The depth
+theorem rules out replacing TS2321. The `statement-comment` group
+compares 516 cases across TS and TSX.
+
+An unterminated block comment cannot begin the optional operand of
+`return` or the label of `break` or `continue`. At a function or method
+signature, a missing body also gives priority to the comment error.
+The `trailing-comment` group compares 656 cases, including closed
+comments, unterminated strings and required operands of `throw`.
+
+[Lexeme.Flag](specs/Lexeme.antt) also accounts for a line break
+inside the last comment when the scanner reports an error. For
+`throw /*π\nΩ` with a literal newline, the compiler reports TS1010
+at the end of the comment. Without the newline, the missing operand
+comes first. [LookProof](specs/LookProof.antt) proves that a fresh
+scan and selection from the raw token stream give the same token
+and line flag, including when scanning restarts after a prefix.
+The `comment-line` group checks the compiler scanner's flag directly
+and compares 144 parser results in TS and TSX. It covers CR, LF,
+CRLF, U+2028 and U+2029, with U+0085, vertical tab, form feed and
+an empty separator as controls.
 
 [RequiredGrammar](specs/RequiredGrammar.antt) specifies the statement
 after a header or label. The ordinary alternative requires a child
@@ -2067,6 +2094,35 @@ For `if(a) /*open`, the compiler reports the missing body before the
 unterminated comment. This ordering differs from the Rust and Lean
 lexical error path. Lean's `missingExpressionReply` recovers a miss
 at the incoming position but propagates a scanner failure.
+
+[ControlGrammar](specs/ControlGrammar.antt) separates the condition
+before a body from the test after a `do` body. The first form requires
+a condition and a statement. Its tail takes `else` exactly when the
+head is `if` and that token follows the body. The second form requires
+a statement, `while`, a condition and an optional semicolon. Failure
+of a leading condition retains the child's original error alongside
+the priority rule for a missing body. Failure of a trailing condition
+passes its error through unchanged. [The parser contract](src/parser/statement.rt)
+requires equivalence to this grammar for all seven returns, including
+the exact enclosing node and final state on success.
+
+For `do`, the pending condition can produce a missing expression even
+when the body failed or the `while` keyword is absent. In `do{} /*bad`,
+TS1109 at byte 4 wins over the later scanner error. In `do x as`, TS1110
+wins at byte 7 unless trivia follows. [ControlGrammar.Winner](specs/ControlGrammar.antt)
+specifies the priority independently of the parser. The proof keeps
+the raw failed statement call and checks that the diagnostic for a
+failed body of `if`, `while` or `with` stays unchanged.
+The `do-recovery` group compares 808 cases in TS and TSX.
+
+For `if`, the contract also proves equivalence to
+[IfStatement](specs/PhraseGrammar.antt) on every proposed success.
+The condition and first body must have child trees. At the end of that
+body either the next token is not `else` and the node closes there, or
+the grammar consumes `else`, requires the second body tree and closes
+after it. In `if (a) if (b) x(); else y();` the inner statement cannot
+stop before `else`. The reverse proof reconstructs the parser derivation
+from those child trees and the chosen end.
 
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
@@ -2870,6 +2926,23 @@ the emitted commas, the right operands, the binary nodes built after
 each operand and the positions used by the progress check. Reversing
 the stalled-step inequality broke both the conversion and the proof
 that a stalled step cannot also advance.
+
+[BlockSeries](specs/BlockSeries.antt) describes the opening brace and
+zero or more statements in source order using [BlocksAt.Plan](specs/BlocksAt.antt).
+The public [Block](specs/PhraseGrammar.antt) contract places each
+statement's child tree directly in this series. The `attach` and
+`detach` proofs relate those positions to the calls required by the
+recursive grammar tree.
+A failed statement carries its own error. A stalled statement carries
+a successful call and a separate progress error. Reaching EOF before
+the closing brace requires the failed delimiter check.
+
+[PhraseGrammar](specs/PhraseGrammar.antt) converts a prefix tree into
+the start of that series, then proves the converse by rebuilding the
+loop prefix after each statement. A prefix can have several stopping
+points. The [parse_block contract](src/parser/statement.rt) proves the
+equivalence for every proposed final state and result of the complete
+block on all five return paths.
 
 [BlockAgreement.Agreement](specs/BlockAgreement.antt) applies to
 `parse_block` with arbitrary contents. It turns the actual run into

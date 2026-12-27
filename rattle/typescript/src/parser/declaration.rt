@@ -701,7 +701,7 @@ fn missing_body(p: &Parser, kind: usize, object: bool) -> Diagnostic
     } else {
         1144
     };
-    if p.token.offset > p.token.start {
+    if !p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.offset > p.token.start {
         return Diagnostic { code, offset: p.token.start };
     }
     p.fail(code)

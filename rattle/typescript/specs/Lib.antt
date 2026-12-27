@@ -196,6 +196,8 @@ pub mod Derivations
 pub mod Phrases
 pub mod CommaGrammar
 pub mod RequiredGrammar
+pub mod ControlGrammar
+pub mod BlockSeries
 pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart

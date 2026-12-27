@@ -980,7 +980,7 @@ function example(name, source, proof = 'block') {
   for (const [i, { token, start, kind, end }] of spans.entries()) {
     const eof = kind === ts.SyntaxKind.EndOfFileToken
     if (eof && proof === 'block') break
-    let raw = 'grind with_elements'
+    let raw = 'grind only (with_elements)'
     let clean = 'refl'
     if (kind === ts.SyntaxKind.NumericLiteral && end === start + 1) {
       lines.push(`    let n${i} = atom.decimal ${bytes} ${start} (${token}) refl (grind with_elements) refl refl refl refl refl in`)

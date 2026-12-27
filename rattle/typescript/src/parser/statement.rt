@@ -13,6 +13,7 @@ ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
@@ -134,11 +135,18 @@ fn expression_statement(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let head = p.kind();
+    let unfinished = head == MULTI_LINE_COMMENT_TRIVIA && p.token.code == 1010;
+    let offset = p.token.offset;
     let depth = p.depth;
     let outer = p.no_in;
     p.no_in = false;
     if let Err(error) = parse_sequence(p) {
-        return Err(tag_error(p, mark.first, depth, error));
+        let report = if unfinished && error.code == 1109 {
+            Diagnostic { code: 1010, offset }
+        } else {
+            tag_error(p, mark.first, depth, error)
+        };
+        return Err(report);
     }
     p.no_in = outer;
     let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
@@ -276,7 +284,8 @@ fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
         TYPE_KW => if p.at(EQUALS) { 1439 } else { 2457 },
         INTERFACE_KW => if p.at(OPEN_BRACE) { 1438 } else { 2427 },
         MODULE_KW | NAMESPACE_KW => if p.at(OPEN_BRACE) { 1437 } else { 2819 },
-        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => return p.fail(1434),
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA)
+            || (p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.code == 1010) => return p.fail(1434),
         _ => {
             let code = match head {
                 LET_KW => 1440,
@@ -382,6 +391,7 @@ fn starts_declaration(p: &Parser) -> bool
 pub(super) fn parse_block(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.block p.old p.new result }
     ensures run { links.Run (links.block p.old p.new result) }
+    ensures grammar { phrases.BlockResult 256 p.old p.new result }
     ensures agreement { blockRuns.Agreement p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -546,9 +556,25 @@ fn condition(p: &mut Parser) -> Step
 }
 
 #[total]
+fn control_error(p: &Parser, error: Diagnostic) -> Diagnostic
+    ensures selection { result ≡ control_rules.pretest 256 p.now error }
+{
+    let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+    let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
+    let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
+    let tied = error.code == 1110 && error.offset == p.end && trivia;
+    if at_end && (earlier || tied) {
+        Diagnostic { code: 1109, offset: p.end }
+    } else {
+        error
+    }
+}
+
+#[total]
 fn parse_control(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
     ensures run { links.Run (links.control mark p.old p.new result) }
+    ensures grammar { phrases.ControlResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.control p.old.token.kind) p.new }
@@ -562,22 +588,17 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
     };
     p.bump();
     if kind == DO_STATEMENT {
-        required_statement(p)?;
-        p.expect(WHILE_KW)?;
+        if let Err(error) = required_statement(p) {
+            return Err(control_error(p, error));
+        }
+        if let Err(error) = p.expect(WHILE_KW) {
+            return Err(control_error(p, error));
+        }
         condition(p)?;
         p.eat(SEMICOLON);
     } else {
         if let Err(error) = condition(p) {
-            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
-            let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
-            let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
-            let tied = error.code == 1110 && error.offset == p.end && trivia;
-            let report = if at_end && (earlier || tied) {
-                Diagnostic { code: 1109, offset: p.end }
-            } else {
-                error
-            };
-            return Err(report);
+            return Err(control_error(p, error));
         }
         required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {
@@ -831,7 +852,8 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         p.no_in = outer;
         p.finish(mark, kind);
         return Ok(());
-    } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+    } else if !p.line
+        && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
         if kind == RETURN_STATEMENT {
             parse_sequence(p)?;
         } else if kind != DEBUGGER_STATEMENT {

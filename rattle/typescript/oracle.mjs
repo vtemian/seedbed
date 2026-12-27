@@ -183,6 +183,116 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'statement-comment') {
+      const heads = [
+        '', ';', 'x();', 'let π = 1;', 'if(a) ;', 'if(a){}', '{', '{;', '{{', '{ const x=1;',
+        'function f(){', 'type X = {', 'interface X {', 'namespace Foo {', 'switch (x) {',
+        'switch(x){case 0:', 'switch(x){case 0:x();', 'x\n', '{ return;', '{ throw x;',
+        'x +', 'if(a)', 'if(a);else', 'label:', 'while (a)', 'do', 'for(;;)', 'throw', 'x &&',
+        'const z =', 'const f = () =>', 'if(a) if (b)', 'try {', 'try {} catch {', 'try {} finally {',
+        'static {}', '(function(){', 'class X{static {', 'function f(){return\n', '//π\n', 'const g = `a${',
+        'x /*closed*/ \n', '(π);', '(() => {', 'for (const a of b) {',
+        'π', 'let', 'is', 'type', 'interface', 'module', 'namespace', 'declare', 'if(a) x', 'throw x',
+        'throw let', 'if(a) declare', 'let x = π', 'const f = () => x', 'x + y', 'a: x', 'function f(){π',
+        'if(a) x + y'
+      ]
+      const tails = ['/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('statement-comment-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      const closed = ['/*π*/', 'π /*ok*/', 'if(a) /*ok*/ ;', 'label: /*ok*/ {}', 'x + /*ok*/ y', '{/*ok*/}']
+      for (const [i, source] of closed.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('statement-comment-closed-' + i, source, 0, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'trailing-comment') {
+      const heads = [
+        'return', 'function f(){ return', 'function f(){return π +', 'return x', 'return (', 'return *',
+        'throw', 'throw x', 'throw(', 'break', 'continue', 'break name', 'continue label', 'debugger',
+        'while(a) break', 'for(;;) continue', '{ debugger', 'label: return', 'if(x) return', 'if(x) throw',
+        'function f(){throw π', 'while(x) {break;', 'return /*good*/', 'return\n', 'throw\n', 'return x +',
+        'return π &&', 'function f()', 'function f<T>(x:T):T', 'async function f()', 'function* f()',
+        'declare function f()', 'export default function f()', 'export function f()', 'let f = function()',
+        'const f = function π<T>(x:T):void', 'class C { f()', 'class C { constructor()', 'class C { get x()',
+        'class C { set x(a)', 'class C { static f()', 'class C { async *f()', 'const x = { f()',
+        'const x = { get π()', 'const x = { set x(a)', 'const x = { async f<T>(x:T)', 'const x = { *f()',
+        'namespace A { function f()', 'function F(){function f()', 'class C { f():void', 'class C { get a():A',
+        'let f = function f():any', 'interface X { f()'
+      ]
+      const tails = ['/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad', ' /*\n', ' /** ']
+      for (const [i, head] of heads.entries()) {
+        for (const [j, tail] of tails.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('trailing-comment-' + i + '-' + j, head + tail, 1, ext)
+        }
+      }
+      const controls = [
+        ['function f(){ return /*π*/ }', 0], ['function f(){ throw /*π*/ x }', 0],
+        ['function f() /*π*/ {}', 0], ['function f() /*π*/ ;', 0], ['class C { f() /*π*/ {} }', 0],
+        ['while(x) break /*π*/ ;', 0], ['function f() "bad', 1], ['let f = function() "bad', 1],
+        ['class C { get x() "bad', 1], ['function f(){ return + /*π*/ }', 1]
+      ]
+      for (const [i, [source, status]] of controls.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('trailing-comment-control-' + i, source, status, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'comment-line') {
+      const endings = ['\n', '\r', '\r\n', '\u2028', '\u2029', '', '\u0085', '\v', '\f']
+      for (const [i, sep] of endings.entries()) {
+        const comment = '/*π' + sep + 'Ω'
+        const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, comment)
+        if (scanner.scan() !== ts.SyntaxKind.EndOfFileToken || scanner.hasPrecedingLineBreak() !== (i < 5)) {
+          throw Error('unexpected compiler line flag for ' + JSON.stringify(sep))
+        }
+        const heads = ['throw', 'if(x) throw', 'function f(){throw', 'throw\n', 'return', 'x +', 'x;', 'if(a)']
+        for (const [j, head] of heads.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('comment-line-' + i + '-' + j, head + ' ' + comment, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'do-recovery') {
+      const complete = [
+        'do{}', 'do ;', 'do x;', 'do if(a) {}', 'do while(a);', 'do { f(π) }', 'do { /*π*/ }',
+        'do label:;', 'do return;', 'do const a = 2;', 'do for(;;){}'
+      ]
+      const automatic = [
+        'do x', 'do x()', 'do return', 'do break', 'do debugger', 'do if(x)y', 'do () => {}',
+        'do let a = 1', 'do throw x'
+      ]
+      const tails = [
+        '', ' ', ' /*π*/', '/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad', ' //a\n', ';', ' )', 'x',
+        ' while', ' while(x);', ' while (x) /*bad'
+      ]
+      let i = 0
+      function pair(source, status) {
+        for (const ext of ['.ts', '.tsx']) example('do-recovery-' + i, source, status, ext)
+        i++
+      }
+      for (const head of [...complete, ...automatic]) {
+        for (const tail of tails) pair(head + tail, complete.includes(head) && tail === ' while(x);' ? 0 : 1)
+      }
+      const incomplete = [
+        'do {', 'do {x', 'do {return', 'do {f();', 'do y +', 'do if', 'do if(', 'do if(a)',
+        'do function f()', 'do try{}', 'do throw', 'do [', 'do x(', 'do x[',
+        'do x.y', 'do x.', 'do /x/', 'do let a =', 'do let a = π', 'do for(;;)', 'do class A',
+        'do class X {}', 'do try {', 'do (() => {}', 'do (() => {})', 'do (x', 'do async () =>',
+        'do switch(x){', 'do if(a) {', 'do /*ok*/', 'do import', 'do const π: A', 'do }', 'do do {}'
+      ]
+      for (const head of incomplete) pair(head + ' /*bad', 1)
+      const types = [
+        'do x as', 'do x satisfies', 'do let a:', 'do function f(x:', 'do type X =', 'do let x: A |',
+        'do ({x:', 'do if (x as', 'do throw x as', 'do return x as', 'do let a: T = x as', 'do (x as',
+        'do function f<T extends', 'do x! as', 'do ({p: x as'
+      ]
+      for (const head of types) {
+        for (const tail of ['', ' ', ' /*bad', '/*π*/', '/*bad', '\n']) pair(head + tail, 1)
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'condition-opener') {
       const heads = ['if', 'while', 'with', 'switch', 'do {} while']
       const tails = ['', ' ', '\n', ' /*good*/', '/*π*/', ' /*bad', '/*bad', '//comment', ' x', ' ;', ' )', ' (a']
@@ -2885,7 +2995,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

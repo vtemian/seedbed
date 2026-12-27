@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 348 |
+| Total with postcondition | 349 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 348 |
+| All | 349 |
 
 ## Grammar obligations
 
@@ -458,7 +458,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `tag_template`, `below`, `template_head`, `single_operand`, `open_template`, `resumes`, `tag_error`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `import_phase`, `import_bindings`, `import_clause`, `parse_import`, `export_bindings`, `parse_export`
+**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `tag_template`, `below`, `template_head`, `single_operand`, `open_template`, `resumes`, `tag_error`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `control_error`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `import_phase`, `import_bindings`, `import_clause`, `parse_import`, `export_bindings`, `parse_export`
 
 ## [src/parser/types.rt](src/parser/types.rt)
 
