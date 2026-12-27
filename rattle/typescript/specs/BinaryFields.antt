@@ -14,6 +14,9 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid
+from Rattle.seedbed_typescript.specs.AssignmentSpelling use Settled, Exact, exact
+
 abbrev pub Rank : ℕ → ℕ → Type 0
 Rank minimum k = 0 < rank k × minimum ≤ rank k
 
@@ -42,8 +45,12 @@ pub data Shape : ℕ → ℕ → ℕ → View → ℕ → Type 0 where
 abbrev pub Tree : ℕ → ℕ → ℕ → View → Type 0
 Tree limit i j v = (root : ℕ) × Shape limit i j v root
 
+abbrev Rows : ℕ → Parser → Parser → Type 0
+Rows limit a b = (xs : View) × Tree limit a.token.start b.end xs × Output a b xs × Settled b
+
 abbrev pub Meaning : ℕ → Parser → Parser → Type 0
-Meaning limit a b = (xs : View) × Tree limit a.token.start b.end xs × Output a b xs
+Meaning limit a b = (xs : View) × Tree limit a.token.start b.end xs × Output a b xs ×
+    (Valid (point a) → Exact b)
 
 abbrev Fits : ℕ → Parser → ℕ → Type 0
 Fits limit b prior = (op : Parser) → Scan b op → Eligible limit op → Left prior op.token.kind
@@ -64,7 +71,7 @@ Partial limit a b = (xs : View) × (root : ℕ) × Shape limit a.token.start b.e
 
 prefix : {limit : ℕ} {a b : Parser} → (d : Chain false limit a b) →
     ((g : Goal) → Need (InfixCalls d) g → Run g) →
-    ((n : ℕ) (x y : Parser) → Need (InfixCalls d) (infix-goal n x y) → Meaning n x y) → Partial limit a b
+    ((n : ℕ) (x y : Parser) → Need (InfixCalls d) (infix-goal n x y) → Rows n x y) → Partial limit a b
 unfolding join
 prefix (first {a = a} {b} _) calls _ =
     let v = unary.derive (calls (unary-expression (enter a) b (Ok tt)) refl) in
@@ -92,8 +99,13 @@ prefix (pair {next = min} {a} {b} {rhs} {stop} {c} pre (op, (scan, test, x, y, t
     (v, k, rw end (binary left.2 (left.4 op scan test) (eligible {p = op} test) x y bind right.1.1),
         grind only (end, finish a stop c 227 (merge a rhs stop before right.2) eq), boundary {a = a} child bind eq)
 
-pub derive : {limit : ℕ} {a b : Parser} → Run (infix-goal limit a b) → Meaning limit a b
-derive {a = a} {b} (node (done {b = p} pre (op, scan, _, eq)) calls) =
-    let v = prefix pre calls (λ n x y h. derive (calls (infix-goal n x y) h)) in
+rows : {limit : ℕ} {a b : Parser} → Run (infix-goal limit a b) → Rows limit a b
+rows {a = a} {b} (node (done {b = p} pre (op, scan, _, eq)) calls) =
+    let v = prefix pre calls (λ n x y h. rows (calls (infix-goal n x y) h)) in
     let end : b.end ≡ p.end = grind only (eq, scan) in
-    (v.0, (v.1, rw end v.2), grind only (scan, eq, v.3))
+    (v.0, (v.1, rw end v.2), grind only (scan, eq, v.3), λ k. grind only (k, scan, eq))
+
+pub derive : {limit : ℕ} {a b : Parser} → Run (infix-goal limit a b) → Meaning limit a b
+derive {b = b} d =
+    let v = rows d in
+    (v.0, v.1, v.2, λ cur. exact b (((run d).1 cur).0) v.3)

@@ -402,6 +402,25 @@ test gives this answer after a successful binary parse. The
 [tree proof](specs/AssignmentFields.antt) requires this category on the
 actual left child. Comma expressions have their own construction.
 
+[AssignmentSpelling](specs/AssignmentSpelling.antt) specifies all sixteen
+assignment operators by source bytes, token kind and exclusive end.
+For a successful `parse_binary` from a valid cursor, the next token
+matches an assignment kind and end if and only if those bytes spell the
+corresponding operator at its start. The last scan in the binary chain
+rules out stopping on a raw `>` at `>>=` or `>>>=`. Dropping the exclusion
+of `=>` from the spelling of `=` failed the reverse implication.
+The tree postconditions of `parse_expr` retain the spelling of each
+assignment leaf through the recursive right operand.
+
+Run `node oracle.mjs tree assignment-operators ../bazel-bin/typescript/tree`
+from this directory and repeat with `tokens` for both occurrences of
+`tree`. The 110 cases exercise UTF-8 trivia, right operands, missing
+operands, invalid targets and neighboring operators in TS and TSX.
+The operator theorem does not equate errors at every grammar boundary.
+For `a+b=c`, Rattle reports TS1005 in `parse_expr`. Lean's
+[assignment fallback](../../lean/Spec/TypeScript/Full/AssignmentRun.lean)
+leaves the equals sign for the enclosing rule.
+
 [BinaryFields](specs/BinaryFields.antt) gives `parse_binary` a recursive
 tree postcondition on every success. Each infix node has the left operand,
 the operator leaf and the right operand, in that order. The right operand
@@ -4109,11 +4128,15 @@ a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound.
 
 Every valid cursor has a raw scan from the preceding end at the same
-token start. Its end and kind also agree unless the parser splits `<<`
-or rescans `>`. The `delimiter` equivalence proves both presence and
-absence of ordinary delimiters against an independent scan. The exceptions
-include both raw and contextual operator kinds. Treating raw `<<` as
-an ordinary delimiter broke the reverse implication.
+token start. Its end and kind also agree unless the parser splits `<<`,
+reopens a type argument list at a comma during recovery or rescans `>`.
+For `>=`, `>>`, `>>>`, `>>=` and `>>>=`, `combined` proves that the
+raw token is a single `>` and the current kind and end match the
+longest operator in the source. [SymbolDriver](specs/SymbolDriver.antt)
+rules out all five compound tokens in an ordinary scan.
+The `delimiter` equivalence proves both presence and absence of ordinary
+delimiters against an independent scan. Treating raw `<<` as an ordinary
+delimiter broke the reverse implication.
 Every kind above EOF has positive width.
 Consuming one strictly increases the preceding end. These properties
 apply to successful steps with a valid starting cursor.
