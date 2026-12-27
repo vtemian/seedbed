@@ -2005,11 +2005,11 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twelve of the 54 goal constructors have separate bodies
+statement series. Thirteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression`, `jump`, `handler`, `iteration`, `cases` and `clause`.
-The other 42 use `pending`, which keeps their local derivation and checks
-their children recursively.
+`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause` and
+`selection`. The other 41 use `pending`, which keeps their local
+derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -2081,6 +2081,17 @@ the colon. A `default` label proceeds directly to the colon. The
 as well as the child calls on success. Each appended statement advances
 the cursor. A clause closes only at a token in the switch statement
 list's stop set, which includes EOF during error recovery.
+
+[SwitchGrammar](specs/SwitchGrammar.antt) distinguishes a missing
+label from an invalid statement inside a clause. A missing label uses
+TS1130. An invalid statement uses TS1005 for `catch` and `finally`
+and TS1129 otherwise, subject to the token's lexical diagnostic. A
+failure to advance at either level uses TS1128. An unclosed switch
+keeps its completed clauses and reports the missing brace at EOF.
+The [parse_switch contract](proofs/Switch.antt) identifies the final
+state and result in both directions on all 11 returns. Starting with
+a valid cursor, forest prefix and opening mark, a successful call
+builds the discriminant followed by exactly one case block.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand

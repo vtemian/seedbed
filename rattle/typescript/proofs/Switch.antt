@@ -3,6 +3,7 @@ mod Switch {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_switch-returns-in_err-condition-clause-run :
@@ -15,6 +16,11 @@ pub parser-statement-parse_switch-returns-in_err-condition-clause-derivation :
 parser-statement-parse_switch-returns-in_err-condition-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-condition-clause-run known)
 
+pub parser-statement-parse_switch-returns-in_err-condition-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-condition-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-condition-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-condition-clause-run known)
+
 pub parser-statement-parse_switch-returns-in_err-expect-clause-run :
     needs.parser-statement-parse_switch-returns-in_err-expect-clause-run-goal
 parser-statement-parse_switch-returns-in_err-expect-clause-run known =
@@ -24,6 +30,11 @@ pub parser-statement-parse_switch-returns-in_err-expect-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-expect-clause-derivation-goal
 parser-statement-parse_switch-returns-in_err-expect-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_switch-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-expect-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-expect-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-expect-clause-run known)
 
 pub parser-statement-parse_switch-loop-p-init :
     needs.parser-statement-parse_switch-loop-p-init-goal
@@ -44,6 +55,11 @@ pub parser-statement-parse_switch-returns-in_err-grouped-clause-derivation :
 parser-statement-parse_switch-returns-in_err-grouped-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-grouped-clause-run known)
 
+pub parser-statement-parse_switch-returns-in_err-grouped-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-grouped-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-grouped-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-grouped-clause-run known)
+
 pub parser-statement-parse_switch-returns-in_err-expect-2-clause-run :
     needs.parser-statement-parse_switch-returns-in_err-expect-2-clause-run-goal
 parser-statement-parse_switch-returns-in_err-expect-2-clause-run known =
@@ -54,6 +70,11 @@ pub parser-statement-parse_switch-returns-in_err-expect-2-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-expect-2-clause-derivation-goal
 parser-statement-parse_switch-returns-in_err-expect-2-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-expect-2-clause-run known)
+
+pub parser-statement-parse_switch-returns-in_err-expect-2-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-expect-2-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-expect-2-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-expect-2-clause-run known)
 
 pub parser-statement-parse_switch-returns-else-eat-clause-run :
     needs.parser-statement-parse_switch-returns-else-eat-clause-run-goal
@@ -66,6 +87,11 @@ pub parser-statement-parse_switch-returns-else-eat-clause-derivation :
     needs.parser-statement-parse_switch-returns-else-eat-clause-derivation-goal
 parser-statement-parse_switch-returns-else-eat-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-else-eat-clause-run known)
+
+pub parser-statement-parse_switch-returns-else-eat-clause-grammar :
+    needs.parser-statement-parse_switch-returns-else-eat-clause-grammar-goal
+parser-statement-parse_switch-returns-else-eat-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-else-eat-clause-run known)
 
 pub parser-statement-parse_switch-loop-p-2-init :
     needs.parser-statement-parse_switch-loop-p-2-init-goal
@@ -93,6 +119,11 @@ pub parser-statement-parse_switch-returns-then-code-ne0-clause-derivation :
 parser-statement-parse_switch-returns-then-code-ne0-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-then-code-ne0-clause-run known)
 
+pub parser-statement-parse_switch-returns-then-code-ne0-clause-grammar :
+    needs.parser-statement-parse_switch-returns-then-code-ne0-clause-grammar-goal
+parser-statement-parse_switch-returns-then-code-ne0-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-then-code-ne0-clause-run known)
+
 pub parser-statement-parse_switch-returns-in_err-parse_statement-clause-run :
     needs.parser-statement-parse_switch-returns-in_err-parse_statement-clause-run-goal
 parser-statement-parse_switch-returns-in_err-parse_statement-clause-run known =
@@ -104,6 +135,11 @@ pub parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivati
 parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-parse_statement-clause-run known)
 
+pub parser-statement-parse_switch-returns-in_err-parse_statement-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-parse_statement-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-parse_statement-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-parse_statement-clause-run known)
+
 pub parser-statement-parse_switch-returns-in_err-progress-clause-run :
     needs.parser-statement-parse_switch-returns-in_err-progress-clause-run-goal
 parser-statement-parse_switch-returns-in_err-progress-clause-run known =
@@ -114,6 +150,11 @@ pub parser-statement-parse_switch-returns-in_err-progress-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-progress-clause-derivation-goal
 parser-statement-parse_switch-returns-in_err-progress-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-progress-clause-run known)
+
+pub parser-statement-parse_switch-returns-in_err-progress-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-progress-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-progress-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-progress-clause-run known)
 
 pub parser-statement-parse_switch-loop-p-2-preserved :
     needs.parser-statement-parse_switch-loop-p-2-preserved-goal
@@ -133,6 +174,11 @@ pub parser-statement-parse_switch-returns-in_err-progress-2-clause-derivation :
 parser-statement-parse_switch-returns-in_err-progress-2-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-progress-2-clause-run known)
 
+pub parser-statement-parse_switch-returns-in_err-progress-2-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-progress-2-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-progress-2-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-progress-2-clause-run known)
+
 pub parser-statement-parse_switch-loop-p-preserved :
     needs.parser-statement-parse_switch-loop-p-preserved-goal
 parser-statement-parse_switch-loop-p-preserved known =
@@ -150,6 +196,11 @@ pub parser-statement-parse_switch-returns-in_err-expect-3-clause-derivation :
 parser-statement-parse_switch-returns-in_err-expect-3-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-in_err-expect-3-clause-run known)
 
+pub parser-statement-parse_switch-returns-in_err-expect-3-clause-grammar :
+    needs.parser-statement-parse_switch-returns-in_err-expect-3-clause-grammar-goal
+parser-statement-parse_switch-returns-in_err-expect-3-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-in_err-expect-3-clause-run known)
+
 pub parser-statement-parse_switch-returns-clause-run :
     needs.parser-statement-parse_switch-returns-clause-run-goal
 parser-statement-parse_switch-returns-clause-run known =
@@ -159,3 +210,8 @@ pub parser-statement-parse_switch-returns-clause-derivation :
     needs.parser-statement-parse_switch-returns-clause-derivation-goal
 parser-statement-parse_switch-returns-clause-derivation known =
     links.project (parser-statement-parse_switch-returns-clause-run known)
+
+pub parser-statement-parse_switch-returns-clause-grammar :
+    needs.parser-statement-parse_switch-returns-clause-grammar-goal
+parser-statement-parse_switch-returns-clause-grammar known =
+    phrases.selection-result (parser-statement-parse_switch-returns-clause-run known)

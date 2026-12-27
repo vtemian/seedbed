@@ -208,6 +208,7 @@ pub mod ForRefusalAgreement
 pub mod IterationGrammar
 pub mod CaseGrammar
 pub mod CaseAgreement
+pub mod SwitchGrammar
 pub mod PhraseGrammar
 pub mod Links
 pub mod AtomStart
