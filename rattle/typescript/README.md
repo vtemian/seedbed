@@ -115,11 +115,14 @@ or `parse_declaration_file_checked`. Pass `restricted = true` for MTS and
 CTS, including their declaration files. The return value is `None` or
 `Some((start_byte, priority, end_byte))`. The [AnTT postcondition](specs/TypeChecks.antt)
 applies to every recursive tree encoded by those rows. It proves that
-`None` is equivalent to absence of the following four issues and that
+`None` is equivalent to absence of the following seven issues and that
 a reported issue wins in preorder.
 
 | Lean alternative | Priority | TypeScript diagnostic |
 | --- | ---: | ---: |
+| `tuple_check.optional_rest` | 190 | 5085 |
+| `tuple_check.trailing_optional` | 191 | 5086 |
+| `tuple_check.misplaced_rest` | 192 | 5087 |
 | `jsdoc_type_check.documentation_only` | 324 | 8020 |
 | `jsdoc_type_check.prefix` | 325 | 17020 |
 | `jsdoc_type_check.postfix` | 326 | 17019 |
@@ -130,7 +133,7 @@ steps. [SyntaxFile.Exact](specs/SyntaxFile.antt) proves each outcome in
 both directions. An outer `Err` preserves an error from `parse_checked`.
 An `Ok(Err(issue))` requires the unique first issue on the grammar tree.
 An `Ok(Ok(nodes))` requires the exact encoding of that tree and absence
-of all four issues. Declaration files use the separate two-step path above.
+of all seven issues. Declaration files use the separate two-step path above.
 
 [SyntaxFile.Language](specs/SyntaxFile.antt) removes the fixed depth from
 the result specification. For every input and both flags, the result has
@@ -138,7 +141,7 @@ the following meaning exactly when it is free of depth exhaustion.
 
 - An outer error is an ordinary checked failure at some finite depth.
 - A clean result encodes a well-formed program derived at some finite
-  depth with no issue from the four rules above.
+  depth with no issue from the seven rules above.
 - A syntax issue wins on a well-formed program derived at some finite depth.
 
 Each characterization works in both directions. The sufficient budget
@@ -160,9 +163,19 @@ Classifying suffixes as prefixes failed verification.
 Tuple optional elements have their own kind. AnTT rejected mutations
 that reversed either the operand comparison or the order of tied roots.
 The compiler reports both postfix markers of `let x:number!!;`. The
-outer marker wins under Lean's preorder rule. The remaining 348 checks
-in Lean's inventory are outside this pass, including dotted type
-arguments and the module restriction on generic arrows.
+outer marker wins under Lean's preorder rule.
+
+[TupleIssues](specs/TupleIssues.antt) checks named tuple members. An optional
+rest member requires three consecutive leaf children before its type
+subtree, an ellipsis, an identifier and a question mark. An optional rest member marks the entire
+member. A misplaced rest or optional wrapper marks just the type. Both
+can apply to `[...xs?: number[]?]`. The proof compares all local candidates
+by byte start and priority even if the rows lack span containment. Changing
+the wrapper diagnostic to start at the member broke the AnTT proof.
+
+The other 345 checks in Lean's inventory remain outside this pass,
+including tuple element ordering, dotted type arguments and the module
+restriction on generic arrows.
 
 [StatementOrder](specs/StatementOrder.antt) proves that each statement
 in a file, block or switch clause advances the preceding byte end strictly.
