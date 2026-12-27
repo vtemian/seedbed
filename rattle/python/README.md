@@ -66,6 +66,15 @@ stop retaining capacity from large files.
 `parse_checked_owned` uses fresh buffers for the same checks. Both entry
 points consume the tokens. Use `parse_checked` to keep the token stream.
 
+The linked proof gives all three functions the same `WholeCheck.Outcome`
+and `WholeCorrect.Correct` contracts. The owned setup proof starts from
+arbitrary buffers and establishes the same initial parser state as the
+borrowed path. The file proof covers both the tree and the flag that
+allows the parser to skip the complex-pattern check. The reusable path
+checks the tokens before consuming them, but a parse error takes precedence
+over the saved token error. The `tree_reuse` test compares decoded trees
+and errors across calls that share storage.
+
 ## Packed benchmark package
 
 Generate a separate package from the proof-erased runtime to test alternative
@@ -76,7 +85,7 @@ Bazel labels and output paths to keep a previous build.
 
 ```sh
 python3.14 -B tools/perf/packed
-(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches)
+(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches //packed:tree_reuse)
 (cd rattle && bazel build //packed:tokens //packed:tree //packed:bench //packed:projects)
 python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed
 python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
@@ -782,12 +791,12 @@ The direct native contracts below have their own coverage limits.
 
 ### Native contracts
 
-The library exports `tokenize`, `parse`, `parse_rule`, `check`, `parse_checked`
-and `parse_checked_owned`. All 199 grammar rules share a memo table and
+The library exports `tokenize`, `tokenize_batched`, `parse`, `parse_rule`,
+`check`, `parse_checked`, `parse_checked_owned` and `parse_checked_reusing`.
+All 199 grammar rules share a memo table and
 a depth budget. The tree dumper uses `parse_checked` by default. The
-[whole-file proof](linked/WholeCorrect.antt) covers this borrowed entry point. The owned entry
-has direct contracts for filtering, setup, the root and span of the file,
-and the integer digit limit. The node arena, token
+[whole-file proof](linked/WholeCorrect.antt) covers the borrowed, owned
+and reusable checked parsers. The node arena, token
 offsets and error values have the same public interface as in the Rust reference.
 
 The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
@@ -1126,9 +1135,9 @@ no extra-row references and no extra rows. The proof of replication uses
 
 `memo_get` reads the first two slots directly. For the other twelve, a zero
 or out-of-range extra-row reference gives `Unknown`. An out-of-range token
-position also gives `Unknown`. A slot end of 4,294,967,295 means `Unknown`,
-4,294,967,294 means `NoMatch`, and smaller ends return the stored node and
-end. `initial_reads_unknown` proves that every lookup in a fresh table
+position also gives `Unknown`. A slot end of zero means `Unknown`,
+4,294,967,295 means `NoMatch`, and other ends return the stored node and
+the end minus one. `initial_reads_unknown` proves that every lookup in a fresh table
 gives `Unknown`, including positions outside the row array.
 
 The contracts for `encode_memo`, `extra_index` and `memo_put` specify the
@@ -1270,14 +1279,14 @@ both yield a successful lookup with no match.
 
 `linked/MemoSlots.antt` connects `memo_index` to the ordinal of
 each of the fourteen extracted rules. It also checks `decode_memo`
-against `decodeSlot` for every slot. End values 4,294,967,295 and
-4,294,967,294 represent an unused slot and a cached miss respectively.
-Smaller values retain the node ID and widen the end without loss.
+against `decodeSlot` for every slot. End values zero and 4,294,967,295
+represent an unused slot and a cached miss respectively.
+Other values retain the node ID and decode to the stored end minus one.
 
 `linked/MemoEncode.antt` compares both stored fields with the extracted
 `encode_memo`. An unknown entry and a cached miss store node zero with
-different end values. A match keeps both fields only below 4,294,967,294.
-Either reserved end or a failed 32-bit conversion produces the empty slot.
+different end values. A match stores the node and the end plus one when
+the end is below 4,294,967,294. Larger ends produce the empty slot.
 
 `linked/MemoRead.antt` connects `memo_get` to `memo_get_exact` for
 every table, position and rule. The first two slots come from the row

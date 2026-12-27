@@ -255,7 +255,10 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     module = f"Rattle.seedbed_python.specs.{proof_module or specs}"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
+    text = lib.read_text()
+    use = f"from {module} use {proof}\n"
+    if proof and use not in text:
+        text = link.replace_once(text, needs, use + needs)
     if domain:
         scope, binder, field = domain_source(domain)
         use = f"use Rattle.seedbed_python.specs.{scope} as {binder}\n"
@@ -272,10 +275,11 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
         term = evidence[branch] if isinstance(evidence, dict) else evidence
         last = f"({returns} known)" if reuse else term or "(grind default_tactic)"
         arguments = f"{facts} {last}" if facts else last
+        body = f"{proof} {inputs} {arguments}" if proof else arguments
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} {inputs} {arguments}
+{goal} known = {body}
 """
     lib.write_text(text)
 
@@ -2202,8 +2206,12 @@ def attributes(target):
 
 
 def start_parser(target):
+    branches = ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file")
     paths(target, "parser", "start_parser", "fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>",
-          "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
+          "Setup", "Start", "start_model", branches)
+    paths(target, "parser", "start_owned",
+          "fn start_owned(tokens: Vec<Token>, buffers: &mut ParseBuffers) -> Result<Parser, ParseError>",
+          "Setup", "Start", "start_model", branches, ("tokens",))
 
 
 def rule_values(target):
@@ -2655,6 +2663,14 @@ PUBLIC_CONTRACTS = {
     ("check", "parse_checked"): {
         "exact": "WholeCheck.Outcome source.now tokens.now result",
         "correct": "WholeCorrect.Correct source.now tokens.now result",
+    },
+    ("check", "parse_checked_owned"): {
+        "exact": "WholeCheck.Outcome source.now tokens result",
+        "correct": "WholeCorrect.Correct source.now tokens result",
+    },
+    ("check", "parse_checked_reusing"): {
+        "exact": "WholeCheck.Outcome source.now tokens result",
+        "correct": "WholeCorrect.Correct source.now tokens result",
     },
 }
 

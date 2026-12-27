@@ -898,6 +898,48 @@ def mark_loops(target, paths):
         known.grow_marks.result) ({grind}) known.grow_marks.ensures.model)))"""}, label="exact")
 
 
+OWNED = "pub fn parse_checked_owned(source: &[u8], tokens: Vec<Token>) -> Result<Tree, ParseError>"
+REUSING = """pub fn parse_checked_reusing(
+    source: &[u8],
+    tokens: Vec<Token>,
+    buffers: &mut ParseBuffers,
+) -> Result<Tree, ParseError>"""
+REUSING_ERRORS = ("-in_err-arena", "-in_err-checked", "-in_err-check_future_imports", "-in_err-check_complex_parts")
+
+
+def reusing_evidence():
+    stream = "known.args.source.now known.args.tokens"
+    hit = "known.in_ok-arena.field-0"
+    tree = f"known.args.source.now {hit}.0"
+    parse = f"subst (WholeMarks {stream}) known.in_{{}}-arena.is known.parse_owned-arena.ensures.whole"
+    tokens = f"""subst (TokensChecked {stream}) known.in_{{}}-checked.is
+        (λ src input text same. known.check_tokens-checked.ensures.exact src input text
+            (grind only (known.deref.ensures.value, same)))"""
+    future = f"""subst (FutureChecked {tree}) known.in_{{}}-check_future_imports.is
+        known.check_future_imports.ensures.exact"""
+    last = f"last_check {tree} {hit}.1 _"
+    bad = f"""(inl (grind default_tactic, subst (ComplexChecked {tree})
+          known.in_err-check_complex_parts.is known.check_complex_parts.ensures.exact))"""
+    good = f"""(elim known.if-scan.branch [
+      | inl way ↦ inl (grind default_tactic, subst (ComplexChecked {tree})
+          way.in_ok-check_complex_parts.is way.check_complex_parts.ensures.exact)
+      | inr way ↦ inr (grind default_tactic, refl)
+    ])"""
+    evidence = {"-in_err-arena": f"(inl (known.in_err-arena.field-0, {parse.format('err')}, refl))"}
+    for step in ("checked", "check_future_imports", "check_complex_parts", None):
+        error = f"known.in_err-{step}.field-0"
+        if step == "checked":
+            steps = f"inl ({error}, {tokens.format('err')}, refl)"
+        elif step == "check_future_imports":
+            steps = f"inr ({tokens.format('ok')}, inl ({error}, {future.format('err')}, refl))"
+        else:
+            steps = f"inr ({tokens.format('ok')}, inr ({future.format('ok')}, {last} {bad if step else good}))"
+        checked = f"whole_check {stream} {hit}.0 {hit}.1 _ ({steps})"
+        result = f"inl ({error}, {checked}, refl)" if step else f"inr ({checked}, refl)"
+        evidence[f"-in_err-{step}" if step else ""] = f"(inr ({hit}, {parse.format('ok')},\n    {result}))"
+    return evidence
+
+
 def whole_check(target, paths):
     home = "Rattle.seedbed_python.specs"
     lib = target / "proofs/Lib.antt"
@@ -948,6 +990,10 @@ from {home}.ComplexParts use Complex as ComplexChecked
           "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
           "WholeCheck", "Outcome", "whole_outcome", ("-in_err-arena", "-in_err-check_parsed"),
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
+    paths(target, "check", "parse_checked_reusing", REUSING, "WholeCheck", "Outcome", "whole_outcome",
+          REUSING_ERRORS, ("source.now", "tokens"), evidence=reusing_evidence(), label="exact")
+    paths(target, "check", "parse_checked_owned", OWNED, "WholeCheck", "Outcome", None, (),
+          ("source.now", "tokens"), evidence="known.parse_checked_reusing.ensures.exact", label="exact")
     text = lib.read_text()
     anchor = "from Rattle.seedbed_python.specs.WholeCheck use Whole as WholeChecked"
     lib.write_text(link.replace_once(text, anchor, anchor + ", Last as LastCheck"))
@@ -963,6 +1009,11 @@ def whole_correct(target, paths):
               "WholeCorrect", model, proof, branches, ("source.now", "tokens.now"), label="correct",
               evidence={branch: f"({module}-{name}-returns{branch}-clause-{label} known)"
                         for branch in (*branches, "")})
+    for name, signature, branches in (("parse_checked_reusing", REUSING, REUSING_ERRORS),
+                                      ("parse_checked_owned", OWNED, ())):
+        paths(target, "check", name, signature, "WholeCorrect", "Correct", "whole_correct", branches,
+              ("source.now", "tokens"), label="correct",
+              evidence={branch: f"(check-{name}-returns{branch}-clause-exact known)" for branch in (*branches, "")})
 
 
 def digit_loop(target, paths):

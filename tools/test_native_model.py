@@ -746,6 +746,13 @@ class ImplementationLinks(unittest.TestCase):
                      "check_parsed-returns", "check-returns", "parse_checked-returns-in_err-arena",
                      "parse_checked-returns-in_err-check_parsed", "parse_checked-returns"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
+        self.assertEqual(2, source.count("ensures exact { wholecheck.Outcome source.now tokens result }"))
+        for branch in ("-in_err-arena", "-in_err-checked", "-in_err-check_future_imports",
+                       "-in_err-check_complex_parts", ""):
+            goal = f"check-parse_checked_reusing-returns{branch}-clause-exact"
+            self.assertEqual(1, proof.count(f"\n{goal} known ="))
+        self.assertIn("known.parse_owned-arena.ensures.whole", proof)
+        self.assertIn("known.check_tokens-checked.ensures.exact", proof)
 
     def test_tokenizer_output_reaches_the_ported_theorems(self):
         for path in ("src/check.rt", "src/parser.rt"):
@@ -756,7 +763,7 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"ensures correct {{ wholecorrect.{model} source.now tokens.now result }}"
             self.assertEqual(1, (self.root / path).read_text().count(clause))
         proof = self.lib.read_text()
-        self.assertEqual(3, proof.count(" = whole_correct "))
+        self.assertEqual(9, proof.count(" = whole_correct "))
         self.assertEqual(2, proof.count(" = whole_parsed "))
 
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
@@ -5845,6 +5852,19 @@ class ImplementationLinks(unittest.TestCase):
             native_model.token_startup(self.root)
             native_model.prepare(None, None, self.root)
 
+    def test_owned_file_preserves_the_pattern_flag_and_raw_input(self):
+        self.public_package()
+        source = (self.root / "src/parser.rt").read_text()
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", source).split())
+        self.assertIn("ensures whole { wholefile.Marks source.now tokens result }", source)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
+            goal = f"parser-parse_owned-returns{branch}-clause-"
+            for label in ("action", "whole"):
+                self.assertEqual(1, proof.count(f"\n{goal}{label} known ="))
+        self.assertIn("known.start_owned-state.ensures.model", proof)
+
     def test_public_contracts_reject_wrong_scope_and_weakened_statements(self):
         self.public_package()
         native_model.token_startup(self.root)
@@ -6382,9 +6402,12 @@ class ImplementationLinks(unittest.TestCase):
         native_model.start_parser(self.root)
         linked = source.read_text()
         self.assertIn("ensures model { setup.Start tokens.now result }", linked)
+        self.assertIn("ensures model { setup.Start tokens result }", linked)
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
+        self.assertEqual(proof.count("start_model known.args.tokens _"), 3)
+        self.assertEqual(proof.count("from Rattle.seedbed_python.specs.Setup use start_model\n"), 1)
         self.assertNotIn("string_openers", proof)
         self.assertNotIn("prepare_format", proof)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
