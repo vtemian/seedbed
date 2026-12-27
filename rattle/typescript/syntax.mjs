@@ -20,6 +20,7 @@ const probes = [
   ['ts', 'let x:number?; let y:*;', 'issue 6 326 13'],
   ['tsx', 'let x:*!;', 'issue 6 324 7'],
   ['ts', 'let x:/*π*/number!!;', 'issue 12 326 20'],
+  ['tsx', 'let x:number!!!;', 'issue 6 326 15'],
   ['ts', 'let x:[x: /*π*/...boolean[]];', 'issue 16 192 28'],
   ['tsx', 'let x:[...xs?: number[]?];', 'issue 7 190 24'],
   ['ts', 'let x:[...xs?: ...number[]];', 'issue 7 190 26'],
@@ -54,27 +55,44 @@ function sharedCases() {
   return cases
 }
 
+function firstIssue(ts, file, later, rank) {
+  const byte = i => Buffer.byteLength(file.text.substring(0, i))
+  const issues = later.filter(d => rank.has(d.code))
+  if (!issues.length) return 'ok'
+  issues.sort((a, b) => a.start - b.start || rank.get(a.code) - rank.get(b.code))
+  const { start, code } = issues[0]
+  const priority = rank.get(code)
+  const ends = new Set(issues.filter(d => d.start === start && rank.get(d.code) === priority)
+    .map(d => start + d.length))
+  let end = ends.values().next().value
+  if (ends.size > 1) {
+    // Diagnostic order can put the inner wrapper first. Visit the owning
+    // nodes in compiler tree order, independently of the expected range.
+    function visit(node) {
+      if (ends.has(node.end) && ts.skipTrivia(file.text, node.pos) === start) return node
+      return node.forEachChild(visit)
+    }
+    const winner = file.forEachChild(visit)
+    assert.ok(winner, 'No compiler node owns a tied diagnostic in ' + file.text)
+    end = winner.end
+  }
+  return `issue ${byte(start)} ${priority} ${byte(end)}`
+}
+
 async function reference() {
-  const { parse, diagnostics } = await import('../../tools/typescript/oracle.mjs')
+  const { ts, parse, diagnostics } = await import('../../tools/typescript/oracle.mjs')
   const rank = new Map([...rules.values()].map(([priority, code]) => [code, priority]))
   const cases = [...sharedCases(), ...probes]
   for (const [suffix, text, expected] of cases) {
-    const { syntactic, later } = diagnostics(parse('input.' + suffix, text))
+    const file = parse('input.' + suffix, text)
+    const { syntactic, later } = diagnostics(file)
     const byte = i => Buffer.byteLength(text.substring(0, i))
     if (syntactic.length) {
       const first = syntactic[0]
       assert.equal(expected, `error ${first.code} ${byte(first.start)}`, text)
       continue
     }
-    const issues = later.filter(d => rank.has(d.code)).map(d =>
-      [byte(d.start), rank.get(d.code), byte(d.start + d.length)])
-    if (expected === 'ok') {
-      assert.deepEqual(issues, [], text)
-    } else {
-      assert.ok(issues.some(issue => 'issue ' + issue.join(' ') === expected), text)
-      const [, start, priority] = expected.split(' ').map(Number)
-      assert.ok(issues.every(([i, p]) => i > start || (i === start && p >= priority)), text)
-    }
+    assert.equal(firstIssue(ts, file, later, rank), expected, text)
   }
   console.log(JSON.stringify(cases))
 }

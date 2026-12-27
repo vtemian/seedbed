@@ -820,7 +820,7 @@ later issue and exits with status 1. The end byte is exclusive. The file
 suffix selects declaration mode and module restrictions. Without the
 flag, the command still dumps the original tree.
 
-`make check` in this directory runs the executable on 17 syntax cases.
+`make check` in this directory runs the executable on 18 syntax cases.
 To compare them and the matching [Rust and Lean fixtures](../../crates/seedbed_typescript/resources/checks/cases.tsv)
 with TypeScript 6.0.3, use Node 26.13.1 and run these commands from the
 repository root.
@@ -832,8 +832,8 @@ make -C rattle/typescript syntax-reference
 
 [syntax.mjs](syntax.mjs) checks parse errors before later diagnostics,
 filters the latter to the seven registered codes, and compares UTF-8 byte
-ranges and priorities. The expected end for tied wrappers comes from
-the preorder rule. To separate the compiler and executable runs, save
+ranges and priorities. For tied ranges it visits the compiler tree in
+preorder and takes the end of the first matching node. To separate the compiler and executable runs, save
 the output of `node syntax.mjs --reference` and pipe that JSON into
 `node syntax.mjs ../bazel-bin/typescript/tree --stdin` on the build host.
 The scanner and tree comparisons continue to use TypeScript 5.9.3.
