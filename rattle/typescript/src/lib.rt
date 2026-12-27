@@ -11,7 +11,7 @@ mod parser;
 mod punctuation;
 mod unicode;
 
-pub use check::{check, parse_checked, parse_declaration_file_checked};
+pub use check::{check, parse_checked, parse_declaration_file_checked, syntax_issue};
 pub use lexer::{Token, tokenize};
 pub use origin::compiler_start;
 pub use parser::{Diagnostic, Node, parse, parse_declaration_file};

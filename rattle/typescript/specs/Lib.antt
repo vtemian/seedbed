@@ -31,6 +31,9 @@ pub mod Forest
 pub mod ForestCheck
 pub mod SiblingScan
 pub mod DescendantScan
+pub mod SyntaxOrder
+pub mod SyntaxScan
+pub mod TypeChecks
 pub mod ModuleIndicator
 pub mod MetaProperty
 pub mod ExternalFile

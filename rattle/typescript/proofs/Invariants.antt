@@ -3,6 +3,8 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 pub mod Termination
 pub from Rattle.seedbed_typescript.crate.invariants.Termination use *
+from Rattle.seedbed_typescript.crate.given use check-syntax_issue-given
+use Rattle.seedbed_typescript.specs.TypeChecks as checks
 from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declaration-given
 from Rattle.seedbed_typescript.crate.given use parser-types-entity_name-given
 from Rattle.seedbed_typescript.specs.Modules use EntityPrefix, SpecifierPrefix
@@ -178,6 +180,12 @@ abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
 check-children = record {
   loop-pos = λ now. Remaining now.nodes.now now.lo now.hi now.pos;
   loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub check-syntax_issue {𝓁} : check-syntax_issue-given {𝓁, _}
+check-syntax_issue = record {
+  loop-i = λ now. now.i ≤ length now.nodes.now × checks.Scan now.restricted now.nodes.now now.i now.best;
+  loop-i-measure = λ now. length now.nodes - now.i;
 }
 
 abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}

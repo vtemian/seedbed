@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use ThisTarget
-from Prim.Native.Nat use ◌-◌
+from Prim.Native.Nat use suc, ◌-◌
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Arguments
@@ -30,6 +30,10 @@ pub mod Origin
 
 from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 use Rattle.seedbed_typescript.specs.ForestCheck as children
+use Rattle.seedbed_typescript.specs.TypeChecks as checks
+use Rattle.seedbed_typescript.specs.SyntaxScan as syntax-scan
+from Rattle.seedbed_typescript.crate.needs use check-syntax_issue-loop-i-preserved-goal,
+    check-syntax_issue-returns-clause-preorder-goal
 from Rattle.seedbed_typescript.crate.needs use check-check-returns-then-not-spans-clause-recursive-goal,
     check-check-returns-clause-recursive-goal
 use Rattle.seedbed_typescript.specs.ViewCheck as recursive
@@ -656,6 +660,27 @@ lexer-scan-returns-then-marker-clause-spelling known = raw.exact (grind default_
 
 pub lexer-scan-returns-clause-spelling {𝓁} : lexer-scan-returns-clause-spelling-goal {𝓁}
 lexer-scan-returns-clause-spelling known = raw.exact (grind default_tactic)
+
+pub check-syntax_issue-loop-i-preserved {𝓁} : check-syntax_issue-loop-i-preserved-goal {𝓁}
+check-syntax_issue-loop-i-preserved known =
+    (grind, λ valid.
+        let local = checks.visit {restricted = known.args.restricted} {xs = known.args.nodes.now}
+            {i = known.loop-i.i} {n = known.element-nodes.value} {out = known.type_issue-local.result}
+            (grind) known.element-nodes.is known.type_issue-local.ensures.choice valid in
+        let next : known.i.result ≡ suc known.loop-i.i = grind in
+        rw next (syntax-scan.step {test = checks.Local known.args.restricted}
+            (known.loop-i.invariant.1 valid) local known.preferred-best.ensures.merge))
+
+pub check-syntax_issue-returns-clause-preorder {𝓁} : check-syntax_issue-returns-clause-preorder-goal {𝓁}
+check-syntax_issue-returns-clause-preorder known =
+    let end : known.loop-i.i ≡ length known.args.nodes.now = grind in
+    let done = rw end at known.loop-i.invariant.1 in
+    elim known.match-best.branch [
+      | inl found ↦ rw found.value-is
+          (checks.found {restricted = known.args.restricted} {s = found.in-Some.field-0} (rw found.in-Some.is at done))
+      | inr missing ↦ rw missing.value-is
+          (checks.clean {restricted = known.args.restricted} (rw missing.in-None.is at done))
+    ]
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
 check-children-loop-pos-preserved known =
