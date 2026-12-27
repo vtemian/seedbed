@@ -2054,6 +2054,22 @@ proves a changed error is strictly earlier and `absent-depth` proves
 depth exhaustion is preserved in both directions. The `required-eof`
 group compares 288 TS and TSX cases including comments and valid bodies.
 
+At the start of an optional statement or after a bare name, an
+unterminated block comment keeps TS1010 at the end of the comment.
+[StatementForms.statement-report](specs/StatementForms.antt) distinguishes
+a missing expression on entry from a failed operand in `x + /*bad`.
+The original child result remains available for replay. The depth
+theorem rules out replacing TS2321. The `statement-comment` group
+compares 516 cases across TS and TSX.
+
+An unterminated block comment cannot begin the optional operand of
+`return` or the label of `break` or `continue`. At a function or method
+signature, a missing body also gives priority to the comment error.
+The `trailing-comment` group compares 550 cases, including closed
+comments, unterminated strings and required operands of `throw`.
+Line breaks within an unfinished comment after `throw` are still a
+separate difference from the compiler.
+
 [RequiredGrammar](specs/RequiredGrammar.antt) specifies the statement
 after a header or label. The ordinary alternative requires a child
 statement even when it fails. Its `Winner` relation compares the missing

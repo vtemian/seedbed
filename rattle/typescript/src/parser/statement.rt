@@ -841,7 +841,8 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         p.no_in = outer;
         p.finish(mark, kind);
         return Ok(());
-    } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+    } else if !p.line
+        && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
         if kind == RETURN_STATEMENT {
             parse_sequence(p)?;
         } else if kind != DEBUGGER_STATEMENT {
