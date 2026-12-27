@@ -20,6 +20,8 @@ import native_comparisons
 import native_deps
 import native_displays
 import native_edges
+import native_constant
+import native_fields
 import native_file
 import native_guards
 import native_keywords
@@ -44,6 +46,8 @@ ROOTS = (
     ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
     ("SeedbedPython.FunsPart023", "tokenize-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "constant-word-loop-eq_def"),
+    ("SeedbedPython.FunsPart023", "check-fields-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
     ("SeedbedPython.FunsPart023", "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
@@ -2950,53 +2954,82 @@ def lex_name(target):
           })
 
 
-def conversion_keys(source):
-    body = source.split("fn conversion_scalar(", 1)[1].split("\n}", 1)[0]
+def scalar_keys(source, function, labels):
+    body = source.split(f"fn {function}(", 1)[1].split("\n}", 1)[0]
     groups = re.findall(r"matches!\(\s*code,\s*([\dxA-Fa-f_\s|]+)\)\s*\{\s*return b'(.)';", body)
-    if [label for _, label in groups] != ["a", "r", "s"]:
-        raise ValueError("unexpected conversion_scalar cases")
+    if [label for _, label in groups] != list(labels):
+        raise ValueError(f"unexpected {function} cases")
+    return [[int(key, 0) for key in keys.split("|")] for keys, _ in groups]
+
+
+CONSTANT_LETTERS = "NoneTuFl"
+
+
+def conversion_keys(source):
     text = "from Prim.Native.Nat use ℕ\nfrom RattleGenerated.Prelude use List, [], ◌∷◌\n"
-    for (keys, _), name in zip(groups, ("ascii", "repr", "str"), strict=True):
-        codes = " ∷ ".join(str(int(k, 0)) for k in keys.split("|"))
+    groups = scalar_keys(source, "conversion_scalar", "ars")
+    for keys, name in zip(groups, ("ascii", "repr", "str"), strict=True):
+        codes = " ∷ ".join(map(str, keys))
         text += f"\nabbrev pub {name}_keys : List ℕ\n{name}_keys = {codes} ∷ []\n"
-    return text
+    groups = scalar_keys(source, "constant_scalar", CONSTANT_LETTERS)
+    text += "\nabbrev pub constants : List (ℕ × List ℕ)\nconstants =\n"
+    for letter, keys in zip(CONSTANT_LETTERS, groups, strict=True):
+        codes = " ∷ ".join(map(str, keys))
+        text += f"    ({ord(letter)}, {codes} ∷ []) ∷\n"
+    return text + "    []\n"
+
+
+def link_letter(target, name, letters, scalar, model, fallback, prefix):
+    source = (target / "src/lexer/name.rt").read_text()
+    groups = scalar_keys(source, f"{name}_scalar", letters)
+
+    def number(index):
+        return f"-{index + 1}" if index else ""
+
+    def scalar_case(index, matched):
+        if index == len(groups):
+            return fallback
+        suffix = number(index)
+        branch = f"known.matches!match-code{suffix}.branch"
+        impossible = f"absurd (grind only (way.value-is, known.if-matches{suffix}.is))"
+        if index == matched:
+            first = groups[index][0]
+            return f"""inl (elim {branch} [
+          | inl way ↦ way.matches!in_{first}.is
+          | inr way ↦ {impossible} ], refl)"""
+        other = f"-code{number(index - 1)}" if index else ""
+        return f"""inr (elim {branch} [
+          | inl way ↦ {impossible}
+          | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
+
+    branches = tuple(f"-then-matches{number(i)}" for i in range(len(groups)))
+    paths(target, "lexer/name", f"{name}_scalar", f"fn {name}_scalar(code: u32, first: u8) -> u8",
+          "ConversionScalar", scalar, "scalar_model" if name == "conversion" else "constant_scalar_model", branches, ("code", "first"),
+          evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
+    signature = f"{prefix}fn {name}_letter(source: &[u8], start: usize) -> (u8, usize)"
+    proof = "letter_model" if name == "conversion" else "constant_letter_model"
+    paths(target, "lexer/name", f"{name}_letter", signature, "ConversionLetter", model, proof,
+          ("-then-first-lt128",), ("source.now", "start"),
+          witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
+              "-then-first-lt128": "(inl (grind only known.if-first-lt128.is, refl))",
+              "": f"""(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
+        elim known.match-decode.branch [
+          | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
+              (way.{name}_scalar.result, way.{name}_scalar.ensures.model, way.value-is))
+          | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
+          })
 
 
 def conversion_letter(target):
     source = (target / "src/lexer/name.rt").read_text()
     (target / "specs/ConversionKeys.antt").write_text(conversion_keys(source))
+    link_letter(target, "conversion", "ars", "Scalar", "Letter", "refl", "pub(crate) ")
 
-    def scalar_case(index, matched):
-        if index == 3:
-            return "refl"
-        suffix = ("", "-2", "-3")[index]
-        branch = f"known.matches!match-code{suffix}.branch"
-        impossible = f"absurd (grind only (way.value-is, known.if-matches{suffix}.is))"
-        if index == matched:
-            first = (170, 691, 383)[index]
-            return f"""inl (elim {branch} [
-          | inl way ↦ way.matches!in_{first}.is
-          | inr way ↦ {impossible} ], refl)"""
-        other = ("", "-code", "-code-2")[index]
-        return f"""inr (elim {branch} [
-          | inl way ↦ {impossible}
-          | inr way ↦ way.matches!in_default{other}.is ], {scalar_case(index + 1, matched)})"""
 
-    branches = ("-then-matches", "-then-matches-2", "-then-matches-3")
-    paths(target, "lexer/name", "conversion_scalar", "fn conversion_scalar(code: u32, first: u8) -> u8",
-          "ConversionScalar", "Scalar", "scalar_model", branches, ("code", "first"),
-          evidence={suffix: f"({scalar_case(0, i)})" for i, suffix in enumerate((*branches, ""))})
-    signature = "pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize)"
-    paths(target, "lexer/name", "conversion_letter", signature, "ConversionLetter", "Letter", "letter_model",
-          ("-then-first-lt128",), ("source.now", "start"),
-          witnesses=("byte_at-first.result", "byte_at-first.ensures.model"), evidence={
-              "-then-first-lt128": "(inl (grind only known.if-first-lt128.is, refl))",
-              "": """(inr (grind only known.if-first-lt128.is, known.decode.result, known.decode.ensures.model,
-        elim known.match-decode.branch [
-          | inl way ↦ (Some way.in-Some.field-0, way.in-Some.is,
-              (way.conversion_scalar.result, way.conversion_scalar.ensures.model, way.value-is))
-          | inr way ↦ (None, way.in-None.is, way.value-is) ]))""",
-          })
+def constant_letter(target):
+    link_letter(target, "constant", CONSTANT_LETTERS, "Constant", "ConstantLetter",
+                "known.conversion_scalar.ensures.model", "")
+
 
 
 def name_widths(target):
@@ -8980,7 +9013,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
-               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "ConstantWord", "ConstantName", "FieldStep", "FieldLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -9338,6 +9371,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_check.escape_loop(target, paths)
     native_check.stream_loop(target, paths)
     native_check.token_pass(target, paths)
+    native_fields.attach(target, paths)
     native_check.tree_views(target, paths)
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)
@@ -9362,6 +9396,9 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     xid_selection(target)
     range_search(target)
     conversion_letter(target)
+    constant_letter(target)
+    native_constant.word(target, paths)
+    native_constant.names(target, paths)
     name_widths(target)
     scan_name(target)
     scan_prefix(target)

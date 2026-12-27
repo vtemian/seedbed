@@ -1233,7 +1233,7 @@ changed model files, missing required theorems and partial translations.
 
 `seedbed_python.checkpass.tokenize_then_parse_checked_correct` assumes
 `U32.max < Usize.max` and `2 * source.length + 4 ≤ Usize.max`. It covers
-lexical results and, on tokenization success, parsing and all six checks.
+lexical results and, on tokenization success, parsing and all seven checks.
 Successful trees satisfy `CheckedAgrees`, including consumption through EOF.
 The Rust specification leaves `TooLarge` unrestricted and does not specify
 the precise `InvalidSyntax` offset. The proof concerns the Aeneas model
@@ -1254,7 +1254,7 @@ python3.14 tools/native_types.py \
 
 The Lean file distinguishes `tree.NodeId` from other 32-bit integers.
 The AnTT translation supplies the actual record fields and constructor
-names. The generator pairs them for all 124 data types, including the
+names. The generator pairs them for all 125 data types, including the
 two single-variant enums translated as records. The implementation dump
 explicitly includes `parser.ParseBuffers` because only the Rattle entry
 points that reuse storage need it. The generator maps vectors in order,
@@ -4070,8 +4070,23 @@ or the error with its offset. `check_mixed_bytes`, `check_conversions`, `check_e
 and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
 `linked/CheckLoop.antt` proves the token loop they share. The combined
-`check_stream` and `check_tokens` match on every source and token
+`check_stream` and `check_literals` match on every source and token
 stream too, including which of the four checks reports first.
+
+`check_tokens` runs `check_fields` after the literal checks succeed.
+`linked/ConstantWord.antt` follows each decoded letter of an identifier
+that could normalize to `None`, `True` or `False`. The lexer preserves
+the raw name. The check rejects aliases of those three constants and
+allows other normalized keywords. A test compares the character tables
+with NFKC on all identifier continuations in CPython 3.14.10.
+
+`linked/FieldLoop.antt` tracks the brace depth at entry to each f-string
+or t-string. CPython 3.14.10 raises `ValueError` on a debug expression
+inside two format specifications, as in `f"{x:{y:{z=}}}"`. The next
+significant token after the equals sign distinguishes a debug expression
+from a keyword argument. A string nested in an expression has its own
+starting depth. The comparison with CPython is a fixture test. The proof
+compares the two implementations with the shared specification.
 
 `check_future_imports` matches on every source and tree, including
 trees with list items or a root outside the arena. `linked/TreeViews.antt`
@@ -4334,7 +4349,7 @@ including left recursion. `Iso.spine_eq` checks the tree actions for all
 source, token stream and recursion budget. It preserves successful trees
 and stop positions, failed matches, errors and exhausted budgets.
 `Iso.parse_file_iff` proves agreement in both directions. `Iso.check_eq`
-and `Iso.check_decode` preserve the result of the six post-parse checks
+and `Iso.check_decode` preserve the result of the seven post-parse checks
 on any tree in either representation, including the exact error.
 `Iso.checked_file_eq` combines these results for a parsed file and
 its significant tokens.

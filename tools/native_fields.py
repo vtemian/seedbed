@@ -1,0 +1,64 @@
+import link_rattle as link
+from native_check import loop_steps
+
+
+def step(target, paths):
+    paths(target, "check", "is_debug_end", "fn is_debug_end(kind: TokenKind) -> bool",
+          "FieldStep", "Ends", "field_end_model", (), ("kind",))
+    grind = "grind default_tactic"
+    name = f"""inl ({grind}, known.constant_name.result, known.constant_name.ensures.model, {grind})"""
+    cases = {"-then-constant_name": name, "-then-eq": name}
+    for number in range(2, 6):
+        cases[f"-then-eq-{number}"] = "inr (" * (number - 1) + f"inl ({grind}, {grind})" + ")" * (number - 1)
+    other = " ".join([f"({grind})"] * 7)
+    cases[""] = f"inr (inr (inr (inr (inr (field_other known.args.tok.kind {other}, {grind}, {grind})))))"
+    evidence = {
+        "-then-not-is_significant": f"({grind}) (inl ({grind}, refl))",
+        "-then-is_debug_end": f"({grind}) (inr ({grind}, inl ({grind}, {grind})))",
+    }
+    for branch, case in cases.items():
+        evidence[branch] = f"({grind}) (inr ({grind}, inr ({grind}, {case})))"
+    paths(target, "check", "field_step",
+          "fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, ParseError>",
+          "FieldStep", "Step", "field_step_model", tuple(branch for branch in evidence if branch),
+          ("source.now", "tok", "fields"), evidence=evidence)
+    lib = target / "proofs/Lib.antt"
+    lib.write_text(link.replace_once(lib.read_text(), "FieldStep use field_step_model",
+                                     "FieldStep use field_step_model, field_other"))
+
+
+def loop(target, paths):
+    home = "from Rattle.seedbed_python.specs.FieldLoop use"
+    inputs = "known.args.source.now known.args.tokens.now"
+    bounds = "now.fields.braces ≤ now.index"
+    read = "(known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic)"
+    init = f"(grind, grind, grind, begin_fields {inputs} _ (grind default_tactic))"
+    more = f"""(grind default_tactic, grind default_tactic, grind default_tactic,
+    more_fields {inputs} known.loop-index.index known.loop-index.fields
+        known.index.result known.in_ok-fields.field-0 known.loop-index.invariant.3
+        {read} known.index.is)"""
+    loop_steps(target, "check_fields",
+               (bounds + ";", bounds + " ×\n      WalkFields now.source.now now.tokens.now now.index now.fields;"),
+               (f"{home} Walk as WalkFields", f"{home} begin_fields, more_fields"),
+               (("loop-index-init", init), ("loop-index-preserved", more)))
+    paths(target, "check", "check_fields", "fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "FieldLoop", "Finished", "end_fields", ("-in_err-fields",), ("source.now", "tokens.now"),
+          witnesses=("loop-index.index", "loop-index.fields", "loop-index.invariant.3"), evidence={
+              "-in_err-fields": f"(inl (known.in_err-fields.field-0, {read}, refl))",
+              "": "(inr (grind default_tactic, refl))"})
+
+
+def attach(target, paths):
+    step(target, paths)
+    loop(target, paths)
+    before = ("subst (Literals known.args.source.now known.args.tokens.now) known.in_{}-check_literals.is"
+              " known.check_literals.ensures.exact")
+    paths(target, "check", "check_tokens",
+          "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "CheckChain", "Checked", "checked_tokens", ("-in_err-check_literals",),
+          ("source.now", "tokens.now"), evidence={
+              "-in_err-check_literals": f"(inl (known.in_err-check_literals.field-0, {before.format('err')}, refl))",
+              "": f"(inr ({before.format('ok')}, known.check_fields.ensures.model))"}, label="exact")
+    lib = target / "proofs/Lib.antt"
+    lib.write_text(link.replace_once(lib.read_text(), "CheckChain use checked_tokens",
+                                     "CheckChain use checked_tokens, Literals"))

@@ -1,0 +1,215 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-Leᵖ, Nat-dec_lt, Nat-dec_le, of_decide-eq_true, decide-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use constant-word as constant_word, constant_letter, constant-word-loop as loop,
+    constant-word-loop-eq_def
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped, decided, equal_count, equal_byte
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionLetter use pair, ConstantLetter
+from Rattle.seedbed_python.specs.ConversionName use at_most, below
+from Rattle.seedbed_python.specs.DigitScan use unequal, unequal_eq
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Items use item, increment, difference, slice_size
+from Rattle.seedbed_python.specs.Lookahead use Run, done, settle
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, length, Some, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Bool use true≢false
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev size : Bytes → ℕ
+size w = count (Slice-len ⦃cα = byte_code⦄ w)
+
+abbrev pub Match : List ℕ → ℕ → ℕ → List ℕ → Bool → Type 0
+Match xs a b ys out = (src : Bytes) (i j : Count) (w : Bytes) → xs ≡ source src → a ≡ count i → b ≡ count j →
+    ys ≡ source w → constant_word src i j w ≡ done out
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → List ℕ → ℕ → ℕ → Type 0
+Walk xs a b ys k pos = (src : Bytes) (i j : Count) (w : Bytes) → xs ≡ source src → a ≡ count i → b ≡ count j →
+    ys ≡ source w → (t : Count) × (p : Count) × (k ≡ count t) × (pos ≡ count p) ×
+        (constant_word src i j w ≡ loop src j w t p)
+
+abbrev Good : ℕ → ℕ → ℕ × ℕ → ℕ → Type 0
+Good pos b v x = (v.0 ≡ x) × (pos < b) × (v.1 ≤ b - pos)
+
+abbrev Read : List ℕ → ℕ → List ℕ → ℕ → ℕ × ℕ → ℕ → Type 0
+Read xs pos ys k v x = (k < length ys) × (get_elem? ys k ≡ Some x) × ConstantLetter xs pos v
+
+mod _ (src : Bytes) (j : Count) (w : Bytes) (t p : Count) where
+  abbrev bump : Count → Run
+  bump q = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} t one)
+      (λ r. loop src j w r q)
+
+  abbrev move : Count → Run
+  move n = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p n) bump
+
+  abbrev fits : Count → Count → Run
+  fits n d = ite (Nat-Ltᵖ (count d) (count n)) ⦃h = Nat-dec_lt (count d) (count n)⦄ (done false) (move n)
+
+  abbrev room : Count → Run
+  room n = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} j p) (fits n)
+
+  abbrev test : Count → Run
+  test n = ite (Nat-Leᵖ (count j) (count p)) ⦃h = Nat-dec_le (count j) (count p)⦄ (done false) (room n)
+
+  abbrev compare : Byte × Count → Byte → Run
+  compare v x = when Bool-coded (unequal v.0 x) (done false) (test v.1)
+
+  abbrev read : Byte × Count → Run
+  read v = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ w t) (compare v)
+
+  abbrev inspect : Run
+  inspect = bind ⦃cα = pair⦄ ⦃cβ = Bool-coded⦄ (constant_letter src p) read
+
+  abbrev last : Run
+  last = done (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con p j).decide
+
+  enter : count t < size w → loop src j w t p ≡ inspect
+  enter h = constant-word-loop-eq_def src j w t p ∙
+      chosen (Nat-Ltᵖ (count t) (size w)) (Nat-dec_lt (count t) (size w)) (below t (Slice-len ⦃cα = byte_code⦄ w))
+        inspect last h
+
+  leave : (v : Bool) → ¬ count t < size w → ((v ≡ true) ↔ (count p ≡ count j)) → loop src j w t p ≡ done v
+  leave v h eq =
+      let P = Eqᵖ Count p j in
+      let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con p j in
+      let r = settle {op = last} {P = count p ≡ count j} (d.decide, refl,
+        (λ e. (equal_count p j).0 (of_decide-eq_true P d e), λ e. decide-eq_true P d ((equal_count p j).1 e))) v eq in
+      constant-word-loop-eq_def src j w t p ∙
+        skipped (Nat-Ltᵖ (count t) (size w)) (Nat-dec_lt (count t) (size w)) (below t (Slice-len ⦃cα = byte_code⦄ w))
+          inspect last h ∙ r.1 ∙ ap done (sym r.2)
+
+  ok : (v : Byte × Count) (x : Byte) → Good (count p) (count j) (byte v.0, count v.1) (byte x) →
+      compare v x ≡ move v.1
+  ok v x h =
+      let d = difference j p (grind only h.1) in
+      let equal = unequal_eq v.0 x false (λ e. absurd (true≢false (sym e))) (λ ne. absurd (ne h.0)) in
+      ap (λ f. when Bool-coded f (done false) (test v.1)) equal ∙
+        skipped (Nat-Leᵖ (count j) (count p)) (Nat-dec_le (count j) (count p)) (at_most (count j) (count p))
+          (done false) (room v.1) (grind only h.1) ∙
+        advance index_code Bool-coded _ d.0 (fits v.1) d.1 ∙
+        skipped (Nat-Ltᵖ (count d.0) (count v.1)) (Nat-dec_lt (count d.0) (count v.1)) (below d.0 v.1)
+          (done false) (move v.1) (grind only (d.2, h.2))
+
+  bad : (v : Byte × Count) (x : Byte) → ¬ Good (count p) (count j) (byte v.0, count v.1) (byte x) →
+      compare v x ≡ done false
+  bad v x h =
+      let P = Eqᵖ Byte v.0 x in
+      let G = Nat-Leᵖ (count j) (count p) in
+      let d = Nat-dec_le (count j) (count p) in
+      let le = at_most (count j) (count p) in
+      elim (decided P (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con v.0 x) (equal_byte v.0 x)) [
+        | inr ne ↦ ap (λ f. when Bool-coded f (done false) (test v.1)) (unequal_eq v.0 x true (λ _. ne) (λ _. refl))
+        | inl eq ↦
+            let equal = unequal_eq v.0 x false (λ e. absurd (true≢false (sym e))) (λ ne. absurd (ne eq)) in
+            ap (λ f. when Bool-coded f (done false) (test v.1)) equal ∙ elim (decided G d le) [
+              | inl ge ↦ chosen G d le (done false) (room v.1) ge
+              | inr lt ↦
+                  let r = difference j p (grind only lt) in
+                  let wide : count r.0 < count v.1 = grind only (h, eq, lt, r.2) in
+                  skipped G d le (done false) (room v.1) lt ∙ advance index_code Bool-coded _ r.0 (fits v.1) r.1 ∙
+                    chosen (Nat-Ltᵖ (count r.0) (count v.1)) (Nat-dec_lt (count r.0) (count v.1)) (below r.0 v.1)
+                      (done false) (move v.1) wide
+            ]
+      ]
+
+mod _ (src : Bytes) (i j : Count) (w : Bytes) where
+  abbrev start : Count → Run
+  start d = ite (Nat-Leᵖ (count d) (size w)) ⦃h = Nat-dec_le (count d) (size w)⦄ (done false) (loop src j w first i)
+
+  abbrev check : Run
+  check = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} j i) start
+
+  longer : size w < count j - count i → constant_word src i j w ≡ loop src j w first i
+  longer h =
+      let d = difference j i (grind only h) in
+      skipped (Nat-Leᵖ (count j) (count i)) (Nat-dec_le (count j) (count i)) (at_most (count j) (count i))
+        (done false) check (grind only h) ∙ advance index_code Bool-coded _ d.0 start d.1 ∙
+      skipped (Nat-Leᵖ (count d.0) (size w)) (Nat-dec_le (count d.0) (size w)) (at_most (count d.0) (size w))
+        (done false) (loop src j w first i) (grind only (d.2, h))
+
+  short : count j - count i ≤ size w → constant_word src i j w ≡ done false
+  short h =
+      let P = Nat-Leᵖ (count j) (count i) in
+      let d = Nat-dec_le (count j) (count i) in
+      let le = at_most (count j) (count i) in
+      elim (decided P d le) [
+        | inl ge ↦ chosen P d le (done false) check ge
+        | inr lt ↦
+            let r = difference j i (grind only lt) in
+            skipped P d le (done false) check lt ∙ advance index_code Bool-coded _ r.0 start r.1 ∙
+              chosen (Nat-Leᵖ (count r.0) (size w)) (Nat-dec_le (count r.0) (size w)) (at_most (count r.0) (size w))
+                (done false) (loop src j w first i) (grind only (r.2, h))
+      ]
+
+pub word_begin : (xs : List ℕ) (a b : ℕ) (ys : List ℕ) → length ys < b - a → Walk xs a b ys 0 a
+word_begin xs a b ys h src i j w text lo hi eq =
+    let len = ap length (eq ∙ raw w) ∙ slice_size byte_code byte w in
+    (first, i, refl, lo, longer src i j w (grind only (h, lo, hi, len)))
+
+mod _ (xs : List ℕ) (a b : ℕ) (ys : List ℕ) (k pos : ℕ) (v : ℕ × ℕ) (x : ℕ)
+    (walk : Walk xs a b ys k pos) (h : Read xs pos ys k v x) where
+  current : (src : Bytes) (i j : Count) (w : Bytes) → xs ≡ source src → a ≡ count i → b ≡ count j → ys ≡ source w →
+      (t : Count) × (p : Count) × (z : Byte × Count) × (y : Byte) × (k ≡ count t) × (pos ≡ count p) ×
+      (v ≡ (byte z.0, count z.1)) × (x ≡ byte y) × (constant_word src i j w ≡ compare src j w t p z y)
+  unfolding Walk Read ConstantLetter
+  current src i j w text lo hi eq =
+      let m = walk src i j w text lo hi eq in
+      let z = h.2 src m.1 text m.3 in
+      let bytes = eq ∙ raw w in
+      let len = ap length bytes ∙ slice_size byte_code byte w in
+      let y = item byte_code byte w m.0 (grind only (bytes, m.2, h.0)) in
+      (m.0, m.1, z.0, y.0, m.2, m.3, z.2, (grind only (h.1, bytes, y.2, m.2)), m.4 ∙
+        enter src j w m.0 m.1 (grind only (h.0, len, m.2)) ∙
+        advance pair Bool-coded _ z.0 (read src j w m.0 m.1) z.1 ∙
+        advance byte_code Bool-coded _ y.0 (compare src j w m.0 m.1 z.0) y.1)
+
+  pub word_more : (next after : ℕ) → Good pos b v x → b < 18446744073709551616 →
+      next ≡ k + 1 → after ≡ pos + v.1 → Walk xs a b ys next after
+  unfolding Read Good
+  word_more next after good bound n q src i j w text lo hi eq =
+      let m = current src i j w text lo hi eq in
+      let yes : Good (count m.1) (count j) (byte m.2.0, count m.2.1) (byte m.3) =
+          grind only (good, hi, m.5, m.6, m.7) in
+      let r = shift m.1 m.2.1 (grind only (good, bound, m.5, m.6)) in
+      let t = increment byte_code byte w m.0 (grind only (h.0, m.4, eq ∙ raw w)) in
+      (t.0, r.0, n ∙ ap (λ l. l + 1) m.4 ∙ t.2, (grind only (q, m.5, m.6, r.2)), m.8 ∙
+        ok src j w m.0 m.1 m.2 m.3 yes ∙ advance index_code Bool-coded _ r.0 (bump src j w m.0 m.1) r.1 ∙
+        advance index_code Bool-coded _ t.0 (λ u. loop src j w u r.0) t.1)
+
+  wrong : ¬ Good pos b v x → Match xs a b ys false
+  unfolding Good
+  wrong miss src i j w text lo hi eq =
+      let m = current src i j w text lo hi eq in
+      m.8 ∙ bad src j w m.0 m.1 m.2 m.3 (grind only (miss, hi, m.5, m.6, m.7))
+
+abbrev End : List ℕ → ℕ → ℕ → List ℕ → Bool → Type 0
+End xs a b ys out = ((b - a ≤ length ys) × (out ≡ false)) ⊎
+    ((k pos : ℕ) × Walk xs a b ys k pos ×
+      (((v : ℕ × ℕ) × (x : ℕ) × Read xs pos ys k v x × (¬ Good pos b v x) × (out ≡ false)) ⊎
+        ((¬ k < length ys) × ((out ≡ true) ↔ (pos ≡ b)))))
+
+pub word_model : (xs : List ℕ) (a b : ℕ) (ys : List ℕ) (out : Bool) → End xs a b ys out → Match xs a b ys out
+unfolding Walk
+word_model xs a b ys out (inl h) src i j w text lo hi eq =
+    let len = ap length (eq ∙ raw w) ∙ slice_size byte_code byte w in
+    short src i j w (grind only (h.0, lo, hi, len)) ∙ ap done (sym h.1)
+word_model xs a b ys out (inr (k, pos, walk, inl h)) src i j w text lo hi eq =
+    wrong xs a b ys k pos h.0 h.1 walk h.2 h.3 src i j w text lo hi eq ∙ ap done (sym h.4)
+word_model xs a b ys out (inr (k, pos, walk, inr h)) src i j w text lo hi eq =
+    let m = walk src i j w text lo hi eq in
+    let len = ap length (eq ∙ raw w) ∙ slice_size byte_code byte w in
+    m.4 ∙ leave src j w m.0 m.1 out (grind only (h.0, m.2, len))
+      (λ a. sym m.3 ∙ h.1.0 a ∙ hi, λ e. h.1.1 (m.3 ∙ e ∙ sym hi))

@@ -41,6 +41,7 @@ REQUIRED_HELPERS = {
     "Proofs.Lexical.Lines": "tokenize_correct",
     "Spec": "grammar_fuel_stable grammar_fuel_enough parseRule_fuel_stable",
     "seedbed_python.lexer": "tokenize_well_formed tokenize_total tokenize_count",
+    "seedbed_python.lexer.name": "constant_name_eq",
     "seedbed_python.parser": (
         "parse_factor_step parse_assignment_expression_step parse_total parse_file_total "
         "tokenize_then_parse parse_returns parse_sum_step parse_pass_stmt_rule_spec "
@@ -56,6 +57,7 @@ REQUIRED_HELPERS = {
         "check_complex_parts_correct check_conversions_correct escape_step_eq scan_escapes_eq "
         "string_escapes_eq escape_iff escape_token_eq check_escapes_correct future_import_step_eq "
         "scan_loop_eq check_future_imports_correct check_int_digits_correct check_mixed_bytes_correct "
+        "field_step_eq check_fields_correct "
         "check_correct parse_checked_correct tokenize_then_parse_checked_correct"
     ),
 }

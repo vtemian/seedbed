@@ -89,105 +89,105 @@ def check.Bang.Insts.CoreMarkerCopy : core.marker.Copy check.Bang := {
 }
 
 /-- [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Escape}::clone]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 40:9-40:14
+    Source: 'crates/seedbed_python/src/check.rs', lines 47:9-47:14
     Visibility: public -/
 def check.Escape.Insts.CoreCloneClone.clone
   (self : check.Escape) : Result check.Escape := do
   ok self
 
 /-- Trait implementation: [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Escape}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 40:9-40:14 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 47:9-47:14 -/
 @[reducible]
 def check.Escape.Insts.CoreCloneClone : core.clone.Clone check.Escape := {
   clone := check.Escape.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::check::{impl core::marker::Copy for seedbed_python::check::Escape}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 40:16-40:20 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 47:16-47:20 -/
 @[reducible]
 def check.Escape.Insts.CoreMarkerCopy : core.marker.Copy check.Escape := {
   cloneInst := check.Escape.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Scan}::clone]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 46:9-46:14
+    Source: 'crates/seedbed_python/src/check.rs', lines 53:9-53:14
     Visibility: public -/
 def check.Scan.Insts.CoreCloneClone.clone
   (self : check.Scan) : Result check.Scan := do
   ok self
 
 /-- Trait implementation: [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Scan}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 46:9-46:14 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 53:9-53:14 -/
 @[reducible]
 def check.Scan.Insts.CoreCloneClone : core.clone.Clone check.Scan := {
   clone := check.Scan.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::check::{impl core::marker::Copy for seedbed_python::check::Scan}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 46:16-46:20 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 53:16-53:20 -/
 @[reducible]
 def check.Scan.Insts.CoreMarkerCopy : core.marker.Copy check.Scan := {
   cloneInst := check.Scan.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::StmtView}::clone]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 52:9-52:14
+    Source: 'crates/seedbed_python/src/check.rs', lines 59:9-59:14
     Visibility: public -/
 def check.StmtView.Insts.CoreCloneClone.clone
   (self : check.StmtView) : Result check.StmtView := do
   ok self
 
 /-- Trait implementation: [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::StmtView}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 52:9-52:14 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 59:9-59:14 -/
 @[reducible]
 def check.StmtView.Insts.CoreCloneClone : core.clone.Clone check.StmtView := {
   clone := check.StmtView.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::check::{impl core::marker::Copy for seedbed_python::check::StmtView}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 52:16-52:20 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 59:16-59:20 -/
 @[reducible]
 def check.StmtView.Insts.CoreMarkerCopy : core.marker.Copy check.StmtView := {
   cloneInst := check.StmtView.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::ExprView}::clone]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 63:9-63:14
+    Source: 'crates/seedbed_python/src/check.rs', lines 70:9-70:14
     Visibility: public -/
 def check.ExprView.Insts.CoreCloneClone.clone
   (self : check.ExprView) : Result check.ExprView := do
   ok self
 
 /-- Trait implementation: [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::ExprView}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 63:9-63:14 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 70:9-70:14 -/
 @[reducible]
 def check.ExprView.Insts.CoreCloneClone : core.clone.Clone check.ExprView := {
   clone := check.ExprView.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::check::{impl core::marker::Copy for seedbed_python::check::ExprView}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 63:16-63:20 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 70:16-70:20 -/
 @[reducible]
 def check.ExprView.Insts.CoreMarkerCopy : core.marker.Copy check.ExprView := {
   cloneInst := check.ExprView.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Digits}::clone]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 75:9-75:14
+    Source: 'crates/seedbed_python/src/check.rs', lines 82:9-82:14
     Visibility: public -/
 def check.Digits.Insts.CoreCloneClone.clone
   (self : check.Digits) : Result check.Digits := do
   ok self
 
 /-- Trait implementation: [seedbed_python::check::{impl core::clone::Clone for seedbed_python::check::Digits}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 75:9-75:14 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 82:9-82:14 -/
 @[reducible]
 def check.Digits.Insts.CoreCloneClone : core.clone.Clone check.Digits := {
   clone := check.Digits.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::check::{impl core::marker::Copy for seedbed_python::check::Digits}]
-    Source: 'crates/seedbed_python/src/check.rs', lines 75:16-75:20 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 82:16-82:20 -/
 @[reducible]
 def check.Digits.Insts.CoreMarkerCopy : core.marker.Copy check.Digits := {
   cloneInst := check.Digits.Insts.CoreCloneClone
@@ -1086,13 +1086,13 @@ def parser.string.debug_pair
     ok (r1, state1)
 
 /-- [seedbed_python::lexer::name::payload]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 203:0-205:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 413:0-415:1 -/
 def lexer.name.payload (byte : Std.U8) : Result Std.U32 := do
   let i ← lift (core.convert.num.FromU32U8.from byte)
   i - 128#u32
 
 /-- [seedbed_python::lexer::name::is_continuation]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 189:0-191:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 399:0-401:1 -/
 def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   if 128#u8 <= byte
   then if byte <= 191#u8
@@ -1101,7 +1101,7 @@ def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::lexer::name::second_in_range]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 193:0-201:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 403:0-411:1 -/
 def lexer.name.second_in_range
   (first : Std.U8) (second : Std.U8) : Result Bool := do
   match first with
@@ -1141,7 +1141,7 @@ def lexer.cursor.byte_at
   else ok 0#u8
 
 /-- [seedbed_python::lexer::name::decode_four]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 229:0-247:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 439:0-457:1 -/
 def lexer.name.decode_four
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1178,7 +1178,7 @@ def lexer.name.decode_four
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_three]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 216:0-227:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 426:0-437:1 -/
 def lexer.name.decode_three
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1206,7 +1206,7 @@ def lexer.name.decode_three
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_two]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 207:0-214:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 417:0-424:1 -/
 def lexer.name.decode_two
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -1225,7 +1225,7 @@ def lexer.name.decode_two
   else ok none
 
 /-- [seedbed_python::lexer::name::decode]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 179:0-187:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 389:0-397:1 -/
 def lexer.name.decode
   (source : Slice Std.U8) (pos : Std.Usize) :
   Result (Option (Std.U32 × Std.Usize))
@@ -24852,7 +24852,7 @@ def parser.parse_tracked
       (tree.Tree × Bool) (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_python::check::kind_at_index]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 565:0-571:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 641:0-647:1 -/
 def check.kind_at_index
   (arena : tree.Tree) (index : Std.Usize) : Result (Option tree.NodeKind) := do
   let i := alloc.vec.Vec.len arena.nodes
@@ -24865,7 +24865,7 @@ def check.kind_at_index
   else ok none
 
 /-- [seedbed_python::check::has_pattern]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1221:4-1228:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1297:4-1304:1 -/
 @[rust_loop]
 def check.has_pattern_loop
   (arena : tree.Tree) (index : Std.Usize) : Result Bool := do
@@ -24923,13 +24923,13 @@ def check.has_pattern_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::has_pattern]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1219:0-1228:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1295:0-1304:1 -/
 @[reducible]
 def check.has_pattern (arena : tree.Tree) : Result Bool := do
   check.has_pattern_loop arena 0#usize
 
 /-- [seedbed_python::check::mark]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1010:0-1015:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1086:0-1091:1 -/
 def check.mark
   (marks : Slice Bool) (id : tree.NodeId) : Result (Slice Bool) := do
   let index ← parser.action.widen id
@@ -24939,7 +24939,7 @@ def check.mark
   else ok marks
 
 /-- [seedbed_python::check::list_item]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 595:0-605:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 671:0-681:1 -/
 def check.list_item
   (arena : tree.Tree) (list : tree.NodeList) (offset : Std.Usize) :
   Result (Option tree.NodeId)
@@ -24960,7 +24960,7 @@ def check.list_item
     else ok none
 
 /-- [seedbed_python::check::mark_list]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1025:4-1030:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1101:4-1106:5 -/
 @[rust_loop]
 def check.mark_list_loop
   (arena : tree.Tree) (marks : Slice Bool) (list : tree.NodeList)
@@ -24981,7 +24981,7 @@ def check.mark_list_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::mark_list]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1023:0-1031:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1099:0-1107:1 -/
 @[reducible]
 def check.mark_list
   (arena : tree.Tree) (marks : Slice Bool) (list : tree.NodeList) :
@@ -24990,7 +24990,7 @@ def check.mark_list
   check.mark_list_loop arena marks list 0#usize
 
 /-- [seedbed_python::check::mark_optional]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1017:0-1021:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1093:0-1097:1 -/
 def check.mark_optional
   (marks : Slice Bool) (id : Option tree.NodeId) : Result (Slice Bool) := do
   match id with
@@ -24998,7 +24998,7 @@ def check.mark_optional
   | some node => check.mark marks node
 
 /-- [seedbed_python::check::is_imaginary]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 963:0-967:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1039:0-1043:1 -/
 def check.is_imaginary
   (source : Slice Std.U8) (range : text.TextRange) : Result Bool := do
   if range.end > range.start
@@ -25016,7 +25016,7 @@ def check.is_imaginary
   else ok false
 
 /-- [seedbed_python::check::is_negation]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 744:0-749:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 820:0-825:1 -/
 def check.is_negation (op : tree.UnaryOperator) : Result Bool := do
   match op with
   | tree.UnaryOperator.Invert => ok false
@@ -25025,7 +25025,7 @@ def check.is_negation (op : tree.UnaryOperator) : Result Bool := do
   | tree.UnaryOperator.USub => ok true
 
 /-- [seedbed_python::check::is_add_or_subtract]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 727:0-742:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 803:0-818:1 -/
 def check.is_add_or_subtract (op : tree.Operator) : Result Bool := do
   match op with
   | tree.Operator.Add => ok true
@@ -25043,7 +25043,7 @@ def check.is_add_or_subtract (op : tree.Operator) : Result Bool := do
   | tree.Operator.FloorDiv => ok false
 
 /-- [seedbed_python::check::expr_view_of]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 777:0-825:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 853:0-901:1 -/
 def check.expr_view_of
   (expr : tree.Expr) (start : Std.Usize) : Result check.ExprView := do
   match expr with
@@ -25086,7 +25086,7 @@ def check.expr_view_of
   | tree.Expr.Slice _ _ _ => ok check.ExprView.Other
 
 /-- [seedbed_python::check::start_at]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 577:0-584:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 653:0-660:1 -/
 def check.start_at
   (arena : tree.Tree) (id : tree.NodeId) : Result Std.Usize := do
   let index ← parser.action.widen id
@@ -25100,14 +25100,14 @@ def check.start_at
   else ok 0#usize
 
 /-- [seedbed_python::check::kind_at]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 573:0-575:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 649:0-651:1 -/
 def check.kind_at
   (arena : tree.Tree) (id : tree.NodeId) : Result (Option tree.NodeKind) := do
   let i ← parser.action.widen id
   check.kind_at_index arena i
 
 /-- [seedbed_python::check::expr_view]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 827:0-847:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 903:0-923:1 -/
 def check.expr_view
   (arena : tree.Tree) (id : tree.NodeId) : Result check.ExprView := do
   let o ← check.kind_at arena id
@@ -25133,7 +25133,7 @@ def check.expr_view
     | tree.NodeKind.TypeParam _ => ok check.ExprView.Other
 
 /-- [seedbed_python::check::is_number_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 765:0-775:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 841:0-851:1 -/
 def check.is_number_kind (kind : tree.LiteralKind) : Result Bool := do
   match kind with
   | tree.LiteralKind.Int => ok true
@@ -25147,7 +25147,7 @@ def check.is_number_kind (kind : tree.LiteralKind) : Result Bool := do
   | tree.LiteralKind.Ellipsis => ok false
 
 /-- [seedbed_python::check::range_at]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 586:0-593:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 662:0-669:1 -/
 def check.range_at
   (arena : tree.Tree) (id : tree.NodeId) : Result text.TextRange := do
   let index ← parser.action.widen id
@@ -25161,7 +25161,7 @@ def check.range_at
   else ok { start := 0#usize, «end» := 0#usize }
 
 /-- [seedbed_python::check::is_number_with]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 969:0-976:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1045:0-1052:1 -/
 def check.is_number_with
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId)
   (imaginary : Bool) :
@@ -25182,7 +25182,7 @@ def check.is_number_with
   | check.ExprView.Other => ok false
 
 /-- [seedbed_python::check::is_real_part]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 978:0-984:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1054:0-1060:1 -/
 def check.is_real_part
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result Bool
@@ -25196,12 +25196,12 @@ def check.is_real_part
   | check.ExprView.Other => ok false
 
 /-- [seedbed_python::check::refuse]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 166:0-168:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 242:0-244:1 -/
 def check.refuse (offset : Std.Usize) : Result error.ParseError := do
   ok (error.ParseError.InvalidSyntax offset)
 
 /-- [seedbed_python::check::check_complex_value]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 986:0-997:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1062:0-1073:1 -/
 def check.check_complex_value
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Unit error.ParseError)
@@ -25224,7 +25224,7 @@ def check.check_complex_value
   | check.ExprView.Other => ok (core.result.Result.Ok ())
 
 /-- [seedbed_python::check::check_complex_keys]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1001:4-1008:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1077:4-1084:1 -/
 @[rust_loop]
 def check.check_complex_keys_loop
   (source : Slice Std.U8) (arena : tree.Tree) (keys : tree.NodeList)
@@ -25253,7 +25253,7 @@ def check.check_complex_keys_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_complex_keys]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 999:0-1008:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1075:0-1084:1 -/
 @[reducible]
 def check.check_complex_keys
   (source : Slice Std.U8) (arena : tree.Tree) (keys : tree.NodeList) :
@@ -25262,7 +25262,7 @@ def check.check_complex_keys
   check.check_complex_keys_loop source arena keys 0#usize
 
 /-- [seedbed_python::check::visit_pattern]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1104:0-1135:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1180:0-1211:1 -/
 def check.visit_pattern
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (pattern : tree.Pattern) :
@@ -25293,7 +25293,7 @@ def check.visit_pattern
     ok (core.result.Result.Ok (), marks1)
 
 /-- [seedbed_python::check::mark_handler]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1098:0-1102:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1174:0-1178:1 -/
 def check.mark_handler
   (arena : tree.Tree) (marks : Slice Bool) (handler : tree.ExceptHandler) :
   Result (Slice Bool)
@@ -25302,7 +25302,7 @@ def check.mark_handler
   check.mark_list arena marks body
 
 /-- [seedbed_python::check::mark_case]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1093:0-1096:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1169:0-1172:1 -/
 def check.mark_case
   (arena : tree.Tree) (marks : Slice Bool) (case : tree.MatchCase) :
   Result (Slice Bool)
@@ -25311,7 +25311,7 @@ def check.mark_case
   check.mark_list arena marks1 case.body
 
 /-- [seedbed_python::check::mark_branches]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1040:0-1043:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1116:0-1119:1 -/
 def check.mark_branches
   (arena : tree.Tree) (marks : Slice Bool) (body : tree.NodeList)
   (orelse : tree.NodeList) :
@@ -25321,7 +25321,7 @@ def check.mark_branches
   check.mark_list arena marks1 orelse
 
 /-- [seedbed_python::check::mark_statement]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1045:0-1091:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1121:0-1167:1 -/
 def check.mark_statement
   (arena : tree.Tree) (marks : Slice Bool) (stmt : tree.Stmt) :
   Result (Slice Bool)
@@ -25369,7 +25369,7 @@ def check.mark_statement
   | tree.Stmt.Continue => ok marks
 
 /-- [seedbed_python::check::mark_module]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1033:0-1038:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1109:0-1114:1 -/
 def check.mark_module
   (arena : tree.Tree) (marks : Slice Bool) (module : tree.Mod) :
   Result (Slice Bool)
@@ -25381,7 +25381,7 @@ def check.mark_module
   | tree.Mod.FunctionType _ _ => ok marks
 
 /-- [seedbed_python::check::visit_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1137:0-1160:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1213:0-1236:1 -/
 def check.visit_kind
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (kind : tree.NodeKind) :
@@ -25413,7 +25413,7 @@ def check.visit_kind
   | tree.NodeKind.TypeParam _ => ok (core.result.Result.Ok (), marks)
 
 /-- [seedbed_python::check::visit_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1162:0-1172:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1238:0-1248:1 -/
 def check.visit_marked
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
   (index : Std.Usize) :
@@ -25425,7 +25425,7 @@ def check.visit_marked
   | some kind => check.visit_kind source arena marks kind
 
 /-- [seedbed_python::check::scan_marked]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1198:4-1205:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1274:4-1281:1 -/
 @[rust_loop]
 def check.scan_marked_loop
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
@@ -25453,7 +25453,7 @@ def check.scan_marked_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1196:0-1205:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1272:0-1281:1 -/
 def check.scan_marked
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool) :
   Result ((core.result.Result Unit error.ParseError) × (Slice Bool))
@@ -25462,7 +25462,7 @@ def check.scan_marked
   check.scan_marked_loop source arena marks index
 
 /-- [seedbed_python::check::count_marked]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1187:4-1192:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1263:4-1268:5 -/
 @[rust_loop]
 def check.count_marked_loop
   (marks : Slice Bool) (count : Std.Usize) (index : Std.Usize) :
@@ -25481,13 +25481,13 @@ def check.count_marked_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::count_marked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1184:0-1194:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1260:0-1270:1 -/
 @[reducible]
 def check.count_marked (marks : Slice Bool) : Result Std.Usize := do
   check.count_marked_loop marks 0#usize 0#usize
 
 /-- [seedbed_python::check::grow_marks]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1210:4-1217:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1286:4-1293:1 -/
 @[rust_loop]
 def check.grow_marks_loop
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool)
@@ -25511,7 +25511,7 @@ def check.grow_marks_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::grow_marks]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1207:0-1217:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1283:0-1293:1 -/
 def check.grow_marks
   (source : Slice Std.U8) (arena : tree.Tree) (marks : Slice Bool) :
   Result ((core.result.Result Unit error.ParseError) × (Slice Bool))
@@ -25520,7 +25520,7 @@ def check.grow_marks
   check.grow_marks_loop source arena marks before true
 
 /-- [seedbed_python::check::fresh_marks]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1177:4-1180:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1253:4-1256:5 -/
 @[rust_loop]
 def check.fresh_marks_loop
   (count : Std.Usize) (marks : alloc.vec.Vec Bool) (index : Std.Usize) :
@@ -25535,13 +25535,13 @@ def check.fresh_marks_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::fresh_marks]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1174:0-1182:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1250:0-1258:1 -/
 @[reducible]
 def check.fresh_marks (count : Std.Usize) : Result (alloc.vec.Vec Bool) := do
   check.fresh_marks_loop count (alloc.vec.Vec.new Bool) 0#usize
 
 /-- [seedbed_python::check::check_complex_parts]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 1230:0-1241:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1306:0-1317:1 -/
 def check.check_complex_parts
   (source : Slice Std.U8) (arena : tree.Tree) :
   Result (core.result.Result Unit error.ParseError)
@@ -25567,7 +25567,7 @@ def check.check_complex_parts
   else ok (core.result.Result.Ok ())
 
 /-- [seedbed_python::check::alias_name]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 866:0-886:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 942:0-962:1 -/
 def check.alias_name
   (arena : tree.Tree) (id : tree.NodeId) : Result (Option text.TextRange) := do
   let o ← check.kind_at arena id
@@ -25591,7 +25591,7 @@ def check.alias_name
     | tree.NodeKind.TypeParam _ => ok none
 
 /-- [seedbed_python::check::text_is]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 613:4-620:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 689:4-696:1 -/
 @[rust_loop]
 def check.text_is_loop
   (source : Slice Std.U8) (i : Std.Usize) (word : Slice Std.U8)
@@ -25613,7 +25613,7 @@ def check.text_is_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::text_is]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 607:0-620:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 683:0-696:1 -/
 def check.text_is
   (source : Slice Std.U8) (range : text.TextRange) (word : Slice Std.U8) :
   Result Bool
@@ -25632,7 +25632,7 @@ def check.text_is
       else check.text_is_loop source range.start word 0#usize
 
 /-- [seedbed_python::check::is_future_feature]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 622:0-633:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 698:0-709:1 -/
 def check.is_future_feature
   (source : Slice Std.U8) («name» : text.TextRange) : Result Bool := do
   let s ←
@@ -25734,7 +25734,7 @@ def check.is_future_feature
                     check.text_is source «name» s9
 
 /-- [seedbed_python::check::byte_at]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 170:0-172:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 246:0-248:1 -/
 def check.byte_at
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
   let i := Slice.len source
@@ -25743,7 +25743,7 @@ def check.byte_at
   else ok 0#u8
 
 /-- [seedbed_python::check::all_ascii]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 274:4-281:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 350:4-357:1 -/
 @[rust_loop]
 def check.all_ascii_loop
   (source : Slice Std.U8) («end» : Std.Usize) (pos : Std.Usize) :
@@ -25764,7 +25764,7 @@ def check.all_ascii_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::all_ascii]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 272:0-281:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 348:0-357:1 -/
 @[reducible]
 def check.all_ascii
   (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
@@ -25773,7 +25773,7 @@ def check.all_ascii
   check.all_ascii_loop source «end» start
 
 /-- [seedbed_python::check::feature_name_ok]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 635:0-637:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 711:0-713:1 -/
 def check.feature_name_ok
   (source : Slice Std.U8) («name» : text.TextRange) : Result Bool := do
   let b ← check.all_ascii source «name».start «name».end
@@ -25782,7 +25782,7 @@ def check.feature_name_ok
   else ok true
 
 /-- [seedbed_python::check::check_alias]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 888:0-899:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 964:0-975:1 -/
 def check.check_alias
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Unit error.ParseError)
@@ -25798,7 +25798,7 @@ def check.check_alias
          ok (core.result.Result.Err pe)
 
 /-- [seedbed_python::check::check_aliases]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 903:4-910:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 979:4-986:1 -/
 @[rust_loop]
 def check.check_aliases_loop
   (source : Slice Std.U8) (arena : tree.Tree) (names : tree.NodeList)
@@ -25827,7 +25827,7 @@ def check.check_aliases_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_aliases]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 901:0-910:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 977:0-986:1 -/
 @[reducible]
 def check.check_aliases
   (source : Slice Std.U8) (arena : tree.Tree) (names : tree.NodeList) :
@@ -25836,7 +25836,7 @@ def check.check_aliases
   check.check_aliases_loop source arena names 0#usize
 
 /-- [seedbed_python::check::is_future_module]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 859:0-864:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 935:0-940:1 -/
 def check.is_future_module
   (source : Slice Std.U8) (module : Option text.TextRange)
   (level : Option Std.U32) :
@@ -25862,7 +25862,7 @@ def check.is_future_module
       | _ => ok false
 
 /-- [seedbed_python::check::stmt_view_of]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 664:0-703:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 740:0-779:1 -/
 def check.stmt_view_of (stmt : tree.Stmt) : Result check.StmtView := do
   match stmt with
   | tree.Stmt.FunctionDef _ _ _ _ _ _ _ => ok check.StmtView.Other
@@ -25896,7 +25896,7 @@ def check.stmt_view_of (stmt : tree.Stmt) : Result check.StmtView := do
   | tree.Stmt.Continue => ok check.StmtView.Other
 
 /-- [seedbed_python::check::stmt_view]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 705:0-725:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 781:0-801:1 -/
 def check.stmt_view
   (arena : tree.Tree) (id : tree.NodeId) : Result check.StmtView := do
   let o ← check.kind_at arena id
@@ -25920,7 +25920,7 @@ def check.stmt_view
     | tree.NodeKind.TypeParam _ => ok check.StmtView.Other
 
 /-- [seedbed_python::check::future_import_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 912:0-927:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 988:0-1003:1 -/
 def check.future_import_step
   (source : Slice Std.U8) (arena : tree.Tree) (id : tree.NodeId) :
   Result (core.result.Result Bool error.ParseError)
@@ -25944,7 +25944,7 @@ def check.future_import_step
   | check.StmtView.Other => ok (core.result.Result.Ok false)
 
 /-- [seedbed_python::check::scan_future_imports]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 944:4-954:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1020:4-1030:1 -/
 @[rust_loop]
 def check.scan_future_imports_loop
   (source : Slice Std.U8) (arena : tree.Tree) (body : tree.NodeList)
@@ -25970,7 +25970,7 @@ def check.scan_future_imports_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_future_imports]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 936:0-954:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1012:0-1030:1 -/
 @[reducible]
 def check.scan_future_imports
   (source : Slice Std.U8) (arena : tree.Tree) (body : tree.NodeList)
@@ -25980,7 +25980,7 @@ def check.scan_future_imports
   check.scan_future_imports_loop source arena body «from» true
 
 /-- [seedbed_python::check::is_string_kind]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 751:0-763:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 827:0-839:1 -/
 def check.is_string_kind (kind : tree.LiteralKind) : Result Bool := do
   match kind with
   | tree.LiteralKind.Int => ok false
@@ -25994,7 +25994,7 @@ def check.is_string_kind (kind : tree.LiteralKind) : Result Bool := do
   | tree.LiteralKind.Ellipsis => ok false
 
 /-- [seedbed_python::check::is_docstring]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 849:0-857:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 925:0-933:1 -/
 def check.is_docstring
   (arena : tree.Tree) (id : tree.NodeId) : Result Bool := do
   let sv ← check.stmt_view arena id
@@ -26010,7 +26010,7 @@ def check.is_docstring
   | check.StmtView.Other => ok false
 
 /-- [seedbed_python::check::future_prefix_start]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 929:0-934:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1005:0-1010:1 -/
 def check.future_prefix_start
   (arena : tree.Tree) (body : tree.NodeList) : Result Std.Usize := do
   let o ← check.list_item arena body 0#usize
@@ -26023,7 +26023,7 @@ def check.future_prefix_start
     else ok 0#usize
 
 /-- [seedbed_python::check::module_body]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 639:0-662:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 715:0-738:1 -/
 def check.module_body (arena : tree.Tree) : Result (Option tree.NodeList) := do
   let o ← check.kind_at arena arena.root
   match o with
@@ -26051,7 +26051,7 @@ def check.module_body (arena : tree.Tree) : Result (Option tree.NodeList) := do
     | tree.NodeKind.TypeParam _ => ok none
 
 /-- [seedbed_python::check::check_future_imports]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 956:0-961:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 1032:0-1037:1 -/
 def check.check_future_imports
   (source : Slice Std.U8) (arena : tree.Tree) :
   Result (core.result.Result Unit error.ParseError)
@@ -26064,7 +26064,7 @@ def check.check_future_imports
     check.scan_future_imports source arena body i
 
 /-- [seedbed_python::check::is_digit]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 192:0-194:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 268:0-270:1 -/
 def check.is_digit (byte : Std.U8) : Result Bool := do
   if 48#u8 <= byte
   then if byte <= 57#u8
@@ -26073,7 +26073,7 @@ def check.is_digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::check::scan_digits]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 521:4-532:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 597:4-608:1 -/
 @[rust_loop]
 def check.scan_digits_loop
   (source : Slice Std.U8) («end» : Std.Usize) (pos : Std.Usize)
@@ -26102,7 +26102,7 @@ def check.scan_digits_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_digits]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 517:0-532:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 593:0-608:1 -/
 @[reducible]
 def check.scan_digits
   (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
@@ -26111,7 +26111,7 @@ def check.scan_digits
   check.scan_digits_loop source «end» start 0#usize false
 
 /-- [seedbed_python::check::int_digits_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 534:0-554:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 610:0-630:1 -/
 def check.int_digits_step
   (source : Slice Std.U8) (tok : token.Token) :
   Result (core.result.Result Unit error.ParseError)
@@ -26164,7 +26164,7 @@ def check.int_digits_step
           else ok (core.result.Result.Ok ())
 
 /-- [seedbed_python::check::check_int_digits]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 558:4-563:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 634:4-639:1 -/
 @[rust_loop]
 def check.check_int_digits_loop
   (source : Slice Std.U8) (tokens : Slice token.Token) (index : Std.Usize) :
@@ -26187,7 +26187,7 @@ def check.check_int_digits_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_int_digits]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 556:0-563:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 632:0-639:1 -/
 @[reducible]
 def check.check_int_digits
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -26196,7 +26196,7 @@ def check.check_int_digits
   check.check_int_digits_loop source tokens 0#usize
 
 /-- [seedbed_python::check::top_is_raw]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 474:0-476:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 550:0-552:1 -/
 def check.top_is_raw (nest : check.Nest) : Result Bool := do
   if nest.depth > 0#usize
   then
@@ -26210,7 +26210,7 @@ def check.top_is_raw (nest : check.Nest) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::check::scan_result]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 433:0-438:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 509:0-514:1 -/
 def check.scan_result
   (found : check.Scan) :
   Result (core.result.Result Unit error.ParseError)
@@ -26222,7 +26222,7 @@ def check.scan_result
     ok (core.result.Result.Err pe)
 
 /-- [seedbed_python::check::fixed_escape]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 368:0-374:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 444:0-450:1 -/
 def check.fixed_escape
   (ok1 : Bool) («from» : Std.Usize) (width : Std.Usize) :
   Result check.Escape
@@ -26233,7 +26233,7 @@ def check.fixed_escape
   else ok check.Escape.Invalid
 
 /-- [seedbed_python::check::byte_plus]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 174:0-180:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 250:0-256:1 -/
 def check.byte_plus
   (source : Slice Std.U8) (pos : Std.Usize) (offset : Std.Usize) :
   Result Std.U8
@@ -26250,7 +26250,7 @@ def check.byte_plus
   else ok 0#u8
 
 /-- [seedbed_python::check::unicode_range_ok]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 346:0-351:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 422:0-427:1 -/
 def check.unicode_range_ok
   (source : Slice Std.U8) («from» : Std.Usize) : Result Bool := do
   let third ← check.byte_plus source «from» 2#usize
@@ -26271,7 +26271,7 @@ def check.unicode_range_ok
   else ok false
 
 /-- [seedbed_python::check::is_hex_digit]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 200:0-202:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 276:0-278:1 -/
 def check.is_hex_digit (byte : Std.U8) : Result Bool := do
   if 48#u8 <= byte
   then
@@ -26313,7 +26313,7 @@ def check.is_hex_digit (byte : Std.U8) : Result Bool := do
       else ok false
 
 /-- [seedbed_python::check::hex_run]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 336:4-344:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 412:4-420:1 -/
 @[rust_loop]
 def check.hex_run_loop
   (source : Slice Std.U8) («end» : Std.Usize) (count : Std.Usize)
@@ -26337,7 +26337,7 @@ def check.hex_run_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::hex_run]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 333:0-344:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 409:0-420:1 -/
 @[reducible]
 def check.hex_run
   (source : Slice Std.U8) («from» : Std.Usize) («end» : Std.Usize)
@@ -26347,7 +26347,7 @@ def check.hex_run
   check.hex_run_loop source «end» count «from» 0#usize
 
 /-- [seedbed_python::check::wide_escape]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 376:0-379:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 452:0-455:1 -/
 def check.wide_escape
   (source : Slice Std.U8) («from» : Std.Usize) («end» : Std.Usize) :
   Result check.Escape
@@ -26359,7 +26359,7 @@ def check.wide_escape
   check.fixed_escape ok1 «from» 8#usize
 
 /-- [seedbed_python::check::next_text_byte]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 208:0-210:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 284:0-286:1 -/
 def check.next_text_byte
   (source : Slice Std.U8) (pos : Std.Usize) («end» : Std.Usize) :
   Result Std.Usize
@@ -26370,7 +26370,7 @@ def check.next_text_byte
   else ok «end»
 
 /-- [seedbed_python::check::named_escape]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 358:4-360:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 434:4-436:5 -/
 @[rust_loop]
 def check.named_escape_loop
   (source : Slice Std.U8) («end» : Std.Usize) (pos : Std.Usize) :
@@ -26388,7 +26388,7 @@ def check.named_escape_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::named_escape]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 353:0-366:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 429:0-442:1 -/
 def check.named_escape
   (source : Slice Std.U8) («from» : Std.Usize) («end» : Std.Usize) :
   Result check.Escape
@@ -26412,7 +26412,7 @@ def check.named_escape
       else ok check.Escape.Invalid
 
 /-- [seedbed_python::check::escape_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 381:0-403:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 457:0-479:1 -/
 def check.escape_step
   (source : Slice Std.U8) («at» : Std.Usize) («end» : Std.Usize)
   (bytes : Bool) :
@@ -26449,7 +26449,7 @@ def check.escape_step
               else ok (check.Escape.Next «from»)
 
 /-- [seedbed_python::check::scan_escapes]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 407:4-418:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 483:4-494:1 -/
 @[rust_loop]
 def check.scan_escapes_loop
   (source : Slice Std.U8) («end» : Std.Usize) (bytes : Bool)
@@ -26473,7 +26473,7 @@ def check.scan_escapes_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::scan_escapes]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 405:0-418:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 481:0-494:1 -/
 @[reducible]
 def check.scan_escapes
   (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
@@ -26483,7 +26483,7 @@ def check.scan_escapes
   check.scan_escapes_loop source «end» bytes start
 
 /-- [seedbed_python::check::middle_escapes]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 478:0-483:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 554:0-559:1 -/
 def check.middle_escapes
   (source : Slice Std.U8) (tok : token.Token) (nest : check.Nest) :
   Result (core.result.Result Unit error.ParseError)
@@ -26496,7 +26496,7 @@ def check.middle_escapes
     check.scan_result s
 
 /-- [seedbed_python::check::leave_string]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 468:0-472:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 544:0-548:1 -/
 def check.leave_string (nest : check.Nest) : Result check.Nest := do
   if nest.depth > 0#usize
   then let i ← nest.depth - 1#usize
@@ -26504,14 +26504,14 @@ def check.leave_string (nest : check.Nest) : Result check.Nest := do
   else ok nest
 
 /-- [seedbed_python::check::is_quote]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 204:0-206:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 280:0-282:1 -/
 def check.is_quote (byte : Std.U8) : Result Bool := do
   if byte = 39#u8
   then ok true
   else ok (byte = 34#u8)
 
 /-- [seedbed_python::check::string_prefix]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 216:4-225:5 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 292:4-301:5 -/
 @[rust_loop]
 def check.string_prefix_loop
   (source : Slice Std.U8) («end» : Std.Usize) (pos : Std.Usize) (raw : Bool)
@@ -26543,7 +26543,7 @@ def check.string_prefix_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::string_prefix]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 212:0-231:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 288:0-307:1 -/
 def check.string_prefix
   (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
   Result check.Prefix
@@ -26553,7 +26553,7 @@ def check.string_prefix
   ok { quote_at := pos, raw, bytes }
 
 /-- [seedbed_python::check::enter_string]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 458:0-466:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 534:0-542:1 -/
 def check.enter_string
   (source : Slice Std.U8) (tok : token.Token) (nest : check.Nest) :
   Result check.Nest
@@ -26573,7 +26573,7 @@ def check.enter_string
   ok { raws := v, depth := i1 }
 
 /-- [seedbed_python::check::quote_len]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 420:0-431:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 496:0-507:1 -/
 def check.quote_len
   (source : Slice Std.U8) (quote_at : Std.Usize) («end» : Std.Usize) :
   Result Std.Usize
@@ -26596,7 +26596,7 @@ def check.quote_len
   else ok 1#usize
 
 /-- [seedbed_python::check::string_escapes]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 440:0-456:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 516:0-532:1 -/
 def check.string_escapes
   (source : Slice Std.U8) (tok : token.Token) :
   Result (core.result.Result Unit error.ParseError)
@@ -26618,7 +26618,7 @@ def check.string_escapes
       check.scan_result s
 
 /-- [seedbed_python::check::escape_token]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 485:0-502:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 561:0-578:1 -/
 def check.escape_token
   (source : Slice Std.U8) (tok : token.Token) (nest : check.Nest) :
   Result ((core.result.Result Unit error.ParseError) × check.Nest)
@@ -26678,7 +26678,7 @@ def check.escape_token
               else ok (core.result.Result.Ok (), nest)
 
 /-- [seedbed_python::check::check_escapes]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 510:4-515:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 586:4-591:1 -/
 @[rust_loop]
 def check.check_escapes_loop
   (source : Slice Std.U8) (tokens : Slice token.Token) (nest : check.Nest)
@@ -26702,7 +26702,7 @@ def check.check_escapes_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_escapes]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 504:0-515:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 580:0-591:1 -/
 @[reducible]
 def check.check_escapes
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -26712,7 +26712,7 @@ def check.check_escapes
     { raws := (alloc.vec.Vec.new Bool), depth := 0#usize } 0#usize
 
 /-- [seedbed_python::check::conversion_name_ok]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 283:0-289:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 359:0-365:1 -/
 def check.conversion_name_ok
   (source : Slice Std.U8) (tok : token.Token) : Result Bool := do
   let letter ← lexer.name.conversion_letter source tok.range.start
@@ -26731,7 +26731,7 @@ def check.conversion_name_ok
   else ok false
 
 /-- [seedbed_python::check::conversion_follows]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 291:0-293:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 367:0-369:1 -/
 def check.conversion_follows
   (source : Slice Std.U8) (tok : token.Token) (bang : check.Bang) :
   Result Bool
@@ -26747,7 +26747,7 @@ def check.conversion_follows
   else ok false
 
 /-- [seedbed_python::check::is_significant]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 182:0-186:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 258:0-262:1 -/
 def check.is_significant (kind : token.TokenKind) : Result Bool := do
   let b ←
     core.cmp.PartialEq.ne.trait_default
@@ -26768,7 +26768,7 @@ def check.is_significant (kind : token.TokenKind) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::check::conversion_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 295:0-315:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 371:0-391:1 -/
 def check.conversion_step
   (source : Slice Std.U8) (tok : token.Token) (bang : check.Bang) :
   Result (core.result.Result check.Bang error.ParseError)
@@ -26795,7 +26795,7 @@ def check.conversion_step
   else ok (core.result.Result.Ok bang)
 
 /-- [seedbed_python::check::check_conversions]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 323:4-331:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 399:4-407:1 -/
 @[rust_loop]
 def check.check_conversions_loop
   (source : Slice Std.U8) (tokens : Slice token.Token) (bang : check.Bang)
@@ -26825,7 +26825,7 @@ def check.check_conversions_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_conversions]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 317:0-331:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 393:0-407:1 -/
 @[reducible]
 def check.check_conversions
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -26835,7 +26835,7 @@ def check.check_conversions
     { waiting := false, stop := 0#usize } 0#usize
 
 /-- [seedbed_python::check::is_bytes_literal]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 241:0-243:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 317:0-319:1 -/
 def check.is_bytes_literal
   (source : Slice Std.U8) (tok : token.Token) : Result Bool := do
   let b ←
@@ -26848,7 +26848,7 @@ def check.is_bytes_literal
   else ok false
 
 /-- [seedbed_python::check::is_string_end]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 237:0-239:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 313:0-315:1 -/
 def check.is_string_end (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -26866,7 +26866,7 @@ def check.is_string_end (kind : token.TokenKind) : Result Bool := do
         token.TokenKind.TstringEnd
 
 /-- [seedbed_python::check::is_string_start]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 233:0-235:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 309:0-311:1 -/
 def check.is_string_start (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -26884,7 +26884,7 @@ def check.is_string_start (kind : token.TokenKind) : Result Bool := do
         token.TokenKind.TstringStart
 
 /-- [seedbed_python::check::mixed_step]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 245:0-257:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 321:0-333:1 -/
 def check.mixed_step
   (source : Slice Std.U8) (tok : token.Token) (run : check.Run) :
   Result (core.result.Result check.Run error.ParseError)
@@ -26914,7 +26914,7 @@ def check.mixed_step
   else ok (core.result.Result.Ok run)
 
 /-- [seedbed_python::check::check_mixed_bytes]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 265:4-270:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 341:4-346:1 -/
 @[rust_loop]
 def check.check_mixed_bytes_loop
   (source : Slice Std.U8) (tokens : Slice token.Token) (run : check.Run)
@@ -26938,7 +26938,7 @@ def check.check_mixed_bytes_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_mixed_bytes]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 259:0-270:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 335:0-346:1 -/
 @[reducible]
 def check.check_mixed_bytes
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -26948,7 +26948,7 @@ def check.check_mixed_bytes
     { «open» := false, bytes := false } 0#usize
 
 /-- [seedbed_python::check::needs_check]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 116:0-132:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 192:0-208:1 -/
 def check.needs_check
   (kind : token.TokenKind) (run : check.Run) (bang : check.Bang) :
   Result Bool
@@ -27064,7 +27064,7 @@ def check.needs_check
         | token.TokenKind.KwYield => ok false
 
 /-- [seedbed_python::check::check_stream]: loop 0:
-    Source: 'crates/seedbed_python/src/check.rs', lines 148:4-164:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 224:4-240:1 -/
 @[rust_loop]
 def check.check_stream_loop
   (source : Slice Std.U8) (tokens : Slice token.Token) (run : check.Run)
@@ -27121,7 +27121,7 @@ def check.check_stream_loop
 partial_fixpoint
 
 /-- [seedbed_python::check::check_stream]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 134:0-164:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 210:0-240:1 -/
 @[reducible]
 def check.check_stream
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -27131,9 +27131,9 @@ def check.check_stream
     { waiting := false, stop := 0#usize }
     { raws := (alloc.vec.Vec.new Bool), depth := 0#usize } 0#usize
 
-/-- [seedbed_python::check::check_tokens]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 106:0-114:1 -/
-def check.check_tokens
+/-- [seedbed_python::check::check_literals]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 182:0-190:1 -/
+def check.check_literals
   (source : Slice Std.U8) (tokens : Slice token.Token) :
   Result (core.result.Result Unit error.ParseError)
   := do
@@ -27164,8 +27164,609 @@ def check.check_tokens
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         Unit (core.convert.FromSame error.ParseError) residual
 
+/-- [seedbed_python::lexer::name::constant_scalar]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 183:0-353:1 -/
+def lexer.name.constant_scalar
+  (code : Std.U32) (first : Std.U8) : Result Std.U8 := do
+  let b ←
+    match code with
+    | 7482#uscalar => ok true
+    | 8469#uscalar => ok true
+    | 65326#uscalar => ok true
+    | 119821#uscalar => ok true
+    | 119873#uscalar => ok true
+    | 119925#uscalar => ok true
+    | 119977#uscalar => ok true
+    | 120029#uscalar => ok true
+    | 120081#uscalar => ok true
+    | 120185#uscalar => ok true
+    | 120237#uscalar => ok true
+    | 120289#uscalar => ok true
+    | 120341#uscalar => ok true
+    | 120393#uscalar => ok true
+    | 120445#uscalar => ok true
+    | _ => ok false
+  if b
+  then ok 78#u8
+  else
+    let b1 ←
+      match code with
+      | 186#uscalar => ok true
+      | 7506#uscalar => ok true
+      | 8338#uscalar => ok true
+      | 8500#uscalar => ok true
+      | 65359#uscalar => ok true
+      | 119848#uscalar => ok true
+      | 119900#uscalar => ok true
+      | 119952#uscalar => ok true
+      | 120056#uscalar => ok true
+      | 120108#uscalar => ok true
+      | 120160#uscalar => ok true
+      | 120212#uscalar => ok true
+      | 120264#uscalar => ok true
+      | 120316#uscalar => ok true
+      | 120368#uscalar => ok true
+      | 120420#uscalar => ok true
+      | 120472#uscalar => ok true
+      | _ => ok false
+    if b1
+    then ok 111#u8
+    else
+      let b2 ←
+        match code with
+        | 8319#uscalar => ok true
+        | 8345#uscalar => ok true
+        | 65358#uscalar => ok true
+        | 119847#uscalar => ok true
+        | 119899#uscalar => ok true
+        | 119951#uscalar => ok true
+        | 120003#uscalar => ok true
+        | 120055#uscalar => ok true
+        | 120107#uscalar => ok true
+        | 120159#uscalar => ok true
+        | 120211#uscalar => ok true
+        | 120263#uscalar => ok true
+        | 120315#uscalar => ok true
+        | 120367#uscalar => ok true
+        | 120419#uscalar => ok true
+        | 120471#uscalar => ok true
+        | _ => ok false
+      if b2
+      then ok 110#u8
+      else
+        let b3 ←
+          match code with
+          | 7497#uscalar => ok true
+          | 8337#uscalar => ok true
+          | 8495#uscalar => ok true
+          | 8519#uscalar => ok true
+          | 65349#uscalar => ok true
+          | 119838#uscalar => ok true
+          | 119890#uscalar => ok true
+          | 119942#uscalar => ok true
+          | 120046#uscalar => ok true
+          | 120098#uscalar => ok true
+          | 120150#uscalar => ok true
+          | 120202#uscalar => ok true
+          | 120254#uscalar => ok true
+          | 120306#uscalar => ok true
+          | 120358#uscalar => ok true
+          | 120410#uscalar => ok true
+          | 120462#uscalar => ok true
+          | _ => ok false
+        if b3
+        then ok 101#u8
+        else
+          let b4 ←
+            match code with
+            | 7488#uscalar => ok true
+            | 65332#uscalar => ok true
+            | 119827#uscalar => ok true
+            | 119879#uscalar => ok true
+            | 119931#uscalar => ok true
+            | 119983#uscalar => ok true
+            | 120035#uscalar => ok true
+            | 120087#uscalar => ok true
+            | 120139#uscalar => ok true
+            | 120191#uscalar => ok true
+            | 120243#uscalar => ok true
+            | 120295#uscalar => ok true
+            | 120347#uscalar => ok true
+            | 120399#uscalar => ok true
+            | 120451#uscalar => ok true
+            | _ => ok false
+          if b4
+          then ok 84#u8
+          else
+            let b5 ←
+              match code with
+              | 7512#uscalar => ok true
+              | 7524#uscalar => ok true
+              | 65365#uscalar => ok true
+              | 119854#uscalar => ok true
+              | 119906#uscalar => ok true
+              | 119958#uscalar => ok true
+              | 120010#uscalar => ok true
+              | 120062#uscalar => ok true
+              | 120114#uscalar => ok true
+              | 120166#uscalar => ok true
+              | 120218#uscalar => ok true
+              | 120270#uscalar => ok true
+              | 120322#uscalar => ok true
+              | 120374#uscalar => ok true
+              | 120426#uscalar => ok true
+              | 120478#uscalar => ok true
+              | _ => ok false
+            if b5
+            then ok 117#u8
+            else
+              let b6 ←
+                match code with
+                | 8497#uscalar => ok true
+                | 42995#uscalar => ok true
+                | 65318#uscalar => ok true
+                | 119813#uscalar => ok true
+                | 119865#uscalar => ok true
+                | 119917#uscalar => ok true
+                | 120021#uscalar => ok true
+                | 120073#uscalar => ok true
+                | 120125#uscalar => ok true
+                | 120177#uscalar => ok true
+                | 120229#uscalar => ok true
+                | 120281#uscalar => ok true
+                | 120333#uscalar => ok true
+                | 120385#uscalar => ok true
+                | 120437#uscalar => ok true
+                | _ => ok false
+              if b6
+              then ok 70#u8
+              else
+                let b7 ←
+                  match code with
+                  | 737#uscalar => ok true
+                  | 8343#uscalar => ok true
+                  | 8467#uscalar => ok true
+                  | 8572#uscalar => ok true
+                  | 65356#uscalar => ok true
+                  | 119845#uscalar => ok true
+                  | 119897#uscalar => ok true
+                  | 119949#uscalar => ok true
+                  | 120001#uscalar => ok true
+                  | 120053#uscalar => ok true
+                  | 120105#uscalar => ok true
+                  | 120157#uscalar => ok true
+                  | 120209#uscalar => ok true
+                  | 120261#uscalar => ok true
+                  | 120313#uscalar => ok true
+                  | 120365#uscalar => ok true
+                  | 120417#uscalar => ok true
+                  | 120469#uscalar => ok true
+                  | _ => ok false
+                if b7
+                then ok 108#u8
+                else lexer.name.conversion_scalar code first
+
+/-- [seedbed_python::lexer::name::constant_letter]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 355:0-364:1 -/
+def lexer.name.constant_letter
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (Std.U8 × Std.Usize)
+  := do
+  let first ← lexer.cursor.byte_at source start
+  if first < 128#u8
+  then ok (first, 1#usize)
+  else
+    let o ← lexer.name.decode source start
+    match o with
+    | none => ok (first, 1#usize)
+    | some p =>
+      let (code, width) := p
+      let i ← lexer.name.constant_scalar code first
+      ok (i, width)
+
+/-- [seedbed_python::lexer::name::constant_word]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 372:4-381:1 -/
+@[rust_loop]
+def lexer.name.constant_word_loop
+  (source : Slice Std.U8) («end» : Std.Usize) (word : Slice Std.U8)
+  (index : Std.Usize) (pos : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len word
+  if index < i
+  then
+    let (i1, i2) ← lexer.name.constant_letter source pos
+    let i3 ← Slice.index_usize word index
+    if i1 != i3
+    then ok false
+    else
+      if pos >= «end»
+      then ok false
+      else
+        let i4 ← «end» - pos
+        if i2 > i4
+        then ok false
+        else
+          let pos1 ← pos + i2
+          let index1 ← index + 1#usize
+          lexer.name.constant_word_loop source «end» word index1 pos1
+  else ok (pos = «end»)
+partial_fixpoint
+
+/-- [seedbed_python::lexer::name::constant_word]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 366:0-381:1 -/
+def lexer.name.constant_word
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (word : Slice Std.U8) :
+  Result Bool
+  := do
+  if start >= «end»
+  then ok false
+  else
+    let i ← «end» - start
+    let i1 := Slice.len word
+    if i <= i1
+    then ok false
+    else lexer.name.constant_word_loop source «end» word 0#usize start
+
+/-- [seedbed_python::lexer::name::constant_name]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 383:0-387:1 -/
+def lexer.name.constant_name
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 78#u8, 111#u8, 110#u8, 101#u8 ]))
+  let b ← lexer.name.constant_word source start «end» s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 84#u8, 114#u8, 117#u8, 101#u8 ]))
+    let b1 ← lexer.name.constant_word source start «end» s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 5#usize [ 70#u8, 97#u8, 108#u8, 115#u8, 101#u8 ]))
+      lexer.name.constant_word source start «end» s2
+
+/-- [seedbed_python::check::is_debug_end]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 118:0-120:1 -/
+def check.is_debug_end (kind : token.TokenKind) : Result Bool := do
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+      token.TokenKind.Exclamation
+  if b
+  then ok true
+  else
+    let b1 ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.Colon
+    if b1
+    then ok true
+    else
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.Rbrace
+
+/-- [seedbed_python::check::field_step]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 122:0-165:1 -/
+def check.field_step
+  (source : Slice Std.U8) (tok : token.Token) (fields : check.Fields) :
+  Result (core.result.Result check.Fields error.ParseError)
+  := do
+  let b ← check.is_significant tok.kind
+  if b
+  then
+    if fields.pending
+    then
+      let b1 ← check.is_debug_end tok.kind
+      if b1
+      then
+        let pe ← check.refuse tok.range.start
+        ok (core.result.Result.Err pe)
+      else
+        let b2 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+            token.TokenKind.Name
+        if b2
+        then
+          let b3 ←
+            lexer.name.constant_name source tok.range.start tok.range.end
+          if b3
+          then
+            let pe ← check.refuse tok.range.start
+            ok (core.result.Result.Err pe)
+          else ok (core.result.Result.Ok { fields with pending := false })
+        else
+          let b3 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+              token.TokenKind.FstringStart
+          if b3
+          then
+            let i := alloc.vec.Vec.len fields.saved
+            let v ←
+              if fields.level < i
+              then
+                do
+                let (_, index_mut_back) ←
+                  alloc.vec.Vec.index_mut
+                    (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+                    fields.saved fields.level
+                ok (index_mut_back fields.braces)
+              else alloc.vec.Vec.push fields.saved fields.braces
+            let i1 ← fields.level + 1#usize
+            ok (core.result.Result.Ok
+              { fields with saved := v, level := i1, pending := false })
+          else
+            let b4 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+                token.TokenKind.TstringStart
+            if b4
+            then
+              let i := alloc.vec.Vec.len fields.saved
+              let v ←
+                if fields.level < i
+                then
+                  do
+                  let (_, index_mut_back) ←
+                    alloc.vec.Vec.index_mut
+                      (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+                      fields.saved fields.level
+                  ok (index_mut_back fields.braces)
+                else alloc.vec.Vec.push fields.saved fields.braces
+              let i1 ← fields.level + 1#usize
+              ok (core.result.Result.Ok
+                { fields with saved := v, level := i1, pending := false })
+            else
+              let b5 ←
+                token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+                  token.TokenKind.FstringEnd
+              if b5
+              then
+                if fields.level > 0#usize
+                then
+                  let i ← fields.level - 1#usize
+                  ok (core.result.Result.Ok
+                    { fields with level := i, pending := false })
+                else
+                  ok (core.result.Result.Ok { fields with pending := false })
+              else
+                let b6 ←
+                  token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq 
+                    tok.kind token.TokenKind.TstringEnd
+                if b6
+                then
+                  if fields.level > 0#usize
+                  then
+                    let i ← fields.level - 1#usize
+                    ok (core.result.Result.Ok
+                      { fields with level := i, pending := false })
+                  else
+                    ok (core.result.Result.Ok { fields with pending := false })
+                else
+                  let b7 ←
+                    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq 
+                      tok.kind token.TokenKind.Lbrace
+                  if b7
+                  then
+                    let i ← fields.braces + 1#usize
+                    ok (core.result.Result.Ok
+                      { fields with braces := i, pending := false })
+                  else
+                    let b8 ←
+                      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
+                        tok.kind token.TokenKind.Rbrace
+                    if b8
+                    then
+                      if fields.braces > 0#usize
+                      then
+                        let i ← fields.braces - 1#usize
+                        ok (core.result.Result.Ok
+                          { fields with braces := i, pending := false })
+                      else
+                        ok (core.result.Result.Ok
+                          { fields with pending := false })
+                    else
+                      let b9 ←
+                        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
+                          tok.kind token.TokenKind.Equal
+                      if b9
+                      then
+                        if fields.level > 0#usize
+                        then
+                          if fields.braces >= 3#usize
+                          then
+                            let i ← fields.level - 1#usize
+                            let i1 ←
+                              alloc.vec.Vec.index
+                                (core.slice.index.SliceIndexUsizeSlice
+                                Std.Usize) fields.saved i
+                            let i2 ← fields.braces - 3#usize
+                            ok (core.result.Result.Ok
+                              { fields with pending := (i1 = i2) })
+                          else
+                            ok (core.result.Result.Ok
+                              { fields with pending := false })
+                        else
+                          ok (core.result.Result.Ok
+                            { fields with pending := false })
+                      else
+                        ok (core.result.Result.Ok
+                          { fields with pending := false })
+    else
+      let b1 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+          token.TokenKind.Name
+      if b1
+      then
+        let b2 ←
+          lexer.name.constant_name source tok.range.start tok.range.end
+        if b2
+        then
+          let pe ← check.refuse tok.range.start
+          ok (core.result.Result.Err pe)
+        else ok (core.result.Result.Ok fields)
+      else
+        let b2 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+            token.TokenKind.FstringStart
+        if b2
+        then
+          let i := alloc.vec.Vec.len fields.saved
+          let v ←
+            if fields.level < i
+            then
+              do
+              let (_, index_mut_back) ←
+                alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+                  Std.Usize) fields.saved fields.level
+              ok (index_mut_back fields.braces)
+            else alloc.vec.Vec.push fields.saved fields.braces
+          let i1 ← fields.level + 1#usize
+          ok (core.result.Result.Ok { fields with saved := v, level := i1 })
+        else
+          let b3 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+              token.TokenKind.TstringStart
+          if b3
+          then
+            let i := alloc.vec.Vec.len fields.saved
+            let v ←
+              if fields.level < i
+              then
+                do
+                let (_, index_mut_back) ←
+                  alloc.vec.Vec.index_mut
+                    (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+                    fields.saved fields.level
+                ok (index_mut_back fields.braces)
+              else alloc.vec.Vec.push fields.saved fields.braces
+            let i1 ← fields.level + 1#usize
+            ok (core.result.Result.Ok { fields with saved := v, level := i1 })
+          else
+            let b4 ←
+              token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+                token.TokenKind.FstringEnd
+            if b4
+            then
+              if fields.level > 0#usize
+              then
+                let i ← fields.level - 1#usize
+                ok (core.result.Result.Ok { fields with level := i })
+              else ok (core.result.Result.Ok fields)
+            else
+              let b5 ←
+                token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq tok.kind
+                  token.TokenKind.TstringEnd
+              if b5
+              then
+                if fields.level > 0#usize
+                then
+                  let i ← fields.level - 1#usize
+                  ok (core.result.Result.Ok { fields with level := i })
+                else ok (core.result.Result.Ok fields)
+              else
+                let b6 ←
+                  token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq 
+                    tok.kind token.TokenKind.Lbrace
+                if b6
+                then
+                  let i ← fields.braces + 1#usize
+                  ok (core.result.Result.Ok { fields with braces := i })
+                else
+                  let b7 ←
+                    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq 
+                      tok.kind token.TokenKind.Rbrace
+                  if b7
+                  then
+                    if fields.braces > 0#usize
+                    then
+                      let i ← fields.braces - 1#usize
+                      ok (core.result.Result.Ok { fields with braces := i })
+                    else ok (core.result.Result.Ok fields)
+                  else
+                    let b8 ←
+                      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
+                        tok.kind token.TokenKind.Equal
+                    if b8
+                    then
+                      if fields.level > 0#usize
+                      then
+                        if fields.braces >= 3#usize
+                        then
+                          let i ← fields.level - 1#usize
+                          let i1 ←
+                            alloc.vec.Vec.index
+                              (core.slice.index.SliceIndexUsizeSlice Std.Usize)
+                              fields.saved i
+                          let i2 ← fields.braces - 3#usize
+                          ok (core.result.Result.Ok
+                            { fields with pending := (i1 = i2) })
+                        else ok (core.result.Result.Ok fields)
+                      else ok (core.result.Result.Ok fields)
+                    else ok (core.result.Result.Ok fields)
+  else ok (core.result.Result.Ok fields)
+
+/-- [seedbed_python::check::check_fields]: loop 0:
+    Source: 'crates/seedbed_python/src/check.rs', lines 175:4-180:1 -/
+@[rust_loop]
+def check.check_fields_loop
+  (source : Slice Std.U8) (tokens : Slice token.Token) (fields : check.Fields)
+  (index : Std.Usize) :
+  Result (core.result.Result Unit error.ParseError)
+  := do
+  let i := Slice.len tokens
+  if index < i
+  then
+    let t ← Slice.index_usize tokens index
+    let r ← check.field_step source t fields
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let index1 ← index + 1#usize
+      check.check_fields_loop source tokens val index1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Unit (core.convert.FromSame error.ParseError) residual
+  else ok (core.result.Result.Ok ())
+partial_fixpoint
+
+/-- [seedbed_python::check::check_fields]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 167:0-180:1 -/
+@[reducible]
+def check.check_fields
+  (source : Slice Std.U8) (tokens : Slice token.Token) :
+  Result (core.result.Result Unit error.ParseError)
+  := do
+  check.check_fields_loop source tokens
+    {
+      saved := (alloc.vec.Vec.new Std.Usize),
+      level := 0#usize,
+      braces := 0#usize,
+      pending := false
+    } 0#usize
+
+/-- [seedbed_python::check::check_tokens]:
+    Source: 'crates/seedbed_python/src/check.rs', lines 113:0-116:1 -/
+def check.check_tokens
+  (source : Slice Std.U8) (tokens : Slice token.Token) :
+  Result (core.result.Result Unit error.ParseError)
+  := do
+  let r ← check.check_literals source tokens
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue _ =>
+    check.check_fields source tokens
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Unit (core.convert.FromSame error.ParseError) residual
+
 /-- [seedbed_python::check::check_parsed]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 91:0-104:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 98:0-111:1 -/
 def check.check_parsed
   (source : Slice Std.U8) (tokens : Slice token.Token) (arena : tree.Tree)
   (scan : Bool) :
@@ -27190,7 +27791,7 @@ def check.check_parsed
       Unit (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_python::check::parse_checked]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 81:0-85:1
+    Source: 'crates/seedbed_python/src/check.rs', lines 88:0-92:1
     Visibility: public -/
 def check.parse_checked
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -27214,7 +27815,7 @@ def check.parse_checked
       tree.Tree (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_python::check::check]:
-    Source: 'crates/seedbed_python/src/check.rs', lines 87:0-89:1
+    Source: 'crates/seedbed_python/src/check.rs', lines 94:0-96:1
     Visibility: public -/
 def check.check
   (source : Slice Std.U8) (tokens : Slice token.Token) (arena : tree.Tree) :

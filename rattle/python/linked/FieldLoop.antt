@@ -1,0 +1,76 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use false
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use field_step, check-fields-loop as loop, check-fields-loop-eq_def as unrolled
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit
+from Rattle.seedbed_python.specs.Storage use Count, index_code
+from RattleGenerated.Prelude use List, [], Result, Ok, Err, length, ◌⊎◌, inl, inr
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev State : Type 0
+State = model.Fields
+
+abbrev Shown : Type 0
+Shown = rt.check-Fields
+
+abbrev state : Coded State
+state = model.Fields-coded
+
+abbrev show : State → Shown
+show = project.check-Fields
+
+abbrev pass : Check
+pass = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+abbrev start : State
+start = record { saved = Vec-new Count ⦃cα = index_code⦄; level = first; braces = first; pending = false }
+
+abbrev final : Bytes → State → Check
+final _ _ = pass
+
+unroll : walk.Unrolled state show field_step loop final start
+unroll = unrolled
+
+abbrev pub Walk : List ℕ → Stream → ℕ → Shown → Type 0
+Walk = walk.Walk state show field_step loop final start
+
+abbrev pub Read : List ℕ → Stream → ℕ → Shown → Result Shown rt.error-ParseError → Type 0
+Read = walk.Read state show field_step loop final start
+
+abbrev pub Finished : List ℕ → Stream → Verdict → Type 0
+Finished = walk.Finished state show field_step loop final start
+
+pub begin_fields : (xs : List ℕ) (ts : Stream) (v : Shown) →
+    v ≡ record { saved = []; level = 0; braces = 0; pending = false } → Walk xs ts 0 v
+begin_fields xs ts v eq = walk.begin state show field_step loop final start xs ts v eq
+
+pub more_fields : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : Shown) (k : ℕ) (w : Shown) → Walk xs ts i v →
+    Read xs ts i v (Ok w) → k ≡ i + 1 → Walk xs ts k w
+more_fields = walk.more state show field_step loop final start unroll
+
+abbrev Ending : List ℕ → Stream → Verdict → ℕ → Shown → Type 0
+Ending xs ts out i v = ((e : rt.error-ParseError) × Read xs ts i v (Err e) × (out ≡ Err e)) ⊎
+    ((¬ i < length ts) × (out ≡ Ok tt))
+
+pub end_fields : (xs : List ℕ) (ts : Stream) (out : Verdict) (i : ℕ) (v : Shown) → Walk xs ts i v →
+    Ending xs ts out i v → Finished xs ts out
+end_fields xs ts out i v h (inl a) src input text same =
+    let r = walk.stop state show field_step loop final start unroll xs ts i v a.0 h a.1 src input text same in
+    (r.0, r.1, a.2 ∙ r.2)
+end_fields xs ts out i v h (inr a) src input text same =
+    walk.finish state show field_step loop final start unroll xs ts i v out h a.0
+        (λ _ _ _ _. (success Unit-unit, refl, a.1)) src input text same

@@ -7,6 +7,7 @@ import Proofs.CheckFuture
 import Proofs.CheckFutureMain
 import Proofs.CheckComplexMain
 import Proofs.CheckStream
+import Proofs.CheckFields
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
@@ -51,28 +52,29 @@ theorem CheckResult.err_or {p : Prop} (hp : p) (e : error.ParseError)
     (he : ∃ o, e = error.ParseError.InvalidSyntax o) : CheckResult p (.Err e) :=
   CheckResult.err hp e he
 
+theorem check_branch_ne (p : Prop) [Decidable p] (e : Spec.CheckError) (r : Option Spec.CheckError) :
+    (if p then some e else r) ≠ none ↔ p ∨ r ≠ none := by
+  by_cases h : p <;> simp [h]
+
 theorem spec_check_ne (src : List Nat) (toks : List Spec.Tok) (n : Spec.Node) :
     Spec.check src toks n ≠ none ↔
       (Spec.mixedBytes src toks ∨ Spec.conversion src toks ∨ Spec.escape src toks ∨
-        Spec.intTooLong src toks ∨ Spec.futureFeature src n ∨ Spec.complexPart src n) := by
-  unfold Spec.check
-  by_cases h1 : Spec.mixedBytes src toks <;> by_cases h2 : Spec.conversion src toks <;>
-    by_cases h3 : Spec.escape src toks <;> by_cases h4 : Spec.intTooLong src toks <;>
-    by_cases h5 : Spec.futureFeature src n <;> by_cases h6 : Spec.complexPart src n <;>
-    simp [h1, h2, h3, h4, h5, h6]
+        Spec.intTooLong src toks ∨ Spec.invalidField src toks ∨ Spec.futureFeature src n ∨
+        Spec.complexPart src n) := by
+  simp only [Spec.check, check_branch_ne, ne_self_iff_false, or_false]
 
-def TokenBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
+def LiteralBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
   Spec.mixedBytes src toks ∨ Spec.conversion src toks ∨ Spec.escape src toks ∨ Spec.intTooLong src toks
 
-theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
-    check.check_tokens source tokens ⦃ r => CheckResult (TokenBad (specSrc source) (sigToks tokens)) r ⦄ := by
+theorem check_literals_correct (source : Slice U8) (tokens : Slice token.Token) :
+    check.check_literals source tokens ⦃ r => CheckResult (LiteralBad (specSrc source) (sigToks tokens)) r ⦄ := by
   obtain ⟨r1, hm, h1⟩ := stream_inputs (check_mixed_bytes_correct source tokens)
   obtain ⟨r2, hc, h2⟩ := stream_inputs (check_conversions_correct source tokens)
   obtain ⟨r3, he, h3⟩ := stream_inputs (check_escapes_correct source tokens)
   obtain ⟨r4, hd, h4⟩ := stream_inputs (check_int_digits_correct source tokens)
-  unfold check.check_tokens check.check_stream
+  unfold check.check_literals check.check_stream
   step with check_stream_loop_eq source tokens r1 r2 r3 r4 _ _ _ _ hm hc he hd as ⟨r, hr⟩
-  unfold TokenBad
+  unfold LiteralBad
   cases r
   · obtain ⟨p, q, u, v⟩ := hr rfl
     simp only [WP.spec_ok]
@@ -88,6 +90,18 @@ theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
     simp only [WP.spec_ok]
     exact h4.congr (by tauto)
 
+def TokenBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
+  LiteralBad src toks ∨ Spec.invalidField src toks
+
+theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
+    check.check_tokens source tokens ⦃ r => CheckResult (TokenBad (specSrc source) (sigToks tokens)) r ⦄ := by
+  unfold check.check_tokens TokenBad
+  step with check_literals_correct source tokens as ⟨r, hr⟩
+  refine chain_step _ r hr _ _ ?_ (fun e he h => CheckResult.err (.inl h) e he)
+  intro ok
+  step with check_fields_correct source tokens as ⟨r, h⟩
+  exact CheckResult.or_left ok h
+
 theorem check_parsed_correct (h32 : U32.max < Usize.max) (source : Slice U8)
     (tokens : Slice token.Token) (arena : tree.Tree) (scan : Bool) (ns : List Spec.Node)
     (hm : Means (treeView arena) arena.root (.module ns)) (hsafe : NoPatternsIfFalse arena scan) :
@@ -95,7 +109,7 @@ theorem check_parsed_correct (h32 : U32.max < Usize.max) (source : Slice U8)
       CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r ⦄ := by
   unfold check.check_parsed
   step with check_tokens_correct source tokens as ⟨r1, h1⟩
-  unfold TokenBad at h1
+  unfold TokenBad LiteralBad at h1
   have hB := spec_check_ne (specSrc source) (sigToks tokens) (.module ns)
   refine chain_step _ r1 h1 _ (fun r => CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r) ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
   intro n1

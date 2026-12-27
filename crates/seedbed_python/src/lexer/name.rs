@@ -176,6 +176,216 @@ pub(crate) fn conversion_letter(source: &[u8], start: usize) -> (u8, usize) {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one arm per normalized constant letter"
+)]
+fn constant_scalar(code: u32, first: u8) -> u8 {
+    if matches!(
+        code,
+        0x1D3A
+            | 0x2115
+            | 0xFF2E
+            | 0x1_D40D
+            | 0x1_D441
+            | 0x1_D475
+            | 0x1_D4A9
+            | 0x1_D4DD
+            | 0x1_D511
+            | 0x1_D579
+            | 0x1_D5AD
+            | 0x1_D5E1
+            | 0x1_D615
+            | 0x1_D649
+            | 0x1_D67D
+    ) {
+        return b'N';
+    }
+    if matches!(
+        code,
+        0xBA | 0x1D52
+            | 0x2092
+            | 0x2134
+            | 0xFF4F
+            | 0x1_D428
+            | 0x1_D45C
+            | 0x1_D490
+            | 0x1_D4F8
+            | 0x1_D52C
+            | 0x1_D560
+            | 0x1_D594
+            | 0x1_D5C8
+            | 0x1_D5FC
+            | 0x1_D630
+            | 0x1_D664
+            | 0x1_D698
+    ) {
+        return b'o';
+    }
+    if matches!(
+        code,
+        0x207F
+            | 0x2099
+            | 0xFF4E
+            | 0x1_D427
+            | 0x1_D45B
+            | 0x1_D48F
+            | 0x1_D4C3
+            | 0x1_D4F7
+            | 0x1_D52B
+            | 0x1_D55F
+            | 0x1_D593
+            | 0x1_D5C7
+            | 0x1_D5FB
+            | 0x1_D62F
+            | 0x1_D663
+            | 0x1_D697
+    ) {
+        return b'n';
+    }
+    if matches!(
+        code,
+        0x1D49
+            | 0x2091
+            | 0x212F
+            | 0x2147
+            | 0xFF45
+            | 0x1_D41E
+            | 0x1_D452
+            | 0x1_D486
+            | 0x1_D4EE
+            | 0x1_D522
+            | 0x1_D556
+            | 0x1_D58A
+            | 0x1_D5BE
+            | 0x1_D5F2
+            | 0x1_D626
+            | 0x1_D65A
+            | 0x1_D68E
+    ) {
+        return b'e';
+    }
+    if matches!(
+        code,
+        0x1D40
+            | 0xFF34
+            | 0x1_D413
+            | 0x1_D447
+            | 0x1_D47B
+            | 0x1_D4AF
+            | 0x1_D4E3
+            | 0x1_D517
+            | 0x1_D54B
+            | 0x1_D57F
+            | 0x1_D5B3
+            | 0x1_D5E7
+            | 0x1_D61B
+            | 0x1_D64F
+            | 0x1_D683
+    ) {
+        return b'T';
+    }
+    if matches!(
+        code,
+        0x1D58
+            | 0x1D64
+            | 0xFF55
+            | 0x1_D42E
+            | 0x1_D462
+            | 0x1_D496
+            | 0x1_D4CA
+            | 0x1_D4FE
+            | 0x1_D532
+            | 0x1_D566
+            | 0x1_D59A
+            | 0x1_D5CE
+            | 0x1_D602
+            | 0x1_D636
+            | 0x1_D66A
+            | 0x1_D69E
+    ) {
+        return b'u';
+    }
+    if matches!(
+        code,
+        0x2131
+            | 0xA7F3
+            | 0xFF26
+            | 0x1_D405
+            | 0x1_D439
+            | 0x1_D46D
+            | 0x1_D4D5
+            | 0x1_D509
+            | 0x1_D53D
+            | 0x1_D571
+            | 0x1_D5A5
+            | 0x1_D5D9
+            | 0x1_D60D
+            | 0x1_D641
+            | 0x1_D675
+    ) {
+        return b'F';
+    }
+    if matches!(
+        code,
+        0x2E1
+            | 0x2097
+            | 0x2113
+            | 0x217C
+            | 0xFF4C
+            | 0x1_D425
+            | 0x1_D459
+            | 0x1_D48D
+            | 0x1_D4C1
+            | 0x1_D4F5
+            | 0x1_D529
+            | 0x1_D55D
+            | 0x1_D591
+            | 0x1_D5C5
+            | 0x1_D5F9
+            | 0x1_D62D
+            | 0x1_D661
+            | 0x1_D695
+    ) {
+        return b'l';
+    }
+    conversion_scalar(code, first)
+}
+
+fn constant_letter(source: &[u8], start: usize) -> (u8, usize) {
+    let first = byte_at(source, start);
+    if first < 0x80 {
+        return (first, 1);
+    }
+    match decode(source, start) {
+        Some((code, width)) => (constant_scalar(code, first), width),
+        None => (first, 1),
+    }
+}
+
+fn constant_word(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool {
+    if start >= end || end - start <= word.len() {
+        return false;
+    }
+    let mut index = 0;
+    let mut pos = start;
+    while index < word.len() {
+        let letter = constant_letter(source, pos);
+        if letter.0 != word[index] || pos >= end || letter.1 > end - pos {
+            return false;
+        }
+        pos += letter.1;
+        index += 1;
+    }
+    pos == end
+}
+
+pub(crate) fn constant_name(source: &[u8], start: usize, end: usize) -> bool {
+    constant_word(source, start, end, b"None")
+        || constant_word(source, start, end, b"True")
+        || constant_word(source, start, end, b"False")
+}
+
 pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)> {
     let first = byte_at(source, pos);
     match first {

@@ -141,10 +141,10 @@ def digit_step(target, paths):
           })
 
 
-def loop_steps(target, name, invariant, uses, steps):
+def loop_steps(target, name, invariant, uses, steps, prefix="check"):
     path = target / "proofs/Invariants.antt"
     text = path.read_text()
-    start = text.index(f"check-{name} = record {{")
+    start = text.index(f"{prefix}-{name} = record {{")
     end = text.index("\n}", start)
     old, new = invariant
     path.write_text(f"{uses[0]}\n" + text[:start] + link.replace_once(text[start:end], old, new) + text[end:])
@@ -152,7 +152,7 @@ def loop_steps(target, name, invariant, uses, steps):
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, "\n".join(uses[1:]) + "\n" + needs)
     for goal, proof in steps:
-        goal = f"check-{name}-{goal}"
+        goal = f"{prefix}-{name}-{goal}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
     lib.write_text(text)
@@ -434,9 +434,9 @@ def token_pass(target, paths):
         evidence[f"-in_err-{name}"] = f"{prefix}inl (_, {outcome(done, name, 'in_err')}, refl){suffix}"
         prefix, suffix = f"{prefix}inr ({outcome(done, name, 'in_ok')}, ", f"){suffix}"
     evidence[""] = f"{prefix}known.check_int_digits.ensures.model{suffix}"
-    paths(target, "check", "check_tokens",
-          "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
-          "CheckChain", "Checked", "checked_tokens", tuple(name for name in evidence if name),
+    paths(target, "check", "check_literals",
+          "fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "CheckChain", "Literals", "checked_literals", tuple(name for name in evidence if name),
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
 
 

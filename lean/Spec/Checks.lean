@@ -1,4 +1,5 @@
 import Spec.Actions
+import Spec.ConstantName
 
 namespace Spec
 
@@ -7,6 +8,7 @@ inductive CheckError where
   | conversion
   | escape
   | intTooLong
+  | invalidField
   | futureFeature
   | complexPart
   deriving DecidableEq
@@ -151,6 +153,39 @@ def intAt (src : List Nat) (toks : List Tok) (i : Nat) : Bool :=
     t.kind == .Number && byteAt src t.start != 48 && bs.all (fun b => isDigit b || b == 95) &&
       decide (4300 < (bs.filter isDigit).length) && bs.any (fun b => isDigit b && b != 48)
 
+structure FieldState where
+  bases : List Nat
+  braces : Nat
+  pending : Bool
+
+def thirdField (s : FieldState) : Bool :=
+  match s.bases with
+  | [] => false
+  | base :: _ => s.braces == base + 3
+
+def debugDelimiter : TokenKind → Bool
+  | .Exclamation | .Colon | .Rbrace => true
+  | _ => false
+
+def fieldStep (src : List Nat) (s : FieldState) (t : Tok) : Option FieldState :=
+  if s.pending && debugDelimiter t.kind then none
+  else if t.kind = .Name then
+    if constantName src t.start t.stop then none else some { s with pending := false }
+  else if t.kind = .FstringStart ∨ t.kind = .TstringStart then
+    some ⟨s.braces :: s.bases, s.braces, false⟩
+  else if t.kind = .FstringEnd ∨ t.kind = .TstringEnd then
+    some ⟨s.bases.tail, s.braces, false⟩
+  else if t.kind = .Lbrace then some ⟨s.bases, s.braces + 1, false⟩
+  else if t.kind = .Rbrace then some ⟨s.bases, s.braces - 1, false⟩
+  else some { s with pending := t.kind == .Equal && thirdField s }
+
+def fieldsBad (src : List Nat) (s : FieldState) : List Tok → Bool
+  | [] => false
+  | t :: ts =>
+    match fieldStep src s t with
+    | none => true
+    | some next => fieldsBad src next ts
+
 def textIs (src : List Nat) (r : Span) (word : List Nat) : Bool :=
   decide (r.start ≤ r.stop) && decide (r.stop ≤ src.length) && bytesIn src r.start r.stop == word
 
@@ -259,6 +294,9 @@ def escape (src : List Nat) (toks : List Tok) : Prop :=
 def intTooLong (src : List Nat) (toks : List Tok) : Prop :=
   ∃ i, i < toks.length ∧ Check.intAt src toks i = true
 
+def invalidField (src : List Nat) (toks : List Tok) : Prop :=
+  Check.fieldsBad src ⟨[], 0, false⟩ toks = true
+
 def futureFeature (src : List Nat) (n : Node) : Prop := Check.futureBad src n = true
 
 def complexPart (src : List Nat) (n : Node) : Prop := Check.complexBad src n = true
@@ -275,6 +313,9 @@ instance (src : List Nat) (toks : List Tok) : Decidable (escape src toks) := by
 instance (src : List Nat) (toks : List Tok) : Decidable (intTooLong src toks) := by
   unfold intTooLong; infer_instance
 
+instance (src : List Nat) (toks : List Tok) : Decidable (invalidField src toks) := by
+  unfold invalidField; infer_instance
+
 instance (src : List Nat) (n : Node) : Decidable (futureFeature src n) := by
   unfold futureFeature; infer_instance
 
@@ -286,6 +327,7 @@ def check (src : List Nat) (toks : List Tok) (n : Node) : Option CheckError :=
   else if conversion src toks then some .conversion
   else if escape src toks then some .escape
   else if intTooLong src toks then some .intTooLong
+  else if Spec.invalidField src toks then some .invalidField
   else if futureFeature src n then some .futureFeature
   else if complexPart src n then some .complexPart
   else none

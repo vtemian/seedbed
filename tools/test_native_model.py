@@ -667,12 +667,32 @@ class ImplementationLinks(unittest.TestCase):
         (self.root / "src/check.rt").write_text((native_model.link.RATTLE / "src/check.rt").read_text())
         native_model.native_check.token_pass(self.root, native_model.paths)
         proof = self.lib.read_text()
-        self.assertIn("ensures exact { checkchain.Checked source.now tokens.now result }",
+        self.assertIn("ensures exact { checkchain.Literals source.now tokens.now result }",
                       (self.root / "src/check.rt").read_text())
-        last = proof[proof.index("\ncheck-check_tokens-returns-clause-exact known ="):]
+        last = proof[proof.index("\ncheck-check_literals-returns-clause-exact known ="):]
         places = [last.index(f"known.{name}.ensures.model") for name in
                   ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
         self.assertEqual(sorted(places), places)
+
+    def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (self.root / "src/check.rt").read_text()
+        native_check.token_pass(self.root, native_model.paths)
+        native_model.native_fields.attach(self.root, native_model.paths)
+        linked = (self.root / "src/check.rt").read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
+        for contract in ("exact { checkchain.Checked source.now tokens.now result }",
+                         "model { fieldstep.Step source.now tok fields result }",
+                         "model { fieldloop.Finished source.now tokens.now result }"):
+            self.assertEqual(1, linked.count(f"ensures {contract}"))
+        self.assertIn("WalkFields now.source.now now.tokens.now", (self.root / "proofs/Invariants.antt").read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = field_step_model "), 9)
+        self.assertEqual(proof.count("known = end_fields "), 2)
+        self.assertEqual(proof.count("known = checked_tokens "), 2)
+        self.assertIn("known.constant_name.ensures.model", proof)
+        self.assertIn("known.check_fields.ensures.model", proof)
 
     def test_future_import_checks_follow_the_module_prefix(self):
         for path in ("src/check.rt", "proofs/Invariants.antt"):
@@ -5723,6 +5743,61 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(1, proofs.count("known.decode.ensures.model"))
         self.assertEqual(1, proofs.count("way.conversion_scalar.ensures.model"))
         self.assertIn("None, way.in-None.is, way.value-is", proofs)
+
+    def test_constant_alias_tables_match_the_pinned_unicode_database(self):
+        names = ("None", "True", "False")
+        expected = {letter: [] for letter in set("".join(names))}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if not ("x" + c).isidentifier():
+                continue
+            folded = unicodedata.normalize("NFKC", c)
+            if folded in expected:
+                expected[folded].append(n)
+            elif len(folded) != 1:
+                self.assertFalse(any(folded in name for name in names), (n, folded))
+        root = native_model.link.RATTLE
+        rust = root.parents[1] / "crates/seedbed_python/src/lexer/name.rs"
+        for path in (rust, root / "src/lexer/name.rt"):
+            source = path.read_text()
+            keys = native_model.conversion_keys(source)
+            classes = {}
+            for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+                row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+                classes[letter] = list(map(int, re.findall(r"\d+", row)))
+            for row in keys.split("constants =\n", 1)[1].splitlines()[:-1]:
+                letter, *codes = map(int, re.findall(r"\d+", row))
+                classes[chr(letter)] = codes
+            self.assertEqual(classes, expected, path)
+            with self.assertRaisesRegex(ValueError, "constant_scalar"):
+                native_model.conversion_keys(source.replace("return b'N';", "return b'T';"))
+
+    def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.constant_letter(self.root)
+        native_model.native_constant.word(self.root, native_model.paths)
+        native_model.native_constant.names(self.root, native_model.paths)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Constant code first result }", linked)
+        self.assertIn("ensures model { constantword.Match source.now start end word.now result }", linked)
+        self.assertIn("ensures model { constantname.Name source.now start end result }", linked)
+        self.assertIn("WalkWord now.source.now now.args.start now.args.end", invariant.read_text())
+        proofs = self.lib.read_text()
+        self.assertEqual(proofs.count("known = constant_scalar_model "), 9)
+        self.assertIn("known.conversion_scalar.ensures.model", proofs)
+        self.assertIn("way.constant_scalar.ensures.model", proofs)
+        self.assertEqual(proofs.count("known = word_model "), 3)
+        self.assertEqual(proofs.count("known.constant_letter-letter.ensures.model"), 2)
+        body = proofs.split("constant_name-returns-clause-model known = constant_name_model ", 1)[1]
+        self.assertIn("known.constant_word.ensures.model", body)
+        self.assertIn("way.constant_word-else-constant_word.ensures.model", body)
+        self.assertIn("way.constant_word-else-constant_word-2.ensures.model", body)
 
     def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
         source = self.root / "src/lexer/name.rt"

@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
-use crate::lexer::conversion_letter;
+use crate::lexer::{constant_name, conversion_letter};
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -35,6 +35,13 @@ struct Bang {
 struct Nest {
     raws: Vec<bool>,
     depth: usize,
+}
+
+struct Fields {
+    saved: Vec<usize>,
+    level: usize,
+    braces: usize,
+    pending: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -104,6 +111,75 @@ fn check_parsed(
 }
 
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    check_literals(source, tokens)?;
+    check_fields(source, tokens)
+}
+
+fn is_debug_end(kind: TokenKind) -> bool {
+    kind == TokenKind::Exclamation || kind == TokenKind::Colon || kind == TokenKind::Rbrace
+}
+
+fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, ParseError> {
+    if !is_significant(tok.kind) {
+        return Ok(fields);
+    }
+    if fields.pending && is_debug_end(tok.kind) {
+        return Err(refuse(tok.range.start));
+    }
+    fields.pending = false;
+    if tok.kind == TokenKind::Name {
+        if constant_name(source, tok.range.start, tok.range.end) {
+            return Err(refuse(tok.range.start));
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::FstringStart || tok.kind == TokenKind::TstringStart {
+        if fields.level < fields.saved.len() {
+            fields.saved[fields.level] = fields.braces;
+        } else {
+            fields.saved.push(fields.braces);
+        }
+        fields.level += 1;
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::FstringEnd || tok.kind == TokenKind::TstringEnd {
+        if fields.level > 0 {
+            fields.level -= 1;
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Lbrace {
+        fields.braces += 1;
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Rbrace {
+        if fields.braces > 0 {
+            fields.braces -= 1;
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Equal && fields.level > 0 && fields.braces >= 3 {
+        fields.pending = fields.saved[fields.level - 1] == fields.braces - 3;
+    }
+    Ok(fields)
+}
+
+fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    let mut fields = Fields {
+        saved: Vec::new(),
+        level: 0,
+        braces: 0,
+        pending: false,
+    };
+    let mut index = 0;
+    while index < tokens.len() {
+        fields = field_step(source, tokens[index], fields)?;
+        index += 1;
+    }
+    Ok(())
+}
+
+fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
     }
