@@ -100,7 +100,13 @@ both offsets of a caller-supplied range and `token.range()` widens them.
 The packed projects driver and `tree --owned` use `parse_batch`. It counts
 all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
-points still return the complete sequence.
+points still return the complete sequence. The lexer counts discarded
+trivia separately and reserves the existing 200 bracket slots inline.
+
+The batch loop scans ASCII name continuations until it needs the Unicode
+scanner. It emits a single digit directly only before EOF or an ASCII
+separator other than a dot. Radix prefixes, underscores, decimal points,
+exponents and Unicode tails go through the ordinary number scanner.
 
 For ASCII-starting names of two to eight bytes, the packed batch lexer
 uses the first byte, last byte and length to select a keyword candidate.
