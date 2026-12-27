@@ -19,6 +19,7 @@ from packed.direct import direct_writes
 from packed.expressions import pack_expressions
 from packed.keywords import pack_keywords
 from packed.nodes import pack_nodes
+from packed.statements import pack_statements
 from packed.tokens import pack_tokens
 
 
@@ -73,6 +74,7 @@ def generate(package):
     pack_nodes(package)
     direct_writes(package)
     pack_expressions(package)
+    pack_statements(package)
     pack_tokens(package)
     batch(package)
     pack_keywords(package)

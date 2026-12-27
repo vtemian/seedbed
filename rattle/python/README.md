@@ -122,6 +122,11 @@ walks the left operand once, then parses each right operand with the
 original precedence rule and depth budget. Near the depth limit it uses
 the original layered rules.
 
+The first token also selects simple statements where a compound statement
+cannot start. The parser still checks the soft keyword `match`. A bare
+name assignment skips the temporary target vector only when the existing
+lookahead rules out another target.
+
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
 File reads remain outside the parser timer. In the default mode, the first
