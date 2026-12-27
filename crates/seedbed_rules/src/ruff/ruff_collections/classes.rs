@@ -3,14 +3,14 @@ use seedbed_python_ast::{Field, NodeType};
 use seedbed_python_semantic::{BindingKind, Place};
 
 use crate::ruff::call_arguments;
-use crate::ruff::class_bases;
+use crate::ruff::class_bases::{self, Kin};
 use crate::ruff::constant_values;
 use crate::ruff::seen_name::{self, When};
 use crate::ruff::truthiness;
 use crate::ruff::typing_places;
 use crate::run::FileContext;
 
-const COPYING_BASES: [&str; 11] = [
+const COPYING_BASES: [&str; 12] = [
     "pydantic.BaseModel",
     "pydantic.RootModel",
     "pydantic.BaseSettings",
@@ -22,6 +22,7 @@ const COPYING_BASES: [&str; 11] = [
     "pydantic.v1.generics.GenericModel",
     "pydantic_settings.BaseSettings",
     "msgspec.Struct",
+    "sqlmodel.SQLModel",
 ];
 
 const STRUCTURES: [&str; 6] = [
@@ -191,10 +192,9 @@ pub(super) fn is_descriptor(file: &FileContext<'_>, func: NodeId) -> bool {
 }
 
 pub(super) fn copies_defaults(file: &FileContext<'_>, class: NodeId) -> bool {
-    class_bases::any_named_base(file, (class, When::End), &COPYING_BASES)
-        || class_bases::any_named_base(file, (class, When::End), &["sqlmodel.SQLModel"])
+    class_bases::any_named_base(file, (class, When::End, Kin::Copying), &COPYING_BASES)
 }
 
 pub(super) fn is_structure(file: &FileContext<'_>, class: NodeId) -> bool {
-    class_bases::any_named_base(file, (class, When::End), &STRUCTURES)
+    class_bases::any_named_base(file, (class, When::End, Kin::Structure), &STRUCTURES)
 }

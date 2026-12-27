@@ -7,6 +7,7 @@ use seedbed_python_semantic::{
 };
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::ruff::method_kind;
 use crate::ruff::target_version;
 use crate::rule::{Check, Origin, Rule};
@@ -85,7 +86,8 @@ fn check_load(file: &FileContext<'_>, found: &mut Diagnostics) {
             && !is_in_header(file, node)
         {
             let line = file.place.lines.position(*at).line;
-            let message = format!("{written} is used before the global declaration on line {line}");
+            let message = Message::from(format!("{written} is used before the global declaration"))
+                .line(" on line ", line);
             if is_deferred && is_variable_annotation(file, node) {
                 found.push(file, node, message.clone());
             }

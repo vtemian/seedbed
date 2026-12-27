@@ -2,6 +2,7 @@ use seedbed_python::{TextRange, TokenKind};
 use seedbed_python_ast::Ast;
 
 use crate::diagnostic::Diagnostics;
+use crate::message::Message;
 use crate::ruff::char_width;
 use crate::ruff::physical_lines::{self, PhysicalLine};
 use crate::rule::{Check, Origin, Rule};
@@ -40,7 +41,10 @@ fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
                 end: line.start + measured.len(),
             };
             let width = width(measured);
-            let message = format!("line too long ({width} > {LIMIT})");
+            let message = Message::default()
+                .text("line too long (")
+                .above_maximum(width)
+                .text(&format!(" > {LIMIT})"));
             found.push_range(&file.place, range, message);
         }
     }

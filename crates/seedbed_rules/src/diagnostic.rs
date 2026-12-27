@@ -4,6 +4,7 @@ use std::ops::{Deref, DerefMut};
 use seedbed_python::{NodeId, TextRange};
 use seedbed_python_ast::Position;
 
+use crate::message::{Mark, Message};
 use crate::rule::Rule;
 use crate::run::{FileContext, Place};
 
@@ -17,6 +18,7 @@ pub struct Diagnostic {
     pub range: TextRange,
     pub position: Position,
     pub message: String,
+    pub marks: Vec<Mark>,
     pub subject: Option<String>,
     pub fault: bool,
     pub(crate) named: Option<String>,
@@ -44,12 +46,12 @@ impl DerefMut for ProjectDiagnostics {
 }
 
 impl ProjectDiagnostics {
-    pub fn push_path_named(
+    pub fn push_path_named<M: Into<Message>>(
         &mut self,
         path: &str,
         position: Position,
         subject: &str,
-        message: String,
+        message: M,
     ) {
         let found = self.0.found.len();
         self.push_path(path, position, message);
@@ -58,14 +60,16 @@ impl ProjectDiagnostics {
         }
     }
 
-    pub fn push_path(&mut self, path: &str, position: Position, message: String) {
+    pub fn push_path<M: Into<Message>>(&mut self, path: &str, position: Position, message: M) {
         let rule = self.0.rule.name;
+        let message = message.into();
         self.0.found.push(Diagnostic {
             rule,
             path: PathId(usize::MAX),
             range: TextRange { start: 0, end: 0 },
             position,
-            message,
+            message: message.text,
+            marks: message.marks,
             subject: None,
             fault: false,
             named: Some(path.to_owned()),
@@ -92,26 +96,26 @@ impl Diagnostics {
         self.found = project.0.found;
     }
 
-    pub fn push(&mut self, file: &FileContext<'_>, node: NodeId, message: String) {
+    pub fn push<M: Into<Message>>(&mut self, file: &FileContext<'_>, node: NodeId, message: M) {
         self.push_range(&file.place, file.ast.range(node), message);
     }
 
-    pub fn push_named(
+    pub fn push_named<M: Into<Message>>(
         &mut self,
         file: &FileContext<'_>,
         node: NodeId,
         subject: &str,
-        message: String,
+        message: M,
     ) {
         self.push_range_named(&file.place, file.ast.range(node), subject, message);
     }
 
-    pub fn push_range_named(
+    pub fn push_range_named<M: Into<Message>>(
         &mut self,
         place: &Place<'_>,
         range: TextRange,
         subject: &str,
-        message: String,
+        message: M,
     ) {
         let found = self.found.len();
         self.push_range(place, range, message);
@@ -120,12 +124,12 @@ impl Diagnostics {
         }
     }
 
-    pub(crate) fn push_range_within(
+    pub(crate) fn push_range_within<M: Into<Message>>(
         &mut self,
         place: &Place<'_>,
         range: TextRange,
         subject: Option<&str>,
-        message: String,
+        message: M,
     ) {
         match subject {
             Some(subject) => self.push_range_named(place, range, subject, message),
@@ -133,16 +137,23 @@ impl Diagnostics {
         }
     }
 
-    pub fn push_range(&mut self, place: &Place<'_>, range: TextRange, message: String) {
+    pub fn push_range<M: Into<Message>>(
+        &mut self,
+        place: &Place<'_>,
+        range: TextRange,
+        message: M,
+    ) {
         if self.rule.exempt_roles.contains(&place.role) {
             return;
         }
+        let message = message.into();
         self.found.push(Diagnostic {
             rule: self.rule.name,
             path: place.id,
             range,
             position: place.lines.position(range.start),
-            message,
+            message: message.text,
+            marks: message.marks,
             subject: None,
             fault: false,
             named: None,

@@ -8,6 +8,8 @@ mod tests {
     use seedbed_cli::{Session, Status, execute};
     use seedbed_project::{ModuleRoots, Role};
     use seedbed_python_ast::Position;
+    use seedbed_rules::semantic::Place;
+    use seedbed_rules::syntax::{NodeType, call};
     use seedbed_rules::{
         Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Rule,
     };
@@ -482,6 +484,113 @@ mod tests {
         let fixed = ran(&root, &[], &["check", "a.py"]);
         assert_eq!(fixed.status, Status::Findings);
         assert_eq!(fixed.out, format!("a.py:0:0: syntax-error: {fault}\n"));
+    }
+
+    const NAMED: Rule = rule("named", Origin::House, Check::Project(named));
+
+    fn named(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        for file in &project.files {
+            let calls = file.ast.of_kind(NodeType::Call);
+            for call in calls.filter_map(|node| call(file.ast, node)) {
+                let place = Place::file(call.func);
+                let defined: Vec<&str> = project
+                    .definitions_at(file, place)
+                    .iter()
+                    .map(|(_, one)| project.file(one.file).place.path)
+                    .collect();
+                let names = file.names_of(place).join(" ");
+                let message = format!("{names} in {}", defined.join(" "));
+                found.push(file, call.func, message);
+            }
+        }
+    }
+
+    #[test]
+    fn a_rule_finds_the_definition_of_a_name_in_another_file() {
+        let root = project("named", "", &[]);
+        fs::create_dir(root.join("pkg")).expect("writable");
+        let files = [
+            (
+                "__init__.py",
+                "from .deep import load\n__all__ = [\"load\"]\n",
+            ),
+            ("deep.py", "def load() -> None: pass\nload()\n"),
+            (
+                "use.py",
+                "import pkg\nfrom . import deep as d\nd.load()\npkg.load()\nlen([])\nd.gone()\n",
+            ),
+        ];
+        for (path, text) in files {
+            fs::write(root.join("pkg").join(path), text).expect("writable");
+        }
+        fs::write(
+            root.join("not-a-module.py"),
+            "def load() -> None: pass\nload()\n",
+        )
+        .expect("writable");
+        assert_eq!(
+            ran(&root, &[&NAMED], &["check"]).out,
+            "not-a-module.py:2:1: named: not-a-module.load in not-a-module.py\n\
+             pkg/deep.py:2:1: named: pkg.deep.load in pkg/deep.py\n\
+             pkg/use.py:3:1: named: pkg.deep.load in pkg/deep.py\n\
+             pkg/use.py:4:1: named: pkg.load in pkg/deep.py\n\
+             pkg/use.py:5:1: named: builtins.len in \n\
+             pkg/use.py:6:1: named: pkg.deep.gone in \n"
+        );
+    }
+
+    fn defined_in_use(name: &str, files: &[(&str, &str)]) -> Vec<String> {
+        let root = project(name, "", &[]);
+        fs::create_dir(root.join("pkg")).expect("writable");
+        for (path, text) in files {
+            fs::write(root.join("pkg").join(path), text).expect("writable");
+        }
+        let out = ran(&root, &[&NAMED], &["check"]).out;
+        let rows = out
+            .lines()
+            .filter(|row| row.starts_with("pkg/use.py:") && row.contains(": named: "));
+        rows.filter_map(|row| row.split_once(" in "))
+            .map(|(_, paths)| paths.to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_rule_finds_a_definition_through_star_imports() {
+        let files = [
+            (
+                "__init__.py",
+                "from .limited import *\nfrom . import deep\n",
+            ),
+            (
+                "deep.py",
+                "def load() -> None: pass\ndef _hidden() -> None: pass\n",
+            ),
+            (
+                "limited.py",
+                "__all__ = [\"shown\"]\ndef shown() -> None: pass\ndef kept() -> None: pass\n",
+            ),
+            (
+                "use.py",
+                "from pkg.deep import *\nfrom pkg import *\nload()\n_hidden()\nshown()\nkept()\ndeep.load()\nlen([])\n",
+            ),
+        ];
+        assert_eq!(
+            defined_in_use("starred", &files),
+            ["pkg/deep.py", "", "pkg/limited.py", "", "pkg/deep.py", ""]
+        );
+    }
+
+    #[test]
+    fn a_definition_behind_two_names_is_found_once() {
+        let files = [
+            ("__init__.py", "from .deep import load\n"),
+            ("deep.py", "def load() -> None: pass\n"),
+            (
+                "use.py",
+                "try:\n    from pkg.deep import load as either\nexcept ImportError:\n    from pkg import load as either\neither()\n",
+            ),
+        ];
+        assert_eq!(defined_in_use("twice", &files), ["pkg/deep.py"]);
     }
 
     const SEPARATORS: &str = "a\u{2028}b\u{2029}c\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{200e}\u{200f}\u{61c}d";

@@ -14,6 +14,7 @@ class Config:
     apikey: str = ""
     code_pepper: str = ""
     token_timeout: int = 0
+    broker_database_url: str = ""
 
     @classmethod
     def from_env(cls, env=None):
@@ -30,6 +31,7 @@ class Config:
             private_key_path=read(environ, "KEY_PATH", None),
             apikey="literal",
             code_pepper=environ.get("CODE_PEPPER", ""),
+            broker_database_url=environ.get("BROKER_DATABASE_URL", ""),
         )
 
     def secrets(self):

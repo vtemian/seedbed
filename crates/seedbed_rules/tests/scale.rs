@@ -50,6 +50,54 @@ mod tests {
         assert_eq!(findings("vocabulary", &source), 0);
     }
 
+    fn chain(before: &str, root: &str, class: &str) -> String {
+        let mut source = format!("{before}\nclass C0({root}): pass\n");
+        for at in 1..12_000 {
+            let class = class.replace("NAME", &format!("C{at}(C{})", at - 1));
+            source.push_str(&class);
+        }
+        source
+    }
+
+    #[test]
+    fn a_long_chain_of_classes_is_searched_for_a_metaclass_once() {
+        let class = "class NAME:\n    def m(self): pass\n";
+        let rule = "invalid-first-argument-name-for-class-method";
+        assert_eq!(findings(rule, &chain("", "object", class)), 0);
+        assert_eq!(findings(rule, &chain("", "type", class)), 11_999);
+    }
+
+    #[test]
+    fn a_long_chain_of_classes_is_searched_for_an_enumeration_once() {
+        let class = "class NAME:\n    @cache\n    def m(self): pass\n";
+        let rule = "cached-instance-method";
+        let before = "from enum import Enum\nfrom functools import cache";
+        assert_eq!(findings(rule, &chain(before, "object", class)), 11_999);
+        assert_eq!(findings(rule, &chain(before, "Enum", class)), 0);
+        let class = "@dataclass\nclass NAME: pass\n";
+        let rule = "dataclass-enum";
+        let before = "from enum import Enum\nfrom dataclasses import dataclass";
+        assert_eq!(findings(rule, &chain(before, "object", class)), 0);
+        assert_eq!(findings(rule, &chain(before, "Enum", class)), 11_999);
+    }
+
+    #[test]
+    fn a_long_chain_of_classes_is_searched_for_a_named_base_once() {
+        let class = "class NAME:\n    myVar = []\n";
+        let before = "from pydantic import BaseModel\nfrom typing import TypedDict";
+        let rule = "mutable-class-default";
+        assert_eq!(findings(rule, &chain(before, "object", class)), 11_999);
+        assert_eq!(findings(rule, &chain(before, "BaseModel", class)), 0);
+        let rule = "mixed-case-variable-in-class-scope";
+        assert_eq!(findings(rule, &chain(before, "object", class)), 11_999);
+        assert_eq!(findings(rule, &chain(before, "TypedDict", class)), 0);
+        let class = "class NAME:\n    def visit_Name(self): pass\n";
+        let before = "from ast import NodeVisitor";
+        let rule = "invalid-function-name";
+        assert_eq!(findings(rule, &chain(before, "object", class)), 11_999);
+        assert_eq!(findings(rule, &chain(before, "NodeVisitor", class)), 0);
+    }
+
     #[test]
     fn record_shapes_settles_a_key_bound_many_times_once() {
         let mut source = "def f(job):\n".to_owned();

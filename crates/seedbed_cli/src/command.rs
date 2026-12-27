@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use seedbed_rules::{Check, Diagnostic, Rule, all};
 
-use crate::baseline::{self, Baseline, Found};
+use crate::baseline::{self, Baseline, Comparison, Found};
 use crate::failure::Failure;
 use crate::output::{self, Format};
 use crate::project::{Analysis, analyse};
@@ -236,16 +236,13 @@ struct Settled {
 
 fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<Answer, Failure> {
     let recorded = baseline::read(&analysis.root, &analysis.rules)?;
-    let found = Found::of(analysis);
-    let lowered = recorded.lowered(&found, analysis);
+    let comparison = Comparison::of(&recorded, &Found::of(analysis), analysis);
     let fresh: Vec<&Diagnostic> = analysis
         .report
         .diagnostics
         .iter()
         .filter(|diagnostic| {
-            !analysis.records(diagnostic)
-                || found.count(&analysis.report, diagnostic)
-                    > recorded.allows(&analysis.report, diagnostic)
+            !analysis.records(diagnostic) || comparison.is_fresh(&analysis.report, diagnostic)
         })
         .collect();
     let mut err = analysis.skipped.concat();
@@ -254,18 +251,18 @@ fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<A
     }
     err.push_str(skipped_project_rules(analysis));
     err.push_str(&unknown(&recorded, analysis));
-    let counts = new_counts(analysis, &fresh, &found, &recorded);
+    let counts = new_counts(analysis, &fresh, &comparison);
     err.push_str(&output::advice(&counts, &analysis.rules, &recorded));
     let new_findings = fresh.iter().any(|diagnostic| analysis.records(diagnostic));
     let settled = if new_findings {
         Settled::default()
     } else {
-        settle(session, analysis, &recorded, &lowered)
+        settle(session, analysis, &comparison)
     };
     err.push_str(&settled.err);
     let clean = fresh.is_empty() && !settled.stale;
     if clean && !settled.unwritten {
-        err.push_str(&nothing_new(&lowered, analysis));
+        err.push_str(&nothing_new(&comparison.lowered, analysis));
     }
     let status = if settled.unwritten {
         Status::Failed
@@ -282,51 +279,36 @@ fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<A
 fn new_counts<'run>(
     analysis: &Analysis,
     fresh: &[&'run Diagnostic],
-    found: &Found,
-    recorded: &Baseline,
-) -> BTreeMap<&'run str, u64> {
-    let report = &analysis.report;
-    let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
-    let mut counted = BTreeSet::new();
-    for diagnostic in fresh.iter().filter(|one| !one.fault) {
-        let new = if !analysis.records(diagnostic) {
-            1
-        } else if counted.insert((
-            diagnostic.rule,
-            report.path(diagnostic.path),
-            diagnostic.message.as_str(),
-        )) {
-            let allowed = recorded.allows(report, diagnostic);
-            found.count(report, diagnostic).saturating_sub(allowed)
-        } else {
-            continue;
-        };
-        let count = counts.entry(diagnostic.rule).or_default();
-        *count = count.saturating_add(new);
+    comparison: &Comparison,
+) -> BTreeMap<&'run str, usize> {
+    let unrecorded = fresh
+        .iter()
+        .filter(|found| !found.fault && !analysis.records(found))
+        .map(|found| (found.rule, 1));
+    let mut counts = BTreeMap::new();
+    for (rule, new) in comparison.fresh().chain(unrecorded) {
+        if new > 0 {
+            *counts.entry(rule).or_default() += new;
+        }
     }
     counts
 }
 
-fn settle(
-    session: &Session<'_>,
-    analysis: &Analysis,
-    recorded: &Baseline,
-    lowered: &Baseline,
-) -> Settled {
-    let gone = recorded.gone(lowered);
+fn settle(session: &Session<'_>, analysis: &Analysis, comparison: &Comparison) -> Settled {
+    let gone = comparison.gone();
     let mut settled = Settled::default();
     if gone.is_empty() {
         return settled;
     }
     if session.ci {
         settled.stale = true;
-        settled.err.push_str("seedbed: the baseline allows findings that are gone; run `seedbed baseline` and commit seedbed/baseline.json\n");
+        settled.err.push_str("seedbed: the baseline allows more than was found; run `seedbed baseline` and commit seedbed/baseline.json\n");
         settled.err.push_str(&gone);
         return settled;
     }
-    match baseline::write(&analysis.root, lowered) {
+    match baseline::write(&analysis.root, &comparison.lowered) {
         Ok(()) => settled.err.push_str(
-            "seedbed: findings were fixed, so seedbed/baseline.json now allows fewer; commit it\n",
+            "seedbed: findings were fixed or shrank, so seedbed/baseline.json now allows less; commit it\n",
         ),
         Err(failure) => {
             settled.unwritten = true;
@@ -397,7 +379,7 @@ fn surveyed(analysis: &Analysis, rows: bool, format: Format) -> Answer {
 fn record(analysis: &Analysis, force: bool) -> Result<Answer, Failure> {
     let recorded = baseline::read(&analysis.root, &analysis.rules)?;
     let found = Found::of(analysis);
-    let mut next = recorded.lowered(&found, analysis);
+    let mut next = Comparison::of(&recorded, &found, analysis).lowered;
     let mut out = String::new();
     for rule in &analysis.rules {
         if matches!(rule.check, Check::Refused(_)) {
