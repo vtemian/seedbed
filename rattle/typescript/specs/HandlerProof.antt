@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Derivations cap use
 from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
-from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
+from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Then, next, stop, bind, Token, token
 use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.StatementForms as forms
 use Rattle.seedbed_typescript.specs.StatementRules cap as statementRules
@@ -28,11 +28,23 @@ wrapped : (m : Mark) (k : ℕ) → Agrees (Wrapped m k)
 wrapped m k _ b c r s x y =
     body.finish m k {x = x.0} {y = y.0} {b = b} {c = c} {r = r} {s = s} x.2 y.2 (x.1 y.0 s y.1)
 
+abbrev reported : Parser → Step → Step
+reported q (Ok _) = Ok tt
+reported q (Err d) = Err (conditionRules.binding-error q d)
+
+abbrev Variable : Clause
+Variable mode q b r = (s : Step) × Evidence mode (binding-variable false q b s) × r ≡ reported q s
+
+variable : Agrees Variable
+variable q b c r s (u, x, left) (v, y, right) =
+    let eq = x c v y in
+    (eq.0, grind only (left, right, eq.1))
+
 abbrev Parameter : Clause
-Parameter = Then (Call (binding-variable false)) (Token 22)
+Parameter = Then Variable (Token 22)
 
 parameter : Agrees Parameter
-parameter = bind {f = Call (binding-variable false)} {g = Token 22} (λ _ _ c _ s x y. x c s y) (token 22)
+parameter = bind {f = Variable} {g = Token 22} variable (token 22)
 
 abbrev Binding : Clause
 Binding mode p b r =
@@ -90,8 +102,9 @@ protect (statementRules.protected-body {q = q} step _) child = (q, step, child _
 catch : {mode : Bool} {a b : Parser} {r : Step} → (d : conditionRules.Catch a b r) →
     Children mode (CatchCalls d) → a.token.kind ≡ 85 × Catch mode a b r
 catch (conditionRules.unbound k h) _ = (k.0, next k (inl (h, refl, refl)))
-catch (conditionRules.bad-binding {q = q} k left _) child = (k.0, next k (inr (q, left, stop (child _ refl))))
-catch (conditionRules.bound {q = q} k left _ right) child = (k.0, next k (inr (q, left, next (child _ refl) right)))
+catch (conditionRules.bad-binding {q = q} {d = d} k left _ report) child =
+    (k.0, next k (inr (q, left, stop (Err d, child _ refl, grind only (report)))))
+catch (conditionRules.bound {q = q} k left _ right) child = (k.0, next k (inr (q, left, next (Ok tt, child _ refl, refl) right)))
 
 abbrev Handled : Clause
 Handled = Then Protected Handling

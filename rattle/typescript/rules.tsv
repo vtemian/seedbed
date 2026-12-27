@@ -59,7 +59,7 @@ parse_property	composition	derivation=Links.Property,compiler=ObjectAgreement.Me
 decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch,choice=StatementLookahead.Verdict	StatementInduction.statement
-expression_statement	composition	derivation=Statements.Derive,run=Links.Run,compiler=InvalidNameAgreement.Meaning	EvaluationDriver.statement
+expression_statement	composition	derivation=Statements.Derive,run=Links.Run,compiler=InvalidNameAgreement.Meaning,grammar=PhraseGrammar.ExpressionResult	EvaluationDriver.statement
 parse_block	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.BlockResult	BlockDriver.total
 parse_variables	composition	derivation=Declarations.Variables,run=Links.Run,compiler=VariableAgreement.Declarations,choice=VariableResult.Declarations	VariableListDriver.total
 parse_variable	composition	derivation=Declarations.Variable,run=Links.Run,compiler=VariableAgreement.Meaning,choice=VariableResult.Declarator	VariableDriver.total
@@ -68,8 +68,8 @@ parse_control	composition	derivation=Statements.Derive,run=Links.Run,grammar=Phr
 required_statement	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.BodyResult	EvaluationDriver.require
 parse_for	composition	derivation=Statements.Derive,run=Links.Run,choice=VariableLoop.Meaning	LoopDriver.total
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	SwitchDriver.total
-parse_try	composition	derivation=Statements.Derive,run=Links.Run	HandlerDriver.total
-parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement	JumpDriver.total
+parse_try	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.HandlerResult	HandlerDriver.total
+parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement,grammar=PhraseGrammar.JumpResult	JumpDriver.total
 module_name	terminal	transition=Grammar.Module	TerminalDriver.module-name
 parse_specifier	composition	derivation=Modules.Specifier	SpecifierDriver.one
 parse_specifiers	composition	derivation=Modules.Specifiers	SpecifierDriver.total

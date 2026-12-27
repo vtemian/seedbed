@@ -125,6 +125,7 @@ fn expression_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.expression p.old p.new result }
     ensures compiler { name_test.Meaning 256 p.old p.new result }
     ensures run { links.Run (links.expression p.old p.new result) }
+    ensures grammar { phrases.ExpressionResult 256 p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {
@@ -775,6 +776,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
 fn parse_try(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.handler mark) p.old p.new result }
     ensures run { links.Run (links.handler mark p.old p.new result) }
+    ensures grammar { phrases.HandlerResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 259 p.new }
@@ -786,7 +788,16 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
     let clause = p.mark();
     if p.eat(CATCH_KW) {
         if p.eat(OPEN_PAREN) {
-            parse_variable(p, false)?;
+            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+            let start = p.end;
+            if let Err(error) = parse_variable(p, false) {
+                let report = if at_end && matches!(error.code, 1003 | 1010) && start < error.offset {
+                    Diagnostic { code: 1003, offset: start }
+                } else {
+                    error
+                };
+                return Err(report);
+            }
             p.expect(CLOSE_PAREN)?;
         }
         prove! { links.Handling clause args.p.old p.old };
@@ -806,6 +817,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.jump mark p.old p.new result) }
+    ensures grammar { phrases.JumpResult 256 mark p.old p.new result }
     ensures derivation { forms.Jump mark p.old p.new result }
     ensures agreement { functional.JumpAgreement mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }

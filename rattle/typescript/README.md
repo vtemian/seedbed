@@ -1999,11 +1999,52 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Six of the 54 goal constructors have separate bodies
-so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`
-and `block`. The other 48 use `pending`, which keeps their local
+statement series. Nine of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
+`block`, `expression`, `jump` and `handler`. The other 45 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
+
+[ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
+with `in` enabled. After success, it restores the outer flag before
+checking for a label or a statement terminator. For example, `x: y;`
+requires a statement after the colon. The [contract](src/parser/statement.rt)
+characterizes the final state and result on all six returns. Its second
+equivalence says a successful result has a LabeledStatement root exactly
+when the grammar derives the identifier, colon and required body at
+those positions. The error cases keep the original sequence or body
+failure, subject to the statement diagnostic rules. A bare name before
+a missing terminator uses a separate rule for `declare` and the
+[invalid-name cases](specs/InvalidNameAgreement.antt).
+
+[JumpGrammar](specs/JumpGrammar.antt) separates the operand from the
+terminator. A same-line `throw` requires an expression even before `;`.
+A newline after `throw` creates an identifier with both ends at the end
+of the keyword. A label after `break` or `continue` and an expression
+after `return` require a same-line token that permits a continuation.
+The [jump contract](proofs/Jumps.antt) covers all nine returns, including
+a failed operand and a failed terminator. The expression subtree must
+derive the exact intermediate state and step used by the terminator.
+The statement dispatcher checks the keyword. As in the helper itself,
+a direct call on any token outside the four operand-taking keywords
+uses the debugger production.
+
+[HandlerGrammar](specs/HandlerGrammar.antt) requires a protected block
+followed by a catch clause, a finally block or both. An opening parenthesis
+after `catch` commits to a binding. The header records the variable parser's
+own diagnostic even when an earlier missing identifier wins. The
+[parse_try contract](proofs/Control.antt) gives an equivalence on all
+seven returns. For a valid cursor, a well-formed preceding forest and
+the statement's opening mark, a successful call also builds exactly the
+[specified tree](specs/HandlerFields.antt). A catch clause contains the
+optional declaration and its block. A finally block belongs directly to
+the try statement.
+
+One difference from [the Lean rule](../../lean/Spec/TypeScript/Full/TryRun.lean)
+is visible in `try{}catch{}/*`. Lean's `controlCheck` can return the lexical
+error on lookahead after the catch. Rattle finishes the try statement
+and leaves the unterminated comment for the enclosing file. Both file
+and rule boundaries matter when comparing error results.
 
 [CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
 [SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
@@ -2022,6 +2063,18 @@ previous differences with trailing trivia. If the condition fails in
 the preceding token end. For `if (   `, the missing primary expression
 already reports TS1109 at byte 4. A switch or trailing do-while
 condition needs no following statement and keeps its condition error.
+
+The `catch-binding` group covers 192 cases in both dialects. With
+`try{}catch(   `, TS1003 points to byte 11 immediately after `(`.
+Previously, trailing whitespace or a comment at EOF changed the first
+diagnostic on 84 of those inputs. [The catch rule](specs/ConditionRules.antt)
+keeps the original failed declarator as a child. It reports a missing
+identifier at the opening parenthesis end when TS1003 or TS1010
+would point later and the binding starts at EOF or an unterminated
+comment. A real closing parenthesis still gets its own position.
+`binding-depth` proves that this selection preserves TS2321 in both
+directions, for [replay](specs/ConditionReplay.antt) and the
+[termination proof](specs/HandlerDriver.antt).
 
 The `condition-opener` group covers 120 cases in both dialects.
 [The opening rule](specs/Phrases.antt) distinguishes a missing

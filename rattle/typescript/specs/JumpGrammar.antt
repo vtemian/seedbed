@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, true, false, length, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, last, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, provided, one, seq
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.ExpressionStatement use inner, NoEnd, Insert, NameIssue
+from Rattle.seedbed_typescript.specs.TagError use report
+
+abbrev pub kind : ℕ → ℕ
+kind t = cond (eqb t 83) 253 (cond (eqb t 88) 252
+    (cond (eqb t 107) 254 (cond (eqb t 111) 258 260)))
+
+abbrev pub More : Parser → Type 0
+More q = NoEnd q × ¬ (q.token.kind ≡ 3)
+
+abbrev pub Value : ℕ → Parser → Type 0
+Value k q = (k ≡ 254 × More q) ⊎ (k ≡ 258 × q.line ≡ false)
+
+pub data Argument (k : ℕ) (q : Parser) : Parser → Step → Type 0 where
+    operand : {u : Parser} {s : Step} → Value k q → Argument k q u s
+    label : {u : Parser} {s : Step} → ((k ≡ 252) ⊎ (k ≡ 253)) → More q →
+        ContextIdentifier q u s → Argument k q u s
+    gap : k ≡ 258 → q.line ≡ true →
+        Argument k q (close record { start = q.end; first = length q.nodes } 80 q) (Ok tt)
+    bare : ((k ≡ 260) ⊎ (((k ≡ 252) ⊎ (k ≡ 253) ⊎ (k ≡ 254)) × ¬ (More q))) →
+        Argument k q q (Ok tt)
+
+abbrev pub Winner : ℕ → Parser → Parser → Diagnostic → Diagnostic → Type 0
+Winner k q u d e =
+    let same = k ≡ 258 × q.line ≡ false in
+    (same → e ≡ report u (length q.nodes) q.depth d) × (¬ same → e ≡ d)
+
+abbrev pub Name : ℕ → Parser → Parser → Type 0
+Name k q u = k ≡ 258 × q.line ≡ false × (last u).kind ≡ 80 × NoEnd u
+
+abbrev pub root : Mark → Parser → Parser → Parser
+root m a v = close m (kind a.token.kind) (record v { no_in = a.no_in })
+
+pub data End (m : Mark) (a q : Parser) : Parser → Step → Parser → Step → Type 0 where
+    failed : {u : Parser} {d e : Diagnostic} → Winner (kind a.token.kind) q u d e →
+        End m a q u (Err d) u (Err e)
+    invalid : {u : Parser} {e : Diagnostic} → Name (kind a.token.kind) q u →
+        ¬ (q.token.kind ≡ 138) → NameIssue q u e → End m a q u (Ok tt) u (Err e)
+    declare : {u b : Parser} → Name (kind a.token.kind) q u → q.token.kind ≡ 138 →
+        b ≡ root m a u → End m a q u (Ok tt) b (Ok tt)
+    missing : {u : Parser} {e : Diagnostic} → ¬ (Name (kind a.token.kind) q u) → NoEnd u →
+        Winner (kind a.token.kind) q u (issue u.token 1005) e → End m a q u (Ok tt) u (Err e)
+    done : {u v b : Parser} →
+        ((u.token.kind ≡ 27 × Skip u v) ⊎ (¬ (u.token.kind ≡ 27) × Insert u × v ≡ u)) →
+        b ≡ root m a v → End m a q u (Ok tt) b (Ok tt)
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    read : {q u b : Parser} {s r : Step} → Skip (inner a) q → Argument (kind a.token.kind) q u s →
+        End m a q u s b r → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls {a = a} (read {q} {u} {s = s} _ _ _) =
+    provided (Value (kind a.token.kind) q) (λ _. one (seq true q u s))

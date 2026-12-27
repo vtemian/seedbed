@@ -43,10 +43,19 @@ OptionalSemi a b = (a.token.kind ≡ 27 → Skip a b) × (¬ (a.token.kind ≡ 2
 abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
 Finish m k a b r = elim r [ | Ok _ ↦ b ≡ close m k a | Err _ ↦ b ≡ a ]
 
+abbrev pub binding-error : Parser → Diagnostic → Diagnostic
+binding-error q d =
+    let end = eqb q.token.kind 1 || eqb q.token.kind 3 in
+    let missing = eqb d.code 1003 || eqb d.code 1010 in
+    cond (end && missing && ltb q.end d.offset) record { code = 1003; offset = q.end } d
+
+pub binding-depth : (q : Parser) (d : Diagnostic) → ((binding-error q d).code ≡ 2321 ↔ d.code ≡ 2321)
+binding-depth q d = grind
+
 pub data Catch (a : Parser) : Parser → Step → Type 0 where
     unbound : {b : Parser} → Expect 85 a b (Ok tt) → ¬ (b.token.kind ≡ 21) → Catch a b (Ok tt)
-    bad-binding : {p q b : Parser} {e : Diagnostic} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
-        Variable false q b (Err e) → Catch a b (Err e)
+    bad-binding : {p q b : Parser} {d e : Diagnostic} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Variable false q b (Err d) → e ≡ binding-error q d → Catch a b (Err e)
     bound : {p q x b : Parser} {r : Step} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
         Variable false q x (Ok tt) → Expect 22 x b r → Catch a b r
 
@@ -76,7 +85,7 @@ TestCalls (tested _ d) = GroupCalls d
 
 abbrev pub CatchCalls : {a b : Parser} {r : Step} → Catch a b r → Calls
 CatchCalls (unbound _ _) = empty
-CatchCalls (bad-binding {p} {q} {b} {e} _ _ _) = one (binding-variable false q b (Err e))
+CatchCalls (bad-binding {p} {q} {b} {d} _ _ _ _) = one (binding-variable false q b (Err d))
 CatchCalls (bound {p} {q} {x} _ _ _ _) = one (binding-variable false q x (Ok tt))
 
 abbrev pub LabelCalls : {a b : Parser} {k : ℕ} {r : Step} → Clause a b k r → Calls

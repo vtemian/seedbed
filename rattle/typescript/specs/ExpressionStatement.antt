@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, length, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, last, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, seq, required
+from Rattle.seedbed_typescript.specs.TagError use report
+from Rattle.seedbed_typescript.specs.CompilerLookahead use DeclarationHead, InvalidName
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+
+abbrev pub Initial : Parser → Parser → Diagnostic → Diagnostic → Type 0
+Initial a b d e =
+    let comment = a.token.kind ≡ 3 × a.token.code ≡ 1010 × d.code ≡ 1109 in
+    (comment → e ≡ record { code = 1010; offset = a.token.offset }) ×
+    (¬ comment → e ≡ report b (length a.nodes) a.depth d)
+
+abbrev Ordinary : ℕ → ℕ → Parser → Diagnostic → Type 0
+Ordinary k start p e =
+    let scanner = (p.token.kind ≡ 8) ⊎ (p.token.kind ≡ 3 × p.token.code ≡ 1010) in
+    (scanner → e ≡ issue p.token 1434) ×
+    (¬ scanner → e.offset ≡ start ×
+        (k ≡ 121 → e.code ≡ 1440) × (k ≡ 142 → e.code ≡ 1228) ×
+        (¬ (k ≡ 121) → ¬ (k ≡ 142) → e.code ≡ 1434))
+
+abbrev pub NameIssue : Parser → Parser → Diagnostic → Type 0
+NameIssue a p e =
+    let k = a.token.kind in
+    (DeclarationHead k → (code : ℕ) × InvalidName k p.token.kind code × Priority p code e) ×
+    (¬ (DeclarationHead k) → Ordinary k a.token.start p e)
+
+abbrev pub Label : Parser → Type 0
+Label p = (last p).kind ≡ 80 × p.token.kind ≡ 59
+
+abbrev pub Insert : Parser → Type 0
+Insert p = (p.token.kind ≡ 1) ⊎ (p.token.kind ≡ 20) ⊎ (p.line ≡ true)
+
+abbrev pub NoEnd : Parser → Type 0
+NoEnd p = ¬ (p.token.kind ≡ 27) × ¬ (Insert p)
+
+abbrev pub Name : Parser → Type 0
+Name p = (last p).kind ≡ 80 × ¬ (p.token.kind ≡ 59) × NoEnd p
+
+pub data Tail (a p : Parser) : Parser → Step → Type 0 where
+    label : {q u b : Parser} {r : Step} → Label p → Skip p q →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 257 u | Err _ ↦ u ] → Tail a p b r
+    declare : {b : Parser} → Name p → a.token.kind ≡ 138 →
+        b ≡ close (mark a) 245 p → Tail a p b (Ok tt)
+    invalid : {e : Diagnostic} → Name p → ¬ (a.token.kind ≡ 138) → NameIssue a p e → Tail a p p (Err e)
+    terminated : {x b : Parser} → ¬ (Label p) →
+        ((p.token.kind ≡ 27 × Skip p x) ⊎ (¬ (p.token.kind ≡ 27) × Insert p × x ≡ p)) →
+        b ≡ close (mark a) 245 x → Tail a p b (Ok tt)
+    missing : {e : Diagnostic} → ¬ ((last p).kind ≡ 80) → NoEnd p →
+        e ≡ report p (length a.nodes) a.depth (issue p.token 1005) → Tail a p p (Err e)
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {d e : Diagnostic} → Initial a b d e → Match a b (Err e)
+    read : {x p b : Parser} {r : Step} → 0 < length x.nodes → p ≡ record x { no_in = a.no_in } →
+        Tail a p b r → Match a b r
+
+abbrev pub inner : Parser → Parser
+inner a = record a { no_in = false }
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} {b} (failed {d = d} _) = one (seq true (inner a) b (Err d))
+calls {a} {r = r} (read {x} _ _ (label {q} {u} _ _ _)) =
+    both (one (seq true (inner a) x (Ok tt))) (one (required q u r))
+calls {a} (read {x} _ _ (declare _ _ _)) = one (seq true (inner a) x (Ok tt))
+calls {a} (read {x} _ _ (invalid _ _ _)) = one (seq true (inner a) x (Ok tt))
+calls {a} (read {x} _ _ (terminated _ _ _)) = one (seq true (inner a) x (Ok tt))
+calls {a} (read {x} _ _ (missing _ _ _)) = one (seq true (inner a) x (Ok tt))
