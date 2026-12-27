@@ -134,8 +134,11 @@ If the generator probe finds a plain argument followed by a comma or a
 closing parenthesis, the call reuses that expression. Calls with up to
 three positional arguments can write the argument list directly from
 a local array. Other calls retain the generator and keyword alternatives.
-For binary operations the parser
-walks the left operand once, then parses each right operand with the
+Each keyword group accumulates its two lists in a single loop, leaving
+a trailing comma for the caller. A plain subscript can reuse the lower
+bound from the slice probe when neither a colon nor a walrus follows.
+For binary operations the parser walks the left operand once, then
+parses each right operand with the
 original precedence rule and depth budget. Near the depth limit it uses
 the original layered rules.
 

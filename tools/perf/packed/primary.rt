@@ -22,19 +22,18 @@ fn attribute(state: &mut Parser, pos: usize, value: &super::Hit<NodeId>) -> Step
     if !at(state, value.end + 1, TokenKind::Name) {
         return no_match();
     }
+    let start = super::start_offset(state, pos);
     let mut node = value.value;
     let mut end = value.end;
     loop {
         // Both endpoints come from a packed token and already fit u32.
         let attr = state.tokens[end + 1].range();
         let kind = crate::tree::ShortKind::Attribute(node, crate::tree::short_range(attr), ExprContext::Load);
-        let Some(hit) = super::action::finish_ready(state, kind, pos, end + 2)? else {
-            return no_match();
-        };
-        end = hit.end;
-        node = hit.value;
+        let range = crate::text::TextRange { start, end: attr.end };
+        node = state.arena.push_ready(kind, range)?;
+        end += 2;
         if !at(state, end, TokenKind::Dot) || !at(state, end + 1, TokenKind::Name) {
-            return Ok(Some(hit));
+            return matched(node, end);
         }
         // Preserve the same intermediate primary as the ordinary growth loop.
         super::memo_put(state, pos, Memoized::Primary, super::Memo::Matched { node, end });
