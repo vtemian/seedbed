@@ -3,6 +3,7 @@ import Proofs.CheckMixed
 import Proofs.CheckConv
 import Proofs.CheckInt
 import Proofs.CheckEscape
+import Proofs.AsciiSource
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
@@ -26,7 +27,7 @@ theorem trivial_token (k : token.TokenKind) (r : check.Run) (b : check.Bang) :
       r.«open» = false ∧ r.bytes = false ∧ b.waiting = false ∧
       k ≠ .String ∧ k ≠ .FstringStart ∧ k ≠ .FstringMiddle ∧ k ≠ .FstringEnd ∧
       k ≠ .TstringStart ∧ k ≠ .TstringMiddle ∧ k ≠ .TstringEnd ∧
-      k ≠ .Number ∧ k ≠ .Exclamation ⦄ := by
+      k ≠ .Exclamation ⦄ := by
   unfold check.needs_check
   split
   · simp
@@ -42,24 +43,58 @@ theorem skip_eq {a b : token.TokenKind} (h : a ≠ b)
   obtain ⟨r, hr, rfl⟩ := stream_inputs he
   simpa [h] using hr
 
+theorem stream_length (t : token.Token) (run : check.Run) (bang : check.Bang)
+    (skip : check.needs_check t.kind run bang = ok false) :
+    check.stream_needed t run bang ⦃ b => b = false → t.kind = .Number →
+      t.range.«end».val - t.range.start.val ≤ 4300 ⦄ := by
+  simp only [check.stream_needed, skip, bind_ok, Bool.false_eq_true, ↓reduceIte]
+  cases t.kind <;> simp
+  split
+  · simp
+  step as ⟨len, hlen⟩
+  intro small
+  have := max_int_digits
+  simp at small
+  scalar_tac
+
+theorem stream_digits (source : Slice U8) (t : token.Token)
+    (short : t.kind = .Number → t.range.«end».val - t.range.start.val ≤ 4300) :
+    check.int_digits_step source t = ok (.Ok ()) := by
+  obtain ⟨r, hr, h⟩ := stream_inputs (int_digits_step_eq source t)
+  rw [hr]
+  congr 1
+  apply h.1.mpr
+  by_cases hn : t.kind = .Number
+  · have bound : ¬ 4300 <
+        ((Spec.Check.bytesIn (parser.specSrc source) t.range.start.val t.range.«end».val).filter
+          Spec.Check.isDigit).length := by
+      apply Nat.not_lt_of_ge
+      refine Nat.le_trans (List.length_filter_le _ _) ?_
+      rw [Spec.Check.bytesIn, List.length_take]
+      exact Nat.le_trans (Nat.min_le_left _ _) (short hn)
+    simp [intTok, parser.specTok, bound]
+  · simp [intTok, parser.specTok, hn]
+
 theorem needs_check_spec (source : Slice U8) (t : token.Token) (run : check.Run)
     (bang : check.Bang) (nest : check.Nest) :
-    check.needs_check t.kind run bang ⦃ b => b = false →
+    check.stream_needed t run bang ⦃ b => b = false →
       check.mixed_step source t run = ok (.Ok run) ∧
       check.conversion_step source t bang = ok (.Ok bang) ∧
       check.escape_token source t nest = ok (.Ok (), nest) ∧
       check.int_digits_step source t = ok (.Ok ()) ⦄ := by
   rcases run with ⟨op, bytes⟩
   rcases bang with ⟨wait, stop⟩
-  refine WP.spec_mono (trivial_token t.kind ⟨op, bytes⟩ ⟨wait, stop⟩) ?_
-  intro _ hb hf
-  obtain ⟨hop, hby, hwait, hs, hfs, hfm, hfe, hts, htm, hte, hn, hx⟩ := hb hf
+  obtain ⟨hot, hh, hb⟩ := stream_inputs (trivial_token t.kind ⟨op, bytes⟩ ⟨wait, stop⟩)
+  cases hot
+  case true => simp [check.stream_needed, hh]
+  refine WP.spec_mono (stream_length t _ _ hh) ?_
+  intro _ size skip
+  obtain ⟨hop, hby, hwait, hs, hfs, hfm, hfe, hts, htm, hte, hx⟩ := hb rfl
   dsimp only at hop hby hwait
   subst op bytes wait
   obtain ⟨sig, hsig, _⟩ := stream_inputs (is_significant_eq t.kind)
-  obtain ⟨d, hd, rfl⟩ := stream_inputs (kind_ne_Number t.kind)
-  rw [decide_eq_true hn] at hd
-  simp only [check.mixed_step, check.conversion_step, check.escape_token, check.int_digits_step,
+  have hd := stream_digits source t (size skip)
+  simp only [check.mixed_step, check.conversion_step, check.escape_token,
     check.is_bytes_literal, check.is_string_end, hsig, hd, skip_eq hs (kind_eq_String _),
     skip_eq hfs (kind_eq_FstringStart _), skip_eq hfm (kind_eq_FstringMiddle _),
     skip_eq hfe (kind_eq_FstringEnd _), skip_eq hts (kind_eq_TstringStart _),
@@ -92,19 +127,25 @@ theorem field_step_clear (src : List Nat) (t : Spec.Tok) (s : FieldState) (st : 
   split <;> exact ⟨_, rfl, rfl, hlen⟩
 
 def ClearFields (source : Slice U8) (tokens : Slice token.Token) (nest : check.Nest)
-    (index : Usize) : Prop :=
-  (∀ i j, Spec.constantName (parser.specSrc source) i j = false) →
+    (retry : Bool) (index : Usize) : Prop :=
+  ¬ Spec.invalidField (parser.specSrc source) (sigToks tokens) ∨
+  retry = false ∧ (∀ i j, Spec.constantName (parser.specSrc source) i j = false) ∧
   ∀ (s : FieldState) (st : List Bool), s.pending = false → s.bases.length = st.length →
     NestAbs nest st → nest.raws.val.length ≤ index.val →
     fieldsBad (parser.specSrc source) s (sigDrop tokens index.val) = false
 
 theorem clear_cons (source : Slice U8) (tokens : Slice token.Token) (nest next : check.Nest)
-    (index i : Usize) (t : token.Token) (hlt : index.val < tokens.length)
+    (retry flag : Bool) (index i : Usize) (t : token.Token) (hlt : index.val < tokens.length)
     (ht : Slice.index_usize tokens index = ok t) (hi : i.val = index.val + 1)
-    (hz : t.kind = .Equal → nest.depth.val = 0)
+    (hz : flag = false → t.kind = .Equal → nest.depth.val = 0)
     (he : check.escape_token source t nest = ok (.Ok (), next))
-    (tail : ClearFields source tokens next i) : ClearFields source tokens nest index := by
-  intro ascii s st hp hl inv bound
+    (tail : ClearFields source tokens next (retry || flag) i) :
+    ClearFields source tokens nest retry index := by
+  rcases tail with safe | ⟨off, ascii, tail⟩
+  · exact .inl safe
+  obtain ⟨prev, here⟩ := Bool.or_eq_false_iff.mp off
+  refine .inr ⟨prev, ascii, ?_⟩
+  intro s st hp hl inv bound
   have read := Slice.index_usize_spec tokens index hlt
   rw [ht, WP.spec_ok] at read
   rw [sigDrop_cons tokens index.val t (by scalar_tac) (by rw [read]), ← hi]
@@ -117,12 +158,12 @@ theorem clear_cons (source : Slice U8) (tokens : Slice token.Token) (nest next :
     cases h
   obtain ⟨_, inv', bound'⟩ := post.2 good
   dsimp only at inv' bound'
-  have done := fun n p l => tail ascii n _ p l inv' (by scalar_tac)
+  have done := fun n p l => tail n _ p l inv' (by scalar_tac)
   split
   · have empty : (parser.specTok t).kind = .Equal → s.bases = [] := by
       intro h
       apply List.length_eq_zero_iff.mp
-      rw [hl, inv.2, hz h]
+      rw [hl, inv.2, hz here h]
       simp
     obtain ⟨n, hn, p, l⟩ := field_step_clear _ _ s st ascii hp hl empty
     rw [List.singleton_append, fieldsBad, hn]
@@ -144,14 +185,16 @@ theorem retry_fields_eq (k : token.TokenKind) (depth : Usize) :
 
 theorem check_stream_loop_eq (source : Slice U8) (tokens : Slice token.Token)
     (mr cr er dr : core.result.Result Unit error.ParseError)
-    (run : check.Run) (bang : check.Bang) (nest : check.Nest) (index : Usize)
+    (run : check.Run) (bang : check.Bang) (nest : check.Nest) (retry : Bool) (index : Usize)
+    (hf : check.check_fields source tokens ⦃ r =>
+      CheckResult (Spec.invalidField (parser.specSrc source) (sigToks tokens)) r ⦄)
     (hm : check.check_mixed_bytes_loop source tokens run index = ok mr)
     (hc : check.check_conversions_loop source tokens bang index = ok cr)
     (he : check.check_escapes_loop source tokens nest index = ok er)
     (hd : check.check_int_digits_loop source tokens index = ok dr) :
-    check.check_stream_loop source tokens run bang nest index ⦃ r =>
+    check.check_stream_loop source tokens run bang nest retry index ⦃ r =>
       r = .Ok () → mr = .Ok () ∧ cr = .Ok () ∧ er = .Ok () ∧ dr = .Ok () ∧
-        ClearFields source tokens nest index ⦄ := by
+        ClearFields source tokens nest retry index ⦄ := by
   unfold check.check_mixed_bytes_loop at hm
   unfold check.check_conversions_loop at hc
   unfold check.check_escapes_loop at he
@@ -163,11 +206,8 @@ theorem check_stream_loop_eq (source : Slice U8) (tokens : Slice token.Token)
     simp only [hlt, ↓reduceIte] at hm hc he hd
     obtain ⟨t, ht, hm⟩ := stream_bind hm
     simp only [ht, bind_ok] at hc he hd ⊢
-    obtain ⟨retry, hr, hz⟩ := stream_inputs (retry_fields_eq t.kind nest.depth)
+    obtain ⟨flag, hr, hz⟩ := stream_inputs (retry_fields_eq t.kind nest.depth)
     simp only [hr, bind_ok]
-    cases retry
-    case true => simp [check.refuse]
-    simp only [Bool.false_eq_true, ↓reduceIte]
     obtain ⟨i, hi, hi'⟩ := stream_inputs (Usize.add_spec (x := index) (y := 1#usize) (by scalar_tac))
     obtain ⟨b, hb, inert⟩ := stream_inputs (needs_check_spec source t run bang nest)
     simp only [hb, bind_ok]
@@ -177,11 +217,12 @@ theorem check_stream_loop_eq (source : Slice U8) (tokens : Slice token.Token)
         at hm hc he hd
       simp at he
       simp only [Bool.false_eq_true, ↓reduceIte, hi, bind_ok]
-      refine WP.spec_mono (check_stream_loop_eq source tokens mr cr er dr run bang nest i hm hc he hd) ?_
+      refine WP.spec_mono (check_stream_loop_eq source tokens mr cr er dr run bang nest
+        (retry || flag) i hf hm hc he hd) ?_
       intro r h ok
       obtain ⟨p, q, u, v, tail⟩ := h ok
-      exact ⟨p, q, u, v, clear_cons source tokens nest nest index i t (by scalar_tac)
-        ht hi' (hz rfl) h3 tail⟩
+      exact ⟨p, q, u, v, clear_cons source tokens nest nest retry flag index i t (by scalar_tac)
+        ht hi' hz h3 tail⟩
     · obtain ⟨m, hm1, hm2⟩ := stream_bind hm
       obtain ⟨c, hc1, hc2⟩ := stream_bind hc
       obtain ⟨⟨e, n⟩, he1, he2⟩ := stream_bind he
@@ -205,20 +246,37 @@ theorem check_stream_loop_eq (source : Slice U8) (tokens : Slice token.Token)
             | Ok d =>
               simp only [core.result.Result.Insts.CoreOpsTry.branch, hi, bind_ok] at hm2 hc2 he2 hd2 ⊢
               simp at he2 ⊢
-              refine WP.spec_mono (check_stream_loop_eq source tokens mr cr er dr m c n i
-                hm2 hc2 he2 hd2) ?_
+              refine WP.spec_mono (check_stream_loop_eq source tokens mr cr er dr m c n
+                (retry || flag) i hf hm2 hc2 he2 hd2) ?_
               intro r h ok
               obtain ⟨p, q, u, v, tail⟩ := h ok
-              exact ⟨p, q, u, v, clear_cons source tokens nest n index i t (by scalar_tac)
-                ht hi' (hz rfl) he1 tail⟩
+              exact ⟨p, q, u, v, clear_cons source tokens nest n retry flag index i t (by scalar_tac)
+                ht hi' hz he1 tail⟩
   next hge =>
     simp only [hge, ↓reduceIte] at hm hc he hd
-    rw [hc, WP.spec_ok]
-    refine fun h => ⟨(Result.ok_injective hm).symm, h, (Result.ok_injective he).symm,
-      (Result.ok_injective hd).symm, ?_⟩
-    intro _ _ _ _ _ _ _
-    rw [sigDrop_end tokens index.val (by scalar_tac)]
-    rfl
+    split
+    · simp [check.refuse]
+    rename_i ready
+    simp only [ready] at hc
+    simp [← Result.ok_injective hm, ← Result.ok_injective hc, ← Result.ok_injective he,
+      ← Result.ok_injective hd]
+    have fallback : check.check_fields source tokens ⦃ r =>
+        r = .Ok () → ClearFields source tokens nest retry index ⦄ := by
+      refine WP.spec_mono hf ?_
+      intro r h ok
+      exact .inl (h.1.mp ok)
+    split
+    · exact fallback
+    next skip =>
+      step with ascii_source_eq source as ⟨ascii, ha⟩
+      split
+      next yes =>
+        rw [WP.spec_ok]
+        refine fun _ => .inr ⟨Bool.eq_false_iff.mpr skip, ha yes, ?_⟩
+        intro _ _ _ _ _ _
+        rw [sigDrop_end tokens index.val (by scalar_tac)]
+        rfl
+      exact fallback
 termination_by tokens.length - index.val
 decreasing_by all_goals scalar_decr_tac
 

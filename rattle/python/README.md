@@ -4088,14 +4088,17 @@ and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
 `linked/CheckLoop.antt` proves the token loop they share.
 
-`check_tokens` first tries a combined scan. `check_stream` requests a
-retry if it encounters an equals sign inside an interpolated string or
-if a literal check fails. On retry, `check_literals` runs the four checks
-in order before `check_fields`. This preserves diagnostic priority even
-when the equals sign occurs earlier in the file.
+`check_tokens` first tries a combined scan. `check_stream` remembers
+whether it saw an equals sign inside an interpolated string. After the
+literal checks succeed, it runs `check_fields` if it saw such a sign
+or the input contains non-ASCII bytes. On failure, `check_literals`
+runs the four checks in order before `check_fields` to preserve diagnostic
+priority even when a field error occurs earlier in the file.
 
-After a successful combined scan, `check_tokens` runs `check_fields`
-only for non-ASCII input. `Proofs.CheckStream` relates the string
+`linked/StreamNeeds.antt` follows the decision to skip a number whose
+span fits the decimal digit limit. An open string run or a pending
+conversion still needs the next token, even if it is a short number.
+`Proofs.CheckStream` relates the string
 depth to the field stack for arbitrary token slices. An equals sign
 outside a string cannot introduce a debug field. `Proofs.AsciiSource`
 rules out constant aliases in ASCII input. The linked proofs follow

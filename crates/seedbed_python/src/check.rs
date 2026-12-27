@@ -114,10 +114,7 @@ fn check_parsed(
 
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     if let Ok(()) = check_stream(source, tokens) {
-        if ascii_source(source) {
-            return Ok(());
-        }
-        return check_fields(source, tokens);
+        return Ok(());
     }
     check_literals(source, tokens)?;
     check_fields(source, tokens)
@@ -272,11 +269,25 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
                 | TokenKind::TstringStart
                 | TokenKind::TstringMiddle
                 | TokenKind::TstringEnd
-                | TokenKind::Number
                 | TokenKind::Exclamation
         )
 }
 
+fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool {
+    if needs_check(tok.kind, run, bang) {
+        return true;
+    }
+    if !matches!(tok.kind, TokenKind::Number) {
+        return false;
+    }
+    tok.range.start > tok.range.end || tok.range.end - tok.range.start > MAX_INT_DIGITS
+}
+
+#[expect(
+    clippy::assign_op_pattern,
+    clippy::collapsible_if,
+    reason = "use the same update and control flow in both extracted implementations"
+)]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut run = Run {
         open: false,
@@ -290,13 +301,12 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
         raws: Vec::new(),
         depth: 0,
     };
+    let mut retry = false;
     let mut index = 0;
     while index < tokens.len() {
         let tok = tokens[index];
-        if retry_fields(tok.kind, nest.depth) {
-            return Err(refuse(tok.range.start));
-        }
-        if !needs_check(tok.kind, run, bang) {
+        retry = retry | retry_fields(tok.kind, nest.depth);
+        if !stream_needed(tok, run, bang) {
             index += 1;
             continue;
         }
@@ -309,7 +319,12 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     if bang.waiting {
         return Err(refuse(source.len()));
     }
-    Ok(())
+    if !retry {
+        if ascii_source(source) {
+            return Ok(());
+        }
+    }
+    check_fields(source, tokens)
 }
 
 fn refuse(offset: usize) -> ParseError {
@@ -1447,6 +1462,18 @@ mod tests {
         let offset = text.len() + 2;
         text.push_str("\n'\\x'\n");
         assert!(refused_at(&text, offset));
+    }
+
+    #[test]
+    fn stream_checks_numbers_after_debug_fields_and_conversions() {
+        assert!(refused_at("f'{x!1}'\n", 5));
+        let mut valid = String::from("f'{x=}'\n");
+        valid.push_str(&digits(4300, '1'));
+        assert!(accepted(&valid));
+        let mut invalid = String::from("f'{x:{y:{z=}}}'\n");
+        let offset = invalid.len() + 4;
+        invalid.push_str(&digits(4301, '1'));
+        assert!(refused_at(&invalid, offset));
     }
 
     #[test]

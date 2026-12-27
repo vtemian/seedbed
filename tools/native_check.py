@@ -1,8 +1,6 @@
 import re
 import link_rattle as link
-
-SPECIAL = ("String", "FstringStart", "FstringMiddle", "FstringEnd", "TstringStart", "TstringMiddle",
-           "TstringEnd", "Number", "Exclamation")
+import native_stream_needs
 
 
 def string_flags(target, paths):
@@ -339,38 +337,16 @@ def escape_loop(target, paths):
 def stream_loop(target, paths):
     home = "from Rattle.seedbed_python.specs.StreamLoop use"
     inputs = "known.args.source.now known.args.tokens.now"
-    state = "known.loop-index.index known.loop-index.run known.loop-index.bang known.loop-index.nest"
+    native_stream_needs.attach(target, paths)
+    state = ("known.loop-index.index known.loop-index.run known.loop-index.bang known.loop-index.nest "
+             "known.loop-index.retry known.retry_fields.result")
     paths(target, "check", "retry_fields", "fn retry_fields(kind: TokenKind, depth: usize) -> bool",
           "StreamLoop", "Retry", "retry_model", (), ("kind", "depth"))
-    leaf = "λ i. KindSpecial ({way}.is i)"
-    hits = way_chain("hit.matches!in-String.is", len(SPECIAL), leaf)
-    other = other_chain(target, len(SPECIAL), leaf)
-    judged = "known.args.kind known.args.run known.args.bang"
-    paths(target, "check", "needs_check", "fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool",
-          "StreamLoop", "Needs", "needs_model", (), ("kind", "run", "bang"), evidence=f"""(elim known.after-if-open.branch [
-        inl way ↦ wanted_value {judged} _ _ way.value-is (elim way.after-if-open-2.branch [
-            inl way ↦ elim way.after-if-open-3.branch [
-                inl way ↦ elim way.after-if-open-4.branch [
-                    inl way ↦ wanted_open {judged} way.if-open.is
-                    | inr way ↦ wanted_bytes {judged} way.if-open.is way.if-bytes.is ]
-                | inr way ↦ wanted_bang {judged} way.if-open.is way.if-bytes.is way.if-waiting.is ]
-            | inr way ↦ wanted_kind {judged} _ way.if-open.is way.if-bytes.is way.if-waiting.is
-                (elim way.matches!match-kind.branch [ inl hit ↦ {hits}
-                    | inr miss ↦ absurd (grind only (miss.value-is, way.matches!if.is)) ]) ])
-        | inr way ↦ wanted_value {judged} _ _ way.value-is (wanted_kind {judged} _
-            way.if-open.is way.if-bytes.is way.if-waiting.is
-            (elim way.matches!match-kind.branch [ inl hit ↦ absurd (grind only (hit.value-is, way.matches!if.is))
-                | inr miss ↦ {other} ])) ])""")
-    lib = target / "proofs/Lib.antt"
-    lib.write_text(link.replace_once(lib.read_text(), "StreamLoop use needs_model",
-                                     "StreamLoop use needs_model, wanted_open, wanted_bytes, wanted_bang, wanted_kind, wanted_value,\n    special as KindSpecial"))
     at = "known.element-tokens.value"
     here = "(grind default_tactic, known.element-tokens.is)"
-    retry = f"""subst (RetryAt {at}.kind known.loop-index.nest.depth)
-            known.if-retry_fields.is known.retry_fields.ensures.model"""
-    need = f"""({retry},
-        subst (NeedsAt {at}.kind known.loop-index.run known.loop-index.bang)
-            known.if-not-needs_check.is known.needs_check.ensures.model)"""
+    need = f"""(known.retry_fields.ensures.model,
+        subst (NeedsAt {at} known.loop-index.run known.loop-index.bang)
+            known.if-not-stream_needed.is known.stream_needed.ensures.model)"""
 
     def step(name, law, call):
         return f"(subst ({law}) known.{name}.is known.{call}.ensures.model)"
@@ -390,30 +366,42 @@ def stream_loop(target, paths):
         known.index.is"""
     keep = "grind default_tactic, " * 3
     loop_steps(target, "check_stream", ("× now.nest.depth ≤ now.index;", """× now.nest.depth ≤ now.index ×
-      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest;"""),
-               (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream, Needs as NeedsAt, Retry as RetryAt",
+      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;"""),
+               (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",
+                "from Rattle.seedbed_python.specs.StreamNeeds use Needs as NeedsAt",
+                "from Rattle.seedbed_python.specs.AsciiSource use Ascii as AsciiChecked",
                 "from Rattle.seedbed_python.specs.MixedStep use Mixed as MixedAt",
                 "from Rattle.seedbed_python.specs.ConversionStep use Converted as ConvertedAt",
                 "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
                 "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
                (("loop-index-init", f"({keep}begin_stream {inputs} _ (grind default_tactic))"),
-                ("loop-index-preserved", f"""({keep}skip_stream {inputs} {state} known.index.result {at}
-        known.loop-index.invariant.3 {here} {need} known.index.is)"""),
                 ("loop-index-preserved-2", f"({keep}{more})")))
+    lib = target / "proofs/Lib.antt"
+    skip = "(grind default_tactic, grind (default_tactic, short), grind default_tactic)"
+    lib.write_text(link.replace_once(lib.read_text(), skip, f"""{skip[:-1]},
+      skip_stream {inputs} {state} known.index.result {at}
+        known.loop-index.invariant.3 {here} {need} known.index.is)"""))
     faults = {
         "run": f"(inl {failed[0]})",
         "bang": f"(inr (_, {passed[0]}, inl {failed[1]}))",
         "escape_token": f"(inr (_, {passed[0]}, inr (_, {passed[1]}, _, inl {failed[2]})))",
         "int_digits_step": f"(inr (_, {passed[0]}, inr (_, {passed[1]}, _, inr ({passed[2]}, {failed[3]}))))",
     }
-    evidence = {f"-in_err-{name}": f"(inl ({at}, known.in_err-{name}.field-0, {here}, {need}, {fault}, refl))"
-                for name, fault in faults.items()}
-    evidence["-then-retry_fields"] = f"(inr (inl ({at}, {here}, {retry}, grind default_tactic)))"
-    ended = "(inr (inr (grind default_tactic, grind default_tactic)))"
+    evidence = {f"-in_err-{name}": f"""(inl ({at}, known.in_err-{name}.field-0, {here},
+        known.retry_fields.result, {need}, {fault}, refl))""" for name, fault in faults.items()}
+    end = "inr (grind default_tactic, "
+    ascii_test = ("subst (AsciiChecked known.args.source.now) {prefix}.if-ascii_source.is "
+                  "{prefix}.ascii_source.ensures.model")
+    evidence["-then-waiting"] = f"({end}inl (known.if-waiting.is, grind default_tactic)))"
+    evidence["-then-ascii_source"] = f"""({end}inr (known.if-waiting.is,
+        inl (known.if-not-retry.is, {ascii_test.format(prefix="known")}, refl))))"""
+    visit = f"""({end}inr (known.if-waiting.is, inr (elim known.if-not-retry.branch [
+        | inl way ↦ inr (way.if-not-retry.is, {ascii_test.format(prefix="way")})
+        | inr way ↦ inl way.if-not-retry.is ], known.check_fields.ensures.model))))"""
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
-          "StreamLoop", "Finished", "end_stream", (*evidence, "-then-waiting"), ("source.now", "tokens.now"),
+          "StreamLoop", "Finished", "end_stream", tuple(evidence), ("source.now", "tokens.now"),
           witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
-                     "loop-index.invariant.3"), evidence={**evidence, "-then-waiting": ended, "": ended})
+                     "loop-index.retry", "loop-index.invariant.3"), evidence={**evidence, "": visit})
 
 
 def token_pass(target, paths):
