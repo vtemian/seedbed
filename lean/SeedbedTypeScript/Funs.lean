@@ -22237,7 +22237,7 @@ def scanner.name.replay_unit
                    else ok none
 
 /-- [seedbed_typescript::parser::full::file_module::letter]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 169:0-203:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 170:0-204:1 -/
 def parser.full.file_module.letter
   (word : parser.full.file_module.Word) (i : Std.Usize) : Result Std.U32 := do
   match word with
@@ -22293,7 +22293,7 @@ def parser.full.file_module.letter
     | _ => ok 0#u32
 
 /-- [seedbed_typescript::parser::full::file_module::width]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 160:0-167:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 161:0-168:1 -/
 def parser.full.file_module.width
   (word : parser.full.file_module.Word) : Result Std.Usize := do
   match word with
@@ -22305,7 +22305,7 @@ def parser.full.file_module.width
   | parser.full.file_module.Word.Constructor => ok 11#usize
 
 /-- [seedbed_typescript::parser::full::file_module::spells]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 208:4-222:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 209:4-223:1 -/
 @[rust_loop]
 def parser.full.file_module.spells_loop
   (src : Slice Std.U8) (i : Std.Usize) (word : parser.full.file_module.Word)
@@ -22332,7 +22332,7 @@ def parser.full.file_module.spells_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::spells]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 205:0-222:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 206:0-223:1 -/
 @[reducible]
 def parser.full.file_module.spells
   (src : Slice Std.U8) (span : text.Span) (word : parser.full.file_module.Word)
@@ -205348,8 +205348,27 @@ def parser.driver.memory.Attempt.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.driver.memory.Attempt.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Slot}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 40:9-40:14
+    Visibility: public -/
+def parser.driver.memory.Slot.Insts.CoreCloneClone.clone
+  (self : parser.driver.memory.Slot) : Result parser.driver.memory.Slot := do
+  match self with
+  | parser.driver.memory.Slot.Empty => ok parser.driver.memory.Slot.Empty
+  | parser.driver.memory.Slot.Saved __self_0 =>
+    let m ← parser.driver.memory.Missed.Insts.CoreCloneClone.clone __self_0
+    ok (parser.driver.memory.Slot.Saved m)
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::memory::{impl core::clone::Clone for seedbed_typescript::parser::driver::memory::Slot}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 40:9-40:14 -/
+@[reducible]
+def parser.driver.memory.Slot.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.memory.Slot := {
+  clone := parser.driver.memory.Slot.Insts.CoreCloneClone.clone
+}
+
 /-- [seedbed_typescript::parser::driver::memory::guess]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 46:0-59:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 52:0-65:1 -/
 def parser.driver.memory.guess
   (rule : parser.rule.Rule) : Result (Option parser.driver.memory.Guess) := do
   match rule with
@@ -205601,7 +205620,7 @@ def parser.driver.memory.guess
   | parser.rule.Rule.Chain _ => ok none
 
 /-- [seedbed_typescript::parser::driver::memory::code]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 61:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 67:0-74:1 -/
 def parser.driver.memory.code
   (guess : parser.driver.memory.Guess) : Result Std.Usize := do
   match guess with
@@ -205611,14 +205630,14 @@ def parser.driver.memory.code
   | parser.driver.memory.Guess.Arguments => ok 3#usize
 
 /-- [seedbed_typescript::parser::driver::memory::is_tsx]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 70:0-72:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 76:0-78:1 -/
 def parser.driver.memory.is_tsx (mode : token.Mode) : Result Bool := do
   match mode with
   | token.Mode.Ts => ok false
   | token.Mode.Tsx => ok true
 
 /-- [seedbed_typescript::parser::driver::memory::plain]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 74:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 80:0-82:1 -/
 def parser.driver.memory.plain
   (context : parser.full.Context) : Result Bool := do
   let b ←
@@ -205633,7 +205652,7 @@ def parser.driver.memory.plain
   else ok false
 
 /-- [seedbed_typescript::parser::driver::memory::same_member]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 78:0-86:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 84:0-92:1 -/
 def parser.driver.memory.same_member
   (a : Option parser.full.ClassMemberFlags)
   (b : Option parser.full.ClassMemberFlags) :
@@ -205655,7 +205674,7 @@ def parser.driver.memory.same_member
       else ok false
 
 /-- [seedbed_typescript::parser::driver::memory::same_scope]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 88:0-97:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 94:0-103:1 -/
 def parser.driver.memory.same_scope
   (a : parser.full.Context) (b : parser.full.Context) : Result Bool := do
   if a.ambient = b.ambient
@@ -205681,7 +205700,7 @@ def parser.driver.memory.same_scope
   else ok false
 
 /-- [seedbed_typescript::parser::driver::memory::same_context]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 99:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 105:0-114:1 -/
 def parser.driver.memory.same_context
   (a : parser.full.Context) (b : parser.full.Context) : Result Bool := do
   let b1 ← parser.driver.memory.same_scope a b
@@ -205709,7 +205728,7 @@ def parser.driver.memory.same_context
   else ok false
 
 /-- [seedbed_typescript::parser::driver::memory::same]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 110:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 116:0-121:1 -/
 def parser.driver.memory.same
   (a : parser.driver.memory.Missed) (b : parser.driver.memory.Missed) :
   Result Bool
@@ -205729,7 +205748,7 @@ def parser.driver.memory.same
   else ok false
 
 /-- [seedbed_typescript::parser::driver::memory::flags]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 117:0-132:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 123:0-138:1 -/
 def parser.driver.memory.flags
   (context : parser.full.Context) : Result Std.Usize := do
   let bits ← if context.await_context
@@ -205747,7 +205766,7 @@ def parser.driver.memory.flags
   else ok bits2
 
 /-- [seedbed_typescript::parser::driver::memory::index]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 134:0-136:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 140:0-142:1 -/
 def parser.driver.memory.index
   (missed : parser.driver.memory.Missed) : Result Std.Usize := do
   let i ← missed.pos % parser.driver.memory.SPREAD
@@ -205759,41 +205778,22 @@ def parser.driver.memory.index
   i1 + i5
 
 /-- [seedbed_typescript::parser::driver::memory::size]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 138:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 144:0-149:1 -/
 def parser.driver.memory.size (length : Std.Usize) : Result Std.Usize := do
   if length < parser.driver.memory.SPREAD
   then let i ← length + 1#usize
        i * parser.driver.memory.WAYS
   else parser.driver.memory.SPREAD * parser.driver.memory.WAYS
 
-/-- [seedbed_typescript::parser::driver::memory::blank]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 147:4-149:5 -/
-@[rust_loop]
-def parser.driver.memory.blank_loop
-  (rows : Std.Usize)
-  (slots : alloc.vec.Vec (Option parser.driver.memory.Missed)) :
-  Result (alloc.vec.Vec (Option parser.driver.memory.Missed))
-  := do
-  let i := alloc.vec.Vec.len slots
-  if i < rows
-  then
-    let slots1 ← alloc.vec.Vec.push slots none
-    parser.driver.memory.blank_loop rows slots1
-  else ok slots
-partial_fixpoint
-
 /-- [seedbed_typescript::parser::driver::memory::blank]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 145:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 151:0-153:1 -/
 def parser.driver.memory.blank
-  (rows : Std.Usize) :
-  Result (alloc.vec.Vec (Option parser.driver.memory.Missed))
-  := do
-  let slots :=
-    alloc.vec.Vec.with_capacity (Option parser.driver.memory.Missed) rows
-  parser.driver.memory.blank_loop rows slots
+  (rows : Std.Usize) : Result (alloc.vec.Vec parser.driver.memory.Slot) := do
+  alloc.vec.from_elem_global parser.driver.memory.Slot.Insts.CoreCloneClone
+    parser.driver.memory.Slot.Empty rows
 
 /-- [seedbed_typescript::parser::driver::memory::sufficient_depth]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 154:0-159:1
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 156:0-161:1
     Visibility: public -/
 def parser.driver.memory.sufficient_depth
   (length : Std.Usize) : Result (Option Std.Usize) := do
@@ -205806,7 +205806,7 @@ def parser.driver.memory.sufficient_depth
   else ok none
 
 /-- [seedbed_typescript::parser::driver::memory::ample]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 161:0-166:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 163:0-168:1 -/
 def parser.driver.memory.ample
   (length : Std.Usize) : Result (Option Std.Usize) := do
   let i ← core.num.Usize.MAX / parser.driver.memory.LEVELS
@@ -205818,7 +205818,7 @@ def parser.driver.memory.ample
   else ok none
 
 /-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::new]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 169:4-175:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 171:4-177:5 -/
 def parser.driver.memory.Memory.new
   (length : Std.Usize) : Result parser.driver.memory.Memory := do
   let o ← parser.driver.memory.ample length
@@ -205827,7 +205827,7 @@ def parser.driver.memory.Memory.new
     {
       limit := o,
       size := i,
-      rows := (alloc.vec.Vec.new (Option parser.driver.memory.Missed))
+      rows := (alloc.vec.Vec.new parser.driver.memory.Slot)
     }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node_count]:
@@ -205837,7 +205837,7 @@ def parser.full.Parser.node_count
   ok (alloc.vec.Vec.len self.nodes)
 
 /-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::attempt]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 177:4-202:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 179:4-204:5 -/
 def parser.driver.memory.Memory.attempt
   (self : parser.driver.memory.Memory) (src : parser.reader.Input)
   (state : parser.full.Parser) (rule : parser.rule.Rule)
@@ -205880,7 +205880,7 @@ def parser.driver.memory.Memory.attempt
       else ok none
 
 /-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::knows]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 204:4-212:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 206:4-214:5 -/
 def parser.driver.memory.Memory.knows
   (self : parser.driver.memory.Memory) (attempt : parser.driver.memory.Attempt)
   :
@@ -205893,15 +205893,16 @@ def parser.driver.memory.Memory.knows
     let i ← parser.driver.memory.index attempt.missed
     let i1 := alloc.vec.Vec.len self.rows
     let i2 ← i % i1
-    let o ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (Option
-        parser.driver.memory.Missed)) self.rows i2
-    match o with
-    | none => ok false
-    | some old => parser.driver.memory.same old attempt.missed
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.driver.memory.Slot) self.rows i2
+    match s with
+    | parser.driver.memory.Slot.Empty => ok false
+    | parser.driver.memory.Slot.Saved old =>
+      parser.driver.memory.same old attempt.missed
 
 /-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::insert]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 214:4-222:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 216:4-224:5 -/
 def parser.driver.memory.Memory.insert
   (self : parser.driver.memory.Memory) (missed : parser.driver.memory.Missed) :
   Result parser.driver.memory.Memory
@@ -205918,13 +205919,13 @@ def parser.driver.memory.Memory.insert
     let i1 := alloc.vec.Vec.len v
     let i2 ← i % i1
     let (_, index_mut_back) ←
-      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice (Option
-        parser.driver.memory.Missed)) v i2
-    let v1 := index_mut_back (some missed)
+      alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+        parser.driver.memory.Slot) v i2
+    let v1 := index_mut_back (parser.driver.memory.Slot.Saved missed)
     ok { self with rows := v1 }
 
 /-- [seedbed_typescript::parser::driver::memory::{seedbed_typescript::parser::driver::memory::Memory}::settle]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 224:4-231:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 226:4-233:5 -/
 def parser.driver.memory.Memory.settle
   (self : parser.driver.memory.Memory)
   (attempt : Option parser.driver.memory.Attempt) (nodes : Std.Usize)
@@ -223734,19 +223735,49 @@ def parser.full.file_operation.parse_reparse_module
     then ok (some parser.full.file_operation.Reparse.Replace)
     else ok (some parser.full.file_operation.Reparse.Retain)
 
+/-- [seedbed_typescript::parser::full::file_module::flow]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 303:0-310:1 -/
+def parser.full.file_module.flow
+  (s : parser.full.file_module.Signals) :
+  Result parser.full.file_module.Flow
+  := do
+  ok { «meta» := none, possible := s.possible, ts := s.ts, tsx := s.tsx }
+
+/-- [seedbed_typescript::parser::full::file_module::unpack]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 327:0-340:1 -/
+def parser.full.file_module.unpack
+  (entry : parser.full.file_module.Stored) :
+  Result parser.full.file_module.Row
+  := do
+  match entry with
+  | parser.full.file_module.Stored.Inline r =>
+    let f ← parser.full.file_module.flow r.tree
+    let f1 ← parser.full.file_module.flow r.tail
+    ok
+      {
+        tree := f,
+        tail := f1,
+        tag := r.tag,
+        active := r.active,
+        passes := r.passes,
+        accepts := r.accepts,
+        explicit := r.explicit
+      }
+  | parser.full.file_module.Stored.WithMeta row => ok row
+
 /-- [seedbed_typescript::parser::full::file_hints::empty]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 24:0-29:1 -/
 def parser.full.file_hints.empty : Result parser.full.file_hints.Hints := do
   ok { dynamic := false, import_meta := false }
 
 /-- [seedbed_typescript::parser::full::file_module::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 47:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 48:0-55:1 -/
 def parser.full.file_module.empty : Result parser.full.file_module.Flow := do
   let h ← parser.full.file_hints.empty
   ok { «meta» := none, possible := false, ts := h, tsx := h }
 
 /-- [seedbed_typescript::parser::full::file_module::ordinary]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 78:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 79:0-89:1 -/
 def parser.full.file_module.ordinary
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -223764,7 +223795,7 @@ def parser.full.file_module.ordinary
     }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::get]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 282:4-288:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 355:4-361:5 -/
 def parser.full.file_module.Table.get
   (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
   Result parser.full.file_module.Row
@@ -223772,14 +223803,16 @@ def parser.full.file_module.Table.get
   let i := alloc.vec.Vec.len self.entries
   if id < i
   then
-    alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-      parser.full.file_module.Row) self.entries id
+    let s ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.file_module.Stored) self.entries id
+    parser.full.file_module.unpack s
   else
     let f ← parser.full.file_module.empty
     parser.full.file_module.ordinary false f
 
 /-- [seedbed_typescript::parser::full::file_module::classify]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1035:0-1044:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1108:0-1117:1 -/
 def parser.full.file_module.classify
   (t : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
   Result parser.full.file_module.Indicator
@@ -223793,7 +223826,7 @@ def parser.full.file_module.classify
     else ok parser.full.file_module.Indicator.ImportMeta
 
 /-- [seedbed_typescript::parser::full::file_module::first]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 56:0-61:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 57:0-62:1 -/
 def parser.full.file_module.first
   (a : Option parser.full.NodeId) (b : Option parser.full.NodeId) :
   Result (Option parser.full.NodeId)
@@ -223803,7 +223836,7 @@ def parser.full.file_module.first
   | some _ => ok a
 
 /-- [seedbed_typescript::parser::full::file_module::roots]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1010:4-1020:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1083:4-1093:1 -/
 @[rust_loop]
 def parser.full.file_module.roots_loop
   (t : parser.full.file_module.Table) (statements : parser.full.Items)
@@ -223827,7 +223860,7 @@ def parser.full.file_module.roots_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::roots]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1007:0-1020:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1080:0-1093:1 -/
 @[reducible]
 def parser.full.file_module.roots
   (t : parser.full.file_module.Table) (statements : parser.full.Items) :
@@ -223836,7 +223869,7 @@ def parser.full.file_module.roots
   parser.full.file_module.roots_loop t statements 0#usize none
 
 /-- [seedbed_typescript::parser::full::file_module::from_table]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1055:0-1061:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1128:0-1134:1 -/
 def parser.full.file_module.from_table
   (t : parser.full.file_module.Table)
   (selected : parser.full.file_reparse.Selected) :
@@ -223884,7 +223917,7 @@ def parser.full.file_reparse.Selected.first_trace
               ok log
 
 /-- [seedbed_typescript::parser::full::file_module::boundary]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 487:0-492:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 560:0-565:1 -/
 def parser.full.file_module.boundary
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -223893,7 +223926,7 @@ def parser.full.file_module.boundary
   ok { r with passes := false }
 
 /-- [seedbed_typescript::parser::full::file_module::child]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 244:0-249:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 245:0-250:1 -/
 def parser.full.file_module.child
   (row : parser.full.file_module.Row) :
   Result parser.full.file_module.Flow
@@ -223903,7 +223936,7 @@ def parser.full.file_module.child
   else ok { row.tree with possible := false }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::child]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 290:4-292:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 363:4-365:5 -/
 def parser.full.file_module.Table.child
   (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -223925,7 +223958,7 @@ def parser.full.file_hints.merge
   else ok { b1 with dynamic := b2 }
 
 /-- [seedbed_typescript::parser::full::file_module::join]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 63:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 64:0-71:1 -/
 def parser.full.file_module.join
   (a : parser.full.file_module.Flow) (b : parser.full.file_module.Flow) :
   Result parser.full.file_module.Flow
@@ -223939,7 +223972,7 @@ def parser.full.file_module.join
   ok { «meta» := o, possible := b1, ts := h, tsx := h1 }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::items]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 326:8-329:9 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 399:8-402:9 -/
 @[rust_loop]
 def parser.full.file_module.Table.items_loop
   (self : parser.full.file_module.Table) (xs : parser.full.Items)
@@ -223960,7 +223993,7 @@ def parser.full.file_module.Table.items_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::items]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 323:4-331:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 396:4-404:5 -/
 def parser.full.file_module.Table.items
   (self : parser.full.file_module.Table) (xs : parser.full.Items) :
   Result parser.full.file_module.Flow
@@ -223969,7 +224002,7 @@ def parser.full.file_module.Table.items
   parser.full.file_module.Table.items_loop self xs 0#usize acc
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_items]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 334:4-339:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 407:4-412:5 -/
 def parser.full.file_module.Table.optional_items
   (self : parser.full.file_module.Table) (xs : Option parser.full.Items) :
   Result parser.full.file_module.Flow
@@ -223979,7 +224012,7 @@ def parser.full.file_module.Table.optional_items
   | some items => parser.full.file_module.Table.items self items
 
 /-- [seedbed_typescript::parser::full::file_module::masked]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 251:0-260:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 252:0-261:1 -/
 def parser.full.file_module.masked
   (row : parser.full.file_module.Row) :
   Result parser.full.file_module.Flow
@@ -224003,7 +224036,7 @@ def parser.full.file_module.masked
   else ok { row.tree with possible := false }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::name]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 294:4-296:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 367:4-369:5 -/
 def parser.full.file_module.Table.name
   (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -224012,7 +224045,7 @@ def parser.full.file_module.Table.name
   parser.full.file_module.masked r
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_name]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 309:4-314:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 382:4-387:5 -/
 def parser.full.file_module.Table.optional_name
   (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -224022,7 +224055,7 @@ def parser.full.file_module.Table.optional_name
   | some i => parser.full.file_module.Table.name self i
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 302:4-307:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 375:4-380:5 -/
 def parser.full.file_module.Table.optional
   (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -224032,7 +224065,7 @@ def parser.full.file_module.Table.optional
   | some i => parser.full.file_module.Table.child self i
 
 /-- [seedbed_typescript::parser::full::file_module::function_tail]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 399:0-406:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 472:0-479:1 -/
 def parser.full.file_module.function_tail
   (t : parser.full.file_module.Table) (fields : parser.full.FunctionFields)
   (body : parser.full.file_module.Flow) :
@@ -224048,7 +224081,7 @@ def parser.full.file_module.function_tail
   parser.full.file_module.join f2 f4
 
 /-- [seedbed_typescript::parser::full::file_module::hidden]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 262:0-267:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 263:0-268:1 -/
 def parser.full.file_module.hidden
   (row : parser.full.file_module.Row) :
   Result parser.full.file_module.Flow
@@ -224056,7 +224089,7 @@ def parser.full.file_module.hidden
   ok { row.tree with possible := false }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::body]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 298:4-300:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 371:4-373:5 -/
 def parser.full.file_module.Table.body
   (self : parser.full.file_module.Table) (id : parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -224065,7 +224098,7 @@ def parser.full.file_module.Table.body
   parser.full.file_module.hidden r
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::optional_body]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 316:4-321:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 389:4-394:5 -/
 def parser.full.file_module.Table.optional_body
   (self : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
   Result parser.full.file_module.Flow
@@ -224075,7 +224108,7 @@ def parser.full.file_module.Table.optional_body
   | some i => parser.full.file_module.Table.body self i
 
 /-- [seedbed_typescript::parser::full::file_module::method_tail]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 391:0-397:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 464:0-470:1 -/
 def parser.full.file_module.method_tail
   (t : parser.full.file_module.Table) (body : parser.full.ObjectBody) :
   Result parser.full.file_module.Flow
@@ -224089,7 +224122,7 @@ def parser.full.file_module.method_tail
   parser.full.file_module.join f2 f4
 
 /-- [seedbed_typescript::parser::full::file_module::blocked]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 90:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 91:0-97:1 -/
 def parser.full.file_module.blocked
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -224099,7 +224132,7 @@ def parser.full.file_module.blocked
   ok { r with accepts := false }
 
 /-- [seedbed_typescript::parser::full::file_module::method]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 119:0-124:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 120:0-125:1 -/
 def parser.full.file_module.method
   (active : Bool) (tree : parser.full.file_module.Flow)
   (body : Option parser.full.NodeId) :
@@ -224110,7 +224143,7 @@ def parser.full.file_module.method
   | some _ => parser.full.file_module.ordinary active tree
 
 /-- [seedbed_typescript::parser::full::file_module::function_row]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 772:0-840:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 845:0-913:1 -/
 def parser.full.file_module.function_row
   (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
   :
@@ -224758,7 +224791,7 @@ def parser.full.file_module.function_row
     parser.full.file_module.ordinary active f
 
 /-- [seedbed_typescript::parser::full::file_module::parts]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 689:0-770:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 762:0-843:1 -/
 def parser.full.file_module.parts
   (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
   :
@@ -225426,7 +225459,7 @@ def parser.full.file_module.parts
     parser.full.file_module.ordinary active f
 
 /-- [seedbed_typescript::parser::full::file_module::member]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 359:0-365:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 432:0-438:1 -/
 def parser.full.file_module.member
   (mods : parser.full.file_module.Flow) (inner : parser.full.file_module.Row) :
   Result parser.full.file_module.Row
@@ -225460,7 +225493,7 @@ def parser.full.file_module.member
       }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::has]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 343:8-356:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 416:8-429:5 -/
 @[rust_loop]
 def parser.full.file_module.Table.has_loop
   (self : parser.full.file_module.Table) (xs : parser.full.Items)
@@ -225509,7 +225542,7 @@ def parser.full.file_module.Table.has_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::has]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 341:4-356:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 414:4-429:5 -/
 @[reducible]
 def parser.full.file_module.Table.has
   (self : parser.full.file_module.Table) (xs : parser.full.Items)
@@ -225519,7 +225552,7 @@ def parser.full.file_module.Table.has
   parser.full.file_module.Table.has_loop self xs declare 0#usize
 
 /-- [seedbed_typescript::parser::full::file_module::modified]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 367:0-378:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 440:0-451:1 -/
 def parser.full.file_module.modified
   (t : parser.full.file_module.Table) (mods : parser.full.Items)
   (inner : parser.full.file_module.Row) :
@@ -225594,7 +225627,7 @@ def parser.full.file_module.modified
     else ok row1
 
 /-- [seedbed_typescript::parser::full::file_module::declared]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 112:0-117:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 113:0-118:1 -/
 def parser.full.file_module.declared
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -225603,7 +225636,7 @@ def parser.full.file_module.declared
   ok { r with tag := parser.full.file_module.Tag.Ambient }
 
 /-- [seedbed_typescript::parser::full::file_module::direct]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 105:0-110:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 106:0-111:1 -/
 def parser.full.file_module.direct
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -225612,7 +225645,7 @@ def parser.full.file_module.direct
   ok { r with explicit := true }
 
 /-- [seedbed_typescript::parser::full::file_module::declaration]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 98:0-103:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 99:0-104:1 -/
 def parser.full.file_module.declaration
   (active : Bool) (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Row
@@ -225621,7 +225654,7 @@ def parser.full.file_module.declaration
   ok { r with tag := parser.full.file_module.Tag.Exportable }
 
 /-- [seedbed_typescript::parser::full::file_module::module_row]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 633:0-687:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 706:0-760:1 -/
 def parser.full.file_module.module_row
   (t : parser.full.file_module.Table) (kind : parser.full.Kind) (active : Bool)
   :
@@ -226257,7 +226290,7 @@ def parser.full.file_module.module_row
     parser.full.file_module.ordinary active f
 
 /-- [seedbed_typescript::parser::full::file_module::signature]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 494:0-537:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 567:0-610:1 -/
 def parser.full.file_module.signature
   (t : parser.full.file_module.Table) (kind : parser.full.Kind) :
   Result parser.full.file_module.Flow
@@ -226527,7 +226560,7 @@ def parser.full.file_module.signature
   | parser.full.Kind.TypeParameter _ _ _ _ _ => parser.full.file_module.empty
 
 /-- [seedbed_typescript::parser::full::file_module::typed_children]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 539:0-631:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 612:0-704:1 -/
 def parser.full.file_module.typed_children
   (t : parser.full.file_module.Table) (kind : parser.full.Kind) :
   Result parser.full.file_module.Flow
@@ -226959,7 +226992,7 @@ def parser.full.file_module.typed_children
     parser.full.file_module.join f5 tail
 
 /-- [seedbed_typescript::parser::full::file_module::parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 126:0-134:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 127:0-135:1 -/
 def parser.full.file_module.parameter
   (active : Bool) (mods : parser.full.file_module.Flow)
   (tail : parser.full.file_module.Flow) (accepts : Bool) :
@@ -226975,7 +227008,7 @@ def parser.full.file_module.parameter
   ok { r with tail, accepts }
 
 /-- [seedbed_typescript::parser::full::file_module::binding]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 425:0-485:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 498:0-558:1 -/
 def parser.full.file_module.binding
   (t : parser.full.file_module.Table) (src : Slice Std.U8)
   (n : parser.full.Node) :
@@ -227801,7 +227834,7 @@ def parser.full.file_hints.defer
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::full::file_module::meta_property]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 408:0-423:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 481:0-496:1 -/
 def parser.full.file_module.meta_property
   (src : Slice Std.U8) (n : parser.full.Node) (id : parser.full.NodeId)
   (keyword : token.TokenKind) («name» : parser.full.file_module.Row) :
@@ -227875,7 +227908,7 @@ def parser.full.file_module.meta_property
   parser.full.file_module.ordinary n1.context.await_context f1
 
 /-- [seedbed_typescript::parser::full::file_module::access]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 380:0-389:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 453:0-462:1 -/
 def parser.full.file_module.access
   (t : parser.full.file_module.Table) (q : Option parser.full.NodeId)
   (part : parser.full.Access) :
@@ -227905,7 +227938,7 @@ def parser.full.file_module.access
   | parser.full.Access.NonNull => parser.full.file_module.empty
 
 /-- [seedbed_typescript::parser::full::file_module::identifier]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 224:0-242:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 225:0-243:1 -/
 def parser.full.file_module.identifier
   (src : Slice Std.U8) (span : text.Span) (active : Bool) :
   Result parser.full.file_module.Row
@@ -227936,7 +227969,7 @@ def parser.full.file_module.identifier
   ok { r with tag }
 
 /-- [seedbed_typescript::parser::full::file_module::token]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 136:0-148:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 137:0-149:1 -/
 def parser.full.file_module.token
   (active : Bool) (k : token.TokenKind) :
   Result parser.full.file_module.Row
@@ -228276,7 +228309,7 @@ def parser.full.file_module.token
   ok { r with tag }
 
 /-- [seedbed_typescript::parser::full::file_module::imported]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 72:0-76:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 73:0-77:1 -/
 def parser.full.file_module.imported
   (tree : parser.full.file_module.Flow) :
   Result parser.full.file_module.Flow
@@ -228290,7 +228323,7 @@ def parser.full.file_module.imported
     }
 
 /-- [seedbed_typescript::parser::full::file_module::inspect]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 843:0-937:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 916:0-1010:1 -/
 def parser.full.file_module.inspect
   (src : Slice Std.U8) (t : parser.full.file_module.Table)
   (id : parser.full.NodeId) (n : parser.full.Node) :
@@ -228889,13 +228922,48 @@ def parser.full.file_module.inspect
     let f ← parser.full.file_module.typed_children t n.kind
     parser.full.file_module.blocked n.context.await_context f
 
+/-- [seedbed_typescript::parser::full::file_module::signals]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 295:0-301:1 -/
+def parser.full.file_module.signals
+  (f : parser.full.file_module.Flow) :
+  Result parser.full.file_module.Signals
+  := do
+  ok { possible := f.possible, ts := f.ts, tsx := f.tsx }
+
+/-- [seedbed_typescript::parser::full::file_module::pack]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 312:0-325:1 -/
+def parser.full.file_module.pack
+  (r : parser.full.file_module.Row) :
+  Result parser.full.file_module.Stored
+  := do
+  let b := core.option.Option.is_some r.tree.meta
+  if b
+  then ok (parser.full.file_module.Stored.WithMeta r)
+  else
+    let b1 := core.option.Option.is_some r.tail.meta
+    if b1
+    then ok (parser.full.file_module.Stored.WithMeta r)
+    else
+      let s ← parser.full.file_module.signals r.tree
+      let s1 ← parser.full.file_module.signals r.tail
+      ok (parser.full.file_module.Stored.Inline
+        {
+          tree := s,
+          tail := s1,
+          tag := r.tag,
+          active := r.active,
+          passes := r.passes,
+          accepts := r.accepts,
+          explicit := r.explicit
+        })
+
 /-- [seedbed_typescript::parser::full::file_module::scan]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 944:4-948:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1017:4-1021:5 -/
 @[rust_loop]
 def parser.full.file_module.scan_loop
   (src : Slice Std.U8) (v : alloc.vec.Vec parser.full.Node)
-  (v1 : alloc.vec.Vec parser.full.file_module.Row) (i : Std.Usize) :
-  Result (alloc.vec.Vec parser.full.file_module.Row)
+  (v1 : alloc.vec.Vec parser.full.file_module.Stored) (i : Std.Usize) :
+  Result (alloc.vec.Vec parser.full.file_module.Stored)
   := do
   let i1 := alloc.vec.Vec.len v
   if i < i1
@@ -228904,25 +228972,26 @@ def parser.full.file_module.scan_loop
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
         parser.full.Node) v i
     let row ← parser.full.file_module.inspect src { entries := v1 } i n
-    let v2 ← alloc.vec.Vec.push v1 row
+    let s ← parser.full.file_module.pack row
+    let v2 ← alloc.vec.Vec.push v1 s
     let i2 ← i + 1#usize
     parser.full.file_module.scan_loop src v v2 i2
   else ok v1
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::scan]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 939:0-950:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1012:0-1023:1 -/
 def parser.full.file_module.scan
   (src : Slice Std.U8) (state : parser.full.Parser) :
   Result parser.full.file_module.Table
   := do
   let i := alloc.vec.Vec.len state.nodes
-  let v := alloc.vec.Vec.with_capacity parser.full.file_module.Row i
+  let v := alloc.vec.Vec.with_capacity parser.full.file_module.Stored i
   let v1 ← parser.full.file_module.scan_loop src state.nodes v 0#usize
   ok { entries := v1 }
 
 /-- [seedbed_typescript::parser::full::file_module::{seedbed_typescript::parser::full::file_module::Table}::hints]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 274:4-280:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 347:4-353:5 -/
 def parser.full.file_module.Table.hints
   (self : parser.full.file_module.Table) (id : parser.full.NodeId)
   (mode : token.Mode) :
@@ -230876,7 +230945,7 @@ def parser.full.file_reparse.rebuild
       parser.dispatch.StageError) residual
 
 /-- [seedbed_typescript::parser::full::file_module::append]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 965:0-979:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1038:0-1052:1 -/
 def parser.full.file_module.append
   (a : parser.full.file_module.Accumulator) (t : parser.full.file_module.Table)
   (entry : parser.full.file.FirstElement) :
@@ -230912,7 +230981,7 @@ def parser.full.file_module.append
       ok { direct := o, «meta» := o1, possible := b, candidates := v }
 
 /-- [seedbed_typescript::parser::full::file_module::choose]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 989:4-992:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1062:4-1065:5 -/
 @[rust_loop]
 def parser.full.file_module.choose_loop
   (t : parser.full.file_module.Table)
@@ -230931,7 +231000,7 @@ def parser.full.file_module.choose_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::file_module::choose]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 981:0-994:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1054:0-1067:1 -/
 @[reducible]
 def parser.full.file_module.choose
   (t : parser.full.file_module.Table)
@@ -230947,7 +231016,7 @@ def parser.full.file_module.choose
     } 0#usize
 
 /-- [seedbed_typescript::parser::full::file_module::select]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 997:0-1005:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1070:0-1078:1
     Visibility: public -/
 def parser.full.file_module.select
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -231445,7 +231514,7 @@ def parser.full.file_hints.source_hints
     { kind := pass.kind, log := pass.state.log, entries := s } table depth
 
 /-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Tag}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 10:9-10:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 11:9-11:14
     Visibility: public -/
 def parser.full.file_module.Tag.Insts.CoreCloneClone.clone
   (self : parser.full.file_module.Tag) :
@@ -231454,7 +231523,7 @@ def parser.full.file_module.Tag.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Tag}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 10:9-10:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 11:9-11:14 -/
 @[reducible]
 def parser.full.file_module.Tag.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file_module.Tag := {
@@ -231462,7 +231531,7 @@ def parser.full.file_module.Tag.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Tag}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 10:16-10:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 11:16-11:20 -/
 @[reducible]
 def parser.full.file_module.Tag.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file_module.Tag := {
@@ -231470,7 +231539,7 @@ def parser.full.file_module.Tag.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Flow}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 24:9-24:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 25:9-25:14
     Visibility: public -/
 def parser.full.file_module.Flow.Insts.CoreCloneClone.clone
   (self : parser.full.file_module.Flow) :
@@ -231479,7 +231548,7 @@ def parser.full.file_module.Flow.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Flow}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 24:9-24:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 25:9-25:14 -/
 @[reducible]
 def parser.full.file_module.Flow.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file_module.Flow := {
@@ -231487,7 +231556,7 @@ def parser.full.file_module.Flow.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Flow}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 24:16-24:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 25:16-25:20 -/
 @[reducible]
 def parser.full.file_module.Flow.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file_module.Flow := {
@@ -231495,7 +231564,7 @@ def parser.full.file_module.Flow.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Row}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 32:9-32:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 33:9-33:14
     Visibility: public -/
 def parser.full.file_module.Row.Insts.CoreCloneClone.clone
   (self : parser.full.file_module.Row) :
@@ -231504,7 +231573,7 @@ def parser.full.file_module.Row.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Row}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 32:9-32:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 33:9-33:14 -/
 @[reducible]
 def parser.full.file_module.Row.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file_module.Row := {
@@ -231512,7 +231581,7 @@ def parser.full.file_module.Row.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Row}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 32:16-32:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 33:16-33:20 -/
 @[reducible]
 def parser.full.file_module.Row.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file_module.Row := {
@@ -231520,7 +231589,7 @@ def parser.full.file_module.Row.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Word}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 150:9-150:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 151:9-151:14
     Visibility: public -/
 def parser.full.file_module.Word.Insts.CoreCloneClone.clone
   (self : parser.full.file_module.Word) :
@@ -231529,7 +231598,7 @@ def parser.full.file_module.Word.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Word}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 150:9-150:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 151:9-151:14 -/
 @[reducible]
 def parser.full.file_module.Word.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file_module.Word := {
@@ -231537,7 +231606,7 @@ def parser.full.file_module.Word.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Word}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 150:16-150:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 151:16-151:20 -/
 @[reducible]
 def parser.full.file_module.Word.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file_module.Word := {
@@ -231545,7 +231614,7 @@ def parser.full.file_module.Word.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file_module::indicator]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1023:0-1026:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1096:0-1099:1
     Visibility: public -/
 def parser.full.file_module.indicator
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -231556,7 +231625,7 @@ def parser.full.file_module.indicator
   parser.full.file_module.roots t statements
 
 /-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Indicator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1028:9-1028:14
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1101:9-1101:14
     Visibility: public -/
 def parser.full.file_module.Indicator.Insts.CoreCloneClone.clone
   (self : parser.full.file_module.Indicator) :
@@ -231565,7 +231634,7 @@ def parser.full.file_module.Indicator.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Indicator}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1028:9-1028:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1101:9-1101:14 -/
 @[reducible]
 def parser.full.file_module.Indicator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.file_module.Indicator := {
@@ -231573,7 +231642,7 @@ def parser.full.file_module.Indicator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Indicator}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1028:16-1028:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1101:16-1101:20 -/
 @[reducible]
 def parser.full.file_module.Indicator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.file_module.Indicator := {
@@ -231581,7 +231650,7 @@ def parser.full.file_module.Indicator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::file_module::parse_external_module_indicator]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1047:0-1053:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1120:0-1126:1
     Visibility: public -/
 def parser.full.file_module.parse_external_module_indicator
   (src : Slice Std.U8) (selected : parser.full.file_reparse.Selected) :

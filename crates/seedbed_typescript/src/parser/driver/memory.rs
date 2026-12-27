@@ -37,10 +37,16 @@ pub(super) struct Attempt {
     nodes: usize,
 }
 
+#[derive(Clone)]
+enum Slot {
+    Empty,
+    Saved(Box<Missed>),
+}
+
 pub(super) struct Memory {
     limit: Option<usize>,
     size: usize,
-    rows: Vec<Option<Box<Missed>>>,
+    rows: Vec<Slot>,
 }
 
 fn guess(rule: Rule) -> Option<Guess> {
@@ -142,12 +148,8 @@ fn size(length: usize) -> usize {
     SPREAD * WAYS
 }
 
-fn blank(rows: usize) -> Vec<Option<Box<Missed>>> {
-    let mut slots = Vec::with_capacity(rows);
-    while slots.len() < rows {
-        slots.push(None);
-    }
-    slots
+fn blank(rows: usize) -> Vec<Slot> {
+    alloc::vec![Slot::Empty; rows]
 }
 
 #[must_use]
@@ -205,7 +207,7 @@ impl Memory {
         if self.rows.is_empty() {
             return false;
         }
-        if let Some(old) = &self.rows[index(&attempt.missed) % self.rows.len()] {
+        if let Slot::Saved(old) = &self.rows[index(&attempt.missed) % self.rows.len()] {
             return same(old, &attempt.missed);
         }
         false
@@ -217,7 +219,7 @@ impl Memory {
         }
         if !self.rows.is_empty() {
             let i = index(&missed) % self.rows.len();
-            self.rows[i] = Some(Box::new(missed));
+            self.rows[i] = Slot::Saved(Box::new(missed));
         }
     }
 
@@ -228,5 +230,44 @@ impl Memory {
         {
             self.insert(attempt.missed);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Attempt, Box, Context, Guess, Memory, Missed, Mode, ParseError, Slot, StageError};
+
+    #[test]
+    fn only_a_miss_that_added_nodes_fills_a_cache_slot() {
+        let mut memory = Memory::new(13);
+        let attempt = Attempt {
+            missed: Missed {
+                guess: Guess::Arrow,
+                mode: Mode::Tsx,
+                pos: 5,
+                context: Context::root(),
+            },
+            nodes: 4,
+        };
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        memory.settle(Some(Box::new(attempt)), 4, &miss);
+        assert!(memory.rows.is_empty());
+        memory.settle(Some(Box::new(attempt)), 5, &miss);
+        assert_eq!(memory.rows.len(), memory.size);
+        assert_eq!(
+            memory
+                .rows
+                .iter()
+                .filter(|s| matches!(s, Slot::Saved(_)))
+                .count(),
+            1
+        );
+        assert!(memory.knows(&attempt));
+        let mut other = attempt;
+        other.missed.mode = Mode::Ts;
+        assert!(!memory.knows(&other));
+        memory.settle(Some(Box::new(other)), 5, &miss);
+        assert!(!memory.knows(&attempt));
+        assert!(memory.knows(&other));
     }
 }

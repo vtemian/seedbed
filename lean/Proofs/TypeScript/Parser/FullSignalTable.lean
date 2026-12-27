@@ -6,8 +6,22 @@ namespace seedbed_typescript.parser.full.file_module
 open Spec.TypeScript
 open Spec.TypeScript.Full.FileSignal hiding Flow Row Tag inspect select
 
+def Stored.restore : Stored → Row
+  | .Inline x =>
+    ⟨⟨none, x.tree.possible, x.tree.ts, x.tree.tsx⟩,
+      ⟨none, x.tail.possible, x.tail.ts, x.tail.tsx⟩,
+      x.tag, x.active, x.passes, x.accepts, x.explicit⟩
+  | .WithMeta r => r
+
+theorem unpack_eq (s : Stored) : unpack s = ok s.restore := by
+  cases s <;> simp [unpack, flow, Stored.restore]
+
+theorem pack_restore (r : Row) : ∃ s : Stored, pack r = ok s ∧ s.restore = r := by
+  rcases r with ⟨⟨_ | _, _, _, _⟩, ⟨_ | _, _, _, _⟩, _, _, _, _, _⟩ <;>
+    simp [pack, core.option.Option.is_some, signals, Stored.restore]
+
 def lookup (t : Table) (i : NodeId) : Row :=
-  (t.entries.val[i.val]?).getD (pureRow .zero false)
+  ((t.entries.val[i.val]?).map Stored.restore).getD (pureRow .zero false)
 
 private theorem get_lookup (t : Table) (i : NodeId) :
     t.get i ⦃ r => r = lookup t i ⦄ := by
@@ -16,7 +30,7 @@ private theorem get_lookup (t : Table) (i : NodeId) :
   split
   · have hi : i.val < t.entries.val.length := by scalar_tac
     step as ⟨r, hr⟩
-    rw [List.getElem?_eq_getElem hi, hr]
+    rw [unpack_eq, WP.spec_ok, List.getElem?_eq_getElem hi, hr]
     rfl
   · have hi : t.entries.val.length ≤ i.val := by scalar_tac
     rw [List.getElem?_eq_none hi]

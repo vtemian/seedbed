@@ -1278,7 +1278,7 @@ inductive parser.full.file_operation.Reparse where
 | Replace : parser.full.file_operation.Reparse
 
 /-- [seedbed_typescript::parser::full::file_module::Indicator]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1029:0-1033:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1102:0-1106:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.file_module.Indicator where
@@ -1389,7 +1389,7 @@ structure parser.full.check_view.Header where
   flags : parser.full.check_view.Flags
 
 /-- [seedbed_typescript::parser::full::file_module::Word]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 151:0-158:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 152:0-159:1 -/
 @[discriminant isize]
 inductive parser.full.file_module.Word where
 | Await : parser.full.file_module.Word
@@ -5878,12 +5878,19 @@ structure parser.driver.memory.Attempt where
   missed : parser.driver.memory.Missed
   nodes : Std.Usize
 
+/-- [seedbed_typescript::parser::driver::memory::Slot]
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 41:0-44:1 -/
+@[discriminant isize]
+inductive parser.driver.memory.Slot where
+| Empty : parser.driver.memory.Slot
+| Saved : parser.driver.memory.Missed → parser.driver.memory.Slot
+
 /-- [seedbed_typescript::parser::driver::memory::Memory]
-    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 40:0-44:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/memory.rs', lines 46:0-50:1 -/
 structure parser.driver.memory.Memory where
   limit : Option Std.Usize
   size : Std.Usize
-  rows : alloc.vec.Vec (Option parser.driver.memory.Missed)
+  rows : alloc.vec.Vec parser.driver.memory.Slot
 
 /-- [seedbed_typescript::parser::driver::object_marks::Marks]
     Source: 'crates/seedbed_typescript/src/parser/driver/object_marks.rs', lines 7:0-11:1 -/
@@ -6116,16 +6123,15 @@ structure parser.full.file_reparse.Selected where
   first : alloc.vec.Vec parser.full.file.FirstElement
   prior : Option (trace.Trace × (Option Bool))
 
-/-- [seedbed_typescript::parser::full::file_module::Flow]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 25:0-30:1 -/
-structure parser.full.file_module.Flow where
-  «meta» : Option parser.full.NodeId
+/-- [seedbed_typescript::parser::full::file_module::Signals]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 270:0-274:1 -/
+structure parser.full.file_module.Signals where
   possible : Bool
   ts : parser.full.file_hints.Hints
   tsx : parser.full.file_hints.Hints
 
 /-- [seedbed_typescript::parser::full::file_module::Tag]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 11:0-22:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 12:0-23:1 -/
 @[discriminant isize]
 inductive parser.full.file_module.Tag where
 | Plain : parser.full.file_module.Tag
@@ -6139,8 +6145,27 @@ inductive parser.full.file_module.Tag where
 | DeclareWord : parser.full.file_module.Tag
 | ExportWord : parser.full.file_module.Tag
 
+/-- [seedbed_typescript::parser::full::file_module::Inline]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 280:0-288:1 -/
+structure parser.full.file_module.Inline where
+  tree : parser.full.file_module.Signals
+  tail : parser.full.file_module.Signals
+  tag : parser.full.file_module.Tag
+  active : Bool
+  passes : Bool
+  accepts : Bool
+  explicit : Bool
+
+/-- [seedbed_typescript::parser::full::file_module::Flow]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 26:0-31:1 -/
+structure parser.full.file_module.Flow where
+  «meta» : Option parser.full.NodeId
+  possible : Bool
+  ts : parser.full.file_hints.Hints
+  tsx : parser.full.file_hints.Hints
+
 /-- [seedbed_typescript::parser::full::file_module::Row]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 37:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 38:0-46:1 -/
 structure parser.full.file_module.Row where
   tree : parser.full.file_module.Flow
   tail : parser.full.file_module.Flow
@@ -6150,10 +6175,17 @@ structure parser.full.file_module.Row where
   accepts : Bool
   explicit : Bool
 
+/-- [seedbed_typescript::parser::full::file_module::Stored]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 290:0-293:1 -/
+@[discriminant isize]
+inductive parser.full.file_module.Stored where
+| Inline : parser.full.file_module.Inline → parser.full.file_module.Stored
+| WithMeta : parser.full.file_module.Row → parser.full.file_module.Stored
+
 /-- [seedbed_typescript::parser::full::file_module::Table]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 269:0-271:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 342:0-344:1 -/
 structure parser.full.file_module.Table where
-  entries : alloc.vec.Vec parser.full.file_module.Row
+  entries : alloc.vec.Vec parser.full.file_module.Stored
 
 /-- [seedbed_typescript::parser::full::file_hints::Batch]
     Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 18:0-22:1 -/
@@ -6276,7 +6308,7 @@ inductive parser.full.file_reparse.Step where
 | Eof : text.Span → parser.full.file_reparse.Step
 
 /-- [seedbed_typescript::parser::full::file_module::Accumulator]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 958:0-963:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1031:0-1036:1 -/
 structure parser.full.file_module.Accumulator where
   direct : Option parser.full.NodeId
   «meta» : Option parser.full.NodeId
@@ -6284,7 +6316,7 @@ structure parser.full.file_module.Accumulator where
   candidates : alloc.vec.Vec Bool
 
 /-- [seedbed_typescript::parser::full::file_module::Selection]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 952:0-956:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1025:0-1029:1
     Visibility: public -/
 structure parser.full.file_module.Selection where
   indicator : Option parser.full.NodeId
