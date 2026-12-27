@@ -20,9 +20,9 @@ def screen_tokens(src):
         raise ValueError("review packed token checks")
     edit(check, ("const MAX_INT_DIGITS:", "pub(crate) const MAX_INT_DIGITS:"))
 
-    # Single digits in batch_step always fit. Longer numbers use lex_number.
+    # batch_step checks long decimal runs. Check all remaining numbers here.
     lexer = src / "lexer.rt"
-    if lexer.read_text().count("TokenKind::Number") != 2:
+    if lexer.read_text().count("TokenKind::Number") != 3:
         raise ValueError("review packed number producers")
     edit(lexer,
          ("struct Lexer {", "struct Lexer {\n    needs_checks: bool,"),

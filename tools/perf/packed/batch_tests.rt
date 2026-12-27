@@ -99,6 +99,8 @@ mod batch_tests {
         assert!(matches!(parse_batch(b"x =", &mut buffers), Ok(Err(_))));
         compare(b"x = f'{1!r}'\n", &mut buffers);
         assert!(matches!(parse_batch(b"b'a' 'b'\n", &mut buffers), Ok(Err(_))));
+        compare(b"x = (  1, # comment\n   \n    # only\n    2)\n   ", &mut buffers);
+        compare(b"if x:\n    a = [\n        123, 456, # final\n    ]\n", &mut buffers);
         compare(b"# no final newline", &mut buffers);
         compare(b"\r\n# blank\r\nx = (\r\n 1, # trailing\r\n)\r\n", &mut buffers);
         compare(b"x = f'{value!r:>{width}}'\ny = t'{fn(name)}'\n", &mut buffers);

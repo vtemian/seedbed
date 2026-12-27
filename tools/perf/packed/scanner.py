@@ -29,15 +29,57 @@ def pack_scanner(src):
     comma = "            b',' => (TokenKind::Comma, start + 1),"
     edit(lexer,
          ("const MAX_BRACKETS:", tables + "const MAX_BRACKETS:"),
-         ("                let end = scan_name(source, start + 1);", """                let mut end = start + 1;
-                while end < source.len() && ASCII_CONTINUE[usize::from(source[end])] != 0 {
-                    end += 1;
+         ("""        let start = state.pos;
+        let byte = source[start];
+        let (kind, end) = match byte {
+            b' ' => {
+                state.pos = start + 1;
+                continue;
+            }""", r"""        let mut start = state.pos;
+        if source[start] == b' ' {
+            start += 1;
+            while start < source.len() && source[start] == b' ' {
+                start += 1;
+            }
+            state.pos = start;
+            if start == source.len() {
+                break;
+            }
+        }
+        let byte = source[start];
+        let (kind, end) = match byte {"""),
+         (r"            b'\n' | b'\r' => {", r"""            b'\n' if state.significant_only && state.depth > 0 => {
+                // A continued line has no indentation transition.
+                state.discarded += 1;
+                state.line_has_token = false;
+                let mut next = start + 1;
+                while next < source.len() && source[next] == b' ' {
+                    next += 1;
                 }
-                if end < source.len() && source[end] >= 128 {
-                    end = scan_name(source, end);
-                }"""),
+                state.pos = next;
+                continue;
+            }
+            b'#' if state.significant_only => {
+                state.discarded += 1;
+                state.pos = scan_comment(source, start + 1);
+                continue;
+            }
+            b'\n' | b'\r' => {"""),
          (comma, """            b'0'..=b'9' if AFTER_DIGIT[usize::from(byte_at(source, start + 1))] != 0 =>
                 (TokenKind::Number, start + 1),
+            b'1'..=b'9' => {
+                let mut stop = start + 1;
+                while stop < source.len() && is_digit(source[stop]) {
+                    stop += 1;
+                }
+                if AFTER_DIGIT[usize::from(byte_at(source, stop))] == 0 {
+                    return lex_token(source, state);
+                }
+                if stop - start > crate::check::MAX_INT_DIGITS {
+                    state.needs_checks = true;
+                }
+                (TokenKind::Number, stop)
+            }
 """ + comma),
          ("    fn batch_boundaries() {", r"""    fn packed_ascii_boundaries() {
         for i in 0..256usize {
@@ -47,6 +89,7 @@ def pack_scanner(src):
             assert_eq!(super::AFTER_DIGIT[i] != 0, byte < 128 && byte != b'.' && !name);
         }
         for source in [
+            "12", "1010+2", "123_4", "123e+2", "12j", "011", "123β", "123if", "123.",
             "0", "7+3", "0x", "0b1", "1e+", "1_", "1.", "1j", "1if", "1α", "1\0",
             "aβ_c", "á", "a😀", "r'hi'", "7_000", "x = (1 + 2)\r\n",
         ] {

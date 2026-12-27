@@ -112,11 +112,15 @@ number requests the full checks in their original order. Other streams
 avoid a second walk over the tokens. A caller supplying its own tokens
 always gets the full checks.
 
-The batch loop scans ASCII name continuations until it needs the Unicode
-scanner. It emits a single digit directly only before EOF or an ASCII
-separator other than a dot. Radix prefixes, underscores, decimal points,
-exponents and Unicode tails go through the ordinary number scanner.
+The batch loop counts discarded comments and continuation lines in place.
+It emits a single digit or a run of decimal digits starting with 1–9
+directly only before EOF or an ASCII separator other than a dot. Other
+numbers go through the ordinary number scanner. The integer digit limit
+applies on both paths.
 
+The first eight bytes of an ASCII-starting name are checked in parallel.
+A high bit or a separator stops the ASCII scan. The Unicode scanner takes
+over at a high bit. Near EOF the original name scanner handles the tail.
 For ASCII-starting names of two to eight bytes, the packed batch lexer
 uses the first byte, last byte and length to select a keyword candidate.
 It compares the entire name as a zero-padded word. Name bytes cannot
