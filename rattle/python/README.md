@@ -286,10 +286,17 @@ or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
 such as the previous packed build remain in the reports for comparison.
 
 For a stricter comparison, include a previous build as `--binary base PATH`
-on every run. Use `python3.14 tools/perf/check_orders.py --min-rust-percent 10
---rss-baseline base target/orders/*.json` to require median parser time at
-most 90% of Rust's and median peak RSS at most the previous build's on
-every project and order. The strict wins against both references still apply.
+on every run. This example requires at least 20% less median parser time
+than Rust and median peak RSS at most the previous build's for every
+project and order. The strict wins against both references still apply.
+
+```sh
+python3.14 tools/perf/check_orders.py --min-rust-percent 20 --rss-baseline base --per-cpu target/orders/*.json
+```
+
+With multiple CPUs, `--per-cpu` applies all thresholds to each CPU as
+well as the pooled measurements. A CPU-specific failure includes its CPU
+number. A single CPU contributes only one set of comparisons.
 
 The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
