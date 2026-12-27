@@ -17,13 +17,13 @@ pub parser-impl-Parser-a-matching_angle-returns-then-not-action-clause-close :
     needs.parser-impl-Parser-a-matching_angle-returns-then-not-action-clause-close-goal
 parser-impl-Parser-a-matching_angle-returns-then-not-action-clause-close known =
     balance.result ((balance.advance known.loop-fuel.invariant known.loop-fuel-test.is
-        known.angle_step-action.ensures.action known.angle_step-action.ensures.bound).1 known.if-not-action.is)
+        known.angle_step-action.ensures.action).1 known.if-not-action.is)
 
 pub parser-impl-Parser-a-matching_angle-loop-fuel-preserved :
     needs.parser-impl-Parser-a-matching_angle-loop-fuel-preserved-goal
 parser-impl-Parser-a-matching_angle-loop-fuel-preserved known =
     rw known.fuel.is ((balance.advance known.loop-fuel.invariant known.loop-fuel-test.is
-        known.angle_step-action.ensures.action known.angle_step-action.ensures.bound).0 known.if-not-action.is)
+        known.angle_step-action.ensures.action).0 known.if-not-action.is)
 
 pub parser-impl-Parser-a-matching_angle-returns-clause-close :
     needs.parser-impl-Parser-a-matching_angle-returns-clause-close-goal

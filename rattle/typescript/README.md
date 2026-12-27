@@ -41,6 +41,15 @@ In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 script pass. Their unconditional contracts require exact results and
 the same depth stability, sufficient bound and 2321 implications. The
 checked path uses the same decision on the encoded recursive tree.
+The `settled` postconditions of all four entry points include
+[FileResult.Sufficient](specs/FileResult.antt) on every ordinary result.
+They prove the exact answer across all finite ordinary derivations and
+at every limit above or equal to the sufficient bound, even if that
+limit is below the one used to parse. [FileBudget.StableAt](specs/FileBudget.antt)
+and `FileResult.agrees` prove this for any limit. The executable contracts
+instantiate those theorems at 256. At any limit large enough for the
+input, the same result follows without assuming an ordinary return.
+
 The following language and path theorems use the ordinary file entry.
 
 [Language](specs/Language.antt) defines tree acceptance by existence of
@@ -3299,8 +3308,14 @@ from just after the outer opening angle or the previous retry comma.
 [AngleScan.Match](specs/AngleScan.antt) relates the scan to a sequence of
 names, dots, commas and balanced angle tokens. At the specified byte the
 scanner must find a comma inside a nested list. The scan stops on the
-closing angle that brings nesting back to zero after that comma. The
-AnTT proof gives both directions for every proposed positive end offset.
+closing angle that empties the stack after that comma. After the gap,
+parentheses, brackets and braces push their own closing tokens. Each
+close must match the top of the stack. A closing parenthesis may also
+consume the following arrow. The scan recognizes group boundaries and
+can cross type members, literal types, unions and intersections inside
+them. A rest marker can occur within a bracket or parenthesis pair.
+This recovery path does not construct a type tree.
+The AnTT proof gives both directions for every proposed positive end offset.
 Every transition consumes at least one byte, so a token budget equal to
 the byte length suffices. The grammar for the scan has no budget.
 
@@ -3315,10 +3330,11 @@ parser rolls back and reports 1109. The `angle-nested` group exercises 74
 TS and TSX cases including member access, constructors and an earlier
 omission. The `angle-nested-open` group covers 60 cases, including the
 eight earlier differences with omitted, preceding and following arguments
-and deeper nesting. Both run in the main suite. The separate
-`angle-nested-structured` group records remaining differences for
-function, tuple and object types after a missing argument. The scan
-currently stops at their opening delimiter.
+and deeper nesting. The `angle-nested-structured` group adds 174 calls,
+property accesses and rollback probes with structured types and mismatched
+delimiters. All three groups run in the main suite. The separate
+`angle-nested-unclosed` group records eight differences when the compiler
+inserts a missing closing bracket or brace after an omitted argument.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give

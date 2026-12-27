@@ -271,33 +271,60 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
-    fn angle_step(&self, gap: usize, i: usize, level: usize) -> (bool, usize, usize)
-        requires { level ≤ i }
-        ensures action { result ≡ balance.step self.now gap i level }
-        ensures bound { result.0 ≡ true → result.2 ≤ result.1 }
+    fn angle_step(&self, gap: usize, i: usize, stack: &mut Vec<usize>) -> (bool, usize)
+        ensures action {
+            (result.0, result.1, stack.new) ≡ balance.step self.now gap i stack.old
+        }
     {
         let t = self.scan_at(i).0;
+        let size = stack.len();
         if t.end <= i || (i <= gap && gap < t.end
-            && (t.start != gap || t.kind != COMMA || level == 0))
+            && (t.start != gap || t.kind != COMMA || size == 0))
         {
-            return (false, 0, 0);
+            return (false, 0);
         }
+        prove! { balance.Visible gap i stack.old t × t ≡ (doc_scan.ahead self.now i).0 };
         if t.kind == LESS_THAN {
-            return (true, t.end, level + 1);
+            stack.push(GREATER_THAN);
+            return (true, t.end);
         }
-        if t.kind == GREATER_THAN {
-            if level == 0 {
-                return (false, 0, 0);
+        if i > gap && matches!(t.kind, OPEN_PAREN | OPEN_BRACKET | OPEN_BRACE) {
+            stack.push(t.kind + 1);
+            return (true, t.end);
+        }
+        prove! { 0 < balance.pair t.kind → i ≤ gap };
+        let expected = if size == 0 { 0 } else { stack[size - 1] };
+        prove! { expected ≡ balance.top stack.old };
+        if matches!(t.kind, GREATER_THAN | CLOSE_PAREN | CLOSE_BRACKET | CLOSE_BRACE) {
+            prove! { balance.closing t.kind ≡ true × balance.pair t.kind ≡ 0 };
+            if size == 0 || expected != t.kind {
+                return (false, 0);
             }
-            if level == 1 && gap < t.start {
-                return (false, t.end, 0);
+            if size == 1 && t.kind == GREATER_THAN && gap < t.start {
+                return (false, t.end);
             }
-            return (true, t.end, level - 1);
+            stack.truncate(size - 1);
+            if t.kind == CLOSE_PAREN {
+                let arrow = self.scan_at(t.end).0;
+                if arrow.kind == EQUALS_GREATER_THAN {
+                    return (true, arrow.end);
+                }
+            }
+            prove! { balance.resume self.now t ≡ t.end };
+            return (true, t.end);
         }
-        if is_name(t.kind) || t.kind == DOT || t.kind == COMMA {
-            return (true, t.end, level);
+        prove! { balance.closing t.kind ≡ false };
+        if is_name(t.kind) || t.kind == DOT || t.kind == COMMA
+            || (t.kind == DOT_DOT_DOT && matches!(expected, CLOSE_PAREN | CLOSE_BRACKET))
+            || (matches!(expected, CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET)
+                && matches!(t.kind, SEMICOLON | QUESTION | COLON | AMPERSAND | BAR
+                    | NUMERIC_LITERAL..=STRING_LITERAL | NO_SUBSTITUTION_TEMPLATE_LITERAL))
+        {
+            prove! { balance.plain t.kind expected ≡ true };
+            return (true, t.end);
         }
-        (false, 0, 0)
+        prove! { balance.plain t.kind expected ≡ false };
+        (false, 0)
     }
 
     #[total]
@@ -308,15 +335,14 @@ impl<'a> Parser<'a> {
             return 0;
         }
         let mut i = start;
-        let mut level = 0;
+        let mut stack = Vec::new();
         let mut fuel = self.source.len();
         while fuel > 0 {
-            let action = self.angle_step(gap, i, level);
+            let action = self.angle_step(gap, i, &mut stack);
             if !action.0 {
                 return action.1;
             }
             i = action.1;
-            level = action.2;
             fuel -= 1;
         }
         0
@@ -992,7 +1018,18 @@ mod tests {
         assert_eq!(close(b"A<,T>", 3), 0);
         assert_eq!(close(b"A<,B<C>", 2), 0);
         assert_eq!(close(b"A, B<T>>", 1), 0);
-        assert_eq!(close(b"A<,() => T>>", 2), 0);
+        assert_eq!(close(b"A<,() => T>>", 2), 11);
+        assert_eq!(close(b"A<,[T]>>", 2), 7);
+        assert_eq!(close(b"A<,[...T[]]>>", 2), 12);
+        assert_eq!(close(b"A<,(...xs:T[])=>T>>", 2), 18);
+        assert_eq!(close(b"A<,[X,...xs:T[]]>>", 2), 17);
+        assert_eq!(close(b"A<,...T>>", 2), 0);
+        assert_eq!(close(b"A<,[...T}>>", 2), 0);
+        assert_eq!(close(b"A<,{p: T}>>", 2), 10);
+        assert_eq!(close(b"A<,([T]) => B<C>>>", 2), 17);
+        assert_eq!(close(b"A<,[T}>>", 2), 0);
+        assert_eq!(close(b"A<,{p: T]>>", 2), 0);
+        assert_eq!(close(b"A<,T=>U>>", 2), 0);
         assert_eq!(close(b"A<,T>>", 40), 0);
         let p = pass(b"f<A<,T>>", true, &[], false).0;
         assert_eq!(p.matching_angle(2, 4), 7);
