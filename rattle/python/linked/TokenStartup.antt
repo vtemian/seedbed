@@ -81,7 +81,7 @@ entry xs s v r check setup ok ready src same =
 abbrev pub Track : List ℕ → rt.lexer-Lexer → Type 0
 Track xs s = (t : rt.lexer-Lexer) × Initial xs t × Reached xs t × ((t.pos < length xs) ⊎ (s ≡ t)) × track.Live xs s
 
-abbrev Loop : List ℕ → rt.lexer-Lexer → Type 0
+abbrev pub Loop : List ℕ → rt.lexer-Lexer → Type 0
 Loop xs s = Valid xs 0 (length xs) × Ready xs × s.levels ≤ length s.outer_indents × Track xs s
 
 pub enter_loop : (xs : List ℕ) (s : rt.lexer-Lexer) (v : checked.Native) (r : init.Native) →

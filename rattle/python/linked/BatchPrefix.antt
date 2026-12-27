@@ -1,0 +1,143 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌, bit_and, bit_or
+from ml.Base.Data use Bool, true, false
+from ml.Proofs.Lexical.NameClass use continuation_class_eq, seedbed_python-lexer-name-continuation_class as classify
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.PrefixScan as prefix
+use Rattle.seedbed_python.specs.ScanName as name
+from Rattle.seedbed_python.specs.AsciiName use Word
+from Rattle.seedbed_python.specs.ByteResults use exact-prefix_letter
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, Class, ByteAt, Quote, byte_model, quote_model
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Dispatch use ascii
+from Rattle.seedbed_python.specs.Items use increment
+from Rattle.seedbed_python.specs.Setup use from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Strings use letter
+from Rattle.seedbed_python.specs.TokenWrite use Named
+from Rattle.seedbed_python.specs.Trace use unique
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, Some, Ok, cond, eqb, ◌||◌, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Pair : ℕ → ℕ → ℕ → Type 0
+Pair n a b = (n ≡ a) ⊎ (n ≡ b)
+
+class_pair : (n a b c : ℕ) → Pair n a b → c ≡ byte (classify a) → c ≡ byte (classify b) → Class n c
+unfolding Class
+class_pair n a b c h left right x eq =
+    let path = λ (i : ℕ). byte (classify i) in
+    let at : c ≡ path n = elim h [
+      | inl first ↦ left ∙ ap path (sym first)
+      | inr second ↦ right ∙ ap path (sym second)
+    ] in
+    (classify (byte x), continuation_class_eq x, at ∙ ap path eq)
+
+continued : (n : ℕ) → ¬ (letter n ≡ 0) → Class n 1
+continued n nz =
+    let alternatives : Pair n 66 98 ⊎ (Pair n 82 114 ⊎ (Pair n 85 117 ⊎ (Pair n 70 102 ⊎ Pair n 84 116))) =
+        grind only nz in
+    elim alternatives [
+      | inl a ↦ class_pair n 66 98 1 a refl refl
+      | inr rest ↦ elim rest [
+          | inl a ↦ class_pair n 82 114 1 a refl refl
+          | inr rest ↦ elim rest [
+              | inl a ↦ class_pair n 85 117 1 a refl refl
+              | inr rest ↦ elim rest [
+                  | inl a ↦ class_pair n 70 102 1 a refl refl
+                  | inr a ↦ class_pair n 84 116 1 a refl refl
+                ]
+            ]
+        ]
+    ]
+
+abbrev Along : List ℕ → ℕ → ℕ → Type 0
+Along xs start i = (i ≡ start) ⊎ name.Track xs (start + 1) i
+
+resume : (xs : List ℕ) (start i n : ℕ) → Along xs start i → i < length xs → get_elem? xs i ≡ Some n →
+    ¬ (letter n ≡ 0) → Along xs start (i + 1)
+resume xs start i n (inl first) inside found nz = inr (subst (name.Track xs (start + 1))
+    (λ k. sym first k + 1) (name.scan_begin xs (start + 1)))
+resume xs start i n (inr trail) inside found nz = inr (name.scan_more xs (start + 1) i (i + 1) 1 trail
+    (n, 1, inside, found, continued n nz, inl (refl, refl)) (grind) (grind only inside) refl)
+
+abbrev NoQuote : ℕ → Type 0
+NoQuote n = ¬ Pair n 34 39
+
+unquoted : (xs : List ℕ) (start j i n : ℕ) (src : Bytes) (p : Count) → xs ≡ source src → start + 1 ≡ count p →
+    name.Scan xs (start + 1) j → NoQuote (get_or xs j 0) → NoQuote (get_or xs start 0) →
+    Along xs start i → i < length xs → get_elem? xs i ≡ Some n → NoQuote n
+unquoted xs start j i n src p same pos scan end first (inl at) inside found quote =
+    first (grind only (found, quote, at, get_elem?-eq-get_or xs 0 inside))
+unquoted xs start j i n src p same pos scan end first (inr trail) inside found quote =
+    let c = class_pair n 34 39 0 quote refl refl in
+    let stop = name.scan_stop xs (start + 1) i trail
+        (inl (n, 0, inside, found, c, inr (inl (refl, refl)))) in
+    let a = stop src p same pos in
+    let b = scan src p same pos in
+    let eq = a.2 ∙ ap count (unique index_code a.0 b.0 (sym a.1 ∙ b.1)) ∙ sym b.2 in
+    end (grind only (found, quote, eq, get_elem?-eq-get_or xs 0 inside))
+
+abbrev Look : List ℕ → ℕ → Type 0
+Look xs start = (q : ℕ × ℕ) × prefix.Scan xs start q × (v : ℕ) × ByteAt xs q.0 v × Quote v false
+
+past : (xs : List ℕ) (i : ℕ) → ¬ i < length xs → get_or xs i 0 ≡ 0
+past [] i out = refl
+past (x ∷ xs) zero out = absurd (grind only out)
+past (x ∷ xs) (suc i) out = past xs i (grind only out)
+
+finish : (xs : List ℕ) (start i flags : ℕ) → prefix.Track xs start i flags → ¬ i < length xs → Look xs start
+finish xs start i flags h out =
+    ((i, flags), prefix.prefix_end xs start (i, flags) h (inl out),
+     0, byte_model xs i 0 (sym (past xs i out)), quote_model 0 false (grind) refl)
+
+abbrev stop : ℕ → ℕ → Bool
+stop s b = eqb b 0 || cond (eqb (bit_and s b) 0) false true
+
+mod _ (xs : List ℕ) (start j : ℕ) (src : Bytes) (p q : Count) (same : xs ≡ source src)
+    (pos : start ≡ count p) (next : start + 1 ≡ count q) (scan : name.Scan xs (start + 1) j)
+    (end : NoQuote (get_or xs j 0)) (first : NoQuote (get_or xs start 0)) where
+  follow : (fuel i flags : ℕ) → length xs ≤ i + fuel → prefix.Track xs start i flags → Along xs start i → Look xs start
+  unfolding ByteAt
+  follow zero i flags room h trail = finish xs start i flags h (grind only room)
+  follow (suc fuel) i flags room h trail = elim (dec_lt i (length xs)) [
+    | no out ↦ finish xs start i flags h out
+    | yes inside ↦
+        let n = get_or xs i 0 in
+        let found = get_elem?-eq-get_or xs 0 inside in
+        let read = byte_model xs i n refl in
+        let a = h src p same pos in
+        let x = read src a.0 same a.2 in
+        let bound : n ≤ 255 = grind only (x.2, from_lt (byte x.0) 256 x.0.bv.to_fin.is_lt.out) in
+        let flag = exact-prefix_letter n (letter n) (bound, refl) in
+        let done : (stop flags (letter n) ≡ true) ⊎ (stop flags (letter n) ≡ false) = grind in
+        elim done [
+          | inl last ↦
+              let free = unquoted xs start j i n src q same next scan end first trail inside found in
+              ((i, flags), prefix.prefix_end xs start (i, flags) h (inr (letter n, (n, inside, found, flag), last)),
+                n, read, quote_model n false bound (grind only free))
+          | inr more ↦
+              let moved = prefix.prefix_more xs start i flags (i + 1) (bit_or flags (letter n)) (letter n)
+                    h (n, inside, found, flag) more refl refl in
+              follow fuel (i + 1) (bit_or flags (letter n)) (grind only room) moved
+                  (resume xs start i n trail inside found (grind only more))
+        ]
+  ]
+
+pub batch_word : (xs : List ℕ) (old new : rt.lexer-Lexer) (n j : ℕ) (src : Bytes) (p : Count) →
+    xs ≡ source src → old.pos ≡ count p → old.pos < length xs → get_elem? xs old.pos ≡ Some n → ascii n ≡ true →
+    name.Scan xs (old.pos + 1) j → ¬ (get_or xs j 0 ≡ 34) → ¬ (get_or xs j 0 ≡ 39) →
+    Named xs old new (Ok tt) j → Word xs old new (Ok tt) n
+batch_word xs old new n j src p same pos inside found alpha scan a b named =
+    let q = increment byte_code byte src p (grind only (inside, same, pos, raw src)) in
+    let first : NoQuote (get_or xs old.pos 0) = grind only (alpha, found, get_elem?-eq-get_or xs 0 inside) in
+    let end : NoQuote (get_or xs j 0) = grind only (a, b) in
+    let zero_or : (letter n ≡ 0) ⊎ (¬ (letter n ≡ 0)) = grind in
+    (letter n, exact-prefix_letter n (letter n) (grind only alpha, refl), elim zero_or [
+      | inl z ↦ inl z
+      | inr nz ↦
+          let look = follow xs old.pos j src p q.0 same pos ((λ i. pos i + 1) ∙ q.2) scan end first
+          (length xs) old.pos 0 (grind) (prefix.prefix_begin xs old.pos) (inl refl) in
+          inr (nz, look.0, look.1, look.2, look.3, look.4)
+    ], j, scan, named)

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import native_actions
 import native_atoms
+import native_batch
 import native_binary
 import native_bytes
 import native_check
@@ -5929,7 +5930,29 @@ class ImplementationLinks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "tokenize.startup_model"):
                 native_model.prepare(None, None, self.root)
             native_model.token_startup(self.root)
+            with self.assertRaisesRegex(ValueError, "tokenize_batched.startup_model"):
+                native_model.prepare(None, None, self.root)
+            native_batch.attach(self.root, native_model.paths)
             native_model.prepare(None, None, self.root)
+
+    def test_batched_tokenizer_links_every_exit_and_loop_step(self):
+        self.public_package()
+        native_model.token_startup(self.root)
+        native_batch.attach(self.root, native_model.paths)
+        source = (self.root / "src/lexer.rt").read_text()
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", source).split())
+        self.assertIn("ensures model { batchlex.Batch source.now state.old state.new result }", source)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-checked", "-in_err-state", "-in_err-batch_step", ""):
+            clause = f"lexer-tokenize_batched-returns{branch}-clause-startup_model known = public_tokens "
+            self.assertEqual(proof.count(clause), 1)
+        for branch in ("-then-context_levels-ne0", "-in_err-lex_line_start", "-in_10", "-then-is_quote",
+                       "-in_9", "-else-byte-eq58", "-in_err-open", "-in_err-open-2", "-in_err-open-3",
+                       "-in_err-close", "-in_err-close-2", "-in_err-close-3", ""):
+            self.assertEqual(proof.count(f"\nlexer-batch_step-returns{branch}-clause-model known ="), 1)
+        for suffix in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8"):
+            self.assertEqual(proof.count(f"\nlexer-batch_step-loop-state-preserved{suffix} known ="), 1)
 
     def test_owned_file_preserves_the_pattern_flag_and_raw_input(self):
         self.public_package()
@@ -5947,6 +5970,7 @@ class ImplementationLinks(unittest.TestCase):
     def test_public_contracts_reject_wrong_scope_and_weakened_statements(self):
         self.public_package()
         native_model.token_startup(self.root)
+        native_batch.attach(self.root, native_model.paths)
         native_model.check_public_contracts(self.root)
         for (file, name), clauses in native_model.PUBLIC_CONTRACTS.items():
             path = self.root / f"src/{file}.rt"

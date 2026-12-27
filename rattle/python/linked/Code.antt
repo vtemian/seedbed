@@ -50,7 +50,7 @@ reset s = record s { at_line_start = false }
 abbrev active : State → Bool
 active s = s.at_line_start && eqb s.depth 0
 
-abbrev Prefix : List ℕ → State → State → Type 0
+abbrev pub Prefix : List ℕ → State → State → Type 0
 Prefix xs old mid =
     ((active old ≡ true) × start.Checked xs old mid (Ok tt) × Stable old mid) ⊎ ((active old ≡ false) × (mid ≡ old))
 
@@ -95,7 +95,7 @@ abbrev rest : Bytes → model.Lexer → Op
 rest src s = bind ⦃cα = result_code index_code⦄ ⦃cβ = code⦄ (scan_blanks src s.pos)
     (check index_code s (tail src s))
 
-abbrev Ending : List ℕ → State → State → checked.Native → blanks.Native → Type 0
+abbrev pub Ending : List ℕ → State → State → checked.Native → blanks.Native → Type 0
 Ending xs old new r (Err e) = (new ≡ old) × (r ≡ Err e)
 Ending xs old new r (Ok j) =
     let t = record old { pos = j } in
@@ -170,7 +170,7 @@ choose src s true flag =
           (λ p. absurd (grind only (h, ap count (≡ᵖ_elim Count index_code x zero p)))) Op c a b
     ] refl
 
-abbrev Cases : List ℕ → State → State → checked.Native → Type 0
+abbrev pub Cases : List ℕ → State → State → checked.Native → Type 0
 Cases xs old new r =
     ((e : rt.error-LexError) × (active old ≡ true) × start.Checked xs old new (Err e) × (r ≡ Err e)) ⊎
     ((mid : State) × Prefix xs old mid × Remainder xs (clear mid) new r)
@@ -253,7 +253,21 @@ frame xs old new r (inr good) ready ok =
     (rest.0 ∙ first.0, rest.1 ∙ first.1)
 
 abbrev pub Checked : List ℕ → State → State → checked.Native → Type 0
-Checked xs old new r = Lex xs old new r × Direct xs old new r × (Covered xs old → r ≡ Ok tt → Stable old new)
+Checked xs old new r = Lex xs old new r × Direct xs old new r × (Covered xs old → r ≡ Ok tt → Stable old new) ×
+    Cases xs old new r
 
 pub code_model : (xs : List ℕ) (old new : State) (r : checked.Native) → Cases xs old new r → Checked xs old new r
-code_model xs old new r h = (compare xs old new r h, direct xs old new r h, frame xs old new r h)
+code_model xs old new r h = (compare xs old new r h, direct xs old new r h, frame xs old new r h, h)
+
+pub resumed : (xs : List ℕ) (s t : State) (r : checked.Native) → s.at_line_start ≡ false → Checked xs s t r →
+    (v : blanks.Native) × Output xs s t r v
+resumed xs s t r off h = elim h.3 [
+  | inl bad ↦ absurd (grind only (off, bad.1))
+  | inr good ↦
+      let same : good.0 ≡ s = elim good.1 [
+        | inl run ↦ absurd (grind only (off, run.0))
+        | inr skip ↦ skip.1
+      ] in
+      let eq = ap clear same ∙ (λ i. record s { at_line_start = sym off i }) in
+      (good.2.0, subst (λ u. Output xs u t r good.2.0) eq good.2.2)
+]

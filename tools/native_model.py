@@ -10,6 +10,7 @@ from pathlib import Path
 import link_rattle as link
 import native_actions
 import native_atoms
+import native_batch
 import native_binary
 import native_bytes
 import native_cases
@@ -2652,6 +2653,9 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 PUBLIC_CONTRACTS = {
     ("lexer", "tokenize"): {
+        "startup_model": "Whole.Public source.now result",
+    },
+    ("lexer", "tokenize_batched"): {
         "startup_model": "Whole.Public source.now result",
     },
     ("parser", "parse_rule"): {
@@ -9006,6 +9010,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "Trace", "TextContext", "FieldContext", "ReplaceContext", "Blanks", "Stack", "Saves", "Capacity", "Indent",
                "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
+               "BatchPrefix", "BatchTokens", "BatchLex",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "DictDisplay", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
@@ -9406,6 +9411,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     decode_widths(target)
     source_text(target)
     token_startup(target)
+    native_batch.attach(target, paths)
     declaration_runs(target)
     lexer_start(target)
     implicit_line(target)

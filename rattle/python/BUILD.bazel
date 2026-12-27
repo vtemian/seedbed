@@ -57,3 +57,8 @@ rattle_test(
     name = "tree_reuse",
     crate = ":tree",
 )
+
+rattle_test(
+    name = "token_batches",
+    crate = ":tokens",
+)

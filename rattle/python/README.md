@@ -11,7 +11,7 @@ From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh
 bazel build :tokens :tree :bench
-bazel test :unit :rules :project_batches
+bazel test :unit :rules :project_batches :tree_reuse :token_batches
 ../bazel-bin/python/tokens ../../tools/diff_tokens.py
 ../bazel-bin/python/tree ../../tools/diff_ast.py
 python3.14 ../../tools/bench.py --binary ../bazel-bin/python/bench
@@ -40,9 +40,11 @@ directory containing `bootstrap.sh`.
 `tokenize_batched` accepts one source file and returns the full token stream.
 It reads runs of ordinary names, spaces, brackets and punctuation in a loop.
 A newline ends the run. Interpolation and ambiguous spellings use the existing
-lexer routines. The native contracts cover progress, encoding, source text
-and EOF. The unit tests compare tokens and lexical errors with `tokenize`.
-The linked whole-parser proof still uses `tokenize`.
+lexer routines. Both tokenizer entry points have the linked `Whole.Public`
+contract. When twice the input length plus two fits in `usize`,
+`Whole.tokenize_agree` proves that they return identical token kinds and byte
+ranges or the same error variant and offset. The `token_batches` tests cover
+transitions into the ordinary lexer, including errors after runs of spaces.
 
 ## Reusing parser buffers
 
@@ -74,6 +76,11 @@ allows the parser to skip the complex-pattern check. The reusable path
 checks the tokens before consuming them, but a parse error takes precedence
 over the saved token error. The `tree_reuse` test compares decoded trees
 and errors across calls that share storage.
+
+For inputs where twice the byte length plus four fits in `usize`,
+`Whole.checked_agree` combines these contracts. After either tokenizer
+succeeds, the other returns the same tokens and any two of the checked
+parsers return the same projected tree or the same error.
 
 ## Packed benchmark package
 
@@ -2384,8 +2391,18 @@ empty stack rules out entry into a format specification at a colon
 or a field close at a right brace, even after indentation and blank
 scanning.
 
+`linked/BatchLex.antt` relates the inner loop of `batch_step` to the
+ordinary loop. A pending step records the state before indentation and
+the spaces read since. A token completes the step. At EOF the proof
+distinguishes a pending scan of trailing spaces from a step already
+completed by the final token. If scanning fails, only the error is
+observable. The ordinary and batched cursors can differ in that case.
+`linked/BatchPrefix.antt` follows a possible string prefix alongside
+the name scan. A quote after the prefix forces the name scan to stop
+at that quote, where the fast path already calls the ordinary lexer.
+
 `Whole.tokenize_correct` proves that for every source where twice
-the byte count plus two fits in `usize`, the native tokenizer returns
+the byte count plus two fits in `usize`, either native tokenizer returns
 exactly the specification's tokens or error. This includes failed
 line joins, malformed UTF-8 and transitions between code and string text.
 `linked/Whole.antt` specializes this result to the complete token
@@ -4027,8 +4044,8 @@ bound and a successful specified tokenization. The raw result satisfies
 and `pass pass\n`.
 
 `linked/Whole.antt` constructs an extracted input slice for every
-native call to `tokenize`. It uses the byte and length bounds that
-Rattle supplies at all four returns. The new `Public` contract
+native call to `tokenize` or `tokenize_batched`. It uses the byte and
+length bounds that Rattle supplies at each return. The `Public` contract
 therefore needs no caller-supplied slice to compare a text or encoding
 failure with `Spec.Lexical.tokens` under the lexical size bound.
 

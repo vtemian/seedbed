@@ -1,0 +1,145 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Blanks as blanks
+use Rattle.seedbed_python.specs.Code as code
+use Rattle.seedbed_python.specs.LineStart as line
+use Rattle.seedbed_python.specs.Trivia as trivia
+from Rattle.seedbed_python.specs.Contexts use context_model
+from Rattle.seedbed_python.specs.LexStep use Step, lex_step_model
+from Rattle.seedbed_python.specs.Lines use ReadsBlanks, between_tokens, starts_gap
+from Rattle.seedbed_python.specs.Restore use Fits
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TextContext use text_model
+from Rattle.seedbed_python.specs.TokenStartup use Loop, Outcome, keep_entry, stopped
+from RattleGenerated.Prelude use List, [], ◌∷◌, Ok, Err, None, Some, true, false, eqb, ◌&&◌, ◌⊎◌, inl, inr
+from native.List use length, get_or, get_elem?, get_elem?-eq-get_or
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev After : List ℕ → State → Native → Type 0
+After xs t (Ok _) = Loop xs t
+After xs t (Err e) = Outcome xs (Err e)
+
+abbrev pub Batch : List ℕ → State → State → Native → Type 0
+Batch xs old t r = Loop xs old → After xs t r
+
+pub advance : (xs : List ℕ) (s t : State) → Loop xs s → Batch xs s t (Ok tt) → Loop xs t
+advance xs s t h call = call h
+
+pub failed : (xs : List ℕ) (s t : State) (e : rt.error-LexError) → Loop xs s → Batch xs s t (Err e) → Outcome xs (Err e)
+failed xs s t e h call = call h
+
+pub batch_plain : (xs : List ℕ) (s t : State) (r : Native) → s.pos < length xs → Step xs s t r →
+    Fits t → (r ≡ Ok tt → s.pos < t.pos) → Batch xs s t r
+batch_plain xs s t (Ok tt) more call fits moved h = keep_entry xs s t h more fits (moved refl) call
+batch_plain xs s t (Err e) more call fits moved h = stopped xs s t e h more call
+
+ordinary : (xs : List ℕ) (s t : State) (r : Native) → s.context_levels ≡ 0 → s.pos + 3 ≤ 18446744073709551615 →
+    code.Cases xs s t r → Step xs s t r
+ordinary xs s t r empty room cases =
+    let text = text_model s None (None, context_model s None (grind only empty), refl) in
+    lex_step_model xs s t r None text room (inr (refl, code.code_model xs s t r cases))
+
+pub batch_line_error : (xs : List ℕ) (old t : State) (e : rt.error-LexError) → old.pos < length xs →
+    old.pos + 3 ≤ 18446744073709551615 → old.context_levels ≡ 0 → (old.at_line_start && eqb old.depth 0) ≡ true →
+    line.Checked xs old t (Err e) → Batch xs old t (Err e)
+batch_line_error xs old t e more room empty active check h = stopped xs old t e h more
+    (ordinary xs old t (Err e) empty room (inl (e, active, check, refl)))
+
+abbrev Extend : List ℕ → ℕ → ℕ → Type 0
+Extend xs start i = (v : blanks.Native) → ReadsBlanks xs i v → ReadsBlanks xs start v
+
+space : (xs : List ℕ) (i : ℕ) → i < length xs → get_or xs i 0 ≡ 32 → Extend xs i (i + 1)
+unfolding between_tokens
+space xs i more eq v read zero enough = absurd (grind only (more, enough))
+space xs i more eq v read (suc n) enough = grind only (eq, read n (grind only enough))
+
+stop : (xs : List ℕ) (i : ℕ) → starts_gap (get_or xs i 0) ≡ false → ReadsBlanks xs i (Ok i)
+unfolding between_tokens
+stop xs i h zero enough = refl
+stop xs i h (suc n) enough = grind only h
+
+past : (xs : List ℕ) (i : ℕ) → length xs ≤ i → get_or xs i 0 ≡ 0
+past [] i h = refl
+past (x ∷ xs) zero h = absurd (grind only h)
+past (x ∷ xs) (suc i) h = past xs i (grind only h)
+
+abbrev Pending : List ℕ → State → Type 0
+Pending xs s = (origin mid : State) × Loop xs origin × (origin.context_levels ≡ 0) × (origin.pos ≤ s.pos) ×
+    ((origin.pos < length xs) ⊎ (origin ≡ s)) × code.Prefix xs origin mid ×
+    (s ≡ record (code.clear mid) { pos = s.pos }) × Extend xs mid.pos s.pos
+
+abbrev pub Inside : List ℕ → State → State → Type 0
+Inside xs old s = (s.context_levels ≡ 0) × (s.at_line_start ≡ false) ×
+    (length xs + 2 ≤ 18446744073709551615) × (Loop xs old → Pending xs s)
+
+pub batch_begin : (xs : List ℕ) (old mid s : State) → old.pos < length xs → length xs + 2 ≤ 18446744073709551615 →
+    old.context_levels ≡ 0 → code.Prefix xs old mid → old.pos ≤ mid.pos → s ≡ code.clear mid → Inside xs old s
+batch_begin xs old mid s more room empty prefix moved eq =
+    let level : mid.context_levels ≡ 0 = elim prefix [
+      | inl run ↦ run.2.0 ∙ empty
+      | inr skip ↦ grind only (skip.1, empty)
+    ] in
+    subst (Inside xs old) (sym eq)
+      (level, refl, room, λ h. (old, mid, h, empty, moved, inl more, prefix, refl, λ v read. read))
+
+pub batch_space : (xs : List ℕ) (old s t : State) → Inside xs old s → s.pos < length xs →
+    get_elem? xs s.pos ≡ Some 32 → t ≡ record s { pos = s.pos + 1 } → Inside xs old t
+batch_space xs old s t h more found eq =
+    let blank = space xs s.pos more (grind only (found, get_elem?-eq-get_or xs 0 more)) in
+    subst (Inside xs old) (sym eq) (h.0, h.1, h.2, λ init.
+        let p = h.3 init in
+        (p.0, p.1, p.2, p.3, grind only p.4, inl (grind only (p.4, more)), p.6,
+          (λ i. record (p.7 i) { pos = s.pos + 1 }), λ v read. p.8 v (blank v read)))
+
+mod _ (xs : List ℕ) (s t : State) (r : Native) (p : Pending xs s) (more : p.0.pos < length xs)
+    (room : length xs + 2 ≤ 18446744073709551615) where
+  run : (v : blanks.Native) → ReadsBlanks xs s.pos v → code.Ending xs s t r v → Fits t →
+      (r ≡ Ok tt → p.0.pos < t.pos) → After xs t r
+  run (Ok j) read end fits moved =
+      let a = p.8 (Ok j) read in
+      let b = subst (λ u. code.Ending xs u t r (Ok j)) p.7 end in
+      let step = ordinary xs p.0 t r p.3 (grind only (more, room))
+          (inr (p.1, p.6, (Ok j, blanks.blanks_model xs p.1.pos (Ok j) a, (a, b)))) in
+      batch_plain xs p.0 t r more step fits moved p.2
+  run (Err e) read end fits moved =
+      let a = p.8 (Err e) read in
+      let step = ordinary xs p.0 (code.clear p.1) (Err e) p.3 (grind only (more, room))
+          (inr (p.1, p.6, (Err e, blanks.blanks_model xs p.1.pos (Err e) a, (a, (refl, refl))))) in
+      subst (After xs t) (sym end.1) (stopped xs p.0 (code.clear p.1) e p.2 more step)
+
+pub batch_token : (xs : List ℕ) (old s t : State) (r : Native) (n : ℕ) → Inside xs old s →
+    s.pos < length xs → get_elem? xs s.pos ≡ Some n → starts_gap n ≡ false → trivia.Checked xs s t r →
+    Fits t → (r ≡ Ok tt → s.pos < t.pos) → Batch xs old t r
+batch_token xs old s t r n h more found nongap tok fits moved init =
+    let p = h.3 init in
+    let read = stop xs s.pos (grind only (nongap, found, get_elem?-eq-get_or xs 0 more)) in
+    run xs s t r p (grind only (p.4, more)) h.2 (Ok s.pos) read (inl (more, tok)) fits
+        (λ ok. grind only (p.4, moved ok))
+
+pub batch_code : (xs : List ℕ) (old s t : State) (r : Native) → Inside xs old s → s.pos < length xs →
+    code.Checked xs s t r → Fits t → (r ≡ Ok tt → s.pos < t.pos) → Batch xs old t r
+batch_code xs old s t r h more lex fits moved init =
+    let p = h.3 init in
+    let a = code.resumed xs s t r h.1 lex in
+    run xs s t r p (grind only (p.4, more)) h.2 a.0 a.1.0 a.1.1 fits (λ ok. grind only (p.4, moved ok))
+
+pub batch_end : (xs : List ℕ) (old t : State) → Inside xs old t → length xs ≤ t.pos → Fits t → Batch xs old t (Ok tt)
+batch_end xs old t h last fits init =
+    let p = h.3 init in
+    elim p.5 [
+      | inl more ↦ run xs t t (Ok tt) p more h.2 (Ok t.pos) (stop xs t.pos (grind only (past xs t.pos last)))
+            (inr (last, refl, refl)) fits (λ _. grind only (more, last))
+      | inr same ↦ subst (Loop xs) same p.2
+    ]
+
+pub batch_more : (xs : List ℕ) (old s t : State) (n : ℕ) → Inside xs old s → s.pos < length xs →
+    get_elem? xs s.pos ≡ Some n → starts_gap n ≡ false → trivia.Checked xs s t (Ok tt) → Fits t →
+    s.pos < t.pos → t.context_levels ≡ 0 → t.at_line_start ≡ false → Inside xs old t
+batch_more xs old s t n h more found nongap tok fits moved empty off =
+    (empty, off, h.2, λ init.
+      let done = batch_token xs old s t (Ok tt) n h more found nongap tok fits (λ _. moved) init in
+      (t, t, done, empty, grind, inr refl, inr (grind only off, refl),
+        (λ i. record t { at_line_start = off i }), λ v read. read))
