@@ -159,7 +159,7 @@ test('covered rules identify actual contracts', () => {
     ['condition', 'Result'], ['parse_sequence', 'Commas'],
     ['required_statement', 'BodyResult'], ['parse_control', 'ControlResult'], ['parse_block', 'BlockResult'],
     ['expression_statement', 'ExpressionResult'], ['parse_jump', 'JumpResult'],
-    ['parse_try', 'HandlerResult'], ['parse_for', 'IterationResult']
+    ['parse_try', 'HandlerResult'], ['parse_for', 'IterationResult'], ['parse_switch', 'SelectionResult']
   ]) {
     const changed = table.replace(`,grammar=PhraseGrammar.${relation}`, '')
     assert.throws(() => inventory(changed), new RegExp('Unlisted grammar clause ' + name + ' grammar'))

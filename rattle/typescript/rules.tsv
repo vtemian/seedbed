@@ -67,7 +67,7 @@ condition	composition	derivation=Statements.Condition,run=Links.Run,grammar=Phra
 parse_control	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.ControlResult	FlowDriver.total
 required_statement	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.BodyResult	EvaluationDriver.require
 parse_for	composition	derivation=Statements.Derive,run=Links.Run,choice=VariableLoop.Meaning,grammar=PhraseGrammar.IterationResult	LoopDriver.total
-parse_switch	composition	derivation=Statements.Derive,run=Links.Run	SwitchDriver.total
+parse_switch	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.SelectionResult	SwitchDriver.total
 parse_try	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.HandlerResult	HandlerDriver.total
 parse_jump	composition	derivation=Statements.Jump,run=Links.Run,agreement=Functional.JumpAgreement,grammar=PhraseGrammar.JumpResult	JumpDriver.total
 module_name	terminal	transition=Grammar.Module	TerminalDriver.module-name
