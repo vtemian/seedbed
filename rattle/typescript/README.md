@@ -2065,10 +2065,20 @@ compares 516 cases across TS and TSX.
 An unterminated block comment cannot begin the optional operand of
 `return` or the label of `break` or `continue`. At a function or method
 signature, a missing body also gives priority to the comment error.
-The `trailing-comment` group compares 550 cases, including closed
+The `trailing-comment` group compares 656 cases, including closed
 comments, unterminated strings and required operands of `throw`.
-Line breaks within an unfinished comment after `throw` are still a
-separate difference from the compiler.
+
+[Lexeme.Flag](specs/Lexeme.antt) also accounts for a line break
+inside the last comment when the scanner reports an error. For
+`throw /*π\nΩ` with a literal newline, the compiler reports TS1010
+at the end of the comment. Without the newline, the missing operand
+comes first. [LookProof](specs/LookProof.antt) proves that a fresh
+scan and selection from the raw token stream give the same token
+and line flag, including when scanning restarts after a prefix.
+The `comment-line` group checks the compiler scanner's flag directly
+and compares 144 parser results in TS and TSX. It covers CR, LF,
+CRLF, U+2028 and U+2029, with U+0085, vertical tab, form feed and
+an empty separator as controls.
 
 [RequiredGrammar](specs/RequiredGrammar.antt) specifies the statement
 after a header or label. The ordinary alternative requires a child

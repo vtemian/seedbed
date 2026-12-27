@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use Bool, List, ℕ, length, [], ◌∷◌, ◌++◌, true, false, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use Raw, Trail, begin, next, Leading, empty, skip, Look, found
-from Rattle.seedbed_typescript.specs.Tokens use SingleLine, Significant
+from Rattle.seedbed_typescript.specs.Lexeme use Raw, Trail, begin, next, Leading, empty, skip, Flag, Look, found
+from Rattle.seedbed_typescript.specs.Tokens use Significant
 use Rattle.seedbed_typescript.specs.RawProof as raw
 from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Tokens, eof, split
 from std.List use append_assoc
@@ -11,11 +11,10 @@ Visible t = t.code ≡ 0 → (t.kind < 2) ⊎ (8 < t.kind)
 
 abbrev Trivia : List ℕ → Token → Bool → Bool → Type 0
 Trivia s t old new =
-    2 ≤ t.kind × t.kind ≤ 8 × t.code ≡ 0 ×
-    ((new ≡ true) ↔ ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s t.start t.end))))
+    2 ≤ t.kind × t.kind ≤ 8 × t.code ≡ 0 × Flag s t old new
 
 data Read (s : List ℕ) (out : Token) (line : Bool) : ℕ → Bool → Type 0 where
-    stop : {i : ℕ} {old : Bool} → Raw s i out → Visible out → old ≡ line → Read s out line i old
+    stop : {i : ℕ} {old : Bool} → Raw s i out → Visible out → Flag s out old line → Read s out line i old
     more : {i : ℕ} {old new : Bool} {t : Token} →
         Raw s i t → Trivia s t old new → Read s out line t.end new → Read s out line i old
 
@@ -27,11 +26,11 @@ rewind (skip pre d lo hi clean flag) r =
 
 read : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} →
     Look s start t line → Read s t line start false
-read (found pre d sig) = rewind pre (stop d sig.6 refl)
+read (found pre d (sig, flag)) = rewind pre (stop d sig.6 flag)
 
 same-read : {s : List ℕ} {t u : Token} {a b : Bool} {i : ℕ} {old : Bool} →
     Read s t a i old → Read s u b i old → t ≡ u × a ≡ b
-same-read (stop x _ p) (stop y _ q) = (raw.unique x y, grind only (p, q))
+same-read (stop x _ p) (stop y _ q) = (raw.unique x y, grind only (raw.unique x y, p, q))
 same-read (stop x visible _) (more y trivia _) = absurd (grind only (raw.unique x y, visible, trivia))
 same-read (more x trivia _) (stop y visible _) = absurd (grind only (raw.unique x y, visible, trivia))
 same-read {s} {u = u} {b = b} (more {new = m} {t} x h p) (more y k q) =
@@ -43,16 +42,16 @@ pub unique : {s : List ℕ} {i : ℕ} {t u : Token} {a b : Bool} →
 unique left right = same-read (read left) (read right)
 
 pub data Select (s : List ℕ) : List Token → Bool → Token → Bool → Type 0 where
-    take : {t : Token} {ts : List Token} {old : Bool} →
-        Visible t → Select s (t ∷ ts) old t old
+    take : {t : Token} {ts : List Token} {old line : Bool} →
+        Visible t → Flag s t old line → Select s (t ∷ ts) old t line
     pass : {t u : Token} {ts : List Token} {old new line : Bool} →
         Trivia s t old new → Select s ts new u line → Select s (t ∷ ts) old u line
 
 pub selection-unique : {s : List ℕ} {ts : List Token} {old : Bool} {t u : Token} {a b : Bool} →
     Select s ts old t a → Select s ts old u b → t ≡ u × a ≡ b
-selection-unique (take _) (take _) = (refl, refl)
-selection-unique (take vis) (pass h _) = absurd (grind only (vis, h))
-selection-unique (pass h _) (take vis) = absurd (grind only (vis, h))
+selection-unique (take _ p) (take _ q) = (refl, grind only (p, q))
+selection-unique (take vis _) (pass h _) = absurd (grind only (vis, h))
+selection-unique (pass h _) (take vis _) = absurd (grind only (vis, h))
 selection-unique {s} {u = u} {b = b} (pass {ts = ts} {new = m} h x) (pass k y) =
     let tail : Select s ts m u b = grind only (h.3, k.3, y) in
     selection-unique x tail
@@ -60,11 +59,11 @@ selection-unique {s} {u = u} {b = b} (pass {ts = ts} {new = m} h x) (pass k y) =
 choose : {s : List ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} {ts : List Token} →
     Read s t line i old → Walk s (length s) i ts →
     Select s (ts ++ [ eof (length s) ]) old t line
-choose {s} {t} (stop d vis eq) done =
+choose {s} {t} (stop d vis flag) done =
     let last : t ≡ eof (length s) = grind only (d.0, d.1 (grind)) in
-    rw eq (rw last (take (grind only (vis, last))))
-choose (stop d vis eq) (item a _ _) =
-    rw eq (rw (raw.unique a d) (take vis))
+    rw last (take (grind only (vis, last)) (grind only (flag, last)))
+choose (stop d vis flag) (item a _ _) =
+    rw (raw.unique a d) (take vis flag)
 choose (more d h _) done = absurd (grind only (d.1 (grind), h.0))
 choose (more d h tail) (item {rest = ts} a _ w) =
     let same = raw.unique a d in
@@ -93,7 +92,7 @@ Inspected s i old t line =
 
 inspect : {s : List ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
     Read s t line i old → Inspected s i old t line
-inspect (stop d vis eq) = ([], rw (← d.0) done, rw (← d.0) at d, rw eq (take vis))
+inspect (stop d vis flag) = ([], rw (← d.0) done, rw (← d.0) at d, take vis flag)
 inspect (more {t = u} d trivia rest) =
     let tail = inspect rest in
     (u ∷ tail.0, item d (grind only (d.1, trivia.0)) tail.1, tail.2, pass trivia tail.3)
@@ -114,20 +113,20 @@ limits {s} (skip {i} pre d lo _ _ _) =
 
 resume : {s : List ℕ} {start : ℕ} {t : Token} {line : Bool} {i : ℕ} {old : Bool} →
     Leading s start i old → Read s t line i old → Look s start t line
-resume {s} {i = i} pre (stop d vis eq) =
+resume {s} {i = i} pre (stop d vis flag) =
     let cases : i < length s ⊎ length s ≤ i = grind in
-    found (rw (← eq) pre) d (elim cases [
+    found pre d (elim cases [
       | inl lt ↦ grind only (limits pre, d.0, (d.2 lt).0, (d.2 lt).1, (d.2 lt).2, vis)
       | inr end ↦ grind only (limits pre, d.0, end, d.1 end, vis)
-    ])
+    ], flag)
 resume pre (more d h tail) =
     resume (skip pre d h.0 h.1 h.2 (rw (← d.0) h.3)) tail
 
 read-back : {s : List ℕ} {stop i : ℕ} {xs : List Token} {last t : Token} {old line : Bool} →
     Walk s stop i xs → Raw s stop last → Select s (xs ++ [ last ]) old t line → Read s t line i old
-read-back done d (take visible) = stop d visible refl
+read-back done d (take visible flag) = stop d visible flag
 read-back done _ (pass _ bad) = elim bad [ ]
-read-back (item x _ _) _ (take visible) = stop x visible refl
+read-back (item x _ _) _ (take visible flag) = stop x visible flag
 read-back (item x _ tail) d (pass h rest) = more x h (read-back tail d rest)
 
 pub inspected : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
@@ -142,7 +141,7 @@ window {s} w =
 
 pub significant : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Look s i t line → Significant (length s) i t
-significant (found _ _ sig) = sig
+significant (found _ _ (sig, _)) = sig
 
 abbrev pub Exact : List ℕ → ℕ → Token → Bool → Type 0
 Exact s i t a = Look s i t a × ((u : Token) (b : Bool) → Look s i u b → t ≡ u × a ≡ b) ×

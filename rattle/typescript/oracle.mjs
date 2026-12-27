@@ -222,7 +222,7 @@ function generatedFixtures(test, recovery = false) {
         'namespace A { function f()', 'function F(){function f()', 'class C { f():void', 'class C { get a():A',
         'let f = function f():any', 'interface X { f()'
       ]
-      const tails = ['/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad', ' /** ']
+      const tails = ['/*', ' /*bad', '\n/*π', ' /*ok*/ /*bad', ' /*\n', ' /** ']
       for (const [i, head] of heads.entries()) {
         for (const [j, tail] of tails.entries()) {
           for (const ext of ['.ts', '.tsx']) example('trailing-comment-' + i + '-' + j, head + tail, 1, ext)
@@ -236,6 +236,21 @@ function generatedFixtures(test, recovery = false) {
       ]
       for (const [i, [source, status]] of controls.entries()) {
         for (const ext of ['.ts', '.tsx']) example('trailing-comment-control-' + i, source, status, ext)
+      }
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'comment-line') {
+      const endings = ['\n', '\r', '\r\n', '\u2028', '\u2029', '', '\u0085', '\v', '\f']
+      for (const [i, sep] of endings.entries()) {
+        const comment = '/*π' + sep + 'Ω'
+        const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, comment)
+        if (scanner.scan() !== ts.SyntaxKind.EndOfFileToken || scanner.hasPrecedingLineBreak() !== (i < 5)) {
+          throw Error('unexpected compiler line flag for ' + JSON.stringify(sep))
+        }
+        const heads = ['throw', 'if(x) throw', 'function f(){throw', 'throw\n', 'return', 'x +', 'x;', 'if(a)']
+        for (const [j, head] of heads.entries()) {
+          for (const ext of ['.ts', '.tsx']) example('comment-line-' + i + '-' + j, head + ' ' + comment, 1, ext)
+        }
       }
       if (recovery) return
     }
@@ -2941,7 +2956,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

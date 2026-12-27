@@ -228,7 +228,7 @@ parser-significant-loop-t-preserved known =
 
 pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
 parser-significant-returns-then-code-ne0-clause-trace known =
-    look.exact (scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements))
+    look.exact (scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling.0 (grind with_elements, grind))
 
 pub parser-significant_in-returns-then-kind-eq42-clause-scan {𝓁} :
     parser-significant_in-returns-then-kind-eq42-clause-scan-goal {𝓁}

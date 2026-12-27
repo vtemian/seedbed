@@ -32,9 +32,10 @@ no-trivia known (scan.skip {t} pre raw _ hi _ _) =
 
 pub brace-look : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Brace s i → scan.Look s i t line → Open i t × line ≡ false
-brace-look h (scan.found pre raw _) =
+brace-look h (scan.found pre raw (_, flag)) =
     let eq = no-trivia (λ t d. let k = (brace-raw h d).0 in grind only (k)) pre in
-    (brace-raw h (rw (← eq.0) raw), eq.1)
+    let token = brace-raw h (rw (← eq.0) raw) in
+    (token, grind only (eq.1, token.0, flag))
 
 abbrev pub Braces : List ℕ → ℕ → ℕ → Type 0
 Braces s i n = (j : ℕ) → j < n → Brace s (i + j)
