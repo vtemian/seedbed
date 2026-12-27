@@ -206,6 +206,7 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 #[total]
 pub fn parse_syntax(source: &[u8], tsx: bool, restricted: bool) -> Result<Result<Vec<Node>, (usize, usize, usize)>, Diagnostic>
     ensures exact { syntax.Exact source.now tsx restricted result }
+    ensures language { syntax.Language source.now tsx restricted result }
 {
     let nodes = parse_checked(source, tsx)?;
     if let Some(issue) = syntax_issue(&nodes, restricted) {

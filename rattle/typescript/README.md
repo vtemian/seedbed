@@ -123,6 +123,20 @@ An `Ok(Err(issue))` requires the unique first issue on the grammar tree.
 An `Ok(Ok(nodes))` requires the exact encoding of that tree and absence
 of all four issues. Declaration files use the separate two-step path above.
 
+[SyntaxFile.Language](specs/SyntaxFile.antt) removes the fixed depth from
+the result specification. For every input and both flags, the result has
+the following meaning exactly when it is free of depth exhaustion.
+
+- An outer error is an ordinary checked failure at some finite depth.
+- A clean result encodes a well-formed program derived at some finite
+  depth with no issue from the four rules above.
+- A syntax issue wins on a well-formed program derived at some finite depth.
+
+Each characterization works in both directions. The sufficient budget
+theorem rules out exhaustion when `7 + 8 × source bytes ≤ 256`. Longer
+files also have the stated meaning whenever the parser finishes without
+a depth error. This proof leaves the executable depth limit unchanged.
+
 The postfix test compares the wrapper's start with its operand's start.
 [TypeOperandAgreement.Classified](specs/TypeOperandAgreement.antt) retains
 the successful operand derivation in the [parse_operand result](specs/OperandResult.antt).
