@@ -1,7 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, annotation
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name
+use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 use Rattle.seedbed_typescript.specs.TypeBudget as budget
@@ -80,3 +81,13 @@ returned {cap} {a} {b} {r} d =
     conclude (annotation true true) a
         (λ limit c s proof. agreement limit {g = annotation true true a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (budget.result cap true a)
+
+abbrev pub PropertyName : ℕ → Parser → Parser → Step → Type 0
+PropertyName cap a b r = Checked property-name cap a b r (Ready cap 0 a)
+
+pub key : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (property-name a b r) → PropertyName cap a b r
+key {cap} {a} {b} {r} d =
+    conclude property-name a
+        (λ limit c s proof. agreement limit {g = property-name a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (binding.key cap a)

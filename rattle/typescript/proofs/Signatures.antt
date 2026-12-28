@@ -7,6 +7,7 @@ use Rattle.seedbed_typescript.specs.GenericFallback 256 as generic-fallback
 use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
@@ -289,6 +290,21 @@ pub parser-declaration-parse_property_name-returns-clause-derivation :
 parser-declaration-parse_property_name-returns-clause-derivation known =
     let group : links.Group 24 known.borrow-eat.new known.borrow-grouped.new (Ok tt) = grind in
     links.checked-property-name (rule.computed (grind) group.0 (grind)) group.1
+
+pub parser-declaration-parse_property_name-returns-then-not-eat-clause-grammar :
+    needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-grammar-goal
+parser-declaration-parse_property_name-returns-then-not-eat-clause-grammar known =
+    checked-phrase.key (parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation known).1
+
+pub parser-declaration-parse_property_name-returns-in_err-grouped-clause-grammar :
+    needs.parser-declaration-parse_property_name-returns-in_err-grouped-clause-grammar-goal
+parser-declaration-parse_property_name-returns-in_err-grouped-clause-grammar known =
+    checked-phrase.key (parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation known).1
+
+pub parser-declaration-parse_property_name-returns-clause-grammar :
+    needs.parser-declaration-parse_property_name-returns-clause-grammar-goal
+parser-declaration-parse_property_name-returns-clause-grammar known =
+    checked-phrase.key (parser-declaration-parse_property_name-returns-clause-derivation known).1
 
 pub parser-expression-parse_property-returns-in_err-parse_expr-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_expr-clause-derivation-goal

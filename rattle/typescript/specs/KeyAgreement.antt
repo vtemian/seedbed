@@ -1,8 +1,9 @@
-from RattleGenerated.Prelude use ℕ, Ok, Err, inl, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, inl, refl, ◌≡◌
 mod KeyAgreement (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use property-name
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Emit, Expect, close, mark
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
+from Rattle.seedbed_typescript.specs.Goals use property-name, seq, Calls, empty, one as request
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use Output, after, finish
@@ -39,3 +40,20 @@ derive {a} {b} (node (computed {q} {x} token group end) next) =
 pub success : {a b : Parser} {r : Step} → Run (property-name a b r) → r ≡ Ok tt → Meaning a b
 success {r = Err _} _ ok = absurd (grind only (ok))
 success {r = Ok _} d _ = derive d
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    plain : {b : Parser} → LiteralProperty a.token.kind → Emit (kind a.token.kind) a b → Match a b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 23) →
+        ¬ (LiteralProperty a.token.kind) → Reject 1003 a b e → Match a b (Err e)
+    broken : {q b : Parser} {e : Diagnostic} → Expect 23 a q (Ok tt) → Match a b (Err e)
+    unclosed : {q x b : Parser} {e : Diagnostic} → Expect 23 a q (Ok tt) →
+        Expect 24 (record x { no_in = q.no_in }) b (Err e) → Match a b (Err e)
+    complete : {q x y b : Parser} → Expect 23 a q (Ok tt) →
+        Expect 24 (record x { no_in = q.no_in }) y (Ok tt) → b ≡ close (mark a) 168 y → Match a b (Ok tt)
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (plain _ _) = empty
+calls (invalid _ _ _) = empty
+calls (broken {q} {b} {e} _) = request (seq true (record q { no_in = false }) b (Err e))
+calls (unclosed {q} {x} _ _) = request (seq true (record q { no_in = false }) x (Ok tt))
+calls (complete {q} {x} _ _ _) = request (seq true (record q { no_in = false }) x (Ok tt))

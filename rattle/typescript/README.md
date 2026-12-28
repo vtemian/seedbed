@@ -2005,12 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Nineteen of the 54 goal constructors have separate bodies
+statement series. Twenty of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
-`binding-variable`, `initialize` and `annotation`. The other 35 use `pending`, which
-keeps their local derivation and checks their children recursively.
+`binding-variable`, `initialize`, `annotation` and `property-name`.
+The other 34 use `pending`, which keeps their local derivation and
+checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4008,6 +4009,15 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
+key, an invalid name, a failed expression, a missing closing bracket and
+a completed computed key. Inside the brackets the expression permits
+`in`. After a successful expression, the closing bracket sees the
+original restriction. Both changes of context are necessary for the
+proof. A failed expression propagates its own state and diagnostic.
+[PhraseResult.PropertyName](specs/PhraseResult.antt) covers all three
+exits of `parse_property_name`, with the same depth premise as annotations.
 
 [AnnotationProduction](specs/AnnotationProduction.antt) leaves the
 cursor unchanged if the colon is absent. An ordinary annotation inherits

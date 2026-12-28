@@ -26,7 +26,7 @@ decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Mea
 scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
 parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
-parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning	PropertyDriver.name
+parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning,grammar=PhraseResult.PropertyName	PropertyDriver.name
 initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result,grammar=PhraseGrammar.InitializerResult	PropertyDriver.initializer
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,compiler=BindingTree.Meaning	BindingDriver.total
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element	BindingElementDriver.total
