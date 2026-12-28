@@ -5,8 +5,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, mark, close, issue, enter
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Restricted, BodyError
 from Rattle.seedbed_typescript.specs.StatementRules cap use
-    expression-error, standalone-declare, bad-name, labeled, bare, body, restricted-body, missing-body
-from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError
+    expression-error, standalone-declare, bad-name, labeled, bare, body, failed-body, restricted-body, missing-body, absent, absent-depth
+from Rattle.seedbed_typescript.specs.StatementForms use statement-report, statement-depth, LabelHead, UnterminatedName, nameError
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Evaluated, Finish
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, seq, required, expression
 from Rattle.seedbed_typescript.specs.DispatchAt cap use Target, rule, evaluated
@@ -103,8 +103,8 @@ decide a x cur pre d added evaluate =
 
 after : (a : Parser) → Ready cap 6 a → Bodies (cost cap 2 a) → Answer (inner a) → Body evaluated a
 after a _ _ (b, Err e, bad, d, _) =
-    let moved = report b (length a.nodes) a.depth e in
-    let done : Done cap a b (Err moved) = (d.0, d.1, reported (length a.nodes) a.depth b e d.2, λ ok. absurd (grind only (ok))) in
+    let moved = statement-report a b e in
+    let done : Done cap a b (Err moved) = (d.0, d.1, λ limit. d.2 ((statement-depth a b e).0 limit), λ ok. absurd (grind only (ok))) in
     rejected evaluated a b moved done (node (expression-error (project bad) refl) (λ _ eq. rw eq bad))
 after a cur evaluate (x, Ok _, pre, d, built) =
     decide a x cur pre d (grind only ((built refl).0.0)) evaluate
@@ -112,6 +112,13 @@ after a cur evaluate (x, Ok _, pre, d, built) =
 pub statement : (a : Parser) → Ready cap 6 a → Inputs (cost cap 2 a) → Body evaluated a
 statement a cur evaluate =
     after a cur evaluate.1 (within (cost cap 2 a) (inner a) cur (grind) evaluate.0)
+
+ordinary : (a : Parser) → Misplaced a false → item.Answer cap false a → Required a
+ordinary a ok (b, Ok _, child, done) =
+    (b, Ok tt, node (body ok (derive child)) (λ _ eq. rw eq child), done)
+ordinary a ok (b, Err e, child, done) =
+    (b, Err (absent a e), node (failed-body {e = e} ok (derive child)) (λ _ eq. rw eq child),
+        (done.0, done.1, λ h. done.2 ((absent-depth a e).0 h), λ h. absurd (grind only (h))))
 
 pub require : (a : Parser) → Ready cap 7 a → Statements (cost cap 1 a) → Inputs (cost cap 1 a) → Required a
 require a cur evaluate inputs =
@@ -121,7 +128,7 @@ require a cur evaluate inputs =
     elim cases [
       | inl ok ↦
           let res = evaluate a cur (grind only (ok)) in
-          (res.0, res.1, node (body (rw ok at d.1) (derive res.2)) (λ _ eq. rw eq res.2), res.3)
+          ordinary a (rw ok at d.1) res
       | inr (inl restricted) ↦
           let room = descend {p = a} cur (grind) in
           let lower : cost cap 2 (enter a) < cost cap 1 a =

@@ -1,0 +1,39 @@
+    // Enter the factor with the same budget as five left descents.
+    // On the way back out, never retry a tighter level after a failed RHS.
+    if budget >= 5 {
+        let Some(mut left) = parse_factor(source, state, pos, budget - 5)? else {
+            return no_match();
+        };
+        if left.end <= pos {
+            return no_match();
+        }
+        let mut ceiling = 5usize;
+        while left.end < state.tokens.len() {
+            let (level, depth) = match state.tokens[left.end].kind {
+                TokenKind::Vbar => (BinaryLevel::BitwiseOr, 0usize),
+                TokenKind::Circumflex => (BinaryLevel::BitwiseXor, 1usize),
+                TokenKind::Amper => (BinaryLevel::BitwiseAnd, 2usize),
+                TokenKind::LeftShift | TokenKind::RightShift => (BinaryLevel::ShiftExpr, 3usize),
+                TokenKind::Plus | TokenKind::Minus => (BinaryLevel::Sum, 4usize),
+                TokenKind::Star | TokenKind::Slash | TokenKind::DoubleSlash
+                    | TokenKind::Percent | TokenKind::At => (BinaryLevel::Term, 5usize),
+                _ => break,
+            };
+            if depth > ceiling {
+                break;
+            }
+            ceiling = depth;
+            let Some(op) = next_operator(state, left.end, level) else {
+                break;
+            };
+            let Some(right) = binary_right(source, state, left.end + 1, budget - depth, level)? else {
+                break;
+            };
+            let kind = crate::tree::ShortKind::ExprBinOp(left.value, op, right.value);
+            let Some(next) = super::action::finish_ready(state, kind, pos, right.end)? else {
+                return no_match();
+            };
+            left = next;
+        }
+        return Ok(Some(left));
+    }

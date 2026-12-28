@@ -3,10 +3,11 @@ mod DispatchAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
 from Rattle.seedbed_typescript.specs.Derivations cap use Branch, Call, Local, Needs, statement, node
-from Rattle.seedbed_typescript.specs.FunctionalAt cap use Rule, Fixed, Linked, OperandConflict, jump-conflict
+from Rattle.seedbed_typescript.specs.FunctionalAt cap use Fixed, Linked, OperandConflict, jump-conflict
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, Restricted
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Basic, StaticImport, AtDeclaration, Introduced, Ordinary
-use Rattle.seedbed_typescript.specs.Derivations cap as links
+pub from Rattle.seedbed_typescript.specs.StatementRoute use Target, rule, braced, flow, handler, iteration, jump,
+    selection, imported, declared, introduced, evaluated
 use Rattle.seedbed_typescript.specs.ChoiceRules cap as forms
 use Rattle.seedbed_typescript.specs.JumpRules cap as jumpRules
 use Rattle.seedbed_typescript.specs.Movement as move
@@ -28,30 +29,6 @@ exclusive {a} x y =
         let hi : 80 ≤ l.0 = grind only (l.2) in
         grind only (predict.declaration (l.3 hi) (r.3 (grind only (same, hi)))) in
     grind only (x.3 imported exported restricted, y.3 imported exported restricted)
-
-pub data Target : Type 0 where
-    braced : Target
-    flow : Target
-    handler : Target
-    iteration : Target
-    jump : Target
-    selection : Target
-    imported : Target
-    declared : Target
-    introduced : Target
-    evaluated : Target
-
-abbrev pub rule : Target → Rule
-rule braced a = links.block a
-rule flow a = links.control (mark a) a
-rule handler a = links.handler (mark a) a
-rule iteration a = links.iteration (mark a) a
-rule jump a = links.jump (mark a) a
-rule selection a = links.selection (mark a) a
-rule imported a = links.import-statement (mark a) a
-rule declared a = links.declaration a
-rule introduced a = links.variable-statement a
-rule evaluated a = links.expression a
 
 abbrev pub Aligned : {file : Bool} {a b c : Parser} {r s : Step} →
     Branch file a b r → Branch file a c s → Type 0

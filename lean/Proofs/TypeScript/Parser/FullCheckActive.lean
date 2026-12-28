@@ -128,13 +128,14 @@ theorem check.reference.check_loop_target_spec (src : Slice U8) {x : source_file
 theorem check.operator.check_operator_check_spec (src : Slice U8) {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (incoming : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (path : (check_view.projection (specSource src) x).Path s fs) :
-    check.operator.check_operator_check src x h s ⦃ r =>
+    check.operator.check_operator_check src x h info s ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
   check.operator.check_operator_check_using src (check_view.complete_file valid)
-    incoming path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+    incoming hdr path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
 
 theorem check.meta.check_meta_check_spec (src : Slice U8) {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
@@ -254,25 +255,27 @@ theorem check.strict_names.check_strict_names_spec {src : Slice U8} {x : source_
 theorem check.field_check.check_fields_spec {src : Slice U8} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (incoming : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (path : (check_view.projection (specSource src) x).Path s fs) :
-    check.field_check.check_fields src x h s ⦃ r =>
+    check.field_check.check_fields src x h info s ⦃ r =>
       check_stack.AllHits r.problem (Full.ChoiceFieldCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       r.initializer.map specSpan =
         Full.Fields.unassigned.run f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
-  apply WP.spec_mono (check.field_check.check_fields_ready (check_view.complete_file valid) incoming
+  apply WP.spec_mono (check.field_check.check_fields_ready (check_view.complete_file valid) incoming hdr
     path f.env rfl (congrArg file.FileKind.spec valid.fileKind))
   exact fun _ hits => ⟨check_stack.Reports.exact_hits Full.ChoiceFieldCheck.registered hits.1, hits.2⟩
 
 theorem check.object_check.check_objects_spec {src : Slice U8} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (incoming : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (hdr : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (path : (check_view.projection (specSource src) x).Path s fs) :
-    check.object_check.check_objects src x h s ⦃ r =>
+    check.object_check.check_objects src x h info s ⦃ r =>
       r.cover.map specSpan = Full.Objects.cover.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
       check_stack.AllHits r.problem (Full.ChoiceObjectCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧
@@ -285,7 +288,7 @@ theorem check.object_check.check_objects_spec {src : Slice U8} {x : source_file.
       r.computed_comma.map specSpan =
         Full.Objects.computed.run f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   apply WP.spec_mono (check.object_check.check_objects_ready (check_view.complete_file valid)
-    incoming path f.env rfl)
+    incoming hdr path f.env rfl)
   exact fun _ hits => ⟨hits.cover,
     check_stack.Reports.exact_hits Full.ChoiceObjectCheck.registered hits.problem,
     hits.optional, hits.definite, hits.secret, hits.bigint, hits.computed⟩

@@ -46,7 +46,7 @@ Missing q x e = Gap q.token.start q.depth x e
 pub data Trail (a : Parser) : Parser → Option Diagnostic → Type 0 where
     opening : {q : Parser} → Split a q → Trail a q None
     missing : {p x q : Parser} {first : Option Diagnostic} {e : Diagnostic} →
-        Trail a p first → Arguments p x (Err e) → Missing p x e → Reopen a e.offset (extent p.depth x) q →
+        Trail a p first → Arguments p x (Err e) → Missing p x e → Reopen a e.offset (extent p.token.start p.depth x) q →
         Trail a q (Some (keep first e))
 
 abbrev pub Settled : Parser → Parser → Parser → Step → Type 0

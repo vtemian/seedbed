@@ -23,12 +23,15 @@ abbrev pub End : ℕ → Parser → Type 0
 End k x = ¬ (k ≡ 219) ×
     ((x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 1) ⊎ (x.token.kind ≡ 20) ⊎ (x.line ≡ true))
 
+abbrev pub earlier : Parser → Type 0
+earlier p = ¬ (p.token.kind ≡ 3) × p.token.start < p.token.offset
+
 abbrev pub Missing : Bool → ℕ → Parser → Diagnostic → Type 0
 Missing object k p e =
     let t = p.token in
     let code = cond (object || eqb k 219 || eqb k 178 || eqb k 179) 1005 1144 in
-    (t.start < t.offset → e ≡ record { code = code; offset = t.start }) ×
-    (¬ (t.start < t.offset) → e ≡ issue t code)
+    (earlier p → e ≡ record { code = code; offset = t.start }) ×
+    (¬ (earlier p) → e ≡ issue t code)
 
 pub data Method (m : Mark) (k : ℕ) (async gen object exported : Bool) (a : Parser) : Parser → Step → Type 0 where
     generic-error : {b : Parser} {e : Diagnostic} → Generics a b (Err e) →

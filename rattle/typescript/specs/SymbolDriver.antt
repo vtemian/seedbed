@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, List, length, refl, cond, eqb, inl, inr, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, Bool, length, refl, cond, eqb, inl, inr, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
 from native.List use get_or
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_typescript.types use lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use symbol, Symbol
+from Rattle.seedbed_typescript.specs.Lexeme use symbol, Symbol, Raw, Look, found
 from Rattle.seedbed_typescript.specs.Tokens use line
 
 pub size : (x y z : ℕ) →
@@ -16,6 +16,41 @@ size x y z =
       | inr (inl b) ↦ grind only (b)
       | inr (inr (inl c)) ↦ grind only (c)
       | inr (inr (inr d)) ↦ grind only (d)
+    ]
+
+pub raw : {s : List ℕ} {i : ℕ} {t : Token} →
+    Raw s i t → 19 ≤ t.kind × t.kind ≤ 79 → Symbol s i t
+raw d eq =
+    let h = d.2 (grind only (eq, d.1)) in
+    h.14 (grind only (eq, h.10)) (grind only (eq, h.11)) (grind only (eq, h.6, h.7))
+        (grind only (eq, h.3, h.8, h.9, h.12)) (grind only (eq, h.3))
+        (grind only (eq, h.4)) (grind only (eq, h.13))
+
+pub seen : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
+    Look s i t line → 19 ≤ t.kind × t.kind ≤ 79 → Symbol s t.start t
+seen (found _ d _) eq = rw d.0 (raw d eq)
+
+pub single-greater : (x y z : ℕ) →
+    let k = (symbol x y z).0 in
+    (k ≡ 32 → x ≡ 62 × (symbol x y z).1 ≡ 1) ×
+    ¬ (k ≡ 34) × ¬ (k ≡ 49) × ¬ (k ≡ 50) × ¬ (k ≡ 72) × ¬ (k ≡ 73)
+single-greater x y z =
+    let cases : (x ≤ 42) ⊎ (43 ≤ x × x ≤ 58) ⊎ (59 ≤ x × x ≤ 62) ⊎ (63 ≤ x) = grind in
+    elim cases [
+      | inl a ↦
+          let small : (x ≤ 37) ⊎ (38 ≤ x) = grind in
+          elim small [
+            | inl u ↦ grind only (u)
+            | inr v ↦ grind only (a, v)
+          ]
+      | inr (inl b) ↦ grind only (b)
+      | inr (inr (inl c)) ↦ grind only (c)
+      | inr (inr (inr d)) ↦
+          let large : (x ≡ 63) ⊎ (64 ≤ x) = grind in
+          elim large [
+            | inl u ↦ grind only (u, d)
+            | inr v ↦ grind only (v)
+          ]
     ]
 
 pub total : (s : List ℕ) (i : ℕ) → i < length s →

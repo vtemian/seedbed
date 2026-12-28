@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ℕ, Ok, Err, ◌≡◌
+mod IterationGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, required
+from Rattle.seedbed_typescript.specs.ControlGrammar use Winner
+use Rattle.seedbed_typescript.specs.ForHead cap as head
+use Rattle.seedbed_typescript.specs.ForRefusal cap as error
+
+abbrev pub End : Parser → Parser → Parser → Step → Type 0
+End a x y r = Expect 22 record x { no_in = a.no_in } y r
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    refused : {b : Parser} {d e : Diagnostic} → error.Failure a b d → Winner b d e → Match m a b (Err e)
+    unclosed : {k : ℕ} {x b : Parser} {d e : Diagnostic} → head.Header a x k → End a x b (Err d) →
+        Winner b d e → Match m a b (Err e)
+    body : {k : ℕ} {x y z b : Parser} {r : Step} → head.Header a x k → End a x y (Ok tt) →
+        b ≡ elim r [ | Ok _ ↦ close m k z | Err _ ↦ z ] → Match m a b r
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (refused h _) = error.calls h
+calls (unclosed h _ _) = head.calls h
+calls {r = r} (body {y = y} {z} h _ _) = both (head.calls h) (one (required y z r))

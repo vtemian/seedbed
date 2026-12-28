@@ -1,7 +1,7 @@
 use crate::check::operand;
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::{Tag, child, header};
+use crate::parser::full::check_view::{Header, Tag, child, header};
 use crate::text::Span;
 
 mod nullish;
@@ -26,11 +26,8 @@ fn tagged(tag: Tag) -> bool {
     matches!(tag, Tag::TaggedTemplateExpression)
 }
 
-fn optional_tag(file: &SourceFile, node: Handle) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && tagged(info.tag)
-        && (info.flags.optional_chain || child(file, node, 1, 0).is_some())
-    {
+fn optional_tag(file: &SourceFile, node: Handle, info: &Header) -> Option<Span> {
+    if tagged(info.tag) && (info.flags.optional_chain || child(file, node, 1, 0).is_some()) {
         return template(file, node);
     }
     None
@@ -81,14 +78,12 @@ fn private_key(file: &SourceFile, node: Handle) -> bool {
 fn deletion(
     src: &[u8],
     file: &SourceFile,
-    node: Handle,
+    item: (Handle, Tag),
     path: &Stack,
     private: bool,
 ) -> Option<Span> {
-    if let Some(info) = header(file, node)
-        && candidate(info.tag, private)
-        && deleted(outside(file, path))
-    {
+    let (node, tag) = item;
+    if candidate(tag, private) && deleted(outside(file, path)) {
         if private && !private_key(file, node) {
             return None;
         }
@@ -101,13 +96,14 @@ pub(crate) fn check_operator_check(
     src: &[u8],
     file: &SourceFile,
     node: Handle,
+    info: &Header,
     path: &Stack,
 ) -> Slots {
     Slots {
-        coalescing: nullish::check(file, node, path),
-        optional_tag: optional_tag(file, node),
-        delete_operand: deletion(src, file, node, path, false),
-        delete_private: deletion(src, file, node, path, true),
+        coalescing: nullish::check(file, node, info, path),
+        optional_tag: optional_tag(file, node, info),
+        delete_operand: deletion(src, file, (node, info.tag), path, false),
+        delete_private: deletion(src, file, (node, info.tag), path, true),
     }
 }
 

@@ -1,0 +1,1029 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod PhraseGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, property-name, annotation, initialize, binding-variable, variables, variable-statement,
+    selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
+    block, statement, prefix as block-prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
+from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
+from Rattle.seedbed_typescript.specs.Phrases use Match, calls, opened, absent, terminal, call, propagate, restore, stop, next
+use Rattle.seedbed_typescript.specs.Phrases as phrase
+from Rattle.seedbed_typescript.specs.Induction cap use agreement
+
+use Rattle.seedbed_typescript.specs.ExpressionRules cap as expr
+use Rattle.seedbed_typescript.specs.SequenceAt cap as list
+use Rattle.seedbed_typescript.specs.CommaGrammar cap as commas
+
+use Rattle.seedbed_typescript.specs.RequiredGrammar cap as bodies
+use Rattle.seedbed_typescript.specs.StatementRules cap as forms
+use Rattle.seedbed_typescript.specs.BlockDriver as blocks
+from Rattle.seedbed_typescript.specs.StatementEntry cap use BodyError
+from Rattle.seedbed_typescript.specs.Grammar use Reject, close, Skip, issue, mark, last
+from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic, parser-Mark as Mark
+
+use Rattle.seedbed_typescript.specs.BlockSeries cap as series
+use Rattle.seedbed_typescript.specs.BlocksAt cap as steps
+use Rattle.seedbed_typescript.specs.ControlGrammar as flow
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
+from Rattle.seedbed_typescript.specs.StatementEntry cap use control as node-kind
+
+use Rattle.seedbed_typescript.specs.ExpressionStatement as evals
+use Rattle.seedbed_typescript.specs.StatementForms as stmt
+use Rattle.seedbed_typescript.specs.InvalidNameAgreement cap as invalid
+from Rattle.seedbed_typescript.specs.CompilerLookahead use DeclarationHead
+from Rattle.seedbed_typescript.specs.FrameDriver use append
+
+from Rattle.seedbed_typescript.specs.TagError use report, thrown, Unfinished
+use Rattle.seedbed_typescript.specs.JumpGrammar as jumps
+use Rattle.seedbed_typescript.specs.JumpRules cap as local-jump
+
+use Rattle.seedbed_typescript.specs.HandlerGrammar as handlers
+use Rattle.seedbed_typescript.specs.HandlerFields cap as fields
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+use Rattle.seedbed_typescript.specs.ConditionRules cap as heads
+
+use Rattle.seedbed_typescript.specs.IterationGrammar cap as loops
+use Rattle.seedbed_typescript.specs.ForHeadAgreement cap as heads-for
+use Rattle.seedbed_typescript.specs.ForRefusalAgreement cap as rejected
+use Rattle.seedbed_typescript.specs.LoopRules cap as loop
+use Rattle.seedbed_typescript.specs.LoopAction as classic
+use Rattle.seedbed_typescript.specs.EachAction as each
+from Rattle.seedbed_typescript.specs.Fields use closed
+
+use Rattle.seedbed_typescript.specs.CaseGrammar as labels
+use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
+
+from Rattle.seedbed_typescript.specs.CompilerLookahead use InitializerStart, AnnotationStart
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+use Rattle.seedbed_typescript.specs.PropertyRules cap as properties
+use Rattle.seedbed_typescript.specs.AnnotationProduction as annotations
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode
+use Rattle.seedbed_typescript.specs.InitializerProduction as values
+use Rattle.seedbed_typescript.specs.DeclaratorGrammar cap as declarators
+use Rattle.seedbed_typescript.specs.VariableListGrammar cap as bindings
+use Rattle.seedbed_typescript.specs.VariableListAgreement cap as binding-proof
+use Rattle.seedbed_typescript.specs.VariableStatement as declarations
+use Rattle.seedbed_typescript.specs.VariableStatementAgreement cap as variable-proof
+use Rattle.seedbed_typescript.specs.StatementProduction cap as entry
+use Rattle.seedbed_typescript.specs.EntryAgreement cap as dispatch
+use Rattle.seedbed_typescript.specs.SwitchGrammar as switches
+use Rattle.seedbed_typescript.specs.StartAgreement cap as starts
+use Rattle.seedbed_typescript.specs.SwitchFields cap as switch-fields
+
+invalid-clause : (b : Parser) (e : Diagnostic) → switches.Invalid b e ↔ e ≡ issue b.token (heads.CaseError b.token.kind)
+invalid-clause b e = grind
+
+catch-error : (q : Parser) (d e : Diagnostic) → handlers.Winner q d e ↔ e ≡ heads.binding-error q d
+catch-error q d e = grind
+
+header : {a b : Parser} {r : Step} → (d : heads.Catch a b r) →
+    (h : handlers.Header a b r) × handlers.binding h ≡ heads.CatchCalls d
+header (heads.unbound kw omit) = (handlers.bare kw omit, refl)
+header (heads.bad-binding {p} {q} {b} {d} {e} kw tok _ whereat) =
+    (handlers.failed {p = p} {q = q} {d = d} kw tok ((catch-error q d e).1 whereat), refl)
+header (heads.bound {p} {q} {x} kw tok _ end) =
+    (handlers.bound {p = p} {q = q} {x = x} kw tok end, refl)
+
+choose-throw : (k : ℕ) (q : Parser) (d e other : Diagnostic) →
+    let same = k ≡ 258 × q.line ≡ false in
+    ((same → e ≡ other) × (¬ same → e ≡ d)) ↔ e ≡ cond (eqb k 258) (cond q.line d other) d
+choose-throw k q d e other = grind
+
+throw-error : (k : ℕ) (q u : Parser) (d e : Diagnostic) → jumps.Winner k q u d e ↔ e ≡ thrown k q u d
+throw-error k q u d e = choose-throw k q d e (report u (length q.nodes) q.depth d)
+
+throw-name : (k : ℕ) (q u : Parser) → jumps.Name k q u ↔ Unfinished k q u
+throw-name k q u = grind
+
+value : (k : ℕ) (q : Parser) → jumps.Value k q ↔ local-jump.HasOperand k q
+value k q = grind
+
+argument : (t : ℕ) {q u : Parser} {s : Step} →
+    local-jump.Payload (jumps.kind t) q u s → jumps.Argument (jumps.kind t) q u s
+argument t {q} d =
+    let k = jumps.kind t in
+    let expr = local-jump.HasOperand k q in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × local-jump.JumpTail q in
+    let gap = k ≡ 258 × q.line ≡ true in
+    let cases : expr ⊎ label ⊎ gap ⊎ (¬ expr × ¬ label × ¬ gap) = grind only in
+    elim cases [
+      | inl v ↦ jumps.operand ((value k q).1 v)
+      | inr (inl name) ↦ jumps.label name.0 (grind only (name.1)) (d.1 name)
+      | inr (inr (inl hole)) ↦ rw ((d.2 hole).0, (d.2 hole).1) (jumps.gap hole.0 hole.1)
+      | inr (inr (inr empty)) ↦
+          let eq = d.3 empty.0 empty.1 empty.2 in
+          rw (eq.0, eq.1) (jumps.bare (grind only (empty)))
+    ]
+
+choose-error : (a : Parser) (d e other : Diagnostic) →
+    let comment = a.token.kind ≡ 3 × a.token.code ≡ 1010 × d.code ≡ 1109 in
+    ((comment → e ≡ record { code = 1010; offset = a.token.offset }) × (¬ comment → e ≡ other)) ↔
+        e ≡ cond (stmt.unfinished a && eqb d.code 1109) (issue a.token 1109) other
+choose-error a d e other = grind
+
+statement-error : (a b : Parser) (d e : Diagnostic) → evals.Initial a b d e ↔ e ≡ stmt.statement-report a b d
+statement-error a b d e = choose-error a d e (report b (length a.nodes) a.depth d)
+
+name-error : (a p : Parser) (e : Diagnostic) → evals.NameIssue a p e ↔ e ≡ stmt.nameError a.token.kind a.token.start p
+name-error a p e =
+    let cases : DeclarationHead a.token.kind ⊎ ¬ (DeclarationHead a.token.kind) = grind only in
+    (λ h. elim cases [
+        | inl head ↦ (invalid.agreement a.token.kind a.token.start p head e).1 (h.0 head)
+        | inr other ↦ grind only (other, h.1 other) ],
+     λ eq. (λ head. (invalid.agreement a.token.kind a.token.start p head e).0 eq, λ other. grind only (other, eq)))
+
+header-winner : (b : Parser) (e out : Diagnostic) → flow.Winner b e out ↔ out ≡ forms.pretest b e
+header-winner b e out = grind
+
+kind-agrees : (k : ℕ) → ¬ (k ≡ 92) → flow.kind k ≡ node-kind k
+kind-agrees k h = grind
+
+finish : (m : Mark) (k : ℕ) (z b : Parser) (r : Step) →
+    Finish m k z b r ↔ b ≡ elim r [ | Ok _ ↦ close m k z | Err _ ↦ z ]
+finish _ _ _ _ (Ok _) = (λ h. h, λ h. h)
+finish _ _ _ _ (Err _) = (λ h. h, λ h. h)
+
+missing-open : (a b : Parser) (e : Diagnostic) → Opening a b (Err e) ↔ phrase.Missing a b e
+missing-open a b e = grind
+
+winner : (a : Parser) (e out : Diagnostic) → bodies.Winner a e out ↔ out ≡ forms.absent a e
+winner a e out = grind
+
+refusal : (a b : Parser) (e : Diagnostic) → bodies.Refusal a b e ↔ Reject (BodyError a.token.kind) a b e
+refusal a b e = grind
+
+abbrev ReadValue : (Goal → Type 0) → ℕ → Parser → Parser → Step → Type 0
+ReadValue P k q u s = (g : Goal) → jumps.Value k q × g ≡ seq true q u s → P g
+
+use-value : {P : Goal → Type 0} {k : ℕ} {q u : Parser} {s : Step} →
+    ((g : Goal) → local-jump.PayloadChild k q u s g → P g) → ReadValue P k q u s
+use-value {k = k} {q} children g h = children g ((value k q).0 h.0, h.1)
+
+give-value : {k : ℕ} {q u : Parser} {s : Step} → ReadValue Run k q u s →
+    (g : Goal) → local-jump.PayloadChild k q u s g → Run g
+give-value {k} {q} children g h = children g ((value k q).1 h.0, h.1)
+
+pub data Rule : Goal → Type 0 where
+    pending : {g : Goal} → Rule g
+    prefix : {a b : Parser} {r : Step} → Rule (seq false a b r)
+    sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
+    partial-block : {a p : Parser} → Rule (block-prefix a p)
+    block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    key-rule : {a b : Parser} {r : Step} → Rule (property-name a b r)
+    annotation-rule : {mode returned : Bool} {a b : Parser} {r : Step} → Rule (annotation mode returned a b r)
+    initializer-rule : {a b : Parser} {r : Step} → Rule (initialize a b r)
+    declarator-rule : {allow : Bool} {a b : Parser} {r : Step} → Rule (binding-variable allow a b r)
+    list-rule : {loop : Bool} {a b : Parser} {r : Step} → Rule (variables loop a b r)
+    variable-rule : {a b : Parser} {r : Step} → Rule (variable-statement a b r)
+    statement-rule : {file : Bool} {a b : Parser} {r : Step} → Rule (statement file a b r)
+    selection-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (selection m a b r)
+    cases-rule : {g : Mark} {a b : Parser} → Rule (cases g a b)
+    clause-rule : {g c : Mark} {k : ℕ} {a b : Parser} → Rule (clause g c k a b)
+    iteration-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (iteration m a b r)
+    handler-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (handler m a b r)
+    jump-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (jump m a b r)
+    expression-rule : {a b : Parser} {r : Step} → Rule (expression a b r)
+    control-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (control m a b r)
+    body : {a b : Parser} {r : Step} → Rule (required a b r)
+    test : {a b : Parser} {r : Step} → Rule (condition a b r)
+
+abbrev pub select : (g : Goal) → Rule g
+select (condition _ _ _) = test
+select (seq false _ _ _) = prefix
+select (seq true _ _ _) = sequence
+select (required _ _ _) = body
+select (control _ _ _ _) = control-rule
+select (block-prefix _ _) = partial-block
+select (block _ _ _) = block-rule
+select (property-name _ _ _) = key-rule
+select (annotation _ _ _ _ _) = annotation-rule
+select (initialize _ _ _) = initializer-rule
+select (binding-variable _ _ _ _) = declarator-rule
+select (variables _ _ _ _) = list-rule
+select (variable-statement _ _ _) = variable-rule
+select (statement _ _ _ _) = statement-rule
+select (selection _ _ _ _) = selection-rule
+select (cases _ _ _) = cases-rule
+select (clause _ _ _ _ _) = clause-rule
+select (iteration _ _ _ _) = iteration-rule
+select (handler _ _ _ _) = handler-rule
+select (jump _ _ _ _) = jump-rule
+select (expression _ _ _) = expression-rule
+select _ = pending
+
+abbrev pub Body : {g : Goal} → Rule g → Type 0
+Body (pending {g}) = Local g
+Body (prefix {a} {b} {r}) = commas.Prefix a b r
+Body (sequence {a} {b} {r}) = commas.Series a b r
+Body (partial-block {a} {p}) = series.Prefix a p
+Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (key-rule {a} {b} {r}) = keys.Match a b r
+Body (annotation-rule {mode} {returned} {a} {b} {r}) = annotations.Match cap mode returned a b r
+Body (initializer-rule {a} {b} {r}) = values.Match cap a b r
+Body (declarator-rule {allow} {a} {b} {r}) = declarators.Match allow a b r
+Body (list-rule {loop} {a} {b} {r}) = bindings.Match loop a b r
+Body (variable-rule {a} {b} {r}) = declarations.Match a b r
+Body (statement-rule {file} {a} {b} {r}) = entry.Match file a b r
+Body (selection-rule {m} {a} {b} {r}) = switches.Match m a b r
+Body (cases-rule {g} {a} {b}) = labels.Cases g a b
+Body (clause-rule {g} {c} {k} {a} {b}) = labels.Clause g c k a b
+Body (iteration-rule {m} {a} {b} {r}) = loops.Match m a b r
+Body (handler-rule {m} {a} {b} {r}) = handlers.Match m a b r
+Body (jump-rule {m} {a} {b} {r}) = jumps.Match m a b r
+Body (expression-rule {a} {b} {r}) = evals.Match a b r
+Body (control-rule {m} {a} {b} {r}) = flow.Match m a b r
+Body (body {a} {b} {r}) = bodies.Match a b r
+Body (test {a} {b} {r}) = Match phrase.condition a b r
+
+abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Type 0
+Child (pending {g}) d = Needs g d
+Child partial-block d = Need (series.before d)
+Child block-rule d = Need (series.calls d)
+Child key-rule d = Need (keys.calls d)
+Child annotation-rule d = Need (annotations.calls d)
+Child initializer-rule d = Need (values.calls d)
+Child declarator-rule d = Need (declarators.calls d)
+Child list-rule d = Need (bindings.calls d)
+Child variable-rule d = λ g. g ≡ declarations.list d
+Child statement-rule d = Need (entry.calls d.1)
+Child selection-rule d = Need (switches.calls d)
+Child cases-rule d = Need (labels.list d)
+Child clause-rule d = Need (labels.items d)
+Child iteration-rule h = Need (loops.calls h)
+Child handler-rule h = Need (handlers.calls h)
+Child jump-rule d = Need (jumps.calls d)
+Child expression-rule d = Need (evals.calls d)
+Child control-rule d = Need (flow.calls d)
+Child body d = Need (bodies.calls d)
+Child test d = Need (calls d)
+Child prefix d = Need (commas.before d)
+Child sequence d = Need (commas.calls d)
+
+pub data Tree : Goal → Type 0 where
+    branch : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Body rule) →
+        ((c : Goal) → Child rule d c → Tree c) → Tree g
+
+prepend : {a p b : Parser} {r : Step} → Tree (seq false a p (Ok tt)) →
+    (tail : commas.Rest a b r p) → ((c : Goal) → Need (commas.after tail) c → Tree c) →
+    Tree (seq true a b r)
+prepend (branch pending eq _ _) _ _ = absurd (grind only (eq))
+prepend (branch prefix _ (commas.single item) children) tail rest =
+    branch sequence refl (list.begin item tail)
+        (λ c h. elim h [ | inl path ↦ children c path | inr path ↦ rest c path ])
+prepend (branch prefix _ (commas.append {p} {q} {u} comma item end lt) children) tail rest =
+    prepend (children _ (inl refl)) (list.next {q = q} {u = u} comma item end lt tail)
+        (λ c h. elim h [ | inl path ↦ children c (inr path) | inr path ↦ rest c path ])
+
+prepend-block : {a p b : Parser} {r : Step} → Tree (block-prefix a p) →
+    (tail : series.Rest a b r p) → ((c : Goal) → Need (series.after tail) c → Tree c) →
+    Tree (block a b r)
+prepend-block (branch pending eq _ _) _ _ = absurd (grind only (eq))
+prepend-block (branch partial-block _ (series.start tok) _) tail rest =
+    branch block-rule refl (steps.begin tok tail) rest
+prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) tail rest =
+    prepend-block (children _ (inl refl)) (steps.next {p = p} {u = u} more tt lt tail)
+        (λ c h. elim h [ | inl path ↦ children c (inr path) | inr path ↦ rest c path ])
+
+expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
+    ((c : Goal) → Needs g d c → Tree c) → Tree g
+expand pending eq d children = branch pending eq d children
+expand key-rule eq (properties.literal {r = Ok _} _ name) kids =
+    branch key-rule eq (keys.plain name.0 name.1) kids
+expand key-rule eq (properties.literal {r = Err _} k bad) kids =
+    branch key-rule eq (keys.invalid k bad.0 bad.1) kids
+expand key-rule eq (properties.computed-error {q} left (bad-sequence _)) kids =
+    branch key-rule eq (keys.broken {q = q} left) kids
+expand key-rule eq (properties.computed-error {q} left (grouped {x} _ bad)) kids =
+    branch key-rule eq (keys.unclosed {q = q} {x = x} left bad) kids
+expand key-rule eq (properties.computed {q} {x = y} left (grouped {x} _ finish) end) kids =
+    branch key-rule eq (keys.complete {q = q} {x = x} {y = y} left finish end) kids
+expand (annotation-rule {mode} {returned} {a}) eq d kids =
+    let cases : AnnotationStart a.token.kind ⊎ ¬ (AnnotationStart a.token.kind) = grind in
+    elim cases [
+      | inr n ↦ branch annotation-rule eq (annotations.omitted n (d.0 n).0 (d.0 n).1) (λ _ h. absurd h)
+      | inl k ↦
+          let x = d.1 k in
+          let which : (returned ≡ true) ⊎ (returned ≡ false) = grind only in
+          elim which [
+            | inr ordinary ↦ branch annotation-rule eq (annotations.written {q = x.0} ordinary k x.1 (x.3 ordinary))
+                (λ g h. kids g (k, inr (ordinary, h)))
+            | inl result ↦
+                let h = annotations.extract (x.2 result) in
+                branch annotation-rule eq (annotations.signature {q = x.0} result k x.1 h.0)
+                    (λ g path. kids g (k, inl (result, rw (← h.1) path)))
+          ]
+    ]
+expand (initializer-rule {a}) eq d kids =
+    let cases : InitializerStart a.token.kind ⊎ ¬ (InitializerStart a.token.kind) = grind in
+    elim cases [
+      | inr n ↦ branch initializer-rule eq (values.absent n (d.0 n).0 (d.0 n).1) (λ _ h. absurd h)
+      | inl k ↦
+          let x = d.1 k in
+          branch initializer-rule eq (values.present {q = x.0} k x.1 x.2 tt) (λ g h. kids g (k, h))
+    ]
+expand declarator-rule eq d kids =
+    let h = declarators.extract d in
+    branch declarator-rule eq h.0 (rw h.1 kids)
+expand list-rule eq d kids =
+    let h = binding-proof.extract d in
+    branch list-rule eq h.0 (rw h.1 kids)
+expand (variable-rule {a} {b} {r}) eq d kids =
+    let h = variable-proof.extract a b r d in
+    branch variable-rule eq h.0 (λ g path. kids g (rw (← h.1) path))
+expand (statement-rule {file} {a} {b} {r}) eq d kids =
+    let h = dispatch.extract file a b r d in
+    branch statement-rule eq h.0 (λ g path. kids g (h.1 g path))
+expand selection-rule eq (forms.discriminant-error {x = q} step _) kids =
+    branch selection-rule eq (switches.discriminant {q = q} step) kids
+expand selection-rule eq (forms.case-open-error {x = x} d brace) kids =
+    branch selection-rule eq (switches.opening {q = d.0} {x = x} d.1 brace) kids
+expand selection-rule eq (forms.case-invalid {g} {b = b} _ more err) kids =
+    branch selection-rule eq (switches.unlabeled {g = g} ((lists.statements b).0 more) err) kids
+expand selection-rule eq (forms.clause-error {g} {p = p} {b} {k} {e} _ d) kids =
+    let h = case-proof.label {a = p} {b = b} {k = k} {r = Err e} d in
+    branch selection-rule eq (switches.malformed {g = g} {p = p} {k = k} h.0) (rw h.1 kids)
+expand selection-rule eq (forms.invalid-in-clause {g} {c} {b = b} {k} {e} _ more bad err) kids =
+    branch selection-rule eq (switches.invalid {g = g} {c = c} {k = k}
+        ((lists.statements b).0 more) ((starts.rejected b).0 bad) ((invalid-clause b e).1 err)) kids
+expand selection-rule eq (forms.statement-error {g} {c} {p = p} {k = k} _ more ok _) kids =
+    branch selection-rule eq (switches.failed {g = g} {c = c} {k = k} {p = p}
+        ((lists.statements p).0 more) ((starts.accepted p).0 ok)) kids
+expand selection-rule eq (forms.statement-stalled {g} {c} {p = p} {k = k} _ more ok _ le err) kids =
+    branch selection-rule eq (switches.stalled {g = g} {c = c} {k = k} {p = p}
+        ((lists.statements p).0 more) ((starts.accepted p).0 ok) le err) kids
+expand selection-rule eq (forms.clause-stalled {g} {c} {p = p} {k = k} _ boundary end le err) kids =
+    branch selection-rule eq (switches.stuck {g = g} {c = c} {k = k} {p = p}
+        ((case-proof.stop p).0 boundary) end le err) kids
+expand selection-rule _ (forms.case-close {g} {p = p} {b = b} {r = Err _} _ boundary tok end) kids =
+    let same : b ≡ p = grind only (end, tok.1.0) in
+    rw same (branch selection-rule refl (switches.unfinished {g = g} (grind only (boundary, tok.0)) tok.1.1) kids)
+expand selection-rule eq (forms.case-close {g} {p = p} {x} {r = Ok _} _ _ tok end) kids =
+    branch selection-rule eq (switches.finished {g = g} {p = p} {x = x} tok end) kids
+expand cases-rule eq (forms.case-open {x = x} d start brace) kids =
+    branch cases-rule eq (labels.opening {q = d.0} {x = x} d.1 start brace) kids
+expand cases-rule eq (forms.case-advance {c = c} {p = p} {k = k} _ boundary end lt) kids =
+    branch cases-rule eq (labels.complete {c = c} {k = k} {p = p} ((case-proof.stop p).0 boundary) end lt) kids
+expand clause-rule eq (forms.clause-start {p = p} _ start d) kids =
+    let h = case-proof.label {a = p} d in
+    branch clause-rule eq (labels.first {p = p} start h.0) (rw h.1 kids)
+expand clause-rule eq (forms.clause-advance {p = p} _ more ok _ lt) kids =
+    branch clause-rule eq (labels.append {p = p} ((lists.statements p).0 more) ((starts.accepted p).0 ok) lt) kids
+expand iteration-rule eq (forms.for-error {b = b} {e} d) children =
+    let h = rejected.refused d in
+    branch iteration-rule eq (loops.refused {d = e} h.0 ((header-winner b e _).1 refl)) (rw h.1 children)
+expand iteration-rule eq (forms.for-close {k = k} {x = x} {b} {e} d end) children =
+    let h = heads-for.header d in
+    branch iteration-rule eq (loops.unclosed {k = k} {x = x} {d = e} h.0 end ((header-winner b e _).1 refl))
+        (rw h.1 children)
+expand iteration-rule eq (forms.for-body {m} {k} {a} {x} {y} {z} {b} {r} d end _ root) children =
+    let h = heads-for.header d in
+    branch iteration-rule eq (loops.body {k = k} {x = x} {y = y} {z = z} h.0 end ((finish m k z b r).0 root))
+        (rw h.1 children)
+expand handler-rule eq (forms.try-error {q = p} skip _) children =
+    branch handler-rule eq (handlers.refused {p = p} skip) children
+expand handler-rule eq (forms.missing-handler (forms.protected-body {q = p} skip _) k f err) children =
+    branch handler-rule eq (handlers.missing {p = p} skip k f err) children
+expand handler-rule eq (forms.catch-error {q = q} (forms.protected-body {q = p} skip _) h) children =
+    branch handler-rule eq (handlers.invalid {p = p} {q = q} skip (header h).0) (rw (header h).1 children)
+expand handler-rule eq (forms.handler-error {q = q} {x} (forms.protected-body {q = p} skip _) h _) children =
+    branch handler-rule eq (handlers.broken {p = p} {q = q} {x = x} skip (header h).0) (rw (header h).1 children)
+expand handler-rule _ (forms.no-finally (forms.uncaught _ k) omit _) _ = absurd (omit k)
+expand handler-rule eq (forms.no-finally {q = u}
+    (forms.caught {q = q} {x} {y} (forms.protected-body {q = p} skip _) h _ arm) omit root) children =
+    branch handler-rule eq (handlers.caught {p = p} {q = q} {x = x} {y = y} {u = u}
+        skip (header h).0 arm omit root) (rw (header h).1 children)
+expand (handler-rule {m} {a} {b} {r}) eq (forms.finalized {q = q} {x = v} {y = z}
+    (forms.uncaught (forms.protected-body {q = p} skip _) _) token _ root) children =
+    branch handler-rule eq (handlers.cleanup {p = p} {q = q} {v = v} {z = z}
+        skip token ((finish m 259 z b r).0 root)) children
+expand (handler-rule {m} {a} {b} {r}) eq (forms.finalized {q = u} {x = v} {y = z}
+    (forms.caught {q = q} {x} {y} (forms.protected-body {q = p} skip _) h _ arm) token _ root) children =
+    branch handler-rule eq (handlers.complete {p = p} {q = q} {x = x} {y = y} {u = u} {v = v} {z = z}
+        skip (header h).0 arm token ((finish m 259 z b r).0 root)) (rw (header h).1 children)
+expand (jump-rule {a = a}) eq (local-jump.operand-error {q} {b} {d} {e} tok part err) children =
+    branch jump-rule eq (jumps.read {q = q} {u = b} {s = Err d} tok (argument a.token.kind part)
+        (jumps.failed ((throw-error _ q b d e).1 err))) (use-value children)
+expand (jump-rule {a = a}) eq (local-jump.unfinished {q} {b} {e} tok part name k err) children =
+    branch jump-rule eq (jumps.read {q = q} {u = b} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.invalid ((throw-name _ q b).1 name) k ((name-error q b e).1 err))) (use-value children)
+expand (jump-rule {a = a}) eq (local-jump.standalone {q} {u} tok part name k root) children =
+    branch jump-rule eq (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.declare ((throw-name _ q u).1 name) k root)) (use-value children)
+expand (jump-rule {a = a}) _ (local-jump.separator-error {q} {u} {b} {d} {e} tok part other semi err) children =
+    let won : jumps.Winner (jumps.kind a.token.kind) q u (issue u.token 1005) e =
+        (throw-error _ q u (issue u.token 1005) e).1 (grind only (semi.2, err)) in
+    rw semi.2.0 (branch jump-rule refl (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.missing (λ h. other ((throw-name _ q u).0 h)) (semi.0, semi.1) won)) (use-value children))
+expand (jump-rule {a = a}) eq (local-jump.jumped {q} {u} {v} tok part semi root) children =
+    branch jump-rule eq (jumps.read {q = q} {u = u} {s = Ok tt} tok (argument a.token.kind part)
+        (jumps.done {v = v} semi root)) (use-value children)
+expand expression-rule eq (forms.expression-error {a} {b} {d} {e} _ end) children =
+    branch expression-rule eq (evals.failed {d = d} ((statement-error a b d e).1 end)) children
+expand expression-rule eq (forms.labeled {a} {p} {q} {x} {b} {r} ev tag colon _ root) children =
+    branch expression-rule eq (evals.read {x = ev.0} {p = p} ev.2 ev.3
+        (evals.label {q = q} {u = x} tag colon ((finish (mark a) 257 x b r).0 root))) children
+expand expression-rule eq (forms.standalone-declare {p = p} ev u k root) children =
+    branch expression-rule eq (evals.read {x = ev.0} {p = p} ev.2 ev.3
+        (evals.declare (grind only (u)) k root)) children
+expand expression-rule eq (forms.bad-name {a} {b} {e} ev u k err) children =
+    branch expression-rule eq (evals.read {x = ev.0} {p = b} ev.2 ev.3
+        (evals.invalid (grind only (u)) k ((name-error a b e).1 err))) children
+expand expression-rule eq (forms.bare {p = p} {x} {r = Ok _} ev tag _ semi root) children =
+    branch expression-rule eq (evals.read {x = ev.0} {p = p} ev.2 ev.3
+        (evals.terminated {x = x} tag semi root)) children
+expand expression-rule _ (forms.bare {a} {p} {x} {b} {r = Err e} ev tag name semi root) children =
+    let end : b ≡ p = grind only (root, semi.1.2.0) in
+    rw end (branch expression-rule refl (evals.read {x = ev.0} {p = p} ev.2 ev.3
+        (evals.missing (grind only (tag, name, semi.1.0, semi.1.1))
+            (semi.1.0, semi.1.1) (grind only (semi.1.2, semi.2)))) children)
+expand prefix eq (expr.first item) children = branch prefix eq (commas.single item) children
+expand prefix eq (expr.pair {b = p} {rhs} {stop} _ comma item end lt) children =
+    branch prefix eq (commas.append {p = p} {q = rhs} {u = stop} comma item end lt) children
+expand sequence _ (expr.missing item) children = branch sequence refl (list.error item) children
+expand sequence _ (expr.done _ halt) children =
+    prepend (children _ refl) (list.stop halt) (λ _ h. absurd h)
+expand sequence _ (expr.rejected {rhs = q} _ comma item) children =
+    prepend (children _ (inl refl)) (list.fail {q = q} comma item) (λ c h. children c (inr h))
+expand sequence _ (expr.stalled {rhs = q} {stop} _ comma item end le diagnostic) children =
+    prepend (children _ (inl refl)) (list.stuck {q = q} {u = stop} comma item end le diagnostic)
+        (λ c h. children c (inr h))
+expand partial-block eq (forms.opening tok) children = branch partial-block eq (series.start tok) children
+expand partial-block eq (forms.append {b = p} _ more _ lt) children =
+    branch partial-block eq (series.append {p = p} more lt) children
+expand block-rule _ (forms.closing _ k tok root) children =
+    prepend-block (children _ refl) (steps.stop (λ h. h.0 k) tok root) (λ _ h. absurd h)
+expand block-rule eq (forms.missing-open bad) children = branch block-rule eq (steps.error bad) children
+expand block-rule _ (forms.missing-close _ k tok) children =
+    prepend-block (children _ refl) (steps.stop (λ h. h.1 k) tok refl) (λ _ h. absurd h)
+expand block-rule _ (forms.rejected _ more _) children =
+    prepend-block (children _ (inl refl)) (steps.fail more tt) (λ c h. children c (inr h))
+expand block-rule _ (forms.stalled _ more _ le e) children =
+    prepend-block (children _ (inl refl)) (steps.stuck more tt le e) (λ c h. children c (inr h))
+expand control-rule eq (forms.header-error {q = q} {b} {e} step k _) children =
+    branch control-rule eq (flow.header {q = q} {e = e} step k ((header-winner b e _).1 refl)) children
+expand control-rule eq (forms.body-error {q = q} {u} {b} {e} h _) children =
+    branch control-rule eq (flow.failed {q = q} {u = u} {e = e} h.0 h.1
+        (λ k. (header-winner b e _).1 (grind only (k))) (λ k. grind only (k))) children
+expand control-rule eq (forms.plain {a = a} {q} {u} {x} h _ k omit root) children =
+    branch control-rule eq (flow.before {q = q} {u = u} {x = x} h.0 k
+        (flow.done omit (rw (kind-agrees a.token.kind k) root))) children
+expand control-rule eq (forms.alternative {m} {a} {q} {u} {x} {y} {z} {b} {r} h _ take step _ root) children =
+    branch control-rule eq (flow.before {q = q} {u = u} {x = x} h.0 (grind only (take))
+        (flow.otherwise {y = y} {z = z} take step ((finish m 246 z b r).0 root))) children
+expand control-rule eq (forms.while-error {q = q} {x} {b} {e} k step _ bad) children =
+    branch control-rule eq (flow.after {q = q} {x = x} step k
+        (flow.keyword {e = e} bad ((header-winner b e _).1 refl))) children
+expand control-rule eq (forms.condition-error {q = q} {x} {y} k step _ tok _) children =
+    branch control-rule eq (flow.after {q = q} {x = x} step k (flow.predicate {y = y} tok)) children
+expand control-rule eq (forms.post-test {q = q} {x} {y} {z} {u} k step _ tok _ semi root) children =
+    branch control-rule eq (flow.after {q = q} {x = x} step k
+        (flow.complete {y = y} {z = z} {u = u} tok semi.0 semi.1 root)) children
+expand (body {a}) eq (forms.body ok _) children =
+    branch body eq (bodies.accepted ((starts.accepted a).0 ok)) children
+expand body eq (forms.failed-body {a = a} {e = e} ok _) children =
+    branch body eq (bodies.refused {e = e} ((starts.accepted a).0 ok) ((winner a e _).1 refl)) children
+expand (body {a}) eq (forms.restricted-body bad k room _) children =
+    branch body eq (bodies.fallback ((starts.rejected a).0 bad) ((starts.restricted _).0 k) room) children
+expand (body {a}) eq (forms.restricted-depth bad k limit h) children =
+    branch body eq (bodies.exhausted ((starts.rejected a).0 bad) ((starts.restricted _).0 k) limit h) children
+expand body eq (forms.missing-body {a = a} {b} {e} bad k err) children =
+    branch body eq (bodies.invalid ((starts.rejected a).0 bad) (λ h. k ((starts.restricted _).1 h))
+        ((refusal a b e).1 err)) children
+expand (test {a} {b}) eq (left-error {e = e} d) _ =
+    branch test eq (stop (absent ((missing-open a b e).0 d))) (λ _ h. absurd h)
+expand test eq (tested d (bad-sequence _)) children =
+    branch test eq (next (opened d) (stop (propagate call)))
+        (λ c h. elim h [ | inl bad ↦ absurd bad | inr path ↦ children c path ])
+expand test eq (tested d (grouped {x} _ close)) children =
+    branch test eq (next (opened d) (next (restore {b = x} call) (terminal close)))
+        (λ c h. elim h [ | inl bad ↦ absurd bad | inr (inl path) ↦ children c path | inr (inr bad) ↦ absurd bad ])
+
+pub derive : {g : Goal} → Run g → Tree g
+derive (node {g} d children) = expand (select g) refl d (λ c h. derive (children c h))
+
+project : {g : Goal} → Run g → Local g
+project (node d _) = d
+
+local-header : {a b : Parser} {r : Step} → (h : handlers.Header a b r) →
+    ((c : Goal) → Need (handlers.binding h) c → Run c) →
+    (d : heads.Catch a b r) × heads.CatchCalls d ≡ handlers.binding h
+local-header (handlers.bare kw omit) _ = (heads.unbound kw omit, refl)
+local-header (handlers.failed {p} {q} {b} {d} {e} kw tok won) kids =
+    (heads.bad-binding {p = p} {q = q} {d = d} kw tok (project (kids _ refl)) ((catch-error q d e).0 won), refl)
+local-header (handlers.bound {p} {q} {x} kw tok end) kids =
+    (heads.bound {p = p} {q = q} {x = x} kw tok (project (kids _ refl)) end, refl)
+
+payload : {k : ℕ} {q u : Parser} {s : Step} → jumps.Argument k q u s →
+    ReadValue Run k q u s → local-jump.Payload k q u s
+payload {k} {q} (jumps.operand v) children =
+    (λ _. project (children _ (v, refl)), grind only (v), grind only (v),
+        λ absent. absurd (absent ((value k q).0 v)))
+payload (jumps.label name more id) _ =
+    (grind only (name), λ _. id, grind only (name),
+        λ _ absent. absurd (absent (name, grind only (more))))
+payload (jumps.gap kind line) _ =
+    (grind only (kind, line), grind only (kind), λ _. (refl, refl),
+        λ _ _ absent. absurd (absent (kind, line)))
+payload (jumps.bare empty) _ =
+    (grind only (empty), grind only (empty), grind only (empty), λ _ _ _. (refl, refl))
+
+collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
+    ((c : Goal) → Child rule d c → Run c) → Run g
+collapse pending d children = node d children
+collapse key-rule (keys.plain name tok) kids =
+    node (properties.literal (grind only (name)) (name, tok)) kids
+collapse key-rule (keys.invalid k invalid bad) kids =
+    node (properties.literal k (invalid, bad)) kids
+collapse key-rule (keys.broken {q} left) kids =
+    node (properties.computed-error {q = q} left (bad-sequence (project (kids _ refl)))) kids
+collapse key-rule (keys.unclosed {q} {x} left bad) kids =
+    node (properties.computed-error {q = q} left (grouped {x = x} (project (kids _ refl)) bad)) kids
+collapse key-rule (keys.complete {q} {x} {y} left finish end) kids =
+    node (properties.computed {q = q} {x = y} left (grouped {x = x} (project (kids _ refl)) finish) end) kids
+collapse annotation-rule (annotations.omitted n same ok) _ =
+    node (λ _. (same, ok), λ k. absurd (n k)) (λ _ h. absurd (n h.0))
+collapse (annotation-rule {mode} {returned} {a} {b} {r}) (annotations.written {q} flag k step t) kids =
+    let d : AnnotationMode mode returned a b r =
+        (λ n. absurd (n k), λ _. (q, step, λ bad. absurd (grind only (flag, bad)), λ _. t)) in
+    node d (λ g h. elim h.1 [
+      | inl bad ↦ absurd (grind only (flag, bad.0))
+      | inr child ↦ kids g child.1
+    ])
+collapse (annotation-rule {mode} {returned} {a} {b} {r}) (annotations.signature {q} flag k step t) kids =
+    let local = annotations.rebuild t in
+    let d : AnnotationMode mode returned a b r =
+        (λ n. absurd (n k), λ _. (q, step, λ _. local.0, λ bad. absurd (grind only (flag, bad)))) in
+    node d (λ g h. elim h.1 [
+      | inl child ↦ kids g (rw (← local.1) child.1)
+      | inr bad ↦ absurd (grind only (flag, bad.0))
+    ])
+collapse initializer-rule (values.absent n same ok) _ = values.reverse (values.absent n same ok)
+collapse initializer-rule (values.present {q} k step shape _) kids =
+    values.reverse (values.present {q = q} k step shape (kids _ refl))
+collapse declarator-rule d kids = declarators.replay d kids
+collapse list-rule d kids = binding-proof.replay d kids
+collapse variable-rule d kids = variable-proof.replay d (kids _ refl)
+collapse (statement-rule {file} {a} {b} {r}) d kids = dispatch.replay file a b r d kids
+collapse selection-rule (switches.discriminant {q} step) kids =
+    node (forms.discriminant-error {x = q} step (project (kids _ refl))) kids
+collapse selection-rule (switches.opening {q} {x} step brace) kids =
+    node (forms.case-open-error {x = x} (q, step, project (kids _ refl)) brace) kids
+collapse selection-rule (switches.unlabeled {g} {b} more err) kids =
+    node (forms.case-invalid {g = g} (project (kids _ refl)) ((lists.statements b).1 more) err) kids
+collapse selection-rule (switches.malformed {g} {p} {k = k} h) kids =
+    let local = case-proof.rebuild h (λ goal path. kids goal (inr path)) in
+    node (forms.clause-error {g = g} {p = p} {k = k} (project (kids _ (inl refl))) local.0) (rw local.1 kids)
+collapse selection-rule (switches.invalid {g} {c} {k} {b} {e} more bad err) kids =
+    node (forms.invalid-in-clause {g = g} {c = c} {k = k} (project (kids _ refl)) ((lists.statements b).1 more)
+        ((starts.rejected b).1 bad) ((invalid-clause b e).0 err)) kids
+collapse selection-rule (switches.failed {g} {c} {k} {p} more ok) kids =
+    node (forms.statement-error {g = g} {c = c} {p = p} {k = k} (project (kids _ (inl refl)))
+        ((lists.statements p).1 more) ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl)))) kids
+collapse selection-rule (switches.stalled {g} {c} {k} {p} more ok le err) kids =
+    node (forms.statement-stalled {g = g} {c = c} {p = p} {k = k} (project (kids _ (inl refl)))
+        ((lists.statements p).1 more) ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl))) le err) kids
+collapse selection-rule (switches.stuck {g} {c} {k} {p} boundary end le err) kids =
+    node (forms.clause-stalled {g = g} {c = c} {p = p} {k = k} (project (kids _ refl))
+        ((case-proof.stop p).1 boundary) end le err) kids
+collapse selection-rule (switches.unfinished {g} {b} eof err) kids =
+    node (forms.case-close {g = g} {p = b} {x = b} (project (kids _ refl)) (grind only (eof))
+        (grind only (eof), (refl, err)) refl) kids
+collapse selection-rule (switches.finished {g} {p} {x} tok end) kids =
+    node (forms.case-close {g = g} {p = p} {x = x} (project (kids _ refl)) (grind only (tok.0)) tok end) kids
+collapse cases-rule (labels.opening {q} {x} step start brace) kids =
+    node (forms.case-open {x = x} (q, step, project (kids _ refl)) start brace) kids
+collapse cases-rule (labels.complete {c} {k} {p} boundary end lt) kids =
+    node (forms.case-advance {c = c} {p = p} {k = k} (project (kids _ refl)) ((case-proof.stop p).1 boundary) end lt) kids
+collapse clause-rule (labels.first {p} start h) kids =
+    let local = case-proof.rebuild h (λ g path. kids g (inr path)) in
+    node (forms.clause-start {p = p} (project (kids _ (inl refl))) start local.0) (rw local.1 kids)
+collapse clause-rule (labels.append {p} more ok lt) kids =
+    node (forms.clause-advance {p = p} (project (kids _ (inl refl))) ((lists.statements p).1 more)
+        ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl))) lt) kids
+collapse iteration-rule (loops.refused {b} {d} {e} h won) kids =
+    let local = rejected.rebuild h kids in
+    rw ((header-winner b d e).0 won) (node (forms.for-error {e = d} local.0) (rw local.1 kids))
+collapse iteration-rule (loops.unclosed {k} {x} {b} {d} {e} h end won) kids =
+    let local = heads-for.rebuild h kids in
+    rw ((header-winner b d e).0 won)
+        (node (forms.for-close {k = k} {x = x} {e = d} local.0 end) (rw local.1 kids))
+collapse (iteration-rule {m} {a} {b} {r}) (loops.body {k} {x} {y} {z} h end root) kids =
+    let local = heads-for.rebuild h (λ c path. kids c (inl path)) in
+    node (forms.for-body {k = k} {x = x} {y = y} {z = z} local.0 end
+        (project (kids _ (inr refl))) ((finish m k z b r).1 root)) (rw local.1 kids)
+collapse handler-rule (handlers.refused {p} skip) kids =
+    node (forms.try-error {q = p} skip (project (kids _ refl))) kids
+collapse handler-rule (handlers.missing {p} skip k f err) kids =
+    node (forms.missing-handler (forms.protected-body {q = p} skip (project (kids _ refl))) k f err) kids
+collapse handler-rule (handlers.invalid {p} {q} skip h) kids =
+    let local = local-header h (λ c path. kids c (inr path)) in
+    node (forms.catch-error {q = q} (forms.protected-body {q = p} skip (project (kids _ (inl refl))))
+        local.0) (rw local.1 kids)
+collapse handler-rule (handlers.broken {p} {q} {x} skip h) kids =
+    let local = local-header h (λ c path. kids c (inr (inl path))) in
+    node (forms.handler-error {q = q} {x = x} (forms.protected-body {q = p} skip (project (kids _ (inl refl))))
+        local.0 (project (kids _ (inr (inr refl))))) (rw local.1 kids)
+collapse (handler-rule {m} {a} {b} {r}) (handlers.cleanup {p} {q} {v} {z} skip token root) kids =
+    node (forms.finalized {q = q} {x = v} {y = z}
+        (forms.uncaught (forms.protected-body {q = p} skip (project (kids _ (inl refl)))) token.0)
+        token (project (kids _ (inr refl))) ((finish m 259 z b r).1 root)) kids
+collapse handler-rule (handlers.caught {p} {q} {x} {y} {u} skip h arm omit root) kids =
+    let local = local-header h (λ c path. kids c (inr (inl path))) in
+    node (forms.no-finally {q = u} (forms.caught {q = q} {x = x} {y = y}
+        (forms.protected-body {q = p} skip (project (kids _ (inl refl)))) local.0
+        (project (kids _ (inr (inr refl)))) arm) omit root) (rw local.1 kids)
+collapse (handler-rule {m} {a} {b} {r}) (handlers.complete {p} {q} {x} {y} {u} {v} {z} skip h arm token root) kids =
+    let local = local-header h (λ c path. kids c (inl (inr (inl path)))) in
+    node (forms.finalized {q = u} {x = v} {y = z} (forms.caught {q = q} {x = x} {y = y}
+        (forms.protected-body {q = p} skip (project (kids _ (inl (inl refl))))) local.0
+        (project (kids _ (inl (inr (inr refl))))) arm) token
+        (project (kids _ (inr refl))) ((finish m 259 z b r).1 root)) (rw local.1 kids)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.failed {d = d} {e} won)) children =
+    node (local-jump.operand-error {q = q} {d = d} tok (payload arg children)
+        ((throw-error _ q u d e).0 won)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.invalid {e = e} name k err)) children =
+    node (local-jump.unfinished {q = q} tok (payload arg children)
+        ((throw-name _ q u).0 name) k ((name-error q u e).0 err)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.declare name k root)) children =
+    node (local-jump.standalone {q = q} {u = u} tok (payload arg children)
+        ((throw-name _ q u).0 name) k root) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.missing {e = e} other semi won)) children =
+    node (local-jump.separator-error {q = q} {u = u} {d = issue u.token 1005} tok (payload arg children)
+        (λ h. other ((throw-name _ q u).1 h)) (semi.0, semi.1, (refl, refl))
+        ((throw-error _ q u (issue u.token 1005) e).0 won)) (give-value children)
+collapse jump-rule (jumps.read {q} {u} tok arg (jumps.done {v = v} semi root)) children =
+    node (local-jump.jumped {q = q} {u = u} {v = v} tok (payload arg children) semi root) (give-value children)
+collapse (expression-rule {a} {b}) (evals.failed {d = d} {e} end) children =
+    node (forms.expression-error {d = d} (project (children _ refl)) ((statement-error a b d e).0 end)) children
+collapse (expression-rule {a} {b} {r}) (evals.read {x} {p} added reset (evals.label {q} {u} tag skip root)) children =
+    node (forms.labeled {p = p} {q = q} {x = u} (x, project (children _ (inl refl)), added, reset)
+        tag skip (project (children _ (inr refl))) ((finish (mark a) 257 u b r).1 root)) children
+collapse expression-rule (evals.read {x} {p} added reset (evals.declare u k root)) children =
+    node (forms.standalone-declare {p = p} (x, project (children _ refl), added, reset)
+        (grind only (u)) k root) children
+collapse (expression-rule {a} {b}) (evals.read {x} added reset (evals.invalid {e} u k err)) children =
+    node (forms.bad-name (x, project (children _ refl), added, reset)
+        (grind only (u)) k ((name-error a b e).0 err)) children
+collapse expression-rule (evals.read {x} {p} added reset (evals.terminated {x = t} tag semi root)) children =
+    node (forms.bare {p = p} {x = t} (x, project (children _ refl), added, reset)
+        tag (grind only (semi)) semi root) children
+collapse expression-rule (evals.read {x} {p} added reset (evals.missing unnamed missing err)) children =
+    node (forms.bare {p = p} {x = p} (x, project (children _ refl), added, reset)
+        (grind only (unnamed)) (grind only (unnamed)) (issue p.token 1005, (missing.0, missing.1, (refl, refl)), err) refl) children
+collapse prefix d children = commas.prefix d children
+collapse sequence d children = commas.replay d children
+collapse partial-block d children = series.resume d children
+collapse block-rule d children = series.replay d children
+collapse (control-rule {m} {a} {b}) (flow.header {q} {e = e} {out} step k h) children =
+    let child = children _ refl in
+    rw ((header-winner b e out).0 h)
+        (node (forms.header-error {q = q} {e = e} step k (project child)) (λ _ eq. rw eq child))
+collapse (control-rule {m} {a} {b}) (flow.failed {q} {u} {e = e} {out} step same won kept) children =
+    let selected : out ≡ forms.body-report a b e = grind only (won, kept, header-winner b e out) in
+    rw selected (node (forms.body-error {q = q} {u = u} {e = e} (step, same, λ k. project (children _ (inl (k, refl))))
+        (project (children _ (inr refl)))) children)
+collapse (control-rule {a = a}) (flow.before {q} {u} {x} step k (flow.done omit root)) children =
+    node (forms.plain {q = q} {u = u} {x = x} (step, λ h. absurd (k h), λ _. project (children _ (inl refl)))
+        (project (children _ (inr refl))) k omit (rw (← kind-agrees a.token.kind k) root)) children
+collapse (control-rule {m} {a} {b} {r})
+    (flow.before {q} {u} {x} step k (flow.otherwise {y} {z} take skip root)) children =
+    node (forms.alternative {q = q} {u = u} {x = x} {y = y} {z = z}
+        (step, λ h. absurd (k h), λ _. project (children _ (inl refl)))
+        (project (children _ (inr (inl refl)))) take skip (project (children _ (inr (inr refl))))
+        ((finish m 246 z b r).1 root)) children
+collapse (control-rule {b = b}) (flow.after {q} {x} step k (flow.keyword {e = e} {out} bad won)) children =
+    rw ((header-winner b e out).0 won)
+        (node (forms.while-error {q = q} {x = x} {e = e} k step (project (children _ refl)) bad) children)
+collapse control-rule (flow.after {q} {x} step k (flow.predicate {y} tok)) children =
+    node (forms.condition-error {q = q} {x = x} {y = y} k step (project (children _ (inl refl))) tok
+        (project (children _ (inr refl)))) children
+collapse control-rule (flow.after {q} {x} step k (flow.complete {y} {z} {u} tok take omit root)) children =
+    node (forms.post-test {q = q} {x = x} {y = y} {z = z} {u = u} k step (project (children _ (inl refl))) tok
+        (project (children _ (inr refl))) (take, omit) root) children
+collapse (body {a}) (bodies.accepted ok) children =
+    node (forms.body ((starts.accepted a).1 ok) (blocks.derive (children _ refl))) children
+collapse (body {a}) (bodies.refused {e = e} {out} ok h) children =
+    let child = children _ refl in
+    rw ((winner a e out).0 h)
+        (node (forms.failed-body {e = e} ((starts.accepted a).1 ok) (blocks.derive child)) (λ _ eq. rw eq child))
+collapse (body {a}) (bodies.fallback bad k room) children =
+    node (forms.restricted-body ((starts.rejected a).1 bad) ((starts.restricted _).1 k) room
+        (project (children _ refl))) children
+collapse (body {a}) (bodies.exhausted bad k limit h) children =
+    node (forms.restricted-depth ((starts.rejected a).1 bad) ((starts.restricted _).1 k) limit h) children
+collapse (body {a} {b}) (bodies.invalid {e = e} bad k h) children =
+    node (forms.missing-body ((starts.rejected a).1 bad) (λ x. k ((starts.restricted _).0 x))
+        ((refusal a b e).0 h)) children
+collapse (test {a} {b}) (stop {e = e} (absent d)) _ =
+    node (left-error ((missing-open a b e).1 d)) (λ _ h. absurd h)
+collapse test (next {p = q} (opened d) (stop (propagate call))) children =
+    let child = children _ (inr refl) in
+    node (tested {q = q} d (bad-sequence (project child))) (λ _ h. rw h child)
+collapse test (next {p = q} (opened d) (next (restore {b = x} call) (terminal close))) children =
+    let child = children _ (inr (inl refl)) in
+    node (tested {q = q} d (grouped {x = x} (project child) close)) (λ _ h. rw h child)
+
+pub replay : {g : Goal} → Tree g → Run g
+replay (branch rule _ d children) = collapse rule d (λ c h. replay (children c h))
+
+pub exact : (g : Goal) → Run g ↔ Tree g
+exact _ = (derive, replay)
+
+abbrev pub Expansion : Goal → Type 0
+Expansion g = (d : Body (select g)) × ((c : Goal) → Child (select g) d c → Tree c)
+
+pub open-tree : {g : Goal} → Tree g → Expansion g
+open-tree (branch rule eq d children) = rw eq (d, children)
+
+pub close-tree : {g : Goal} → Expansion g → Tree g
+close-tree {g} pair = branch (select g) refl pair.0 pair.1
+
+abbrev pub Condition : Parser → Parser → Step → Type 0
+Condition a b r =
+    (d : Match phrase.condition a b r) × ((c : Goal) → Need (calls d) c → Tree c)
+
+abbrev pub Result : Parser → Parser → Step → Type 0
+Result a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Condition a c s)
+
+pub checked : {a b : Parser} {r : Step} → Run (condition a b r) → Result a b r
+checked {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = condition a c s} proof)))
+
+abbrev pub Sequence : Parser → Parser → Step → Type 0
+Sequence a b r =
+    (d : commas.Series a b r) × ((c : Goal) → Need (commas.calls d) c → Tree c)
+
+abbrev pub Commas : Parser → Parser → Step → Type 0
+Commas a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Sequence a c s)
+
+pub parsed : {a b : Parser} {r : Step} → Run (seq true a b r) → Commas a b r
+parsed {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = seq true a c s} proof)))
+
+abbrev pub Required : Parser → Parser → Step → Type 0
+Required a b r =
+    (d : bodies.Match a b r) × ((c : Goal) → Need (bodies.calls d) c → Tree c)
+
+abbrev pub BodyResult : Parser → Parser → Step → Type 0
+BodyResult a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Required a c s)
+
+pub required-result : {a b : Parser} {r : Step} → Run (required a b r) → BodyResult a b r
+required-result {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = required a c s} proof)))
+
+abbrev pub Control : Mark → Parser → Parser → Step → Type 0
+Control m a b r =
+    (d : flow.Match m a b r) × ((c : Goal) → Need (flow.calls d) c → Tree c)
+
+abbrev pub IfStatement : Mark → Parser → Parser → Type 0
+IfStatement m a b =
+    (q : Parser) × (u : Parser) × (x : Parser) × Skip a q ×
+    Tree (condition q u (Ok tt)) × Tree (required u x (Ok tt)) ×
+    ((¬ (x.token.kind ≡ 93) × b ≡ close m 246 x) ⊎
+        ((y : Parser) × (z : Parser) × x.token.kind ≡ 93 × Skip x y ×
+            Tree (required y z (Ok tt)) × b ≡ close m 246 z))
+
+nearest : {m : Mark} {a b : Parser} → a.token.kind ≡ 101 → Control m a b (Ok tt) → IfStatement m a b
+nearest k (flow.before {q} {u} {x} step _ (flow.done omit root), kids) =
+    (q, u, x, step, kids _ (inl refl), kids _ (inr refl),
+        inl (λ h. omit (k, h), grind only (root, k)))
+nearest k (flow.before {q} {u} {x} step _ (flow.otherwise {y} {z} take skip root), kids) =
+    (q, u, x, step, kids _ (inl refl), kids _ (inr (inl refl)),
+        inr (y, z, take.1, skip, kids _ (inr (inr refl)), root))
+nearest k (flow.after _ post _, _) = absurd (grind only (k, post))
+
+assemble-if : {m : Mark} {a b : Parser} → a.token.kind ≡ 101 → IfStatement m a b → Control m a b (Ok tt)
+assemble-if k (q, u, x, step, cond-tree, then-tree, inl (omit, root)) =
+    (flow.before {q = q} {u = u} {x = x} step (grind only (k))
+        (flow.done (λ h. omit h.1) (grind only (k, root))),
+     λ c h. elim h [ | inl path ↦ rw path cond-tree | inr path ↦ rw path then-tree ])
+assemble-if k (q, u, x, step, cond-tree, then-tree, inr (y, z, take, skip, else-tree, root)) =
+    (flow.before {q = q} {u = u} {x = x} step (grind only (k))
+        (flow.otherwise {y = y} {z = z} (k, take) skip root),
+     λ c h. elim h [ | inl path ↦ rw path cond-tree | inr (inl path) ↦ rw path then-tree | inr (inr path) ↦ rw path else-tree ])
+
+abbrev pub ControlResult : Mark → Parser → Parser → Step → Type 0
+ControlResult m a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Control m a c s)) ×
+    (a.token.kind ≡ 101 → (c : Parser) → ((b ≡ c × r ≡ Ok tt) ↔ IfStatement m a c))
+
+pub control-result : {m : Mark} {a b : Parser} {r : Step} → Run (control m a b r) → ControlResult m a b r
+control-result {m} {a} {b} {r} d =
+    let exact : (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Control m a c s) =
+        λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = control m a c s} proof))) in
+    (exact, λ k c. (λ h. nearest k ((exact c (Ok tt)).0 h),
+        λ proof. (exact c (Ok tt)).1 (assemble-if k proof)))
+
+abbrev Item : Parser → Parser → Step → Type 0
+Item p q s = Tree (statement false p q s)
+
+abbrev pub Block : Parser → Parser → Step → Type 0
+Block = steps.Plan 242 Item
+
+attach : {a p b : Parser} {r : Step} → (tail : series.Rest a b r p) →
+    ((c : Goal) → Need (series.after tail) c → Tree c) → steps.Tail 242 Item a b r p
+attach (steps.stop end tok root) _ = steps.stop end tok root
+attach (steps.fail more _) kids = steps.fail more (kids _ refl)
+attach (steps.stuck more _ le e) kids = steps.stuck more (kids _ refl) le e
+attach (steps.next more _ lt tail) kids =
+    steps.next more (kids _ (inl refl)) lt (attach tail (λ c h. kids c (inr h)))
+
+detach : {a p b : Parser} {r : Step} → steps.Tail 242 Item a b r p →
+    (tail : series.Rest a b r p) × ((c : Goal) → Need (series.after tail) c → Tree c)
+detach (steps.stop end tok root) = (steps.stop end tok root, λ _ h. absurd h)
+detach (steps.fail more item) = (steps.fail more tt, λ _ h. rw h item)
+detach (steps.stuck more item le e) = (steps.stuck more tt le e, λ _ h. rw h item)
+detach (steps.next {u = u} more item lt tail) =
+    let rest = detach tail in
+    (steps.next {u = u} more tt lt rest.0,
+        λ c h. elim h [ | inl path ↦ rw path item | inr path ↦ rest.1 c path ])
+
+read-block : {a b : Parser} {r : Step} → Expansion (block a b r) → Block a b r
+read-block (steps.error bad, _) = steps.error bad
+read-block (steps.begin tok tail, kids) = steps.begin tok (attach tail kids)
+
+write-block : {a b : Parser} {r : Step} → Block a b r → Expansion (block a b r)
+write-block (steps.error bad) = (steps.error bad, λ _ h. absurd h)
+write-block (steps.begin tok tail) =
+    let rest = detach tail in (steps.begin tok rest.0, rest.1)
+
+abbrev pub BlockResult : Parser → Parser → Step → Type 0
+BlockResult a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Block a c s)
+
+pub block-result : {a b : Parser} {r : Step} → Run (block a b r) → BlockResult a b r
+block-result {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (read-block (open-tree (derive d))),
+     λ proof. agreement d c s (replay (close-tree {g = block a c s} (write-block proof))))
+
+abbrev pub Expression : Parser → Parser → Step → Type 0
+Expression a b r =
+    (d : evals.Match a b r) × ((c : Goal) → Need (evals.calls d) c → Tree c)
+
+abbrev pub Labeled : Parser → Parser → Type 0
+Labeled a b =
+    (x : Parser) × (p : Parser) × (q : Parser) × (u : Parser) ×
+    Tree (seq true (evals.inner a) x (Ok tt)) × 0 < length x.nodes × p ≡ record x { no_in = a.no_in } ×
+    evals.Label p × Skip p q × Tree (required q u (Ok tt)) × b ≡ close (mark a) 257 u
+
+label : {a b : Parser} → Expression a b (Ok tt) → (last b).kind ≡ 257 → Labeled a b
+label (evals.read {x} {p} added reset (evals.label {q} {u} tag skip root), kids) _ =
+    (x, p, q, u, kids _ (inl refl), added, reset, tag, skip, kids _ (inr refl), root)
+label {a} (evals.read {p = p} _ _ (evals.declare _ _ root), _) kind =
+    absurd (grind only (root, kind, (append cap (mark a) 245 p).1.1))
+label {a} (evals.read _ _ (evals.terminated {x} _ _ root), _) kind =
+    absurd (grind only (root, kind, (append cap (mark a) 245 x).1.1))
+
+assemble-label : {a b : Parser} → Labeled a b → Expression a b (Ok tt) × (last b).kind ≡ 257
+assemble-label {a} (x, p, q, u, seq-tree, added, reset, tag, skip, body-tree, root) =
+    ((evals.read {x = x} {p = p} added reset (evals.label {q = q} {u = u} tag skip root),
+        λ c h. elim h [ | inl path ↦ rw path seq-tree | inr path ↦ rw path body-tree ]),
+     rw root (append cap (mark a) 257 u).1.1)
+
+abbrev pub ExpressionResult : Parser → Parser → Step → Type 0
+ExpressionResult a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Expression a c s)) ×
+    ((c : Parser) → ((b ≡ c × r ≡ Ok tt × (last c).kind ≡ 257) ↔ Labeled a c))
+
+pub expression-result : {a b : Parser} {r : Step} → Run (expression a b r) → ExpressionResult a b r
+expression-result {a} {b} {r} d =
+    let exact : (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Expression a c s) =
+        λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = expression a c s} proof))) in
+    (exact, λ c. (λ h. label ((exact c (Ok tt)).0 (h.0, h.1)) h.2,
+        λ proof. let built = assemble-label proof in
+            let eq = (exact c (Ok tt)).1 built.0 in (eq.0, eq.1, built.1)))
+
+abbrev pub Jump : Mark → Parser → Parser → Step → Type 0
+Jump m a b r =
+    let k = jumps.kind a.token.kind in
+    (q u : Parser) × (s : Step) × Skip (evals.inner a) q × jumps.Argument k q u s ×
+        (jumps.Value k q → Tree (seq true q u s)) × jumps.End m a q u s b r
+
+read-jump : {m : Mark} {a b : Parser} {r : Step} → Expansion (jump m a b r) → Jump m a b r
+read-jump (jumps.read {q} {u} {s = s} skip arg end, kids) =
+    (q, u, s, skip, arg, λ value. kids _ (value, refl), end)
+
+write-jump : {m : Mark} {a b : Parser} {r : Step} → Jump m a b r → Expansion (jump m a b r)
+write-jump (q, u, s, skip, arg, child, end) =
+    (jumps.read {q = q} {u = u} {s = s} skip arg end, λ _ h. rw h.1 (child h.0))
+
+abbrev pub JumpResult : Mark → Parser → Parser → Step → Type 0
+JumpResult m a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Jump m a c s)
+
+pub jump-result : {m : Mark} {a b : Parser} {r : Step} → Run (jump m a b r) → JumpResult m a b r
+jump-result {m} {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (read-jump (open-tree (derive d))),
+     λ proof. agreement d c s (replay (close-tree {g = jump m a c s} (write-jump proof))))
+
+abbrev pub Handler : Mark → Parser → Parser → Step → Type 0
+Handler m a b r =
+    (h : handlers.Match m a b r) × ((c : Goal) → Need (handlers.calls h) c → Tree c)
+
+abbrev pub HandlerResult : Mark → Parser → Parser → Step → Type 0
+HandlerResult m a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Handler m a c s)) ×
+    (m ≡ mark a → Ready a → r ≡ Ok tt →
+        (kids : View) × fields.Shape a.source.now kids × Builds a b 259 kids)
+
+pub handler-result : {m : Mark} {a b : Parser} {r : Step} → Run (handler m a b r) → HandlerResult m a b r
+handler-result {m} {a} {b} d =
+    (λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = handler m a c s} proof))),
+     λ entry ready ok. fields.derive a b (rw (← entry, ← ok) d) ready)
+
+abbrev pub Iteration : Mark → Parser → Parser → Step → Type 0
+Iteration m a b r =
+    (h : loops.Match m a b r) × ((c : Goal) → Need (loops.calls h) c → Tree c)
+
+abbrev pub LoopFields : Parser → Parser → Type 0
+LoopFields a b = ((last b).kind ≡ 249 × classic.Exact a b) ⊎ (each.FormKind (last b).kind × each.Exact a b)
+
+loop-kind : (a b : Parser) → Run (iteration (mark a) a b (Ok tt)) →
+    ((last b).kind ≡ 249) ⊎ each.FormKind (last b).kind
+loop-kind a b (node (forms.for-body {k = k} {z = z} (loop.classic _ _ _ _ eq) _ _ end) _) =
+    inl (grind only (eq, (closed a z b k end).1))
+loop-kind a b (node (forms.for-body {k = k} {z = z} (loop.in-loop _ _ _ _ eq) _ _ end) _) =
+    inr (inl (grind only (eq, (closed a z b k end).1)))
+loop-kind a b (node (forms.for-body {k = k} {z = z} (loop.of-loop _ _ _ eq) _ _ end) _) =
+    inr (inr (grind only (eq, (closed a z b k end).1)))
+
+loop-fields : (a b : Parser) → Run (iteration (mark a) a b (Ok tt)) → Ready a → a.token.kind ≡ 99 → LoopFields a b
+loop-fields a b d ready kw =
+    elim (loop-kind a b d) [
+      | inl k ↦
+          let fs = classic.parse cap a b d ready kw k in
+          inl (k, (fs.0, fs.1, fs.2, fs.3, fs.4, λ _ _ _ _ other. classic.unique a b fs.4 other))
+      | inr k ↦ inr (k, each.exact-fields a b (each.parse cap a b d ready kw k))
+    ]
+
+abbrev pub IterationResult : Mark → Parser → Parser → Step → Type 0
+IterationResult m a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Iteration m a c s)) ×
+    (m ≡ mark a → Ready a → a.token.kind ≡ 99 → r ≡ Ok tt → LoopFields a b)
+
+pub iteration-result : {m : Mark} {a b : Parser} {r : Step} → Run (iteration m a b r) → IterationResult m a b r
+iteration-result {m} {a} {b} d =
+    (λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = iteration m a c s} proof))),
+     λ entry ready kw ok. loop-fields a b (rw (← entry, ← ok) d) ready kw)
+
+abbrev pub Selection : Mark → Parser → Parser → Step → Type 0
+Selection m a b r =
+    (h : switches.Match m a b r) × ((c : Goal) → Need (switches.calls h) c → Tree c)
+
+abbrev pub SelectionResult : Mark → Parser → Parser → Step → Type 0
+SelectionResult m a b r =
+    ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Selection m a c s)) ×
+    (m ≡ mark a → Ready a → r ≡ Ok tt →
+        (kids : View) × switch-fields.Shape a.source.now b.end kids × Builds a b 256 kids)
+
+pub selection-result : {m : Mark} {a b : Parser} {r : Step} → Run (selection m a b r) → SelectionResult m a b r
+selection-result {m} {a} {b} d =
+    (λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+             λ proof. agreement d c s (replay (close-tree {g = selection m a c s} proof))),
+     λ entry ready ok. switch-fields.derive a b (rw (← entry, ← ok) d) ready)
+
+abbrev pub Declarations : Bool → Parser → Parser → Step → Type 0
+Declarations loop a b r =
+    (h : bindings.Match loop a b r) × ((c : Goal) → Need (bindings.calls h) c → Tree c)
+
+abbrev pub ListResult : Bool → Parser → Parser → Step → Type 0
+ListResult loop a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Declarations loop a c s)
+
+pub list-result : {loop : Bool} {a b : Parser} {r : Step} → Run (variables loop a b r) → ListResult loop a b r
+list-result {loop} {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = variables loop a c s} proof)))
+
+abbrev pub Declarator : Bool → Parser → Parser → Step → Type 0
+Declarator allow a b r =
+    (h : declarators.Match allow a b r) × ((c : Goal) → Need (declarators.calls h) c → Tree c)
+
+abbrev pub DeclaratorResult : Bool → Parser → Parser → Step → Type 0
+DeclaratorResult allow a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Declarator allow a c s)
+
+pub declarator-result : {allow : Bool} {a b : Parser} {r : Step} →
+    Run (binding-variable allow a b r) → DeclaratorResult allow a b r
+declarator-result {allow} {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = binding-variable allow a c s} proof)))
+
+abbrev pub Initializer : Parser → Parser → Step → Type 0
+Initializer a b r = (h : values.Match cap a b r) × ((c : Goal) → Need (values.calls h) c → Tree c)
+
+abbrev pub InitializerResult : Parser → Parser → Step → Type 0
+InitializerResult a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Initializer a c s)
+
+pub initializer-result : {a b : Parser} {r : Step} → Run (initialize a b r) → InitializerResult a b r
+initializer-result {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = initialize a c s} proof)))

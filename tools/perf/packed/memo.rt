@@ -1,7 +1,11 @@
 // Each position starts with two codes. Zero means unknown and one means no match.
 // Other codes below SPILL contain a node and a ten-bit length relative to pos.
-// On promotion both codes point to the same full row, including the two old entries.
+// Only slot 0 determines whether the row has been promoted. Until then,
+// slot 1 can hold Expression (below SPILL), BitwiseOr (tag 10) or the
+// identical result of both rules (tag 11). Tagged results use 30 bits.
 const SPILL: u32 = 2_147_483_648;
+const SHARED_LIMIT: u32 = SPILL / 2;
+const BOTH: u32 = SPILL + SHARED_LIMIT;
 const RADIX: u32 = 1024;
 const NODE_LIMIT: u32 = (SPILL - 2) / RADIX;
 
@@ -36,6 +40,10 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     }
     let tag = row.slots[0];
     if tag < SPILL {
+        let saved = row.slots[1];
+        if (index == 3 && saved >= SPILL) || (index == 1 && saved >= BOTH) {
+            return unpack_direct(saved & (SHARED_LIMIT - 1), pos);
+        }
         return Memo::Unknown;
     }
     let wide = action::widen(tag - SPILL);
@@ -45,19 +53,57 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     decode_memo(memo.extra[wide].slots[index])
 }
 
-fn write_wide(memo: &mut MemoTable, pos: usize, index: usize, slot: MemoSlot) {
+#[inline(always)]
+fn direct_code(entry: Memo, pos: usize) -> u32 {
+    match entry {
+        Memo::Unknown => 0,
+        Memo::NoMatch => 1,
+        Memo::Matched { node, end } => {
+            if node.0 < NODE_LIMIT && end >= pos && end - pos < action::widen(RADIX) {
+                node.0 * RADIX + (end - pos) as u32 + 2
+            } else {
+                SPILL
+            }
+        }
+    }
+}
+
+fn write_wide(memo: &mut MemoTable, pos: usize, index: usize, entry: Memo) {
     let row = memo.rows[pos];
     let tag = row.slots[0];
     if tag >= SPILL {
-        memo.extra[action::widen(tag - SPILL)].slots[index] = slot;
+        memo.extra[action::widen(tag - SPILL)].slots[index] = encode_memo(entry);
+        return;
+    }
+    let saved = row.slots[1];
+    // BitwiseOr usually finishes first. Keep its result in the unused
+    // Expression slot, then share it only if the entire code agrees.
+    if index == 3 && saved == 0 {
+        let code = direct_code(entry, pos);
+        if code < SHARED_LIMIT {
+            memo.rows[pos].slots[1] = SPILL + code;
+            return;
+        }
+    }
+    if index == 1 && saved >= SPILL && saved < BOTH
+        && direct_code(entry, pos) == saved - SPILL
+    {
+        memo.rows[pos].slots[1] = saved + SHARED_LIMIT;
         return;
     }
     // At most one extra row per position, and MAX_TOKENS is below SPILL.
     let next = SPILL + memo.extra.len() as u32;
     let mut wide = ExtraRow { slots: [EMPTY_SLOT; 14] };
     wide.slots[0] = encode_memo(unpack_direct(row.slots[0], pos));
-    wide.slots[1] = encode_memo(unpack_direct(row.slots[1], pos));
-    wide.slots[index] = slot;
+    if saved < SPILL {
+        wide.slots[1] = encode_memo(unpack_direct(saved, pos));
+    } else {
+        wide.slots[3] = encode_memo(unpack_direct(saved & (SHARED_LIMIT - 1), pos));
+        if saved >= BOTH {
+            wide.slots[1] = wide.slots[3];
+        }
+    }
+    wide.slots[index] = encode_memo(entry);
     memo.extra.push(wide);
     memo.rows[pos].slots = [next; 2];
 }
@@ -70,21 +116,11 @@ fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     }
     let index = memo_index(rule);
     if index < 2 && memo.rows[pos].slots[index] < SPILL {
-        let code = match entry {
-            Memo::Unknown => 0,
-            Memo::NoMatch => 1,
-            Memo::Matched { node, end } => {
-                if node.0 < NODE_LIMIT && end >= pos && end - pos < action::widen(RADIX) {
-                    node.0 * RADIX + (end - pos) as u32 + 2
-                } else {
-                    SPILL
-                }
-            }
-        };
+        let code = direct_code(entry, pos);
         if code < SPILL {
             memo.rows[pos].slots[index] = code;
             return;
         }
     }
-    write_wide(memo, pos, index, encode_memo(entry));
+    write_wide(memo, pos, index, entry);
 }

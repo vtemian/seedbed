@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, refl, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, last
+from Rattle.seedbed_typescript.specs.Goals use statement
+from Rattle.seedbed_typescript.specs.Derivations use Run, node
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.StatementBudget use item
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready as Cursor
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeAction use Builds, action
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.StatementDispatch use Layout, resolve, cover
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Stable, Answer
+use Rattle.seedbed_typescript.specs.PhraseResult as result
+
+abbrev pub Statement : Bool → Parser → Rule
+Statement file = result.Spec (statement file)
+
+pub total : (file : Bool) (a : Parser) (cap : ℕ) → Ready cap 7 a → Answer (Statement file a) cap
+total file a cap ready =
+    result.answer (statement file) a (λ _ _. (λ h. h, λ h. h)) cap (item cap file a ready)
+
+abbrev pub Output : ℕ → Parser → Parser → Type 0
+Output cap a b =
+    (kids : View) × Layout cap a.source.now a.end a.token.start b.end kids (last b).kind ×
+        Builds a b (last b).kind kids
+
+layout : (cap : ℕ) (file : Bool) (a b : Parser) →
+    Run cap (statement file a b (Ok tt)) → Cursor a → Output cap a b
+layout cap file a b (node d children) ready =
+    let actual : Run cap (statement file a b (Ok tt)) = node d children in
+    let ok = d.0.4 refl in
+    let built = action a b (run actual).0 ok.0.0 ok.1 in
+    let shape = resolve cap file a b (last b).kind built.0 actual ready built.1 in
+    (built.0, cover cap ok.0.1 shape, built.1)
+
+pub data Checked (cap : ℕ) (file : Bool) (a b : Parser) (r : Step) : Type 0 where
+    checked : ((c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Statement file a cap c s)) →
+        (Clear r → Stable (Statement file a) cap b r) → (Ready cap 7 a → Clear r) →
+        (Cursor a → r ≡ Ok tt → Output cap a b) → Checked cap file a b r
+
+pub conclude : {cap : ℕ} {file : Bool} {a b : Parser} {r : Step} →
+    Run cap (statement file a b r) → Checked cap file a b r
+conclude {cap} {file} {a} {b} {r} d =
+    let verified = result.conclude (statement file) a
+        (λ limit c s proof. agreement limit {g = statement file a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 7 a} d (item cap file a) in
+    checked verified.0 verified.1 verified.2 (λ ready ok. layout cap file a b (rw ok at d) ready)

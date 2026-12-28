@@ -1,0 +1,41 @@
+    // Every suffix alternative reads the same cached primary. Keep the
+    // generator before the ordinary call and retry the atom on a miss.
+    let Some(base) = parse_primary(source, state, pos, budget)? else {
+        return parse_atom(source, state, pos, budget);
+    };
+    let found = if at(state, base.end, TokenKind::Dot) {
+        attribute(state, pos, &base)?
+    } else if at(state, base.end, TokenKind::Lpar) {
+        call_with_generator(source, state, pos, budget, &base)?
+    } else if at(state, base.end, TokenKind::Lsqb) {
+        subscript(source, state, pos, budget, &base)?
+    } else {
+        None
+    };
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_atom(source, state, pos, budget)
+}
+
+fn attribute(state: &mut Parser, pos: usize, value: &super::Hit<NodeId>) -> Step<NodeId> {
+    if !at(state, value.end + 1, TokenKind::Name) {
+        return no_match();
+    }
+    let start = super::start_offset(state, pos);
+    let mut node = value.value;
+    let mut end = value.end;
+    loop {
+        // Both endpoints come from a packed token and already fit u32.
+        let attr = state.tokens[end + 1].range();
+        let kind = crate::tree::ShortKind::Attribute(node, crate::tree::short_range(attr), ExprContext::Load);
+        let range = crate::text::TextRange { start, end: attr.end };
+        node = state.arena.push_ready(kind, range)?;
+        end += 2;
+        if !at(state, end, TokenKind::Dot) || !at(state, end + 1, TokenKind::Name) {
+            return matched(node, end);
+        }
+        // Preserve the same intermediate primary as the ordinary growth loop.
+        super::memo_put(state, pos, Memoized::Primary, super::Memo::Matched { node, end });
+    }
+}

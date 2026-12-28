@@ -1,0 +1,88 @@
+from RattleGenerated.Prelude use ℕ, inl, inr, List, length, Option, Some, None, Bool, true, refl,
+    ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ◌-◌
+from native.List use get_elem?, get_or, get_elem?-eq-get_or
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, Layout, layout, nil, add, empty, snoc, unique
+from Rattle.seedbed_typescript.specs.SyntaxOrder use Check, Issue, First
+from Rattle.seedbed_typescript.specs.SyntaxScan use Site, Progress, Visit, Clean, finish
+
+use Rattle.seedbed_typescript.specs.TupleIssues as tup
+
+abbrev pub Rule : Bool → ℕ → Type 0 → ℕ → Type 0
+Rule restricted k post rank =
+    (((k ≡ 313) ⊎ (k ≡ 314) ⊎ (k ≡ 318) ⊎ (k ≡ 319)) × rank ≡ 324) ⊎
+    (((k ≡ 315) ⊎ (k ≡ 316)) × ((¬ post × rank ≡ 325) ⊎ (post × rank ≡ 326))) ⊎
+    (restricted ≡ true × k ≡ 217 × rank ≡ 332)
+
+abbrev pub Postfix : ℕ → View → Type 0
+Postfix _ nil = ⊥
+Postfix start (add _ _ i _ _) = i ≡ start
+
+abbrev pub Local : Bool → Check
+Local restricted k start stop kids issue =
+    (issue.0 ≡ start × issue.2 ≡ stop × Rule restricted k (Postfix start kids) issue.1) ⊎
+    (k ≡ 203 × tup.Local start stop kids issue)
+
+pub single : {r : Bool} {k start stop : ℕ} {kids : View} {x y : Issue} →
+    Local r k start stop kids x → Local r k start stop kids y → x ≡ y
+single (inl a) (inl b) = grind only (a, b)
+single (inl a) (inr b) = absurd (grind only (a.2, b.0))
+single (inr a) (inl b) = absurd (grind only (a.0, b.2))
+single (inr a) (inr b) = tup.unique a.1 b.1
+
+abbrev pub Inline : List Node → ℕ → Node → Type 0
+Inline xs i n = n.first < i × (get_or xs (i - 1) n).start ≡ n.start
+
+abbrev pub Decision : Bool → List Node → ℕ → Node → Option Site → Type 0
+Decision restricted xs i n out = (s : Site) → out ≡ Some s ↔
+    (s.0 ≡ n.first × s.1 ≡ i ×
+     ((s.2.0 ≡ n.start × s.2.2 ≡ n.end × Rule restricted n.kind (Inline xs i n) s.2.1) ⊎
+      (n.kind ≡ 203 × tup.At xs i n s.2)))
+
+post : {xs : List Node} {i : ℕ} {n : Node} {kids : View} →
+    Means xs n.first i kids → Inline xs i n ↔ Postfix n.start kids
+post empty = (λ h. absurd (grind only (h.0)), λ h. absurd h)
+post {xs} {n = n} (snoc {i = j} {n = m} hit lt left right _ _) =
+    let same : get_or xs j n ≡ m = grind only (hit, get_elem?-eq-get_or xs n lt) in
+    grind only (same, left, right)
+
+pub visit : {restricted : Bool} {xs : List Node} {i : ℕ} {n : Node} {out : Option Site} →
+    i < length xs → get_elem? xs i ≡ some n → Decision restricted xs i n out →
+    Layout xs (length xs) → Visit (Local restricted) xs i out
+visit {restricted} {xs} {i} {n} {out} room hit choice valid =
+    let d = (valid i n room hit).1 in
+    let eq = post {n = n} d.1 in
+    (λ s chosen.
+        let row = (choice s).0 chosen in
+        let ok : Local restricted n.kind n.start n.end d.0 s.2 = grind only (row, eq, tup.agree {n = n} d.1 s.2) in
+        (row.1, (n, d.0, hit, grind only (row.0), rw row.0 d.1, ok)),
+     λ s h.
+        let row = h.1 in
+        let same : row.0 ≡ n = grind only (row.2, hit) in
+        let base : s.0 ≡ n.first = grind only (row.3, same) in
+        let kids : row.1 ≡ d.0 = unique (rw base at row.4) d.1 in
+        let ok : Local restricted n.kind n.start n.end d.0 s.2 = rw (same, kids) at row.5 in
+        (s, (choice s).1 (grind only (h.0, base, ok, eq, tup.agree {n = n} d.1 s.2)), grind))
+
+abbrev pub Scan : Bool → List Node → ℕ → Option Site → Type 0
+Scan restricted xs i best = Layout xs (length xs) → Progress (Local restricted) xs i best
+
+abbrev pub Result : Bool → List Node → Option Issue → Type 0
+Result restricted xs out = (v : View) → Means xs 0 (length xs) v →
+    ((out ≡ None) ↔ Clean (Local restricted) v) ×
+    ((x : Issue) → out ≡ Some x → First (Local restricted) x v)
+
+pub clean : {restricted : Bool} {xs : List Node} →
+    Scan restricted xs (length xs) None → Result restricted xs None
+clean done v rows =
+    let ok = finish (done (layout (v, rows))) rows in
+    ((λ _. ok.0.0 refl, λ _. refl), λ _ bad. absurd (grind only (bad)))
+
+pub found : {restricted : Bool} {xs : List Node} {s : Site} →
+    Scan restricted xs (length xs) (Some s) → Result restricted xs (Some s.2)
+found {s = s} done v rows =
+    let ok = finish (done (layout (v, rows))) rows in
+    ((λ bad. absurd (grind only (bad)), λ good. absurd (grind only (ok.0.1 good))),
+     λ y eq. let same : s.2 ≡ y = grind only (eq) in rw (← same) (ok.1 s refl))

@@ -1,0 +1,86 @@
+from RattleGenerated.Prelude use ℕ, List, Option, Some, None, inl, inr, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means
+from Rattle.seedbed_typescript.specs.SyntaxOrder use Check, Issue, Row, Wins, First, All,
+    sibling, root, child, trans, first, all
+
+abbrev pub Site : Type 0
+Site = ℕ × ℕ × Issue
+
+abbrev pub Before : Site → Site → Type 0
+Before x y = Wins x.0 x.1 x.2 y.0 y.1 y.2
+
+abbrev pub Best : (Site → Type 0) → Option Site → Type 0
+Best pool out =
+    ((x : Site) → out ≡ Some x → pool x) ×
+    ((y : Site) → pool y → (x : Site) × out ≡ Some x × Before x y)
+
+abbrev pub Merge : Option Site → Option Site → Option Site → Type 0
+Merge left right = Best (λ x. (left ≡ Some x) ⊎ (right ≡ Some x))
+
+abbrev pub Prefix : Check → List Node → ℕ → Site → Type 0
+Prefix test xs hi s = s.1 < hi × Row test xs s.0 s.1 s.2
+
+abbrev pub Progress : Check → List Node → ℕ → Option Site → Type 0
+Progress test xs hi = Best (Prefix test xs hi)
+
+abbrev pub Visit : Check → List Node → ℕ → Option Site → Type 0
+Visit test xs i = Best (λ s. s.1 ≡ i × Row test xs s.0 i s.2)
+
+pub start : {test : Check} {xs : List Node} → Progress test xs 0 None
+start = (λ x eq. absurd (grind only (eq)), λ y h. absurd (grind only (h.0)))
+
+pub step : {test : Check} {xs : List Node} {i : ℕ} {left right out : Option Site} →
+    Progress test xs i left → Visit test xs i right → Merge left right out →
+    Progress test xs (suc i) out
+step {i = i} l r m =
+    (λ x eq. elim (m.0 x eq) [
+       | inl a ↦ let old = l.0 x a in (grind only (old.0), old.1)
+       | inr b ↦ let new = r.0 x b in (grind only (new.0), rw new.0 new.1)
+     ],
+     λ y h.
+        let cases : (y.1 < i) ⊎ (y.1 ≡ i) = grind only (h.0) in
+        elim cases [
+          | inl a ↦
+              let old = l.1 y (a, h.1) in
+              let won = m.1 old.0 (inl old.1) in
+              (won.0, won.1, trans {x = won.0.2} {y = old.0.2} {z = y.2} won.2 old.2)
+          | inr b ↦
+              let new = r.1 y (b, rw (← b) h.1) in
+              let won = m.1 new.0 (inr new.1) in
+              (won.0, won.1, trans {x = won.0.2} {y = new.0.2} {z = y.2} won.2 new.2)
+        ])
+
+abbrev pub Clean : Check → View → Type 0
+Clean test = All test (λ _. ⊥)
+
+pub conflict : {test : Check} {x : Issue} {v : View} → First test x v → ¬ (Clean test v)
+unfolding All
+conflict (sibling win _ _) clean = conflict win clean.0
+conflict {x = x} (root _ hit _ _) clean = clean.1 x hit
+conflict (child _ _ win) clean = conflict win clean.2
+
+abbrev pub Answer : Check → View → Option Site → Type 0
+Answer test v out = ((out ≡ None) ↔ Clean test v) ×
+    ((x : Site) → out ≡ Some x → First test x.2 v)
+
+pub finish : {test : Check} {xs : List Node} {hi : ℕ} {v : View} {out : Option Site} →
+    Progress test xs hi out → Means xs 0 hi v → Answer test v out
+finish {test} {v = v} {out} best rows =
+    let winner : (x : Site) → out ≡ Some x → First test x.2 v =
+        λ x eq.
+            let good = best.0 x eq in
+            (first rows (grind) good.0 (grind) (good.0, good.1, λ b j y lt hit.
+                let won = best.1 (b, j, y) (lt, hit) in
+                let same : won.0 ≡ x = grind only (eq, won.1) in
+                rw (← same) won.2)).1 in
+    ((λ empty. all rows (λ b j y _ _ lt hit.
+            let won = best.1 (b, j, y) (lt, hit) in
+            grind only (empty, won.1)),
+      λ clean.
+        let cases : (out ≡ None) ⊎ ((x : Site) × out ≡ Some x) = grind in
+        elim cases [
+          | inl empty ↦ empty
+          | inr present ↦ absurd (conflict (winner present.0 present.1) clean)
+        ]), winner)

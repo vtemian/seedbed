@@ -3,7 +3,7 @@ mod GroupDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use Group, bad-sequence, grouped
-from Rattle.seedbed_typescript.specs.ConditionRules cap use left-error, tested
+from Rattle.seedbed_typescript.specs.ConditionRules cap use opening-error, left-error, tested
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, seq, condition, GroupCalls, Need
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
@@ -55,7 +55,9 @@ Test a = (b : Parser) × (r : Step) × Run (condition a b r) × Done cap a b r �
 start : (a : Parser) → Ready cap 6 a → Below (cost cap 3 a) →
     token.Answer cap (Expect 21) a → Test a
 start a _ _ (b, Err e, bad, d) =
-    (b, Err e, node (left-error bad) (λ _ h. absurd h), d, λ ok. absurd (grind only (ok)))
+    (b, Err (opening-error a), node (left-error (bad.0, bad.1.0, refl)) (λ _ h. absurd h),
+        (d.0, d.1, grind only (bad.1.1, d.2), λ ok. absurd (grind only (ok))),
+        λ ok. absurd (grind only (ok)))
 start a cur evaluate (q, Ok _, hit, d) =
     let room : Ready cap 6 q = frame.after a q cur d (grind) in
     let result = group 22 q room

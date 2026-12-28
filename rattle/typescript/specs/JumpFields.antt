@@ -29,7 +29,7 @@ Keyword t k =
     (t ≡ 107 × k ≡ 254) ⊎ (t ≡ 111 × k ≡ 258)
 
 abbrev pub Tail : Token → Bool → Type 0
-Tail t line = line ≡ false × ¬ (t.kind ≡ 27) × ¬ (t.kind ≡ 20) × ¬ (t.kind ≡ 1)
+Tail t line = line ≡ false × ¬ (t.kind ≡ 27) × ¬ (t.kind ≡ 20) × ¬ (t.kind ≡ 1) × ¬ (t.kind ≡ 3)
 
 pub data Child (s : List ℕ) (k end : ℕ) (t : Token) (line : Bool) : View → Type 0 where
     expression : {op stop : ℕ} {kids : View} →

@@ -53,7 +53,7 @@ pub data Suffix : List Token → Token → List Token → Type 0 where
 
 suffix : {s : List ℕ} {ts : List Token} {old line : Bool} {t : Token} →
     raw.Select s ts old t line → (tail : List Token) × Suffix ts t tail
-suffix (raw.take {ts = ts} _) = (ts, at-head)
+suffix (raw.take {ts = ts} _ _) = (ts, at-head)
 suffix (raw.pass d seen) =
     let rest = suffix seen in
     (rest.0, trivia d.0 d.1 d.2 rest.1)

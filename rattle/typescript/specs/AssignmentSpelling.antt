@@ -1,0 +1,169 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from native.List use get_or
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Lexeme use symbol, Symbol, Raw, Look, found
+from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+from Rattle.seedbed_typescript.specs.Cursor use point, Valid, ordinary, punctuation, combined
+from Rattle.seedbed_typescript.specs.DocScan use physical
+
+abbrev pub Window : Type 0
+Window = ℕ × ℕ × ℕ × ℕ × ℕ
+
+abbrev pub bytes : List ℕ → ℕ → Window
+bytes s i = (i, get_or s i 0, get_or s (i + 1) 0, get_or s (i + 2) 0, get_or s (i + 3) 0)
+
+abbrev pub Pattern : Type 1
+Pattern = Window → ℕ → ℕ → Type 0
+
+abbrev pub equal : Pattern
+equal b k stop = k ≡ 64 × b.1 ≡ 61 × ¬ (b.2 ≡ 61) × ¬ (b.2 ≡ 62) × stop ≡ b.0 + 1
+
+abbrev pub plus : Pattern
+plus b k stop = k ≡ 65 × b.1 ≡ 43 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub minus : Pattern
+minus b k stop = k ≡ 66 × b.1 ≡ 45 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub star : Pattern
+star b k stop = k ≡ 67 × b.1 ≡ 42 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub power : Pattern
+power b k stop = k ≡ 68 × b.1 ≡ 42 × b.2 ≡ 42 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub slash : Pattern
+slash b k stop = k ≡ 69 × b.1 ≡ 47 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub percent : Pattern
+percent b k stop = k ≡ 70 × b.1 ≡ 37 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub left-shift : Pattern
+left-shift b k stop = k ≡ 71 × b.1 ≡ 60 × b.2 ≡ 60 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub right-shift : Pattern
+right-shift b k stop = k ≡ 72 × b.1 ≡ 62 × b.2 ≡ 62 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub unsigned-right-shift : Pattern
+unsigned-right-shift b k stop = k ≡ 73 × b.1 ≡ 62 × b.2 ≡ 62 × b.3 ≡ 62 × b.4 ≡ 61 × stop ≡ b.0 + 4
+
+abbrev pub ampersand : Pattern
+ampersand b k stop = k ≡ 74 × b.1 ≡ 38 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub bar : Pattern
+bar b k stop = k ≡ 75 × b.1 ≡ 124 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub caret : Pattern
+caret b k stop = k ≡ 79 × b.1 ≡ 94 × b.2 ≡ 61 × stop ≡ b.0 + 2
+
+abbrev pub logical-and : Pattern
+logical-and b k stop = k ≡ 77 × b.1 ≡ 38 × b.2 ≡ 38 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub logical-or : Pattern
+logical-or b k stop = k ≡ 76 × b.1 ≡ 124 × b.2 ≡ 124 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub nullish : Pattern
+nullish b k stop = k ≡ 78 × b.1 ≡ 63 × b.2 ≡ 63 × b.3 ≡ 61 × stop ≡ b.0 + 3
+
+abbrev pub Direct : Pattern
+Direct b k stop =
+    equal b k stop ⊎ plus b k stop ⊎ minus b k stop ⊎ star b k stop ⊎ power b k stop ⊎
+    slash b k stop ⊎ percent b k stop ⊎ left-shift b k stop ⊎ ampersand b k stop ⊎
+    bar b k stop ⊎ caret b k stop ⊎ logical-and b k stop ⊎ logical-or b k stop ⊎ nullish b k stop
+
+abbrev pub Shift : Pattern
+Shift b k stop = right-shift b k stop ⊎ unsigned-right-shift b k stop
+
+abbrev pub Spelling : List ℕ → ℕ → ℕ → ℕ → Type 0
+Spelling s i stop k = Direct (bytes s i) k stop ⊎ Shift (bytes s i) k stop
+
+abbrev RawMatch : Pattern
+RawMatch b k stop =
+    let r = symbol b.1 b.2 b.3 in
+    k ≡ r.0 × stop ≡ b.0 + r.1
+
+direct : (b : Window) (k stop : ℕ) → RawMatch b k stop → 64 ≤ k → Direct b k stop
+direct b k stop raw assign =
+    let x = b.1 in
+    let parts : (x ≤ 37) ⊎ (38 ≤ x × x ≤ 42) ⊎ (43 ≤ x × x ≤ 58) ⊎
+        (59 ≤ x × x ≤ 62) ⊎ (x ≡ 63) ⊎ (64 ≤ x) = grind in
+    elim parts [
+      | inl a ↦ grind only (raw, assign, a)
+      | inr (inl a) ↦ grind only (raw, assign, a)
+      | inr (inr (inl a)) ↦ grind only (raw, assign, a)
+      | inr (inr (inr (inl a))) ↦ grind only (raw, assign, a)
+      | inr (inr (inr (inr (inl a)))) ↦ grind only (raw, assign, a)
+      | inr (inr (inr (inr (inr a)))) ↦ grind only (raw, assign, a)
+    ]
+
+pub sound : (p : Parser) → Valid (point p) → Assign p.token.kind →
+    Spelling p.source.now p.token.start p.token.end p.token.kind
+sound p cur assign =
+    let s = p.source.now in
+    let i = p.token.start in
+    let k = p.token.kind in
+    let shift : ((k ≡ 72) ⊎ (k ≡ 73)) ⊎ (¬ (k ≡ 72) × ¬ (k ≡ 73)) = grind in
+    elim shift [
+      | inl h ↦
+          let rescan = combined {x = point p} cur (grind only (h)) in
+          inr (grind only (h, rescan.1))
+      | inr h ↦
+          let d = ordinary {x = point p} cur (grind only (h, assign)) in
+          inl (direct (bytes s i) k p.token.end (punctuation d.1 (grind only (assign))) (grind only (assign)))
+    ]
+
+abbrev Starts : Window → Type 0
+Starts b =
+    ((37 ≤ b.1 × b.1 ≤ 47 × ¬ (b.1 ≡ 39) × ¬ (b.1 ≡ 46)) ⊎
+        (60 ≤ b.1 × b.1 ≤ 63) ⊎ (b.1 ≡ 94) ⊎ (b.1 ≡ 124)) ×
+    (b.1 ≡ 47 → b.2 ≡ 61) × ¬ (b.2 ≡ b.1 × b.3 ≡ b.1 × b.4 ≡ b.1)
+
+starts : {s : List ℕ} {i stop k : ℕ} → Spelling s i stop k → Starts (bytes s i)
+starts d = grind only (d)
+
+read : {s : List ℕ} {i : ℕ} {t : Token} → Starts (bytes s i) → Raw s i t → Symbol s i t
+read {s} {i} h raw =
+    let live : i < length s = grind only (with_elements, h.0) in
+    (raw.2 live).14 (grind only (h.0)) (grind only (h.0)) (grind only (h.1))
+        (grind only (h.0)) (grind only (h.0)) (grind only (h.0))
+        (λ marker. h.2 (marker.3 (i + 1) (grind) (grind), marker.3 (i + 2) (grind) (grind),
+            marker.3 (i + 3) (grind) (grind)))
+
+observed : {s : List ℕ} {i : ℕ} {line : Bool} {t : Token} →
+    Look s i t line → Starts (bytes s t.start) → RawMatch (bytes s t.start) t.kind t.end
+observed (found _ raw _) h =
+    let sym = read (rw (← raw.0) h) raw in
+    grind only (sym.0, sym.1, raw.0)
+
+abbrev pub Settled : Parser → Type 0
+Settled p = p.token.kind ≡ 32 → longest p.source.now p.token.start ≡ (32, p.token.end)
+
+pub complete : (p : Parser) → Valid (point p) → Settled p → (k stop : ℕ) →
+    Spelling p.source.now p.token.start stop k → Assign k × p.token.kind ≡ k × p.token.end ≡ stop
+complete p cur fixed k stop spelling =
+    let s = p.source.now in
+    let i = p.token.start in
+    let seen = cur.5.2 in
+    let b = bytes s i in
+    let start : Starts b = starts spelling in
+    let raw : RawMatch b cur.5.1 cur.5.0 =
+        rw (← seen.3, ← seen.4, ← seen.5) (observed (physical seen.2).3 (rw seen.3 start)) in
+    elim spelling [
+      | inl d ↦
+          let token : RawMatch b k stop = grind only (d) in
+          let op : Assign k = grind only (d) in
+          let same : cur.5.1 ≡ k × cur.5.0 ≡ stop = grind only (token, raw) in
+          grind only (cur.5.3, same, op)
+      | inr d ↦
+          let greater : cur.5.1 ≡ 32 = grind only (d, raw.0) in
+          let best : longest s i ≡ (k, stop) = grind only (d) in
+          (grind only (d), grind only (cur.5.3, fixed, best, greater), grind only (cur.5.3, fixed, best, greater))
+    ]
+
+abbrev pub Exact : Parser → Type 0
+Exact p = (k stop : ℕ) → ((Assign k × p.token.kind ≡ k × p.token.end ≡ stop) ↔
+    Spelling p.source.now p.token.start stop k)
+
+pub exact : (p : Parser) → Valid (point p) → Settled p → Exact p
+exact p cur fixed k stop =
+    (λ h. rw (← h.1, ← h.2) (sound p cur (rw h.1 h.0)), complete p cur fixed k stop)

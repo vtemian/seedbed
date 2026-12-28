@@ -1841,10 +1841,11 @@ open Spec.TypeScript parser.full in
 theorem coverage.check_operator_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (_ : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (_ : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (_ : (check_view.projection (specSource src) x).Path s fs),
-    check.operator.check_operator_check src x h s ⦃ r =>
+    check.operator.check_operator_check src x h info s ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
   @check.operator.check_operator_check_spec
 
@@ -2343,10 +2344,11 @@ open Spec.TypeScript parser.full in
 theorem coverage.check_fields : ∀ {src : Slice U8} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (_ : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (_ : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (_ : (check_view.projection (specSource src) x).Path s fs),
-    check.field_check.check_fields src x h s ⦃ r =>
+    check.field_check.check_fields src x h info s ⦃ r =>
       check_stack.AllHits r.problem (Full.ChoiceFieldCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧
       r.initializer.map specSpan =
@@ -2357,10 +2359,11 @@ open Spec.TypeScript parser.full in
 theorem coverage.check_objects : ∀ {src : Slice U8} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
-    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    (_ : check_view.At (specSource src) x h n)
+    {info : check_view.Header} (_ : check_view.HeaderRel info n) {s : check_stack.Stack}
     {fs : List Full.CheckCursor.Frame}
     (_ : (check_view.projection (specSource src) x).Path s fs),
-    check.object_check.check_objects src x h s ⦃ r =>
+    check.object_check.check_objects src x h info s ⦃ r =>
       r.cover.map specSpan = Full.Objects.cover.run f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
       check_stack.AllHits r.problem (Full.ChoiceObjectCheck.group.entries.filterMap
         (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧

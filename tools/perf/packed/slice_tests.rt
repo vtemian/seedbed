@@ -1,0 +1,24 @@
+#[cfg(test)]
+#[test]
+fn slice_fallback_preserves_walrus_and_depth_errors() {
+    for text in [
+        "x", "x,y", "a.b.c", "1 + f(y)", "x := 1", "x.y := z", "(x := y)",
+        "x +", ":", "1::2", "x:y", "x:=y:z", "*x", "x :=", "x + y := z",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for budget in 0..65usize {
+            let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let old = original_slice(source, &mut a, 0, budget);
+            let new = parse_slice(source, &mut b, 0, budget);
+            match (old, new) {
+                (Ok(Some(x)), Ok(Some(y))) if x.end == y.end && x.value.0 == y.value.0 => {}
+                (Ok(None), Ok(None)) => {}
+                (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) if x == y => {}
+                _ => panic!("slice mismatch for {text} with budget {budget}"),
+            }
+            super::assert_same_probe(&a, &b);
+        }
+    }
+}

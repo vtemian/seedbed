@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod RequiredGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Exhausted, Reject, enter
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, expression, statement
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected, Restricted
+
+abbrev pub Earlier : Parser → Diagnostic → Type 0
+Earlier a e =
+    ((a.token.kind ≡ 1) ⊎ (a.token.kind ≡ 3)) ×
+    ((e.code ≡ 1010) ⊎ (e.code ≡ 1109)) × a.end < e.offset
+
+abbrev pub Winner : Parser → Diagnostic → Diagnostic → Type 0
+Winner a e out =
+    (Earlier a e → out ≡ record { code = 1109; offset = a.end }) ×
+    (¬ (Earlier a e) → out ≡ e)
+
+abbrev pub Refusal : Parser → Parser → Diagnostic → Type 0
+Refusal a b e =
+    let k = a.token.kind in
+    let delimiter = (k ≡ 85) ⊎ (k ≡ 98) ⊎ (k ≡ 39) in
+    (delimiter → Reject 1005 a b e) × (¬ delimiter → Reject 1109 a b e)
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    accepted : {b : Parser} → ¬ (Rejected a) → Match a b (Ok tt)
+    refused : {b : Parser} {e out : Diagnostic} →
+        ¬ (Rejected a) → Winner a e out → Match a b (Err out)
+    fallback : {b : Parser} {r : Step} →
+        Rejected a → Restricted a.token.kind → a.depth < cap → Match a b r
+    exhausted : {b : Parser} {e : Diagnostic} →
+        Rejected a → Restricted a.token.kind → cap ≤ a.depth → Exhausted a b e → Match a b (Err e)
+    invalid : {b : Parser} {e : Diagnostic} →
+        Rejected a → ¬ (Restricted a.token.kind) → Refusal a b e → Match a b (Err e)
+
+abbrev pub inner : Parser → Step → Parser
+inner b r = elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} {b} (accepted _) = one (statement false a b (Ok tt))
+calls {a} {b} (refused {e = e} _ _) = one (statement false a b (Err e))
+calls {a} {b} {r} (fallback _ _ _) = one (expression (enter a) (inner b r) r)
+calls (exhausted _ _ _ _) = empty
+calls (invalid _ _ _) = empty

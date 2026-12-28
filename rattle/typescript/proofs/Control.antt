@@ -3,6 +3,8 @@ mod Control {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.InvalidNameAgreement 256 as name-test
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.StatementRules 256 as statements
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.TagError as tags
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -10,15 +12,43 @@ from RattleGenerated.Prelude use inl, inr
 from RattleGenerated.Prelude use ◌≡◌, false
 from Rattle.seedbed_typescript.specs.Grammar use enter, mark
 
-pub parser-statement-condition-returns-in_err-expect-clause-run :
-    needs.parser-statement-condition-returns-in_err-expect-clause-run-goal
-parser-statement-condition-returns-in_err-expect-clause-run known =
+use Rattle.seedbed_typescript.specs.StartAgreement 256 as starts
+use Rattle.seedbed_typescript.specs.StatementResult as entry
+
+pub parser-statement-misplaced-returns-then-kind-eq102-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-kind-eq102-clause-agreement-goal
+parser-statement-misplaced-returns-then-kind-eq102-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-then-kind-eq95-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-kind-eq95-clause-agreement-goal
+parser-statement-misplaced-returns-then-kind-eq95-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-then-restricted-clause-agreement :
+    needs.parser-statement-misplaced-returns-then-restricted-clause-agreement-goal
+parser-statement-misplaced-returns-then-restricted-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-misplaced-returns-clause-agreement :
+    needs.parser-statement-misplaced-returns-clause-agreement-goal
+parser-statement-misplaced-returns-clause-agreement known =
+    starts.verdict (grind)
+
+pub parser-statement-condition-returns-in-Err-clause-run :
+    needs.parser-statement-condition-returns-in-Err-clause-run-goal
+parser-statement-condition-returns-in-Err-clause-run known =
     links.checked-test (rules.left-error (grind)) tt
 
-pub parser-statement-condition-returns-in_err-expect-clause-derivation :
-    needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
-parser-statement-condition-returns-in_err-expect-clause-derivation known =
-    links.project (parser-statement-condition-returns-in_err-expect-clause-run known)
+pub parser-statement-condition-returns-in-Err-clause-grammar :
+    needs.parser-statement-condition-returns-in-Err-clause-grammar-goal
+parser-statement-condition-returns-in-Err-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-in-Err-clause-run known)
+
+pub parser-statement-condition-returns-in-Err-clause-derivation :
+    needs.parser-statement-condition-returns-in-Err-clause-derivation-goal
+parser-statement-condition-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-condition-returns-in-Err-clause-run known)
 
 pub parser-statement-condition-returns-clause-run :
     needs.parser-statement-condition-returns-clause-run-goal
@@ -26,32 +56,51 @@ parser-statement-condition-returns-clause-run known =
     let grouped = known.grouped.ensures.derivation in
     links.checked-test (rules.tested {q = known.borrow-expect.new} (grind) grouped.0) grouped.1
 
+pub parser-statement-condition-returns-clause-grammar :
+    needs.parser-statement-condition-returns-clause-grammar-goal
+parser-statement-condition-returns-clause-grammar known =
+    phrases.checked (parser-statement-condition-returns-clause-run known)
+
 pub parser-statement-condition-returns-clause-derivation :
     needs.parser-statement-condition-returns-clause-derivation-goal
 parser-statement-condition-returns-clause-derivation known =
     links.project (parser-statement-condition-returns-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-required_statement-clause-run :
-    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-run-goal
-parser-statement-parse_control-returns-in_err-required_statement-clause-run known =
-    links.checked-control (rules.body-error {q = known.borrow-bump.new} {u = known.borrow-bump.new} (grind)
-        (grind)) (grind, grind)
+pub parser-statement-parse_control-returns-in-Err-clause-run :
+    needs.parser-statement-parse_control-returns-in-Err-clause-run-goal
+parser-statement-parse_control-returns-in-Err-clause-run known =
+    let e = known.in-Err.field-0 in
+    let selected : known.control_error.result ≡ statements.body-report known.args.p.old known.args.p.new e = grind in
+    rw selected (links.checked-control (rules.body-error {q = known.borrow-bump.new} {u = known.borrow-bump.new}
+        {e = e} (grind) (grind)) (grind, grind))
 
-pub parser-statement-parse_control-returns-in_err-required_statement-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-required_statement-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-required_statement-clause-run known)
+pub parser-statement-parse_control-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_control-returns-in-Err-clause-derivation-goal
+parser-statement-parse_control-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in-Err-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-expect-clause-run :
-    needs.parser-statement-parse_control-returns-in_err-expect-clause-run-goal
-parser-statement-parse_control-returns-in_err-expect-clause-run known =
-    links.checked-control (rules.while-error {x = known.borrow-required_statement.new} (grind) known.bump.ensures.transition
-        (grind) (grind)) (grind)
+pub parser-statement-parse_control-returns-in-Err-clause-grammar :
+    needs.parser-statement-parse_control-returns-in-Err-clause-grammar-goal
+parser-statement-parse_control-returns-in-Err-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in-Err-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-expect-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-expect-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-expect-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-expect-clause-run known)
+pub parser-statement-parse_control-returns-in-Err-2-clause-run :
+    needs.parser-statement-parse_control-returns-in-Err-2-clause-run-goal
+parser-statement-parse_control-returns-in-Err-2-clause-run known =
+    let e = known.in-Err-expect.field-0 in
+    let selected : known.control_error-in-Err.result ≡ statements.pretest known.args.p.new e = grind in
+    rw selected (links.checked-control (rules.while-error {x = known.borrow-required_statement.new} {e = e}
+        (grind) known.bump.ensures.transition (grind) (grind)) (grind))
+
+pub parser-statement-parse_control-returns-in-Err-2-clause-derivation :
+    needs.parser-statement-parse_control-returns-in-Err-2-clause-derivation-goal
+parser-statement-parse_control-returns-in-Err-2-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in-Err-2-clause-run known)
+
+pub parser-statement-parse_control-returns-in-Err-2-clause-grammar :
+    needs.parser-statement-parse_control-returns-in-Err-2-clause-grammar-goal
+parser-statement-parse_control-returns-in-Err-2-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in-Err-2-clause-run known)
 
 pub parser-statement-parse_control-returns-in_err-condition-clause-run :
     needs.parser-statement-parse_control-returns-in_err-condition-clause-run-goal
@@ -65,40 +114,66 @@ pub parser-statement-parse_control-returns-in_err-condition-clause-derivation :
 parser-statement-parse_control-returns-in_err-condition-clause-derivation known =
     links.project (parser-statement-parse_control-returns-in_err-condition-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-condition-2-clause-run :
-    needs.parser-statement-parse_control-returns-in_err-condition-2-clause-run-goal
-parser-statement-parse_control-returns-in_err-condition-2-clause-run known =
-    links.checked-control (rules.header-error known.bump.ensures.transition (grind) (grind)) (grind)
+pub parser-statement-parse_control-returns-in_err-condition-clause-grammar :
+    needs.parser-statement-parse_control-returns-in_err-condition-clause-grammar-goal
+parser-statement-parse_control-returns-in_err-condition-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in_err-condition-clause-run known)
 
-pub parser-statement-parse_control-returns-in_err-condition-2-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-condition-2-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-condition-2-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-condition-2-clause-run known)
+pub parser-statement-parse_control-returns-in-Err-3-clause-run :
+    needs.parser-statement-parse_control-returns-in-Err-3-clause-run-goal
+parser-statement-parse_control-returns-in-Err-3-clause-run known =
+    let p = known.args.p.new in
+    let e = known.in-Err-condition.field-0 in
+    let selected : known.control_error-in-Err-2.result ≡ statements.pretest p e = grind in
+    rw selected (links.checked-control (rules.header-error {e = e} known.bump.ensures.transition (grind) (grind))
+        (grind))
+
+pub parser-statement-parse_control-returns-in-Err-3-clause-derivation :
+    needs.parser-statement-parse_control-returns-in-Err-3-clause-derivation-goal
+parser-statement-parse_control-returns-in-Err-3-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in-Err-3-clause-run known)
+
+pub parser-statement-parse_control-returns-in-Err-3-clause-grammar :
+    needs.parser-statement-parse_control-returns-in-Err-3-clause-grammar-goal
+parser-statement-parse_control-returns-in-Err-3-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in-Err-3-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-run-goal
+parser-statement-parse_control-returns-in_err-required_statement-clause-run known =
+    let e = known.in_err-required_statement.field-0 in
+    let kept : e ≡ statements.body-report known.args.p.old known.args.p.new e = grind in
+    rw kept (links.checked-control (rules.body-error {q = known.borrow-bump.new}
+        {u = known.borrow-condition-else-kind-eq247.new} {e = e} (grind) (grind)) (grind, grind))
+
+pub parser-statement-parse_control-returns-in_err-required_statement-clause-derivation :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-derivation-goal
+parser-statement-parse_control-returns-in_err-required_statement-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in_err-required_statement-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-clause-grammar :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-grammar-goal
+parser-statement-parse_control-returns-in_err-required_statement-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in_err-required_statement-clause-run known)
 
 pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-run :
     needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-run-goal
 parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known =
-    links.checked-control (rules.body-error {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
-        (grind) (grind)) (grind, grind)
-
-pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known)
-
-pub parser-statement-parse_control-returns-in_err-required_statement-3-clause-run :
-    needs.parser-statement-parse_control-returns-in_err-required_statement-3-clause-run-goal
-parser-statement-parse_control-returns-in_err-required_statement-3-clause-run known =
     links.checked-control (rules.alternative {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
         {x = known.borrow-required_statement-else-kind-eq247.new} {y = known.borrow-eat-then-kind-eq246.new}
         {z = known.borrow-required_statement-then-eat.new}
         (grind) (grind) (grind) (grind)
         (grind) (grind)) (grind, (grind, grind))
 
-pub parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation :
-    needs.parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation-goal
-parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation known =
-    links.project (parser-statement-parse_control-returns-in_err-required_statement-3-clause-run known)
+pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation-goal
+parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-grammar :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-grammar-goal
+parser-statement-parse_control-returns-in_err-required_statement-2-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known)
 
 pub parser-statement-parse_control-returns-clause-run :
     needs.parser-statement-parse_control-returns-clause-run-goal
@@ -127,6 +202,11 @@ pub parser-statement-parse_control-returns-clause-derivation :
 parser-statement-parse_control-returns-clause-derivation known =
     links.project (parser-statement-parse_control-returns-clause-run known)
 
+pub parser-statement-parse_control-returns-clause-grammar :
+    needs.parser-statement-parse_control-returns-clause-grammar-goal
+parser-statement-parse_control-returns-clause-grammar known =
+    phrases.control-result (parser-statement-parse_control-returns-clause-run known)
+
 pub parser-statement-parse_try-returns-in_err-parse_block-clause-run :
     needs.parser-statement-parse_try-returns-in_err-parse_block-clause-run-goal
 parser-statement-parse_try-returns-in_err-parse_block-clause-run known =
@@ -137,22 +217,32 @@ pub parser-statement-parse_try-returns-in_err-parse_block-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-clause-run known)
+
 pub parser-statement-parse_try-prove :
     needs.parser-statement-parse_try-prove-goal
 parser-statement-parse_try-prove known =
     (rules.protected-body known.bump.ensures.transition (grind), grind)
 
-pub parser-statement-parse_try-returns-in_err-parse_variable-clause-run :
-    needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-run-goal
-parser-statement-parse_try-returns-in_err-parse_variable-clause-run known =
+pub parser-statement-parse_try-returns-in-Err-clause-run :
+    needs.parser-statement-parse_try-returns-in-Err-clause-run-goal
+parser-statement-parse_try-returns-in-Err-clause-run known =
     links.checked-handler (rules.catch-error known.prove.0
         (rules.bad-binding {p = known.borrow-eat.new} {q = known.borrow-eat-then-eat.new}
-            (grind) (grind) (grind))) (known.prove.1, grind)
+            {d = known.in-Err.field-0} (grind) (grind) (grind) (grind))) (known.prove.1, grind)
 
-pub parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation :
-    needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation-goal
-parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation known =
-    links.project (parser-statement-parse_try-returns-in_err-parse_variable-clause-run known)
+pub parser-statement-parse_try-returns-in-Err-clause-derivation :
+    needs.parser-statement-parse_try-returns-in-Err-clause-derivation-goal
+parser-statement-parse_try-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-parse_try-returns-in-Err-clause-run known)
+
+pub parser-statement-parse_try-returns-in-Err-clause-grammar :
+    needs.parser-statement-parse_try-returns-in-Err-clause-grammar-goal
+parser-statement-parse_try-returns-in-Err-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in-Err-clause-run known)
 
 pub parser-statement-parse_try-returns-in_err-expect-clause-run :
     needs.parser-statement-parse_try-returns-in_err-expect-clause-run-goal
@@ -166,6 +256,11 @@ pub parser-statement-parse_try-returns-in_err-expect-clause-derivation :
 parser-statement-parse_try-returns-in_err-expect-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-expect-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-expect-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-expect-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-expect-clause-run known)
+
 pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-run :
     needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-run-goal
 parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known =
@@ -177,6 +272,11 @@ pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-2-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known)
+
 pub parser-statement-parse_try-returns-then-not-at-clause-run :
     needs.parser-statement-parse_try-returns-then-not-at-clause-run-goal
 parser-statement-parse_try-returns-then-not-at-clause-run known =
@@ -186,6 +286,11 @@ pub parser-statement-parse_try-returns-then-not-at-clause-derivation :
     needs.parser-statement-parse_try-returns-then-not-at-clause-derivation-goal
 parser-statement-parse_try-returns-then-not-at-clause-derivation known =
     links.project (parser-statement-parse_try-returns-then-not-at-clause-run known)
+
+pub parser-statement-parse_try-returns-then-not-at-clause-grammar :
+    needs.parser-statement-parse_try-returns-then-not-at-clause-grammar-goal
+parser-statement-parse_try-returns-then-not-at-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-then-not-at-clause-run known)
 
 pub parser-statement-parse_try-prove-then-eat :
     needs.parser-statement-parse_try-prove-then-eat-goal
@@ -219,6 +324,11 @@ pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation :
 parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation known =
     links.project (parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar-goal
+parser-statement-parse_try-returns-in_err-parse_block-3-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known)
+
 pub parser-statement-parse_try-returns-clause-run :
     needs.parser-statement-parse_try-returns-clause-run-goal
 parser-statement-parse_try-returns-clause-run known =
@@ -233,6 +343,11 @@ pub parser-statement-parse_try-returns-clause-derivation :
 parser-statement-parse_try-returns-clause-derivation known =
     links.project (parser-statement-parse_try-returns-clause-run known)
 
+pub parser-statement-parse_try-returns-clause-grammar :
+    needs.parser-statement-parse_try-returns-clause-grammar-goal
+parser-statement-parse_try-returns-clause-grammar known =
+    phrases.handler-result (parser-statement-parse_try-returns-clause-run known)
+
 pub parser-statement-required_statement-returns-then-error-ne0-clause-run :
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-run-goal
 parser-statement-required_statement-returns-then-error-ne0-clause-run known =
@@ -245,6 +360,29 @@ pub parser-statement-required_statement-returns-then-error-ne0-clause-derivation
 parser-statement-required_statement-returns-then-error-ne0-clause-derivation known =
     links.project (parser-statement-required_statement-returns-then-error-ne0-clause-run known)
 
+pub parser-statement-required_statement-returns-then-error-ne0-clause-grammar :
+    needs.parser-statement-required_statement-returns-then-error-ne0-clause-grammar-goal
+parser-statement-required_statement-returns-then-error-ne0-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-then-error-ne0-clause-run known)
+
+pub parser-statement-required_statement-returns-in-Err-clause-run :
+    needs.parser-statement-required_statement-returns-in-Err-clause-run-goal
+parser-statement-required_statement-returns-in-Err-clause-run known =
+    let e = known.in-Err.field-0 in
+    let selected : known.after-if-at_end.report ≡ statements.absent known.args.p.old e = grind in
+    rw selected (links.node (statements.failed-body {e = e} (grind) (links.checked (grind with_elements) (grind) (grind)))
+        (λ g eq. rw eq (links.select (grind with_elements) (grind) (grind))))
+
+pub parser-statement-required_statement-returns-in-Err-clause-derivation :
+    needs.parser-statement-required_statement-returns-in-Err-clause-derivation-goal
+parser-statement-required_statement-returns-in-Err-clause-derivation known =
+    links.project (parser-statement-required_statement-returns-in-Err-clause-run known)
+
+pub parser-statement-required_statement-returns-in-Err-clause-grammar :
+    needs.parser-statement-required_statement-returns-in-Err-clause-grammar-goal
+parser-statement-required_statement-returns-in-Err-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-in-Err-clause-run known)
+
 pub parser-statement-required_statement-returns-clause-run :
     needs.parser-statement-required_statement-returns-clause-run-goal
 parser-statement-required_statement-returns-clause-run known =
@@ -256,6 +394,11 @@ pub parser-statement-required_statement-returns-clause-derivation :
 parser-statement-required_statement-returns-clause-derivation known =
     links.project (parser-statement-required_statement-returns-clause-run known)
 
+pub parser-statement-required_statement-returns-clause-grammar :
+    needs.parser-statement-required_statement-returns-clause-grammar-goal
+parser-statement-required_statement-returns-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-clause-run known)
+
 pub parser-statement-expression_statement-returns-in-Err-clause-run :
     needs.parser-statement-expression_statement-returns-in-Err-clause-run-goal
 parser-statement-expression_statement-returns-in-Err-clause-run known =
@@ -266,6 +409,11 @@ pub parser-statement-expression_statement-returns-in-Err-clause-derivation :
     needs.parser-statement-expression_statement-returns-in-Err-clause-derivation-goal
 parser-statement-expression_statement-returns-in-Err-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-in-Err-clause-run known)
+
+pub parser-statement-expression_statement-returns-in-Err-clause-grammar :
+    needs.parser-statement-expression_statement-returns-in-Err-clause-grammar-goal
+parser-statement-expression_statement-returns-in-Err-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-in-Err-clause-run known)
 
 pub parser-statement-expression_statement-returns-in_err-required_statement-clause-run :
     needs.parser-statement-expression_statement-returns-in_err-required_statement-clause-run-goal
@@ -284,6 +432,11 @@ pub parser-statement-expression_statement-returns-in_err-required_statement-clau
 parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-in_err-required_statement-clause-run known)
 
+pub parser-statement-expression_statement-returns-in_err-required_statement-clause-grammar :
+    needs.parser-statement-expression_statement-returns-in_err-required_statement-clause-grammar-goal
+parser-statement-expression_statement-returns-in_err-required_statement-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-in_err-required_statement-clause-run known)
+
 pub parser-statement-expression_statement-returns-then-head-eq138-clause-run :
     needs.parser-statement-expression_statement-returns-then-head-eq138-clause-run-goal
 parser-statement-expression_statement-returns-then-head-eq138-clause-run known =
@@ -297,6 +450,11 @@ pub parser-statement-expression_statement-returns-then-head-eq138-clause-derivat
 parser-statement-expression_statement-returns-then-head-eq138-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-then-head-eq138-clause-run known)
 
+pub parser-statement-expression_statement-returns-then-head-eq138-clause-grammar :
+    needs.parser-statement-expression_statement-returns-then-head-eq138-clause-grammar-goal
+parser-statement-expression_statement-returns-then-head-eq138-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-then-head-eq138-clause-run known)
+
 pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run :
     needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run-goal
 parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run known =
@@ -308,6 +466,11 @@ pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clau
     needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation-goal
 parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run known)
+
+pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-grammar :
+    needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-grammar-goal
+parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-run known)
 
 pub parser-statement-expression_statement-returns-in-Err-2-clause-run :
     needs.parser-statement-expression_statement-returns-in-Err-2-clause-run-goal
@@ -322,6 +485,11 @@ pub parser-statement-expression_statement-returns-in-Err-2-clause-derivation :
     needs.parser-statement-expression_statement-returns-in-Err-2-clause-derivation-goal
 parser-statement-expression_statement-returns-in-Err-2-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-in-Err-2-clause-run known)
+
+pub parser-statement-expression_statement-returns-in-Err-2-clause-grammar :
+    needs.parser-statement-expression_statement-returns-in-Err-2-clause-grammar-goal
+parser-statement-expression_statement-returns-in-Err-2-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-in-Err-2-clause-run known)
 
 pub parser-statement-expression_statement-returns-clause-run :
     needs.parser-statement-expression_statement-returns-clause-run-goal
@@ -349,6 +517,11 @@ pub parser-statement-expression_statement-returns-clause-derivation :
 parser-statement-expression_statement-returns-clause-derivation known =
     links.project (parser-statement-expression_statement-returns-clause-run known)
 
+pub parser-statement-expression_statement-returns-clause-grammar :
+    needs.parser-statement-expression_statement-returns-clause-grammar-goal
+parser-statement-expression_statement-returns-clause-grammar known =
+    phrases.expression-result (parser-statement-expression_statement-returns-clause-run known)
+
 pub parser-statement-parse_statement-returns-clause-nested :
     needs.parser-statement-parse_statement-returns-clause-nested-goal
 parser-statement-parse_statement-returns-clause-nested known =
@@ -366,6 +539,11 @@ pub parser-statement-required_statement-returns-in_err-enter-clause-derivation :
 parser-statement-required_statement-returns-in_err-enter-clause-derivation known =
     links.project (parser-statement-required_statement-returns-in_err-enter-clause-run known)
 
+pub parser-statement-required_statement-returns-in_err-enter-clause-grammar :
+    needs.parser-statement-required_statement-returns-in_err-enter-clause-grammar-goal
+parser-statement-required_statement-returns-in_err-enter-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-in_err-enter-clause-run known)
+
 pub parser-statement-required_statement-returns-in_err-expression_statement-clause-run :
     needs.parser-statement-required_statement-returns-in_err-expression_statement-clause-run-goal
 parser-statement-required_statement-returns-in_err-expression_statement-clause-run known =
@@ -378,6 +556,11 @@ pub parser-statement-required_statement-returns-in_err-expression_statement-clau
 parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation known =
     links.project (parser-statement-required_statement-returns-in_err-expression_statement-clause-run known)
 
+pub parser-statement-required_statement-returns-in_err-expression_statement-clause-grammar :
+    needs.parser-statement-required_statement-returns-in_err-expression_statement-clause-grammar-goal
+parser-statement-required_statement-returns-in_err-expression_statement-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-in_err-expression_statement-clause-run known)
+
 pub parser-statement-required_statement-returns-then-restricted-clause-run :
     needs.parser-statement-required_statement-returns-then-restricted-clause-run-goal
 parser-statement-required_statement-returns-then-restricted-clause-run known =
@@ -389,6 +572,11 @@ pub parser-statement-required_statement-returns-then-restricted-clause-derivatio
     needs.parser-statement-required_statement-returns-then-restricted-clause-derivation-goal
 parser-statement-required_statement-returns-then-restricted-clause-derivation known =
     links.project (parser-statement-required_statement-returns-then-restricted-clause-run known)
+
+pub parser-statement-required_statement-returns-then-restricted-clause-grammar :
+    needs.parser-statement-required_statement-returns-then-restricted-clause-grammar-goal
+parser-statement-required_statement-returns-then-restricted-clause-grammar known =
+    phrases.required-result (parser-statement-required_statement-returns-then-restricted-clause-run known)
 
 pub parser-statement-parse_statement-returns-then-misplaced-clause-run :
     needs.parser-statement-parse_statement-returns-then-misplaced-clause-run-goal
@@ -554,6 +742,12 @@ parser-statement-parse_statement-returns-in_err-parse_control-clause-choice know
     links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
         (grind) (grind with_elements)
 
+pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-start :
+    needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-start-goal
+parser-statement-parse_statement-returns-in_err-parse_jump-clause-start known =
+    grind only (known.enter, known.in_ok-enter, known.kind, known.after-match-kind-7,
+        known.misplaced, known.if-misplaced, known.parse_jump.ensures.frame, known.end-p)
+
 pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-run :
     needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-run-goal
 parser-statement-parse_statement-returns-in_err-parse_jump-clause-run known =
@@ -601,3 +795,105 @@ pub parser-statement-single_operand-returns : needs.parser-statement-single_oper
 parser-statement-single_operand-returns known =
     let step = tags.arrived known.args.nodes.now known.args.first known.loop-i.i (grind) in
     grind only (known.loop-i, step)
+
+pub parser-statement-parse_statement-returns-in_err-enter-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-enter-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-enter-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-clause-origin :
+    needs.parser-statement-parse_statement-returns-clause-origin-goal
+parser-statement-parse_statement-returns-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        ((grind only (known.enter, known.in_ok-enter), λ _ semi. (grind, grind with_elements),
+            λ _. inl (grind only (known.enter, known.in_ok-enter, known.misplaced, known.if-misplaced)), grind),
+            grind with_elements, grind, grind, λ _. (grind with_elements, grind with_elements, grind))
+        (parser-statement-parse_statement-returns-clause-nested known) (parser-statement-parse_statement-returns-clause-run known))
+
+pub parser-statement-parse_statement-returns-then-misplaced-clause-origin :
+    needs.parser-statement-parse_statement-returns-then-misplaced-clause-origin-goal
+parser-statement-parse_statement-returns-then-misplaced-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (parser-statement-parse_statement-returns-then-misplaced-clause-run known))
+
+pub parser-statement-parse_statement-returns-in_err-parse_variables-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_variables-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_variables-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (parser-statement-parse_statement-returns-in_err-parse_variables-clause-run known))
+
+pub parser-statement-parse_statement-returns-in_err-semi-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-semi-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-semi-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (parser-statement-parse_statement-returns-in_err-semi-clause-run known))
+
+pub parser-statement-parse_statement-returns-in_err-parse_import-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_import-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_import-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-expression_statement-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-expression_statement-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-expression_statement-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        ((grind only (known.enter, known.in_ok-enter), grind, λ _. inl (grind), grind),
+            grind with_elements, grind, grind, grind) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_block-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_block-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_block-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_for-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_for-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_for-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_switch-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_switch-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_switch-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_try-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_try-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_try-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_control-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_control-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_control-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))
+
+pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_jump-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        ((parser-statement-parse_statement-returns-in_err-parse_jump-clause-start known),
+            grind, grind, grind, grind) (grind)
+        (parser-statement-parse_statement-returns-in_err-parse_jump-clause-run known))
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-origin :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-origin-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-origin known =
+    entry.conclude (links.select {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind with_elements) (grind) (grind with_elements))

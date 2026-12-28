@@ -4,6 +4,9 @@ use crate::kind::*;
 use crate::parser::precedence;
 use crate::{Diagnostic, Node, parse, parse_declaration_file};
 
+ghost { use Rattle.seedbed_typescript.specs.SyntaxScan as selection };
+ghost { use Rattle.seedbed_typescript.specs.TypeChecks as checks };
+ghost { use Rattle.seedbed_typescript.specs.SyntaxFile as syntax };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.ViewCheck as recursive };
 ghost { use Rattle.seedbed_typescript.specs.TreeMeaning as meaning };
@@ -105,6 +108,90 @@ pub fn check(nodes: &[Node], size: usize) -> bool
         && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
 }
 
+type Site = (usize, usize, (usize, usize, usize));
+
+#[total]
+fn preferred(left: Option<Site>, right: Option<Site>) -> Option<Site>
+    ensures merge { selection.Merge left right result }
+{
+    let Some(a) = left else {
+        return right;
+    };
+    let Some(b) = right else {
+        return left;
+    };
+    let x = a.2;
+    let y = b.2;
+    if x.0 < y.0 || (x.0 == y.0 && (x.1 < y.1
+        || (x.1 == y.1 && (a.0 < b.0 || (a.0 == b.0 && a.1 >= b.1)))))
+    {
+        left
+    } else {
+        right
+    }
+}
+
+#[total]
+fn type_issue(nodes: &[Node], i: usize, n: Node, restricted: bool) -> Option<Site>
+    requires { i < length nodes.now }
+    ensures choice { checks.Decision restricted nodes.now i n result }
+{
+    if n.kind == NAMED_TUPLE_MEMBER {
+        if n.first >= i {
+            return None;
+        }
+        let ty = nodes[i - 1];
+        let end = ty.first;
+        if end >= i {
+            return None;
+        }
+        if (n.start <= ty.start || (ty.kind != OPTIONAL_TYPE && ty.kind != REST_TYPE))
+            && end >= 3 && n.first == end - 3
+            && nodes[end - 1].kind == QUESTION && nodes[end - 1].first == end - 1
+            && nodes[end - 2].kind == IDENTIFIER && nodes[end - 2].first == end - 2
+            && nodes[end - 3].kind == DOT_DOT_DOT && nodes[end - 3].first == end - 3
+        {
+            return Some((n.first, i, (n.start, 190, n.end)));
+        }
+        let rank = match ty.kind {
+            OPTIONAL_TYPE => 191,
+            REST_TYPE => 192,
+            _ => return None,
+        };
+        return Some((n.first, i, (ty.start, rank, ty.end)));
+    }
+    let rank = match n.kind {
+        JSDOC_ALL_TYPE | JSDOC_UNKNOWN_TYPE | JSDOC_FUNCTION_TYPE | JSDOC_VARIADIC_TYPE => 324,
+        JSDOC_NULLABLE_TYPE | JSDOC_NON_NULLABLE_TYPE => {
+            if n.first < i && nodes[i - 1].start == n.start {
+                326
+            } else {
+                325
+            }
+        }
+        TYPE_ASSERTION_EXPRESSION if restricted => 332,
+        _ => return None,
+    };
+    Some((n.first, i, (n.start, rank, n.end)))
+}
+
+#[total]
+pub fn syntax_issue(nodes: &[Node], restricted: bool) -> Option<(usize, usize, usize)>
+    ensures preorder { checks.Result restricted nodes.now result }
+{
+    let mut best = None;
+    let mut i = 0;
+    while i < nodes.len() {
+        let local = type_issue(nodes, i, nodes[i], restricted);
+        best = preferred(best, local);
+        i += 1;
+    }
+    match best {
+        Some(site) => Some(site.2),
+        None => None,
+    }
+}
+
 #[total]
 pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Checked source.now tsx result }
@@ -141,6 +228,18 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 }
 
 #[total]
+pub fn parse_syntax(source: &[u8], tsx: bool, restricted: bool) -> Result<Result<Vec<Node>, (usize, usize, usize)>, Diagnostic>
+    ensures exact { syntax.Exact source.now tsx restricted result }
+    ensures language { syntax.Language source.now tsx restricted result }
+{
+    let nodes = parse_checked(source, tsx)?;
+    if let Some(issue) = syntax_issue(&nodes, restricted) {
+        return Ok(Err(issue));
+    }
+    Ok(Ok(nodes))
+}
+
+#[total]
 pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures run { ambient.Checked 256 source.now false result }
     ensures exact { agreement.Exact (ambient.Checked 256) source.now false result }
@@ -163,6 +262,103 @@ pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagno
 #[cfg(test)]
 mod tests {
     use super::{check, parse, parse_checked, parse_declaration_file_checked, BINARY_EXPRESSION, CALL_EXPRESSION, IDENTIFIER};
+
+    fn issue(s: &[u8], tsx: bool, restricted: bool) -> Option<(usize, usize, usize)> {
+        let Ok(nodes) = parse_checked(s, tsx) else {
+            assert!(false);
+            return None;
+        };
+        super::syntax_issue(&nodes, restricted)
+    }
+
+    #[test]
+    fn distinguishes_documentation_types_from_tuple_markers() {
+        for tsx in [false, true] {
+            assert!(matches!(issue(b"let x:*;", tsx, false), Some((6, 324, 7))));
+            assert!(matches!(issue(b"let x:Array<?>;", tsx, false), Some((12, 324, 13))));
+            assert!(matches!(issue(b"let x:function(...number):void;", tsx, false), Some((6, 324, 30))));
+            assert!(issue(b"let x:any;", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:?number;", tsx, false), Some((6, 325, 13))));
+            assert!(matches!(issue(b"let x:!number;", tsx, false), Some((6, 325, 13))));
+            assert!(issue(b"let x:number;", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:number?;", tsx, false), Some((6, 326, 13))));
+            assert!(issue(b"let x:[number?];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[?number];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[!number?];", tsx, false), Some((7, 325, 14))));
+            assert!(matches!(issue(b"let x:[number!?];", tsx, false), Some((7, 326, 14))));
+            assert!(matches!(issue(b"let x:!number?;", tsx, false), Some((6, 325, 13))));
+        }
+    }
+
+    #[test]
+    fn distinguishes_named_tuple_markers_from_type_wrappers() {
+        for tsx in [false, true] {
+            assert!(matches!(issue(b"let x:[...xs?: number[]];", tsx, false), Some((7, 190, 23))));
+            assert!(issue(b"let x:[...xs: number[]];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[x: string?];", tsx, false), Some((10, 191, 17))));
+            assert!(issue(b"let x:[x?: string];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[x: ...boolean[]];", tsx, false), Some((10, 192, 22))));
+            assert!(issue(b"let x:[...boolean[]];", tsx, false).is_none());
+            assert!(matches!(issue(b"let x:[...xs?: number[]?];", tsx, false), Some((7, 190, 24))));
+            assert!(matches!(issue(b"let x:[...xs?: ...number[]];", tsx, false), Some((7, 190, 26))));
+            assert!(matches!(issue(b"let x:[x: (number | string)?];", tsx, false), Some((10, 191, 28))));
+            assert!(matches!(issue(b"let x:[x: number | string?];", tsx, false), Some((19, 326, 26))));
+            assert!(matches!(issue(b"let x:[x: /*\xcf\x80*/...boolean[]];", tsx, false), Some((16, 192, 28))));
+            assert!(matches!(issue(b"let x:[...type?: (number | string)[]];", tsx, false), Some((7, 190, 36))));
+            assert!(issue(b"let x:[x: [inner?: number]];", tsx, false).is_none());
+        }
+    }
+
+    #[test]
+    fn compares_both_tuple_candidates_even_without_span_containment() {
+        let Ok(mut nodes) = parse_checked(b"let x:[...xs?: number[]?];", false) else {
+            assert!(false);
+            return;
+        };
+        let mut i = 0;
+        while i < nodes.len() && nodes[i].kind != super::NAMED_TUPLE_MEMBER {
+            i += 1;
+        }
+        assert!(i < nodes.len());
+        nodes[i].start = 15;
+        assert!(matches!(super::syntax_issue(&nodes, false), Some((15, 190, 24))));
+        nodes[i].start = 16;
+        assert!(matches!(super::syntax_issue(&nodes, false), Some((15, 191, 24))));
+    }
+
+    #[test]
+    fn ranks_syntax_issues_by_start_priority_and_preorder() {
+        assert!(matches!(issue(b"let x:number?; let y:*;", false, false), Some((6, 326, 13))));
+        assert!(matches!(issue(b"let x:*!;", false, false), Some((6, 324, 7))));
+        assert!(matches!(issue(b"let x:/*\xcf\x80*/number!!;", false, false), Some((12, 326, 20))));
+        assert!(matches!(issue(b"let x:?number!;", false, false), Some((6, 325, 14))));
+        assert!(matches!(issue(b"const x = <number>1;", false, true), Some((10, 332, 19))));
+        assert!(issue(b"const x = <number>1;", false, false).is_none());
+    }
+
+    #[test]
+    fn distinguishes_file_errors_from_later_type_issues() {
+        let source = b"let x:*; let y = ;";
+        let Err(original) = parse_checked(source, false) else {
+            assert!(false);
+            return;
+        };
+        let Err(reported) = super::parse_syntax(source, false, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(reported.code, original.code);
+        assert_eq!(reported.offset, original.offset);
+        assert!(matches!(super::parse_syntax(b"let x:*;", true, false), Ok(Err((6, 324, 7)))));
+        let source = b"const x = <number>1;";
+        assert!(matches!(super::parse_syntax(source, false, true), Ok(Err((10, 332, 19)))));
+        let Ok(Ok(nodes)) = super::parse_syntax(source, false, false) else {
+            assert!(false);
+            return;
+        };
+        assert!(check(&nodes, source.len()));
+        assert_eq!(nodes[nodes.len() - 2].start, source.len());
+    }
 
     #[test]
     fn declarations_keep_the_script_result() {

@@ -1,14 +1,14 @@
-from Rattle.seedbed_typescript.specs.TagError use Ended, report
+from Rattle.seedbed_typescript.specs.TagError use Ended
 from RattleGenerated.Prelude use length, ℕ, true, false, Ok, Err, inl, inr, refl, ◌≡◌
 mod BodyAt (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, mark, close
 from Rattle.seedbed_typescript.specs.Derivations cap use node, seq, statement
 from Rattle.seedbed_typescript.specs.FunctionalAt cap use Linked, Fixed, Property
-from Rattle.seedbed_typescript.specs.StatementRules cap use restricted-depth, restricted-body, missing-body, body, expression-error, labeled, standalone-declare, bad-name, bare
+from Rattle.seedbed_typescript.specs.StatementRules cap use restricted-depth, restricted-body, missing-body, body, failed-body, expression-error, labeled, standalone-declare, bad-name, bare
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
-from Rattle.seedbed_typescript.specs.StatementForms use LabelHead, UnterminatedName, nameError
+from Rattle.seedbed_typescript.specs.StatementForms use statement-report, LabelHead, UnterminatedName, nameError
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.DispatchAt cap use exclusive, restore
 use Rattle.seedbed_typescript.specs.Derivations cap as links
@@ -35,8 +35,20 @@ required a _ _ (missing-body x _ _) _ _ _ _ (node (body y _) _) = absurd (exclus
 required a _ _ (body y _) _ _ _ _ (node (restricted-depth x _ _ _) _) = absurd (exclusive {a = a} x y)
 required a _ _ (body y _) _ _ _ _ (node (restricted-body x _ _ _) _) = absurd (exclusive {a = a} x y)
 required a _ _ (body y _) _ _ _ _ (node (missing-body x _ _) _) = absurd (exclusive {a = a} x y)
-required a b r (body _ _) next _ c s (node (body _ _) other) =
-    next (statement false a b r) refl c s (other _ refl)
+required a b _ (body _ _) next _ c _ (node (body _ _) other) =
+    next (statement false a b (Ok tt)) refl c (Ok tt) (other _ refl)
+required a _ _ (failed-body y _) _ _ _ _ (node (restricted-depth x _ _ _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (failed-body y _) _ _ _ _ (node (restricted-body x _ _ _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (failed-body y _) _ _ _ _ (node (missing-body x _ _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (restricted-depth x _ _ _) _ _ _ _ (node (failed-body y _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (restricted-body x _ _ _) _ _ _ _ (node (failed-body y _) _) = absurd (exclusive {a = a} x y)
+required a _ _ (missing-body x _ _) _ _ _ _ (node (failed-body y _) _) = absurd (exclusive {a = a} x y)
+required a b _ (body _ _) next _ c _ (node (failed-body {e = e} _ _) other) =
+    absurd (grind only (next (statement false a b (Ok tt)) refl c (Err e) (other _ refl)))
+required a b _ (failed-body {e = e} _ _) next _ c _ (node (body _ _) other) =
+    absurd (grind only (next (statement false a b (Err e)) refl c (Ok tt) (other _ refl)))
+required a b _ (failed-body {e = e} _ _) next _ c _ (node (failed-body {e = f} _ _) other) =
+    grind only (next (statement false a b (Err e)) refl c (Err f) (other _ refl))
 
 pub finish : (m : Mark) (k : ℕ) {x y b c : Parser} {r s : Step} →
     Finish m k x b r → Finish m k y c s → x ≡ y × r ≡ s → b ≡ c × r ≡ s
@@ -88,7 +100,7 @@ start a = record a { no_in = false }
 
 data Plan (evaluate nested : Property) (a : Parser) : Parser → Step → Type 0 where
     failed : {b : Parser} {d e : Diagnostic} → evaluate (start a) b (Err d) →
-        e ≡ report b (length a.nodes) a.depth d → Plan evaluate nested a b (Err e)
+        e ≡ statement-report a b d → Plan evaluate nested a b (Err e)
     tested : {x p b : Parser} {r : Step} → evaluate (start a) x (Ok tt) → p ≡ record x { no_in = a.no_in } →
         Tail nested a p b r → Plan evaluate nested a b r
 

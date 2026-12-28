@@ -284,16 +284,14 @@ private theorem body_spec (all : Complete (specSource src) x)
           | hit member span => exact (WP.spec_ok _).mpr (.hit member span)
 
 theorem check_field_check_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_field_check src x h s ⦃ r => Found r
+    check_field_check src x h info s ⦃ r => Found r
       (Full.ChoiceFieldCheck.group.classifier env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
   change _ ⦃ r => Found r (Full.fieldProblem env ⟨n, Full.CheckCursor.path fs⟩) ⦄
   rw [check_field_check, Full.Fields.steps_eq, Full.Fields.steps, Full.Fields.field]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [declared_eq, signature_eq, hdr.tag, Std.bind_ok]
   by_cases on : n.kind = .propertyDeclaration
   · simp only [on]
@@ -305,18 +303,17 @@ theorem check_field_check_ready (all : Complete (specSource src) x)
 
 theorem check_field_check_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs) :
-    check_field_check src x h s ⦃ r => Found r
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
+    (path : (projection (specSource src) x).Path s fs) :
+    check_field_check src x h info s ⦃ r => Found r
       (Full.ChoiceFieldCheck.group.classifier f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
-  check_field_check_ready (complete_file valid) incoming path f.env rfl
+  check_field_check_ready (complete_file valid) incoming hdr path f.env rfl
     (congrArg parser.full.file.FileKind.spec valid.fileKind)
 
 theorem abstract_initializer_spec (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) :
-    abstract_initializer x h ⦃ r => r.map specSpan = Full.Fields.separate n ⦄ := by
+    (node : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n) :
+    abstract_initializer x h info ⦃ r => r.map specSpan = Full.Fields.separate n ⦄ := by
   rw [abstract_initializer, Full.Fields.separate]
-  apply WP.spec_bind (all.header node)
-  rintro _ ⟨info, rfl, hdr⟩
   simp only [declared_eq, hdr.tag, Std.bind_ok]
   cases n.kind == .propertyDeclaration with
   | false => exact (WP.spec_ok _).mpr rfl
@@ -346,19 +343,19 @@ theorem abstract_initializer_spec (all : Complete (specSource src) x)
         | true => exact (WP.spec_ok _).mpr (congrArg some label.span)
 
 theorem check_fields_ready (all : Complete (specSource src) x)
-    (incoming : At (specSource src) x h n)
+    (incoming : At (specSource src) x h n) {info : Header} (hdr : HeaderRel info n)
     (path : (projection (specSource src) x).Path s fs)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
-    check_fields src x h s ⦃ r =>
+    check_fields src x h info s ⦃ r =>
       Found r.problem (Full.ChoiceFieldCheck.group.classifier env
         ⟨n, Full.CheckCursor.path fs⟩) ∧
       r.initializer.map specSpan =
         Full.abstractInitializer env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check_fields, Full.Fields.separate_eq]
-  apply WP.spec_bind (check_field_check_ready all incoming path env bytes kind)
+  apply WP.spec_bind (check_field_check_ready all incoming hdr path env bytes kind)
   intro first left
-  apply WP.spec_bind (abstract_initializer_spec all incoming)
+  apply WP.spec_bind (abstract_initializer_spec all incoming hdr)
   intro second right
   exact (WP.spec_ok _).mpr ⟨left, right⟩
 

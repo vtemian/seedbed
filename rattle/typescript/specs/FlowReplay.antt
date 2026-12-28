@@ -19,8 +19,8 @@ from Rattle.seedbed_typescript.specs.LoopReplay use header, failure
 flow-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
     (d : Derive lo (form.flow m) a b r) → Carries (ControlCalls lo d) (ControlCalls hi (derive h clear d))
 unfolding derive
-flow-calls _ clear (header-error _ _ _) = same clear
-flow-calls _ clear (body-error _ _) = join (except (same tt)) (same clear)
+flow-calls _ clear (header-error _ _ _) = same (grind only (clear))
+flow-calls _ clear (body-error _ _) = join (except (same tt)) (same (grind only (clear)))
 flow-calls _ _ (plain _ _ _ _ _) = join (same tt) (same tt)
 flow-calls _ clear (alternative _ _ _ _ _ _) = join (same tt) (join (same tt) (same clear))
 flow-calls _ _ (while-error _ _ _ _) = same tt
@@ -63,7 +63,7 @@ handle h d clear = (derive h clear d, read (handle-calls h clear d))
 iterate-calls : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
     (d : Derive lo (form.iteration m) a b r) → Carries (IterationCalls lo d) (IterationCalls hi (derive h clear d))
 unfolding derive
-iterate-calls h clear (for-error d) = (failure h clear d).1
+iterate-calls h clear (for-error d) = (failure h (grind only (clear)) d).1
 iterate-calls h _ (for-close d _) = (header h d).1
 iterate-calls h clear (for-body d _ _ _) = join (header h d).1 (same clear)
 

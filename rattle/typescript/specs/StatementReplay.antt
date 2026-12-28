@@ -1,5 +1,5 @@
-from Rattle.seedbed_typescript.specs.TagError use depth
-from RattleGenerated.Prelude use length, ℕ, Bool, ◌≤◌, ◌<◌, Ok, inl, inr, refl, ◌≡◌
+from Rattle.seedbed_typescript.specs.StatementForms use statement-depth
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, ◌<◌, Ok, inl, inr, refl, ◌≡◌
 from native.Bridge use le_prop
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal, expression, required, state
 from Rattle.seedbed_typescript.specs.Replay use Lift, Transport, identical, Clear
 use Rattle.seedbed_typescript.specs.StatementForms as form
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, Nested, opening, append, closing, missing-open,
-    missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, expression-error,
+    missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, failed-body, expression-error,
     labeled, standalone-declare, bad-name, bare
 from Rattle.seedbed_typescript.specs.StatementSteps use Evaluation, Required, Prefix, Block
 from Rattle.seedbed_typescript.specs.DerivationReplay use derive
@@ -22,7 +22,7 @@ evaluate-calls : {lo hi : ℕ} {a b : Parser} {r : Step} → (h : lo ≤ hi) →
     (d : Derive lo form.expression a b r) → Transport (Evaluation lo d) (Evaluation hi (derive h clear d))
 unfolding derive evaluated
 evaluate-calls _ clear (expression-error {a} {b} {d} _ end) =
-    identical λ _ eq. rw eq (λ limit. clear (grind only (end, (depth b (length a.nodes) a.depth d).1 limit)))
+    identical λ _ eq. rw eq (λ limit. clear (grind only (end, (statement-depth a b d).1 limit)))
 evaluate-calls _ clear (labeled _ _ _ _ _) =
     identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq clear ]
 evaluate-calls _ _ (standalone-declare _ _ _ _) = identical λ _ eq. rw eq tt
@@ -41,7 +41,8 @@ unfolding derive
 require-calls _ clear (restricted-depth _ _ _ exhausted) = absurd (clear (grind only (exhausted)))
 require-calls _ clear (restricted-body _ _ _ _) = identical λ _ eq. rw eq clear
 require-calls _ _ (missing-body _ _ _) = identical λ _ err. elim err [ ]
-require-calls _ clear (body _ _) = identical λ _ eq. rw eq clear
+require-calls _ _ (body _ _) = identical λ _ eq. rw eq tt
+require-calls _ clear (failed-body _ _) = identical λ _ eq. rw eq (grind only (clear))
 
 pub require : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (required a b r)

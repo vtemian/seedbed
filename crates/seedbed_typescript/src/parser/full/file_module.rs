@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use super::file::FirstElement;
@@ -266,8 +267,80 @@ fn hidden(row: Row) -> Flow {
     }
 }
 
+struct Signals {
+    possible: bool,
+    ts: Hints,
+    tsx: Hints,
+}
+
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The four independent predicates of a module row"
+)]
+struct Inline {
+    tree: Signals,
+    tail: Signals,
+    tag: Tag,
+    active: bool,
+    passes: bool,
+    accepts: bool,
+    explicit: bool,
+}
+
+enum Stored {
+    Inline(Inline),
+    WithMeta(Box<Row>),
+}
+
+fn signals(f: Flow) -> Signals {
+    Signals {
+        possible: f.possible,
+        ts: f.ts,
+        tsx: f.tsx,
+    }
+}
+
+fn flow(s: &Signals) -> Flow {
+    Flow {
+        meta: None,
+        possible: s.possible,
+        ts: s.ts,
+        tsx: s.tsx,
+    }
+}
+
+fn pack(r: Row) -> Stored {
+    if r.tree.meta.is_some() || r.tail.meta.is_some() {
+        return Stored::WithMeta(Box::new(r));
+    }
+    Stored::Inline(Inline {
+        tree: signals(r.tree),
+        tail: signals(r.tail),
+        tag: r.tag,
+        active: r.active,
+        passes: r.passes,
+        accepts: r.accepts,
+        explicit: r.explicit,
+    })
+}
+
+fn unpack(entry: &Stored) -> Row {
+    match entry {
+        Stored::WithMeta(row) => **row,
+        Stored::Inline(r) => Row {
+            tree: flow(&r.tree),
+            tail: flow(&r.tail),
+            tag: r.tag,
+            active: r.active,
+            passes: r.passes,
+            accepts: r.accepts,
+            explicit: r.explicit,
+        },
+    }
+}
+
 pub(super) struct Table {
-    entries: Vec<Row>,
+    entries: Vec<Stored>,
 }
 
 impl Table {
@@ -281,7 +354,7 @@ impl Table {
 
     fn get(&self, id: NodeId) -> Row {
         if id.0 < self.entries.len() {
-            self.entries[id.0]
+            unpack(&self.entries[id.0])
         } else {
             ordinary(false, empty())
         }
@@ -938,12 +1011,12 @@ fn inspect(src: &[u8], t: &Table, id: NodeId, n: &Node) -> Row {
 
 pub(super) fn scan(src: &[u8], state: &Parser) -> Table {
     let mut t = Table {
-        entries: Vec::new(),
+        entries: Vec::with_capacity(state.nodes.len()),
     };
     let mut i = 0;
     while i < state.nodes.len() {
         let row = inspect(src, &t, NodeId(i), &state.nodes[i]);
-        t.entries.push(row);
+        t.entries.push(pack(row));
         i += 1;
     }
     t

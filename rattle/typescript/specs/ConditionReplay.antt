@@ -1,11 +1,11 @@
-from RattleGenerated.Prelude use ℕ, ◌≤◌, inl, inr
+from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌≤◌, inl, inr
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use Need, condition
 from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, same
 from Rattle.seedbed_typescript.specs.ConditionRules use Condition, left-error, tested, Header, Catch, unbound, bad-binding,
-    bound, Clause, Discriminant, Evaluated, TestCalls, CatchCalls, LabelCalls
+    bound, binding-depth, Clause, Discriminant, Evaluated, TestCalls, CatchCalls, LabelCalls
 from Rattle.seedbed_typescript.specs.ItemReplay use group
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
 from Rattle.seedbed_typescript.specs.VariableReplay use variable
@@ -29,8 +29,9 @@ pub capture : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Catch lo a b r) →
     (u : Catch hi a b r) × Carries (CatchCalls lo d) (CatchCalls hi u)
 capture _ _ (unbound token end) = (unbound token end, none)
-capture h clear (bad-binding token intro d) =
-    (bad-binding token intro (variable h clear d).0, same clear)
+capture {lo} h clear (bad-binding {q = q} {d = e} token intro d report) =
+    let ok : ¬ (e.code ≡ 2321) = grind only (clear, report, binding-depth lo q e) in
+    (bad-binding {d = e} token intro (variable h ok d).0 report, same ok)
 capture h _ (bound token intro d end) = (bound token intro (variable h tt d).0 end, same tt)
 
 pub label : {lo hi : ℕ} {a b : Parser} {k : ℕ} {r : Step} →

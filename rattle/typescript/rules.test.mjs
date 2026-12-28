@@ -155,6 +155,15 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=GenericResult.Result', '')), /Unlisted grammar clause parse_type_parameters choice/)
   assert.throws(() => inventory(table.replace(',choice=ArgumentResult.Result', '')), /Unlisted grammar clause parse_type_arguments choice/)
   assert.throws(() => inventory(table.replace(',choice=ReferenceResult.Result', '')), /Unlisted grammar clause parse_reference choice/)
+  for (const [name, relation] of [
+    ['condition', 'Result'], ['parse_sequence', 'Commas'],
+    ['required_statement', 'BodyResult'], ['parse_control', 'ControlResult'], ['parse_block', 'BlockResult'],
+    ['expression_statement', 'ExpressionResult'], ['parse_jump', 'JumpResult'],
+    ['parse_try', 'HandlerResult'], ['parse_for', 'IterationResult'], ['parse_switch', 'SelectionResult']
+  ]) {
+    const changed = table.replace(`,grammar=PhraseGrammar.${relation}`, '')
+    assert.throws(() => inventory(changed), new RegExp('Unlisted grammar clause ' + name + ' grammar'))
+  }
   assert.throws(() => inventory(table.replace(',grammar=SeriesResult.Union', '')), /Unlisted grammar clause parse_union grammar/)
   assert.throws(() => inventory(table.replace(',grammar=SeriesResult.Intersection', '')), /Unlisted grammar clause parse_intersection grammar/)
   assert.throws(() => inventory(table.replace(',grammar=SeriesResult.Constituent', '')), /Unlisted grammar clause parse_constituent grammar/)
@@ -167,6 +176,13 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=TupleMemberResult.Checked', '')), /Unlisted grammar clause parse_tuple_member choice/)
   assert.throws(() => inventory(table.replace(',choice=TupleElementResult.Result', '')), /Unlisted grammar clause parse_tuple_type choice/)
   assert.throws(() => inventory(table.replace(',choice=TypeTemplateResult.Result', '')), /Unlisted grammar clause parse_template_type choice/)
+  assert.throws(() => inventory(table.replace(',origin=StatementResult.Checked', '')), /Unlisted grammar clause parse_statement origin/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseGrammar.ListResult', '')), /Unlisted grammar clause parse_variables grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseGrammar.DeclaratorResult', '')), /Unlisted grammar clause parse_variable grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseGrammar.InitializerResult', '')), /Unlisted grammar clause initializer grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Annotation', '')), /Unlisted grammar clause parse_annotation grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.ReturnAnnotation', '')), /Unlisted grammar clause parse_return_annotation grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.PropertyName', '')), /Unlisted grammar clause parse_property_name grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -316,6 +332,10 @@ test('public contracts are unconditional and refer to the promised relations and
   const change = (pattern, replacement) => () => entryPoints(path =>
     readFileSync(path, 'utf8').replace(pattern, replacement))
   assert.throws(change(/^ +ensures verified.*\n/m, ''), /parse_checked verified/)
+  assert.throws(change('checks.Result restricted nodes.now', 'checks.Result false nodes.now'), /syntax_issue preorder/)
+  assert.throws(change('syntax.Exact source.now tsx restricted', 'syntax.Exact source.now restricted tsx'), /parse_syntax exact/)
+  assert.throws(change('syntax.Language source.now tsx restricted', 'syntax.Language source.now tsx false'), /parse_syntax language/)
+  assert.throws(change('SyntaxFile as syntax', 'File as syntax'), /parse_syntax exact/)
   assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
   assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
   assert.throws(change('ambient.Parse 256 source.now false', 'ambient.Parse 256 source.now true'), /parse_declaration_file run/)

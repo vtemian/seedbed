@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, length, inl, inr, refl, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, length, inl, inr, refl, ◌⊎◌, ◌<◌, ◌≡◌
 mod DispatchDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.DispatchAt cap use
@@ -15,7 +15,7 @@ from Rattle.seedbed_typescript.specs.SimpleStatement use Answer
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, descend
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
-abbrev Prepared : Target → Bool → Parser → Parser → Step → Type 0
+abbrev pub Prepared : Target → Bool → Parser → Parser → Step → Type 0
 Prepared i file a b r =
     let p = enter a in
     let q = child b r in
@@ -23,9 +23,10 @@ Prepared i file a b r =
     ((k : ℕ) → Category i p k → Statement k × Lead a.token.kind k) ×
     ((d : Branch file p q r) × ((g : Goal) → Call {file = file} d g → Run g))
 
-prepare : (i : Target) (file : Bool) (a b : Parser) (r : Step) →
+pub prepare : (i : Target) (file : Bool) (a b : Parser) (r : Step) →
     Misplaced (enter a) false → Route i (enter a) →
-    Run (rule i (enter a) (child b r) r) → Declared (Category i (enter a)) (enter a) (child b r) r →
+    Run (rule i (enter a) (child b r) r) →
+    ((i ≡ imported ⊎ i ≡ declared) → Declared (Category i (enter a)) (enter a) (child b r) r) →
     Prepared i file a b r
 prepare braced _ _ _ _ _ impossible _ _ = absurd impossible
 prepare flow file a b r ok k d _ =
@@ -61,7 +62,7 @@ prepare jump file a b r ok k d _ =
 prepare imported file a b r ok k d root =
     (grind only (k.0), grind only (k.0), grind only (k.0),
         λ _ cat. grind only (k.0, cat),
-        (inl (inr (inl (ok, k.0, (k.1, k.2, k.3), root))), λ _ eq. rw eq d))
+        (inl (inr (inl (ok, k.0, (k.1, k.2, k.3), root (inl refl)))), λ _ eq. rw eq d))
 prepare declared file a b r ok k d root =
     (grind only (k),
         λ head _. inl (elim k [
@@ -69,7 +70,7 @@ prepare declared file a b r ok k d root =
           | inr (inl contextual) ↦ absurd (grind only (head, contextual.0))
           | inr (inr enumeration) ↦ enumeration
         ]), grind only (k), λ _ cat. grind only (k, cat),
-        (inl (inr (inr (inl (ok, k, root)))), λ _ eq. rw eq d))
+        (inl (inr (inr (inl (ok, k, root (inr refl))))), λ _ eq. rw eq d))
 prepare introduced file a b r _ k d _ =
     (grind only (k.1), λ _ _. inr (k.2, inr (k.3, project d)), grind only (k.1),
         λ _ cat. grind only (k.1, cat),
@@ -85,7 +86,7 @@ finish i file a cur ok nonempty k (q, r, run, done, root) =
     let room = descend {p = a} cur (grind) in
     let b = frame.leave a q r in
     let d = frame.nested cap a q r room done in
-    let h = prepare i file a b r ok k (rw d.1 run) (rw d.1 root) in
+    let h = prepare i file a b r ok k (rw d.1 run) (λ _. rw d.1 root) in
     let result : r ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth = λ success.
         let hit = root success in
         let kinds = h.3 (last q).kind hit.1 in

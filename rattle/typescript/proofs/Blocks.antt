@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Depth as budget
 use Rattle.seedbed_typescript.specs.BlockProof as blocks
 use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.StatementProof as statements
 use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
@@ -49,6 +50,11 @@ pub parser-statement-parse_block-returns-clause-derivation :
 parser-statement-parse_block-returns-clause-derivation known =
     links.project (parser-statement-parse_block-returns-clause-run known)
 
+pub parser-statement-parse_block-returns-clause-grammar :
+    needs.parser-statement-parse_block-returns-clause-grammar-goal
+parser-statement-parse_block-returns-clause-grammar known =
+    phrases.block-result (parser-statement-parse_block-returns-clause-run known)
+
 pub parser-statement-parse_block-returns-in_err-expect-clause-run :
     needs.parser-statement-parse_block-returns-in_err-expect-clause-run-goal
 parser-statement-parse_block-returns-in_err-expect-clause-run known =
@@ -59,6 +65,11 @@ pub parser-statement-parse_block-returns-in_err-expect-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-expect-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
     links.project (parser-statement-parse_block-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-grammar :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-grammar-goal
+parser-statement-parse_block-returns-in_err-expect-clause-grammar known =
+    phrases.block-result (parser-statement-parse_block-returns-in_err-expect-clause-run known)
 
 pub parser-statement-parse_block-returns-in_err-parse_statement-clause-run :
     needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-run-goal
@@ -73,6 +84,11 @@ pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivatio
     needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation known =
     links.project (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-grammar :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-grammar-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-grammar known =
+    phrases.block-result (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
 
 pub parser-statement-parse_block-returns-in_err-progress-clause-run :
     needs.parser-statement-parse_block-returns-in_err-progress-clause-run-goal
@@ -89,6 +105,11 @@ pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :
 parser-statement-parse_block-returns-in_err-progress-clause-derivation known =
     links.project (parser-statement-parse_block-returns-in_err-progress-clause-run known)
 
+pub parser-statement-parse_block-returns-in_err-progress-clause-grammar :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-grammar-goal
+parser-statement-parse_block-returns-in_err-progress-clause-grammar known =
+    phrases.block-result (parser-statement-parse_block-returns-in_err-progress-clause-run known)
+
 pub parser-statement-parse_block-returns-in_err-expect-2-clause-run :
     needs.parser-statement-parse_block-returns-in_err-expect-2-clause-run-goal
 parser-statement-parse_block-returns-in_err-expect-2-clause-run known =
@@ -99,6 +120,11 @@ pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-expect-2-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-expect-2-clause-derivation known =
     links.project (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-grammar :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-grammar-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-grammar known =
+    phrases.block-result (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
 
 pub parser-parse-returns-clause-exhaustion :
     needs.parser-parse-returns-clause-exhaustion-goal

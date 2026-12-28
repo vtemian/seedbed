@@ -1,0 +1,196 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, cond, eqb, ltb, refl,
+    inl, inr, List, [], ◌∷◌, ◌++◌, ◌⊎◌, ◌↔◌, ◌||◌, ◌&&◌, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use take, get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.DocScan use ahead, Ahead, bounds
+
+use Rattle.seedbed_typescript.specs.TypeGap as missing
+
+abbrev Action : Type 0
+Action = Bool × ℕ × List ℕ
+
+abbrev pub pair : ℕ → ℕ
+pair k = cond (eqb k 30) 32 (cond (eqb k 19 || eqb k 21 || eqb k 23) (k + 1) 0)
+
+abbrev pub closing : ℕ → Bool
+closing k = eqb k 32 || eqb k 20 || eqb k 22 || eqb k 24
+
+abbrev pub top : List ℕ → ℕ
+top stack = cond (eqb (length stack) 0) 0 (get_or stack (length stack - 1) 0)
+
+abbrev pub plain : ℕ → ℕ → Bool
+plain k expected = eqb k 80 || (ltb 82 k && ltb k 167) || eqb k 25 || eqb k 28 ||
+    (eqb k 26 && (eqb expected 22 || eqb expected 24)) ||
+    ((eqb expected 20 || eqb expected 22 || eqb expected 24) && (eqb k 27 || eqb k 58 || eqb k 59 ||
+        eqb k 51 || eqb k 52 || (ltb 8 k && ltb k 12) || eqb k 15))
+
+abbrev pub resume : Parser → Token → ℕ
+resume x t =
+    let arrow = (ahead x t.end).0 in
+    cond (eqb t.kind 22 && eqb arrow.kind 39) arrow.end t.end
+
+abbrev next : Parser → ℕ → ℕ → List ℕ → Token → Action
+next x gap i stack t =
+    let k = t.kind in
+    let crossing = ltb gap t.end && ltb i (gap + 1) in
+    let comma = eqb t.start gap && eqb k 28 && ltb 0 (length stack) in
+    let good = ltb i t.end && cond crossing comma true in
+    let last = eqb (length stack) 1 && eqb (top stack) 32 && eqb k 32 && ltb gap t.start in
+    let push = ltb 0 (pair k) && (eqb k 30 || ltb gap i) in
+    let pop = closing k && eqb (top stack) k && ltb 0 (length stack) in
+    let again = good && cond last false (push || pop || plain k (top stack)) in
+    let stop = missing.edge x gap i t in
+    let insert = good && push && ltb stop t.end in
+    (again, cond again (cond push (cond insert t.end stop) (cond pop (resume x t) t.end))
+        (cond (good && last) t.end 0),
+        cond insert (stack ++ [ pair k ]) (cond (again && pop) (take (length stack - 1) stack) stack))
+
+abbrev pub step : Parser → ℕ → ℕ → List ℕ → Action
+step x gap i stack = next x gap i stack (ahead x i).0
+
+unfoldable pub read : Parser → ℕ → ℕ → List ℕ → ℕ → ℕ
+read _ _ _ _ zero = 0
+read x gap i stack (suc n) =
+    let a = step x gap i stack in
+    cond a.0 (read x gap a.1 a.2 n) a.1
+
+abbrev pub close : Parser → ℕ → ℕ → ℕ
+close x start gap = cond (ltb gap start) 0 (read x gap start [] (length x.source.now))
+
+abbrev pub State : Parser → ℕ → ℕ → ℕ → List ℕ → ℕ → Type 0
+State x start gap i stack fuel = close x start gap ≡ read x gap i stack fuel
+
+pub advance : {x : Parser} {start gap i fuel : ℕ} {stack : List ℕ} {a : Action} →
+    State x start gap i stack fuel → 0 < fuel → a ≡ step x gap i stack →
+    (a.0 ≡ true → State x start gap a.1 a.2 (fuel - 1)) ×
+    (a.0 ≡ false → a.1 ≡ close x start gap)
+unfolding read
+advance {fuel = zero} _ pos _ = absurd (grind only (pos))
+advance {x} {gap = gap} {i} {fuel = suc n} {stack} {a} h _ eq =
+    let same : read x gap i stack (suc n) ≡ cond a.0 (read x gap a.1 a.2 n) a.1 = rw eq refl in
+    (λ more. grind only (more, h, same), λ stop. grind only (stop, h, same))
+
+pub finish : {x : Parser} {start gap i fuel : ℕ} {stack : List ℕ} →
+    State x start gap i stack fuel → fuel ≡ 0 → 0 ≡ close x start gap
+unfolding read
+finish h eq = grind only (rw eq at h)
+
+abbrev pub Visible : ℕ → ℕ → List ℕ → Token → Type 0
+Visible gap i stack t =
+    i < t.end × (i ≤ gap → gap < t.end → t.start ≡ gap × t.kind ≡ 28 × 0 < length stack)
+
+abbrev Final : ℕ → List ℕ → Token → Type 0
+Final gap stack t = length stack ≡ 1 × top stack ≡ 32 × t.kind ≡ 32 × gap < t.start
+
+abbrev Balance : Parser → ℕ → ℕ → List ℕ → Token → ℕ → List ℕ → Type 0
+Balance x gap i stack t j after =
+    (0 < pair t.kind × ((t.kind ≡ 30) ⊎ gap < i) ×
+        ((((b : ℕ) → ¬ (missing.Elided x gap i t b)) × after ≡ stack ++ [ pair t.kind ] × j ≡ t.end) ⊎
+        (missing.Elided x gap i t j × after ≡ stack))) ⊎
+    (closing t.kind ≡ true × 0 < length stack × top stack ≡ t.kind × ¬ (Final gap stack t) ×
+        after ≡ take (length stack - 1) stack × j ≡ resume x t) ⊎
+    (plain t.kind (top stack) ≡ true × after ≡ stack × j ≡ t.end)
+
+pub data Match (x : Parser) (gap : ℕ) : ℕ → List ℕ → ℕ → Type 0 where
+    last : {i : ℕ} {stack : List ℕ} {t : Token} {line : Bool} →
+        Ahead x i t line → Visible gap i stack t → Final gap stack t → Match x gap i stack t.end
+    more : {i j stop : ℕ} {stack after : List ℕ} {t : Token} {line : Bool} →
+        Ahead x i t line → Visible gap i stack t → Balance x gap i stack t j after →
+        Match x gap j after stop → Match x gap i stack stop
+
+range : {x : Parser} {i : ℕ} {t : Token} {line : Bool} →
+    Ahead x i t line → i < t.end → t.end ≤ length x.source.now
+range d pos =
+    let b = (bounds d.1).0 in
+    b.2 (grind only (b.3, pos))
+
+pub span : {x : Parser} {gap i stop : ℕ} {stack : List ℕ} →
+    Match x gap i stack stop → gap < stop × stop ≤ length x.source.now
+span {x} (last d v done) = (grind only (done.3, (bounds d.1).0.1), range {x = x} d v.0)
+span (more _ _ _ tail) = span tail
+
+complete : {x : Parser} {gap i stop : ℕ} {stack : List ℕ} → Match x gap i stack stop →
+    (fuel : ℕ) → length x.source.now ≤ i + fuel → read x gap i stack fuel ≡ stop
+unfolding read
+complete {x} (last h v _) zero room = absurd (grind only (room, v.0, range {x = x} h v.0))
+complete {x} (more h v _ _) zero room = absurd (grind only (room, v.0, range {x = x} h v.0))
+complete {x} {gap} (last {i} {stack} {t} d v k) (suc n) _ =
+    let eq = ((ahead x i).3 _ _ d).0 in
+    let done : step x gap i stack ≡ (false, t.end, stack) = grind only (eq, v, k) in
+    grind only (done)
+complete {x} {gap} (more {i} {j} {stack = stack} {after} {t} d v change tail) (suc n) room =
+    let eq = ((ahead x i).3 _ _ d).0 in
+    let edge = missing.edge-exact x gap i t j (grind only (v.0)) in
+    let insert = missing.keep x gap i t (grind only (v.0)) in
+    let keep : step x gap i stack ≡ (true, j, after) = grind only (eq, v, change, edge, insert) in
+    let b = (bounds (ahead x t.end).2.1).0 in
+    let lt : i < j = grind only (v.0, change, edge, b.0, b.1) in
+    let rest = complete tail n (grind only (room, lt)) in
+    grind only (keep, rest)
+
+ending : {x : Parser} {gap i : ℕ} {stack : List ℕ} {t : Token} →
+    (next x gap i stack t).0 ≡ false → 0 < (next x gap i stack t).1 →
+    Visible gap i stack t × Final gap stack t × (next x gap i stack t).1 ≡ t.end
+ending {t = t} done pos =
+    let kind : t.kind ≡ 32 = grind only (done, pos) in
+    grind only (kind, done, pos)
+
+continued : (x : Parser) (gap i : ℕ) (stack : List ℕ) (t : Token) →
+    let a = next x gap i stack t in
+    a.0 ≡ true → Visible gap i stack t × Balance x gap i stack t a.1 a.2
+continued x gap i stack t keep =
+    let pop = closing t.kind && eqb (top stack) t.kind && ltb 0 (length stack) in
+    let push = ltb 0 (pair t.kind) && (eqb t.kind 30 || ltb gap i) in
+    let cases : (push ≡ true) ⊎ (pop ≡ true) ⊎ (push ≡ false × pop ≡ false) = grind in
+    elim cases [
+      | inl left ↦
+          let pos : 0 < t.end = grind only (keep) in
+          let hit = missing.edge-exact x gap i t (next x gap i stack t).1 pos in
+          let retain = missing.keep x gap i t pos in
+          (grind only (keep), inl (grind only (left, keep, hit, retain)))
+      | inr rest ↦ elim rest [
+          | inl right ↦ (grind only (keep), inr (inl (grind only (right, keep))))
+          | inr atom ↦ (grind only (keep), inr (inr (grind only (atom, keep))))
+        ]
+    ]
+
+sound : (x : Parser) (gap i : ℕ) (stack : List ℕ) (fuel : ℕ) → 0 < read x gap i stack fuel →
+    Match x gap i stack (read x gap i stack fuel)
+unfolding read
+sound x gap i stack zero pos = absurd (grind only (pos))
+sound x gap i stack (suc n) pos =
+    let a = step x gap i stack in
+    let t = (ahead x i).0 in
+    let d = (ahead x i).2 in
+    let cases : (a.0 ≡ false) ⊎ (a.0 ≡ true) = grind in
+    elim cases [
+      | inl done ↦
+          let hit = ending {x = x} {gap = gap} {i = i} {stack = stack} {t = t} done (grind only (done, pos)) in
+          let end : read x gap i stack (suc n) ≡ t.end = grind only (done, hit.2) in
+          rw end (last d hit.0 hit.1)
+      | inr keep ↦
+          let next = continued x gap i stack t keep in
+          let end : read x gap i stack (suc n) ≡ read x gap a.1 a.2 n = grind only (keep) in
+          let tail = sound x gap a.1 a.2 n (grind only (pos, end)) in
+          rw end (more d next.0 next.1 tail)
+    ]
+
+pub exact : (x : Parser) (start gap stop : ℕ) →
+    (0 < stop × close x start gap ≡ stop) ↔ (start ≤ gap × Match x gap start [] stop)
+exact x start gap stop =
+    (λ h.
+        let eq : read x gap start [] (length x.source.now) ≡ stop = grind only (h) in
+        (grind only (h), rw (← eq) (sound x gap start [] _ (grind only (eq, h.0)))),
+     λ h. (grind only ((span h.1).0), grind only (h.0, complete h.1 (length x.source.now) (grind))))
+
+abbrev pub Result : Parser → ℕ → ℕ → ℕ → Type 0
+Result x start gap out =
+    out ≡ close x start gap × out ≤ length x.source.now ×
+    ((stop : ℕ) → (0 < stop × out ≡ stop) ↔ (start ≤ gap × Match x gap start [] stop))
+
+pub result : {x : Parser} {start gap out : ℕ} → out ≡ close x start gap → Result x start gap out
+result {x} {start} {gap} {out} eq =
+    let bound : 0 < out → out ≤ length x.source.now = λ positive.
+        (span ((exact x start gap out).0 (positive, grind only (eq))).1).1 in
+    (eq, grind only (bound), λ stop. rw eq (exact x start gap stop))

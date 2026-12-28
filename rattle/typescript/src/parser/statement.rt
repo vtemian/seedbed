@@ -11,8 +11,12 @@ ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
+ghost { use Rattle.seedbed_typescript.specs.StatementStart as statement_start };
+ghost { use Rattle.seedbed_typescript.specs.StatementResult as statement_result };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
+ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
 ghost { use Rattle.seedbed_typescript.specs.ExportFields as export_fields };
@@ -38,6 +42,7 @@ fn restricted(k: usize) -> bool
 #[total]
 fn misplaced(p: &Parser) -> bool
     ensures prediction { forms.Misplaced p.now result }
+    ensures agreement { statement_start.Verdict p.now result }
 {
     let kind = p.kind();
     if kind == IMPORT_KW {
@@ -67,6 +72,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures run { links.Selected file p.old p.new result }
     ensures compiler { kinds.Dispatch p.old p.new result }
     ensures choice { dispatch_test.Verdict 256 file p.old p.new result }
+    ensures origin { statement_result.Checked 256 file p.old p.new result }
     ensures jumps { forms.Jumps p.old p.new result }
     ensures grammar { forms.Variables p.old p.new result }
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
@@ -123,6 +129,7 @@ fn expression_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.expression p.old p.new result }
     ensures compiler { name_test.Meaning 256 p.old p.new result }
     ensures run { links.Run (links.expression p.old p.new result) }
+    ensures grammar { phrases.ExpressionResult 256 p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {
@@ -133,11 +140,18 @@ fn expression_statement(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let head = p.kind();
+    let unfinished = head == MULTI_LINE_COMMENT_TRIVIA && p.token.code == 1010;
+    let offset = p.token.offset;
     let depth = p.depth;
     let outer = p.no_in;
     p.no_in = false;
     if let Err(error) = parse_sequence(p) {
-        return Err(tag_error(p, mark.first, depth, error));
+        let report = if unfinished && error.code == 1109 {
+            Diagnostic { code: 1010, offset }
+        } else {
+            tag_error(p, mark.first, depth, error)
+        };
+        return Err(report);
     }
     p.no_in = outer;
     let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
@@ -275,7 +289,8 @@ fn name_error(p: &Parser, head: usize, start: usize) -> Diagnostic
         TYPE_KW => if p.at(EQUALS) { 1439 } else { 2457 },
         INTERFACE_KW => if p.at(OPEN_BRACE) { 1438 } else { 2427 },
         MODULE_KW | NAMESPACE_KW => if p.at(OPEN_BRACE) { 1437 } else { 2819 },
-        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA) => return p.fail(1434),
+        _ if p.at(NON_TEXT_FILE_MARKER_TRIVIA)
+            || (p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.code == 1010) => return p.fail(1434),
         _ => {
             let code = match head {
                 LET_KW => 1440,
@@ -381,6 +396,7 @@ fn starts_declaration(p: &Parser) -> bool
 pub(super) fn parse_block(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.block p.old p.new result }
     ensures run { links.Run (links.block p.old p.new result) }
+    ensures grammar { phrases.BlockResult 256 p.old p.new result }
     ensures agreement { blockRuns.Agreement p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -458,6 +474,7 @@ pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
     requires { decl.Head p.old }
     ensures derivation { decl.Variables in_for p.old p.new result }
     ensures choice { variable_result.Declarations 256 in_for p.old p.new result }
+    ensures grammar { phrases.ListResult 256 in_for p.old p.new result }
     ensures fields { result ≡ Ok tt → variable_lists.Meaning 256 in_for p.old p.new }
     ensures compiler { result ≡ Ok tt → var_schema.Declarations 256 p.old p.new }
     ensures run { links.Run (links.variables in_for p.old p.new result) }
@@ -502,6 +519,7 @@ pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
 pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
     ensures derivation { decl.Variable allow p.old p.new result }
     ensures choice { variable_result.Declarator 256 allow p.old p.new result }
+    ensures grammar { phrases.DeclaratorResult 256 allow p.old p.new result }
     ensures fields { result ≡ Ok tt → variable_fields.Meaning 256 allow p.old p.new }
     ensures compiler { result ≡ Ok tt → var_schema.Meaning 256 p.old p.new }
     ensures run { links.Run (links.binding-variable allow p.old p.new result) }
@@ -528,17 +546,42 @@ pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
 fn condition(p: &mut Parser) -> Step
     ensures derivation { forms.Condition p.old p.new result }
     ensures run { links.Run (links.condition p.old p.new result) }
+    ensures grammar { phrases.Result 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.expect(OPEN_PAREN)?;
+    if let Err(error) = p.expect(OPEN_PAREN) {
+        let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+        let report = if at_end && matches!(error.code, 1005 | 1010) && p.end < error.offset {
+            Diagnostic { code: 1109, offset: p.end }
+        } else {
+            error
+        };
+        return Err(report);
+    }
     grouped(p, CLOSE_PAREN)
+}
+
+#[total]
+fn control_error(p: &Parser, error: Diagnostic) -> Diagnostic
+    ensures selection { result ≡ control_rules.pretest 256 p.now error }
+{
+    let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+    let earlier = p.end < error.offset && matches!(error.code, 1005 | 1010 | 1109);
+    let trivia = p.end < p.token.start || p.at(MULTI_LINE_COMMENT_TRIVIA);
+    let tied = error.code == 1110 && error.offset == p.end && trivia;
+    if at_end && (earlier || tied) {
+        Diagnostic { code: 1109, offset: p.end }
+    } else {
+        error
+    }
 }
 
 #[total]
 fn parse_control(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
     ensures run { links.Run (links.control mark p.old p.new result) }
+    ensures grammar { phrases.ControlResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.control p.old.token.kind) p.new }
@@ -552,12 +595,18 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
     };
     p.bump();
     if kind == DO_STATEMENT {
-        required_statement(p)?;
-        p.expect(WHILE_KW)?;
+        if let Err(error) = required_statement(p) {
+            return Err(control_error(p, error));
+        }
+        if let Err(error) = p.expect(WHILE_KW) {
+            return Err(control_error(p, error));
+        }
         condition(p)?;
         p.eat(SEMICOLON);
     } else {
-        condition(p)?;
+        if let Err(error) = condition(p) {
+            return Err(control_error(p, error));
+        }
         required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {
             required_statement(p)?;
@@ -589,6 +638,7 @@ fn required_body_error(p: &Parser) -> usize
 fn required_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.required p.old p.new result }
     ensures run { links.Run (links.required p.old p.new result) }
+    ensures grammar { phrases.BodyResult 256 p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -602,12 +652,23 @@ fn required_statement(p: &mut Parser) -> Step
         }
         return Err(p.fail(error));
     }
-    parse_statement(p, false)
+    let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+    let offset = p.end;
+    if let Err(error) = parse_statement(p, false) {
+        let report = if at_end && matches!(error.code, 1010 | 1109) && offset < error.offset {
+            Diagnostic { code: 1109, offset }
+        } else {
+            error
+        };
+        return Err(report);
+    }
+    Ok(())
 }
 
 #[total]
 fn parse_for(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.iteration mark p.old p.new result) }
+    ensures grammar { phrases.IterationResult 256 mark p.old p.new result }
     ensures fields { loopAction.Result mark p.old p.new result }
     ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
     ensures choice { for_boundary.Meaning 256 mark p.old p.new result }
@@ -618,40 +679,61 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
 {
     p.bump();
     let awaited = p.take(AWAIT_KW);
-    p.expect(OPEN_PAREN)?;
+    if let Err(error) = p.expect(OPEN_PAREN) {
+        return Err(control_error(p, error));
+    }
     let saved = p.no_in;
     p.no_in = true;
     if starts_variables(p, true) {
-        parse_variables(p, true)?;
+        if let Err(error) = parse_variables(p, true) {
+            return Err(control_error(p, error));
+        }
     } else if !p.at(SEMICOLON) {
-        parse_sequence(p)?;
+        if let Err(error) = parse_sequence(p) {
+            return Err(control_error(p, error));
+        }
     }
     p.no_in = false;
     prove! { links.LoopPrefix args.p.old awaited p.old };
     if awaited && !p.at(OF_KW) {
-        return Err(p.fail(1005));
+        let error = p.fail(1005);
+        return Err(control_error(p, error));
     }
     let kind = if p.eat(OF_KW) {
-        parse_expr(p, true)?;
+        if let Err(error) = parse_expr(p, true) {
+            return Err(control_error(p, error));
+        }
         FOR_OF_STATEMENT
     } else if p.eat(IN_KW) {
-        parse_sequence(p)?;
+        if let Err(error) = parse_sequence(p) {
+            return Err(control_error(p, error));
+        }
         FOR_IN_STATEMENT
     } else {
-        p.expect(SEMICOLON)?;
-        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
-            parse_sequence(p)?;
+        if let Err(error) = p.expect(SEMICOLON) {
+            return Err(control_error(p, error));
         }
-        p.expect(SEMICOLON)?;
+        if !matches!(p.kind(), SEMICOLON | CLOSE_PAREN) {
+            if let Err(error) = parse_sequence(p) {
+                return Err(control_error(p, error));
+            }
+        }
+        if let Err(error) = p.expect(SEMICOLON) {
+            return Err(control_error(p, error));
+        }
         if !p.at(CLOSE_PAREN) {
-            parse_sequence(p)?;
+            if let Err(error) = parse_sequence(p) {
+                return Err(control_error(p, error));
+            }
         }
         FOR_STATEMENT
     };
     prove! { grammar.Frame args.p.old p.old };
     prove! { links.LoopHeader args.p.old p.old kind };
     p.no_in = saved;
-    p.expect(CLOSE_PAREN)?;
+    if let Err(error) = p.expect(CLOSE_PAREN) {
+        return Err(control_error(p, error));
+    }
     required_statement(p)?;
     p.finish(mark, kind);
     Ok(())
@@ -679,6 +761,7 @@ fn clause_error(p: &Parser) -> usize
 fn parse_switch(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.selection mark) p.old p.new result }
     ensures run { links.Run (links.selection mark p.old p.new result) }
+    ensures grammar { phrases.SelectionResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 256 p.new }
@@ -722,6 +805,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
 fn parse_try(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.handler mark) p.old p.new result }
     ensures run { links.Run (links.handler mark p.old p.new result) }
+    ensures grammar { phrases.HandlerResult 256 mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 259 p.new }
@@ -733,7 +817,16 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
     let clause = p.mark();
     if p.eat(CATCH_KW) {
         if p.eat(OPEN_PAREN) {
-            parse_variable(p, false)?;
+            let at_end = matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA);
+            let start = p.end;
+            if let Err(error) = parse_variable(p, false) {
+                let report = if at_end && matches!(error.code, 1003 | 1010) && start < error.offset {
+                    Diagnostic { code: 1003, offset: start }
+                } else {
+                    error
+                };
+                return Err(report);
+            }
             p.expect(CLOSE_PAREN)?;
         }
         prove! { links.Handling clause args.p.old p.old };
@@ -753,6 +846,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
     ensures run { links.Run (links.jump mark p.old p.new result) }
+    ensures grammar { phrases.JumpResult 256 mark p.old p.new result }
     ensures derivation { forms.Jump mark p.old p.new result }
     ensures agreement { functional.JumpAgreement mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
@@ -799,7 +893,8 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
         p.no_in = outer;
         p.finish(mark, kind);
         return Ok(());
-    } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+    } else if !p.line
+        && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
         if kind == RETURN_STATEMENT {
             parse_sequence(p)?;
         } else if kind != DEBUGGER_STATEMENT {

@@ -18,7 +18,7 @@ abbrev pub JumpKind : ℕ → Type 0
 JumpKind k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)
 
 abbrev pub JumpTail : Parser → Type 0
-JumpTail a = a.line ≡ false × ¬ (a.token.kind ≡ 27) × ¬ (a.token.kind ≡ 20) × ¬ (a.token.kind ≡ 1)
+JumpTail a = a.line ≡ false × ¬ (a.token.kind ≡ 27) × ¬ (a.token.kind ≡ 20) × ¬ (a.token.kind ≡ 1) × ¬ (a.token.kind ≡ 3)
 
 abbrev pub HasOperand : ℕ → Parser → Type 0
 HasOperand k a = (k ≡ 258 × a.line ≡ false) ⊎ (k ≡ 254 × JumpTail a)

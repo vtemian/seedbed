@@ -32,13 +32,12 @@ private theorem parent_spec (all : Complete src x) (incoming : At src x h n)
     next => exact ungrouped_spec all incoming on
 
 theorem check_spec (all : Complete src x) (incoming : At src x h n)
+    {info : Header} (hdr : HeaderRel info n)
     (path : (projection src x).Path s fs) (env : Full.CheckEnv) :
-    check x h s ⦃ r => r.map specSpan =
+    check x h info s ⦃ r => r.map specSpan =
       coalescing.run env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
   rw [check, coalescing_run]
-  apply WP.spec_bind (all.header incoming)
-  rintro _ ⟨info, rfl, rel⟩
-  simp only [binary_eq, rel.tag, Std.bind_ok, beq_iff_eq]
+  simp only [binary_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   split
   next yes =>
     rw [binary_on yes]

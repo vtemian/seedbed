@@ -25,7 +25,7 @@ pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Primitive, Reference,
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use Parsed, Constructor, Dispatch, BaseStart, Missing, Rejected
 pub from Rattle.seedbed_typescript.specs.TypeEntry 256 use MissingResult, Body, EntryMode, enter, Entry
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, issue, Emit, close, Reject, Take, TemplateToken
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Emit, close, Reject, Take, TemplateToken
 from RattleGenerated.Prelude use ℕ, cond, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌
 
 abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
@@ -63,4 +63,4 @@ Literals m a b r =
     (k ≡ 15 → (p : Parser) × TemplateToken true a p × b ≡ close m 202 p × r ≡ Ok tt)
 
 abbrev pub InvalidBase : Parser → Parser → Step → Type 0
-InvalidBase a b r = ¬ (BaseStart a.token.kind) → b ≡ a × r ≡ Err (issue a.token 1110)
+InvalidBase a b r = ¬ (BaseStart a.token.kind) → Rejected a b r

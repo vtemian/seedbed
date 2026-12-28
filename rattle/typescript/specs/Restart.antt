@@ -5,9 +5,10 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
     parser-Checkpoint as Checkpoint
 from Rattle.seedbed_typescript.specs.Grammar use Reset
 from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.AngleScan use close
 
-abbrev pub extent : ℕ → Parser → ℕ
-extent depth x = cond (eqb x.depth (depth + 1)) 0 (ahead x x.token.end).0.end
+abbrev pub extent : ℕ → ℕ → Parser → ℕ
+extent start depth x = cond (eqb x.depth (depth + 1)) 0 (close x (start + 1) x.token.start)
 
 abbrev pub angle-at : ℕ → Parser → Parser
 angle-at stop r = record r {
@@ -26,22 +27,23 @@ keep (Some first) _ = first
 
 abbrev pub Nested : ℕ → ℕ → Parser → Type 0
 Nested start offset x =
-    let inner = (ahead x x.token.end).0 in
-    let outer = (ahead x inner.end).0 in
-    x.token.kind ≡ 28 × x.token.start ≡ offset × start + 2 < x.end × get_or x.source.now (x.end - 1) 0 ≡ 60 ×
-    inner.kind ≡ 32 × outer.kind ≡ 32 × 0 < inner.end × inner.end ≤ length x.source.now
+    let stop = close x (start + 1) offset in
+    let previous = get_or x.source.now (x.end - 1) 0 in
+    x.token.kind ≡ 28 × x.token.start ≡ offset × start + 2 < x.end ×
+    ((previous ≡ 60) ⊎ (previous ≡ 44)) ×
+    0 < stop × stop ≤ length x.source.now × (ahead x stop).0.kind ≡ 32
 
 abbrev pub Closing : ℕ → ℕ → Parser → ℕ → Type 0
 Closing start offset x stop =
-    ((0 < stop) ↔ Nested start offset x) × (0 < stop → stop ≡ (ahead x x.token.end).0.end)
+    ((0 < stop) ↔ Nested start offset x) × (0 < stop → stop ≡ close x (start + 1) offset)
 
 abbrev pub Gap : ℕ → ℕ → Parser → Diagnostic → Type 0
 Gap start depth x e = e.code ≡ 1110 ×
-    ((x.depth ≡ depth + 1) ⊎ (x.depth ≡ depth + 2 × Nested start e.offset x)) ×
+    ((x.depth ≡ depth + 1) ⊎ (depth + 2 ≤ x.depth × Nested start e.offset x)) ×
     start < e.offset × e.offset < length x.source.now
 
 pub bounded : {start depth : ℕ} {x : Parser} {e : Diagnostic} →
-    Gap start depth x e → extent depth x ≤ length x.source.now
+    Gap start depth x e → extent start depth x ≤ length x.source.now
 bounded d = grind only (d.1)
 
 abbrev pub rewind : Checkpoint → Parser → Parser
@@ -53,5 +55,5 @@ rewind s x = record x {
 
 abbrev pub Retry : Checkpoint → ℕ → Parser → Diagnostic → Bool → Parser → Type 0
 Retry s start x e hit b =
-    (hit ≡ true → Gap start s.depth x e × Reopen (rewind s x) e.offset (extent s.depth x) b) ×
+    (hit ≡ true → Gap start s.depth x e × Reopen (rewind s x) e.offset (extent start s.depth x) b) ×
     (hit ≡ false → (¬ (Gap start s.depth x e) ⊎ Blocked (rewind s x) e.offset) × b ≡ rewind s x)

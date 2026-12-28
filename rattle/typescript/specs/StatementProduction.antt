@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, length, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod StatementProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Span, mark, last, Emit, issue, enter, depth-limit
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one
+from Rattle.seedbed_typescript.specs.StatementRoute use Target, Route, rule, imported, declared
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected
+from Rattle.seedbed_typescript.specs.RequiredGrammar cap use inner
+use Rattle.seedbed_typescript.specs.CompilerStatements as ts
+use Rattle.seedbed_typescript.specs.JumpGrammar as jumps
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 272) ⊎ (k ≡ 273)
+
+abbrev pub Declaration : ℕ → Type 0
+Declaration k = (k ≡ 244) ⊎ (263 ≤ k × k ≤ 268) ⊎ Import k ⊎ (k ≡ 271) ⊎ (k ≡ 278) ⊎ (k ≡ 279)
+
+abbrev pub Root : ℕ → ℕ → Type 0
+Root k n =
+    ((242 ≤ n × n ≤ 260) ⊎ Declaration n) ×
+    (ts.Block k → n ≡ 242) × (ts.EmptyStatement k → n ≡ 243) ×
+    (ts.IfStatement k → n ≡ 246) × (ts.DoStatement k → n ≡ 247) ×
+    (ts.WhileStatement k → n ≡ 248) × (ts.WithStatement k → n ≡ 255) ×
+    (ts.ForOrForInOrForOfStatement k → 249 ≤ n × n ≤ 251) ×
+    (ts.SwitchStatement k → n ≡ 256) × (ts.TryStatement k → n ≡ 259) ×
+    (ts.Jump k → n ≡ jumps.kind k)
+
+abbrev pub Returned : Parser → Parser → Type 0
+Returned a b = Span (mark a) b × Root a.token.kind (last b).kind ×
+    length a.nodes < length b.nodes × b.depth ≡ a.depth
+
+abbrev pub Bounds : Parser → Parser → Step → Type 0
+Bounds a b r = Frame a b × (r ≡ Ok tt → Returned a b) × (a.depth < cap → ¬ (r ≡ Ok tt) → a.depth < b.depth)
+
+abbrev pub Refusal : Bool → Parser → Step → Type 0
+Refusal file a r =
+    let k = a.token.kind in
+    let delimiter = (k ≡ 85) ⊎ (k ≡ 98) ⊎ (file ≡ true × k ≡ 90) in
+    (delimiter → r ≡ Err (issue a.token 1005)) × (¬ delimiter → r ≡ Err (issue a.token 1128))
+
+abbrev pub Category : Target → Parser → Step → Type 0
+Category i b r = r ≡ Ok tt →
+    (i ≡ imported → Import (last b).kind) × (i ≡ declared → Declaration (last b).kind)
+
+pub data Form (file : Bool) (a b : Parser) (r : Step) : Type 0 where
+    exhausted : cap ≤ a.depth → b ≡ a → r ≡ Err (depth-limit a) → Form file a b r
+    misplaced : a.depth < cap → Rejected (enter a) → b ≡ enter a → Refusal file a r → Form file a b r
+    semicolon : a.depth < cap → ts.EmptyStatement a.token.kind → r ≡ Ok tt → Emit 243 a b → Form file a b r
+    nested : {i : Target} → a.depth < cap → ¬ (Rejected (enter a)) → Route i (enter a) → Category i b r →
+        Form file a b r
+
+abbrev pub Match : Bool → Parser → Parser → Step → Type 0
+Match file a b r = Bounds a b r × Form file a b r
+
+abbrev pub calls : {file : Bool} {a b : Parser} {r : Step} → Form file a b r → Calls
+calls (exhausted _ _ _) = empty
+calls (misplaced _ _ _ _) = empty
+calls (semicolon _ _ _ _) = empty
+calls {a = a} {b} {r} (nested {i} _ _ _ _) = one (rule i (enter a) (inner b r) r)

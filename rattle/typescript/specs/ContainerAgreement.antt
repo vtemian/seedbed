@@ -25,7 +25,7 @@ label {body = v} labels.fallback body = (grind, rw (left v) (schema.default-clau
 
 clauses : {s : List ℕ} {v : View} → labels.Clauses s v → Clauses v × Many schema.CaseOrDefaultClause v
 clauses labels.empty = (empty, schema.empty)
-clauses (labels.extend earlier h body) =
+clauses (labels.extend earlier h body _) =
     let pre = clauses earlier in
     let d = label h body in
     (snoc pre.0 d.0 d.1, schema.append pre.1 d.0)

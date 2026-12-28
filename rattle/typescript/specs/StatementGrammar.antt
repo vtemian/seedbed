@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node
-from Rattle.seedbed_typescript.specs.Lexeme use Look, found
+from Rattle.seedbed_typescript.specs.Lexeme use Look
 use Rattle.seedbed_typescript.specs.KeywordEscape as keyword
 from Rattle.seedbed_typescript.specs.BlockGrammar use node, Simple, push, finish-at, valid-at
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -17,9 +17,9 @@ same x y = (look.unique x.1 y.1).0
 
 pub bounds : {s : List ℕ} {i : ℕ} {t : Token} →
     At s i t → ¬ (t.kind ≡ 1) → i ≤ t.start × t.start < t.end × t.end ≤ length s
-bounds (_, found _ d sig, _, _) more =
-    let live = d.2 (grind only (d.1, more)) in
-    (sig.0, grind only (sig.1, sig.4, more), live.1)
+bounds h more =
+    let sig = look.significant h.1 in
+    (sig.0, grind only (sig.1, sig.4, more), sig.2 (grind only (sig.0, sig.1, sig.3, sig.4, more)))
 
 abbrev pub Bare : ℕ → Type 0
 Bare k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107)
@@ -155,7 +155,7 @@ shape (block x l inside y r tail) good =
     (grind only (left, mid.0, right, end.0), grind only (mid.1, end.1, with_elements), end.2)
 
 first : {s : List ℕ} {t : Token} → At s 0 t → t.start ≤ length s
-first (_, found _ _ sig, _, _) = grind only (sig.1, sig.2 (grind))
+first h = let sig = look.significant h.1 in grind only (sig.1, sig.2 (grind))
 
 pub valid : {s : List ℕ} {f start : ℕ} {ys : List Node} →
     File s f start ys → tree.File (finish start (length s) ys) (length s)

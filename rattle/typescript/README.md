@@ -41,6 +41,15 @@ In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 script pass. Their unconditional contracts require exact results and
 the same depth stability, sufficient bound and 2321 implications. The
 checked path uses the same decision on the encoded recursive tree.
+The `settled` postconditions of all four entry points include
+[FileResult.Sufficient](specs/FileResult.antt) on every ordinary result.
+They prove the exact answer across all finite ordinary derivations and
+at every limit above or equal to the sufficient bound, even if that
+limit is below the one used to parse. [FileBudget.StableAt](specs/FileBudget.antt)
+and `FileResult.agrees` prove this for any limit. The executable contracts
+instantiate those theorems at 256. At any limit large enough for the
+input, the same result follows without assuming an ordinary return.
+
 The following language and path theorems use the ordinary file entry.
 
 [Language](specs/Language.antt) defines tree acceptance by existence of
@@ -88,6 +97,85 @@ raw tokenization and initial selection with exact grammar agreement,
 the recursive tree and EOF, a reason for each failure, and both depth
 guarantees. Contextual scans use the source at the parser’s restart
 position. The parser does not take a precomputed token vector.
+
+[SyntaxOrder](specs/SyntaxOrder.antt) specifies how later syntax checks
+select a diagnostic, following [Lean's ordering](../../lean/Spec/TypeScript/Full/CheckOrder.lean).
+An issue records its first byte, check priority and exclusive end byte.
+The earliest byte wins, then the lowest priority number, then the first
+visit in preorder. [SyntaxScan](specs/SyntaxScan.antt) proves that a single
+pass over the postorder rows can implement this policy. For tied keys,
+compare the first row of each subtree in ascending order, then its root
+row in descending order. This puts a parent before its first child.
+Reversing the second comparison broke the child case of `first` in AnTT.
+The proof requires each visit to report its best local issue or to rule
+out every local issue.
+
+Call [syntax_issue](src/check.rt) on the rows returned by `parse_checked`
+or `parse_declaration_file_checked`. Pass `restricted = true` for MTS and
+CTS, including their declaration files. The return value is `None` or
+`Some((start_byte, priority, end_byte))`. The [AnTT postcondition](specs/TypeChecks.antt)
+applies to every recursive tree encoded by those rows. It proves that
+`None` is equivalent to absence of the following seven issues and that
+a reported issue wins in preorder.
+
+| Lean alternative | Priority | TypeScript diagnostic |
+| --- | ---: | ---: |
+| `tuple_check.optional_rest` | 190 | 5085 |
+| `tuple_check.trailing_optional` | 191 | 5086 |
+| `tuple_check.misplaced_rest` | 192 | 5087 |
+| `jsdoc_type_check.documentation_only` | 324 | 8020 |
+| `jsdoc_type_check.prefix` | 325 | 17020 |
+| `jsdoc_type_check.postfix` | 326 | 17019 |
+| `angle_check.assertion` | 332 | 7059 |
+
+For ordinary files, `parse_syntax(source, tsx, restricted)` combines these
+steps. [SyntaxFile.Exact](specs/SyntaxFile.antt) proves each outcome in
+both directions. An outer `Err` preserves an error from `parse_checked`.
+An `Ok(Err(issue))` requires the unique first issue on the grammar tree.
+An `Ok(Ok(nodes))` requires the exact encoding of that tree and absence
+of all seven issues. Declaration files use the separate two-step path above.
+
+[SyntaxFile.Language](specs/SyntaxFile.antt) removes the fixed depth from
+the result specification. For every input and both flags, the result has
+the following meaning exactly when it is free of depth exhaustion.
+
+- An outer error is an ordinary checked failure at some finite depth.
+- A clean result encodes a well-formed program derived at some finite
+  depth with no issue from the seven rules above.
+- A syntax issue wins on a well-formed program derived at some finite depth.
+
+Each characterization works in both directions. The sufficient budget
+theorem rules out exhaustion when `7 + 8 × source bytes ≤ 256`. Longer
+files also have the stated meaning whenever the parser finishes without
+a depth error. This proof leaves the executable depth limit unchanged.
+
+The postfix test compares the wrapper's start with its operand's start.
+[TypeOperandAgreement.Classified](specs/TypeOperandAgreement.antt) retains
+the successful operand derivation in the [parse_operand result](specs/OperandResult.antt).
+For a valid input cursor and a nullable or non-nullable root, it proves
+that the sole child is a type and that the start comparison holds exactly
+when the grammar consumed a suffix. The local issue then has priority 326
+for a suffix or 325 for a prefix. A prefix question mark restarts scanning
+one byte later. A prefix exclamation consumes a nonempty token. A suffix
+retains the operand's original start even after indexing or an array type.
+Classifying suffixes as prefixes failed verification.
+
+Tuple optional elements have their own kind. AnTT rejected mutations
+that reversed either the operand comparison or the order of tied roots.
+The compiler reports both postfix markers of `let x:number!!;`. The
+outer marker wins under Lean's preorder rule.
+
+[TupleIssues](specs/TupleIssues.antt) checks named tuple members. An optional
+rest member requires three consecutive leaf children before its type
+subtree, an ellipsis, an identifier and a question mark. An optional rest member marks the entire
+member. A misplaced rest or optional wrapper marks just the type. Both
+can apply to `[...xs?: number[]?]`. The proof compares all local candidates
+by byte start and priority even if the rows lack span containment. Changing
+the wrapper diagnostic to start at the member broke the AnTT proof.
+
+The other 345 checks in Lean's inventory remain outside this pass,
+including tuple element ordering, dotted type arguments and the module
+restriction on generic arrows.
 
 [StatementOrder](specs/StatementOrder.antt) proves that each statement
 in a file, block or switch clause advances the preceding byte end strictly.
@@ -140,6 +228,12 @@ labels, including in an unbraced control body.
 [SwitchFields](specs/SwitchFields.antt) constructs the discriminant and
 case block, preserving each clause's ordered list of statements. A case
 has a leading expression. A default clause has none.
+For every completed clause in a successful switch, the
+[boundary proof](specs/SwitchPath.antt) observes the next significant
+token from the clause's end byte. It must be `case`, `default` or `}`.
+A prefix ending at EOF can still report a missing brace. The
+`switch-boundary` group exercises all four endings, implicit semicolons
+and incomplete labels and bodies in TS and TSX.
 [SwitchPath](specs/SwitchPath.antt) excludes the leading expression when
 descending to a statement in a clause. Changing the case block kind to
 269 or treating a default as a case broke the derivation.
@@ -313,6 +407,25 @@ both a compiler assignment operator and a left-hand-side expression.
 test gives this answer after a successful binary parse. The
 [tree proof](specs/AssignmentFields.antt) requires this category on the
 actual left child. Comma expressions have their own construction.
+
+[AssignmentSpelling](specs/AssignmentSpelling.antt) specifies all sixteen
+assignment operators by source bytes, token kind and exclusive end.
+For a successful `parse_binary` from a valid cursor, the next token
+matches an assignment kind and end if and only if those bytes spell the
+corresponding operator at its start. The last scan in the binary chain
+rules out stopping on a raw `>` at `>>=` or `>>>=`. Dropping the exclusion
+of `=>` from the spelling of `=` failed the reverse implication.
+The tree postconditions of `parse_expr` retain the spelling of each
+assignment leaf through the recursive right operand.
+
+Run `node oracle.mjs tree assignment-operators ../bazel-bin/typescript/tree`
+from this directory and repeat with `tokens` for both occurrences of
+`tree`. The 110 cases exercise UTF-8 trivia, right operands, missing
+operands, invalid targets and neighboring operators in TS and TSX.
+The operator theorem does not equate errors at every grammar boundary.
+For `a+b=c`, Rattle reports TS1005 in `parse_expr`. Lean's
+[assignment fallback](../../lean/Spec/TypeScript/Full/AssignmentRun.lean)
+leaves the equals sign for the enclosing rule.
 
 [BinaryFields](specs/BinaryFields.antt) gives `parse_binary` a recursive
 tree postcondition on every success. Each infix node has the left operand,
@@ -724,6 +837,31 @@ node oracle.mjs tokens dump fixtures/pass/lexical.ts
 node oracle.mjs tree dump fixtures/pass/element.tsx
 node oracle.mjs tree fixtures/fail ../bazel-bin/typescript/tree
 ```
+
+Use `../bazel-bin/typescript/tree FILE --syntax` for the additional checks.
+It prints `ok` and exits with status 0 on success. A failure prints
+`error CODE BYTE` for a file error or `issue START PRIORITY END` for a
+later issue and exits with status 1. The end byte is exclusive. The file
+suffix selects declaration mode and module restrictions. Without the
+flag, the command still dumps the original tree.
+
+`make check` in this directory runs the executable on 18 syntax cases.
+To compare them and the matching [Rust and Lean fixtures](../../crates/seedbed_typescript/resources/checks/cases.tsv)
+with TypeScript 6.0.3, use Node 26.13.1 and run these commands from the
+repository root.
+
+```sh
+make ts-tools
+make -C rattle/typescript syntax-reference
+```
+
+[syntax.mjs](syntax.mjs) checks parse errors before later diagnostics,
+filters the latter to the seven registered codes, and compares UTF-8 byte
+ranges and priorities. For tied ranges it visits the compiler tree in
+preorder and takes the end of the first matching node. To separate the compiler and executable runs, save
+the output of `node syntax.mjs --reference` and pipe that JSON into
+`node syntax.mjs ../bazel-bin/typescript/tree --stdin` on the build host.
+The scanner and tree comparisons continue to use TypeScript 5.9.3.
 
 Run `node generate.mjs` there to regenerate `kind.rt`, `punctuation.rt`,
 `unicode.rt`, the Unicode specification tables, and the keyword specification
@@ -1852,6 +1990,242 @@ sequence with `in` enabled and the closing parenthesis in the original
 context. Letting a successful first call end the composition with an
 error broke the proof.
 
+[Phrases](specs/Phrases.antt) defines a second grammar for parenthesized
+control conditions. Its primitives are a required token, an expression
+call, sequencing and a scope allowing `in`. A failed call propagates its
+state. Only success restores the outer flag before checking `)`.
+[PhraseGrammar](specs/PhraseGrammar.antt) proves both translations between
+the grammar tree and the parser derivation at every depth bound.
+The [condition contract](src/parser/statement.rt) says that a proposed
+final parser and result equal the actual pair if and only if the
+grammar derives that pair. This includes a missing opener, a failing
+expression and a missing closer. Leaving `in` enabled after the expression
+broke both translations. Requiring `]` in the implementation broke the
+[return proof](proofs/Control.antt).
+
+[ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
+grammar body and its child trees for every call visited in an accepted
+statement series. Twenty of the 54 goal constructors have separate bodies
+so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
+`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
+`selection`, `statement`, `variable-statement`, `variables`,
+`binding-variable`, `initialize`, `annotation` and `property-name`.
+The other 34 use `pending`, which keeps their local derivation and
+checks their children recursively.
+These counts are separate from the function contracts and compiler inventory.
+
+[ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
+with `in` enabled. After success, it restores the outer flag before
+checking for a label or a statement terminator. For example, `x: y;`
+requires a statement after the colon. The [contract](src/parser/statement.rt)
+characterizes the final state and result on all six returns. Its second
+equivalence says a successful result has a LabeledStatement root exactly
+when the grammar derives the identifier, colon and required body at
+those positions. The error cases keep the original sequence or body
+failure, subject to the statement diagnostic rules. A bare name before
+a missing terminator uses a separate rule for `declare` and the
+[invalid-name cases](specs/InvalidNameAgreement.antt).
+
+[JumpGrammar](specs/JumpGrammar.antt) separates the operand from the
+terminator. A same-line `throw` requires an expression even before `;`.
+A newline after `throw` creates an identifier with both ends at the end
+of the keyword. A label after `break` or `continue` and an expression
+after `return` require a same-line token that permits a continuation.
+The [jump contract](proofs/Jumps.antt) covers all nine returns, including
+a failed operand and a failed terminator. The expression subtree must
+derive the exact intermediate state and step used by the terminator.
+The statement dispatcher checks the keyword. As in the helper itself,
+a direct call on any token outside the four operand-taking keywords
+uses the debugger production.
+
+[HandlerGrammar](specs/HandlerGrammar.antt) requires a protected block
+followed by a catch clause, a finally block or both. An opening parenthesis
+after `catch` commits to a binding. The header records the variable parser's
+own diagnostic even when an earlier missing identifier wins. The
+[parse_try contract](proofs/Control.antt) gives an equivalence on all
+seven returns. For a valid cursor, a well-formed preceding forest and
+the statement's opening mark, a successful call also builds exactly the
+[specified tree](specs/HandlerFields.antt). A catch clause contains the
+optional declaration and its block. A finally block belongs directly to
+the try statement.
+
+One difference from [the Lean rule](../../lean/Spec/TypeScript/Full/TryRun.lean)
+is visible in `try{}catch{}/*`. Lean's `controlCheck` can return the lexical
+error on lookahead after the catch. Rattle finishes the try statement
+and leaves the unterminated comment for the enclosing file. Both file
+and rule boundaries matter when comparing error results.
+
+[IterationGrammar](specs/IterationGrammar.antt) covers the 13 returns of
+[parse_for](proofs/Loops.antt). [ForHead](specs/ForHead.antt) distinguishes
+a declaration from an expression by looking at the source. It disables
+`in` in the initializer. The right side of `of` requires one assignment
+expression, while `in` permits a comma sequence. After `for await`, only
+`of` is a valid separator. Changing either of these rules broke the
+agreement proofs.
+
+[ForRefusal](specs/ForRefusal.antt) keeps the failed child and its own
+diagnostic. An earlier missing expression can win through the closing
+parenthesis. A body error is returned unchanged. The `for-header` oracle
+group compares 44 prefixes with eight endings in TS and TSX. For example,
+in `for //comment` the missing expression starts at byte 3.
+
+[IterationResult](specs/PhraseGrammar.antt) equates each state and result
+with its grammar derivation. Given a valid cursor, forest prefix, entry
+mark and `for` keyword, success identifies the loop kind and uniquely
+determines the [classic](specs/LoopAction.antt) or
+[in and of](specs/EachAction.antt) fields at any depth budget.
+
+[CaseGrammar](specs/CaseGrammar.antt) describes the completed list of
+switch clauses and the open clause separately. A `case` label reads a
+comma sequence with `in` enabled, then restores the outer flag before
+the colon. A `default` label proceeds directly to the colon. The
+[agreement proof](specs/CaseAgreement.antt) preserves a failed sequence
+as well as the child calls on success. Each appended statement advances
+the cursor. A clause closes only at a token in the switch statement
+list's stop set, which includes EOF during error recovery.
+
+[SwitchGrammar](specs/SwitchGrammar.antt) distinguishes a missing
+label from an invalid statement inside a clause. A missing label uses
+TS1130. An invalid statement uses TS1005 for `catch` and `finally`
+and TS1129 otherwise, subject to the token's lexical diagnostic. A
+failure to advance at either level uses TS1128. An unclosed switch
+keeps its completed clauses and reports the missing brace at EOF.
+The [parse_switch contract](proofs/Switch.antt) identifies the final
+state and result in both directions on all 11 returns. Starting with
+a valid cursor, forest prefix and opening mark, a successful call
+builds the discriminant followed by exactly one case block.
+
+[CommaGrammar](specs/CommaGrammar.antt) uses the source-order plan from
+[SequenceAt](specs/SequenceAt.antt) for a completed sequence. Each operand
+requires its assignment call, including an operand that failed. The
+`prepend` proof turns a tree of completed prefixes into a first operand
+and a tail. In reverse, `finish` accumulates a left-associated tree,
+checking the comma, progress and the original start of each binary node.
+Moving that start to the last comma broke both translations. The
+[parse_sequence contract](src/parser/expression.rt) covers all four
+returns, including a failed progress check.
+
+The `condition-sequences` group exercises 50 TS and TSX cases in the main
+suite. The `condition-eof` group adds 502 comparisons, including six
+previous differences with trailing trivia. If the condition fails in
+`if`, `while` or `with`, recovery may also find a missing statement at
+the preceding token end. For `if (   `, the missing primary expression
+already reports TS1109 at byte 4. A switch or trailing do-while
+condition needs no following statement and keeps its condition error.
+
+The `catch-binding` group covers 192 cases in both dialects. With
+`try{}catch(   `, TS1003 points to byte 11 immediately after `(`.
+Previously, trailing whitespace or a comment at EOF changed the first
+diagnostic on 84 of those inputs. [The catch rule](specs/ConditionRules.antt)
+keeps the original failed declarator as a child. It reports a missing
+identifier at the opening parenthesis end when TS1003 or TS1010
+would point later and the binding starts at EOF or an unterminated
+comment. A real closing parenthesis still gets its own position.
+`binding-depth` proves that this selection preserves TS2321 in both
+directions, for [replay](specs/ConditionReplay.antt) and the
+[termination proof](specs/HandlerDriver.antt).
+
+The `condition-opener` group covers 120 cases in both dialects.
+[The opening rule](specs/Phrases.antt) distinguishes a missing
+parenthesis from a missing expression at EOF. With just `switch`,
+TS1005 wins the tie. For `switch /*π*/`, the expression would start at
+byte 6, before the missing opener's diagnostic. The parser chooses
+TS1109 at byte 6. The same rule handles an unterminated comment with
+a later TS1010. [ConditionRules.opening-error](specs/ConditionRules.antt)
+implements this selection in the operational grammar. Its equivalence
+to the independent priority rule is checked in both directions.
+
+[StatementRules.pretest](specs/StatementRules.antt) specifies the
+selection for EOF and unterminated comment lookahead. A missing type
+can tie at the same byte as the missing expression. The priority proof
+shows that only TS1110 can lose a tie and no adjustment moves the
+diagnostic later. For a missing type at EOF with trailing trivia,
+`if (a as /*bad` reports TS1109 at byte 8. This includes adjacent
+comments like `if (a as/*bad` where the comment starts at the end of
+the keyword. With no trailing trivia, `if (a as` keeps TS1110. The raw
+child call keeps its original result for replay at greater depth.
+Allowing a depth error to lose to TS1109 broke both the depth theorem
+and the replay proof.
+
+After a complete header, a label, `do` or `else`, a required statement
+can be missing. The parser still calls the statement rule. On a failure
+at EOF or an unterminated block comment, [StatementRules.absent](specs/StatementRules.antt)
+selects TS1109 at the preceding token end if TS1010 or TS1109 points
+later. The replay proof retains the raw child error. `absent-earlier`
+proves a changed error is strictly earlier and `absent-depth` proves
+depth exhaustion is preserved in both directions. The `required-eof`
+group compares 288 TS and TSX cases including comments and valid bodies.
+
+At the start of an optional statement or after a bare name, an
+unterminated block comment keeps TS1010 at the end of the comment.
+[StatementForms.statement-report](specs/StatementForms.antt) distinguishes
+a missing expression on entry from a failed operand in `x + /*bad`.
+The original child result remains available for replay. The depth
+theorem rules out replacing TS2321. The `statement-comment` group
+compares 516 cases across TS and TSX.
+
+An unterminated block comment cannot begin the optional operand of
+`return` or the label of `break` or `continue`. At a function or method
+signature, a missing body also gives priority to the comment error.
+The `trailing-comment` group compares 656 cases, including closed
+comments, unterminated strings and required operands of `throw`.
+
+[Lexeme.Flag](specs/Lexeme.antt) also accounts for a line break
+inside the last comment when the scanner reports an error. For
+`throw /*π\nΩ` with a literal newline, the compiler reports TS1010
+at the end of the comment. Without the newline, the missing operand
+comes first. [LookProof](specs/LookProof.antt) proves that a fresh
+scan and selection from the raw token stream give the same token
+and line flag, including when scanning restarts after a prefix.
+The `comment-line` group checks the compiler scanner's flag directly
+and compares 144 parser results in TS and TSX. It covers CR, LF,
+CRLF, U+2028 and U+2029, with U+0085, vertical tab, form feed and
+an empty separator as controls.
+
+[RequiredGrammar](specs/RequiredGrammar.antt) specifies the statement
+after a header or label. The ordinary alternative requires a child
+statement even when it fails. Its `Winner` relation compares the missing
+expression with the raw child error. An otherwise misplaced modifier can
+start an expression statement, subject to the depth bound. Other invalid
+starts use TS1005 for `catch`, `finally` and `=>`, TS1109 elsewhere, with
+scanner errors taking precedence. The [required_statement contract](src/parser/statement.rt)
+proves both directions for every final state and result, including the
+depth refusal and all six return paths.
+
+For `if(a) /*open`, the compiler reports the missing body before the
+unterminated comment. This ordering differs from the Rust and Lean
+lexical error path. Lean's `missingExpressionReply` recovers a miss
+at the incoming position but propagates a scanner failure.
+
+[ControlGrammar](specs/ControlGrammar.antt) separates the condition
+before a body from the test after a `do` body. The first form requires
+a condition and a statement. Its tail takes `else` exactly when the
+head is `if` and that token follows the body. The second form requires
+a statement, `while`, a condition and an optional semicolon. Failure
+of a leading condition retains the child's original error alongside
+the priority rule for a missing body. Failure of a trailing condition
+passes its error through unchanged. [The parser contract](src/parser/statement.rt)
+requires equivalence to this grammar for all seven returns, including
+the exact enclosing node and final state on success.
+
+For `do`, the pending condition can produce a missing expression even
+when the body failed or the `while` keyword is absent. In `do{} /*bad`,
+TS1109 at byte 4 wins over the later scanner error. In `do x as`, TS1110
+wins at byte 7 unless trivia follows. [ControlGrammar.Winner](specs/ControlGrammar.antt)
+specifies the priority independently of the parser. The proof keeps
+the raw failed statement call and checks that the diagnostic for a
+failed body of `if`, `while` or `with` stays unchanged.
+The `do-recovery` group compares 808 cases in TS and TSX.
+
+For `if`, the contract also proves equivalence to
+[IfStatement](specs/PhraseGrammar.antt) on every proposed success.
+The condition and first body must have child trees. At the end of that
+body either the next token is not `else` and the node closes there, or
+the grammar consumes `else`, requires the second body tree and closes
+after it. In `if (a) if (b) x(); else y();` the inner statement cannot
+stop before `else`. The reverse proof reconstructs the parser derivation
+from those child trees and the chosen end.
+
 [FlowProof](specs/FlowProof.antt) composes the header, body and
 remaining tokens for `if`, `while`, `with` and `do`. Only `do` enters
 the body without a condition and requires a later `while` and test.
@@ -2380,6 +2754,19 @@ from this directory after `make check`.
 
 [AtomicProof](specs/AtomicProof.antt) combines the alternatives for every starting token except `!`. It separates end of file from invalid starts and includes the ordinary, rescanned, object, tuple, template and named type branches. Moving the end-of-file diagnostic from the preceding token end to the end-of-file token start failed the implementation proof.
 
+[TypeEntry.missing-type](specs/TypeEntry.antt) reports TS1110 at the
+preceding token end for EOF and for an unterminated block comment.
+[AtomicProduction.Invalid](specs/AtomicProduction.antt) requires this
+position on the invalid comment branch and the ordinary scanner
+diagnostic on other invalid tokens. The scanner still reports TS1010
+when called directly. The `missing-type-eof` group covers 360 TS and
+TSX cases including annotations, type aliases, constraints and the
+different priorities after `as` and `satisfies` in control statements.
+The separate `condition-recovery` probe crosses all five control heads,
+23 incomplete conditions and five trivia endings in TS and TSX. Run
+`node oracle.mjs tree condition-recovery ../bazel-bin/typescript/tree`
+from this directory after building to compare all 1,150 cases.
+
 [TypeProof](specs/TypeProof.antt) discharges atomic type agreement by
 induction over `!` prefixes. It tracks the mark of each nested type,
 the 256-level limit, restoration on success and the full state on error.
@@ -2463,6 +2850,17 @@ unique result and outgoing parser, including the node sequence and errors. The p
 child agreements for recursive constructors, groups, collections, functions, classes and
 templates. Changing the implementation to close a meta-property as a parenthesized
 expression failed the derivation and tree proofs.
+
+A missing primary expression at EOF uses the beginning of trailing
+trivia for TS1109. The compiler's `createIdentifier` calls
+`createMissingNode` with `reportAtCurrentPosition` at EOF. Rattle
+represents an unterminated block comment as a scanner error token, so
+[AtomStart.missing-expression](specs/AtomStart.antt) also takes the
+preceding end for that token. On all other tokens `missing-at-end`
+proves the ordinary diagnostic, including scanner error precedence.
+This covers an absent operand in `switch (a + /*open` as well as a
+standalone initializer like `const π = //comment`. The `primary-eof`
+group compares 564 TS and TSX cases including valid continuations.
 
 [TypeListProof](specs/TypeListProof.antt) distinguishes heritage type arguments from a
 speculative list, and proves agreement of the instantiation member test, including lookahead
@@ -2630,6 +3028,23 @@ the emitted commas, the right operands, the binary nodes built after
 each operand and the positions used by the progress check. Reversing
 the stalled-step inequality broke both the conversion and the proof
 that a stalled step cannot also advance.
+
+[BlockSeries](specs/BlockSeries.antt) describes the opening brace and
+zero or more statements in source order using [BlocksAt.Plan](specs/BlocksAt.antt).
+The public [Block](specs/PhraseGrammar.antt) contract places each
+statement's child tree directly in this series. The `attach` and
+`detach` proofs relate those positions to the calls required by the
+recursive grammar tree.
+A failed statement carries its own error. A stalled statement carries
+a successful call and a separate progress error. Reaching EOF before
+the closing brace requires the failed delimiter check.
+
+[PhraseGrammar](specs/PhraseGrammar.antt) converts a prefix tree into
+the start of that series, then proves the converse by rebuilding the
+loop prefix after each statement. A prefix can have several stopping
+points. The [parse_block contract](src/parser/statement.rt) proves the
+equivalence for every proposed final state and result of the complete
+block on all five return paths.
 
 [BlockAgreement.Agreement](specs/BlockAgreement.antt) applies to
 `parse_block` with arbitrary contents. It turns the actual run into
@@ -3226,22 +3641,55 @@ matches all 74. The group now runs in the main suite with 20 further cases.
 
 [Restart](specs/Restart.antt) states when the list may resume. Error 1110
 must point to a comma after the previous start. One level inside the list,
-the retry consumes just the comma. Two levels inside, `nested_close` checks
-for an inner opening angle after at least one intervening byte and two
-successive closing angles after the comma. The scanner can skip comments
-and whitespace between the delimiters. The retry token starts at the comma
-and ends after the inner close. The outer list still has to consume its own
-close and pass the usual follower test. The loop measure uses the strictly
-increasing start. The cursor proof bounds the extended end by the source
-length.
+the retry consumes just the comma. Deeper inside, the token before the
+gap must end with an opening angle or a comma. The parser scans again
+from just after the outer opening angle or the previous retry comma.
+
+[AngleScan.Match](specs/AngleScan.antt) relates the scan to a sequence of
+names, dots, commas and balanced angle tokens. At the specified byte the
+scanner must find a comma inside a nested list. The scan stops on the
+closing angle that empties the stack after that comma. After the gap,
+parentheses, brackets and braces normally push their own closing
+tokens. Each explicit close must match the top of the stack. A closing parenthesis may also
+consume the following arrow. The scan recognizes group boundaries and
+can cross type members, literal types, unions and intersections inside
+them. A rest marker can occur within a bracket or parenthesis pair.
+This recovery path does not construct a type tree.
+
+Immediately after the omitted argument, [TypeGap.Missing](specs/TypeGap.antt)
+also permits an inferred close before a real `>`. Its alternatives cover
+an empty tuple or object, a single atom in a tuple or parentheses, a rest
+or optional tuple element, and a single typed name with an optional question
+mark. An atom here is a name, a literal or one of the listed keywords.
+The next scan still has to consume the angle. A bare `(`, an untyped
+property or a mismatched closer does not select this recovery. The rule
+does not handle an unclosed group containing multiple members or a
+compound type. The `edge-exact` theorem proves the inferred boundary
+in both directions. Skipping the empty-body case failed the AnTT check.
+
+The AnTT proof gives both directions for every proposed positive end offset.
+Every transition consumes at least one byte, so a token budget equal to
+the byte length suffices. The grammar for the scan has no budget.
+
+The retry token starts at the comma and ends after the matched close.
+The next token must close the outer list. The outer parser still consumes
+its own close and applies the ordinary follower test. The loop measure
+uses the strictly increasing start. The cursor proof bounds the extended
+end by the source length.
 
 For `f<A<,>>();` this gives 1110 at byte 4. With `+ x` after the angles the
 parser rolls back and reports 1109. The `angle-nested` group exercises 74
 TS and TSX cases including member access, constructors and an earlier
-omission. It runs in the main suite. The separate `angle-nested-open`
-group records eight remaining differences. An argument after the omission,
-a preceding argument in the same inner list or another nesting level can
-still give 1109 where TypeScript gives 1110.
+omission. The `angle-nested-open` group covers 60 cases, including the
+eight earlier differences with omitted, preceding and following arguments
+and deeper nesting. The `angle-nested-structured` group adds 174 calls,
+property accesses and rollback probes with structured types and mismatched
+delimiters. The `angle-nested-unclosed` group includes the eight former
+differences with missing brackets and braces. Its 198 comparisons also
+test the diagnostic at the preceding angle for a following property access,
+rollback on a following plus, and the distinction between empty brackets
+and an empty parenthesis without a close. All four groups run in the main
+suite.
 
 [TypeArguments.Trail](specs/TypeArguments.antt) records the restarts and
 their calls. [ProbeProof](specs/ProbeProof.antt) proves that two runs give
@@ -3438,6 +3886,58 @@ which does not hold right after a template token is rescanned.
 The other three describe how the yield, await and `in` flags affect names
 and the start of an argument. The context setters are not covered.
 
+[StatementStart](specs/StatementStart.antt) specifies the source test
+for a misplaced statement. After `import`, it accepts both declaration
+followers and the expression starters `(`, `.` and `<`. An `export`
+requires a declaration. For restricted modifiers such as `public`, the
+declaration test applies when a word follows on the same line.
+[StartAgreement](specs/StartAgreement.antt) proves both directions
+against the lookahead traces. All four returns of
+[misplaced](src/parser/statement.rt) prove the exact Boolean verdict.
+The grammars for required statement bodies and switch clauses use
+this source test directly. Neither the case list nor the switch
+production needs a depth budget to decide which tokens start a statement.
+
+[StatementRoute](specs/StatementRoute.antt) chooses a child production
+from the current token and source lookahead. For example, `const enum`
+selects a declaration while an ordinary `const` selects bindings.
+An expression is the fallback after excluding fixed statements,
+static imports, declarations and variable starts.
+[RouteAgreement.select](specs/RouteAgreement.antt) gives exactly one
+child for any accepted start other than the empty statement. The
+uniqueness proof applies even without the acceptance assumption.
+Blocks have their own entry path. For each of the other nine targets
+the source rule agrees in both directions with the dispatcher's guard
+on an accepted start.
+
+[StatementProduction](specs/StatementProduction.antt) describes the
+whole statement step. Exhaustion leaves the input state unchanged.
+A misplaced start records the entered depth and selects a diagnostic
+from the token and the file context. A semicolon emits an empty
+statement directly. Every other accepted start requires a single
+child derivation. A successful child returns to its parent's depth,
+while a failure retains the child's state.
+[EntryAgreement](specs/EntryAgreement.antt) extracts each production
+and its child obligation from a local step and reconstructs a run
+given the production and the required child run.
+
+[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
+depth replay and sufficient-depth proofs to its grammar tree. Its
+`Checked` theorem requires a proof that ordinary runs are exactly
+those without depth exhaustion. The premise for ruling out exhaustion
+itself depends on the rule.
+
+[StatementResult.Checked](specs/StatementResult.antt) is a postcondition
+on all sixteen returns of [parse_statement](src/parser/statement.rt).
+A proposed state and result equal the actual pair if and only if a
+grammar tree derives them at the same depth limit. Every result except
+depth exhaustion persists at all larger limits and agrees with every
+non-exhausted derivation at any limit. A valid, fresh cursor with
+`DepthRoom.Ready cap 7` guarantees a non-exhausted derivation.
+The executable uses `cap = 256`. Given a valid cursor and a well-formed
+input forest, success also provides the tree's encoding and its
+[statement layout](specs/StatementDispatch.antt).
+
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
 postcondition of `parse_statement`, including returns on child errors.
@@ -3510,13 +4010,62 @@ equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
 
+[KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
+key, an invalid name, a failed expression, a missing closing bracket and
+a completed computed key. Inside the brackets the expression permits
+`in`. After a successful expression, the closing bracket sees the
+original restriction. Both changes of context are necessary for the
+proof. A failed expression propagates its own state and diagnostic.
+[PhraseResult.PropertyName](specs/PhraseResult.antt) covers all three
+exits of `parse_property_name`, with the same depth premise as annotations.
+
+[AnnotationProduction](specs/AnnotationProduction.antt) leaves the
+cursor unchanged if the colon is absent. An ordinary annotation inherits
+the conditional-type flag. A return annotation allows conditional types
+and recognizes a predicate when a name valid in the current context
+precedes `is` on the same line. Its type child ends before the predicate
+node is appended. Ignoring the line break or including the parent in
+that child broke both directions of the proof.
+[PhraseResult](specs/PhraseResult.antt) gives all four exits of
+`parse_annotation` and `parse_return_annotation` the exact grammar
+result, stability across limits and non-exhaustion under `Ready cap 0`.
+
+[InitializerProduction](specs/InitializerProduction.antt) leaves the
+parser unchanged when there is no equals sign. With an equals sign,
+the grammar requires a single assignment expression and permits an arrow
+return annotation. Disabling that permission broke both translations.
+[PhraseGrammar.InitializerResult](specs/PhraseGrammar.antt) covers
+both exits of `initializer`, including a failed expression child.
+
 [VariableProduction](specs/VariableProduction.antt) sequences the binding,
 the optional same-line `!`, the annotation and the initializer.
+[DeclaratorGrammar](specs/DeclaratorGrammar.antt) specifies which children
+each outcome requires. A private name fails before the binding call.
+A failed initializer still requires the preceding binding and ordinary
+annotation. Substituting a return annotation here broke extraction and
+replay. Allowing `!` after a line break broke three implementation
+proofs. All five exits of `parse_variable` now characterize the final
+state and result in both directions against this grammar.
+
 [VariableListProduction](specs/VariableListProduction.antt) composes those
 items, requiring progress after commas. Each rule is equivalent in both
-directions to a recursive run, including failed child calls. A last item
-can leave a non-comma for its caller. For `var x y;` Rattle's semicolon
-check rejects `y`, while TypeScript expects a comma inside the list.
+directions to a recursive run, including failed child calls.
+[VariableListGrammar](specs/VariableListGrammar.antt) factors out the
+individual declarations. [VariableListAgreement](specs/VariableListAgreement.antt)
+proves that the grammar requests exactly the same ordered calls as the
+list derivation and reconstructs the list from those child runs.
+Reversing the definite assignment flag on just the failed declaration
+broke both proofs.
+[PhraseGrammar.ListResult](specs/PhraseGrammar.antt) connects each of the
+seven returns of `parse_variables` to exactly the grammar tree's result
+and final state. A missing list bypasses the change to the `in` context.
+For other lists the parser sets `no_in` for loop headers and restores
+the enclosing flag at normal completion. Allowing `in` unconditionally
+broke the proof of the initial list prefix.
+
+The last item can leave a non-comma for its caller. For `var x y;`
+Rattle's semicolon check rejects `y`, while TypeScript expects a comma
+inside the list.
 The projection omits list flags and the recovery tree.
 
 [VariableResult](specs/VariableResult.antt) connects all five exits of
@@ -3529,6 +4078,14 @@ suffices for a result without depth exhaustion. The same result persists
 at higher limits and agrees with ordinary results at any limit. Changing
 the private name diagnostic, keyword threshold, close token or comma
 broke both directions in separate AnTT trials.
+
+[VariableStatement](specs/VariableStatement.antt) gives the inline
+variable branch of `parse_statement` a grammar tree with a single
+declaration list child. The four alternatives distinguish list failure,
+a missing comma, a rejected terminator and a completed statement.
+[VariableStatementAgreement](specs/VariableStatementAgreement.antt)
+identifies the exact child and reconstructs the parent from its run.
+Selecting the loop context on a rejected terminator broke both proofs.
 
 [VariableBoundary](specs/VariableBoundary.antt) requires a compiler list
 terminator before a successful variable statement consumes its semicolon
@@ -3765,7 +4322,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 340 functions marked total, each with a
+The current library has 349 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
@@ -3963,11 +4520,15 @@ a greater-than operator. Extending an equals suffix by two bytes instead
 of one broke the rescan bound.
 
 Every valid cursor has a raw scan from the preceding end at the same
-token start. Its end and kind also agree unless the parser splits `<<`
-or rescans `>`. The `delimiter` equivalence proves both presence and
-absence of ordinary delimiters against an independent scan. The exceptions
-include both raw and contextual operator kinds. Treating raw `<<` as
-an ordinary delimiter broke the reverse implication.
+token start. Its end and kind also agree unless the parser splits `<<`,
+reopens a type argument list at a comma during recovery or rescans `>`.
+For `>=`, `>>`, `>>>`, `>>=` and `>>>=`, `combined` proves that the
+raw token is a single `>` and the current kind and end match the
+longest operator in the source. [SymbolDriver](specs/SymbolDriver.antt)
+rules out all five compound tokens in an ordinary scan.
+The `delimiter` equivalence proves both presence and absence of ordinary
+delimiters against an independent scan. Treating raw `<<` as an ordinary
+delimiter broke the reverse implication.
 Every kind above EOF has positive width.
 Consuming one strictly increases the preceding end. These properties
 apply to successful steps with a valid starting cursor.

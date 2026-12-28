@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌≡◌
+mod VariableListAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, variables
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.VariableDecision cap use lead, omitted, choose, error
+from Rattle.seedbed_typescript.specs.VariableListGrammar cap use
+    Prefix, Match, before, calls, start, more, missing-using, omitted-list, stop, final, invalid, failed, stalled
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.VariableProduction cap as item
+use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
+
+prefix : {loop : Bool} {a p : Parser} → (d : decl.Prefix loop a p) →
+    (h : Prefix loop a p) × before h ≡ decl.VariableSteps d
+prefix {a = a} (decl.begin {x} h n eq) =
+    (start {x = x} ((lead {a = a} {x = x}).0 h)
+        (λ bad. absurd (grind only (((omitted {a = x} {answer = false}).0 n).1 bad))) eq, refl)
+prefix (decl.append {x = x} d v comma lt) =
+    let h = prefix d in
+    (more {x = x} h.0 ((choose d).0.0 v.0, tt) comma lt, rw h.1 refl)
+
+pub extract : {loop : Bool} {a b : Parser} {r : Step} (d : decl.Variables loop a b r) →
+    (h : Match loop a b r) × calls h ≡ decl.ListVariables d
+extract (decl.missing-using k s n e) = (missing-using k s n e, refl)
+extract {a = a} (decl.empty {x} h m eq) =
+    (omitted-list {x = x} ((lead {a = a} {x = x}).0 h) (((omitted {a = x} {answer = true}).0 m).0 refl) eq, refl)
+extract (decl.stopped d n end eq) =
+    let h = prefix d in
+    (stop h.0 (λ k. n ((choose d).0.1 k)) (((choose d).1 n).0 end) eq, h.1)
+extract (decl.last {x = x} d v n eq) =
+    let h = prefix d in
+    (final {x = x} h.0 ((choose d).0.0 v.0, tt) n eq, rw h.1 refl)
+extract {b = b} (decl.invalid {e = e} d n other k m) =
+    let h = prefix d in
+    (invalid h.0 (λ k. n ((choose d).0.1 k)) (λ k. other (((choose d).1 n).1 k))
+        ((error {p = b} {e = e} n).0 (k, m)), h.1)
+extract (decl.item-error d v) =
+    let h = prefix d in
+    (failed h.0 ((choose d).0.0 v.0, tt), rw h.1 refl)
+extract (decl.stalled {x = x} d v comma le eq) =
+    let h = prefix d in
+    (stalled {x = x} h.0 ((choose d).0.0 v.0, tt) comma le eq, rw h.1 refl)
+
+abbrev Children : Calls → Type 0
+Children cs = (g : Goal) → Need cs g → Run g
+
+walk : {loop : Bool} {a p : Parser} (h : Prefix loop a p) → Children (before h) → list.Walk loop a p
+walk (start {x} head n eq) _ = start {x = x} head n eq
+walk (more {x = x} earlier v comma lt) kids =
+    more {x = x} (walk earlier (λ g path. kids g (inl path))) (v.0, item.forward (kids _ (inr refl))) comma lt
+
+pub replay : {loop : Bool} {a b : Parser} {r : Step} (h : Match loop a b r) →
+    Children (calls h) → Run (variables loop a b r)
+replay (missing-using k s n e) _ = list.reverse (missing-using k s n e)
+replay (omitted-list {x} head m eq) _ = list.reverse (omitted-list {x = x} head m eq)
+replay (stop h n end eq) kids = list.reverse (stop (walk h kids) n end eq)
+replay (final {x = x} h v n eq) kids =
+    list.reverse (final {x = x} (walk h (λ g path. kids g (inl path))) (v.0, item.forward (kids _ (inr refl))) n eq)
+replay (invalid h n other info) kids = list.reverse (invalid (walk h kids) n other info)
+replay (failed h v) kids =
+    list.reverse (failed (walk h (λ g path. kids g (inl path))) (v.0, item.forward (kids _ (inr refl))))
+replay (stalled {x = x} h v comma le eq) kids =
+    list.reverse (stalled {x = x} (walk h (λ g path. kids g (inl path)))
+        (v.0, item.forward (kids _ (inr refl))) comma le eq)

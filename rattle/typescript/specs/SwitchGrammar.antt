@@ -1,0 +1,43 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close, issue
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, condition, cases, clause, statement
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected
+from Rattle.seedbed_typescript.specs.CaseGrammar use Label, Stop, expression
+
+abbrev pub Invalid : Parser → Diagnostic → Type 0
+Invalid b e =
+    let arm = (b.token.kind ≡ 85) ⊎ (b.token.kind ≡ 98) in
+    (arm → e ≡ issue b.token 1005) × (¬ arm → e ≡ issue b.token 1129)
+
+pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    discriminant : {q b : Parser} {e : Diagnostic} → Skip a q → Match m a b (Err e)
+    opening : {q x b : Parser} {e : Diagnostic} → Skip a q → Expect 19 x b (Err e) → Match m a b (Err e)
+    unlabeled : {g : Mark} {b : Parser} {e : Diagnostic} → ¬ (Stop b) → e ≡ issue b.token 1130 → Match m a b (Err e)
+    malformed : {g : Mark} {p b : Parser} {k : ℕ} {e : Diagnostic} → Label p b k (Err e) → Match m a b (Err e)
+    invalid : {g c : Mark} {k : ℕ} {b : Parser} {e : Diagnostic} → ¬ (Stop b) →
+        Rejected b → Invalid b e → Match m a b (Err e)
+    failed : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → ¬ (Stop p) →
+        ¬ (Rejected p) → Match m a b (Err e)
+    stalled : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → ¬ (Stop p) → ¬ (Rejected p) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match m a b (Err e)
+    stuck : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → Stop p → b ≡ close c k p →
+        b.token.start ≤ c.start → e ≡ issue b.token 1128 → Match m a b (Err e)
+    unfinished : {g : Mark} {b : Parser} {e : Diagnostic} → b.token.kind ≡ 1 → e ≡ issue b.token 1005 →
+        Match m a b (Err e)
+    finished : {g : Mark} {p x b : Parser} → Expect 20 p x (Ok tt) → b ≡ close m 256 (close g 270 x) →
+        Match m a b (Ok tt)
+
+abbrev pub calls : {m : Mark} {a b : Parser} {r : Step} → Match m a b r → Calls
+calls (discriminant {q} {b} {e} _) = one (condition q b (Err e))
+calls (opening {q} {x} _ _) = one (condition q x (Ok tt))
+calls {a = a} (unlabeled {g} {b} _ _) = one (cases g a b)
+calls {a = a} (malformed {g} {p} h) = both (one (cases g a p)) (expression h)
+calls {a = a} (invalid {g} {c} {k} {b} _ _ _) = one (clause g c k a b)
+calls {a = a} (failed {g} {c} {k} {p} {b} {e} _ _) =
+    both (one (clause g c k a p)) (one (statement false p b (Err e)))
+calls {a = a} (stalled {g} {c} {k} {p} {b} _ _ _ _) =
+    both (one (clause g c k a p)) (one (statement false p b (Ok tt)))
+calls {a = a} (stuck {g} {c} {k} {p} _ _ _ _) = one (clause g c k a p)
+calls {a = a} (unfinished {g} {b} _ _) = one (cases g a b)
+calls {a = a} (finished {g} {p} _ _) = one (cases g a p)

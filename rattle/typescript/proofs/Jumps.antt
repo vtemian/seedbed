@@ -3,6 +3,7 @@ mod Jumps {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Functional as functional
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.Statements as rules
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -17,6 +18,11 @@ pub parser-statement-parse_jump-returns-in-Err-clause-derivation :
     needs.parser-statement-parse_jump-returns-in-Err-clause-derivation-goal
 parser-statement-parse_jump-returns-in-Err-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in-Err-clause-run known)
+
+pub parser-statement-parse_jump-returns-in-Err-clause-grammar :
+    needs.parser-statement-parse_jump-returns-in-Err-clause-grammar-goal
+parser-statement-parse_jump-returns-in-Err-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-in-Err-clause-run known)
 
 pub parser-statement-parse_jump-returns-in-Err-clause-agreement :
     needs.parser-statement-parse_jump-returns-in-Err-clause-agreement-goal
@@ -33,6 +39,11 @@ pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivat
     needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivation-goal
 parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-grammar :
+    needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-grammar-goal
+parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-run known)
 
 pub parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-agreement :
     needs.parser-statement-parse_jump-returns-then-not-insert_semicolon-clause-agreement-goal
@@ -51,6 +62,11 @@ pub parser-statement-parse_jump-returns-in-Err-2-clause-derivation :
 parser-statement-parse_jump-returns-in-Err-2-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in-Err-2-clause-run known)
 
+pub parser-statement-parse_jump-returns-in-Err-2-clause-grammar :
+    needs.parser-statement-parse_jump-returns-in-Err-2-clause-grammar-goal
+parser-statement-parse_jump-returns-in-Err-2-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-in-Err-2-clause-run known)
+
 pub parser-statement-parse_jump-returns-in-Err-2-clause-agreement :
     needs.parser-statement-parse_jump-returns-in-Err-2-clause-agreement-goal
 parser-statement-parse_jump-returns-in-Err-2-clause-agreement known =
@@ -67,6 +83,11 @@ pub parser-statement-parse_jump-returns-then-head-eq138-clause-derivation :
     needs.parser-statement-parse_jump-returns-then-head-eq138-clause-derivation-goal
 parser-statement-parse_jump-returns-then-head-eq138-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-then-head-eq138-clause-run known)
+
+pub parser-statement-parse_jump-returns-then-head-eq138-clause-grammar :
+    needs.parser-statement-parse_jump-returns-then-head-eq138-clause-grammar-goal
+parser-statement-parse_jump-returns-then-head-eq138-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-then-head-eq138-clause-run known)
 
 pub parser-statement-parse_jump-returns-then-head-eq138-clause-agreement :
     needs.parser-statement-parse_jump-returns-then-head-eq138-clause-agreement-goal
@@ -85,6 +106,11 @@ pub parser-statement-parse_jump-returns-then-kind-eq258-clause-derivation :
 parser-statement-parse_jump-returns-then-kind-eq258-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-then-kind-eq258-clause-run known)
 
+pub parser-statement-parse_jump-returns-then-kind-eq258-clause-grammar :
+    needs.parser-statement-parse_jump-returns-then-kind-eq258-clause-grammar-goal
+parser-statement-parse_jump-returns-then-kind-eq258-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-then-kind-eq258-clause-run known)
+
 pub parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement :
     needs.parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement-goal
 parser-statement-parse_jump-returns-then-kind-eq258-clause-agreement known =
@@ -101,6 +127,11 @@ pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation 
     needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation-goal
 parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known)
+
+pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-grammar :
+    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-grammar-goal
+parser-statement-parse_jump-returns-in_err-parse_sequence-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-in_err-parse_sequence-clause-run known)
 
 pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement :
     needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-agreement-goal
@@ -119,6 +150,11 @@ pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-derivat
 parser-statement-parse_jump-returns-in_err-context_identifier-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known)
 
+pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-grammar :
+    needs.parser-statement-parse_jump-returns-in_err-context_identifier-clause-grammar-goal
+parser-statement-parse_jump-returns-in_err-context_identifier-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-in_err-context_identifier-clause-run known)
+
 pub parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement :
     needs.parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement-goal
 parser-statement-parse_jump-returns-in_err-context_identifier-clause-agreement known =
@@ -136,6 +172,11 @@ pub parser-statement-parse_jump-returns-in_err-semi-clause-derivation :
 parser-statement-parse_jump-returns-in_err-semi-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-in_err-semi-clause-run known)
 
+pub parser-statement-parse_jump-returns-in_err-semi-clause-grammar :
+    needs.parser-statement-parse_jump-returns-in_err-semi-clause-grammar-goal
+parser-statement-parse_jump-returns-in_err-semi-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-in_err-semi-clause-run known)
+
 pub parser-statement-parse_jump-returns-in_err-semi-clause-agreement :
     needs.parser-statement-parse_jump-returns-in_err-semi-clause-agreement-goal
 parser-statement-parse_jump-returns-in_err-semi-clause-agreement known =
@@ -152,6 +193,11 @@ pub parser-statement-parse_jump-returns-clause-derivation :
     needs.parser-statement-parse_jump-returns-clause-derivation-goal
 parser-statement-parse_jump-returns-clause-derivation known =
     links.project (parser-statement-parse_jump-returns-clause-run known)
+
+pub parser-statement-parse_jump-returns-clause-grammar :
+    needs.parser-statement-parse_jump-returns-clause-grammar-goal
+parser-statement-parse_jump-returns-clause-grammar known =
+    phrases.jump-result (parser-statement-parse_jump-returns-clause-run known)
 
 pub parser-statement-parse_jump-returns-clause-agreement :
     needs.parser-statement-parse_jump-returns-clause-agreement-goal

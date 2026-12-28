@@ -1,0 +1,165 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌, ◌↔◌
+mod RouteAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.StatementRoute use Target, braced, flow, iteration, selection, handler,
+    jump, imported, declared, introduced, evaluated
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced, NonEnum
+from Rattle.seedbed_typescript.specs.ChoiceRules cap use ContextualDecl, AlwaysDecl, Fixed, Dynamic, Ordinary, Introduced
+from Rattle.seedbed_typescript.specs.Prediction use Declaration, Variables
+from Rattle.seedbed_typescript.specs.VariableRules cap use Head
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected
+from Rattle.seedbed_typescript.specs.StartAgreement cap use accepted
+from Rattle.seedbed_typescript.specs.PredictionDriver use declaration, variables, head
+from Rattle.seedbed_typescript.specs.VariableLookahead use first, Starts, result
+from Rattle.seedbed_typescript.specs.MovementDriver use nth
+from Rattle.seedbed_typescript.specs.Routes cap use Origin, Route, choose
+use Rattle.seedbed_typescript.specs.StatementRoute as source
+use Rattle.seedbed_typescript.specs.CompilerStatements as ts
+use Rattle.seedbed_typescript.specs.DeclarationLookahead as decl
+
+contextual : (k : ℕ) → ContextualDecl k ↔ source.Contextual k
+contextual k = grind
+
+always : (k : ℕ) → AlwaysDecl k ↔ source.Immediate k
+always k = grind
+
+fixed : (k : ℕ) → Fixed k ↔ ts.Fixed k
+fixed k = grind
+
+predict : (p : Parser) (b : Bool) → decl.Decision p b → Declaration p b
+predict p b h =
+    let d = declaration p in
+    rw ((decl.result d.1 b).0 h) at d.1
+
+binding : (p : Parser) → (Starts false p → Variables false p true) × (¬ (Starts false p) → Variables false p false)
+binding p =
+    let d = variables false p in
+    let eq = result d.1 in
+    (λ h. rw (eq.1 h) at d.1, λ h.
+        let skip : d.0 ≡ false = grind only (h, eq) in rw skip at d.1)
+
+plain : (p : Parser) → NonEnum p ↔ ¬ (source.Enumeration p)
+plain p =
+    (λ h e. let n = h e.0 in n.2 (grind only (first {a = p} n.1, e.1)),
+     λ absent k. let n = nth p 1 in (n.0, n.1, λ eq. absent (k, grind only (eq, first {a = p} n.1))))
+
+origin : (p : Parser) → Origin p ↔ source.Definition p
+origin p =
+    (λ h. elim h [
+      | inl k ↦ inl ((always _).0 k)
+      | inr (inl ctx) ↦ inr (inl ((contextual _).0 ctx.0, decl.trace ctx.1))
+      | inr (inr pair) ↦ inr (inr (pair.0, first {a = p} pair.1))
+    ], λ h. elim h [
+      | inl k ↦ inl ((always _).1 k)
+      | inr (inl ctx) ↦ inr (inl ((contextual _).1 ctx.0, predict p true ctx.1))
+      | inr (inr pair) ↦
+          let n = nth p 1 in
+          let eq : n.0 ≡ 94 = grind only (first {a = p} n.1, pair.1) in
+          inr (inr (pair.0, rw eq at n.1))
+    ])
+
+static : (p : Parser) → Misplaced p false → Route imported p ↔ source.Static p
+static p ok =
+    (λ h. let n = ok.0 h.0 in
+        (h.0, grind only (first {a = p} n.1, first {a = p} h.2, n.2.0 refl, h.3)),
+     λ h. let n = nth p 1 in (h.0, n.0, n.1, grind only (h.1, first {a = p} n.1)))
+
+introduced-source : (p : Parser) → Misplaced p false → Introduced p ↔ source.Binding p
+introduced-source p ok =
+    (λ h. ((result h.3).0 refl, (plain p).0 h.2),
+     λ h. let d = (binding p).0 h.0 in (ok, head cap d, (plain p).1 h.1, d))
+
+expression : (p : Parser) → Ordinary p → source.Expression p
+expression p d h =
+    elim h [
+      | inl k ↦ d.1 ((fixed _).1 k)
+      | inr (inl imp) ↦
+          let n = d.3 imp.0 in
+          grind only (imp.1, n.2, first {a = p} n.1)
+      | inr (inr (inl def)) ↦ elim def [
+          | inl k ↦ d.2 ((always _).1 k)
+          | inr (inl ctx) ↦
+              let no = d.5 ((contextual _).1 ctx.0) in
+              grind only ((decl.result no true).0 ctx.1)
+          | inr (inr pair) ↦ (plain p).0 (d.4 (grind only (pair.0))).0 pair
+        ]
+      | inr (inr (inr v)) ↦
+          let no = d.4 (head cap ((binding p).0 v)) in
+          grind only ((result no.1).1 v)
+    ]
+
+ordinary : (p : Parser) → Misplaced p false → source.Expression p → Ordinary p
+ordinary p ok h =
+    (ok, λ k. h (inl ((fixed _).0 k)), λ k. h (inr (inr (inl (inl ((always _).0 k))))),
+        λ token.
+            let n = nth p 1 in
+            let excluded : ¬ (¬ (Dynamic n.0)) = λ neg.
+                h (inr (inl ((static p ok).0 (token, n.0, n.1, neg)))) in
+            (n.0, n.1, grind only (excluded)),
+        λ _. ((plain p).1 (λ pair. h (inr (inr (inl (inr (inr pair)))))),
+            (binding p).1 (λ v. h (inr (inr (inr v))))),
+        λ k.
+            let d = declaration p in
+            let no : ¬ (d.0 ≡ true) = λ eq.
+                h (inr (inr (inl (inr (inl ((contextual _).0 k, (decl.result d.1 true).1 eq)))))) in
+            let eq : d.0 ≡ false = grind only (no) in
+            rw eq at d.1)
+
+pub exact : (i : Target) (p : Parser) → Misplaced p false → ¬ (i ≡ braced) → Route i p ↔ source.Route i p
+exact braced _ _ impossible = absurd (impossible refl)
+exact flow _ _ _ = grind
+exact iteration _ _ _ = grind
+exact selection _ _ _ = grind
+exact handler _ _ _ = grind
+exact jump _ _ _ = grind
+exact imported p ok _ = static p ok
+exact declared p _ _ = origin p
+exact introduced p ok _ = introduced-source p ok
+exact evaluated p ok _ = (expression p, ordinary p ok)
+
+abbrev Index : Parser → Target → Type 0
+Index p i =
+    let k = p.token.kind in
+    (i ≡ braced × ts.Block k) ⊎ (i ≡ flow × ts.Control k) ⊎
+    (i ≡ handler × ts.TryStatement k) ⊎ (i ≡ iteration × ts.ForOrForInOrForOfStatement k) ⊎
+    (i ≡ jump × ts.Jump k) ⊎ (i ≡ selection × ts.SwitchStatement k) ⊎
+    (i ≡ imported × source.Static p) ⊎ (i ≡ declared × source.Definition p) ⊎
+    (i ≡ introduced × source.Binding p) ⊎ (i ≡ evaluated × source.Expression p)
+
+index : (p : Parser) (i : Target) → source.Route i p → Index p i
+index p braced h = grind only (h)
+index p flow h = grind only (h)
+index p handler h = grind only (h)
+index p iteration h = grind only (h)
+index p jump h = grind only (h)
+index p selection h = grind only (h)
+index p imported h = grind only (h)
+index p declared h = grind only (h)
+index p introduced h = grind only (h)
+index p evaluated h = grind only (h)
+
+pub unique : (p : Parser) (i j : Target) → source.Route i p → source.Route j p → i ≡ j
+unique p i j l r =
+    let heads : Starts false p → Head p = λ h. head cap ((binding p).0 h) in
+    grind only (index p i l, index p j r, heads)
+
+pub nonempty : (p : Parser) (i : Target) → source.Route i p → ¬ (ts.EmptyStatement p.token.kind)
+nonempty p i d =
+    let heads : Starts false p → Head p = λ h. head cap ((binding p).0 h) in
+    grind only (index p i d, heads)
+
+nonblock : (p : Parser) (i : Target) → Route i p → ¬ (i ≡ braced)
+nonblock p i d eq = rw eq at d
+
+pub select : (p : Parser) → ¬ (Rejected p) → ¬ (ts.EmptyStatement p.token.kind) →
+    (i : Target) × source.Route i p × ((j : Target) → source.Route j p → i ≡ j)
+select p ok nonempty =
+    let test : ts.Block p.token.kind ⊎ ¬ (ts.Block p.token.kind) = grind only in
+    elim test [
+      | inl brace ↦ (braced, brace, λ j. unique p braced j brace)
+      | inr other ↦
+          let yes = (accepted p).1 ok in
+          let d = choose p yes other nonempty in
+          let selected = (exact d.0 p yes (nonblock p d.0 d.1)).0 d.1 in
+          (d.0, selected, λ j. unique p d.0 j selected)
+    ]

@@ -1,0 +1,66 @@
+from RattleGenerated.Prelude use ℕ, true, false, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.StatementStart use following
+from Rattle.seedbed_typescript.specs.VariableLookahead use Starts
+from Rattle.seedbed_typescript.specs.DeclarationLookahead use Decision
+use Rattle.seedbed_typescript.specs.CompilerStatements as ts
+use Rattle.seedbed_typescript.specs.CompilerLookahead as look
+use Rattle.seedbed_typescript.specs.Goals as goals
+
+pub data Target : Type 0 where
+    braced : Target
+    flow : Target
+    handler : Target
+    iteration : Target
+    jump : Target
+    selection : Target
+    imported : Target
+    declared : Target
+    introduced : Target
+    evaluated : Target
+
+abbrev pub rule : Target → Parser → Parser → Step → goals.Goal
+rule braced a = goals.block a
+rule flow a = goals.control (mark a) a
+rule handler a = goals.handler (mark a) a
+rule iteration a = goals.iteration (mark a) a
+rule jump a = goals.jump (mark a) a
+rule selection a = goals.selection (mark a) a
+rule imported a = goals.import-statement (mark a) a
+rule declared a = goals.declaration a
+rule introduced a = goals.variable-statement a
+rule evaluated a = goals.expression a
+
+abbrev pub Static : Parser → Type 0
+Static p = look.Imports p.token.kind × look.ImportStart (following p)
+
+abbrev pub Immediate : ℕ → Type 0
+Immediate k = ts.Immediate k ⊎ (k ≡ 94) ⊎ look.Exports k
+
+abbrev pub Contextual : ℕ → Type 0
+Contextual k = ts.StartOfDeclaration k × ¬ (k ≡ 87) × ¬ (k ≡ 94) × ¬ (look.Exports k) × ¬ (look.Imports k)
+
+abbrev pub Enumeration : Parser → Type 0
+Enumeration p = p.token.kind ≡ 87 × following p ≡ 94
+
+abbrev pub Definition : Parser → Type 0
+Definition p = Immediate p.token.kind ⊎ (Contextual p.token.kind × Decision p true) ⊎ Enumeration p
+
+abbrev pub Binding : Parser → Type 0
+Binding p = Starts false p × ¬ (Enumeration p)
+
+abbrev pub Expression : Parser → Type 0
+Expression p = ¬ (ts.Fixed p.token.kind ⊎ Static p ⊎ Definition p ⊎ Starts false p)
+
+abbrev pub Route : Target → Parser → Type 0
+Route braced p = ts.Block p.token.kind
+Route flow p = ts.Control p.token.kind
+Route handler p = ts.TryStatement p.token.kind
+Route iteration p = ts.ForOrForInOrForOfStatement p.token.kind
+Route jump p = ts.Jump p.token.kind
+Route selection p = ts.SwitchStatement p.token.kind
+Route imported p = Static p
+Route declared p = Definition p
+Route introduced p = Binding p
+Route evaluated p = Expression p

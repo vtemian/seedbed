@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, close, Step, Skip
 from Rattle.seedbed_typescript.specs.StatementRules cap use
     Derive, try-error, protected-body, missing-handler, catch-error, handler-error, caught, uncaught, no-finally, finalized
 from Rattle.seedbed_typescript.specs.StatementForms use protected, handled
-from Rattle.seedbed_typescript.specs.ConditionRules cap use Catch, unbound, bad-binding, bound
+from Rattle.seedbed_typescript.specs.ConditionRules cap use Catch, unbound, bad-binding, bound, binding-error, binding-depth
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, binding-variable, Need, ProtectedCalls,
     HandledCalls, CatchCalls
 from Rattle.seedbed_typescript.specs.DispatchAt cap use handler
@@ -35,7 +35,10 @@ Binding p = (b : Parser) × (r : Step) × (d : Catch p b r) ×
 binding : (p q x : Parser) → Expect 85 p q (Ok tt) → Expect 21 q x (Ok tt) →
     Ready cap 1 p → Done cap p x (Ok tt) → Variable false x → Binding p
 binding p q x kw paren _ pre (b, Err e, bad, d) =
-    (b, Err e, bad-binding kw paren (project bad), λ _ eq. rw eq bad, frame.compose p x b pre d)
+    let out = binding-error x e in
+    let done : Done cap x b (Err out) =
+        (d.0, d.1, λ h. d.2 ((binding-depth x e).0 h), λ ok. absurd (grind only (ok))) in
+    (b, Err out, bad-binding {d = e} kw paren (project bad) refl, λ _ eq. rw eq bad, frame.compose p x b pre done)
 binding p q x kw paren cur pre (y, Ok _, child, d) =
     let left = frame.compose p x y pre d in
     let ready : Ready cap 1 y = frame.after p y cur left (grind only (kw.0)) in

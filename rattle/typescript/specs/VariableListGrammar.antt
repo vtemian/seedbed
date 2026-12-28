@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, ⊤, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+mod VariableListGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, issue, mark, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, both, one, binding-variable
+from Rattle.seedbed_typescript.specs.VariableDecision cap use Lead, Missing, Error
+from Rattle.seedbed_typescript.specs.CompilerLists use StopVariableDeclarations
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Property : Type 1
+Property = Bool → Parser → Parser → Step → Type 0
+
+abbrev pub Cell : Property → Bool → Parser → Parser → Step → Type 0
+Cell item loop p x r = ts.VariableItem p.token.kind × item (cond loop false true) p x r
+
+abbrev pub Comma : Parser → Parser → Type 0
+Comma x q = x.token.kind ≡ 28 × Skip x q
+
+pub data WalkOf (item : Property) (loop : Bool) (a : Parser) : Parser → Type 0 where
+    start : {x p : Parser} → Lead a x → ¬ (Missing x) → p ≡ record x { no_in = loop } → WalkOf item loop a p
+    more : {p x q : Parser} → WalkOf item loop a p → Cell item loop p x (Ok tt) → Comma x q →
+        p.token.start < q.token.start → WalkOf item loop a q
+
+abbrev Finish : Parser → Parser → Parser → Type 0
+Finish a p b = b ≡ close (mark a) 262 record p { no_in = a.no_in }
+
+abbrev Stop : Parser → Type 0
+Stop p = StopVariableDeclarations p.token.kind p.line
+
+pub data Form (item : Property) (loop : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing-using : {b : Parser} {e : Diagnostic} → ts.AwaitHead a.token.kind → Skip a b →
+        ¬ (ts.UsingHead b.token.kind) → e ≡ issue b.token 1005 → Form item loop a b (Err e)
+    omitted-list : {x b : Parser} → Lead a x → Missing x → b ≡ close (mark a) 262 x → Form item loop a b (Ok tt)
+    stop : {p b : Parser} → WalkOf item loop a p → ¬ (ts.VariableItem p.token.kind) → Stop p →
+        Finish a p b → Form item loop a b (Ok tt)
+    final : {p x b : Parser} → WalkOf item loop a p → Cell item loop p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        Finish a x b → Form item loop a b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → WalkOf item loop a b → ¬ (ts.VariableItem b.token.kind) → ¬ (Stop b) →
+        Error b e → Form item loop a b (Err e)
+    failed : {p b : Parser} {e : Diagnostic} → WalkOf item loop a p → Cell item loop p b (Err e) → Form item loop a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → WalkOf item loop a p → Cell item loop p x (Ok tt) → Comma x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Form item loop a b (Err e)
+
+abbrev Blank : Property
+Blank _ _ _ _ = ⊤
+
+abbrev pub Prefix : Bool → Parser → Parser → Type 0
+Prefix = WalkOf Blank
+
+abbrev pub Match : Bool → Parser → Parser → Step → Type 0
+Match = Form Blank
+
+abbrev pub before : {loop : Bool} {a p : Parser} → Prefix loop a p → Calls
+before (start _ _ _) = empty
+before {loop} (more {p} {x} earlier _ _ _) =
+    both (before earlier) (one (binding-variable (cond loop false true) p x (Ok tt)))
+
+abbrev pub calls : {loop : Bool} {a b : Parser} {r : Step} → Match loop a b r → Calls
+calls (missing-using _ _ _ _) = empty
+calls (omitted-list _ _ _) = empty
+calls (stop earlier _ _ _) = before earlier
+calls {loop} (final {p} {x} earlier _ _ _) =
+    both (before earlier) (one (binding-variable (cond loop false true) p x (Ok tt)))
+calls (invalid earlier _ _ _) = before earlier
+calls {loop} (failed {p} {b} {e} earlier _) =
+    both (before earlier) (one (binding-variable (cond loop false true) p b (Err e)))
+calls {loop} (stalled {p} {x} earlier _ _ _ _) =
+    both (before earlier) (one (binding-variable (cond loop false true) p x (Ok tt)))

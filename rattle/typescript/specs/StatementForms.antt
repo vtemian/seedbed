@@ -1,7 +1,20 @@
-from RattleGenerated.Prelude use ℕ, ◌≡◌, cond, eqb, false
+from RattleGenerated.Prelude use ℕ, Bool, ◌≡◌, ◌↔◌, cond, eqb, false, length, ◌||◌, ◌&&◌
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use last, issue
+
+from Rattle.seedbed_typescript.specs.TagError use report, depth
+
+abbrev pub unfinished : Parser → Bool
+unfinished a = eqb a.token.kind 3 && eqb a.token.code 1010
+
+abbrev pub statement-report : Parser → Parser → Diagnostic → Diagnostic
+statement-report a b d =
+    cond (unfinished a && eqb d.code 1109) (issue a.token 1109) (report b (length a.nodes) a.depth d)
+
+pub statement-depth : (a b : Parser) (d : Diagnostic) →
+    ((statement-report a b d).code ≡ 2321 ↔ d.code ≡ 2321)
+statement-depth a b d = grind only (depth b (length a.nodes) a.depth d)
 
 abbrev pub LabelHead : Parser → Type 0
 LabelHead p = (last p).kind ≡ 80 × p.token.kind ≡ 59
@@ -23,7 +36,7 @@ nameError k start p =
     let t = p.token in
     let blank = eqb t.kind 19 in
     let keyword : Diagnostic = record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = start } in
-    let ordinary = cond (eqb t.kind 8) (issue t 1434) keyword in
+    let ordinary = cond (eqb t.kind 8 || unfinished p) (issue t 1434) keyword in
     let missing = nameIssue p (cond blank 1437 2819) in
     cond (eqb k 156) (nameIssue p (cond (eqb t.kind 64) 1439 2457))
         (cond (eqb k 120) (nameIssue p (cond blank 1438 2427))

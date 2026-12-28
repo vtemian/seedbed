@@ -148,6 +148,11 @@ pub data Leading (s : List ℕ) (start : ℕ) : ℕ → Bool → Type 0 where
         ((new ≡ true) ↔ ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s i t.end)))) →
         Leading s start t.end new
 
+abbrev pub Flag : List ℕ → Token → Bool → Bool → Type 0
+Flag s t old new =
+    (new ≡ true) ↔ ((old ≡ true) ⊎ (t.kind ≡ 4) ⊎ (t.kind ≡ 3 × ¬ (SingleLine s t.start t.end)))
+
 pub data Look (s : List ℕ) (start : ℕ) (t : Token) (newline : Bool) : Type 0 where
-    found : {i : ℕ} → Leading s start i newline → Raw s i t → Significant (length s) start t →
+    found : {i : ℕ} {old : Bool} → Leading s start i old → Raw s i t →
+        Significant (length s) start t × Flag s t old newline →
         Look s start t newline

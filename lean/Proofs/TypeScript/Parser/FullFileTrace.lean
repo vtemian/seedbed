@@ -8,7 +8,7 @@ open Spec.TypeScript
 
 theorem duplicate_spec (t : token.Token) :
     duplicate t ⦃ item => specToken item = specToken t ⦄ := by
-  unfold duplicate
+  unfold duplicate alloc.vec.Vec.with_capacity
   have asSlice : (alloc.vec.Vec.deref t.leading).val = t.leading.val := by
     simp [alloc.vec.Vec.deref]
   have room : (alloc.vec.Vec.new token.Trivia).val.length +

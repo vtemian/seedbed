@@ -83,6 +83,9 @@ fn located(file: &SourceFile, owner: Handle, span: Span) -> Option<Position> {
 }
 
 fn position(file: &SourceFile, node: Handle, path: &Stack, info: &Header) -> Option<Position> {
+    if !element(info.tag) && !spreads(info.tag) {
+        return None;
+    }
     if let Some(frame) = path.ancestor(0)
         && let Some(outer) = header(file, frame.parent)
         && eligible(file, node, path, info.tag, outer.tag)
