@@ -1,0 +1,67 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close, last
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, provided, guarded, chain, type-arguments
+from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, Optional
+from Rattle.seedbed_typescript.specs.CompilerLookahead use StartHeritageClauses
+from Rattle.seedbed_typescript.specs.CompilerLists use StopHeritageClauseElement
+from Rattle.seedbed_typescript.specs.HeritageStart use Start
+
+abbrev pub Wrap : Parser → Parser → Parser → Step → Type 0
+Wrap a p b r =
+    let fresh = ¬ ((last p).kind ≡ 234) in
+    let angle = p.token.kind ≡ 30 in
+    ((last p).kind ≡ 234 → b ≡ p × r ≡ Ok tt) ×
+    (fresh → ¬ angle → b ≡ close (mark a) 234 p × r ≡ Ok tt) ×
+    (fresh → angle → (x : Parser) × elim r [ | Ok _ ↦ b ≡ close (mark a) 234 x | Err _ ↦ b ≡ x ])
+
+pub data Base (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {e : Diagnostic} → Base a b (Err e)
+    applied : {p b : Parser} {r : Step} → Wrap a p b r → Base a b r
+
+abbrev pub requests : {a b : Parser} {r : Step} → Base a b r → Calls
+requests {a} {b} {r} failed = one (chain false false false a b r)
+requests {a} {r = r} (applied {p} h) =
+    both (one (chain false false false a p (Ok tt)))
+        (provided (¬ ((last p).kind ≡ 234)) (λ fresh.
+            guarded p.token.kind 30 (λ angle. one (type-arguments p (h.2 fresh angle).0 r))))
+
+abbrev pub Boundary : Mark → Bool → Parser → Parser → Type 0
+Boundary m more p b =
+    (more ≡ true → ¬ Start p) × StopHeritageClauseElement p.token.kind × b ≡ close m 299 p
+
+abbrev pub Unexpected : Bool → Parser → Diagnostic → Type 0
+Unexpected more p e =
+    ¬ StopHeritageClauseElement p.token.kind ×
+        ((more ≡ true × ¬ Start p × e ≡ issue p.token 1109) ⊎ (more ≡ false × e ≡ issue p.token 1005))
+
+pub data Match (a : Parser) : Phase → Parser → Step → Type 0 where
+    begin : Match a clauses a (Ok tt)
+    keyword : {m : Mark} {p q : Parser} → Match a clauses p (Ok tt) → StartHeritageClauses p.token.kind →
+        m ≡ mark p → q ≡ next p → Match a (bases m true) q (Ok tt)
+    item : {m : Mark} {more : Bool} {p x q : Parser} → Match a (bases m true) p (Ok tt) → Start p →
+        Base p x (Ok tt) → Optional 28 x q more → p.token.start < q.token.start → Match a (bases m more) q (Ok tt)
+    clause : {m : Mark} {more : Bool} {p q : Parser} → Match a (bases m more) p (Ok tt) →
+        Boundary m more p q → m.start < q.token.start → Match a clauses q (Ok tt)
+    rejected : {m : Mark} {p b : Parser} {e : Diagnostic} → Match a (bases m true) p (Ok tt) → Start p →
+        Base p b (Err e) → Match a complete b (Err e)
+    stuck : {m : Mark} {more : Bool} {p x b : Parser} {e : Diagnostic} → Match a (bases m true) p (Ok tt) →
+        Start p → Base p x (Ok tt) → Optional 28 x b more → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Match a complete b (Err e)
+    unexpected : {m : Mark} {more : Bool} {b : Parser} {e : Diagnostic} → Match a (bases m more) b (Ok tt) →
+        Unexpected more b e → Match a complete b (Err e)
+    stalled : {m : Mark} {more : Bool} {p b : Parser} {e : Diagnostic} → Match a (bases m more) p (Ok tt) →
+        Boundary m more p b → b.token.start ≤ m.start → e ≡ issue b.token 1128 → Match a complete b (Err e)
+    done : {b : Parser} → Match a clauses b (Ok tt) → ¬ StartHeritageClauses b.token.kind → Match a complete b (Ok tt)
+
+abbrev pub calls : {a : Parser} {phase : Phase} {b : Parser} {r : Step} → Match a phase b r → Calls
+calls begin = empty
+calls (keyword pre _ _ _) = calls pre
+calls (item pre _ d _ _) = both (calls pre) (requests d)
+calls (clause pre _ _) = calls pre
+calls (rejected pre _ d) = both (calls pre) (requests d)
+calls (stuck pre _ d _ _ _) = both (calls pre) (requests d)
+calls (unexpected pre _) = calls pre
+calls (stalled pre _ _ _) = calls pre
+calls (done pre _) = calls pre

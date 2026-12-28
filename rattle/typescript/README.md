@@ -2511,6 +2511,22 @@ additional type arguments fixes the output, including reuse of an
 existing expression with type arguments. Forcing heritage mode on
 the chain broke the proof for a rejected base.
 
+[HeritageGrammar](specs/HeritageGrammar.antt) starts each base with
+an ordinary expression chain. It reuses an existing
+ExpressionWithTypeArguments node. Otherwise it reads a following
+type argument list if present and wraps the result. A comma permits
+another base. At a bad follower, the grammar selects TS1109 at the
+start of the list or after a comma, and TS1005 when a comma was
+needed, subject to the current token's diagnostic. A step that fails to advance past
+the base or clause start selects TS1128.
+
+[HeritageCorrespondence](specs/HeritageCorrespondence.antt) translates
+both ways, preserving the child calls through each comma, clause and
+failure. [HeritageExpansion](specs/HeritageExpansion.antt) attaches
+a grammar tree to each child and proves that a base or a complete
+list of clauses has at most one final state and result at any given
+depth limit.
+
 [HeritageProof](specs/HeritageProof.antt) follows both loops of
 `extends` and `implements`, including comma handling, failed bases,
 unexpected followers and stalled steps. Given agreement on each

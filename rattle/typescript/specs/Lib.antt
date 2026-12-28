@@ -530,6 +530,9 @@ pub mod TokenSite
 pub mod TerminalEvidence
 pub mod TokenEvidence
 pub mod HeritageStart
+pub mod HeritageGrammar
+pub mod HeritageCorrespondence
+pub mod HeritageExpansion
 pub mod SiteEvidence
 pub mod JumpDriver
 pub mod BodyDriver
