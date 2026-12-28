@@ -726,6 +726,26 @@ parser-declaration-parse_field-returns-clause-derivation known =
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
         (grind) (grind) (grind) (grind) (grind)) (grind, grind)
 
+pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-parse_annotation-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-in_err-initializer-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-initializer-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-initializer-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-initializer-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-in_err-field_end-clause-grammar :
+    needs.parser-declaration-parse_field-returns-in_err-field_end-clause-grammar-goal
+parser-declaration-parse_field-returns-in_err-field_end-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-in_err-field_end-clause-derivation known).1
+
+pub parser-declaration-parse_field-returns-clause-grammar :
+    needs.parser-declaration-parse_field-returns-clause-grammar-goal
+parser-declaration-parse_field-returns-clause-grammar known =
+    checked-phrase.data-field (parser-declaration-parse_field-returns-clause-derivation known).1
+
 pub parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation :
     needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation-goal
 parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation known =

@@ -37,7 +37,7 @@ parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	Met
 heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning,grammar=HeritageResult.Clauses	HeritageDriver.total
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression,grammar=PhraseResult.Class	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
-parse_field	composition	derivation=Links.ClassField	FieldDriver.total
+parse_field	composition	derivation=Links.ClassField,grammar=PhraseResult.Field	FieldDriver.total
 class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,grammar=PhraseGrammar.Commas,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
