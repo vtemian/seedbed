@@ -1,0 +1,73 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token
+from Rattle.seedbed_python.specs.Declaration use Initial, Ready
+from Rattle.seedbed_python.specs.EndOfInput use endmarker
+from Rattle.seedbed_python.specs.Lines use AtRead, between_tokens
+from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
+from RattleGenerated.Prelude use
+    List, Result, Ok, Err, false, inl, inr, length, refl, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from std.List use [], ◌∷◌
+from std.Path use subst, sym
+
+abbrev Output : Type 0
+Output = Result (List Token) LexError
+
+abbrev Step : Type 0
+Step = Result (Unit {0}) LexError
+
+pub data Derives (s : List ℕ) (out : Output) : Lexer → Type 0 where
+    finish : {x : Lexer} → length s ≤ x.pos → out ≡ endmarker s x → Derives s out x
+    reject : {x : Lexer} → (e : LexError) → x.pos < length s → out ≡ Err e →
+        ((z : Lexer) (r : Step) → Dispatch false s x z r → r ≡ Err e) → Derives s out x
+    advance : {x : Lexer} → (y : Lexer) → x.pos < length s →
+        ((z : Lexer) (r : Step) → Dispatch false s x z r → z ≡ y × r ≡ Ok tt) →
+        Derives s out y → Derives s out x
+
+mod _ (s : List ℕ) (out : Output) where
+  progress : (x y : Lexer) → Derives s out x → x.pos < length s →
+      Dispatch false s x y (Ok tt) → Derives s out y
+  progress x y (finish end _) inside step = absurd (grind only (end, inside))
+  progress x y (reject e _ _ bad) inside step = absurd (grind only (bad y (Ok tt) step))
+  progress x y (advance z _ exact tail) inside step =
+      subst (Derives s out) (sym (exact y (Ok tt) step).0) tail
+
+  ended : (x : Lexer) → Derives s out x → length s ≤ x.pos → out ≡ endmarker s x
+  ended x (finish _ same) end = same
+  ended x (reject _ inside _ _) end = absurd (grind only (inside, end))
+  ended x (advance _ inside _ _) end = absurd (grind only (inside, end))
+
+  failed : (x y : Lexer) (e : LexError) → Derives s out x → x.pos < length s →
+      Dispatch false s x y (Err e) → out ≡ Err e
+  failed x y e (finish end _) inside step = absurd (grind only (end, inside))
+  failed x y e (reject f _ same bad) inside step = grind only (same, bad y (Err e) step)
+  failed x y e (advance _ _ exact _) inside step = absurd (grind only (exact y (Err e) step))
+
+  mod _ (start : Lexer) (init : Initial s start) (path : Derives s out start) where
+    remaining : (past : List Lexer) (x : Lexer) → History false s past x → Derives s out x
+    unfolding History
+    remaining [] x h =
+        let same : init.0 ≡ h.0 = grind only (init.1, h.1) in
+        subst (Derives s out) (grind only (init.2, h.2, same)) path
+    remaining (y ∷ past) x h = progress y x (remaining past y h.0) h.2 h.4
+
+    pub exact : (actual : Output) → Run false s actual →
+        Valid s 0 (length s) → Ready s → actual ≡ out
+    exact actual checked valid ready =
+        let trace = checked valid ready in
+        let tail = remaining trace.1.1 trace.0 trace.1.2 in
+        elim trace.2 [
+          | inl ok ↦ grind only (ok.1, ended trace.0 tail ok.0)
+          | inr err ↦ grind only (err.2, failed trace.0 err.3 err.1 tail err.0 err.5)
+        ]
+
+mod _ (s : List ℕ) (x : Lexer) (off : x.at_line_start ≡ false) (plain : x.context_levels ≡ 0) where
+  pub resume : (scan : Result ℕ LexError) → between_tokens s (length s) x.pos ≡ scan →
+      (z : Lexer) (r : Step) → Dispatch false s x z r → AtRead s x z r scan
+  resume scan same z r step =
+      let after = (step (grind only plain)).0 (grind only off) in
+      grind only (after, off, same)
+
+  pub gap_error : x.pos < length s → (e : LexError) →
+      between_tokens s (length s) x.pos ≡ Err e → Derives s (Err e) x
+  gap_error more e bad = reject e more refl (λ z r step. (resume (Err e) bad z r step).0)

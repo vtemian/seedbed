@@ -16,6 +16,7 @@ ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
 ghost { use Rattle.seedbed_python.specs.Tokenization as scan };
+ghost { use Rattle.seedbed_python.specs.TokenStream as stream };
 
 type Lexed = Result<Vec<Token>, LexError>;
 
@@ -25,6 +26,23 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
     ensures run { scan.Run false source.now result.0 × scan.Run true source.now result.1 }
     ensures steps { scan.Run false source.now result.1 }
     ensures rejected { scan.Rejected source.now → result.0 ≡ result.1 }
+    ensures derived {
+        source_text.Valid source.now 0 (length source.now) → encoding.Ready source.now →
+        (x : python.lexer-Lexer) → encoding.Initial source.now x →
+        (out : Result (List python.token-Token) python.error-LexError) →
+        stream.Derives source.now out x → (result.0 ≡ out) × (result.1 ≡ out)
+    }
+    ensures spaced {
+        source.now ≡ [ 105, 102, 32, 120 ] → (result.0 ≡ result.1) × (result.0 ≡ Ok [
+            record { kind = python.KwIf; range = record { start = 0; end = 2 } },
+            record { kind = python.Name; range = record { start = 3; end = 4 } },
+            ending.marker python.Newline 4, ending.marker python.EndOfFile 4
+        ])
+    }
+    ensures continuation {
+        source.now ≡ [ 105, 102, 32, 120, 32, 32, 92 ] →
+        (result.0 ≡ result.1) × (result.0 ≡ Err (python.UnexpectedByte 6))
+    }
     ensures name {
         (x : python.lexer-Lexer) → encoding.Initial source.now x → x.pos < length source.now →
         word.Candidate source.now x.pos → source_text.Valid source.now 0 (length source.now) →

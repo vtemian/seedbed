@@ -9,7 +9,8 @@ from Rattle.seedbed_python.specs.Keywords use kind_of, text
 from Rattle.seedbed_python.specs.Lines use AfterBlanks, between_tokens
 from Rattle.seedbed_python.specs.NameToken use Candidate, Step, emitted, error, token, unique
 from Rattle.seedbed_python.specs.SourceText use Valid
-from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
+from Rattle.seedbed_python.specs.Tokenization use Dispatch, Run
+from Rattle.seedbed_python.specs.TokenStream use Derives, finish, advance, reject, exact, resume
 from RattleGenerated.Prelude use
     Err, List, None, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from native.List use get_or, replicate
@@ -42,32 +43,12 @@ mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
       let after : AfterBlanks s (entered x) y r = grind only (first, no_indent) in
       grind only (after (grind), no_blanks (length s), plain, room)
 
-  mod _ (y : Lexer) (r : Result (Unit {0}) LexError) (spec : Step s (entered x) y r)
-      (last : r ≡ Ok tt → length s ≤ y.pos) where
-    before : (past : List Lexer) (z : Lexer) → History false s past z →
-        (z ≡ x) ⊎ ((z ≡ y) × r ≡ Ok tt)
-    unfolding History
-    before [] z h =
-        let same : init.0 ≡ h.0 = grind only (init.1, h.1) in
-        inl (grind only (init.2, h.2, same))
-    before (a ∷ past) z h =
-        let prior : a ≡ x = grind only (before past a h.0, last, h.2) in
-        let step = dispatch z (Ok tt) (rw (← prior) h.4) in
-        inr (grind only (unique s (entered x) z y (Ok tt) r step spec))
-
-    single : (out : Result (List Token) LexError) → Run false s out →
-        Valid s 0 (length s) → Ready s →
-        out ≡ elim r [ | Ok _ ↦ endmarker s y | Err e ↦ Err e ]
-    single out checked valid ready =
-        let h = checked valid ready in
-        let state = before h.1.1 h.0 h.1.2 in
-        elim h.2 [
-          | inl ok ↦ grind only (ok, state, room)
-          | inr err ↦
-              let prior : h.0 ≡ x = grind only (state, last, err.0) in
-              let step = dispatch err.3 (Err err.1) (rw (← prior) err.5) in
-              grind only (err.2, unique s (entered x) err.3 y (Err err.1) r step spec)
-        ]
+  pub first : (j : ℕ) → x.pos < j → j ≤ length s → Lex s x.pos (Ok j) →
+      (out : Result (List Token) LexError) → Derives s out (emitted s (entered x) j) → Derives s out x
+  first j moved fits name out tail =
+      let y = emitted s (entered x) j in
+      let proof = token s (entered x) y j name moved fits refl in
+      advance y room (λ z r h. unique s (entered x) z y r (Ok tt) (dispatch z r h) proof) tail
 
   pub accepted : (out : Result (List Token) LexError) → Run false s out →
       Valid s 0 (length s) → Ready s → Lex s x.pos (Ok (length s)) →
@@ -77,15 +58,30 @@ mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
   unfolding replicate
   accepted out checked valid ready name =
       let y = emitted s (entered x) (length s) in
-      let proof = token s (entered x) y (length s) name room (grind) refl in
-      let ok = single y (Ok tt) proof (λ _. grind) out checked valid ready in
+      let path = first (length s) room (grind) name (endmarker s y) (finish (grind) refl) in
+      let ok = exact s (endmarker s y) x init path out checked valid ready in
       grind only (ok, init.2, init.1)
 
   pub rejected : (out : Result (List Token) LexError) → Run false s out →
       Valid s 0 (length s) → Ready s → (e : LexError) → Lex s x.pos (Err e) → out ≡ Err e
   rejected out checked valid ready e name =
-      single (entered x) (Err e) (error s (entered x) (entered x) e name refl)
-        (λ ok. absurd (grind only ok)) out checked valid ready
+      let start = entered x in
+      let bad = error s start start e name refl in
+      let path : Derives s (Err e) x = reject e room refl
+            (λ z r h. (unique s start z start r (Err e) (dispatch z r h) bad).1) in
+      exact s (Err e) x init path out checked valid ready
+
+pub following : (s : List ℕ) (x : Lexer) → x.at_line_start ≡ false → x.context_levels ≡ 0 →
+    (i j : ℕ) → x.pos ≤ i → i < j → j ≤ length s → between_tokens s (length s) x.pos ≡ Ok i →
+    Candidate s i → Lex s i (Ok j) → (out : Result (List Token) LexError) →
+    Derives s out (emitted s (record x { pos = i }) j) → Derives s out x
+following s x off code i j lo moved fits scan plain name out tail =
+    let start = record x { pos = i } in
+    let y = emitted s start j in
+    let proof = token s start y j name moved fits refl in
+    advance y (grind only (lo, moved, fits)) (λ z r h.
+      let at = resume s x off code (Ok i) scan z r h in
+      unique s start z y r (Ok tt) ((at.1 (grind only (moved, fits))).2 plain) proof) tail
 
 abbrev sample : List ℕ
 sample = [ 105, 102 ]

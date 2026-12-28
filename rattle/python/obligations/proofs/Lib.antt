@@ -4,12 +4,17 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-rejected-goal,
+    tokenizers-returns-clause-derived-goal,
+    tokenizers-returns-clause-spaced-goal,
+    tokenizers-returns-clause-continuation-goal,
     tokenizers-returns-clause-name-goal,
     tokenizers-returns-clause-name_error-goal,
     tokenizers-returns-clause-empty-goal,
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
 from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
+from Rattle.seedbed_python.specs.StreamExamples use if_name, bad_join
+from Rattle.seedbed_python.specs.TokenStream use exact
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from RattleGenerated.Prelude use false, true
 from std.Path use subst
@@ -21,6 +26,29 @@ tokenizers-returns-clause-rejected known bad =
     startup_agree known.args.source.now bad a.result b.result
       (grind only (a.ensures.text, a.ensures.encoding))
       (grind only (b.ensures.text, b.ensures.encoding))
+
+pub tokenizers-returns-clause-derived {𝓁} : tokenizers-returns-clause-derived-goal {𝓁}
+tokenizers-returns-clause-derived known valid ready start init out path =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    (exact known.args.source.now out start init path a.result a.ensures.run valid ready,
+     exact known.args.source.now out start init path b.result b.ensures.steps valid ready)
+
+pub tokenizers-returns-clause-spaced {𝓁} : tokenizers-returns-clause-spaced-goal {𝓁}
+tokenizers-returns-clause-spaced known same =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    grind only (
+      if_name a.result (subst (λ s. Run false s a.result) same a.ensures.run),
+      if_name b.result (subst (λ s. Run false s b.result) same b.ensures.steps))
+
+pub tokenizers-returns-clause-continuation {𝓁} : tokenizers-returns-clause-continuation-goal {𝓁}
+tokenizers-returns-clause-continuation known same =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    grind only (
+      bad_join a.result (subst (λ s. Run false s a.result) same a.ensures.run),
+      bad_join b.result (subst (λ s. Run false s b.result) same b.ensures.steps))
 
 pub tokenizers-returns-clause-name {𝓁} : tokenizers-returns-clause-name-goal {𝓁}
 tokenizers-returns-clause-name known x init room plain valid ready name =
