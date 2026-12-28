@@ -5,6 +5,7 @@ use crate::lexer::{Lexer, close, emit, open, with_equal};
 use crate::token::TokenKind;
 
 ghost { from native.List use get_elem?, get_or, set };
+ghost { use Rattle.seedbed_python.specs.Lines as lines };
 
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
@@ -208,7 +209,9 @@ fn drop_context(state: &mut Lexer)
 }
 
 #[total]
-pub(crate) fn text_context(state: &Lexer) -> Option<Context> {
+pub(crate) fn text_context(state: &Lexer) -> Option<Context>
+    ensures code { (result ≡ None) ↔ lines.InCode state.now }
+{
     match top(state) {
         Some(context) => outside_field(context),
         None => None,
