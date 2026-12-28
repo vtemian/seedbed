@@ -2005,11 +2005,11 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Eighteen of the 54 goal constructors have separate bodies
+statement series. Nineteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
-`binding-variable` and `initialize`. The other 36 use `pending`, which
+`binding-variable`, `initialize` and `annotation`. The other 35 use `pending`, which
 keeps their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -4008,6 +4008,17 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[AnnotationProduction](specs/AnnotationProduction.antt) leaves the
+cursor unchanged if the colon is absent. An ordinary annotation inherits
+the conditional-type flag. A return annotation allows conditional types
+and recognizes a predicate when a name valid in the current context
+precedes `is` on the same line. Its type child ends before the predicate
+node is appended. Ignoring the line break or including the parent in
+that child broke both directions of the proof.
+[PhraseResult](specs/PhraseResult.antt) gives all four exits of
+`parse_annotation` and `parse_return_annotation` the exact grammar
+result, stability across limits and non-exhaustion under `Ready cap 0`.
 
 [InitializerProduction](specs/InitializerProduction.antt) leaves the
 parser unchanged when there is no equals sign. With an equals sign,

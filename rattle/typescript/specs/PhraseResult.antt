@@ -1,7 +1,10 @@
-from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+use Rattle.seedbed_typescript.specs.TypeBudget as budget
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.FunctionalAt use Fixed
 from Rattle.seedbed_typescript.specs.RuleBudget use Result, stable
@@ -57,3 +60,23 @@ conclude f a agree normal {cap} {b} {r} {room} d enough =
         {cap = cap} {b = b} {r = r} {room = room} (read f a d)
         (λ ready. answer f a normal cap (enough ready)) in
     (λ c s. (λ eq. rw (← eq.0, ← eq.1) verified.0.0, verified.0.1 c s), verified.1, verified.2)
+
+abbrev pub Annotation : ℕ → Bool → Parser → Parser → Step → Type 0
+Annotation cap mode a b r = Checked (annotation mode false) cap a b r (Ready cap 0 a)
+
+pub annotated : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    Run cap (annotation mode false a b r) → Annotation cap mode a b r
+annotated {cap} {mode} {a} {b} {r} d =
+    conclude (annotation mode false) a
+        (λ limit c s proof. agreement limit {g = annotation mode false a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (budget.annotate cap mode a)
+
+abbrev pub ReturnAnnotation : ℕ → Parser → Parser → Step → Type 0
+ReturnAnnotation cap a b r = Checked (annotation true true) cap a b r (Ready cap 0 a)
+
+pub returned : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (annotation true true a b r) → ReturnAnnotation cap a b r
+returned {cap} {a} {b} {r} d =
+    conclude (annotation true true) a
+        (λ limit c s proof. agreement limit {g = annotation true true a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (budget.result cap true a)
