@@ -112,7 +112,7 @@ def dispatch():
     cases = "((λ _. refl),\n     " * 256 + "tt" + ")" * 256
     return f"""from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Slice use Slice-index_usize
-from ml.SeedbedPython.FunsPart022 use lex_token
+from ml.SeedbedPython.FunsPart023 use lex_token
 from ml.SeedbedPython.Types use Lexer, closed-ea8581e486c2 as code
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Dispatch use route, convert

@@ -8,7 +8,7 @@ from ml.Init.Core use dite-eq_left, dite-eq_right
 from ml.Init.Prelude use dite', Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat,
     inst_decidable_eq_bit_vec
 from ml.SeedbedPython.FunsPart001 use conversion_scalar
-from ml.SeedbedPython.FunsPart023 use constant_scalar
+from ml.SeedbedPython.FunsPart022 use constant_scalar
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte
 from Rattle.seedbed_python.specs.CheckTests use decided, holds, fails, recast, along
 from Rattle.seedbed_python.specs.Comments use byte_code

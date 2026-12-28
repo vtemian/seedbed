@@ -19,6 +19,7 @@ from ml.Proofs.Lexical.NumberScan use seedbed_python-lexer-number-is_digit-eq,
 from ml.Proofs.Parser.Bridge use spec_src
 from ml.SeedbedPython.FunsPart001 use byte_at
 use ml.SeedbedPython.FunsPart022 as impl
+from ml.SeedbedPython.FunsPart023 use starts-name
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-between, Spec-is
 from ml.Spec.Lexical.LineStructure use Spec-whitespace
@@ -178,10 +179,10 @@ unfolding Nat-bitwise
 gap_model = link impl.starts_gap (λ n. Bool-or (Spec-whitespace n) (Nat-beq n 92)) _ starts_gap_eq refl
 
 abbrev pub StartsName : ℕ → Bool → Type 0
-StartsName = Matches impl.starts-name
+StartsName = Matches starts-name
 
-pub initial_model : Evidence impl.starts-name starts
-initial_model = link impl.starts-name initial starts starts-name-eq refl
+pub initial_model : Evidence starts-name starts
+initial_model = link starts-name initial starts starts-name-eq refl
 
 abbrev pub Quote : ℕ → Bool → Type 0
 Quote = Matches impl.is_quote

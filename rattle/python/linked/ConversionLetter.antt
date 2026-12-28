@@ -8,7 +8,7 @@ from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, byte_at, decod
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
 from Rattle.seedbed_python.specs.Comments use byte_code
-from ml.SeedbedPython.FunsPart023 use constant_scalar, constant_letter
+from ml.SeedbedPython.FunsPart022 use constant_scalar, constant_letter
 from Rattle.seedbed_python.specs.Decode use Exact
 from Rattle.seedbed_python.specs.Results use Returns, Word, word
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt

@@ -160,6 +160,12 @@ check-named_escape = record {
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
+abbrev pub check-no_escape {𝓁} : parser_frames.check-no_escape-given {𝓁, _}
+check-no_escape = record {
+  loop-pos = λ now. now.pos ≤ now.args.end × now.args.end ≤ length now.source.now;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
 abbrev pub check-scan_escapes {𝓁} : parser_frames.check-scan_escapes-given {𝓁, _}
 check-scan_escapes = record {
   loop-pos = λ _. Unit {0};

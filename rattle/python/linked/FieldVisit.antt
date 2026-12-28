@@ -6,7 +6,7 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Bool-and, Bool-or, Nat-Leᵖ, Nat-dec_le, decide-eq_true, of_decide-eq_true
 from ml.SeedbedPython.FunsPart001 use byte_at, escape-end-proof_2, closed-7d8436ca2d28 as high_bit
 from ml.SeedbedPython.FunsPart022 use needs-field-proof_1, closed-b50c377c2240 as big_f
-from ml.SeedbedPython.FunsPart023 use needs-field
+from ml.SeedbedPython.FunsPart022 use needs-field
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project

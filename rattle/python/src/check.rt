@@ -628,7 +628,24 @@ fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape
 }
 
 #[total]
+fn no_escape(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() || start > end || end - start < 32 {
+        return false;
+    }
+    let mut pos = start;
+    let mut clean = true;
+    while pos < end {
+        clean = clean & (source[pos] != b'\\');
+        pos += 1;
+    }
+    clean
+}
+
+#[total]
 fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
+    if no_escape(source, start, end) {
+        return Scan::Clean;
+    }
     let mut pos = start;
     while pos < end {
         if byte_at(source, pos) == b'\\' {
@@ -1902,6 +1919,27 @@ mod tests {
         assert!(refused("f'{x!\u{e9}}'\n"));
         assert!(refused("t'{x!\u{ff52}s}'\n"));
         assert!(refused("f'{x!s\u{301}}'\n"));
+    }
+
+    #[test]
+    fn escape_scan_checks_the_whole_span() {
+        let text = b"\\0123456789abcdef0123456789abcdef\\";
+        assert!(!super::no_escape(text, 1, 32));
+        assert!(super::no_escape(text, 1, 33));
+        assert!(!super::no_escape(text, 0, 33));
+        assert!(!super::no_escape(text, 1, 34));
+        assert!(!super::no_escape(text, 1, 35));
+        assert!(!super::no_escape(text, 33, 1));
+        assert!(accepted("f'{x}0123456789abcdef0123456789abcdefé'\n"));
+        assert!(accepted("'0123456789abcdef0123456789abcdef\\\\x'\n"));
+        assert!(refused_at(
+            "'\\x410123456789abcdef0123456789abcdef\\x'\n",
+            37
+        ));
+        assert!(refused_at(
+            "t'0123456789abcdef0123456789abcdef\\u12{x}'\n",
+            34
+        ));
     }
 
     #[test]

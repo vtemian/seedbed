@@ -640,7 +640,7 @@ class ImplementationLinks(unittest.TestCase):
         self.lib.write_text(needs + scans)
         check = native_model.native_check
         for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
-                     check.string_scans, check.nest_steps, check.escape_loop):
+                     native_model.native_no_escape.attach, check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
         check.stream_loop(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
@@ -648,10 +648,17 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
                          "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
-                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count"):
+                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count",
+                         "noescape.Clear source.now start end"):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
-        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
+        for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
+            self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
+        self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
+        self.assertEqual(2, proof.count("known.no_escape.ensures.model"))
+        for branch in ("-then-no_escape", "-in-Invalid", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)

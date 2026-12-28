@@ -4104,6 +4104,12 @@ outside a string cannot introduce a debug field. `Proofs.AsciiSource`
 rules out constant aliases in ASCII input. The linked proofs follow
 both decisions and the full retry path.
 
+`linked/NoEscape.antt` covers the fast scan for backslashes. For an
+in-bounds span of at least 32 bytes it checks every byte. A backslash,
+a shorter span or invalid bounds send the span through the original
+escape decoder. `Proofs.CheckEscapeScan` proves that every span the
+decoder skips is free of escape errors.
+
 `linked/ConstantWord.antt` follows each decoded letter of an identifier
 that could normalize to `None`, `True` or `False`. The lexer preserves
 the raw name. The check rejects aliases of those three constants and

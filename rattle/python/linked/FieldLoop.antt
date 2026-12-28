@@ -9,7 +9,8 @@ from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, PUnit, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
-from ml.SeedbedPython.FunsPart023 use field_step, check-fields-loop as loop, check-fields-loop-eq_def as unrolled
+from ml.SeedbedPython.FunsPart022 use field_step, check-fields-loop as loop
+from ml.SeedbedPython.FunsPart023 use check-fields-loop-eq_def as unrolled
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
