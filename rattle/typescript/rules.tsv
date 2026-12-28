@@ -61,7 +61,7 @@ parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.Primar
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch,choice=StatementLookahead.Verdict,origin=StatementResult.Checked	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run,compiler=InvalidNameAgreement.Meaning,grammar=PhraseGrammar.ExpressionResult	EvaluationDriver.statement
 parse_block	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.BlockResult	BlockDriver.total
-parse_variables	composition	derivation=Declarations.Variables,run=Links.Run,compiler=VariableAgreement.Declarations,choice=VariableResult.Declarations	VariableListDriver.total
+parse_variables	composition	derivation=Declarations.Variables,run=Links.Run,compiler=VariableAgreement.Declarations,choice=VariableResult.Declarations,grammar=PhraseGrammar.ListResult	VariableListDriver.total
 parse_variable	composition	derivation=Declarations.Variable,run=Links.Run,compiler=VariableAgreement.Meaning,choice=VariableResult.Declarator	VariableDriver.total
 condition	composition	derivation=Statements.Condition,run=Links.Run,grammar=PhraseGrammar.Result	GroupDriver.test
 parse_control	composition	derivation=Statements.Derive,run=Links.Run,grammar=PhraseGrammar.ControlResult	FlowDriver.total

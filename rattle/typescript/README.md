@@ -2005,12 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fifteen of the 54 goal constructors have separate bodies
+statement series. Sixteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection`, `statement` and `variable-statement`. The other 39 use
-`pending`, which keeps their local derivation and checks their children
-recursively.
+`selection`, `statement`, `variable-statement` and `variables`.
+The other 38 use `pending`, which keeps their local derivation and
+checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4014,6 +4014,12 @@ proves that the grammar requests exactly the same ordered calls as the
 list derivation and reconstructs the list from those child runs.
 Reversing the definite assignment flag on just the failed declaration
 broke both proofs.
+[PhraseGrammar.ListResult](specs/PhraseGrammar.antt) connects each of the
+seven returns of `parse_variables` to exactly the grammar tree's result
+and final state. A missing list bypasses the change to the `in` context.
+For other lists the parser sets `no_in` for loop headers and restores
+the enclosing flag at normal completion. Allowing `in` unconditionally
+broke the proof of the initial list prefix.
 
 The last item can leave a non-comma for its caller. For `var x y;`
 Rattle's semicolon check rejects `y`, while TypeScript expects a comma

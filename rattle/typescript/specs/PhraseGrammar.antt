@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, variable-statement, selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, variables, variable-statement, selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control, block, statement, prefix as block-prefix
 from Rattle.seedbed_typescript.specs.Derivations cap use Local, Needs, Run, node
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Opening, left-error, tested
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
@@ -56,6 +56,8 @@ use Rattle.seedbed_typescript.specs.CaseGrammar as labels
 use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
 use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 
+use Rattle.seedbed_typescript.specs.VariableListGrammar cap as bindings
+use Rattle.seedbed_typescript.specs.VariableListAgreement cap as binding-proof
 use Rattle.seedbed_typescript.specs.VariableStatement as declarations
 use Rattle.seedbed_typescript.specs.VariableStatementAgreement cap as variable-proof
 use Rattle.seedbed_typescript.specs.StatementProduction cap as entry
@@ -163,6 +165,7 @@ pub data Rule : Goal → Type 0 where
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    list-rule : {loop : Bool} {a b : Parser} {r : Step} → Rule (variables loop a b r)
     variable-rule : {a b : Parser} {r : Step} → Rule (variable-statement a b r)
     statement-rule : {file : Bool} {a b : Parser} {r : Step} → Rule (statement file a b r)
     selection-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (selection m a b r)
@@ -184,6 +187,7 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (variables _ _ _ _) = list-rule
 select (variable-statement _ _ _) = variable-rule
 select (statement _ _ _ _) = statement-rule
 select (selection _ _ _ _) = selection-rule
@@ -201,6 +205,7 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (list-rule {loop} {a} {b} {r}) = bindings.Match loop a b r
 Body (variable-rule {a} {b} {r}) = declarations.Match a b r
 Body (statement-rule {file} {a} {b} {r}) = entry.Match file a b r
 Body (selection-rule {m} {a} {b} {r}) = switches.Match m a b r
@@ -218,6 +223,7 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child list-rule d = Need (bindings.calls d)
 Child variable-rule d = λ g. g ≡ declarations.list d
 Child statement-rule d = Need (entry.calls d.1)
 Child selection-rule d = Need (switches.calls d)
@@ -261,6 +267,9 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand list-rule eq d kids =
+    let h = binding-proof.extract d in
+    branch list-rule eq h.0 (rw h.1 kids)
 expand (variable-rule {a} {b} {r}) eq d kids =
     let h = variable-proof.extract a b r d in
     branch variable-rule eq h.0 (λ g path. kids g (rw (← h.1) path))
@@ -464,6 +473,7 @@ payload (jumps.bare empty) _ =
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse list-rule d kids = binding-proof.replay d kids
 collapse variable-rule d kids = variable-proof.replay d (kids _ refl)
 collapse (statement-rule {file} {a} {b} {r}) d kids = dispatch.replay file a b r d kids
 collapse selection-rule (switches.discriminant {q} step) kids =
@@ -888,3 +898,15 @@ selection-result {m} {a} {b} d =
     (λ c s. (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
              λ proof. agreement d c s (replay (close-tree {g = selection m a c s} proof))),
      λ entry ready ok. switch-fields.derive a b (rw (← entry, ← ok) d) ready)
+
+abbrev pub Declarations : Bool → Parser → Parser → Step → Type 0
+Declarations loop a b r =
+    (h : bindings.Match loop a b r) × ((c : Goal) → Need (bindings.calls h) c → Tree c)
+
+abbrev pub ListResult : Bool → Parser → Parser → Step → Type 0
+ListResult loop a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ Declarations loop a c s)
+
+pub list-result : {loop : Bool} {a b : Parser} {r : Step} → Run (variables loop a b r) → ListResult loop a b r
+list-result {loop} {a} d c s =
+    (λ h. rw (← h.0, ← h.1) (open-tree (derive d)),
+     λ proof. agreement d c s (replay (close-tree {g = variables loop a c s} proof)))

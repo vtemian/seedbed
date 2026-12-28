@@ -3,6 +3,7 @@ mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ModifiedResult as modified
 use Rattle.seedbed_typescript.specs.VariableResult as checked-variable
+use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
@@ -782,35 +783,70 @@ pub parser-statement-parse_variables-returns-then-not-at-clause-choice :
 parser-statement-parse_variables-returns-then-not-at-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-then-not-at-clause-run known)
 
+pub parser-statement-parse_variables-returns-then-not-at-clause-grammar :
+    needs.parser-statement-parse_variables-returns-then-not-at-clause-grammar-goal
+parser-statement-parse_variables-returns-then-not-at-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-then-not-at-clause-run known)
+
 pub parser-statement-parse_variables-returns-then-missing_list-clause-choice :
     needs.parser-statement-parse_variables-returns-then-missing_list-clause-choice-goal
 parser-statement-parse_variables-returns-then-missing_list-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-then-missing_list-clause-run known)
+
+pub parser-statement-parse_variables-returns-then-missing_list-clause-grammar :
+    needs.parser-statement-parse_variables-returns-then-missing_list-clause-grammar-goal
+parser-statement-parse_variables-returns-then-missing_list-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-then-missing_list-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-matches-clause-choice :
     needs.parser-statement-parse_variables-returns-then-matches-clause-choice-goal
 parser-statement-parse_variables-returns-then-matches-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-then-matches-clause-run known)
 
+pub parser-statement-parse_variables-returns-then-matches-clause-grammar :
+    needs.parser-statement-parse_variables-returns-then-matches-clause-grammar-goal
+parser-statement-parse_variables-returns-then-matches-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-then-matches-clause-run known)
+
 pub parser-statement-parse_variables-returns-then-not-variable_start-clause-choice :
     needs.parser-statement-parse_variables-returns-then-not-variable_start-clause-choice-goal
 parser-statement-parse_variables-returns-then-not-variable_start-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-then-not-variable_start-clause-run known)
+
+pub parser-statement-parse_variables-returns-then-not-variable_start-clause-grammar :
+    needs.parser-statement-parse_variables-returns-then-not-variable_start-clause-grammar-goal
+parser-statement-parse_variables-returns-then-not-variable_start-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-then-not-variable_start-clause-run known)
 
 pub parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice :
     needs.parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice-goal
 parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-in_err-parse_variable-clause-run known)
 
+pub parser-statement-parse_variables-returns-in_err-parse_variable-clause-grammar :
+    needs.parser-statement-parse_variables-returns-in_err-parse_variable-clause-grammar-goal
+parser-statement-parse_variables-returns-in_err-parse_variable-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-in_err-parse_variable-clause-run known)
+
 pub parser-statement-parse_variables-returns-in_err-progress-clause-choice :
     needs.parser-statement-parse_variables-returns-in_err-progress-clause-choice-goal
 parser-statement-parse_variables-returns-in_err-progress-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-in_err-progress-clause-run known)
 
+pub parser-statement-parse_variables-returns-in_err-progress-clause-grammar :
+    needs.parser-statement-parse_variables-returns-in_err-progress-clause-grammar-goal
+parser-statement-parse_variables-returns-in_err-progress-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-in_err-progress-clause-run known)
+
 pub parser-statement-parse_variables-returns-clause-choice :
     needs.parser-statement-parse_variables-returns-clause-choice-goal
 parser-statement-parse_variables-returns-clause-choice known =
     checked-variable.declarations (parser-statement-parse_variables-returns-clause-run known)
+
+pub parser-statement-parse_variables-returns-clause-grammar :
+    needs.parser-statement-parse_variables-returns-clause-grammar-goal
+parser-statement-parse_variables-returns-clause-grammar known =
+    phrases.list-result (parser-statement-parse_variables-returns-clause-run known)
 
 pub parser-declaration-parse_declaration-returns-in_err-flags-clause-choice :
     needs.parser-declaration-parse_declaration-returns-in_err-flags-clause-choice-goal
