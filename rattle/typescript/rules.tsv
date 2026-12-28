@@ -34,7 +34,7 @@ parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Mea
 parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning	ParameterListDriver.total
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
 parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
-heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning	HeritageDriver.total
+heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning,grammar=HeritageResult.Clauses	HeritageDriver.total
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField	FieldDriver.total
@@ -48,7 +48,7 @@ parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	ArrowBodyDri
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure,compiler=BinaryAgreement.Meaning	BinaryDriver.total
 parse_unary	composition	derivation=Links.Unary,compiler=UnaryAgreement.Meaning	UnaryDriver.total
 parse_left	composition	derivation=Links.Chain,compiler=ChainAgreement.Meaning	DecoratorDriver.left
-parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning	HeritageBaseDriver.total
+parse_heritage	composition	derivation=Links.Base,compiler=ChainAgreement.Meaning,grammar=HeritageResult.Base	HeritageBaseDriver.total
 type_args	composition	derivation=Types.Speculate,run=Links.Run	ProbeDriver.total
 parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total

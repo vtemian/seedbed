@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.PhraseGrammar as phrases };
 ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
+ghost { use Rattle.seedbed_typescript.specs.HeritageResult as ancestry };
 ghost { use Rattle.seedbed_typescript.specs.ModifierStart as modifier_start };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.EnumAgreement as enum_fields };
@@ -820,6 +821,7 @@ fn base_end(k: usize) -> bool
 #[total]
 fn heritage(p: &mut Parser) -> Step
     ensures derivation { links.Heritage atoms.complete p.old p.new result }
+    ensures grammar { ancestry.Clauses 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → bases.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → checked_bases.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

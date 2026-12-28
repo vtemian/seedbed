@@ -533,6 +533,7 @@ pub mod HeritageStart
 pub mod HeritageGrammar
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
+pub mod HeritageResult
 pub mod SiteEvidence
 pub mod JumpDriver
 pub mod BodyDriver
