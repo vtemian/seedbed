@@ -124,6 +124,46 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'method-context') {
+      const accepted = [
+        'const o={async *[await(k)](a=await(x),b=yield(y)){yield await(z)}}',
+        'async function f(){class C{m(a=await(x)){await(x)} } await(x)}',
+        'class C{async m(@await() x){}}',
+        'class C{*m(a=yield(x)){ yield(z) }}',
+        'class C{async m(@await(p) x){}}',
+        'class C{async *m<T>(@d a=await(x),b=yield(y)):this is U {yield await(z)}}',
+        'export async function* f(a=await(x),b=yield(y)){yield await(z)}',
+        'async function f(){function g(a=await(x)){return await(x)}; return await(x)}',
+        'class C{m()\n{await(x)}}'
+      ]
+      const rejected = [
+        'export class C{async m(@await() x){}}',
+        'async function f(){class C{async m(@await() x){}}}',
+        'export class C{m(@await(p) x){}}',
+        'const x=function()\n;',
+        'class C{get p() /*',
+        'class C{m()/*'
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, source] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`method-context-${status}-${i}`, source, status, ext)
+        }
+      }
+      // The scanner encounters the bad quote before the parser reports the earlier missing body.
+      for (const [source, code, start] of [["class C{get p() '", 1005, 16], ["class C{m() '", 1144, 12]]) {
+        for (const ext of ['.ts', '.tsx']) {
+          const name = 'method-diagnostic-' + code
+          const root = parse(name + ext, source)
+          const [raw] = root.parseDiagnostics
+          const [first] = syntacticDiagnostics(root)
+          if (raw?.code !== 1002 || raw.start !== source.length || first?.code !== code || first.start !== start) {
+            throw Error(`Unexpected diagnostic order for ${name + ext}`)
+          }
+          example(name, source, 1, ext)
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'condition-sequences') {
       const accepted = [
         'if (a, b, c) f();', 'if (a in b, c) ;', 'if (a) b(); else if (c, d) c();',
@@ -3073,7 +3113,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

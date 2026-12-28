@@ -1,0 +1,44 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue
+from Rattle.seedbed_typescript.specs.CompilerTokens use IsBindingIdentifier
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, method
+
+abbrev pub Star : Bool → Parser → Parser → Type 0
+Star gen q p =
+    (q.token.kind ≡ 42 × gen ≡ true × Emit 42 q p) ⊎
+    (¬ (q.token.kind ≡ 42) × gen ≡ false × p ≡ q)
+
+abbrev pub Start : Parser → Bool → Parser → Type 0
+Start a gen p = (q : Parser) × Expected 100 a q (Ok tt) × Star gen q p
+
+abbrev pub Identifier : ℕ → Type 0
+Identifier k = k ≤ 166 × IsBindingIdentifier k
+
+abbrev pub Name : Bool → Bool → Parser → Parser → Type 0
+Name expr def p q =
+    (Identifier p.token.kind × Emit 80 p q) ⊎
+    (¬ Identifier p.token.kind × ((expr ≡ true) ⊎ (def ≡ true)) × q ≡ p)
+
+abbrev pub Missing : Parser → Diagnostic → Type 0
+Missing p e =
+    let k = p.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    ¬ Identifier k × ((reserved × e ≡ issue p.token 1359) ⊎
+        (k ≡ 81 × e ≡ issue p.token 18016) ⊎
+        (¬ reserved × ¬ (k ≡ 81) × e ≡ issue p.token 1003))
+
+pub data Match (m : Mark) (expr async def exp : Bool) (a : Parser) : Parser → Step → Type 0 where
+    keyword : {b : Parser} {e : Diagnostic} → Expected 100 a b (Err e) → Match m expr async def exp a b (Err e)
+    unnamed : {gen : Bool} {p b : Parser} {e : Diagnostic} → Start a gen p → expr ≡ false → def ≡ false →
+        b ≡ p × Missing p e → Match m expr async def exp a b (Err e)
+    signature : {gen : Bool} {p q b : Parser} {r : Step} → Start a gen p → Name expr def p q →
+        Match m expr async def exp a b r
+
+abbrev pub calls : {m : Mark} {expr async def exp : Bool} {a b : Parser} {r : Step} →
+    Match m expr async def exp a b r → Calls
+calls (keyword _) = empty
+calls (unnamed _ _ _ _) = empty
+calls {m} {expr} {async} {exp = exp} (signature {gen} {q} {b} {r} _ _) =
+    one (method m (cond expr 219 263) async gen false exp q b r)

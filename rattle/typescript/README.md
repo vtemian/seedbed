@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-seven of the 54 goal constructors have separate bodies
+statement series. Twenty-nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers` and `decorated-class`. The other 27 use
+`modifiers`, `decorated-class`, `function` and `method`. The other 25 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2033,7 +2033,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 27 pending child bodies remain.
+structural check rules. The same 25 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4116,6 +4116,48 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[MethodGrammar](specs/MethodGrammar.antt) starts after the function
+name or method head. Type parameters keep the outer context. Parameter
+defaults and the block see the routine's own async and generator flags.
+Parameter decorators and the return annotation enable await in an outer
+await context or an exported declaration. The annotation keeps the outer
+generator flag. A block takes precedence over semicolon insertion even
+after a newline. A function expression always requires a block.
+
+[MethodCorrespondence](specs/MethodCorrespondence.antt) proves that each
+outcome has the specified child calls and reconstructs the method
+derivation from those children. In the absence of `<`, uniqueness
+forces the type parameter call to succeed without moving. The grammar
+also requires that call to preserve the parser frame and restore depth
+on success. The `method-context` group exercises 34 TS and TSX cases.
+When a bad quote follows a signature, `parseDiagnostics` starts with
+TS1002. The public syntactic diagnostics put the earlier missing body
+first, TS1005 for a getter and TS1144 for an ordinary method.
+
+[PhraseResult.Method](specs/PhraseResult.antt) requires exact grammar
+agreement at all six returns of `parse_method`. This includes failures
+in type parameters, parameters, the return annotation and the block,
+a missing body, and successful completion. Every ordinary result
+persists at higher limits. `Ready cap 1` excludes exhaustion.
+[MethodFields](specs/MethodFields.antt) distinguishes a signature
+alone from a signature followed by a block on successful parses.
+
+[FunctionGrammar](specs/FunctionGrammar.antt) reads `function` and an
+optional generator star. The star produces a leaf. A binding identifier
+produces an Identifier leaf, including a contextual keyword in that
+role. Only an expression or a default declaration can omit the name.
+For a required name, a reserved word selects TS1359, a private identifier
+selects TS18016 and other missing names select TS1003, subject to the
+current token diagnostic. The method call carries the outer mark, the
+expression or declaration kind and the async, generator and export flags.
+
+[PhraseResult.Function](specs/PhraseResult.antt) gives exact grammar
+agreement on all three returns from `parse_function`. Ordinary outcomes
+persist at higher limits and `Ready cap 1` excludes exhaustion.
+[FunctionFields](specs/FunctionFields.antt) relates the successful
+star and name to their source positions. Rattle's node rows omit the
+name context flags stored in Lean's function trees.
 
 [DecoratedClassGrammar](specs/DecoratedClassGrammar.antt) starts at
 `@` and requests all four modifier flags. If the scan fails beyond the

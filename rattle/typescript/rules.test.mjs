@@ -191,6 +191,8 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Summary', '')), /Unlisted grammar clause scan_modifiers grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.ModifierList', '')), /Unlisted grammar clause parse_modifiers grammar/)
   assert.throws(() => inventory(table.replace(',grammar=PhraseResult.DecoratedClass', '')), /Unlisted grammar clause decorated_expression grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Function', '')), /Unlisted grammar clause parse_function grammar/)
+  assert.throws(() => inventory(table.replace(',grammar=PhraseResult.Method', '')), /Unlisted grammar clause parse_method grammar/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)

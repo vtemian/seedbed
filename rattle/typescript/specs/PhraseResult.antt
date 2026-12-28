@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ⊤, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
-    namespace-body, decoration, decorated-class, summary, modifiers
+    namespace-body, decoration, decorated-class, function, method, summary, modifiers
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
 from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
@@ -115,6 +115,30 @@ decorated {cap} {a} {b} {r} d head =
         (λ limit c s proof. agreement limit {g = decorated-class a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 2 a} d
         (members.decorated cap a head)
+
+abbrev pub Method : ℕ → Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Method cap m k async gen obj exp a b r =
+    Checked (method m k async gen obj exp) cap a b r (Ready cap 1 a)
+
+pub routine : {cap : ℕ} {m : Mark} {k : ℕ} {async gen obj exp : Bool} {a b : Parser} {r : Step} →
+    Run cap (method m k async gen obj exp a b r) → Method cap m k async gen obj exp a b r
+routine {cap} {m} {k} {async} {gen} {obj} {exp} {a} {b} {r} d =
+    conclude (method m k async gen obj exp) a
+        (λ limit c s proof. agreement limit {g = method m k async gen obj exp a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (members.routine cap m k async gen obj exp a)
+
+abbrev pub Function : ℕ → Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Function cap m expr async def exp a b r =
+    Checked (function m expr async def exp) cap a b r (Ready cap 1 a)
+
+pub definition : {cap : ℕ} {m : Mark} {expr async def exp : Bool} {a b : Parser} {r : Step} →
+    Run cap (function m expr async def exp a b r) → Function cap m expr async def exp a b r
+definition {cap} {m} {expr} {async} {def} {exp} {a} {b} {r} d =
+    conclude (function m expr async def exp) a
+        (λ limit c s proof. agreement limit {g = function m expr async def exp a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (members.definition cap m expr async def exp a)
 
 abbrev pub Summary : ℕ → Bool → Parser → Parser → Output → Type 0
 Summary cap m a b r = scan.Checked (summary m) cap a b r (Ready cap 1 a)
