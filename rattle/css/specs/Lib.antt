@@ -13,3 +13,4 @@ pub mod Checked
 pub mod Tree
 pub mod Forest
 pub mod ForestCheck
+pub mod Segments
