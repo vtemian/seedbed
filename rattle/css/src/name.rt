@@ -1,0 +1,202 @@
+#![dialect(Rust)]
+
+ghost { from native.List use get_or };
+
+#[total]
+pub(crate) fn at(s: &[u8], i: usize) -> u8
+    ensures { result ≡ get_or s.now i 0 }
+{
+    if i < s.len() { s[i] } else { 0 }
+}
+
+#[total]
+pub(crate) fn newline(b: u8) -> bool {
+    matches!(b, 10 | 12 | 13)
+}
+
+#[total]
+pub(crate) fn space(b: u8) -> bool {
+    matches!(b, 9 | 32) || newline(b)
+}
+
+#[total]
+pub(crate) fn after_space(s: &[u8], i: usize) -> usize
+    requires { i < length s.now }
+    ensures { i < result × result ≤ length s.now }
+{
+    if s[i] == 13 && i + 1 < s.len() && s[i + 1] == 10 { i + 2 } else { i + 1 }
+}
+
+#[total]
+pub(crate) fn scalar(s: &[u8], i: usize) -> (u32, usize)
+    requires { i < length s.now }
+    ensures { i < result.1 × result.1 ≤ length s.now }
+{
+    let b = s[i];
+    let (width, payload, min) = match b {
+        1..=127 => return (u32::from(b), i + 1),
+        194..=223 => (2, b - 192, 128),
+        224..=239 => (3, b - 224, 2048),
+        240..=244 => (4, b - 240, 65536),
+        _ => return (0xfffd, i + 1),
+    };
+    if s.len() - i < width {
+        return (0xfffd, i + 1);
+    }
+    let mut j = 1;
+    let mut value = u32::from(payload);
+    while j < width {
+        let c = s[i + j];
+        if !matches!(c, 128..=191) {
+            return (0xfffd, i + 1);
+        }
+        value = value * 64 + u32::from(c - 128);
+        j += 1;
+    }
+    if value < min || value > 0x10ffff || matches!(value, 0xd800..=0xdfff) {
+        return (0xfffd, i + 1);
+    }
+    (value, i + width)
+}
+
+#[total]
+fn start(s: &[u8], i: usize) -> bool {
+    if i >= s.len() {
+        return false;
+    }
+    let b = s[i];
+    if b < 128 {
+        return b == 0 || b == b'_' || b.is_ascii_alphabetic();
+    }
+    matches!(scalar(s, i).0,
+        0xb7 | 0xc0..=0xd6 | 0xd8..=0xf6 | 0xf8..=0x37d | 0x37f..=0x1fff |
+        0x200c..=0x200d | 0x203f..=0x2040 | 0x2070..=0x218f | 0x2c00..=0x2fef |
+        0x3001..=0xd7ff | 0xf900..=0xfdcf | 0xfdf0..=0xfffd | 0x10000..=0x10ffff)
+}
+
+#[total]
+pub(crate) fn valid_escape(s: &[u8], i: usize) -> bool {
+    i < s.len() && s[i] == b'\\' && !newline(at(s, i + 1))
+}
+
+#[total]
+pub fn starts_name(s: &[u8], i: usize) -> bool
+    ensures { result ≡ true → i < length s.now }
+{
+    if i >= s.len() {
+        return false;
+    }
+    if s[i] == b'-' {
+        return at(s, i + 1) == b'-' || start(s, i + 1) || valid_escape(s, i + 1);
+    }
+    start(s, i) || valid_escape(s, i)
+}
+
+#[total]
+fn hex(b: u8) -> u8
+    ensures { result ≤ 16 }
+{
+    match b {
+        b'0'..=b'9' => b - b'0',
+        b'a'..=b'f' => b - b'a' + 10,
+        b'A'..=b'F' => b - b'A' + 10,
+        _ => 16,
+    }
+}
+
+#[total]
+pub(crate) fn letter(s: &[u8], i: usize) -> (u32, usize)
+    requires { i < length s.now }
+    ensures { i < result.1 × result.1 ≤ length s.now }
+{
+    if s[i] != b'\\' {
+        return scalar(s, i);
+    }
+    let mut j = i + 1;
+    if j == s.len() {
+        return (0xfffd, j);
+    }
+    if hex(s[j]) == 16 {
+        return scalar(s, j);
+    }
+    let mut value = 0;
+    while j < s.len() && j <= i + 6 {
+        let digit = hex(s[j]);
+        if digit == 16 {
+            break;
+        }
+        value = value * 16 + u32::from(digit);
+        j += 1;
+    }
+    if j < s.len() && space(s[j]) {
+        j = after_space(s, j);
+    }
+    if value == 0 || value > 0x10ffff || matches!(value, 0xd800..=0xdfff) {
+        value = 0xfffd;
+    }
+    (value, j)
+}
+
+#[total]
+pub fn name_end(s: &[u8], from: usize) -> usize
+    requires { from ≤ length s.now }
+    ensures { from ≤ result × result ≤ length s.now }
+{
+    let mut i = from;
+    while i < s.len() {
+        let b = s[i];
+        if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' {
+            i += 1;
+        } else if start(s, i) || valid_escape(s, i) {
+            i = letter(s, i).1;
+        } else {
+            break;
+        }
+    }
+    i
+}
+
+#[total]
+pub(crate) fn spells(s: &[u8], from: usize, end: usize, word: &[u8]) -> bool {
+    let mut i = from;
+    let mut j = 0;
+    while j < word.len() {
+        if i >= end || i >= s.len() {
+            return false;
+        }
+        let (c, next) = letter(s, i);
+        let lower = if matches!(c, 65..=90) { c + 32 } else { c };
+        if lower != u32::from(word[j]) {
+            return false;
+        }
+        i = next;
+        j += 1;
+    }
+    i == end
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{letter, name_end, spells, starts_name};
+
+    #[test]
+    fn identifiers() {
+        assert!(starts_name(b"--", 0));
+        assert!(!starts_name(b"-1", 0));
+        assert!(!starts_name(b"\\\x0c", 0));
+        assert!(starts_name(b"\\", 0));
+        assert_eq!(name_end(b"-1\\:a\\32\r\nb.", 0), 11);
+        assert_eq!(name_end(b"a\x00\xc3\xa9\xc2\xa0", 0), 4);
+        assert_eq!(name_end(b"\xf0\x9f\x8c\xb1!", 0), 4);
+    }
+
+    #[test]
+    fn escapes() {
+        assert!(spells(b"U\\72 l(", 0, 6, b"url"));
+        assert!(!spells(b"urls", 0, 4, b"url"));
+        assert_eq!(letter(b"\\000061b", 0), (97, 7));
+        assert_eq!(letter(b"\\d800", 0), (0xfffd, 5));
+        assert_eq!(letter(b"\\0 ", 0), (0xfffd, 3));
+        assert_eq!(letter(b"\\", 0), (0xfffd, 1));
+    }
+}

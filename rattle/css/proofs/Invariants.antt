@@ -1,0 +1,39 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌, ◌+◌, ◌<◌, ◌≤◌
+from native.List use length
+use Rattle.seedbed_css.crate.given as given
+
+abbrev pub name-scalar {𝓁} : given.name-scalar-given {𝓁, _}
+name-scalar = record {
+  loop-j = λ now. 1 ≤ now.j × now.j ≤ now.width ×
+      (now.j ≤ 1 → now.value < 32) ×
+      (now.j ≤ 2 → now.value < 2048) ×
+      (now.j ≤ 3 → now.value < 131072);
+  loop-j-measure = λ now. now.width - now.j;
+}
+
+abbrev pub name-letter {𝓁} : given.name-letter-given {𝓁, _}
+name-letter = record {
+  loop-j = λ now. now.args.i < now.j × now.j ≤ length now.s.now ×
+      (now.j ≤ now.args.i + 1 → now.value < 1) ×
+      (now.j ≤ now.args.i + 2 → now.value < 16) ×
+      (now.j ≤ now.args.i + 3 → now.value < 256) ×
+      (now.j ≤ now.args.i + 4 → now.value < 4096) ×
+      (now.j ≤ now.args.i + 5 → now.value < 65536) ×
+      (now.j ≤ now.args.i + 6 → now.value < 1048576);
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub name-name_end {𝓁} : given.name-name_end-given {𝓁, _}
+name-name_end = record {
+  loop-i = λ now. now.args.from ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub name-spells {𝓁} : given.name-spells-given {𝓁, _}
+name-spells = record {
+  loop-j = λ now. now.j ≤ length now.word.now;
+  loop-j-measure = λ now. length now.word - now.j;
+}
