@@ -4,7 +4,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub mod Characters
 pub mod Lexemes
 pub mod Lookahead
+pub mod Parser
 
+from Rattle.seedbed_css.specs.Frames use finish-rule, leave-rule
 from Rattle.seedbed_css.specs.Lookahead use important-rule, classify-rule
 
 use Rattle.seedbed_css.specs.Tokenization as grammar
@@ -86,3 +88,6 @@ pub ruleset lexer-numeric-default_tactic = (default_tactic, numeric-rule)
 
 pub ruleset parser-important-default_tactic = (default_tactic, important-rule)
 pub ruleset parser-classify-default_tactic = (default_tactic, classify-rule)
+
+pub ruleset parser-finish-default_tactic = (default_tactic, finish-rule)
+pub ruleset parser-leave-default_tactic = (default_tactic, leave-rule)

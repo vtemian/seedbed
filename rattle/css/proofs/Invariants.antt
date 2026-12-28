@@ -11,6 +11,7 @@ from Rattle.seedbed_css.specs.ForestCheck use Remaining
 from Rattle.seedbed_css.specs.Tree use Prefix
 from Rattle.seedbed_css.specs.Iteration use Reach
 from Rattle.seedbed_css.specs.Names use part, matchOne
+use Rattle.seedbed_css.specs.Actions as action
 use Rattle.seedbed_css.specs.Lookahead as look
 use Rattle.seedbed_css.specs.Lexeme as lex
 use Rattle.seedbed_css.specs.Scalar as scalar
@@ -117,9 +118,10 @@ parser-classify = record {
 
 abbrev pub parser-build {𝓁} : given.parser-build-given {𝓁, _}
 parser-build = record {
-  loop-i = λ now. now.i ≤ length now.ts.now;
+  loop-i = λ now. now.i ≤ length now.ts.now ×
+      action.Prefix now.s.now now.ts.now now.i (now.f, now.stack, now.rows);
   loop-i-measure = λ now. length now.ts - now.i;
-  loop-stack = λ now. 0 ≤ length now.stack;
+  loop-stack = λ now. action.Closing now.s.now now.ts.now (now.f, now.stack, now.rows);
   loop-stack-measure = λ now. length now.stack;
 }
 

@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ThisTarget, inl, inr, ℕ, List, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
+mod Parser {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_css.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_css.specs.Tokens use at
+use Rattle.seedbed_css.specs.Actions as action
+use Rattle.seedbed_css.specs.Frames as frames
+
+pub parser-build-loop-i-init : needs.parser-build-loop-i-init-goal
+parser-build-loop-i-init known =
+    (grind, rw known.new-rows.ensures.value (rw known.new-stack.ensures.value
+        (rw known.frame-f.ensures.exact (rw known.mark.ensures.exact action.begin))))
+
+pub parser-build-loop-i-preserved : needs.parser-build-loop-i-preserved-goal
+parser-build-loop-i-preserved known =
+    let step : known.i.result ≡ known.loop-i.i + 1 = grind in
+    let token : at known.args.ts.now known.loop-i.i ≡ known.element-ts.value = grind with_elements in
+    let p : frames.State = (known.loop-i.f, known.loop-i.stack, known.loop-i.rows) in
+    let t = known.element-ts.value in
+    (grind, rw step (action.advance known.loop-i.invariant.1 (grind) (grind with_elements)
+        (elim known.if-k-close.branch [
+          | inl closing ↦
+              let select : action.act known.args.s.now known.args.ts.now known.loop-i.i p ≡ action.closer p t =
+                  grind only (closing.if-k-close.is, token) in
+              rw select (rw (← closing.finish.ensures.exact)
+                (grind only (closing.len-then-k-close, closing.mark-close, closing.emit, closing.leave,
+                    closing.rows-is, closing.stack-is, closing.f-group-is, closing.f-close-is,
+                    closing.f-item-is, closing.f-value-is, with_elements)))
+          | inr moving ↦
+              let f = known.loop-i.f in
+              let semi : moving.after-if-k-eq21.semi ≡ action.terminator f t =
+                  grind only (moving.after-if-k-eq21, known.nested) in
+              let body : known.after-if-nested.body ≡ action.body f =
+                  grind only (known.after-if-nested, known.nested) in
+              let b : frames.State =
+                  (record { group = moving.if-body.f-group; close = moving.if-body.f-close;
+                      item = moving.if-body.f-item; value = moving.if-body.f-value }, p.1, moving.if-body.rows) in
+              let g : frames.State =
+                  (record { group = moving.if-close-ne0.f-group; close = moving.if-close-ne0.f-close;
+                      item = moving.if-close-ne0.f-item; value = moving.if-close-ne0.f-value }, moving.if-close-ne0.stack, b.2) in
+              let before : action.before known.args.s.now known.args.ts.now known.loop-i.i p t ≡ b =
+                  grind only (moving.if-body, known.nested, known.links-jumps, semi, body, with_elements) in
+              let group : action.group known.after-if-nested.body b t ≡ g =
+                  grind only (moving.close_for-close, moving.if-close-ne0, with_elements) in
+              let after : action.after moving.after-if-k-eq21.semi g t ≡
+                  (record { group = known.if-k-close.f-group; close = known.if-k-close.f-close;
+                      item = known.if-k-close.f-item; value = known.if-k-close.f-value }, known.if-k-close.stack, known.if-k-close.rows) =
+                  grind only (moving.len-else-k-close, moving.mark-leaf, moving.emit-else-k-close, moving.after-if-k-eq20,
+                      moving.after-if-semi-else-k-close, moving.rows-is, moving.stack-is, moving.f-group-is, moving.f-close-is,
+                      moving.f-item-is, moving.f-value-is, with_elements) in
+              let select : action.act known.args.s.now known.args.ts.now known.loop-i.i p ≡
+                  action.shift known.args.s.now known.args.ts.now known.loop-i.i p t =
+                  grind only (moving.if-k-close.is, token) in
+              rw select (rw before (rw (← body) (rw group (rw (← semi) after))))
+        ])))
+
+pub parser-build-loop-stack-init : needs.parser-build-loop-stack-init-goal
+parser-build-loop-stack-init known =
+    action.stop known.loop-i.invariant.1 (grind with_elements)
+
+pub parser-build-loop-stack-preserved : needs.parser-build-loop-stack-preserved-goal
+parser-build-loop-stack-preserved known =
+    action.drain known.loop-stack.invariant (grind) (grind with_elements)
+
+pub parser-build-returns-clause-derived : needs.parser-build-returns-clause-derived-goal
+parser-build-returns-clause-derived known =
+    ((known.loop-stack.f, known.loop-stack.stack, known.loop-stack.rows),
+     known.loop-stack.invariant, grind, grind with_elements)

@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from RattleGenerated.Prelude use [], ◌∷◌, ◌++◌, ◌<◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node, parser-Frame as Frame
+from Rattle.seedbed_css.specs.Frames use State, frame, mark, emit, finish, leave, root, unwind
+from Rattle.seedbed_css.specs.Lookahead use close, trivia, important, classify, links
+from Rattle.seedbed_css.specs.Tokens use at
+
+abbrev pub leaf : List Node → Token → List Node
+leaf rows t = emit rows (mark t.kind t.start (length rows)) t.end
+
+abbrev pub closer : State → Token → State
+closer p t =
+    let done = finish p.0 p.2 t.start false in
+    leave (done.0, p.1, leaf done.1 t) t.end
+
+abbrev nested : Frame → Bool
+nested f = eqb f.group.kind 32
+
+abbrev pub body : Frame → Bool
+body f = nested f || eqb f.group.kind 29
+
+abbrev pub terminator : Frame → Token → Bool
+terminator f t = eqb t.kind 21 && (nested f || eqb f.item.kind 30)
+
+abbrev pub before : List ℕ → List Token → ℕ → State → Token → State
+before s ts i p t =
+    let f = p.0 in
+    let semi = terminator f t in
+    let marker = eqb t.kind 18 || eqb t.kind 19 in
+    let start = eqb f.item.kind 0 && cond (trivia t.kind || semi) false
+        (nested f || cond marker false true) in
+    let k = classify s ts (links ts) i (nested f) in
+    let item = cond start (record f { item = mark k t.start (length p.2) }) f in
+    let done = cond (semi && cond (eqb item.item.kind 30) false true)
+        (finish item p.2 t.start false) (item, p.2) in
+    let rows = emit done.1 done.0.value t.start in
+    let priority = record done.0 { value = mark 35 t.start (length rows) } in
+    cond (body f)
+      (cond (eqb done.0.value.kind 34 && important s ts i)
+        (priority, p.1, rows) (done.0, p.1, done.1)) p
+
+abbrev pub group : Bool → State → Token → State
+group inBody p t =
+    let brace = cond (inBody && cond (eqb p.0.item.kind 33) false true) 32 39 in
+    let k = cond (eqb t.kind 6) 36 (cond (eqb t.kind 23) 37 (cond (eqb t.kind 25) 38 brace)) in
+    let child = frame (mark k t.start (length p.2)) (close t.kind) in
+    cond (eqb (close t.kind) 0) p (child, p.1 ++ [ p.0 ], p.2)
+
+abbrev pub after : Bool → State → Token → State
+after semi p t =
+    let rows = leaf p.2 t in
+    let value = eqb t.kind 20 && eqb p.0.item.kind 33 && eqb p.0.value.kind 0 in
+    let f = cond value (record p.0 { value = mark 34 t.end (length rows) }) p.0 in
+    let done = cond (semi && eqb f.item.kind 30) (finish f rows t.end false) (f, rows) in
+    (done.0, p.1, done.1)
+
+abbrev pub shift : List ℕ → List Token → ℕ → State → Token → State
+shift s ts i p t =
+    after (terminator p.0 t) (group (body p.0) (before s ts i p t) t) t
+
+abbrev pub act : List ℕ → List Token → ℕ → State → State
+act s ts i p =
+    let t = at ts i in
+    cond (eqb t.kind p.0.close) (closer p t) (shift s ts i p t)
+
+pub data Prefix (s : List ℕ) (ts : List Token) : ℕ → State → Type 0 where
+    begin : Prefix s ts 0 root
+    advance : {i : ℕ} {p q : State} → Prefix s ts i p →
+        i < length ts → ¬ ((at ts i).kind ≡ 1) → act s ts i p ≡ q → Prefix s ts (i + 1) q
+
+abbrev pub Halt : List Token → ℕ → Type 0
+Halt ts i = (length ts ≤ i) ⊎ ((at ts i).kind ≡ 1)
+
+pub data Closing (s : List ℕ) (ts : List Token) : State → Type 0 where
+    stop : {i : ℕ} {p : State} → Prefix s ts i p → Halt ts i → Closing s ts p
+    drain : {p q : State} → Closing s ts p → 0 < length p.1 → unwind (length s) p ≡ q → Closing s ts q
+
+abbrev pub Rows : List ℕ → List Token → List Node → Type 0
+Rows s ts rows = (p : State) × Closing s ts p × length p.1 ≡ 0 ×
+    rows ≡ (finish p.0 p.2 (length s) false).1
