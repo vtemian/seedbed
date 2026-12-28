@@ -4180,6 +4180,25 @@ Ordinary outcomes persist at higher limits. `Ready cap 1` rules
 out depth exhaustion. [ClassFields](specs/ClassFields.antt) relates
 the successful class node to its ordered children and source span.
 
+[MemberStart](specs/MemberStart.antt) decides whether a class member
+can start at the current token. A decorator or semicolon suffices.
+The other cases follow a maximal modifier prefix. A keyword used as a
+literal name may require a following token, while `get` and `set` can
+begin a member without that test. Unterminated block comments and
+non-text markers keep this route open for the scanner diagnostic.
+
+[MemberStartProof](specs/MemberStartProof.antt) relates each prefix to
+the lookahead loop and proves both directions of the final decision.
+The `class_start` postcondition requires the grammar verdict. The
+`decide` theorem gives existence and uniqueness on every valid state.
+The `member-comment`, `member-marker` and `member-error` groups have
+434, 400 and 304 cases across TS and TSX. An invalid member start
+reports TS1068 before a later lexical error within that token. A
+non-text marker following two keywords can still give different
+results. With U+FFFD directly after the space in `class C{export default `,
+Rattle reports TS1434 at byte 8 and the compiler reports TS1490 at
+byte zero.
+
 [FieldGrammar](specs/FieldGrammar.antt) starts after the property name and
 optional question mark. A definite assignment marker can occur only
 on the same line without that question mark. The annotation inherits
@@ -4205,6 +4224,15 @@ to avoid depth exhaustion. [PropertyFields](specs/PropertyFields.antt)
 describes the marker, type and initializer children of a successful
 PropertyDeclaration node.
 
+A property named `declare` without a type or initializer can finish
+before the next member without consuming a semicolon. For example,
+`class C{declare! T}` has two fields. The second starts at `T`.
+The parser still checks for a same-line decorator or a call first.
+AnTT proves that this extra success path preserves the parser state
+at the end of the field. Lean's ordinary identifier rule requires a
+terminator here. The `declare-field` group has 266 cases, including
+escaped names, malformed following tokens and typed near misses.
+
 The `field-names` and `field-terminator` groups exercise 240 and 340
 TS and TSX inputs. Commits `89352b5b1` and `d7d2474b0` disagreed with the
 compiler on 88 and 104 first errors in the respective groups. At
@@ -4224,6 +4252,8 @@ versions accept five forms such as `class C{declare! T}` in each dialect.
 Rattle reports TS1434. The other fourteen differences concern spelling
 suggestions such as `publik`, a comment after a keyword rejected by
 class member lookahead, and a malformed number after `declare!`.
+At `fc755662e` 26 match. The eight remaining differences concern TS1435
+spelling suggestions. Rattle reports TS1434 at the same position.
 
 [MethodGrammar](specs/MethodGrammar.antt) starts after the function
 name or method head. Type parameters keep the outer context. Parameter

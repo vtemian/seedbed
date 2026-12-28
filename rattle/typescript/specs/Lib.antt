@@ -535,6 +535,8 @@ pub mod ClassGrammar
 pub mod ClassCorrespondence
 pub mod FieldGrammar
 pub mod FieldCorrespondence
+pub mod MemberStart
+pub mod MemberStartProof
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult

@@ -33,6 +33,7 @@ ghost { use Rattle.seedbed_typescript.specs.BindingFields as binding_fields };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
+ghost { use Rattle.seedbed_typescript.specs.MemberStart as member_start };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
@@ -921,6 +922,7 @@ fn class_follower(k: usize, line: bool) -> bool
 #[total]
 fn class_start(p: &Parser) -> bool
     ensures prediction { predict.ClassStart p.now result }
+    ensures lookahead { member_start.Verdict p.now result }
 {
     if matches!(p.kind(), AT | SEMICOLON) {
         return true;
