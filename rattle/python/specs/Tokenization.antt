@@ -1,15 +1,42 @@
 from Rattle.seedbed_python.types use
     error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token, ByteOrderMark, EndOfFile
-from Rattle.seedbed_python.specs.Declaration use Initial, Marked, Ready
+from Rattle.seedbed_python.specs.Declaration use Encoding, Initial, Marked, Ready, encoding_unique
 from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
 from Rattle.seedbed_python.specs.Indentation use Code, Valid
 from Rattle.seedbed_python.specs.Lines use InCode
-from Rattle.seedbed_python.specs.SourceText use Valid as Text
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid as Text, first_unique
 from RattleGenerated.Prelude use
     Bool, List, Result, None, Ok, Err, cond, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Text.Utf8 use utf8_encode
 from std.List use [], ◌∷◌, ◌++◌
 from native.List use replicate
+
+abbrev pub Startup : List ℕ → Result (List Token) LexError → Type 0
+Startup s r = elim r [
+  | Ok _ ↦ Text s 0 (length s) × Ready s
+  | Err e ↦ (¬ Text s 0 (length s) → FirstError s 0 e) ×
+      (Text s 0 (length s) → ¬ Ready s → Encoding s (Err e))
+]
+
+abbrev pub Rejected : List ℕ → Type 0
+Rejected s = (¬ Text s 0 (length s)) ⊎ (Text s 0 (length s) × ¬ Ready s)
+
+mod _ (s : List ℕ) (bad : Rejected s) where
+  conflict : Text s 0 (length s) × Ready s → ⊥
+  conflict ok = elim bad [
+      | inl invalid ↦ invalid ok.0
+      | inr unsupported ↦ unsupported.1 ok.1
+    ]
+
+  pub startup_agree : (a b : Result (List Token) LexError) → Startup s a → Startup s b → a ≡ b
+  startup_agree (Ok _) b left right = absurd (conflict left)
+  startup_agree (Err e) (Ok _) left right = absurd (conflict right)
+  startup_agree (Err e) (Err f) left right =
+      elim bad [
+        | inl invalid ↦ grind only (first_unique s e f (left.0 invalid) (right.0 invalid))
+        | inr unsupported ↦ grind only (encoding_unique s (Err e) (Err f)
+            (left.1 unsupported.0 unsupported.1) (right.1 unsupported.0 unsupported.1))
+      ]
 
 abbrev pub Dispatch : Bool → List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
 Dispatch false s a b r = InCode a → Code s a b r

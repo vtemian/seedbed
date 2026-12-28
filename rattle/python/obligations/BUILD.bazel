@@ -1,0 +1,9 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "python_obligations",
+    deps = [
+        "//python:seedbed_python",
+        "@rattle//library/std",
+    ],
+)

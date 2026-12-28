@@ -7,6 +7,23 @@ The [overview](../README.md) lists the platform and trust assumptions.
 
 [Bootstrap Rattle](../README.md#build) first.
 
+Run `make -C rattle/python verify-native` from the repository root to check the
+library, run the five test targets and verify a [separate caller](obligations/src/lib.rt)
+against the published contracts. With Rattle already bootstrapped this target
+needs only the Bazel workspace under `rattle/` and the Rattle toolchain. It
+does not read Seedbed's Rust crates, Lean files or translated proof libraries.
+
+The caller supplies arbitrary inputs to all eight entry points. The
+[tokenizer proofs](obligations/proofs/Lib.antt) show that the two tokenizers
+agree on the first invalid UTF-8 sequence or NUL, and on an unsupported
+encoding after text validation. They also give the exact tokens and byte
+ranges for an empty file and a file containing only a UTF-8 byte order mark.
+The parser checks cover token entry requirements, module roots and file spans.
+The checked paths also enforce the integer digit limit.
+
+Full tokenizer agreement, grammar and tree semantics, and all seven post-parse
+checks still rely on the linked comparison in `make -C rattle/python verify`.
+
 From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh
