@@ -158,8 +158,13 @@ pub mod Signatures
 pub mod VariableRules
 pub mod VariableDecision
 pub mod VariableProduction
+pub mod DeclaratorGrammar
+pub mod VariableListGrammar
 pub mod VariableListProduction
+pub mod VariableListAgreement
+pub mod VariableStatement
 pub mod VariableBoundary
+pub mod VariableStatementAgreement
 pub mod VariableLoop
 pub mod ProductionLaw
 pub mod AnnotationProduction

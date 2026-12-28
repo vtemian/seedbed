@@ -2005,11 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fourteen of the 54 goal constructors have separate bodies
+statement series. Seventeen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection` and `statement`. The other 40 use `pending`, which keeps their local
-derivation and checks their children recursively.
+`selection`, `statement`, `variable-statement`, `variables` and
+`binding-variable`. The other 37 use `pending`, which keeps their local derivation and
+checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4004,11 +4005,33 @@ loop initializer.
 
 [VariableProduction](specs/VariableProduction.antt) sequences the binding,
 the optional same-line `!`, the annotation and the initializer.
+[DeclaratorGrammar](specs/DeclaratorGrammar.antt) specifies which children
+each outcome requires. A private name fails before the binding call.
+A failed initializer still requires the preceding binding and ordinary
+annotation. Substituting a return annotation here broke extraction and
+replay. Allowing `!` after a line break broke three implementation
+proofs. All five exits of `parse_variable` now characterize the final
+state and result in both directions against this grammar.
+
 [VariableListProduction](specs/VariableListProduction.antt) composes those
 items, requiring progress after commas. Each rule is equivalent in both
-directions to a recursive run, including failed child calls. A last item
-can leave a non-comma for its caller. For `var x y;` Rattle's semicolon
-check rejects `y`, while TypeScript expects a comma inside the list.
+directions to a recursive run, including failed child calls.
+[VariableListGrammar](specs/VariableListGrammar.antt) factors out the
+individual declarations. [VariableListAgreement](specs/VariableListAgreement.antt)
+proves that the grammar requests exactly the same ordered calls as the
+list derivation and reconstructs the list from those child runs.
+Reversing the definite assignment flag on just the failed declaration
+broke both proofs.
+[PhraseGrammar.ListResult](specs/PhraseGrammar.antt) connects each of the
+seven returns of `parse_variables` to exactly the grammar tree's result
+and final state. A missing list bypasses the change to the `in` context.
+For other lists the parser sets `no_in` for loop headers and restores
+the enclosing flag at normal completion. Allowing `in` unconditionally
+broke the proof of the initial list prefix.
+
+The last item can leave a non-comma for its caller. For `var x y;`
+Rattle's semicolon check rejects `y`, while TypeScript expects a comma
+inside the list.
 The projection omits list flags and the recovery tree.
 
 [VariableResult](specs/VariableResult.antt) connects all five exits of
@@ -4021,6 +4044,14 @@ suffices for a result without depth exhaustion. The same result persists
 at higher limits and agrees with ordinary results at any limit. Changing
 the private name diagnostic, keyword threshold, close token or comma
 broke both directions in separate AnTT trials.
+
+[VariableStatement](specs/VariableStatement.antt) gives the inline
+variable branch of `parse_statement` a grammar tree with a single
+declaration list child. The four alternatives distinguish list failure,
+a missing comma, a rejected terminator and a completed statement.
+[VariableStatementAgreement](specs/VariableStatementAgreement.antt)
+identifies the exact child and reconstructs the parent from its run.
+Selecting the loop context on a rejected terminator broke both proofs.
 
 [VariableBoundary](specs/VariableBoundary.antt) requires a compiler list
 terminator before a successful variable statement consumes its semicolon
