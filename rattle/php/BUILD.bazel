@@ -11,13 +11,16 @@ rattle_test(
     crate = ":seedbed_php",
 )
 
-rattle_binary(
-    name = "tokens",
-    root = "examples/tokens.rt",
-    srcs = ["examples/tokens.rt"],
-    fallback = False,
-    o3 = True,
-    specs = [],
-    proofs = [],
-    deps = [":seedbed_php", "@rattle//library/std"],
-)
+[
+    rattle_binary(
+        name = example,
+        root = "examples/%s.rt" % example,
+        srcs = ["examples/%s.rt" % example],
+        fallback = False,
+        o3 = True,
+        specs = [],
+        proofs = [],
+        deps = [":seedbed_php", "@rattle//library/std"],
+    )
+    for example in ["tokens", "tree"]
+]

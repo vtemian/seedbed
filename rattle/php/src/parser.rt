@@ -1,0 +1,177 @@
+use crate::kind::*;
+use crate::tables::*;
+use crate::{Token, tokenize};
+
+pub const PRODUCTION: usize = 512;
+pub const SOURCE_FILE: usize = PRODUCTION + 1;
+
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub first: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct Diagnostic {
+    pub kind: usize,
+    pub offset: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Frame {
+    state: usize,
+    first: usize,
+}
+
+fn terminal(kind: usize) -> usize {
+    let token = match kind {
+        T_OPEN_TAG_WITH_ECHO => T_ECHO,
+        T_CLOSE_TAG => b';' as usize,
+        _ => kind,
+    };
+    TRANSLATE[token] as usize
+}
+
+// A displaced row owns a cell only if its check entry matches the column.
+fn lookup(base: i32, column: usize) -> Option<i32> {
+    let index = base + column as i32;
+    if index >= 0 && (index as usize) < CHECK.len() && CHECK[index as usize] as i32 == column as i32 {
+        Some(TABLE[index as usize] as i32)
+    } else {
+        None
+    }
+}
+
+fn action(state: usize, kind: usize) -> i32 {
+    let base = PACT[state] as i32;
+    let default = -(DEFACT[state] as i32);
+    if base == PACT_NINF { return default; }
+    // Only explicit table entries use the error sentinel. A default may reduce rule 607.
+    match lookup(base, terminal(kind)) {
+        Some(entry) if entry == TABLE_NINF => 0,
+        Some(entry) => entry,
+        None => default,
+    }
+}
+
+fn transition(state: usize, rule: usize) -> usize {
+    let lhs = R1[rule] as usize - NTOKENS;
+    match lookup(PGOTO[lhs] as i32, state) {
+        Some(entry) => entry as usize,
+        None => DEFGOTO[lhs] as usize,
+    }
+}
+
+fn reduce(stack: &mut Vec<Frame>, nodes: &mut Vec<Node>, rule: usize) -> Result<(), Diagnostic> {
+    let top = stack.len() - R2[rule] as usize;
+    let first = if top == stack.len() { nodes.len() } else { stack[top].first };
+    let end = if nodes.is_empty() { 0 } else { nodes[nodes.len() - 1].end };
+    let start = if first == nodes.len() { end } else { nodes[first].start };
+    // These two grammar actions refuse an otherwise valid reduction.
+    if rule == 150 || (rule == 19 && nodes[first].kind == T_OPEN_TAG_WITH_ECHO) {
+        return Err(Diagnostic { kind: nodes[first].kind, offset: start });
+    }
+    let state = transition(stack[top - 1].state, rule);
+    stack.truncate(top);
+    stack.push(Frame { state, first });
+    nodes.push(Node { kind: PRODUCTION + rule, start, end, first });
+    Ok(())
+}
+
+pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
+    let tokens = tokenize(source);
+    let mut stack = Vec::new();
+    let mut nodes = Vec::new();
+    stack.push(Frame { state: 0, first: 0 });
+    let mut cursor = 0;
+    loop {
+        let token: Token = tokens[cursor];
+        let error = Diagnostic { kind: token.kind, offset: token.start };
+        if token.invalid { return Err(error); }
+        if token.trivia() {
+            cursor += 1;
+            continue;
+        }
+        let entry = action(stack[stack.len() - 1].state, token.kind);
+        if entry == 0 { return Err(error); }
+        if entry < 0 {
+            let rule = (-entry) as usize;
+            reduce(&mut stack, &mut nodes, rule)?;
+            // The rest of a file after a top-level __halt_compiler() is opaque.
+            if rule == 115 { cursor = tokens.len() - 1; }
+            continue;
+        }
+        let first = nodes.len();
+        nodes.push(Node { kind: token.kind, start: token.start, end: token.end, first });
+        if entry as usize == FINAL {
+            nodes.push(Node { kind: SOURCE_FILE, start: 0, end: source.len(), first: 0 });
+            return Ok(nodes);
+        }
+        stack.push(Frame { state: entry as usize, first });
+        cursor += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn precedence_and_postorder() {
+        let Ok(nodes) = parse(b"<?php 1+2*3;") else { panic!("unexpected parse result"); };
+        let mut product = 0;
+        let mut sum = 0;
+        for i in 0..nodes.len() {
+            if nodes[i].kind == PRODUCTION + 451 { product = i; }
+            if nodes[i].kind == PRODUCTION + 449 { sum = i; }
+        }
+        assert!(product > 0 && product + 1 == sum);
+        assert_eq!(nodes[product].start, 8);
+        assert_eq!(nodes[sum].start, 6);
+        assert_eq!(nodes[sum].end, 11);
+        assert_eq!(nodes[nodes[product].first - 1].kind, b'+' as usize);
+        assert_eq!(nodes[nodes.len() - 2].kind, EOF);
+        assert_eq!(nodes[nodes.len() - 1].kind, SOURCE_FILE);
+    }
+
+    #[test]
+    fn default_reduction_and_nonassociative_error() {
+        assert!(parse(b"<?php $y = [...$x, 1];").is_ok());
+        assert!(parse(b"<?php 1 < 2 < 3;").is_err());
+    }
+
+    #[test]
+    fn mixed_file_and_halt() {
+        let Ok(nodes) = parse(b"text<?= $x ?>\n<?php /* end */") else { panic!("unexpected parse result"); };
+        assert_eq!(nodes[0].kind, PRODUCTION + 87);
+        assert_eq!(nodes[1].kind, T_INLINE_HTML);
+        assert_eq!(nodes[nodes.len() - 1].end, 29);
+        assert!(parse(b"").is_ok());
+        assert!(parse(b"<?php __halt_compiler();\x00<?php !").is_ok());
+        assert!(parse(b"<?php function f(){ __halt_compiler(); }").is_err());
+    }
+
+    #[test]
+    fn first_error_in_bytes() {
+        let Err(d) = parse(b"<?php $\xc3\xa9 = ;") else { panic!("unexpected parse result"); };
+        assert_eq!(d.offset, 12);
+        assert_eq!(d.kind, 59);
+        let Err(eof) = parse(b"<?php if (true) {") else { panic!("unexpected parse result"); };
+        assert_eq!(eof.kind, EOF);
+        assert_eq!(eof.offset, 17);
+        assert!(parse(b"<?php /* unfinished").is_err());
+        assert!(parse(b"<?php echo 08;").is_err());
+    }
+
+    #[test]
+    fn nested_expressions_use_the_lr_stack() {
+        let mut source = b"<?php ".to_vec();
+        for _ in 0..1024 { source.push(b'('); }
+        source.push(b'1');
+        for _ in 0..1024 { source.push(b')'); }
+        source.push(b';');
+        assert!(parse(&source).is_ok());
+    }
+}
