@@ -4,6 +4,7 @@ use crate::kind::*;
 use crate::syntax::*;
 use crate::{Token, tokenize};
 
+mod block;
 mod expr;
 mod items;
 mod types;
@@ -148,10 +149,7 @@ impl<'a> Parser<'a> {
                 if !self.eat(UNSAFE_KW) { self.path()?; }
                 if matches!(self.kind(), LPAREN | LBRACKET | LBRACE) { self.group()?; }
                 else if self.eat(EQ) {
-                    if !matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
-                        return Err(self.error(10));
-                    }
-                    self.bump();
+                    self.expr(1, true)?;
                 }
                 self.need(RBRACKET)?;
             }

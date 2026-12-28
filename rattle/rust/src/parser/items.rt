@@ -49,7 +49,7 @@ impl<'a> Parser<'a> {
         } else if self.kind() == LBRACKET {
             self.pattern_list(RBRACKET)?;
         } else if self.eat(CONST_KW) {
-            self.group()?;
+            self.block()?;
         } else {
             self.eat(REF_KW);
             self.eat(MUT_KW);
@@ -179,8 +179,7 @@ impl<'a> Parser<'a> {
         self.result_type()?;
         self.predicates()?;
         if !self.eat(SEMI) {
-            if self.kind() != LBRACE { return Err(self.error(7)); }
-            self.group()?;
+            self.block()?;
         }
         Ok(FUNCTION)
     }

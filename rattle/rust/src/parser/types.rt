@@ -57,7 +57,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(super) fn argument(&mut self) -> Step {
-        if self.kind() == LBRACE { return self.group(); }
+        if self.kind() == LBRACE { return self.block(); }
         if self.eat(MINUS) { return self.need(INTEGER); }
         if matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
             self.bump();

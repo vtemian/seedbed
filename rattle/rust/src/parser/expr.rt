@@ -88,7 +88,10 @@ impl<'a> Parser<'a> {
                 self.expr(13, records)?;
                 UNARY
             }
-            LBRACE => return self.group(),
+            LBRACE => return self.block(),
+            IF_KW | FOR_KW | WHILE_KW | LOOP_KW | MATCH_KW | LET_KW | BREAK_KW |
+            RETURN_KW | CONTINUE_KW | LIFETIME | RAW_LIFETIME | MOVE_KW | ASYNC_KW |
+            UNSAFE_KW | CONST_KW | BAR | OR => self.control(records)?,
             _ if segment(k) || matches!(k, PATH | LT | SHL) => {
                 self.value_path()?;
                 if self.eat(NOT) {
@@ -151,6 +154,8 @@ impl<'a> Parser<'a> {
                 self.finish(m, TRY);
             } else if self.eat(DOT) {
                 self.access(m)?;
+            } else if minimum == 0 && self.block_like() {
+                break;
             } else if k == LPAREN {
                 self.sequence(RPAREN)?;
                 self.finish(m, CALL);
