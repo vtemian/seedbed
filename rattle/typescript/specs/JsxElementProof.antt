@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use Bool, cond, true, false, ℕ, length, ◌+◌, Ok, Err, inl, inr, refl, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
 mod JsxElementProof (cap : ℕ) where
-from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
+from Rattle.seedbed_typescript.specs.Prediction use TagAngle, tag-angled
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, enter, depth-limit, mark, close
 from Rattle.seedbed_typescript.specs.JsxTokens use ArgumentError, TagName, Finish, leave, unclosed
@@ -56,8 +56,8 @@ Answer _ _ (Ok _) r = r ≡ Ok tt
 Answer loc x (Err err) r = (e : Diagnostic) × ArgumentError loc x err e × r ≡ Err e
 
 abbrev Args : ℕ → Clause
-Args loc mode y x r = (¬ (Angle y) × x ≡ y × r ≡ Ok tt) ⊎
-    (Angle y × (u : Step) × Evidence mode (type-arguments y x u) × Answer loc x u r)
+Args loc mode y x r = (¬ (TagAngle y) × x ≡ y × r ≡ Ok tt) ⊎
+    (TagAngle y × (u : Step) × Evidence mode (type-arguments y x u) × Answer loc x u r)
 
 answer : (loc : ℕ) (x : Parser) (u r s : Step) → Answer loc x u r → Answer loc x u s → r ≡ s
 answer _ _ (Ok _) _ _ l u = grind only (l, u)
@@ -129,7 +129,7 @@ agree a b c r s (inr l) (inr u) =
 generic : (mode : Bool) {a x : Parser} {i j loc : ℕ} → (d : Named a i j loc x) →
     ((g : Goal) → Need (TagArguments d.1 x) g → Evidence mode g) → Args d.0.token.start mode d.1 x (Ok tt)
 generic _ d sub =
-    let cases : Angle d.1 ⊎ ¬ (Angle d.1) = angled d.1 in
+    let cases : TagAngle d.1 ⊎ ¬ (TagAngle d.1) = tag-angled d.1 in
     elim cases [
       | inl h ↦ inr (h, Ok tt, sub _ (h, refl), refl)
       | inr n ↦ inl (n, d.9 n, refl)

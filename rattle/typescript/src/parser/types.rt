@@ -223,6 +223,7 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
         nodes: Vec::new(),
         depth: p.depth,
         tsx: p.tsx,
+        javascript: p.javascript,
         no_in: p.no_in,
         generator: p.generator,
         in_async: p.in_async,
@@ -1644,7 +1645,7 @@ mod tests {
     fn parser(source: &[u8]) -> Parser<'_> {
         let (token, newline) = significant(source, 0);
         Parser {
-            source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
+            source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false, javascript: false,
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &[], left: 0, reparsing: false,
             doc: false, doc_token: false,

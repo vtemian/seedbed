@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, length, ◌+◌, cond, eqb, inl, inr, refl,
     ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod JsxHeadDriver (cap : ℕ) where
-from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
+from Rattle.seedbed_typescript.specs.Prediction use TagAngle, tag-angled
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Prim.Native.Nat use zero, suc, ◌-◌
 from native.List use get_or
@@ -280,7 +280,7 @@ attributes a x i j loc lt name calls pre cur inputs =
 named-tag : (a p y : Parser) → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p y (Ok tt) →
     Done cap (enter a) y (Ok tt) → Ready cap 6 y → Inputs (cost cap 0 a) → Next a
 named-tag a p y start regular key pre cur inputs =
-    let cases : Angle y ⊎ ¬ (Angle y) = angled y in
+    let cases : TagAngle y ⊎ ¬ (TagAngle y) = tag-angled y in
     let i = length p.nodes in
     let j = length y.nodes in
     let loc = p.token.start in

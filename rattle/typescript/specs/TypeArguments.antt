@@ -30,7 +30,7 @@ pub data Arguments (a : Parser) : Parser → Step → Type 0 where
         Expect 32 x b r → Arguments a b r
 
 abbrev pub Angle : Parser → Type 0
-Angle a = (a.token.kind ≡ 30) ⊎ (a.token.kind ≡ 48)
+Angle a = a.javascript ≡ false × ((a.token.kind ≡ 30) ⊎ (a.token.kind ≡ 48))
 
 abbrev pub Decision : Bool → Parser → Step → Bool → Type 0
 Decision heritage p r answer =

@@ -246,6 +246,14 @@ const required = {
     stages: 'RouteProduction.Raw source.now tsx result',
     interpreted: 'FileViewProof.RawAgreement source.now tsx result'
   }],
+  parse_javascript: ['parser', {
+    run: 'File.JavaScript source.now jsx result',
+    exact: 'FileProof.Exact File.JavaScript source.now jsx result'
+  }],
+  parse_javascript_checked: ['check', {
+    run: 'File.JavaScriptChecked source.now jsx result',
+    exact: 'FileProof.Exact File.JavaScriptChecked source.now jsx result'
+  }],
   parse_declaration_file: ['parser', {
     run: 'DeclarationFile.Parse 256 source.now false result',
     exact: 'FileProof.Exact (DeclarationFile.Parse 256) source.now false result',
