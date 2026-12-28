@@ -134,13 +134,12 @@ Decorated a b = Ready a →
 
 pub decorated : {a b : Parser} → Run (goals.decorated-class a b (Ok tt)) → Decorated a b
 decorated {a} {b} (node (expression-class {p} d _ _ _) next) cur =
-    let scan = next (goals.modifiers false a p (Ok d.1.0)) (inl refl) in
-    let m = mods.collect scan in
-    let pre = m.2 cur.1 in
+    let scan = next (goals.summary false a p (Ok d.1.0)) (inl refl) in
+    let pre = mods.derive scan cur.1 in
     let step = run scan in
-    let call = next (goals.class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) in
+    let call = next (goals.class (mark a) true d.1.0.exported (enter p) (enter b) (Ok tt)) (inr refl) in
     let v = class-result {p = enter p} {b = enter b} (classes.derive call refl)
-        a m.0 pre.0 refl pre.1 pre.2 (advance a p cur step) in
+        a d.1.0 pre.0 refl pre.1 pre.2 (advance a p cur step) in
     (v.0, grind only (v.1, (step.1 cur.0).3), v.2, v.3)
 
 star : {s : List ℕ} {i j : ℕ} {gen : Bool} {v : View} →

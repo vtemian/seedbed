@@ -1022,17 +1022,20 @@ fn decorated_expression(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    if let Err(error) = parse_modifiers(p, false) {
-        if p.end < error.offset && matches!(error.code, 1003 | 1005 | 1109) && !p.at(CLASS_KW) {
-            return Err(Diagnostic { code: 1109, offset: p.end });
+    let flags = match scan_modifiers(p, false) {
+        Ok(flags) => flags,
+        Err(error) => {
+            if p.end < error.offset && matches!(error.code, 1003 | 1005 | 1109) && !p.at(CLASS_KW) {
+                return Err(Diagnostic { code: 1109, offset: p.end });
+            }
+            return Err(error);
         }
-        return Err(error);
-    }
+    };
     if !p.at(CLASS_KW) {
         return Err(Diagnostic { code: 1109, offset: p.end });
     }
     p.enter()?;
-    parse_class(p, mark, true, false)?;
+    parse_class(p, mark, true, flags.exported)?;
     p.leave();
     Ok(())
 }

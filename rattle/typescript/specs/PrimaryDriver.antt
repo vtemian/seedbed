@@ -43,7 +43,7 @@ definition ctor deco a cur inputs hit =
           (d.0, d.1, (decorated at-sign (d.3.0, λ ok. (d.3.3 ok).0) (λ ok. (d.4 ok).0), λ _ j. rw j d.2),
               d.3, λ ok. built {a = a} {b = d.0} (d.4 ok).0 (d.4 ok).1 (grind) (λ eq. grind only (eq, at-sign)))
       | inr keyword ↦
-          let d = classes.enter-class (mark a) a ready lower in
+          let d = classes.enter-class (mark a) false a ready lower in
           (d.0, d.1, (class keyword (descend {p = a} cur (grind only (keyword))) d.4 (λ ok. (d.5 ok).0),
               λ _ j. rw j d.2), d.3, λ ok.
               built {a = a} {b = d.0} (d.5 ok).0 (d.5 ok).1 (grind) (λ eq. grind only (eq, keyword)))

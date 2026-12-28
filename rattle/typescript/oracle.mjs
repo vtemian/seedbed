@@ -1076,7 +1076,9 @@ function generatedFixtures(test, recovery = false) {
       ['@d class C {}', '@a @b class {}', '@d(1) class C {}', '@a.b class {}',
         '@1 class {}', '@d abstract class {}', '@d export @b class {}', '@@d class {} class {}',
         '@d() class<T> {}', '@(d[0]) class {}', '@d?.[0] class {}', '@d(x[0]) class {}',
-        '@d class C { m(x:T) {} }', '@d class extends A {}'],
+        '@d class C { m(x:T) {} }', '@d class extends A {}',
+        '@d class { [await(p)]() {} }', '@d export class { [await(p)]() {} }',
+        '@d class extends B(await(p)) {}', '@d export class extends B(await(p)) {}'],
       ['@', '@   ', '@@', '@d', '@d   f', '@d  function f() {}', '@d async function f() {}',
         '@d abstract', '@@d class {}', '@d class C', '@class', '@d(1) x', '@d + 1']
     ]

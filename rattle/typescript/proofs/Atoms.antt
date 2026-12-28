@@ -421,19 +421,19 @@ parser-expression-decorated_expression-returns-then-not-at-2-clause-derivation k
 pub parser-expression-decorated_expression-returns-in_err-enter-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-enter-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-enter-clause-derivation known =
-    links.decorated (method.class-depth {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.class-depth {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-clause-derivation :
     needs.parser-expression-decorated_expression-returns-clause-derivation-goal
 parser-expression-decorated_expression-returns-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-clause-compiler :
