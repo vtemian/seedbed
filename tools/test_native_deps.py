@@ -44,3 +44,75 @@ class ProofDependencies(unittest.TestCase):
         self.file.write_text(self.file.read_text().replace("true", "false"))
         with self.assertRaisesRegex(ValueError, "differ from draft"):
             native_deps.collect(self.root, self.out, self.roots, [])
+
+    def test_function_parts_index_includes_secondary_names_and_rejects_duplicates(self):
+        first = "SeedbedPython.FunsPart022"
+        second = "SeedbedPython.FunsPart023"
+        with self.assertRaisesRegex(ValueError, "missing checked function"):
+            native_deps.parts(self.root)
+        self.module(first, dict(declaration("loop"), names=["loop-eq_def"]))
+        self.module(second, declaration("finish"))
+        self.assertEqual(native_deps.parts(self.root), {"loop": first, "loop-eq_def": first, "finish": second})
+        self.module(second, declaration("loop-eq_def"))
+        with self.assertRaisesRegex(ValueError, "ambiguous declaration loop-eq_def"):
+            native_deps.parts(self.root)
+
+    def test_resolves_multiline_imports_by_original_name_and_keeps_aliases(self):
+        self.module("SeedbedPython.FunsPart022", declaration("loop"))
+        self.module("SeedbedPython.FunsPart023", declaration("loop-eq_def"), declaration("finish"))
+        parts = native_deps.parts(self.root)
+        unchanged = """from ml.Spec.Lex use unused
+from ml.SeedbedPython.FunsPart023 use finish,
+    loop-eq_def as proof
+"""
+        self.assertEqual(native_deps.resolve(unchanged, parts), unchanged)
+        text = """from ml.SeedbedPython.FunsPart022 use loop, loop-eq_def as proof,
+    finish as done
+
+result = proof loop done
+"""
+        expected = """from ml.SeedbedPython.FunsPart022 use loop
+from ml.SeedbedPython.FunsPart023 use loop-eq_def as proof, finish as done
+
+result = proof loop done
+"""
+        self.assertEqual(native_deps.resolve(text, parts), expected)
+        self.assertEqual(native_deps.resolve(expected, parts), expected)
+
+    def test_split_namespace_keeps_unmoved_members_and_avoids_name_collisions(self):
+        parts = {"read": "SeedbedPython.FunsPart022", "read-more": "SeedbedPython.FunsPart023"}
+        text = """use ml.SeedbedPython.FunsPart022 as impl
+use ml.Other as impl_FunsPart023
+
+description = "impl.missing"
+call = impl.read (impl.read-more impl.read-more.0) other.impl.read-more new-impl.read-more
+"""
+        expected = """use ml.SeedbedPython.FunsPart022 as impl
+use ml.SeedbedPython.FunsPart023 as impl_FunsPart023_
+use ml.Other as impl_FunsPart023
+
+description = "impl.missing"
+call = impl.read (impl_FunsPart023_.read-more impl_FunsPart023_.read-more.0) other.impl.read-more new-impl.read-more
+"""
+        self.assertEqual(native_deps.resolve(text, parts), expected)
+        self.assertEqual(native_deps.resolve(expected, parts), expected)
+
+    def test_moving_a_whole_namespace_and_reusing_an_existing_binding(self):
+        parts = {"a": "SeedbedPython.FunsPart024", "b": "SeedbedPython.FunsPart023"}
+        text = """use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart023 as late
+check = early.a early.b late.b
+"""
+        expected = """use ml.SeedbedPython.FunsPart024 as early
+use ml.SeedbedPython.FunsPart023 as late
+check = early.a late.b late.b
+"""
+        self.assertEqual(native_deps.resolve(text, parts), expected)
+
+    def test_resolver_rejects_missing_names_and_ambiguous_namespaces(self):
+        for text in ("from ml.SeedbedPython.FunsPart022 use missing as alias",
+                     "use ml.SeedbedPython.FunsPart022 as impl\nx = impl.missing"):
+            with self.assertRaisesRegex(ValueError, "missing declaration missing"):
+                native_deps.resolve(text, {})
+        with self.assertRaisesRegex(ValueError, "ambiguous namespace impl"):
+            native_deps.resolve("use ml.SeedbedPython.FunsPart022 as impl\nuse ml.SeedbedPython.FunsPart023 as impl", {})

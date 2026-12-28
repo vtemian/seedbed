@@ -46,14 +46,14 @@ ROOTS = (
     ("Proofs.CheckedFileTokenize", "tokenize_then_parse_checked_correct"),
     ("Proofs.CheckedFile", "CheckedAgrees"),
     ("Proofs.Parser.File", "parse-file_correct"),
-    ("SeedbedPython.FunsPart022", "plain-block-loop-eq_def"),
-    ("SeedbedPython.FunsPart022", "triple_block-eq_1"),
+    (port_chunks.MODULE, "plain-block-loop-eq_def"),
+    (port_chunks.MODULE, "triple_block-eq_1"),
     ("Proofs.Lexical.LineLoop", "tokenize_correct"),
-    ("SeedbedPython.FunsPart023", "tokenize-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "constant-word-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "check-fields-loop-eq_def"),
+    (port_chunks.MODULE, "tokenize-loop-eq_def"),
+    (port_chunks.MODULE, "constant-word-loop-eq_def"),
+    (port_chunks.MODULE, "check-fields-loop-eq_def"),
     ("Proofs.Lexical.LineStart", "usize_bne"),
-    ("SeedbedPython.FunsPart023", "lex_dedents_loop-eq_def"),
+    (port_chunks.MODULE, "lex_dedents_loop-eq_def"),
     ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
@@ -69,7 +69,7 @@ ROOTS = (
     ("Proofs.Lexical.DeclarationScan", "in_run-eq"),
     ("Proofs.Lexical.DeclarationScan", "scan-run-eq"),
     ("Proofs.Lexical.DeclarationScan", "spec_src-length"),
-    ("SeedbedPython.FunsPart023", "tokenize"),
+    (port_chunks.MODULE, "tokenize"),
     ("Proofs.Lexical.SourceText", "check-text-eq"),
     ("Proofs.Lexical.SourceText", "lsc_nil"),
     ("Proofs.Lexical.SourceText", "lsc_none"),
@@ -78,7 +78,7 @@ ROOTS = (
     ("Proofs.Lexical.SourceText", "shift_err-zero"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
-    ("SeedbedPython.FunsPart001", "decode"),
+    (port_chunks.MODULE, "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -90,17 +90,17 @@ ROOTS = (
     ("Proofs.Lexical.Decode", "second_in_range_iff"),
     ("Proofs.Lexical.StartState", "has_bom_eq"),
     ("Proofs.Lexical.StartState", "bom_get_d"),
-    ("SeedbedPython.FunsPart023", "lex-newline"),
+    (port_chunks.MODULE, "lex-newline"),
     ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
     ("Proofs.Lexical.LineBlanks", "newline_at"),
-    ("SeedbedPython.FunsPart023", "lex-comment"),
+    (port_chunks.MODULE, "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
-    ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
-    ("SeedbedPython.FunsPart001", "is_continuation"),
-    ("SeedbedPython.FunsPart023", "interpolation"),
-    ("SeedbedPython.FunsPart022", "prefix_letter"),
-    ("SeedbedPython.FunsPart022", "prefix_radix"),
-    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-string-literal"),
+    (port_chunks.MODULE, "seedbed_python-lexer-emit"),
+    (port_chunks.MODULE, "is_continuation"),
+    (port_chunks.MODULE, "interpolation"),
+    (port_chunks.MODULE, "prefix_letter"),
+    (port_chunks.MODULE, "prefix_radix"),
+    (port_chunks.MODULE, "seedbed_python-lexer-string-literal"),
     ("Proofs.Lexical.Decode", "byte_at_get_d"),
     ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
     ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
@@ -124,16 +124,16 @@ ROOTS = (
     ("Proofs.CheckedFileChain", "check_correct"),
     ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
     ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
-    ("SeedbedPython.FunsPart023", "repeat-statement-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-identifiers-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-optional-list-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "Tree-push-cmp-operators-loop-eq_def"),
-    ("SeedbedPython.FunsPart023", "empty-memo"),
-    ("SeedbedPython.FunsPart022", "max_tokens-eq_1"),
-    ("SeedbedPython.FunsPart023", "start_parser"),
-    ("SeedbedPython.FunsPart023", "parse_checked"),
-    ("SeedbedPython.FunsPart023", "parse-rule"),
+    (port_chunks.MODULE, "repeat-statement-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-list-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-identifiers-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-optional-list-loop-eq_def"),
+    (port_chunks.MODULE, "Tree-push-cmp-operators-loop-eq_def"),
+    (port_chunks.MODULE, "empty-memo"),
+    (port_chunks.MODULE, "max_tokens-eq_1"),
+    (port_chunks.MODULE, "start_parser"),
+    (port_chunks.MODULE, "parse_checked"),
+    (port_chunks.MODULE, "parse-rule"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -155,6 +155,9 @@ def validate(folder, result):
 
 def library(result, target):
     tree = result / "tree"
+    parts = native_deps.parts(result)
+    roots = [(parts[name] if module == port_chunks.MODULE else module, name)
+             for module, name in ROOTS]
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         src = base / "src"
@@ -165,12 +168,14 @@ def library(result, target):
                 shutil.copytree(tree / "src" / name, src / name)
             file = f"{name}.antt"
             shutil.copyfile(tree / "src" / file, src / file)
-        modules = native_deps.collect(result, src, ROOTS, PARTS)
+        modules = native_deps.collect(result, src, roots, PARTS)
         xid = native_deps.path(src, "Proofs.Lexical.Xid")
-        arrays = native_deps.path(src, "SeedbedPython.FunsPart022")
-        xid.write_text(native_xid.accelerate(xid.read_text(), arrays.read_text()))
+        pages = {module for name, module in parts.items() if re.fullmatch(r"xid_(?:start|continue)_\d", name)}
+        arrays = "\n\n".join(native_deps.path(src, module).read_text() for module in sorted(pages))
+        xid.write_text(native_xid.accelerate(xid.read_text(), arrays))
         (src / "Lib.antt").write_text("".join(f"pub mod {name}\n" for name in [*LIBRARIES, *modules]))
         link.library(base, target)
+    return parts
 
 
 def contract(target, file, function, arg, clause, model, proof, *, specs="Results", reuse=False):
@@ -8992,7 +8997,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
-    library(result, target)
+    parts = library(result, target)
     link.build_file(target)
     types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
     draft = result / "out/draft"
@@ -9468,6 +9473,10 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
         keyword_lookup(target, table=True)
     if select_sign:
         native_keywords.install_sign(target)
+    for file in specs.glob("*.antt"):
+        text = file.read_text()
+        if "ml.SeedbedPython.FunsPart" in text:
+            file.write_text(native_deps.resolve(text, parts))
 
 
 def quoted(build):
