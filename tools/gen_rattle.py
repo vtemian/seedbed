@@ -12,6 +12,87 @@ import gen_xid
 ROOT = Path(__file__).resolve().parent.parent / "rattle/python"
 
 
+def xid_files() -> tuple[str, str]:
+    runtime = ["ghost { use Rattle.seedbed_python.specs.XidData as xid };"]
+    spec = [
+        "from Rattle.seedbed_python.specs.Names use Contains, Rows, Sorted",
+        "from Rattle.seedbed_python.specs.Xid use Included, Table, certify, choose, covered, either, join, selected",
+        "from RattleGenerated.Prelude use cond, ltb, refl, ℕ, ◌↔◌, ◌⊎◌",
+        "from std.List use [], ◌∷◌",
+    ]
+    limits_by_role = {}
+    for role, test in (("start", gen_xid.is_start), ("continue", gen_xid.is_continue)):
+        rows = gen_xid.ranges(test)
+        name = f"XID_{role.upper()}"
+        header, body = gen_xid.table(name, rows).split(" {\n", 1)
+        runtime.append(f"#[total]\n{header}\n    ensures selection {{ result.now ≡ xid.{role} code }}\n{{\n{body}")
+        size = gen_xid.CHUNK
+        parts = [rows[i:i + size] for i in range(0, len(rows), size)]
+        bounds = [0, *(part[0][0] for part in parts[1:]), 2**32]
+        limits_by_role[role] = bounds
+        selection = []
+        sorted_parts = []
+        for i, part in enumerate(parts):
+            block = f"{role}_{i}"
+            limits = f"{bounds[i]} {bounds[i + 1]}"
+            spec.extend(["", f"abbrev pub {block} : Rows", f"{block} = ["])
+            for j in range(0, len(part), 5):
+                group = ", ".join(f"({a}, {b})" for a, b in part[j:j + 5])
+                spec.append("    " + group + ("," if j + 5 < len(part) else ""))
+            spec.extend(["]", "", f"pub {block}_valid : Table {limits} {block}",
+                         f"{block}_valid = certify {limits} {block} refl"])
+            if i + 1 < len(parts):
+                selection.append(f"cond (ltb code {bounds[i + 1]}) {block} (")
+                sorted_parts.append(f"choose (ltb code {bounds[i + 1]}) {block}_valid.0 (")
+            else:
+                selection.append(block + ")" * i)
+                sorted_parts.append(f"{block}_valid.0" + ")" * i)
+        spec.extend(["", f"abbrev pub {role} : ℕ → Rows", f"{role} code =",
+                     *("    " + line for line in selection), "",
+                     f"pub {role}_sorted : (code : ℕ) → Sorted ({role} code)",
+                     f"{role}_sorted code =", *("    " + line for line in sorted_parts)])
+        spec.extend(xid_membership(role, bounds))
+    spec.extend(xid_inclusion(limits_by_role["start"], limits_by_role["continue"]))
+    return "\n".join(runtime), "\n".join(spec) + "\n"
+
+
+def xid_membership(role: str, bounds: list[int]) -> list[str]:
+    # Membership in the union has no branch conditions or lookup algorithm.
+    spec = []
+    names = [f"{role}_{i}" for i in range(len(bounds) - 1)]
+    for i, name in enumerate(names):
+        spec.extend(["", f"{name}_in : Included {name} {role}",
+                     f"{name}_in = selected {role} {bounds[i]} {bounds[i + 1]} "
+                     f"{name} {name}_valid (λ c lo hi. grind only (lo, hi))"])
+    spec.extend(["", f"abbrev pub {role.title()} : ℕ → Type 0", f"{role.title()} c =",
+                 "    " + " ⊎\n    ".join(f"Contains {name} c" for name in names), "",
+                 f"pub {role}_iff : (c : ℕ) → Contains ({role} c) c ↔ {role.title()} c",
+                 f"{role}_iff c ="])
+    for i, upper in enumerate(bounds[1:-1]):
+        spec.append(f"    join (ltb c {upper}) ({names[i]}_in c) (")
+    spec.append(f"    (λ h. h, {names[-1]}_in c)" + ")" * (len(names) - 1))
+    return spec
+
+
+def xid_inclusion(starts: list[int], continuations: list[int]) -> list[str]:
+    # Each start block fits in a pair of adjacent continuation blocks.
+    # AnTT checks containment of every interval and the selection boundaries.
+    if len(continuations) != len(starts) + 1:
+        raise ValueError("review the XID continuation blocks for this Unicode version")
+    spec = []
+    for i in range(len(starts) - 1):
+        name = f"start_{i}"
+        spec.extend(["", f"{name}_sub : Included {name} continue",
+                     f"{name}_sub = covered {name} continue_{i} continue_{i + 1} "
+                     f"continue_{i}_in continue_{i + 1}_in refl"])
+    spec.extend(["", "pub continue_of_start : (c : ℕ) → Start c → Continue c",
+                 "continue_of_start c h = (continue_iff c).0 ("])
+    for i in range(len(starts) - 2):
+        spec.append(f"    either (start_{i}_sub c) (")
+    spec.append(f"    start_{len(starts) - 2}_sub c" + ")" * (len(starts) - 2) + " h)")
+    return spec
+
+
 def list_contract(tree: str, method: str, field: str) -> str:
     start = tree.index(f"    pub fn push_{method}(")
     body = tree.index(" {", start)
@@ -54,13 +135,15 @@ def tree_contracts(tree: str) -> str:
 
 
 def outputs() -> dict[Path, str]:
+    xid, xid_data = xid_files()
     definitions = gen_tree.read_module(gen_tree.SOURCE.read_text())
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
     dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
-        ROOT / "src/lexer/xid.rt": gen_xid.render().replace("pub(super) fn ", "#[total]\npub(super) fn "),
+        ROOT / "src/lexer/xid.rt": xid,
+        ROOT / "specs/XidData.antt": xid_data,
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
         dispatch: dispatch_text.replace(
