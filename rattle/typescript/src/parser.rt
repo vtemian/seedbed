@@ -693,14 +693,17 @@ impl<'a> Parser<'a> {
             self.new.end ≡ self.old.token.end
         }
     {
-        let mark = self.mark();
-        let prior = self.error;
-        let identifier = kind == IDENTIFIER && self.token.code == 0;
-        self.bump();
-        if identifier {
-            self.error = prior;
+        let first = self.nodes.len();
+        self.nodes.push(Node { kind, start: self.token.start, end: self.token.end, first });
+        // An identifier accepts keyword escapes. For other leaves, only
+        // keywords, lexical errors and a minus before octal need bump.
+        if self.token.code == 0 && self.token.kind != MINUS
+            && (kind == IDENTIFIER || self.token.kind < BREAK_KW || self.token.kind > DEFER_KW)
+        {
+            self.reset(self.token.end);
+        } else {
+            self.bump();
         }
-        self.finish(mark, kind);
     }
 
     #[total]
@@ -1245,6 +1248,27 @@ mod tests {
         check(b"\n**", true, 43, 1, 1, 3, true);
         check(b"\n**=", true, 68, 1, 1, 4, true);
         check(b"\n* T", false, 42, 1, 1, 2, true);
+    }
+
+    #[test]
+    fn emitting_a_leaf_preserves_its_span_and_diagnostic_order() {
+        let (mut p, _) = pass(b"", false, true, &[], false);
+        p.source = b"\\u0069f \\u0074rue -01";
+        p.reset(0);
+        let first = p.nodes.len();
+        p.ident().unwrap();
+        assert_eq!(p.nodes[first].kind, super::IDENTIFIER);
+        assert_eq!(p.nodes[first].first, first);
+        assert_eq!(p.nodes[first].start, 0);
+        assert_eq!(p.nodes[first].end, 7);
+        assert!(p.error.is_none());
+        p.leaf();
+        assert!(matches!(p.error, Some(e) if e.code == 1260 && e.offset == 8));
+        p.leaf();
+        assert_eq!(p.token.code, 1121);
+        assert_eq!(p.token.offset, 18);
+        p.leaf();
+        assert!(matches!(p.error, Some(e) if e.code == 1260 && e.offset == 8));
     }
 
     #[test]
