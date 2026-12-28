@@ -1,0 +1,62 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Text.Char use is_ascii_digit, to_ascii_lowercase
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, token, End, unique
+
+abbrev pub digit : ℕ → ℕ
+digit c = cond (is_ascii_digit c) (c - 48)
+    (cond (ltb 96 c && ltb c 103) (c - 87) (cond (ltb 64 c && ltb c 71) (c - 55) 16))
+
+abbrev pub part : ℕ → ℕ → List ℕ → ℕ → Bool
+part base start s i =
+    ltb (digit (byte s i)) base ||
+    (ltb start i && eqb (byte s i) 95 && ltb (digit (byte s (i + 1))) base)
+
+abbrev pub Digits : List ℕ → ℕ → ℕ → ℕ → Type 0
+Digits s base i = End (part base i) s i
+
+abbrev pub radix : List ℕ → ℕ → ℕ
+radix s i =
+    let c = to_ascii_lowercase (byte s (i + 1)) in
+    let r = cond (eqb c 120) 16 (cond (eqb c 98) 2 (cond (eqb c 111) 8 10)) in
+    cond (eqb (byte s i) 48 && ltb (digit (byte s (i + 2))) r) r 10
+
+abbrev pub start : List ℕ → ℕ → ℕ
+start s i = cond (eqb (radix s i) 10) i (i + 2)
+
+abbrev pub Whole : List ℕ → ℕ → ℕ → Type 0
+Whole s i = Digits s (radix s i) (start s i)
+
+pub whole : {s : List ℕ} {i a b : ℕ} → Whole s i a → Whole s i b → a ≡ b
+whole {s} {i} = unique {test = part (radix s i) (start s i)}
+
+abbrev dot : List ℕ → ℕ → Bool
+dot s i = eqb (byte s i) 46
+
+abbrev pub Fraction : List ℕ → ℕ → ℕ → Type 0
+Fraction s i j = (dot s i ≡ true → Digits s 10 (i + 1) j) × (dot s i ≡ false → j ≡ i)
+
+abbrev power : List ℕ → ℕ → ℕ
+power s j = let b = byte s (j + 1) in cond (eqb b 43 || eqb b 45) (j + 2) (j + 1)
+
+abbrev exponent : List ℕ → ℕ → Bool
+exponent s j = eqb (to_ascii_lowercase (byte s j)) 101 && is_ascii_digit (byte s (power s j))
+
+abbrev pub Float : List ℕ → ℕ → ℕ → Option ℕ → Type 0
+Float s i j out =
+    (exponent s j ≡ true → (k : ℕ) × Digits s 10 (power s j) k × out ≡ Some k) ×
+    (exponent s j ≡ false → out ≡ cond (dot s i) (Some j) None)
+
+pub fraction : {s : List ℕ} {i a b : ℕ} → Fraction s i a → Fraction s i b → a ≡ b
+fraction {s} {i} {a} {b} x y =
+    let d : dot s i ≡ true → a ≡ b = λ h. unique {test = part 10 (i + 1)} (x.0 h) (y.0 h) in
+    grind only (d, x.1, y.1)
+
+pub float : {s : List ℕ} {i j : ℕ} {a b : Option ℕ} → Float s i j a → Float s i j b → a ≡ b
+float {s} {i} {j} {a} {b} x y =
+    let d : exponent s j ≡ true → a ≡ b = λ h.
+        grind only ((x.0 h).2, (y.0 h).2, unique {test = part 10 (power s j)} (x.0 h).1 (y.0 h).1) in
+    grind only (d, x.1, y.1)

@@ -7,6 +7,8 @@ from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
 from Rattle.seedbed_php.specs.Tags use text
 from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
+from Rattle.seedbed_php.crate.given use number-digits-given
+from Rattle.seedbed_php.specs.Number use part
 from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
 from Rattle.seedbed_php.specs use Prefix, TokenPrefix
 from Rattle.seedbed_php.specs.Forest use Remaining
@@ -77,5 +79,11 @@ lexer-html = record {
 abbrev pub lexer-skip {𝓁} : lexer-skip-given {𝓁, _}
 lexer-skip = record {
   loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × Skipped now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub number-digits {𝓁} : number-digits-given {𝓁, _}
+number-digits = record {
+  loop-i = λ now. bytes.Prefix (part now.args.base now.args.start) now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }

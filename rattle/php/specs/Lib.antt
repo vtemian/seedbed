@@ -1,4 +1,5 @@
 pub mod Bytes
+pub mod Number
 pub mod Path
 pub mod Tags
 pub mod Trivia
