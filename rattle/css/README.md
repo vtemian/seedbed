@@ -60,11 +60,15 @@ parser or tokenizer returns that answer if and only if its grammar derives it.
   Replaying these derivations proves uniqueness. Replay uses the input length
   for scanning, the token count for parsing and the remaining stack height
   for implicit closes. The grammar imposes no fixed nesting limit.
+- [Shape.Exact](specs/Shape.antt) proves that the raw rows of `parse` have a
+  unique recursive interpretation even before checking spans. The stylesheet
+  is the only root and EOF is its last child. The proof tracks [open subtrees](specs/Segments.antt)
+  across pushes, matching closers and EOF recovery.
 - [Checked.Exact](specs/Checked.antt) covers both outcomes of `parse_checked`.
   A successful result is the raw derivation satisfying [Tree.File](specs/Tree.antt)
   and has a [unique recursive interpretation](specs/Forest.antt). `None` is
-  equivalent to absence of such an interpretation. This theorem leaves open
-  whether the structural check can ever fail on the parser's own output.
+  equivalent to the absence of a tree satisfying both requirements. Whether
+  the structural check always accepts the parser's own output remains open.
 
 The proofs concern this generic syntax and recovery policy. Agreement with
 external CSS implementations is tested separately.

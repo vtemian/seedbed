@@ -5,6 +5,7 @@ use crate::name::{at, letter, spells};
 use crate::{Token, tokenize};
 
 ghost { use Rattle.seedbed_css.specs.Lookahead as look };
+ghost { use Rattle.seedbed_css.specs.Shape as shape };
 ghost { use Rattle.seedbed_css.specs.File as grammar };
 ghost { use Rattle.seedbed_css.specs.Actions as action };
 ghost { use Rattle.seedbed_css.specs.Frames as frames };
@@ -286,6 +287,7 @@ pub fn parse(source: &[u8]) -> Vec<Node>
     ensures { tree.Source result (length source.now) }
     ensures exact { grammar.Exact source.now result }
     ensures computed { result ≡ grammar.parse source.now }
+    ensures recursive { shape.Exact source.now result }
 {
     let tokens = tokenize(source);
     let mut rows = build(source, &tokens);

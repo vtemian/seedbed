@@ -4,6 +4,7 @@ use Rattle.seedbed_css.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_css.specs.Tokens use at
 use Rattle.seedbed_css.specs.Checked as checked
+use Rattle.seedbed_css.specs.Shape as shape
 use Rattle.seedbed_css.specs.File as grammar
 use Rattle.seedbed_css.specs.Actions as action
 use Rattle.seedbed_css.specs.Frames as frames
@@ -79,6 +80,12 @@ pub parser-parse-returns-clause-computed : needs.parser-parse-returns-clause-com
 parser-parse-returns-clause-computed known =
     let tokens : known.tokenize-tokens.result ≡ known.deref.result.now = grind in
     grammar.agrees (known.tokenize-tokens.result, known.build-rows.result,
+        known.tokenize-tokens.ensures.exact.0, rw tokens known.build-rows.ensures.derived, grind with_elements)
+
+pub parser-parse-returns-clause-recursive : needs.parser-parse-returns-clause-recursive-goal
+parser-parse-returns-clause-recursive known =
+    let tokens : known.tokenize-tokens.result ≡ known.deref.result.now = grind in
+    shape.exact (known.tokenize-tokens.result, known.build-rows.result,
         known.tokenize-tokens.ensures.exact.0, rw tokens known.build-rows.ensures.derived, grind with_elements)
 
 pub check-parse_checked-returns-clause-exact : needs.check-parse_checked-returns-clause-exact-goal
