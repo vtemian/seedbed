@@ -2020,18 +2020,31 @@ These counts are separate from the function contracts and compiler inventory.
 non-EOF step expands the top-level statement at the active await context
 and supplies a grammar tree for every requested child. A successful step
 must advance the token start to continue. Otherwise the file stops with
-TS1128 or the current token error. A failed statement keeps its own
-diagnostic. EOF closes the file around the statements and the EOF node.
+TS1128 or the current token error. The series records a failed statement's
+diagnostic. File reporting may give a stored diagnostic precedence over
+it. EOF closes the file around the statements and the EOF node.
 
-An ordinary file includes the initial pass, a retry when required and
-the final pass using the chosen await schedule. Each pass has its own
-statement evidence, including the failed statement that triggered a
-retry. A declaration file starts directly with an empty schedule. Both
-the attempts and the final pass require TypeScript mode even in TSX.
+An ordinary file has statement evidence for the initial pass, a retry
+when required and the final result under the chosen await schedule.
+This includes the failed statement that triggered a retry. The parser
+can reuse a previous result when the schedule is empty. A declaration
+file starts directly with an empty schedule. Both the attempts and the
+final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
 structural check rules. The same 27 pending child bodies remain.
+
+[FileContract.Verified](specs/FileContract.antt) is a postcondition on
+`parse`, `parse_checked`, `parse_declaration_file` and
+`parse_declaration_file_checked`. A proposed result equals the actual
+one exactly when the corresponding file grammar derives it at limit
+256. This covers diagnostics as well as successful trees. An ordinary
+result persists at all larger limits and is the unique ordinary result
+across finite limits. An exhaustion result excludes any ordinary result
+at a smaller limit. With at least seven plus eight times the byte length
+in available depth, the grammar rules out exhaustion. The checked
+entries include tree structure checks. Later syntax checks are separate.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
 with `in` enabled. After success, it restores the outer flag before
