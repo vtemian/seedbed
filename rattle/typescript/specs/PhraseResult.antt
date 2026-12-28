@@ -1,7 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ◌≡◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name, destructure, target, element, declaration
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name, destructure, target, element, declaration,
+    namespace-body, decoration
+from Rattle.seedbed_typescript.specs.DecoratorProof use at as starts-at
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
+use Rattle.seedbed_typescript.specs.NamespaceFields as fields
 use Rattle.seedbed_typescript.specs.MemberBudget as members
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
@@ -122,3 +127,28 @@ declared {cap} {a} {b} {r} d =
     conclude declaration a
         (λ limit c s proof. agreement limit {g = declaration a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d (members.declared cap a)
+
+abbrev pub Namespace : ℕ → Mark → ℕ → Parser → Parser → Step → Type 0
+Namespace cap m k a b r =
+    Checked (namespace-body m k) cap a b r (Ready cap 1 a) ×
+    (r ≡ Ok tt → fields.Meaning cap m k a b)
+
+pub namespace : {cap : ℕ} {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    Run cap (namespace-body m k a b r) → namespaces.Kind cap k a → Namespace cap m k a b r
+namespace {cap} {m} {k} {a} {b} {r} d kind =
+    (conclude (namespace-body m k) a
+        (λ limit c s proof. agreement limit {g = namespace-body m k a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (binding.module-body cap m k a kind),
+     λ ok. fields.derive cap (rw ok at d))
+
+abbrev pub Decorator : ℕ → Parser → Parser → Step → Type 0
+Decorator cap a b r = Checked decoration cap a b r (Ready cap 1 a)
+
+pub decorator : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (decoration a b r) → Decorator cap a b r
+decorator {cap} {a} {b} {r} d =
+    conclude decoration a
+        (λ limit c s proof. agreement limit {g = decoration a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (members.decorator cap a (starts-at cap (project d)))

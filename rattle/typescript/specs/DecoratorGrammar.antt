@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌
+mod DecoratorGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Exhausted, enter, mark, close
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, chain
+from Rattle.seedbed_typescript.specs.Roots use Builds, Left
+from Rattle.seedbed_typescript.specs.TerminalDecision use next
+
+abbrev pub Reserved : Parser → Type 0
+Reserved p = p.in_async ≡ true × p.token.kind ≡ 135 × p.token.code ≡ 0
+
+abbrev pub Prepare : Parser → Parser → Type 0
+Prepare p q =
+    (Reserved p → q ≡ record p { token = record p.token { code = 1109; offset = p.token.start } }) ×
+    (¬ Reserved p → q ≡ p)
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a q = a.token.kind ≡ 60 × a.depth < cap × Prepare (next (enter a)) q
+
+abbrev pub End : Parser → Parser → Parser → Parser → Step → Type 0
+End a q x b (Ok _) = x.depth ≡ q.depth × Builds Left q x × enter b ≡ close (mark a) 171 x
+End _ _ x b (Err _) = b ≡ x
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    limited : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 60 → cap ≤ a.depth →
+        Exhausted a b e → Match a b (Err e)
+    operand : {q x b : Parser} {r : Step} → Start a q → Frame q x → End a q x b r → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls (limited _ _ _) = empty
+calls (operand {q} {x} {r = r} _ _ _) = one (chain false false true q x r)

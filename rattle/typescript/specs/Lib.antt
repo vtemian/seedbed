@@ -163,6 +163,9 @@ pub mod PatternGrammar
 pub mod PatternCorrespondence
 pub mod DeclarationGrammar
 pub mod DeclarationCorrespondence
+pub mod NamespaceGrammar
+pub mod DecoratorGrammar
+pub mod NamespaceCorrespondence
 pub mod VariableListGrammar
 pub mod VariableListProduction
 pub mod VariableListAgreement

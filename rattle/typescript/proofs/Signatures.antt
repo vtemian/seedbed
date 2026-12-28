@@ -274,6 +274,21 @@ parser-declaration-decorator-returns-clause-derivation known =
     links.checked-decorator (rule.decorated {p = known.borrow-bump.new} {x = known.borrow-parse_left.new}
         (grind) (grind with_elements) (grind)) (grind with_elements)
 
+pub parser-declaration-decorator-returns-in_err-enter-clause-grammar :
+    needs.parser-declaration-decorator-returns-in_err-enter-clause-grammar-goal
+parser-declaration-decorator-returns-in_err-enter-clause-grammar known =
+    checked-phrase.decorator (parser-declaration-decorator-returns-in_err-enter-clause-derivation known).1
+
+pub parser-declaration-decorator-returns-in_err-parse_left-clause-grammar :
+    needs.parser-declaration-decorator-returns-in_err-parse_left-clause-grammar-goal
+parser-declaration-decorator-returns-in_err-parse_left-clause-grammar known =
+    checked-phrase.decorator (parser-declaration-decorator-returns-in_err-parse_left-clause-derivation known).1
+
+pub parser-declaration-decorator-returns-clause-grammar :
+    needs.parser-declaration-decorator-returns-clause-grammar-goal
+parser-declaration-decorator-returns-clause-grammar known =
+    checked-phrase.decorator (parser-declaration-decorator-returns-clause-derivation known).1
+
 pub parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation :
     needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation-goal
 parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation known =

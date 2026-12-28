@@ -2005,13 +2005,14 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-two of the 54 goal constructors have separate bodies
+statement series. Twenty-four of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure` and `declaration`. The other 32 use `pending`, which keeps
-their local derivation and checks their children recursively.
+`destructure`, `declaration`, `namespace-body` and `decoration`. The other 30 use
+`pending`, which keeps their local derivation and checks their children
+recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4009,6 +4010,40 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[NamespaceGrammar](specs/NamespaceGrammar.antt) distinguishes dotted
+names, quoted external modules and global augmentations. A dot starts a
+new declaration at the next name. An ambient declaration may end with a
+semicolon. A braced declaration encloses a module block whose statement
+prefix stops at a closing brace or EOF. EOF still requires a closing
+brace and yields a diagnostic.
+[NamespaceCorrespondence](specs/NamespaceCorrespondence.antt) proves the
+eight outcomes against the parser. Reusing the outer mark after a dot
+or emitting an ordinary block in place of a module block broke both
+directions of the proof.
+
+[PhraseResult.Namespace](specs/PhraseResult.antt) covers the twelve
+exits of `module`. Under its kind precondition, `Ready cap 1` suffices to
+avoid exhaustion. The result also characterizes the grammar at the
+actual limit and gives stability of ordinary outcomes. On success
+[NamespaceFields](specs/NamespaceFields.antt) recovers the child rows
+given the earlier root mark, its prefix and a valid cursor. Changing
+the body to read file-level statements broke the implementation proof.
+
+[DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
+token after `@`. In an await context, an unflagged `await` carries TS1109
+at its start. Existing token diagnostics keep their code and offset.
+The grammar requests a left-hand side in decorator mode, propagates
+failure and wraps a successful operand in a Decorator node. The
+diagnostic can remain pending through a successful operand, so an
+abandoned speculative parse can discard it. This differs from the Lean
+rule that rejects the reserved operand immediately.
+
+[PhraseResult.Decorator](specs/PhraseResult.antt) characterizes all three
+returns from `decorator` at its actual limit. An ordinary result persists
+at higher limits and `Ready cap 1` rules out exhaustion. On success
+[DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
+span to the first significant token after `@` through the decorator end.
 
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.

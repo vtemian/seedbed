@@ -21,8 +21,8 @@ parse_jsx	composition	derivation=Links.JsxElement,compiler=JsxTree.Meaning	JsxEl
 parse_declaration	composition	derivation=Links.Declaration,origin=DeclarationKinds.CheckedOrigin,choice=ModifiedResult.Whole,grammar=PhraseResult.Declaration	DeclarationDriver.total
 type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDriver.total
 enumeration	composition	derivation=Links.Enum,compiler=EnumAgreement.Meaning	EnumDriver.total
-module	composition	derivation=Links.Module	NamespaceDriver.total
-decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Meaning	DecoratorDriver.total
+module	composition	derivation=Links.Module,grammar=PhraseResult.Namespace	NamespaceDriver.total
+decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Meaning,grammar=PhraseResult.Decorator	DecoratorDriver.total
 scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
 parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
