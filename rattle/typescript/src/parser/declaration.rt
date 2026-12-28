@@ -959,19 +959,21 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
     if p.at(OPEN_PAREN) {
         return Err(p.fail(1441));
     }
-    if !value && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
-        if typed {
-            return Err(p.fail(1442));
-        }
-        if is_name(name) {
-            if p.at(UNKNOWN) && !matches!(name, CONST_KW | LET_KW | VAR_KW | IS_KW) {
-                return Err(p.fail(1434));
-            }
-            let head = if matches!(name, CONST_KW | VAR_KW) { LET_KW } else { name };
-            return Err(name_error(p, head, start));
-        }
+    if p.eat(SEMICOLON) || insert_semicolon(p.kind(), p.line) {
+        return Ok(());
     }
-    p.semi()
+    if !value && !typed && is_name(name) {
+        if p.at(UNKNOWN) && !matches!(name, CONST_KW | LET_KW | VAR_KW | IS_KW) {
+            return Err(p.fail(1434));
+        }
+        let head = if matches!(name, CONST_KW | VAR_KW) { LET_KW } else { name };
+        return Err(name_error(p, head, start));
+    }
+    let code = if typed && !value { 1442 } else { 1005 };
+    if !p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.offset > p.token.start {
+        return Err(Diagnostic { code, offset: p.token.start });
+    }
+    Err(p.fail(code))
 }
 
 #[total]
