@@ -914,6 +914,7 @@ fn class_follower(k: usize, line: bool) -> bool
     matches!(
         k,
         OPEN_BRACKET | OPEN_PAREN | LESS_THAN | EXCLAMATION | COLON | EQUALS | QUESTION | SEMICOLON
+            | MULTI_LINE_COMMENT_TRIVIA
     ) || insert_semicolon(k, line)
 }
 

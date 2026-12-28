@@ -124,6 +124,24 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'member-comment') {
+      const heads = [
+        'type', 'interface', 'module', 'namespace', 'readonly', 'abstract', 'async', 'declare',
+        'public', 'private', 'protected', 'override', 'accessor', 'static', 'get', 'set', 'const',
+        'var', 'is', 'let', 'export', 'default', 'await', 'constructor', 'yield', 'static type',
+        'async type', 'readonly type', 'export default', 'declare readonly', 'const async'
+      ]
+      const broken = ['/*', '/*c*/ /*', '/*\n', '\n/*', '/*c*/ (']
+      for (const ext of ['.ts', '.tsx']) {
+        heads.forEach((head, i) => {
+          broken.forEach((tail, j) => example(`member-comment-${i}-${j}`, `class C{${head} ${tail}}`, 1, ext))
+          const status = head === 'constructor' || head === 'export default' ? 1 : 0
+          example(`member-semi-${i}`, `class C{${head} /*c*/ ;}`, status, ext)
+          example(`member-colon-${i}`, `class C{${head} /*c*/ : X}`, status, ext)
+        })
+      }
+      if (recovery) return
+    }
     if (recovery === 'field-recovery') {
       const accepted = ['declare! T', 'declare? T', 'static declare ! T', 'static declare? T', 'declare! x:T']
       const rejected = [
@@ -3177,7 +3195,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['member-comment', 'field-recovery', 'field-terminator', 'field-names', 'heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
