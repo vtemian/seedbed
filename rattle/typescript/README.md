@@ -3896,6 +3896,18 @@ The grammars for required statement bodies and switch clauses use
 this source test directly. Neither the case list nor the switch
 production needs a depth budget to decide which tokens start a statement.
 
+[StatementRoute](specs/StatementRoute.antt) chooses a child production
+from the current token and source lookahead. For example, `const enum`
+selects a declaration while an ordinary `const` selects bindings.
+An expression is the fallback after excluding fixed statements,
+static imports, declarations and variable starts.
+[RouteAgreement.select](specs/RouteAgreement.antt) gives exactly one
+child for any accepted start other than the empty statement. The
+uniqueness proof applies even without the acceptance assumption.
+Blocks have their own entry path. For each of the other nine targets
+the source rule agrees in both directions with the dispatcher's guard
+on an accepted start.
+
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
 postcondition of `parse_statement`, including returns on child errors.
