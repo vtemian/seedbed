@@ -529,6 +529,7 @@ pub mod TerminalDecision
 pub mod TokenSite
 pub mod TerminalEvidence
 pub mod TokenEvidence
+pub mod HeritageStart
 pub mod SiteEvidence
 pub mod JumpDriver
 pub mod BodyDriver
@@ -611,6 +612,7 @@ pub mod JsxClosingDriver
 pub mod JsxHeadDriver
 pub mod JsxElementDriver
 pub mod HeritageBaseDriver
+pub mod HeritageDecision
 pub mod HeritageDriver
 pub mod MemberPrediction
 pub mod MemberKeyDriver

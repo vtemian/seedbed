@@ -31,6 +31,7 @@ ghost { use Rattle.seedbed_typescript.specs.KeyFields as keys };
 ghost { use Rattle.seedbed_typescript.specs.BindingFields as binding_fields };
 ghost { use Rattle.seedbed_typescript.specs.ConstructorName as ctor };
 ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
+ghost { use Rattle.seedbed_typescript.specs.HeritageStart as heritage_start };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
@@ -769,6 +770,7 @@ fn import_follower(k: usize) -> bool
 #[total]
 fn base_start(p: &Parser) -> bool
     ensures prediction { predict.BaseStart p.now result }
+    ensures lookahead { (result ≡ true) ↔ heritage_start.Start p.now }
 {
     let k = p.kind();
     if k == OPEN_BRACE {
@@ -846,6 +848,7 @@ fn heritage(p: &mut Parser) -> Step
 #[total]
 fn class_name(p: &Parser) -> bool
     ensures prediction { classes.ClassName p.now result }
+    ensures lookahead { (result ≡ true) ↔ heritage_start.Named p.now }
 {
     if p.at(IMPLEMENTS_KW) {
         return p.nth(1) < IDENTIFIER;

@@ -124,6 +124,31 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'heritage-start') {
+      const names = [
+        ['class implements {}', 'class implements<T> {}', 'class implements A {}',
+          'class implements implements {}', 'const C = class implements<T> extends Base<T> {}',
+          'class implements /*c*/ extends T {}'],
+        ['class implements #private {}', 'class implements "x" {}']
+      ]
+      const tails = [
+        ['{}', '{} implements A', '{}, B', '{} extends A', 'implements', 'implements foo',
+          "implements import('y')", 'implements import.meta', "implements import<T>('y')",
+          'implements await(p)', 'implements yield', 'implements `text`', 'import.meta.T', "import('y').A<T>"],
+        ['implements()/x/', 'implements import x', 'implements ...', 'implements @d', 'implements in t',
+          'implements||x', 'implements ? t : x', 'implements as T', '{} + f', '{}.m']
+      ]
+      for (const ext of ['.ts', '.tsx']) {
+        for (const status of [0, 1]) {
+          names[status].forEach((source, i) => example(`class-name-${status}-${i}`, source, status, ext))
+          for (const [j, head] of ['class C', 'interface I'].entries()) {
+            tails[status].forEach((tail, i) => example(`heritage-start-${j}-${status}-${i}`,
+              `${head} extends ${tail} {}`, status, ext))
+          }
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'method-context') {
       const accepted = [
         'const o={async *[await(k)](a=await(x),b=yield(y)){yield await(z)}}',
@@ -3113,7 +3138,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['heritage-start', 'method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

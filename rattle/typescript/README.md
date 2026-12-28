@@ -2485,6 +2485,24 @@ The block proof takes the closing kind as a parameter. Substituting
 an ordinary block (242) for a module block (269) failed at the outer
 declaration's tree equality.
 
+[HeritageStart](specs/HeritageStart.antt) gives the predicates used
+by the `class_name` and `base_start` postconditions. A class can be
+named `implements` unless the next token starts an implements clause.
+Inside a clause, `implements` can start a base when the following
+tokens cannot start an expression. A leading `{` uses the object
+literal test, including the token after an empty object. Other bases
+start with a left-hand-side expression. [HeritageDecision](specs/HeritageDecision.antt)
+proves both equivalences, including the case of `import` after
+`implements`. The token-kind bound excludes impossible scanner results
+when reasoning about arbitrary input states.
+
+The `heritage-start` group covers 64 class and 48 interface cases in
+TS and TSX. In `class implements #private {}`, Rattle treats the
+private identifier as a clause follower and reports TS1109 at byte 17,
+as do TypeScript 5.9.3 and 6.0.3. Lean's `Full.classImplements` uses
+`NameRole.property.accepts`, which excludes a private identifier.
+The two lookahead decisions differ on this input.
+
 [BaseProof](specs/BaseProof.antt) shows that the lookahead for a
 class name or a heritage base has one answer, including ambiguous
 `implements`, `import` and empty object expressions. Each base starts
