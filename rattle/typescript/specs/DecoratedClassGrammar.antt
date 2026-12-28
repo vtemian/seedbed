@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌≡◌, ◌<◌, ◌≤◌, ◌⊎◌
+mod DecoratedClassGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic,
+    parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Step, Exhausted, Root, enter, mark
+from Rattle.seedbed_typescript.specs.Budget cap use Frame
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, summary, class
+
+abbrev pub missing : Parser → Diagnostic
+missing p = record { code = 1109; offset = p.end }
+
+abbrev pub Prefer : Parser → Diagnostic → Type 0
+Prefer p d = ¬ (p.token.kind ≡ 86) × p.end < d.offset ×
+    ((d.code ≡ 1003) ⊎ (d.code ≡ 1005) ⊎ (d.code ≡ 1109))
+
+abbrev pub Winner : Parser → Diagnostic → Diagnostic → Type 0
+Winner p d e = (Prefer p d × e ≡ missing p) ⊎ (¬ Prefer p d × e ≡ d)
+
+abbrev inner : Parser → Step → Parser
+inner b r = elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]
+
+pub data Match (a : Parser) : Parser → Step → Type 0 where
+    failed : {b : Parser} {d e : Diagnostic} → a.token.kind ≡ 60 → Winner b d e → Match a b (Err e)
+    absent : {b : Parser} {e : Diagnostic} → (f : Flags) → a.token.kind ≡ 60 → ¬ (b.token.kind ≡ 86) →
+        e ≡ missing b → Match a b (Err e)
+    limited : {p b : Parser} {e : Diagnostic} → (f : Flags) → a.token.kind ≡ 60 → p.token.kind ≡ 86 →
+        cap ≤ p.depth → Exhausted p b e → Match a b (Err e)
+    entered : {p b : Parser} {r : Step} → (f : Flags) → a.token.kind ≡ 60 → p.token.kind ≡ 86 →
+        p.depth < cap → Frame (enter p) (inner b r) →
+        (r ≡ Ok tt → b.depth ≡ p.depth × Root (mark a) 232 b) → Match a b r
+
+abbrev pub calls : {a b : Parser} {r : Step} → Match a b r → Calls
+calls {a} (failed {b} {d} _ _) = one (summary false a b (Err d))
+calls {a} (absent {b} f _ _ _) = one (summary false a b (Ok f))
+calls {a} (limited {p} f _ _ _ _) = one (summary false a p (Ok f))
+calls {a} (entered {p} {b} {r} f _ _ _ _ _) =
+    both (one (summary false a p (Ok f))) (one (class (mark a) true f.exported (enter p) (inner b r) r))

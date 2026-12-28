@@ -702,7 +702,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     if !fragment {
         tag_name(p, true)?;
         last = p.nodes.len();
-        if p.at(LESS_THAN) && !closing_slash(p) {
+        if p.at(LESS_THAN) && !closing_slash(p) && !p.javascript {
             if let Err(error) = parse_type_arguments(p) {
                 return Err(jsx_type_error(p, name, error));
             }
@@ -772,7 +772,7 @@ mod tests {
         fn check(source: &[u8], code: usize, expected: usize) {
             let (token, line) = significant(source, 1);
             let p = Parser {
-                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true,
+                source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true, javascript: false,
                 error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
                 schedule: &[], left: 0, reparsing: false,
                 doc: false, doc_token: false,

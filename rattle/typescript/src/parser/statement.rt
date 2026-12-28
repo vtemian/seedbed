@@ -373,6 +373,7 @@ fn starts_declaration(p: &Parser) -> bool
         nodes: Vec::new(),
         depth: p.depth,
         tsx: p.tsx,
+        javascript: p.javascript,
         no_in: p.no_in,
         generator: p.generator,
         in_async: p.in_async,

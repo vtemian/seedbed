@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Lexical.Resume
 import Proofs.TypeScript.Parser.DriverStack
 import Proofs.TypeScript.Parser.DriverMemory
 import Proofs.TypeScript.Parser.DriverTokens
@@ -100,6 +101,42 @@ private theorem Around.Shows.eq {w : Around} {a b : reader.Ahead} (h : w.Shows s
   subst seen
   rfl
 
+private theorem scan_seeing_eq (src : reader.Input) [src.Fresh] {b : reader.Ahead}
+    (known : b.Of src.src) : reader.scan (src.seeing b) = reader.scan src := by
+  have fresh := src.seeing_fresh known
+  have injective : Function.Injective specScan := by
+    intro x y
+    cases x <;> cases y <;>
+      simp [specScan, specToken_injective.eq_iff, specLexError_injective.eq_iff]
+  funext pos goal mode
+  obtain ⟨x, hx, ex⟩ := file.result_of_spec (reader.scan_spec (src.seeing b) pos goal mode)
+  obtain ⟨y, hy, ey⟩ := file.result_of_spec (reader.scan_spec src pos goal mode)
+  rw [hx, hy, injective (ex.trans ey.symm)]
+
+private theorem resume_binary_seeing (src : reader.Input) [src.Fresh] {b : reader.Ahead}
+    (known : b.Of src.src) (u : full.Parser) (k : BinaryFrame) (v : dispatch.Value) :
+    resume (src.seeing b) u (.Binary k) (.Ok v) = resume src u (.Binary k) (.Ok v) := by
+  have scan := scan_seeing_eq src known
+  have tail : binary.tail (src.seeing b) = binary.tail src := by
+    funext s h x
+    simp only [binary.tail, scan]
+  have after : binary.after_type (src.seeing b) = binary.after_type src := by
+    funext s h x
+    simp only [binary.after_type, scan, tail]
+  cases k <;>
+    simp only [resume, resume_binary, binary.first, binary.right, binary.cast, after, tail]
+
+private theorem resume_lookahead_spec (pos : Usize) (frame : Frame) (v : Reply) :
+    resume_lookahead pos frame v ⦃ look =>
+      look = pos ∨ ∃ k x, frame = .Binary k ∧ v = .Ok x ⦄ := by
+  cases frame <;> try exact (WP.spec_ok pos).mpr (.inl rfl)
+  rename_i k
+  cases v with
+  | Err => exact (WP.spec_ok pos).mpr (.inl rfl)
+  | Ok x =>
+    cases x <;> simp only [resume_lookahead, cursor.unpack, Std.bind_ok, WP.spec_ok] <;>
+      exact .inr ⟨k, _, rfl, rfl⟩
+
 private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
     {inner : reader.Input} {attempt : Option memory.Attempt} {stack : Stack} {m : memory.Memory}
     {tokens : tokens.Tokens} {w : Around} {a : reader.Ahead} {pos : Usize}
@@ -119,9 +156,22 @@ private theorem after_pop {limit : Usize} {xs : List Stack.Slot} {P : Post}
   simp only [List.head?_cons, full.Parser.node_count, Std.bind_ok]
   apply WP.spec_bind (memory.settle_spec kept.seen attempt _ v fact)
   intro m' sound'
-  apply ahead_spec (src := ⟨src.src, src.entry, w.rest⟩) kept.known w.pos
+  apply WP.spec_bind (resume_lookahead_spec w.pos frame v)
+  intro look chosen
+  apply ahead_spec (src := ⟨src.src, src.entry, w.rest⟩) kept.known look
   intro tokens' b known' of place same
-  rw [shows.eq of place same]
+  have eq : resume (reader.Input.seeing ⟨src.src, src.entry, w.rest⟩ b) u frame v =
+      resume src u frame v := by
+    rcases chosen with fixed | ⟨k, x, rfl, rfl⟩
+    · rw [shows.eq of (place.trans fixed) same]
+    · have fresh : src.Fresh := by
+        constructor
+        intro c seen
+        rw [shows.seen] at seen
+        cases seen
+        exact shows.known
+      exact resume_binary_seeing src of u k x
+  rw [eq]
   apply WP.spec_bind after
   rintro ⟨last, out⟩ tail
   exact tail limit xs smaller m' tokens' w a P popped ⟨sound', known'⟩ shows room finish

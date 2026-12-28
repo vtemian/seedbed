@@ -221631,8 +221631,73 @@ def parser.driver.ahead
   let a ← parser.driver.tokens.Tokens.at tokens pos
   ok { src with ahead := (some a) }
 
+/-- [seedbed_typescript::parser::driver::resume_lookahead]:
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1496:0-1507:1 -/
+def parser.driver.resume_lookahead
+  (pos : Std.Usize) (frame : parser.driver.Frame)
+  (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+  :
+  Result Std.Usize
+  := do
+  match frame with
+  | parser.driver.Frame.Bindings _ => ok pos
+  | parser.driver.Frame.Jsx _ => ok pos
+  | parser.driver.Frame.Members _ => ok pos
+  | parser.driver.Frame.Classes _ => ok pos
+  | parser.driver.Frame.Parameters _ => ok pos
+  | parser.driver.Frame.Statements _ => ok pos
+  | parser.driver.Frame.Signatures _ => ok pos
+  | parser.driver.Frame.Modules _ => ok pos
+  | parser.driver.Frame.Types _ => ok pos
+  | parser.driver.Frame.Forward => ok pos
+  | parser.driver.Frame.Cut _ _ => ok pos
+  | parser.driver.Frame.Retry _ _ => ok pos
+  | parser.driver.Frame.Binary _ =>
+    match reply with
+    | core.result.Result.Ok value =>
+      let o ← parser.driver.cursor.unpack value
+      match o with
+      | none => ok pos
+      | some item => ok item.stop
+    | core.result.Result.Err _ => ok pos
+  | parser.driver.Frame.ConditionalTest _ _ => ok pos
+  | parser.driver.Frame.ConditionalTrue _ => ok pos
+  | parser.driver.Frame.ConditionalFalse _ => ok pos
+  | parser.driver.Frame.PowerBase _ => ok pos
+  | parser.driver.Frame.PowerRight _ => ok pos
+  | parser.driver.Frame.UnaryOperand _ => ok pos
+  | parser.driver.Frame.AssertionType _ => ok pos
+  | parser.driver.Frame.AssertionOperand _ _ => ok pos
+  | parser.driver.Frame.UpdateOperand _ => ok pos
+  | parser.driver.Frame.ChainStart _ _ _ => ok pos
+  | parser.driver.Frame.Optional _ _ => ok pos
+  | parser.driver.Frame.ConstructorMember _ => ok pos
+  | parser.driver.Frame.ConstructorArguments _ _ => ok pos
+  | parser.driver.Frame.ArrayElements _ => ok pos
+  | parser.driver.Frame.ArrayLiteral _ => ok pos
+  | parser.driver.Frame.Decorators _ => ok pos
+  | parser.driver.Frame.Comma _ _ => ok pos
+  | parser.driver.Frame.SpreadOperand _ => ok pos
+  | parser.driver.Frame.AfterSpread _ => ok pos
+  | parser.driver.Frame.Bracket _ => ok pos
+  | parser.driver.Frame.Group _ => ok pos
+  | parser.driver.Frame.TemplateChild _ _ => ok pos
+  | parser.driver.Frame.TemplateSpans _ _ _ => ok pos
+  | parser.driver.Frame.AfterYield _ => ok pos
+  | parser.driver.Frame.AfterArrow _ => ok pos
+  | parser.driver.Frame.ArrowBody _ => ok pos
+  | parser.driver.Frame.ParenArrow _ => ok pos
+  | parser.driver.Frame.Callable _ => ok pos
+  | parser.driver.Frame.Decorator _ => ok pos
+  | parser.driver.Frame.GroupFirst _ => ok pos
+  | parser.driver.Frame.GroupTrailing _ => ok pos
+  | parser.driver.Frame.AssignmentHead _ _ => ok pos
+  | parser.driver.Frame.AssignmentOperator _ => ok pos
+  | parser.driver.Frame.InitializerValue _ _ => ok pos
+  | parser.driver.Frame.YieldOperand _ => ok pos
+
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1513:8-1549:13 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1526:8-1563:13 -/
 @[rust_loop]
 def parser.driver.probe_incremental_input_loop
   (step : parser.driver.Step) (s : Slice Std.U8) (o : Option Std.Usize)
@@ -221692,17 +221757,18 @@ def parser.driver.probe_incremental_input_loop
       let (frame, previous, attempt, «at») := t
       let i ← parser.full.Parser.node_count state
       let seen1 ← parser.driver.memory.Memory.settle seen attempt i reply
-      let tokens1 ← parser.driver.tokens.Tokens.load tokens s «at» mode
+      let look ← parser.driver.resume_lookahead «at» frame reply
+      let tokens1 ← parser.driver.tokens.Tokens.load tokens s look mode
       let i1 ←
         parser.driver.ahead { src := s, entry := previous, ahead := o1 }
-          tokens1 «at»
+          tokens1 look
       let (step1, state1) ← parser.driver.resume i1 state frame reply
       parser.driver.probe_incremental_input_loop step1 s previous o1 state1
         mode stack1 seen1 tokens1 «at»
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::probe_incremental_input]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1496:0-1552:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1509:0-1566:1 -/
 def parser.driver.probe_incremental_input
   (src : parser.reader.Input) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
@@ -221734,7 +221800,7 @@ def parser.driver.probe_incremental_input
     } seen tokens1 request.pos
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1582:0-1593:1
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 1596:0-1607:1
     Visibility: public -/
 def parser.driver.probe_incremental
   (src : Slice Std.U8) (state : parser.full.Parser)

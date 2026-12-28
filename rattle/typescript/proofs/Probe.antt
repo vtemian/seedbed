@@ -46,15 +46,15 @@ parser-impl-Parser-a-reopen-returns-then-kind-ne28-clause-choice known =
           }, (rw (← known.end-self, back) at shut.scan_at.ensures.trace, grind), grind)
       ], back))
 
-pub parser-expression-type_args-returns-then-not-matches-clause-run :
-    needs.parser-expression-type_args-returns-then-not-matches-clause-run-goal
-parser-expression-type_args-returns-then-not-matches-clause-run known =
+pub parser-expression-type_args-returns-then-javascript-clause-run :
+    needs.parser-expression-type_args-returns-then-javascript-clause-run-goal
+parser-expression-type_args-returns-then-javascript-clause-run known =
     links.checked-probe (rule.absent (grind) known.end-p) tt
 
-pub parser-expression-type_args-returns-then-not-matches-clause-derivation :
-    needs.parser-expression-type_args-returns-then-not-matches-clause-derivation-goal
-parser-expression-type_args-returns-then-not-matches-clause-derivation known =
-    links.project (parser-expression-type_args-returns-then-not-matches-clause-run known)
+pub parser-expression-type_args-returns-then-javascript-clause-derivation :
+    needs.parser-expression-type_args-returns-then-javascript-clause-derivation-goal
+parser-expression-type_args-returns-then-javascript-clause-derivation known =
+    links.project (parser-expression-type_args-returns-then-javascript-clause-run known)
 
 pub parser-expression-type_args-loop-p-init : needs.parser-expression-type_args-loop-p-init-goal
 parser-expression-type_args-loop-p-init known =

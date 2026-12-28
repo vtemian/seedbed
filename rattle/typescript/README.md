@@ -2005,15 +2005,46 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-four of the 54 goal constructors have separate bodies
+statement series. Twenty-nine of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure`, `declaration`, `namespace-body` and `decoration`. The other 30 use
+`destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
+`modifiers`, `decorated-class`, `function` and `method`. The other 25 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
+
+[FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
+non-EOF step expands the top-level statement at the active await context
+and supplies a grammar tree for every requested child. A successful step
+must advance the token start to continue. Otherwise the file stops with
+TS1128 or the current token error. The series records a failed statement's
+diagnostic. File reporting may give a stored diagnostic precedence over
+it. EOF closes the file around the statements and the EOF node.
+
+An ordinary file has statement evidence for the initial pass, a retry
+when required and the final result under the chosen await schedule.
+This includes the failed statement that triggered a retry. The parser
+can reuse a previous result when the schedule is empty. A declaration
+file starts directly with an empty schedule. Both the attempts and the
+final result require TypeScript mode even in TSX.
+[FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
+at every depth for raw and structurally checked results in both file modes.
+The comparison retains the existing token, scheduling, diagnostic and
+structural check rules. The same 25 pending child bodies remain.
+
+[FileContract.Verified](specs/FileContract.antt) is a postcondition on
+`parse`, `parse_checked`, `parse_declaration_file` and
+`parse_declaration_file_checked`. A proposed result equals the actual
+one exactly when the corresponding file grammar derives it at limit
+256. This covers diagnostics as well as successful trees. An ordinary
+result persists at all larger limits and is the unique ordinary result
+across finite limits. An exhaustion result excludes any ordinary result
+at a smaller limit. With at least seven plus eight times the byte length
+in available depth, the grammar rules out exhaustion. The checked
+entries include tree structure checks. Later syntax checks are separate.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
 with `in` enabled. After success, it restores the outer flag before
@@ -3922,11 +3953,17 @@ while a failure retains the child's state.
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
 
-[PhraseResult](specs/PhraseResult.antt) lifts a rule's uniqueness,
-depth replay and sufficient-depth proofs to its grammar tree. Its
-`Checked` theorem requires a proof that ordinary runs are exactly
-those without depth exhaustion. The premise for ruling out exhaustion
-itself depends on the rule.
+[ValueLaw](specs/ValueLaw.antt) states uniqueness and stability for a
+parser state paired with a result of any success type. Two successful
+runs must agree on the returned value as well as the final cursor and
+tree. Two failed runs must agree on the diagnostic and final state.
+
+[ValueResult](specs/ValueResult.antt) lifts uniqueness, depth replay and
+sufficient-depth proofs to a grammar tree. Its `Checked` theorem requires
+a proof that ordinary runs are exactly those without depth exhaustion.
+The premise for ruling out exhaustion depends on the rule.
+[PhraseResult](specs/PhraseResult.antt) specializes the theorem to
+parsers that return the unit value on success.
 
 [StatementResult.Checked](specs/StatementResult.antt) is a postcondition
 on all sixteen returns of [parse_statement](src/parser/statement.rt).
@@ -4030,6 +4067,41 @@ actual limit and gives stability of ordinary outcomes. On success
 given the earlier root mark, its prefix and a valid cursor. Changing
 the body to read file-level statements broke the implementation proof.
 
+[ModifierStart](specs/ModifierStart.antt) recognizes fifteen modifier
+keywords and checks their following tokens and line breaks. In member
+mode, `static` before an opening brace starts a block even across a
+newline. A member `const` requires a modifier target on the same line.
+Outside member mode it requires `enum`. [ModeAgreement](specs/ModeAgreement.antt)
+proves both directions and supplies the verdict on all three returns
+from `modifier_in`.
+
+[ModifierPrefixGrammar](specs/ModifierPrefixGrammar.antt) divides a
+modifier list into leading decorators, keywords, intervening decorators
+and trailing keywords. A second `static` or a decorator after the trailing
+keywords ends the list. Every item advances the token start. The prefix
+remembers whether `async`, `export`, `default` or a decorator occurred.
+[ModifierStages](specs/ModifierStages.antt) relates these four sections
+to the numeric phases, recovers the flags and child requests in both
+directions, and proves that the stopping condition excludes every
+permitted next item.
+
+[ModifierGrammar](specs/ModifierGrammar.antt) has three outcomes. A
+maximal prefix yields the four flags. An unfinished decorator propagates
+its diagnostic. An item without progress reports TS1128 at the current
+token, subject to token diagnostic precedence.
+[ModifierCorrespondence.projection](specs/ModifierCorrespondence.antt)
+proves that a modifier list derives a given state and result exactly
+when the full scan derives the same state and a result with that
+projection. The projection preserves an error and selects `async` on
+success.
+
+[PhraseResult.Summary and ModifierList](specs/PhraseResult.antt)
+characterize the state and value on all five exits of `scan_modifiers`
+and `parse_modifiers`. Both contracts preserve ordinary results at
+higher limits and exclude exhaustion under `Ready cap 1`. The latter
+also supplies the full scan contract at the same end state, including
+the other three flags on success.
+
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109
 at its start. Existing token diagnostics keep their code and offset.
@@ -4044,6 +4116,63 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[MethodGrammar](specs/MethodGrammar.antt) starts after the function
+name or method head. Type parameters keep the outer context. Parameter
+defaults and the block see the routine's own async and generator flags.
+Parameter decorators and the return annotation enable await in an outer
+await context or an exported declaration. The annotation keeps the outer
+generator flag. A block takes precedence over semicolon insertion even
+after a newline. A function expression always requires a block.
+
+[MethodCorrespondence](specs/MethodCorrespondence.antt) proves that each
+outcome has the specified child calls and reconstructs the method
+derivation from those children. In the absence of `<`, uniqueness
+forces the type parameter call to succeed without moving. The grammar
+also requires that call to preserve the parser frame and restore depth
+on success. The `method-context` group exercises 34 TS and TSX cases.
+When a bad quote follows a signature, `parseDiagnostics` starts with
+TS1002. The public syntactic diagnostics put the earlier missing body
+first, TS1005 for a getter and TS1144 for an ordinary method.
+
+[PhraseResult.Method](specs/PhraseResult.antt) requires exact grammar
+agreement at all six returns of `parse_method`. This includes failures
+in type parameters, parameters, the return annotation and the block,
+a missing body, and successful completion. Every ordinary result
+persists at higher limits. `Ready cap 1` excludes exhaustion.
+[MethodFields](specs/MethodFields.antt) distinguishes a signature
+alone from a signature followed by a block on successful parses.
+
+[FunctionGrammar](specs/FunctionGrammar.antt) reads `function` and an
+optional generator star. The star produces a leaf. A binding identifier
+produces an Identifier leaf, including a contextual keyword in that
+role. Only an expression or a default declaration can omit the name.
+For a required name, a reserved word selects TS1359, a private identifier
+selects TS18016 and other missing names select TS1003, subject to the
+current token diagnostic. The method call carries the outer mark, the
+expression or declaration kind and the async, generator and export flags.
+
+[PhraseResult.Function](specs/PhraseResult.antt) gives exact grammar
+agreement on all three returns from `parse_function`. Ordinary outcomes
+persist at higher limits and `Ready cap 1` excludes exhaustion.
+[FunctionFields](specs/FunctionFields.antt) relates the successful
+star and name to their source positions. Rattle's node rows omit the
+name context flags stored in Lean's function trees.
+
+[DecoratedClassGrammar](specs/DecoratedClassGrammar.antt) starts at
+`@` and requests all four modifier flags. If the scan fails beyond the
+last consumed byte with TS1003, TS1005 or TS1109 and the next token
+is not `class`, TS1109 at that byte takes precedence. A successful scan
+without `class` gives the same error. Otherwise the class expression
+inherits the export flag. In `x = @d export class extends B(await(p)) {};`
+the argument is an await expression. Removing `export` makes it a call
+to the identifier `await`. The same distinction applies to computed names.
+
+[PhraseResult.DecoratedClass](specs/PhraseResult.antt) characterizes the
+state and result on all six exits of `decorated_expression`. It preserves
+ordinary results at higher limits and excludes exhaustion under
+`Ready cap 2`. A successful class has the original decorator mark and
+returns to the depth at the class keyword.
 
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.

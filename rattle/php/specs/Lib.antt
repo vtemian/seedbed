@@ -1,0 +1,34 @@
+pub mod Forest
+
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use List, ℕ, length, ◌<◌, ◌≤◌, ◌≡◌
+from Rattle.seedbed_php.types use parser-Node as Node, lexer-Token as Token
+from native.List use get_elem?, get_or
+from std.Option use some
+
+abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
+Prefix nodes size stop =
+    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
+        n.first ≤ i × n.start ≤ n.end × n.end ≤ size × Forest.Forest nodes n.first i
+
+abbrev pub File : List Node → ℕ → Type 0
+File nodes size =
+    2 ≤ length nodes × Prefix nodes size (length nodes) ×
+    ((root eof : Node) →
+        get_elem? nodes (length nodes - 1) ≡ some root →
+        get_elem? nodes (length nodes - 2) ≡ some eof →
+        root.kind ≡ 513 × root.first ≡ 0 × root.start ≡ 0 × root.end ≡ size ×
+        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
+
+abbrev pub TokenPrefix : List Token → ℕ → ℕ → Type 0
+TokenPrefix tokens size stop =
+    (i : ℕ) (t : Token) → i < stop → get_elem? tokens i ≡ some t →
+        t.start ≤ t.end × t.end ≤ size × (i ≡ 0 → t.start ≡ 0) ×
+        (0 < i → (get_or tokens (i - 1) t).end ≡ t.start) ×
+        (i < length tokens - 1 → ¬ (t.kind ≡ 0))
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    0 < length tokens × TokenPrefix tokens size (length tokens) ×
+    ((eof : Token) → get_elem? tokens (length tokens - 1) ≡ some eof →
+        eof.kind ≡ 0 × eof.start ≡ size × eof.end ≡ size)

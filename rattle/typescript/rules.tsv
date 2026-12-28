@@ -2,11 +2,11 @@ function	scope	clauses	construction
 identifier_name	terminal	transition=Grammar.IdentifierName	TerminalDriver.name
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	TerminalDriver.context
 file	composition	run=File.File,pass=FileProof.Pass,choice=PassProduction.Result	StatementInduction.settled
-pass	composition	run=File.Attempt	FileDriver.file
-preview	composition	run=File.Attempt,choice=FileChoice.Choice	FileDriver.preview
-probe	composition	run=File.Attempt,choice=FileChoice.Response	FileDriver.route
-prepare	composition	run=File.Attempt,choice=File.Route	FileDriver.route
-reparse	composition	run=File.Scheduled	FileDriver.scheduled
+pass	composition	run=File.AttemptFor	FileDriver.file
+preview	composition	run=File.AttemptFor,choice=FileChoice.Choice	FileDriver.preview
+probe	composition	run=File.AttemptFor,choice=FileChoice.Response	FileDriver.route
+prepare	composition	run=File.AttemptFor,choice=File.RouteFor	FileDriver.route
+reparse	composition	run=File.ScheduledFor	FileDriver.scheduled
 attribute_string	composition	derivation=Jsx.AttributeString	JsxStringDriver.total
 parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total
 template_value	composition	derivation=Links.Substitution	TemplateDriver.total
@@ -23,8 +23,8 @@ type_declaration	composition	derivation=Links.TypeDeclaration	TypeDeclarationDri
 enumeration	composition	derivation=Links.Enum,compiler=EnumAgreement.Meaning	EnumDriver.total
 module	composition	derivation=Links.Module,grammar=PhraseResult.Namespace	NamespaceDriver.total
 decorator	composition	derivation=Links.Decorator,compiler=DecoratorAgreement.Meaning,grammar=PhraseResult.Decorator	DecoratorDriver.total
-scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
-parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
+scan_modifiers	composition	derivation=Links.Summary,grammar=PhraseResult.Summary	ModifierDriver.total
+parse_modifiers	composition	derivation=Links.ModifierList,grammar=PhraseResult.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
 parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning,grammar=PhraseResult.PropertyName	PropertyDriver.name
 initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result,grammar=PhraseGrammar.InitializerResult	PropertyDriver.initializer
@@ -32,8 +32,8 @@ parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element,grammar=PhraseResult.Element	BindingElementDriver.total
 parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
 parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning	ParameterListDriver.total
-parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression	FunctionDriver.total
-parse_method	composition	derivation=Links.Method	MethodDriver.total
+parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
+parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning	HeritageDriver.total
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
@@ -56,7 +56,7 @@ parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	Ch
 grouped	composition	derivation=Links.Group,compiler=PrimaryAgreement.Group	GroupDriver.group
 items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	ItemsDriver.total
 parse_property	composition	derivation=Links.Property,compiler=ObjectAgreement.Meaning	ObjectDriver.total
-decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated	ClassExpressionDriver.total
+decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated,grammar=PhraseResult.DecoratedClass	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch,choice=StatementLookahead.Verdict,origin=StatementResult.Checked	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run,compiler=InvalidNameAgreement.Meaning,grammar=PhraseGrammar.ExpressionResult	EvaluationDriver.statement

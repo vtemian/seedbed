@@ -1,0 +1,253 @@
+use super::{Token, at, first, label, newline, space};
+use crate::kind::*;
+
+#[derive(Clone, Copy)]
+pub(super) enum Mode {
+    Quoted(u8),
+    Document(usize, usize, bool, usize, usize),
+    Offset,
+    Member,
+    VariableName,
+    Expression,
+}
+
+pub(super) fn brace(b: u8, modes: &mut Vec<Mode>) {
+    if !modes.is_empty() {
+        if b == b'{' { modes.push(Mode::Expression); }
+        if b == b'}' { modes.pop(); }
+    }
+}
+
+fn variable(s: &[u8], i: usize) -> bool {
+    let c = at(s, i + 1);
+    (s[i] == b'$' && (first(c) || c == b'{')) || (s[i] == b'{' && c == b'$')
+}
+
+fn valid_escape(s: &[u8], i: usize) -> bool {
+    if !s[i..].starts_with(b"\\u{") { return true; }
+    let mut j = i + 3;
+    let mut value = 0usize;
+    while j < s.len() && s[j].is_ascii_hexdigit() {
+        let c = s[j].to_ascii_lowercase();
+        let digit = if c >= b'a' { c - b'a' + 10 } else { c - b'0' };
+        value = value * 16 + digit as usize;
+        if value > 0x10ffff { return false; }
+        j += 1;
+    }
+    j > i + 3 && at(s, j) == b'}'
+}
+
+fn horizontal(s: &[u8], mut i: usize) -> usize {
+    while matches!(at(s, i), b' ' | b'\t') { i += 1; }
+    i
+}
+
+fn document(s: &[u8], start: usize, q: usize, modes: &mut Vec<Mode>) -> Option<Token> {
+    let mut i = horizontal(s, q + 3);
+    let quote = at(s, i);
+    let quoted = matches!(quote, b'\'' | b'"');
+    if quoted { i += 1; }
+    if !first(at(s, i)) { return None; }
+    let end = label(s, i);
+    let mut j = end;
+    if quoted {
+        if at(s, j) != quote { return None; }
+        j += 1;
+    }
+    if newline(s, j) == j { return None; }
+    modes.push(Mode::Document(i, end, quote == b'\'', s.len(), s.len()));
+    Some(Token::new(T_START_HEREDOC, start, newline(s, j)))
+}
+
+pub(super) fn open(s: &[u8], i: usize, property: bool, modes: &mut Vec<Mode>) -> Option<Token> {
+    let mut q = i;
+    if matches!(s[i], b'b' | b'B') && !property { q += 1; }
+    if s[q..].starts_with(b"<<<") { return document(s, i, q, modes); }
+    let quote = at(s, q);
+    if quote == 96 && q == i {
+        modes.push(Mode::Quoted(quote));
+        return Some(Token::new(96, i, i + 1));
+    }
+    if !matches!(quote, b'\'' | b'"') { return None; }
+    let mut j = q + 1;
+    let mut invalid = false;
+    while j < s.len() {
+        if s[j] == quote {
+            let mut t = Token::new(T_CONSTANT_ENCAPSED_STRING, i, j + 1);
+            t.invalid = invalid;
+            return Some(t);
+        }
+        if quote == b'"' && variable(s, j) { break; }
+        if s[j] == b'\\' && j + 1 < s.len() {
+            if quote == b'"' && !valid_escape(s, j) { invalid = true; }
+            j += 1;
+        }
+        j += 1;
+    }
+    if quote == b'\'' { return Some(Token::new(T_ENCAPSED_AND_WHITESPACE, i, j)); }
+    modes.push(Mode::Quoted(quote));
+    Some(Token::new(quote as usize, i, q + 1))
+}
+
+fn limit(s: &[u8], i: usize, whitespace: u8, previous: usize) -> usize {
+    let mut j = i;
+    while j - i < previous && at(s, j) == whitespace { j += 1; }
+    if matches!(at(s, j), b'\r' | b'\n') { previous } else { j - i }
+}
+
+fn closing(s: &[u8], i: usize, mode: Mode) -> Option<Token> {
+    match mode {
+        Mode::Quoted(q) if s[i] == q => Some(Token::new(q as usize, i, i + 1)),
+        Mode::Document(a, b, _, spaces, tabs) if i > 0 && matches!(s[i - 1], b'\r' | b'\n') => {
+            let j = horizontal(s, i);
+            let end = j + (b - a);
+            if end >= s.len() || !s[j..].starts_with(&s[a..b]) ||
+                first(s[end]) || s[end].is_ascii_digit() { return None; }
+            let mut token = Token::new(T_END_HEREDOC, i, end);
+            let limit = if s[i] == b' ' { spaces } else { tabs };
+            token.invalid = j - i > limit;
+            for k in i..j {
+                if s[k] != s[i] { token.invalid = true; }
+            }
+            Some(token)
+        }
+        _ => None,
+    }
+}
+
+fn offset(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+    let b = s[i];
+    if b == b']' { modes.pop(); }
+    if space(b) || matches!(b, b'\\' | b'\'' | b'#') {
+        modes.pop();
+        return Token::new(T_ENCAPSED_AND_WHITESPACE, i, i);
+    }
+    if first(b) { return Token::new(T_STRING, i, label(s, i)); }
+    if b == b'$' && first(at(s, i + 1)) {
+        return Token::new(T_VARIABLE, i, label(s, i + 1));
+    }
+    if b.is_ascii_digit() {
+        return Token::new(T_NUM_STRING, i, crate::number::integer_end(s, i));
+    }
+    let kind = if b < 32 || b == 127 { T_BAD_CHARACTER } else { b as usize };
+    Token::new(kind, i, i + 1)
+}
+
+fn interpolation(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Token {
+    if s[i] == b'{' {
+        modes.push(Mode::Expression);
+        return Token::new(T_CURLY_OPEN, i, i + 1);
+    }
+    if s[i + 1] == b'{' {
+        modes.push(Mode::VariableName);
+        return Token::new(T_DOLLAR_OPEN_CURLY_BRACES, i, i + 2);
+    }
+    let end = label(s, i + 1);
+    if at(s, end) == b'[' {
+        modes.push(Mode::Offset);
+    } else if (s[end..].starts_with(b"->") && first(at(s, end + 2))) ||
+        (s[end..].starts_with(b"?->") && first(at(s, end + 3))) {
+        modes.push(Mode::Member);
+    }
+    Token::new(T_VARIABLE, i, end)
+}
+
+pub(super) fn resume(s: &[u8], i: usize, modes: &mut Vec<Mode>) -> Option<Token> {
+    let mut mode = *modes.last()?;
+    match mode {
+        Mode::Expression => return None,
+        Mode::Offset => return Some(offset(s, i, modes)),
+        Mode::Member => {
+            if s[i] == b'?' { return Some(Token::new(T_NULLSAFE_OBJECT_OPERATOR, i, i + 3)); }
+            if s[i] == b'-' { return Some(Token::new(T_OBJECT_OPERATOR, i, i + 2)); }
+            modes.pop();
+            return Some(Token::new(T_STRING, i, label(s, i)));
+        }
+        Mode::VariableName => {
+            modes.pop();
+            modes.push(Mode::Expression);
+            let end = label(s, i);
+            if first(s[i]) && matches!(at(s, end), b'[' | b'}') {
+                return Some(Token::new(T_STRING_VARNAME, i, end));
+            }
+            return None;
+        }
+        _ => {}
+    }
+    let raw = matches!(mode, Mode::Document(_, _, true, _, _));
+    let mut end = i;
+    let mut invalid = false;
+    while end < s.len() {
+        if let Some(t) = closing(s, end, mode) {
+            if end > i { break; }
+            modes.pop();
+            return Some(t);
+        }
+        if let Mode::Document(a, b, literal, spaces, tabs) = mode {
+            if end > 0 && matches!(s[end - 1], b'\r' | b'\n') {
+                let left = limit(s, end, b' ', spaces);
+                let right = limit(s, end, b'\t', tabs);
+                mode = Mode::Document(a, b, literal, left, right);
+                modes.pop();
+                modes.push(mode);
+            }
+        }
+        if !raw && variable(s, end) {
+            if end > i { break; }
+            return Some(interpolation(s, i, modes));
+        }
+        if !raw && s[end] == b'\\' && end + 1 < s.len() {
+            if !valid_escape(s, end) { invalid = true; }
+            end += 1;
+        }
+        end += 1;
+    }
+    let mut token = Token::new(T_ENCAPSED_AND_WHITESPACE, i, end);
+    token.invalid = invalid;
+    Some(token)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokenize;
+
+    #[test]
+    fn nested_and_simple_offsets() {
+        let t = tokenize(b"<?php \"$x[0]{$x[1]}$a?->name\";");
+        assert_eq!(t[4].kind, T_NUM_STRING);
+        assert_eq!(t[6].kind, T_CURLY_OPEN);
+        assert_eq!(t[9].kind, T_LNUMBER);
+        assert_eq!(t[13].kind, T_NULLSAFE_OBJECT_OPERATOR);
+        assert_eq!(t[14].kind, T_STRING);
+        assert_eq!(t[15].kind, 34);
+    }
+
+    #[test]
+    fn document_boundaries() {
+        let t = tokenize(b"<?php <<<'X'\r\n  $a\r\n  X;\n<<<Y\n$a\nY;");
+        assert_eq!(t[1].kind, T_START_HEREDOC);
+        assert_eq!(t[2].kind, T_ENCAPSED_AND_WHITESPACE);
+        assert_eq!(t[3].kind, T_END_HEREDOC);
+        assert_eq!(t[3].end - t[3].start, 3);
+        assert_eq!(t[7].kind, T_VARIABLE);
+        assert_eq!(t[9].kind, T_END_HEREDOC);
+    }
+
+    #[test]
+    fn document_indentation() {
+        let t = tokenize(b"<?php <<<X\n   a\n $b\n  X;");
+        assert_eq!(t[5].kind, T_END_HEREDOC);
+        assert!(t[5].invalid);
+        let valid = tokenize(b"<?php <<<'X'\n  a\n\n  X;");
+        assert!(!valid[3].invalid);
+    }
+
+    #[test]
+    fn invalid_offset_releases_mode() {
+        let t = tokenize(b"<?php \"$x[ bad]\";");
+        assert_eq!(t[4].start, t[4].end);
+        assert_eq!(t[5].end - t[5].start, 5);
+        assert_eq!(t[8].kind, EOF);
+    }
+}

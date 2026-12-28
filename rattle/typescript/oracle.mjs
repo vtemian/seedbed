@@ -89,12 +89,15 @@ export function reference(path, mode, source = readFileSync(path, 'utf8')) {
   const byte = offsets(source)
   if (mode === 'tokens') return { status: 0, rows: scan(source, byte) }
   const root = parse(path, source)
-  const [error] = syntacticDiagnostics(root)
+  // A JavaScript check can report a missing body on a recovery node before
+  // the parser error that created it. The raw grammar stops at that error.
+  const [error] = (root.flags & ts.NodeFlags.JavaScriptFile) && root.parseDiagnostics.length
+    ? root.parseDiagnostics : syntacticDiagnostics(root)
   if (error) return { status: 1, rows: [`error ${error.code} ${byte[error.start]}`] }
   return { status: 0, rows: tree(root, byte) }
 }
 
-function compare(path, mode, binary, status, expected) {
+export function compare(path, mode, binary, status, expected) {
   if (mode === 'tree' && status !== undefined && expected.status !== status) {
     throw Error(`${path} unexpected oracle result ${expected.rows[0]}`)
   }
@@ -120,6 +123,46 @@ function generatedFixtures(test, recovery = false) {
       if (extension.includes('/')) mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, source)
       test(path, status)
+    }
+    if (!recovery || recovery === 'method-context') {
+      const accepted = [
+        'const o={async *[await(k)](a=await(x),b=yield(y)){yield await(z)}}',
+        'async function f(){class C{m(a=await(x)){await(x)} } await(x)}',
+        'class C{async m(@await() x){}}',
+        'class C{*m(a=yield(x)){ yield(z) }}',
+        'class C{async m(@await(p) x){}}',
+        'class C{async *m<T>(@d a=await(x),b=yield(y)):this is U {yield await(z)}}',
+        'export async function* f(a=await(x),b=yield(y)){yield await(z)}',
+        'async function f(){function g(a=await(x)){return await(x)}; return await(x)}',
+        'class C{m()\n{await(x)}}'
+      ]
+      const rejected = [
+        'export class C{async m(@await() x){}}',
+        'async function f(){class C{async m(@await() x){}}}',
+        'export class C{m(@await(p) x){}}',
+        'const x=function()\n;',
+        'class C{get p() /*',
+        'class C{m()/*'
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, source] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) example(`method-context-${status}-${i}`, source, status, ext)
+        }
+      }
+      // The scanner encounters the bad quote before the parser reports the earlier missing body.
+      for (const [source, code, start] of [["class C{get p() '", 1005, 16], ["class C{m() '", 1144, 12]]) {
+        for (const ext of ['.ts', '.tsx']) {
+          const name = 'method-diagnostic-' + code
+          const root = parse(name + ext, source)
+          const [raw] = root.parseDiagnostics
+          const [first] = syntacticDiagnostics(root)
+          if (raw?.code !== 1002 || raw.start !== source.length || first?.code !== code || first.start !== start) {
+            throw Error(`Unexpected diagnostic order for ${name + ext}`)
+          }
+          example(name, source, 1, ext)
+        }
+      }
+      if (recovery) return
     }
     if (!recovery || recovery === 'condition-sequences') {
       const accepted = [
@@ -1076,7 +1119,9 @@ function generatedFixtures(test, recovery = false) {
       ['@d class C {}', '@a @b class {}', '@d(1) class C {}', '@a.b class {}',
         '@1 class {}', '@d abstract class {}', '@d export @b class {}', '@@d class {} class {}',
         '@d() class<T> {}', '@(d[0]) class {}', '@d?.[0] class {}', '@d(x[0]) class {}',
-        '@d class C { m(x:T) {} }', '@d class extends A {}'],
+        '@d class C { m(x:T) {} }', '@d class extends A {}',
+        '@d class { [await(p)]() {} }', '@d export class { [await(p)]() {} }',
+        '@d class extends B(await(p)) {}', '@d export class extends B(await(p)) {}'],
       ['@', '@   ', '@@', '@d', '@d   f', '@d  function f() {}', '@d async function f() {}',
         '@d abstract', '@@d class {}', '@d class C', '@class', '@d(1) x', '@d + 1']
     ]
@@ -3068,7 +3113,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['method-context', 'condition-sequences', 'condition-eof', 'statement-comment', 'trailing-comment', 'comment-line', 'do-recovery', 'switch-boundary', 'for-header', 'catch-binding', 'condition-opener', 'missing-type-eof', 'required-eof', 'primary-eof', 'condition-recovery', 'assignment-operators', 'name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'angle-nested-open', 'angle-nested-structured', 'angle-nested-unclosed', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-types', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

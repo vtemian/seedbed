@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod MethodCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, method, type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.MethodGrammar cap use Generic, signature, Allowed, Missing, Ending, body, terminated,
+    Match, types, params, result-type, nested, missing, complete, calls
+from Rattle.seedbed_typescript.specs.GenericRules cap use Generics, no-angles
+from Rattle.seedbed_typescript.specs.HeaderRules cap use Header
+from Rattle.seedbed_typescript.specs.TerminalDecision use semi
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.Induction cap use agreement
+use Rattle.seedbed_typescript.specs.MethodRules cap as local
+
+pub generics : {a q : Parser} {r : Step} → Generic a q r → Run (type-parameters true a q r) → Generics a q r
+generics {a} h d =
+    (project d, h.0, h.1, λ absent. agreement d a (Ok tt) (node (no-angles absent refl) (λ _ j. absurd j)))
+
+header : (async gen exp : Bool) (a q p x : Parser) (r : Step) → Generic a q (Ok tt) →
+    ((g : Goal) → Need (signature async gen exp a q p x r) g → Run g) → Header async gen exp a x r
+header _ _ _ _ q p _ _ h kids =
+    (q, p, generics h (kids _ (inl refl)), project (kids _ (inr (inl refl))), project (kids _ (inr (inr refl))))
+
+allowed : (k : ℕ) (x : Parser) → local.End k x ↔ Allowed k x
+allowed k x = grind
+
+diagnostic : (obj : Bool) (k : ℕ) (x : Parser) (e : Diagnostic) → local.Missing obj k x e ↔ Missing obj k x e
+diagnostic obj k x e = grind
+
+ending : (k : ℕ) (x y : Parser) →
+    ((¬ (x.token.kind ≡ 19) → local.End k x × Semicolon x y (Ok tt)) ↔ Ending k x y)
+ending k x y =
+    let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in
+    let finish = semi {a = x} {b = y} {r = Ok tt} in
+    (λ h. elim cases [
+      | inl brace ↦ body brace
+      | inr other ↦ terminated other ((allowed k x).0 (h other).0) (finish.0 (h other).1)
+    ], λ h. elim h [
+      | body brace ↦ λ other. absurd (other brace)
+      | terminated _ end d ↦ λ _. ((allowed k x).1 end, finish.1 d)
+    ])
+
+pub extract : {m : Mark} {k : ℕ} {async gen obj exp : Bool} {a b : Parser} {r : Step} →
+    (d : local.Method m k async gen obj exp a b r) → (h : Match m k async gen obj exp a b r) × calls h ≡ local.MethodCalls d
+extract (local.generic-error d) = (types (d.1, d.2), refl)
+extract (local.parameter-error {q} d _) = (params {q = q} (d.1, d.2), refl)
+extract (local.return-error h) = (result-type {q = h.0} {p = h.1} (h.2.1, h.2.2), refl)
+extract (local.block-error {x} h brace _) = (nested {q = h.0} {p = h.1} {x = x} (h.2.1, h.2.2) brace, refl)
+extract {k = k} {obj = obj} (local.missing {x} {e = e} h other bad err) =
+    (missing {q = h.0} {p = h.1} {x = x} (h.2.1, h.2.2) other (λ ok. bad ((allowed k x).1 ok))
+        err.0 ((diagnostic obj k x e).0 err.1), refl)
+extract {k = k} (local.complete {x} {y} h _ end eq) =
+    (complete {q = h.0} {p = h.1} {x = x} {y = y} (h.2.1, h.2.2) ((ending k x y).0 end) eq, refl)
+
+pub replay : {m : Mark} {k : ℕ} {async gen obj exp : Bool} {a b : Parser} {r : Step} →
+    (d : Match m k async gen obj exp a b r) → ((g : Goal) → Need (calls d) g → Run g) →
+    Run (method m k async gen obj exp a b r)
+unfolding header
+replay (types h) kids = node (local.generic-error (generics h (kids _ refl))) kids
+replay (params {q} h) kids =
+    node (local.parameter-error {q = q} (generics h (kids _ (inl refl))) (project (kids _ (inr refl)))) kids
+replay {async = async} {gen} {exp = exp} {a} {b} {r = Err e} (result-type {q} {p} h) kids =
+    node (local.return-error (header async gen exp a q p b (Err e) h kids)) kids
+replay {async = async} {gen} {exp = exp} {a} (nested {q} {p} {x} h brace) kids =
+    node (local.block-error {x = x} (header async gen exp a q p x (Ok tt) h (λ g j. kids g (inl j))) brace
+        (project (kids _ (inr refl)))) kids
+replay {k = k} {async} {gen} {obj} {exp} {a} (missing {q} {p} {x} {e = e} h other bad eq err) kids =
+    node (local.missing {x = x} (header async gen exp a q p x (Ok tt) h kids) other
+        (λ ok. bad ((allowed k x).0 ok)) (eq, (diagnostic obj k x e).1 err)) kids
+replay {k = k} {async} {gen} {exp = exp} {a} (complete {q} {p} {x} {y} h end eq) kids =
+    node (local.complete {x = x} {y = y} (header async gen exp a q p x (Ok tt) h (λ g j. kids g (inl j)))
+        (λ brace. project (kids _ (inr (brace, refl)))) ((ending k x y).1 end) eq) kids

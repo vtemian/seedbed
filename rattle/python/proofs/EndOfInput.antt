@@ -1,0 +1,25 @@
+from Rattle.seedbed_python.types use token-Token as Token, Dedent
+from Rattle.seedbed_python.specs use Dedents
+from Rattle.seedbed_python.specs.EndOfInput use marker
+from RattleGenerated.Prelude use List, length, inl, inr, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use
+    ext_get_or, get_elem?-eq-get_or, get_or-append, get_or-append_right, get_or-replicate,
+    length-append, length-replicate, replicate
+from std.List use ◌++◌
+
+pub suffix : (old new : List Token) (pos n : ℕ) → Dedents old new pos →
+    length new ≡ length old + n → new ≡ old ++ replicate n (marker Dedent pos)
+suffix old new pos n relation size =
+    let d = marker Dedent pos in
+    let tail = replicate n d in
+    ext_get_or d new (old ++ tail)
+      (grind only (size, length-append old tail, length-replicate n d)) λ i inside.
+        let here = get_elem?-eq-get_or new d inside in
+        let part : (i < length old) ⊎ (length old ≤ i) = grind in
+        elim part [
+          | inl before ↦ grind only (here, relation.0.1 i before,
+              get_elem?-eq-get_or old d before, get_or-append old tail d i before)
+          | inr after ↦ grind only (here, relation.1 i after inside,
+              get_or-append_right old tail d i after,
+              get_or-replicate d d {i = i - length old} n (grind only (inside, size, after)))
+        ]

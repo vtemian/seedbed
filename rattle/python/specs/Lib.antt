@@ -1,5 +1,7 @@
 pub mod Declaration
+pub mod EndOfInput
 pub mod Future
+pub mod Indentation
 pub mod IntDigits
 pub mod Keywords
 pub mod Lines
@@ -12,6 +14,7 @@ pub mod ParserInput
 pub mod SourceText
 pub mod Statements
 pub mod Strings
+pub mod Tokenization
 pub mod Utf8
 
 pub from Rattle.seedbed_python.specs.Lines use BreakAt

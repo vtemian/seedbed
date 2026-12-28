@@ -1,0 +1,53 @@
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token, token-TokenKind as TokenKind,
+    Newline, NonLogicalNewline, Dedent, EndOfFile, UnexpectedByte, UnclosedBracket
+from Rattle.seedbed_python.specs.Lines use line_end
+from Rattle.seedbed_python.specs.Indentation use uniform, dedents
+from RattleGenerated.Prelude use
+    Bool, List, Result, Ok, Err, None, Some, cond, eqb, false, length, ltb, true,
+    ℕ, ◌-◌, ◌&&◌
+from native.List use get_elem?, get_or, replicate
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev pub closed : Lexer → Result (Unit {0}) LexError
+closed state =
+    elim (cond (eqb state.context_levels 0) None (get_elem? state.contexts (state.context_levels - 1))) [
+      | None ↦ Ok tt
+      | Some context ↦ Err (UnexpectedByte context.opening)
+    ]
+
+abbrev pub inside : List ℕ → Bool
+inside s =
+    let bom = eqb (get_or s 0 0) 239 && eqb (get_or s 1 0) 187 && eqb (get_or s 2 0) 191 in
+    ltb (cond bom 3 0) (length s) && cond (line_end (get_or s (length s - 1) 0)) false true
+
+abbrev pub marker : TokenKind → ℕ → Token
+marker k pos = record { kind = k; range = record { start = pos; end = pos } }
+
+abbrev pub terminated : List ℕ → Lexer → List Token
+terminated s x =
+    let i = length s in
+    cond x.line_has_token (x.tokens ++ [ marker Newline i ])
+      (cond (inside s) (x.tokens ++ [ marker NonLogicalNewline i ]) x.tokens)
+
+abbrev pub finish : List ℕ → Lexer → Result (List Token) LexError
+finish s x =
+    let i = length s in
+    elim (closed x) [
+      | Err e ↦ Err e
+      | Ok _ ↦ cond (ltb 0 x.depth) (Err (UnclosedBracket i))
+          (let next = dedents (record x { tokens = terminated s x }) (uniform 0) i in
+            elim next.1 [
+              | Err e ↦ Err e
+              | Ok _ ↦ Ok (next.0.tokens ++ [ marker EndOfFile i ])
+            ])
+    ]
+
+abbrev pub endmarker : List ℕ → Lexer → Result (List Token) LexError
+endmarker s x =
+    let i = length s in
+    elim (closed x) [
+      | Err e ↦ Err e
+      | Ok _ ↦ cond (ltb 0 x.depth) (Err (UnclosedBracket i))
+          (Ok ((terminated s x ++ replicate x.levels (marker Dedent i)) ++ [ marker EndOfFile i ]))
+    ]

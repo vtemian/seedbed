@@ -3,6 +3,8 @@ use crate::lexer::cursor::{FORM_FEED, byte_at, continuation_end, is_line_end, st
 use crate::lexer::{Lexer, push};
 use crate::token::TokenKind;
 
+ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
+
 const MAX_LEVELS: usize = 99;
 const MAX_COLUMN: usize = 2_147_483_647;
 const TAB_SIZE: usize = 8;
@@ -33,6 +35,7 @@ pub(crate) fn zero_column() -> Column
 
 #[total]
 fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError>
+    ensures exact { result ≡ indentation.advance column byte pos }
     ensures {
         elim result [
           | Err e ↦ ((2147483647 < column.tab_to_eight) ⊎ (2147483647 < column.tab_as_one)) ×
@@ -65,6 +68,7 @@ fn advance(column: Column, byte: u8, pos: usize) -> Result<Column, LexError>
 #[total]
 fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError>
     requires { scan.end < length source.now }
+    ensures exact { result ≡ indentation.step source.now scan }
     ensures {
         (next : types.lexer-indentation-Scan) → result ≡ Ok next →
             scan.end < next.end × next.end ≤ length source.now ×
@@ -126,6 +130,7 @@ fn space_prefix(source: &[u8], start: usize) -> usize
 
 #[total]
 fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>
+    ensures exact { result ≡ indentation.leading source.now start }
     ensures {
         (next : types.lexer-indentation-Scan) → result ≡ Ok next →
             start ≤ next.line × next.line ≤ next.end ×
@@ -151,6 +156,7 @@ fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError>
 
 #[total]
 fn final_column(scan: Scan) -> Column
+    ensures exact { result ≡ indentation.level scan }
     ensures {
         (scan.joined ≡ 0 → result ≡ scan.column) ×
         (0 < scan.joined → (result.tab_to_eight ≡ scan.joined) × (result.tab_as_one ≡ scan.joined))
@@ -169,6 +175,9 @@ fn final_column(scan: Scan) -> Column
 pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures line { indentation.LineStart source.now state.old state.new result }
+    ensures exact { (state.new, result) ≡ indentation.prepare source.now state.old }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures tokens { specs.Retained state.old.tokens state.new.tokens }
     ensures levels {
         state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
@@ -194,6 +203,8 @@ pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), Lex
 
 #[total]
 fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError>
+    ensures exact { (state.new, result) ≡ indentation.indent state.old column start end }
+    ensures stack { indentation.Valid state.old → 0 < column.tab_to_eight → indentation.Valid state.new }
     ensures levels {
         state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
     }
@@ -227,6 +238,13 @@ fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Re
 pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError>
     total_if { ⊤ }
     panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures exact { (state.new, result) ≡ indentation.dedents state.old column at }
+    ensures stack { indentation.Conserved state.old state.new }
+    ensures flush {
+        indentation.Valid state.old → column ≡ indentation.uniform 0 →
+            (result ≡ Ok tt) × (state.new.levels ≡ 0) ×
+            (length state.new.tokens ≡ length state.old.tokens + state.old.levels)
+    }
     ensures tokens { specs.Dedents state.old.tokens state.new.tokens at }
     ensures levels {
         state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents
@@ -258,6 +276,8 @@ pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Resul
 #[total]
 fn save_indent(state: &mut Lexer)
     requires { state.old.levels < 99 }
+    ensures exact { state.new ≡ indentation.saved state.old }
+    ensures stack { indentation.Valid state.old → indentation.Outer state.new }
     ensures tokens { state.new.tokens ≡ state.old.tokens }
     ensures {
         (state.new.levels ≡ state.old.levels + 1) ×
@@ -275,6 +295,7 @@ fn save_indent(state: &mut Lexer)
 fn restore_indent(state: &mut Lexer)
     total_if { ⊤ }
     panics_only_if { length state.old.outer_indents < state.old.levels }
+    ensures exact { state.new ≡ indentation.restored state.old }
     ensures tokens { state.new.tokens ≡ state.old.tokens }
     ensures levels {
         state.old.levels ≤ length state.old.outer_indents → state.new.levels ≤ length state.new.outer_indents

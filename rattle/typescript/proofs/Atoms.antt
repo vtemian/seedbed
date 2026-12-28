@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.ListDecision 256 as decisions
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
@@ -421,20 +422,50 @@ parser-expression-decorated_expression-returns-then-not-at-2-clause-derivation k
 pub parser-expression-decorated_expression-returns-in_err-enter-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-enter-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-enter-clause-derivation known =
-    links.decorated (method.class-depth {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.class-depth {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation :
     needs.parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation-goal
 parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
 
 pub parser-expression-decorated_expression-returns-clause-derivation :
     needs.parser-expression-decorated_expression-returns-clause-derivation-goal
 parser-expression-decorated_expression-returns-clause-derivation known =
-    links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
+    links.decorated (method.expression-class {p = known.borrow-scan_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
+
+pub parser-expression-decorated_expression-returns-then-not-at-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-then-not-at-clause-grammar-goal
+parser-expression-decorated_expression-returns-then-not-at-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-then-not-at-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in-Err-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in-Err-clause-grammar-goal
+parser-expression-decorated_expression-returns-in-Err-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in-Err-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar-goal
+parser-expression-decorated_expression-returns-then-not-at-2-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-then-not-at-2-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in_err-enter-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in_err-enter-clause-grammar-goal
+parser-expression-decorated_expression-returns-in_err-enter-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in_err-enter-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar-goal
+parser-expression-decorated_expression-returns-in_err-parse_class-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-in_err-parse_class-clause-derivation known) (grind)
+
+pub parser-expression-decorated_expression-returns-clause-grammar :
+    needs.parser-expression-decorated_expression-returns-clause-grammar-goal
+parser-expression-decorated_expression-returns-clause-grammar known =
+    checked-phrase.decorated (parser-expression-decorated_expression-returns-clause-derivation known) (grind)
 
 pub parser-expression-decorated_expression-returns-clause-compiler :
     needs.parser-expression-decorated_expression-returns-clause-compiler-goal

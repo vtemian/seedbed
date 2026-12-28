@@ -12,6 +12,24 @@ use Rattle.seedbed_typescript.specs.ScheduleScan as entries
 use Rattle.seedbed_typescript.specs.AwaitBoundary as boundary
 
 use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
+use Rattle.seedbed_typescript.specs.FileContract as file-contract
+
+use Rattle.seedbed_typescript.specs.FileAgreement 256 as agreement
+
+pub parser-parse_javascript-returns-clause-exact :
+    needs.parser-parse_javascript-returns-clause-exact-goal
+parser-parse_javascript-returns-clause-exact known =
+    agreement.javascript-exact {jsx = known.args.jsx} (grind with_elements)
+
+pub check-parse_javascript_checked-returns-clause-exact :
+    needs.check-parse_javascript_checked-returns-clause-exact-goal
+check-parse_javascript_checked-returns-clause-exact known =
+    agreement.javascript-checked-exact {jsx = known.args.jsx} (grind with_elements)
+
+pub check-parse_javascript_checked-returns-in_err-nodes-clause-exact :
+    needs.check-parse_javascript_checked-returns-in_err-nodes-clause-exact-goal
+check-parse_javascript_checked-returns-in_err-nodes-clause-exact known =
+    agreement.javascript-checked-exact {jsx = known.args.jsx} (grind with_elements)
 
 pub parser-parse_declaration_file-returns-clause-exact :
     needs.parser-parse_declaration_file-returns-clause-exact-goal
@@ -28,6 +46,14 @@ pub parser-parse_declaration_file-returns-clause-settled :
 parser-parse_declaration_file-returns-clause-settled known =
     ambient.raw {tsx = false} (parser-parse_declaration_file-returns-clause-stable known)
 
+pub parser-parse_declaration_file-returns-clause-grammar :
+    needs.parser-parse_declaration_file-returns-clause-grammar-goal
+parser-parse_declaration_file-returns-clause-grammar known =
+    file-contract.declaration {tsx = false}
+        (parser-parse_declaration_file-returns-clause-exact known)
+        (parser-parse_declaration_file-returns-clause-stable known)
+        (parser-parse_declaration_file-returns-clause-settled known)
+
 pub check-parse_declaration_file_checked-returns-clause-exact :
     needs.check-parse_declaration_file_checked-returns-clause-exact-goal
 check-parse_declaration_file_checked-returns-clause-exact known =
@@ -42,6 +68,14 @@ pub check-parse_declaration_file_checked-returns-clause-settled :
     needs.check-parse_declaration_file_checked-returns-clause-settled-goal
 check-parse_declaration_file_checked-returns-clause-settled known =
     ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-clause-stable known)
+
+pub check-parse_declaration_file_checked-returns-clause-grammar :
+    needs.check-parse_declaration_file_checked-returns-clause-grammar-goal
+check-parse_declaration_file_checked-returns-clause-grammar known =
+    file-contract.declaration-checked {tsx = false}
+        (check-parse_declaration_file_checked-returns-clause-exact known)
+        (check-parse_declaration_file_checked-returns-clause-stable known)
+        (check-parse_declaration_file_checked-returns-clause-settled known)
 
 pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact :
     needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact-goal
@@ -58,23 +92,31 @@ pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled :
 check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled known =
     ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known)
 
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-grammar :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-grammar-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-grammar known =
+    file-contract.declaration-checked {tsx = false}
+        (check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact known)
+        (check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known)
+        (check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled known)
+
 pub parser-preview-returns-clause-choice :
     needs.parser-preview-returns-clause-choice-goal
 parser-preview-returns-clause-choice known =
-    file.choose {cap = 256} {tsx = known.args.tsx} {b = known.pass-p.result.0} {r = known.pass-p.result.1}
+    file.choose {cap = 256} {tsx = known.args.tsx} {js = known.args.javascript} {b = known.pass-p.result.0} {r = known.pass-p.result.1}
         known.pass-p.ensures.run (λ ok. grind with_elements) (λ bad. grind with_elements)
 
 pub parser-probe-returns-clause-choice :
     needs.parser-probe-returns-clause-choice-goal
 parser-probe-returns-clause-choice known =
-    file.response {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+    file.response {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx} {js = known.args.javascript}
         {q = known.pass-p.result.0} {u = known.pass-p.result.1}
         known.pass-p.ensures.run (λ ok clean. grind with_elements) (λ bad. grind with_elements) (grind)
 
 pub parser-reparse-returns-clause-run :
     needs.parser-reparse-returns-clause-run-goal
 parser-reparse-returns-clause-run known =
-    driver.scheduled {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+    driver.scheduled {js = known.args.javascript} {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
         {p = known.if-is_empty.value.0} {t = known.if-is_empty.value.1}
         {entries = known.args.entries.now} {flag = known.args.exhausted}
         known.requires.1 (grind with_elements)
