@@ -23,13 +23,25 @@ for (const [label, value] of Object.entries(ts.SyntaxKind)) {
   names[value] = label.replace(/Token$/, '').replace(/Keyword$/, 'Kw')
     .replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()
 }
+// Group keywords by initial and length to keep the dispatch table small. Any
+// byte string can share a key, so every arm also compares the full spelling.
+function keywordKey(text) {
+  if (!/^[a-z]{2,11}$/.test(text)) throw Error(`Unexpected keyword ${text}`)
+  return text.charCodeAt(0) + 4 * text.length
+}
+
 const kinds = names.map((name, i) => `pub const ${name}: usize = ${i};`)
 kinds.push('', 'ghost { use Rattle.seedbed_typescript.specs.Keywords as keywords };', '',
   '#[total]', 'pub(crate) fn keyword(word: &[u8]) -> usize',
   '    ensures spelling { keywords.Classify word.now result }',
-  '    ensures { 80 ≤ result × result ≤ 166 }', '{', '    match word {')
+  '    ensures { 80 ≤ result × result ≤ 166 }', '{',
+  '    let key = if word.len() >= 2 && word.len() <= 11 {',
+  '        usize::from(word[0]) + 4 * word.len()',
+  '    } else { 0 };',
+  '    match (key, word) {')
 for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
-  kinds.push(`        b"${ts.tokenToString(i)}" => return ${names[i]},`)
+  const text = ts.tokenToString(i)
+  kinds.push(`        (${keywordKey(text)}, b"${text}") => return ${names[i]},`)
 }
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
@@ -1160,7 +1172,6 @@ const keywordProof = [
   'from Rattle.core.specs.Lemmas.Auto use with_elements'
 ]
 const goals = new Map()
-const lengths = new Set()
 function fresh(base) {
   const count = (goals.get(base) ?? 0) + 1
   goals.set(base, count)
@@ -1168,16 +1179,20 @@ function fresh(base) {
 }
 
 const misses = []
-for (const [i, [text]] of keywords.entries()) {
+// The compiler numbers the successful branches in dispatch order.
+const buckets = new Map()
+for (const [text] of keywords) {
+  const key = keywordKey(text)
+  if (!buckets.has(key)) buckets.set(key, [])
+  buckets.get(key).push(text)
+}
+for (const text of [...buckets.values()].flat()) {
   const final = text.charCodeAt(text.length - 1)
-  const suffix = fresh('then-word-eq' + final)
+  const suffix = fresh('then-eq' + final)
   const goal = `kind-keyword-returns-${suffix}-clause-spelling`
   keywordProof.push('', `pub ${goal} :`, `    needs.${goal}-goal`,
     `${goal} known = rule.hit (rule.kw-${text} (grind with_elements))`)
-  const prior = lengths.has(text.length) ? '-else-len-eq' + keywords[i - 1][0].length : ''
-  lengths.add(text.length)
-  const rejected = fresh('not-then-len-eq' + text.length + prior)
-  misses.push(`      | rule.kw-${text} exact ↦ grind only (known.${rejected}, exact, with_elements)`)
+  misses.push(`      | rule.kw-${text} exact ↦ grind only (known.match.branch, known.after-if-len-ge2, known.len, known.target-width, exact, with_elements)`)
 }
 
 keywordProof.push('', 'pub kind-keyword-returns-clause-spelling :',
