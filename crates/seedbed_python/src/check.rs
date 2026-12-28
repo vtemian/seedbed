@@ -136,11 +136,16 @@ fn ascii_source(source: &[u8]) -> bool {
 }
 
 #[expect(
+    clippy::inline_always,
     clippy::needless_bitwise_bool,
-    reason = "check the token and current string depth without a branch"
+    reason = "keep the depth guard in the token loop and accumulate hits inside strings"
 )]
-fn retry_fields(kind: TokenKind, depth: usize) -> bool {
-    (kind == TokenKind::Equal) & (depth > 0)
+#[inline(always)]
+fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool {
+    if depth > 0 {
+        return retry | (kind == TokenKind::Equal);
+    }
+    retry
 }
 
 fn is_debug_end(kind: TokenKind) -> bool {
@@ -284,9 +289,8 @@ fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool {
 }
 
 #[expect(
-    clippy::assign_op_pattern,
     clippy::collapsible_if,
-    reason = "use the same update and control flow in both extracted implementations"
+    reason = "use the same control flow in both extracted implementations"
 )]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut run = Run {
@@ -305,7 +309,7 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut index = 0;
     while index < tokens.len() {
         let tok = tokens[index];
-        retry = retry | retry_fields(tok.kind, nest.depth);
+        retry = retry_fields(retry, tok.kind, nest.depth);
         if !stream_needed(tok, run, bang) {
             index += 1;
             continue;
@@ -1495,6 +1499,17 @@ mod tests {
         let offset = invalid.len() + 4;
         invalid.push_str(&digits(4301, '1'));
         assert!(refused_at(&invalid, offset));
+    }
+
+    #[test]
+    fn field_retry_survives_the_end_of_a_string() {
+        assert!(!super::retry_fields(false, TokenKind::Equal, 0));
+        assert!(!super::retry_fields(false, TokenKind::Name, 1));
+        let hit = super::retry_fields(false, TokenKind::Equal, 2);
+        assert!(hit);
+        assert!(super::retry_fields(hit, TokenKind::Name, 1));
+        assert!(super::retry_fields(hit, TokenKind::Name, 0));
+        assert!(refused_at("t'{x:{y:{z=}}}'\na = 0\n", 11));
     }
 
     #[test]

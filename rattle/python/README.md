@@ -4089,8 +4089,10 @@ and token stream, including the offset of a refusal.
 `linked/CheckLoop.antt` proves the token loop they share.
 
 `check_tokens` first tries a combined scan. `check_stream` remembers
-whether it saw an equals sign inside an interpolated string. After the
-literal checks succeed, it runs `check_fields` if it saw such a sign
+whether it saw an equals sign inside an interpolated string.
+`retry_fields` tests the token kind only at positive string depth.
+Leaving a string preserves an earlier hit. After the literal checks
+succeed, `check_stream` runs `check_fields` if it saw such a sign
 or the input contains non-ASCII bytes. On failure, `check_literals`
 runs the four checks in order before `check_fields` to preserve diagnostic
 priority even when a field error occurs earlier in the file.

@@ -666,7 +666,9 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
         self.assertEqual(3, proof.count("elim miss.matches!in_default.is ["))
         self.assertEqual(1, source.count("ensures model { streamloop.Finished source.now tokens.now result }"))
-        self.assertIn("ensures model { streamloop.Retry kind depth result }", source)
+        self.assertIn("ensures model { streamloop.Retry retry kind depth result }", source)
+        for branch in ("-then-depth-gt0", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-retry_fields-returns{branch}-clause-model known ="))
         self.assertIn("ensures model { streamneeds.Basic kind run bang result }", source)
         self.assertIn("ensures model { streamneeds.Needs tok run bang result }", source)
         for branch in ("-then-needs_check", "-then-not-matches", ""):

@@ -11,7 +11,7 @@ from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
-from ml.Init.Prelude use ite, PUnit, Nat-Ltᵖ, Nat-dec_lt, Bool-and, Bool-or, Unit-unit
+from ml.Init.Prelude use ite, PUnit, Nat-Ltᵖ, Nat-dec_lt, Bool-or, Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
     TokenKind-core_cmp_partial_eq_token_kind-eq as same_kind
 from ml.SeedbedPython.FunsPart022 use retry_fields, mixed_step, conversion_step, escape_token, int_digits_step
@@ -21,9 +21,10 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.CheckLoop as walk
 use Rattle.seedbed_python.specs.FieldLoop as fields
-from Rattle.seedbed_python.specs.AsciiSource use lt_decide, Ascii, clean as ascii_source
+from Rattle.seedbed_python.specs.AsciiSource use Ascii, clean as ascii_source
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean, verdict, rejected, refusal
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
 from Rattle.seedbed_python.specs.Comments use either
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.ConversionLoop use final, ended
@@ -32,16 +33,16 @@ from Rattle.seedbed_python.specs.DigitStep use Stepped
 from Rattle.seedbed_python.specs.Early use Tokens, code, flow, Residual
 from Rattle.seedbed_python.specs.Inputs use view, source
 from Rattle.seedbed_python.specs.Items use slice_size, item, increment
+from Rattle.seedbed_python.specs.Lookahead use Run
 from Rattle.seedbed_python.specs.MixedStep use Mixed
 from Rattle.seedbed_python.specs.NestSteps use Token, nest_code, pair
 from Rattle.seedbed_python.specs.PrefixFlags use flag, when
 from Rattle.seedbed_python.specs.Results use Returns
-from Rattle.seedbed_python.specs.Runs use both
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.StreamNeeds use required as stream_needed, Needs
-from RattleGenerated.Prelude use List, [], Ok, Err, Some, length, ltb, ◌&&◌, ◌||◌, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, [], Ok, Err, Some, length, ◌||◌, ◌⊎◌, inl, inr
 from native.List use get_elem?
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
@@ -72,19 +73,28 @@ unfolding ml.Init.Prelude.get_num_bits
 equal_kind model.TokenKind-equal-con = refl
 equal_kind _ = refl
 
-abbrev pub Retry : rt.token-TokenKind → ℕ → Bool → Type 0
-Retry kind depth out = (k : model.TokenKind) (d : Count) → kind ≡ project.token-TokenKind k → depth ≡ count d →
-    retry_fields k d ≡ flag out
+abbrev pub Retry : Bool → rt.token-TokenKind → ℕ → Bool → Type 0
+Retry retry kind depth out = (k : model.TokenKind) (d : Count) → kind ≡ project.token-TokenKind k → depth ≡ count d →
+    retry_fields retry k d ≡ flag out
 
-pub retry_model : (kind : rt.token-TokenKind) (depth : ℕ) (out : Bool) →
-    out ≡ (equal kind && ltb 0 depth) → Retry kind depth out
-retry_model kind depth out eq k d tag pos =
-    let after = λ (b : Bool). flag (Bool-and b (Nat-dec_lt 0 (count d)).decide) in
-    advance Bool-coded Bool-coded (same_kind k model.TokenKind-equal-con) (equal (project.token-TokenKind k))
-        after (equal_kind k) ∙ ap flag (sym (eq ∙ both (ap equal tag) (ap (ltb 0) pos ∙ lt_decide 0 (count d))))
+abbrev accumulate : Bool → model.TokenKind → Run
+accumulate retry k = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (same_kind k model.TokenKind-equal-con)
+    (λ b. flag (Bool-or retry b))
 
-abbrev Visit : rt.token-Token → rt.check-Run → rt.check-Bang → rt.check-Nest → Bool → Bool → Type 0
-Visit tok run bang nest hit b = Retry tok.kind nest.depth hit × Needs tok run bang b
+pub retry_model : (retry : Bool) (kind : rt.token-TokenKind) (depth : ℕ) (out : Bool) →
+    (((0 < depth) × (out ≡ (retry || equal kind))) ⊎ ((¬ 0 < depth) × (out ≡ retry))) → Retry retry kind depth out
+retry_model retry kind depth out (inl (inside, eq)) k d tag pos =
+    let hit = equal (project.token-TokenKind k) in
+    chosen (Nat-Ltᵖ 0 (count d)) (Nat-dec_lt 0 (count d)) {A = 0 < count d} (from_lt 0 (count d), to_lt 0 (count d))
+        (accumulate retry k) (flag retry) (grind only (inside, pos)) ∙
+    advance Bool-coded Bool-coded (same_kind k model.TokenKind-equal-con) hit (λ b. flag (Bool-or retry b)) (equal_kind k) ∙
+    ap flag (sym (eq ∙ ap (λ t. retry || equal t) tag ∙ either retry hit))
+retry_model retry kind depth out (inr (outside, eq)) k d tag pos =
+    skipped (Nat-Ltᵖ 0 (count d)) (Nat-dec_lt 0 (count d)) {A = 0 < count d} (from_lt 0 (count d), to_lt 0 (count d))
+        (accumulate retry k) (flag retry) (grind only (outside, pos)) ∙ ap flag (sym eq)
+
+abbrev Visit : rt.token-Token → rt.check-Run → rt.check-Bang → rt.check-Nest → Bool → Bool → Bool → Type 0
+Visit tok run bang nest retry updated b = Retry retry tok.kind nest.depth updated × Needs tok run bang b
 
 mod _ (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) (retry : Bool) where
   abbrev next : Mode → Bang → Nest → Check
@@ -218,20 +228,19 @@ mod _ (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) (retry : Bool) w
 
 mod _ (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) (retry : Bool) where
   abbrev guarded : Mode → Bang → Nest → Bool → Check
-  guarded r b n hit = bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (stream_needed t r b)
-      (choose src ts j t (Bool-or retry hit) r b n)
+  guarded r b n updated = bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (stream_needed t r b)
+      (choose src ts j t updated r b n)
 
   abbrev body : Mode → Bang → Nest → Check
-  body r b n = bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (retry_fields t.kind n.depth) (guarded r b n)
+  body r b n = bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (retry_fields retry t.kind n.depth) (guarded r b n)
 
   gate : (tok : rt.token-Token) (this : tok ≡ project.token-Token t) (r : Mode) (b : Bang) (n : Nest)
-      (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest) (hit x : Bool) →
+      (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest) (updated x : Bool) →
       run ≡ project.check-Run r → bang ≡ project.check-Bang b → nest ≡ project.check-Nest n →
-      Visit tok run bang nest hit x → body r b n ≡ choose src ts j t (retry || hit) r b n x
-  gate tok this r b n run bang nest hit x er eb en h =
-      advance Bool-coded (code unit) _ hit (guarded r b n) (h.0 t.kind n.depth (λ i. (this i).kind) (λ i. (en i).depth)) ∙
-      advance Bool-coded (code unit) _ x (choose src ts j t (Bool-or retry hit) r b n) (h.1 t r b this er eb) ∙
-      ap (λ v. choose src ts j t v r b n x) (sym (either retry hit))
+      Visit tok run bang nest retry updated x → body r b n ≡ choose src ts j t updated r b n x
+  gate tok this r b n run bang nest updated x er eb en h =
+      advance Bool-coded (code unit) _ updated (guarded r b n) (h.0 t.kind n.depth (λ i. (this i).kind) (λ i. (en i).depth)) ∙
+      advance Bool-coded (code unit) _ x (choose src ts j t updated r b n) (h.1 t r b this er eb)
 
 abbrev begin : Bytes → Tokens → Check
 begin src ts = check_stream_loop src ts record { open' = false; bytes = false } record { waiting = false; stop = first }
@@ -286,9 +295,9 @@ enter ts i tok src input r b n retry j same pos h =
         advance model.Token-coded (code unit) _ t.0 (λ t. body src input j t retry r b n) t.1)
 
 pub skip_stream : (xs : List ℕ) (ts : Stream) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest)
-    (retry hit : Bool) (k : ℕ) (tok : rt.token-Token) → Walk xs ts i run bang nest retry → At ts i tok →
-    Visit tok run bang nest hit false → k ≡ i + 1 → Walk xs ts k run bang nest (retry || hit)
-skip_stream xs ts i run bang nest retry hit k tok h at need eq src input text same =
+    (retry updated : Bool) (k : ℕ) (tok : rt.token-Token) → Walk xs ts i run bang nest retry → At ts i tok →
+    Visit tok run bang nest retry updated false → k ≡ i + 1 → Walk xs ts k run bang nest updated
+skip_stream xs ts i run bang nest retry updated k tok h at need eq src input text same =
     let w = h src input text same in
     let r = w.0 in
     let b = w.1 in
@@ -297,15 +306,15 @@ skip_stream xs ts i run bang nest retry hit k tok h at need eq src input text sa
     let e = enter ts i tok src input r b n retry j same w.4 at in
     let up = increment model.Token-coded project.token-Token input j (grind only (at.0, w.4, ap length same)) in
     (r, b, n, up.0, eq ∙ ap (λ m. m + 1) w.4 ∙ up.2, w.5, w.6, w.7, w.8 ∙ e.2 ∙
-        gate src input j e.0 retry tok e.1 r b n run bang nest hit false w.5 w.6 w.7 need ∙
-        advance index_code (code unit) _ up.0 (check_stream_loop src input r b n (retry || hit)) up.1)
+        gate src input j e.0 retry tok e.1 r b n run bang nest updated false w.5 w.6 w.7 need ∙
+        advance index_code (code unit) _ up.0 (check_stream_loop src input r b n updated) up.1)
 
 pub more_stream : (xs : List ℕ) (ts : Stream) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang) (nest : rt.check-Nest)
-    (retry hit : Bool) (k : ℕ) (tok : rt.token-Token) (run1 : rt.check-Run) (bang1 : rt.check-Bang) (nest1 : rt.check-Nest) →
-    Walk xs ts i run bang nest retry → At ts i tok → Visit tok run bang nest hit true → Mixed xs tok run (Ok run1) →
+    (retry updated : Bool) (k : ℕ) (tok : rt.token-Token) (run1 : rt.check-Run) (bang1 : rt.check-Bang) (nest1 : rt.check-Nest) →
+    Walk xs ts i run bang nest retry → At ts i tok → Visit tok run bang nest retry updated true → Mixed xs tok run (Ok run1) →
     Converted xs tok bang (Ok bang1) → Token xs tok nest nest1 (Ok tt) → Stepped xs tok (Ok tt) →
-    k ≡ i + 1 → Walk xs ts k run1 bang1 nest1 (retry || hit)
-more_stream xs ts i run bang nest retry hit k tok run1 bang1 nest1 h at need mix turn escape digits eq src input text same =
+    k ≡ i + 1 → Walk xs ts k run1 bang1 nest1 updated
+more_stream xs ts i run bang nest retry updated k tok run1 bang1 nest1 h at need mix turn escape digits eq src input text same =
     let w = h src input text same in
     let r = w.0 in
     let b = w.1 in
@@ -313,12 +322,11 @@ more_stream xs ts i run bang nest retry hit k tok run1 bang1 nest1 h at need mix
     let j = w.3 in
     let e = enter ts i tok src input r b n retry j same w.4 at in
     let up = increment model.Token-coded project.token-Token input j (grind only (at.0, w.4, ap length same)) in
-    let updated = retry || hit in
     let x = mixed_ok src input j e.0 updated xs tok text e.1 r b n run run1 w.5 mix in
     let y = bang_ok src input j e.0 updated xs tok text e.1 x.0 b n bang bang1 w.6 turn in
     let z = nest_ok src input j e.0 updated xs tok text e.1 x.0 y.0 n nest nest1 w.7 escape in
     (x.0, y.0, z.0, up.0, eq ∙ ap (λ m. m + 1) w.4 ∙ up.2, x.1, y.1, z.1, w.8 ∙ e.2 ∙
-        gate src input j e.0 retry tok e.1 r b n run bang nest hit true w.5 w.6 w.7 need ∙ x.2 ∙ y.2 ∙ z.2 ∙
+        gate src input j e.0 retry tok e.1 r b n run bang nest updated true w.5 w.6 w.7 need ∙ x.2 ∙ y.2 ∙ z.2 ∙
         digit_ok src input j e.0 updated xs tok text e.1 x.0 y.0 z.0 digits ∙
         advance index_code (code unit) _ up.0 (check_stream_loop src input x.0 y.0 z.0 updated) up.1)
 
@@ -358,7 +366,7 @@ completed xs ts out waiting retry (inr (done, inr (inr (fast, wide), visit))) sr
 
 abbrev Ending : List ℕ → Stream → Verdict → ℕ → rt.check-Run → rt.check-Bang → rt.check-Nest → Bool → Type 0
 Ending xs ts out i run bang nest retry = ((tok : rt.token-Token) × (e : rt.error-ParseError) × At ts i tok ×
-        (hit : Bool) × Visit tok run bang nest hit true × Fault xs tok run bang nest e × (out ≡ Err e)) ⊎
+        (updated : Bool) × Visit tok run bang nest retry updated true × Fault xs tok run bang nest e × (out ≡ Err e)) ⊎
     ((¬ i < length ts) × Completion xs ts out bang.waiting retry)
 
 faulty : (src : Bytes) (ts : Tokens) (j : Count) (t : model.Token) (retry : Bool) (xs : List ℕ) (tok : rt.token-Token)
@@ -388,11 +396,11 @@ faulty src ts j t retry xs tok text this r b n run bang nest e er eb en (inr (ru
 pub end_stream : (xs : List ℕ) (ts : Stream) (out : Verdict) (i : ℕ) (run : rt.check-Run) (bang : rt.check-Bang)
     (nest : rt.check-Nest) (retry : Bool) → Walk xs ts i run bang nest retry → Ending xs ts out i run bang nest retry →
     Finished xs ts out
-end_stream xs ts out i run bang nest retry h (inl (tok, err, at, hit, need, fault, eq)) src input text same =
+end_stream xs ts out i run bang nest retry h (inl (tok, err, at, updated, need, fault, eq)) src input text same =
     let w = h src input text same in
     let e = enter ts i tok src input w.0 w.1 w.2 retry w.3 same w.4 at in
-    let z = faulty src input w.3 e.0 (retry || hit) xs tok text e.1 w.0 w.1 w.2 run bang nest err w.5 w.6 w.7 fault in
-    (failure z.0, w.8 ∙ e.2 ∙ gate src input w.3 e.0 retry tok e.1 w.0 w.1 w.2 run bang nest hit true w.5 w.6 w.7 need ∙ z.2,
+    let z = faulty src input w.3 e.0 updated xs tok text e.1 w.0 w.1 w.2 run bang nest err w.5 w.6 w.7 fault in
+    (failure z.0, w.8 ∙ e.2 ∙ gate src input w.3 e.0 retry tok e.1 w.0 w.1 w.2 run bang nest updated true w.5 w.6 w.7 need ∙ z.2,
         eq ∙ ap Err z.1)
 end_stream xs ts out i run bang nest retry h (inr (over, done)) src input text same =
     let w = h src input text same in

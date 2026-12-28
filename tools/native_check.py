@@ -346,12 +346,14 @@ def stream_loop(target, paths):
     inputs = "known.args.source.now known.args.tokens.now"
     native_stream_needs.attach(target, paths)
     state = ("known.loop-index.index known.loop-index.run known.loop-index.bang known.loop-index.nest "
-             "known.loop-index.retry known.retry_fields.result")
-    paths(target, "check", "retry_fields", "fn retry_fields(kind: TokenKind, depth: usize) -> bool",
-          "StreamLoop", "Retry", "retry_model", (), ("kind", "depth"))
+             "known.loop-index.retry known.retry_fields-retry.result")
+    paths(target, "check", "retry_fields", "fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool",
+          "StreamLoop", "Retry", "retry_model", ("-then-depth-gt0",), ("retry", "kind", "depth"),
+          evidence={"-then-depth-gt0": "(inl (grind default_tactic, grind default_tactic))",
+                    "": "(inr (grind default_tactic, refl))"})
     at = "known.element-tokens.value"
     here = "(grind default_tactic, known.element-tokens.is)"
-    need = f"""(known.retry_fields.ensures.model,
+    need = f"""(known.retry_fields-retry.ensures.model,
         subst (NeedsAt {at} known.loop-index.run known.loop-index.bang)
             known.if-not-stream_needed.is known.stream_needed.ensures.model)"""
 
@@ -395,7 +397,7 @@ def stream_loop(target, paths):
         "int_digits_step": f"(inr (_, {passed[0]}, inr (_, {passed[1]}, _, inr ({passed[2]}, {failed[3]}))))",
     }
     evidence = {f"-in_err-{name}": f"""(inl ({at}, known.in_err-{name}.field-0, {here},
-        known.retry_fields.result, {need}, {fault}, refl))""" for name, fault in faults.items()}
+        known.retry_fields-retry.result, {need}, {fault}, refl))""" for name, fault in faults.items()}
     end = "inr (grind default_tactic, "
     ascii_test = ("subst (AsciiChecked known.args.source.now) {prefix}.if-ascii_source.is "
                   "{prefix}.ascii_source.ensures.model")
