@@ -33,6 +33,7 @@ use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
+ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { from native.List use get_or };
 
 const MAX_BRACKETS: usize = 200;
@@ -101,6 +102,7 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError>
           | Err e ↦ specs.Encoding source.now (Err e)
         ]
     }
+    ensures stack { (state : types.lexer-Lexer) → result ≡ Ok state → indentation.Valid state }
 {
     let mut state = Lexer {
         pos: 0,
@@ -172,6 +174,7 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     ensures line {
         lines.InCode state.old → indentation.Code source.now state.old state.new result
     }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -188,6 +191,7 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
     ensures line { indentation.Code source.now state.old state.new result }
+    ensures stack { indentation.Valid state.old → indentation.Valid state.new }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -218,6 +222,7 @@ fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -263,6 +268,7 @@ fn lex_quoted(
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
 {
     let Some((kind, raw)) = interpolation(prefix) else {
@@ -280,6 +286,7 @@ fn lex_comment(source: &[u8], state: &mut Lexer)
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
 {
     let start = state.pos;
@@ -298,6 +305,7 @@ fn lex_newline(source: &[u8], state: &mut Lexer)
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
 {
     let start = state.pos;
@@ -320,6 +328,7 @@ fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -483,6 +492,7 @@ fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
     ensures nesting {
         (state.old.depth < 200 → (result ≡ Ok tt) × (state.new.depth ≡ state.old.depth + 1) ×
@@ -524,6 +534,7 @@ fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
     ensures nesting {
         (specs.Closes state.old closing →
@@ -542,7 +553,9 @@ fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError
 }
 
 #[total]
-fn ends_inside_a_line(source: &[u8]) -> bool {
+fn ends_inside_a_line(source: &[u8]) -> bool
+    ensures exact { result ≡ ending.inside source.now }
+{
     let len = source.len();
     let text_start = if has_byte_order_mark(source) {
         BYTE_ORDER_MARK_WIDTH
@@ -555,6 +568,8 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
 fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError>
     total_if { ⊤ }
     panics_only_if { length state.outer_indents < state.levels }
+    ensures exact { result ≡ ending.finish source.now state }
+    ensures suffix { indentation.Valid state → result ≡ ending.endmarker source.now state }
     ensures {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now) × specs.Retained state.tokens tokens

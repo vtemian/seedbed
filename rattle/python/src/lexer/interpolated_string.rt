@@ -6,6 +6,7 @@ use crate::token::TokenKind;
 
 ghost { from native.List use get_elem?, get_or, set };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
+ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 
 const MAX_NESTED_STRINGS: usize = 149;
 const MAX_NESTED_FIELDS: usize = 3;
@@ -255,7 +256,9 @@ fn at_field_level(context: Context, depth: usize) -> Option<Context>
 }
 
 #[total]
-pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError> {
+pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError>
+    ensures exact { result ≡ ending.closed state.now }
+{
     match top(state) {
         Some(context) => Err(unterminated(context)),
         None => Ok(()),
@@ -274,6 +277,7 @@ pub(crate) fn lex_string_start(
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
     ensures level { result ≡ Ok tt → state.new.context_levels ≡ state.old.context_levels + 1 }
     ensures limit {
@@ -308,6 +312,7 @@ pub(crate) fn lex_text(source: &[u8], state: &mut Lexer, context: Context) -> Re
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let pos = state.pos;
@@ -373,6 +378,7 @@ fn lex_string_end(state: &mut Lexer, context: Context) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
     ensures level { result ≡ Ok tt → state.new.context_levels ≡ state.old.context_levels - 1 }
 {
@@ -396,6 +402,7 @@ fn open_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
     ensures limit {
         3 ≤ context.fields →
@@ -418,6 +425,7 @@ fn close_field(state: &mut Lexer, context: Context) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     close(state, TokenKind::Rbrace, b'}')?;
@@ -536,6 +544,7 @@ pub(crate) fn lex_colon(source: &[u8], state: &mut Lexer)
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -562,6 +571,7 @@ pub(crate) fn lex_exclamation(source: &[u8], state: &mut Lexer) -> Result<(), Le
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     let start = state.pos;
@@ -583,6 +593,7 @@ pub(crate) fn lex_closing_brace(state: &mut Lexer) -> Result<(), LexError>
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     match field_context(state) {
@@ -602,6 +613,7 @@ pub(crate) fn lex_closing_bracket(
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
+    ensures column { state.new.indent ≡ state.old.indent }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
     match field_context(state) {
