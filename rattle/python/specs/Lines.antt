@@ -110,16 +110,23 @@ InCode state =
       | Some context ↦ context.part ≡ rt.lexer-interpolated_string-Part.Field
     ]
 
-abbrev pub AfterBlanks : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
-AfterBlanks s old new result =
-    let ready = record old { at_line_start = false } in
-    (old.at_line_start ≡ true → 0 < old.depth) →
-    elim (between_tokens s (length s) old.pos) [
+abbrev pub AtToken : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+AtToken s start new result =
+    (get_or s start.pos 0 ≡ 35 → (result ≡ Ok tt) × CommentStep s start new) ×
+    (BreakAt s start.pos → (result ≡ Ok tt) × (new ≡ newline_step s start)) ×
+    (word.Candidate s start.pos → word.Step s start new result)
+
+abbrev pub AtRead : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Result ℕ LexError → Type 0
+AtRead s ready new result scan =
+    elim scan [
       | Err e ↦ (result ≡ Err e) × (new ≡ ready)
       | Ok i ↦
           let start = record ready { pos = i } in
           (length s ≤ i → (result ≡ Ok tt) × (new ≡ start)) ×
-          (i < length s → get_or s i 0 ≡ 35 → (result ≡ Ok tt) × CommentStep s start new) ×
-          (i < length s → BreakAt s i → (result ≡ Ok tt) × (new ≡ newline_step s start)) ×
-          (i < length s → word.Candidate s i → word.Step s start new result)
+          (i < length s → AtToken s start new result)
     ]
+
+abbrev pub AfterBlanks : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+AfterBlanks s old new result =
+    (old.at_line_start ≡ true → 0 < old.depth) →
+    AtRead s (record old { at_line_start = false }) new result (between_tokens s (length s) old.pos)

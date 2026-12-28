@@ -180,12 +180,17 @@ def batch_step(target, paths):
     steps.append(("loop-state-preserved-8", batch_emit()))
     levels = "now.state.old.levels ≤ length now.state.old.outer_indents"
     inside = "BatchInside now.source.now now.args.state.old now.state.old"
-    terms = [(goal, f"({proof}, grind default_tactic, grind default_tactic)") for goal, proof in steps]
     loop_steps(target, "batch_step", (levels + ")", f"{levels} ×\n      {inside})"),
                ("from Rattle.seedbed_python.specs.BatchLex use Inside as BatchInside",
                 "use Rattle.seedbed_python.specs.BatchLex as batch_lex",
                 "use Rattle.seedbed_python.specs.BatchTokens as batch_tokens",
-                "from std.Path use sym as batch_sym"), terms, prefix="lexer")
+                "from std.Path use sym as batch_sym"), (), prefix="lexer")
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    for goal, proof in steps:
+        start = f"lexer-batch_step-{goal} known =\n    ("
+        text = link.replace_once(text, start + "grind default_tactic,", start + proof + ",")
+    lib.write_text(text)
     paths(target, "lexer", "batch_step", "fn batch_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
           "BatchLex", "Batch", None, tuple(k for k in returns if k),
           ("source.now", "state.old", "state.new"), evidence=returns)

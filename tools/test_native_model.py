@@ -6010,8 +6010,17 @@ class ImplementationLinks(unittest.TestCase):
                        "-in_9", "-else-byte-eq58", "-in_err-open", "-in_err-open-2", "-in_err-open-3",
                        "-in_err-close", "-in_err-close-2", "-in_err-close-3", ""):
             self.assertEqual(proof.count(f"\nlexer-batch_step-returns{branch}-clause-model known ="), 1)
-        for suffix in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8"):
-            self.assertEqual(proof.count(f"\nlexer-batch_step-loop-state-preserved{suffix} known ="), 1)
+        self.assertIn("Active false now.source.now now.args.state.old → BatchCursor now.source.now now.state.old", invariants)
+        for goal, linked, native in [
+            ("init", "batch_begin", "line"),
+            ("preserved", "batch_space", "space"),
+            *((f"preserved-{index}", "batch_more", "onward") for index in range(2, 9)),
+        ]:
+            header = f"\nlexer-batch_step-loop-state-{goal} known ="
+            self.assertEqual(proof.count(header), 1)
+            term = proof.split(header, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual(term.count(f"batch_lex.{linked} "), 1)
+            self.assertEqual(term.count(f"cursor.{native} "), 1)
 
     def test_owned_file_preserves_the_pattern_flag_and_raw_input(self):
         self.public_package()
