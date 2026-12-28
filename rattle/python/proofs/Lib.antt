@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod EndOfInput
 pub mod Lines
 pub mod SourceText
 
@@ -11,6 +12,7 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
+    lexer-finish-returns-clause-suffix-goal,
     lexer-indentation-lex_dedents-loop-state-init-goal,
     lexer-indentation-lex_dedents-loop-state-preserved-goal,
     lexer-indentation-save_indent-returns-clause-stack-goal,
@@ -64,6 +66,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
     lexer-encoding-text_character_end-returns-then-byte-lt128-goal
 from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
+from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix as dedent_suffix
 use Rattle.seedbed_python.specs.Indentation as indentation
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
@@ -357,6 +360,14 @@ lexer-encoding-declared_name-loop-pos-preserved known =
           grind empty
       | inr way ↦ grind
     ]
+
+pub lexer-finish-returns-clause-suffix {𝓁} : lexer-finish-returns-clause-suffix-goal {𝓁}
+lexer-finish-returns-clause-suffix known valid =
+    let before = known.if-line_has_token.state in
+    let flush = known.lex_dedents.ensures.flush (grind default_tactic) (grind) in
+    let same = dedent_suffix before.tokens known.borrow-lex_dedents.new.tokens
+          _ before.levels known.lex_dedents.ensures.tokens flush.2 in
+    grind (default_tactic, same)
 
 pub lexer-indentation-save_indent-returns-clause-stack {𝓁} :
     lexer-indentation-save_indent-returns-clause-stack-goal {𝓁}

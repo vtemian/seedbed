@@ -1,4 +1,5 @@
 pub mod Declaration
+pub mod EndOfInput
 pub mod Future
 pub mod Indentation
 pub mod IntDigits
