@@ -1037,7 +1037,12 @@ fn class_member(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     if !class_start(p) {
-        return Err(p.fail(1068));
+        let error = if !p.at(MULTI_LINE_COMMENT_TRIVIA) && p.token.offset > p.token.start {
+            Diagnostic { code: 1068, offset: p.token.start }
+        } else {
+            p.fail(1068)
+        };
+        return Err(error);
     }
     if p.eat(SEMICOLON) {
         p.finish(mark, SEMICOLON_CLASS_ELEMENT);
