@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌↔◌, ◌⊎◌
+mod ModeAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.ModifierStart use Keyword, Plain, Member, Block, Verdict
+from Rattle.seedbed_typescript.specs.ModifierRules cap use InMode, ModifierWithConst
+from Rattle.seedbed_typescript.specs.Prediction use Modifier, ModifierKind
+from Rattle.seedbed_typescript.specs.ModifierPrediction use mode
+from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
+from Rattle.seedbed_typescript.specs.AtomDecision use same
+from Rattle.seedbed_typescript.specs.TokenEvidence use first, nextTokenCanFollowModifier
+
+keyword : (k : ℕ) → Keyword k ↔ ModifierKind k
+keyword k = grind
+
+plain : {p : Parser} {b : Bool} → Modifier p b → Verdict false p b
+unfolding Plain
+plain {p} d =
+    let k = p.token.kind in
+    let cases : ModifierKind k ⊎ ¬ (ModifierKind k) = grind in
+    elim cases [
+      | inl hit ↦
+          let h = nextTokenCanFollowModifier {p = p} hit d in
+          (λ ok. ((keyword k).1 hit, h.0 ok), λ input. h.1 input.1)
+      | inr absent ↦
+          let stop = d.1 (grind only (absent)) (λ bad. absent bad.0) in
+          (λ ok. absurd (grind only (stop, ok)), λ input. absurd (absent ((keyword k).0 input.0)))
+    ]
+
+member : {p : Parser} {b : Bool} → ModifierWithConst p b → (b ≡ true ↔ Member p)
+member {p} d =
+    let cases : (p.token.kind ≡ 87) ⊎ ¬ (p.token.kind ≡ 87) = grind in
+    elim cases [
+      | inl kw ↦
+          let h = d.0 kw in
+          grind only (kw, h.2, (same {p = p}).0 h.1)
+      | inr other ↦ grind only (other, plain (d.1 other))
+    ]
+
+pub verdict : {m : Bool} {p : Parser} {b : Bool} → InMode m p b → Verdict m p b
+verdict {m = false} d = plain (d.0 refl)
+verdict {m = true} {p} d =
+    let cases : (p.token.kind ≡ 126) ⊎ ¬ (p.token.kind ≡ 126) = grind in
+    elim cases [
+      | inl kw ↦
+          let h = d.2 refl kw in
+          let n = first {p = p} h.1 in
+          let next : (h.0 ≡ 19) ⊎ ¬ (h.0 ≡ 19) = grind in
+          elim next [
+            | inl brace ↦ grind only (kw, n, brace, h.2 brace)
+            | inr other ↦ grind only (n, other, member (h.3 other))
+          ]
+      | inr other ↦ grind only (other, member (d.1 refl other))
+    ]
+
+pub rebuild : {m : Bool} {p : Parser} {b : Bool} → Verdict m p b → InMode m p b
+rebuild {m} {p} h =
+    let d = mode m p in
+    rw (bit h (verdict {m = m} {p = p} d.1)) d.1

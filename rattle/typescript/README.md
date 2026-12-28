@@ -4036,6 +4036,14 @@ actual limit and gives stability of ordinary outcomes. On success
 given the earlier root mark, its prefix and a valid cursor. Changing
 the body to read file-level statements broke the implementation proof.
 
+[ModifierStart](specs/ModifierStart.antt) recognizes fifteen modifier
+keywords and checks their following tokens and line breaks. In member
+mode, `static` before an opening brace starts a block even across a
+newline. A member `const` requires a modifier target on the same line.
+Outside member mode it requires `enum`. [ModeAgreement](specs/ModeAgreement.antt)
+proves both directions and supplies the verdict on all three returns
+from `modifier_in`.
+
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109
 at its start. Existing token diagnostics keep their code and offset.

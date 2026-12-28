@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
+use Rattle.seedbed_typescript.specs.ModeAgreement 256 as mode
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
@@ -257,6 +258,21 @@ pub parser-declaration-scan_modifiers-returns-clause-fields :
     needs.parser-declaration-scan_modifiers-returns-clause-fields-goal
 parser-declaration-scan_modifiers-returns-clause-fields known =
     modifiers.derive (parser-declaration-scan_modifiers-returns-clause-derivation known).1
+
+pub parser-declaration-modifier_in-returns-then-not-member-clause-agreement :
+    needs.parser-declaration-modifier_in-returns-then-not-member-clause-agreement-goal
+parser-declaration-modifier_in-returns-then-not-member-clause-agreement known =
+    mode.verdict (grind)
+
+pub parser-declaration-modifier_in-returns-then-nth-eq19-clause-agreement :
+    needs.parser-declaration-modifier_in-returns-then-nth-eq19-clause-agreement-goal
+parser-declaration-modifier_in-returns-then-nth-eq19-clause-agreement known =
+    mode.verdict (grind)
+
+pub parser-declaration-modifier_in-returns-clause-agreement :
+    needs.parser-declaration-modifier_in-returns-clause-agreement-goal
+parser-declaration-modifier_in-returns-clause-agreement known =
+    mode.verdict (grind)
 
 pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
