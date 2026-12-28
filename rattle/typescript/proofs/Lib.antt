@@ -72,7 +72,8 @@ from Rattle.seedbed_typescript.crate.needs use lexer-general-returns-then-kind-e
 from Rattle.seedbed_typescript.crate.needs use lexer-space-loop-i-init-goal, lexer-space-loop-i-preserved-goal,
     lexer-space-returns-then-i-start-clause-trace-goal, lexer-space-returns-then-not-wide_space-clause-trace-goal,
     lexer-space-returns-clause-trace-goal
-from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal,
+    lexer-tokenize-prove-goal, lexer-tokenize-prove-2-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
 from Rattle.seedbed_typescript.crate.needs use parser-significant_in-returns-then-kind-eq42-clause-scan-goal,
     parser-significant_in-returns-clause-scan-goal
@@ -194,14 +195,33 @@ mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t
 pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
 lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.with_capacity-tokens.ensures.value scan.begin)
 
+pub lexer-tokenize-prove {𝓁} : lexer-tokenize-prove-goal {𝓁}
+lexer-tokenize-prove known =
+    (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements,
+         λ _. (grind, grind, grind, scan.ascii-end (scan.narrow (grind with_elements)) (grind with_elements)),
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements, grind with_elements))
+
+pub lexer-tokenize-prove-2 {𝓁} : lexer-tokenize-prove-2-goal {𝓁}
+lexer-tokenize-prove-2 known =
+    elim known.after-if-source-eq32.branch [
+      | inl gap ↦
+        let d = gap.new-gap.ensures.value in
+        let run = push _ _ known.loop-i.invariant.1 gap.new-gap.result (grind) d.1 (grind) in
+        let trail = scan.next known.loop-i.invariant.2 gap.prove (grind with_elements) in
+        (grind only (gap, run), grind only (gap, trail))
+      | inr plain ↦ grind only (plain, known.loop-i.invariant)
+    ]
+
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =
     let step = known.scan-token.ensures.value.1 (grind with_elements) in
-    let run = known.loop-i.invariant.1 in
-    (step.1, rw known.push.ensures.value
+    let run = known.prove-2.0 in
+    (step.1, rw known.push-2.ensures.value
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
-      rw known.push.ensures.value
-        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling.0 (grind with_elements)))
+      rw known.push-2.ensures.value
+        (scan.next known.prove-2.1 known.scan-token.ensures.spelling.0 (grind with_elements)))
 
 pub lexer-tokenize-returns-clause-trace {𝓁} : lexer-tokenize-returns-clause-trace-goal {𝓁}
 lexer-tokenize-returns-clause-trace known = tokenProof.exact (grind default_tactic)

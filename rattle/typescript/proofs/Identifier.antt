@@ -282,7 +282,8 @@ lexer-scan-prove known =
 
 pub lexer-scan-prove-then-s-lt128 : needs.lexer-scan-prove-then-s-lt128-goal
 lexer-scan-prove-then-s-lt128 known =
-    scan.ascii-end (scan.narrow (grind)) (grind with_elements)
+    scan.ascii-end (scan.narrow ((grind, grind with_elements, λ j lo hi.
+        grind (known.scan_space-end.ensures.value.0.2 j, with_elements)), grind)) (grind with_elements)
 
 pub lexer-scan-returns-then-s-ne92-clause-spelling :
     needs.lexer-scan-returns-then-s-ne92-clause-spelling-goal
