@@ -1,9 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 mod VariableBoundary (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Semicolon, Reject, mark, close
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, variables, variable-statement, node
 from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.VariableDecision cap use omitted
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+from Rattle.seedbed_typescript.specs.VariableStatement use At, child
 pub from Rattle.seedbed_typescript.specs.VariableStatement use Stop, Form, failed, comma, rejected, declared
 use Rattle.seedbed_typescript.specs.TerminalDecision as terminal
 use Rattle.seedbed_typescript.specs.VariableListProduction cap as list
@@ -28,24 +31,42 @@ Meaning = Form (list.Meaning false)
 abbrev pub Statement : Parser → Parser → Step → Type 0
 Statement a = Meaning (mark a) a
 
-unseparated : {a x : Parser} → list.Meaning false a x (Ok tt) → ¬ (Stop x) → ¬ (x.token.kind ≡ 28)
-unseparated (list.omitted-list _ omitted eq) bad = absurd (grind only (omitted.0, eq, bad))
-unseparated (list.stop _ _ stop eq) bad = absurd (grind only (stop, eq, bad))
-unseparated (list.final _ _ absent eq) _ = grind only (absent, eq)
+unseparated : {a x : Parser} → decl.Variables false a x (Ok tt) → ¬ (Stop x) → ¬ (x.token.kind ≡ 28)
+unseparated (decl.empty {x} _ m eq) bad =
+    let missing = ((omitted {a = x} {answer = true}).0 m).0 refl in
+    absurd (grind only (missing.0, eq, bad))
+unseparated (decl.stopped _ _ stop eq) bad = absurd (grind only (stop, eq, bad))
+unseparated (decl.last _ _ n eq) _ = grind only (n, eq)
+
+pub classify : {m : Mark} {a x y b : Parser} {r : Step} →
+    decl.Variables false a x (Ok tt) → Semicolon x y r →
+    b ≡ elim r [ | Ok _ ↦ close m 244 y | Err _ ↦ y ] →
+    (h : At m a b r) × child h ≡ variables false a x (Ok tt)
+classify {x = x} {y} {r = Ok _} _ semi eq =
+    (declared {x = x} {y = y} (tt, grind only (semi))
+        ((terminal.semi {a = x} {b = y} {r = Ok tt}).0 semi) eq, refl)
+classify {x = x} {b} {r = Err e} d semi eq =
+    let end : Semicolon x b (Err e) = rw eq semi in
+    let cases : Stop x ⊎ ¬ (Stop x) = grind in
+    elim cases [
+      | inl stop ↦ (rejected {x = x} (tt, stop) ((terminal.semi {a = x} {b = b} {r = Err e}).0 end), refl)
+      | inr bad ↦ (comma {x = x} tt bad ((terminal.expect {k = 28} {a = x} {b = b} {r = Err e}).0
+          (unseparated d bad, end.2)), refl)
+    ]
+
+pub fill : {m : Mark} {a b : Parser} {r : Step} (h : At m a b r) →
+    Run (child h) → Meaning m a b r
+fill (failed _) d = failed (list.forward d)
+fill (comma {x} _ bad err) d = comma {x = x} (list.forward d) bad err
+fill (rejected {x} stop err) d = rejected {x = x} (list.forward d, stop.1) err
+fill (declared {x} {y} stop end eq) d = declared {x = x} {y = y} (list.forward d, stop.1) end eq
 
 pub finish : {m : Mark} {a x y b : Parser} {r : Step} →
     Run (variables false a x (Ok tt)) → Semicolon x y r →
     b ≡ elim r [ | Ok _ ↦ close m 244 y | Err _ ↦ y ] → Meaning m a b r
-finish {x = x} {y} {r = Ok _} d semi eq =
-    declared (complete {y = y} d semi) ((terminal.semi {a = x} {b = y} {r = Ok tt}).0 semi) eq
-finish {x = x} {y} {r = Err e} d semi eq =
-    let items = list.forward d in
-    let cases : Stop x ⊎ ¬ (Stop x) = grind in
-    rw eq (elim cases [
-      | inl stop ↦ rejected (items, stop) ((terminal.semi {a = x} {b = y} {r = Err e}).0 semi)
-      | inr bad ↦ comma items bad ((terminal.expect {k = 28} {a = x} {b = y} {r = Err e}).0
-          (unseparated items bad, semi.2))
-    ])
+finish {m} {a} {x} {y} {b} {r} d semi eq =
+    let h = classify {m = m} {a = a} {x = x} {y = y} {b = b} {r = r} (project d) semi eq in
+    fill h.0 (rw h.1 d)
 
 pub forward : {a b : Parser} {r : Step} → Run (variable-statement a b r) → Statement a b r
 forward {a} {r = Ok _} (node d sub) =
