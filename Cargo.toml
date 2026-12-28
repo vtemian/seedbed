@@ -71,7 +71,6 @@ suspicious_operation_groupings = "warn"
 unnecessary_box_returns = "warn"
 unused_result_ok = "warn"
 
-# Keep debug parser frames small enough for the 1,200-step depth budget.
 [profile.dev.package.seedbed_python]
 opt-level = 1
 
