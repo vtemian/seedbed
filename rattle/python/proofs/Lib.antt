@@ -12,6 +12,16 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
+    lexer-tokenize-loop-state-init-goal,
+    lexer-tokenize-loop-state-preserved-goal,
+    lexer-tokenize-returns-in_err-state-clause-run-goal,
+    lexer-tokenize-returns-in_err-lex_step-clause-run-goal,
+    lexer-tokenize-returns-clause-run-goal,
+    lexer-tokenize_batched-loop-state-init-goal,
+    lexer-tokenize_batched-loop-state-preserved-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-run-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-run-goal,
+    lexer-tokenize_batched-returns-clause-run-goal,
     lexer-finish-returns-clause-suffix-goal,
     lexer-indentation-lex_dedents-loop-state-init-goal,
     lexer-indentation-lex_dedents-loop-state-preserved-goal,
@@ -68,6 +78,8 @@ from Rattle.seedbed_python.crate.needs use
 from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
 from Rattle.seedbed_python.crate.proofs.EndOfInput use suffix as dedent_suffix
 use Rattle.seedbed_python.specs.Indentation as indentation
+use Rattle.seedbed_python.specs.Tokenization as walk
+from std.Bool use false as single_step, true as batched
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
@@ -291,6 +303,76 @@ lexer-encoding-check_text-returns-in_err-pos known =
           known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
     ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
 
+pub lexer-tokenize-loop-state-init {𝓁} :
+    lexer-tokenize-loop-state-init-goal {𝓁}
+lexer-tokenize-loop-state-init known =
+    (grind default_tactic, walk.start single_step known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is))
+
+pub lexer-tokenize-loop-state-preserved {𝓁} :
+    lexer-tokenize-loop-state-preserved-goal {𝓁}
+lexer-tokenize-loop-state-preserved known =
+    (grind default_tactic, walk.next single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.borrow-lex_step.new (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
+      (known.lex_step.ensures.progress known.in_ok-lex_step.is)
+      (grind only (known.lex_step.ensures.line, known.in_ok-lex_step.is)))
+
+pub lexer-tokenize-returns-in_err-state-clause-run {𝓁} :
+    lexer-tokenize-returns-in_err-state-clause-run-goal {𝓁}
+lexer-tokenize-returns-in_err-state-clause-run known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize-returns-in_err-lex_step-clause-run {𝓁} :
+    lexer-tokenize-returns-in_err-lex_step-clause-run-goal {𝓁}
+lexer-tokenize-returns-in_err-lex_step-clause-run known =
+    walk.failed single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.in_err-lex_step.field-0 known.borrow-lex_step.new
+      (known.lex_step.ensures.stack known.loop-state.invariant.1.0)
+      (grind only (known.lex_step.ensures.line, known.in_err-lex_step.is))
+
+pub lexer-tokenize-returns-clause-run {𝓁} :
+    lexer-tokenize-returns-clause-run-goal {𝓁}
+lexer-tokenize-returns-clause-run known =
+    walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) _ known.finish.ensures.suffix
+
+pub lexer-tokenize_batched-loop-state-init {𝓁} :
+    lexer-tokenize_batched-loop-state-init-goal {𝓁}
+lexer-tokenize_batched-loop-state-init known =
+    (grind default_tactic, walk.start batched known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is))
+
+pub lexer-tokenize_batched-loop-state-preserved {𝓁} :
+    lexer-tokenize_batched-loop-state-preserved-goal {𝓁}
+lexer-tokenize_batched-loop-state-preserved known =
+    (grind default_tactic, walk.next batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.borrow-batch_step.new (known.batch_step.ensures.stack known.loop-state.invariant.1.0)
+      (known.batch_step.ensures.progress known.in_ok-batch_step.is)
+      (grind only (known.batch_step.ensures.dispatch, known.in_ok-batch_step.is)))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-run known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-run known =
+    walk.failed batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) known.in_err-batch_step.field-0 known.borrow-batch_step.new
+      (known.batch_step.ensures.stack known.loop-state.invariant.1.0)
+      (grind only (known.batch_step.ensures.dispatch, known.in_err-batch_step.is))
+
+pub lexer-tokenize_batched-returns-clause-run {𝓁} :
+    lexer-tokenize_batched-returns-clause-run-goal {𝓁}
+lexer-tokenize_batched-returns-clause-run known =
+    walk.done batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
+      (grind) _ known.finish.ensures.suffix
+
 pub lexer-tokenize-returns-in_err-state-clause-declaration {𝓁} :
     lexer-tokenize-returns-in_err-state-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-in_err-state-clause-declaration known = λ _ e bad.
@@ -301,11 +383,11 @@ lexer-tokenize-returns-in_err-state-clause-declaration known = λ _ e bad.
 pub lexer-tokenize-returns-in_err-lex_step-clause-declaration {𝓁} :
     lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-in_err-lex_step-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize-returns-clause-declaration {𝓁} : lexer-tokenize-returns-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize_batched-returns-in_err-state-clause-declaration {𝓁} :
     lexer-tokenize_batched-returns-in_err-state-clause-declaration-goal {𝓁}
@@ -317,11 +399,11 @@ lexer-tokenize_batched-returns-in_err-state-clause-declaration known = λ _ e ba
 pub lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration {𝓁} :
     lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration-goal {𝓁}
 lexer-tokenize_batched-returns-in_err-batch_step-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-tokenize_batched-returns-clause-declaration {𝓁} : lexer-tokenize_batched-returns-clause-declaration-goal {𝓁}
 lexer-tokenize_batched-returns-clause-declaration known = λ _ e bad.
-    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.0.1 bad))
 
 pub lexer-keywords-keyword-returns-then-not-matches-clause-classification {𝓁} :
     lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal {𝓁}
