@@ -6,6 +6,9 @@ from native.List use length
 from Rattle.seedbed_php.crate.given use check-children-given, check-spans-given, check-check_tokens-given
 from Rattle.seedbed_php.specs use Prefix, TokenPrefix
 from Rattle.seedbed_php.specs.Forest use Remaining
+from Rattle.seedbed_php.crate.given use lexer-label-given, lexer-string-horizontal-given, lexer-prefix-given
+use Rattle.seedbed_php.specs.Bytes as bytes
+from Rattle.seedbed_php.crate.given use lexer-whitespace-given, lexer-line_end-given, lexer-block_end-given
 
 abbrev pub check-children {𝓁} : check-children-given {𝓁, _}
 check-children = record {
@@ -23,4 +26,40 @@ abbrev pub check-check_tokens {𝓁} : check-check_tokens-given {𝓁, _}
 check-check_tokens = record {
   loop-i = λ now. TokenPrefix now.tokens.now now.size now.i;
   loop-i-measure = λ now. length now.tokens - now.i;
+}
+
+abbrev pub lexer-label {𝓁} : lexer-label-given {𝓁, _}
+lexer-label = record {
+  loop-i = λ now. bytes.Prefix bytes.part now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-string-horizontal {𝓁} : lexer-string-horizontal-given {𝓁, _}
+lexer-string-horizontal = record {
+  loop-i = λ now. bytes.Prefix bytes.horizontal now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-prefix {𝓁} : lexer-prefix-given {𝓁, _}
+lexer-prefix = record {
+  loop-j = λ now. bytes.Same now.s.now now.i now.text.now now.j;
+  loop-j-measure = λ now. length now.text - now.j;
+}
+
+abbrev pub lexer-whitespace {𝓁} : lexer-whitespace-given {𝓁, _}
+lexer-whitespace = record {
+  loop-i = λ now. bytes.Prefix bytes.white now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-line_end {𝓁} : lexer-line_end-given {𝓁, _}
+lexer-line_end = record {
+  loop-i = λ now. bytes.Prefix bytes.line now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-block_end {𝓁} : lexer-block_end-given {𝓁, _}
+lexer-block_end = record {
+  loop-i = λ now. bytes.Prefix bytes.block now.s.now now.args.start now.i;
+  loop-i-measure = λ now. length now.s - now.i;
 }

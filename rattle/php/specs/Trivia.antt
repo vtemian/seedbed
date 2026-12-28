@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, true, ℕ,
+    ◌&&◌, ◌+◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, space, token, End, white, line, block
+
+abbrev slash : List ℕ → ℕ → Bool
+slash s i = eqb (byte s i) 47
+
+abbrev pub single : List ℕ → ℕ → Bool
+single s i =
+    (eqb (byte s i) 35 && cond (eqb (byte s (i + 1)) 91) false true) ||
+    (slash s i && slash s (i + 1))
+
+abbrev pub multi : List ℕ → ℕ → Bool
+multi s i = slash s i && eqb (byte s (i + 1)) 42
+
+abbrev pub comment : List ℕ → ℕ → ℕ → Token
+comment s i j =
+    let doc = eqb (byte s (i + 2)) 42 && space (byte s (i + 3)) in
+    let bad = eqb j (length s) in
+    record { kind = cond doc 393 392; start = i; end = cond bad j (j + 2); invalid = bad }
+
+abbrev pub Read : List ℕ → ℕ → Option Token → Type 0
+Read s i out =
+    (space (byte s i) ≡ true → (j : ℕ) × End white s (i + 1) j × out ≡ Some (token 397 i j)) ×
+    (single s i ≡ true → (j : ℕ) × End line s (i + 1) j × out ≡ Some (token 392 i j)) ×
+    (multi s i ≡ true → (j : ℕ) × End block s (i + 2) j × out ≡ Some (comment s i j)) ×
+    (space (byte s i) ≡ false → single s i ≡ false → multi s i ≡ false → out ≡ None)

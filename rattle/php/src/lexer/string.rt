@@ -1,3 +1,5 @@
+ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
+
 use super::{Token, at, first, label, newline, space};
 use crate::kind::*;
 
@@ -18,7 +20,11 @@ pub(super) fn brace(b: u8, modes: &mut Vec<Mode>) {
     }
 }
 
-fn variable(s: &[u8], i: usize) -> bool {
+#[total]
+fn variable(s: &[u8], i: usize) -> bool
+    requires { i < length s.now }
+    ensures { result ≡ bytes.variable s.now i }
+{
     let c = at(s, i + 1);
     (s[i] == b'$' && (first(c) || c == b'{')) || (s[i] == b'{' && c == b'$')
 }
@@ -37,8 +43,12 @@ fn valid_escape(s: &[u8], i: usize) -> bool {
     j > i + 3 && at(s, j) == b'}'
 }
 
-fn horizontal(s: &[u8], mut i: usize) -> usize {
-    while matches!(at(s, i), b' ' | b'\t') { i += 1; }
+#[total]
+fn horizontal(s: &[u8], start: usize) -> usize
+    ensures { bytes.End bytes.horizontal s.now start result }
+{
+    let mut i = start;
+    while i < s.len() && matches!(s[i], b' ' | b'\t') { i += 1; }
     i
 }
 
