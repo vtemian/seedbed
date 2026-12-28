@@ -1,0 +1,37 @@
+#[cfg(test)]
+#[test]
+fn keyword_lists_keep_starred_order_and_trailing_comma_probes() {
+    for text in [
+        "k=v", "k=v,", "k=v,x", "k=v,y=", "k=f(x),z=y,a=3", "k=,z", "x + 1", "*",
+        "*a,b=c,*d", "k=v,*x,**y", "**a,b=c,**d", "**a,*b", "x:=y", "x.y=z",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for which in [KeywordItem::OrStarred, KeywordItem::OrDoubleStarred] {
+            for budget in 0..65usize {
+                let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+                let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+                let old = original_keyword_gather(source, &mut a, 0, budget, which);
+                let new = keyword_gather(source, &mut b, 0, budget, which);
+                match (old, new) {
+                    (Ok(Some(x)), Ok(Some(y))) => {
+                        assert_eq!(x.end, y.end);
+                        assert_eq!(x.value.starred.len(), y.value.starred.len());
+                        assert_eq!(x.value.keywords.len(), y.value.keywords.len());
+                        for i in 0..x.value.starred.len() {
+                            assert_eq!(x.value.starred[i].0, y.value.starred[i].0);
+                        }
+                        for i in 0..x.value.keywords.len() {
+                            assert_eq!(x.value.keywords[i].0, y.value.keywords[i].0);
+                        }
+                    }
+                    (Ok(None), Ok(None)) => {}
+                    (Err(crate::error::ParseError::TooDeep { offset: x }),
+                     Err(crate::error::ParseError::TooDeep { offset: y })) if x == y => {}
+                    _ => panic!("keyword mismatch for {text} with budget {budget}"),
+                }
+                super::assert_same_probe(&a, &b);
+            }
+        }
+    }
+}

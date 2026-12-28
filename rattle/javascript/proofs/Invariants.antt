@@ -1,0 +1,30 @@
+from RattleGenerated.Prelude use ThisTarget, ◌≤◌
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌
+from native.List use length
+from Rattle.seedbed_javascript.crate.given use export_marker-given, type_only-given, inspect-given, syntax_issue-given
+
+abbrev pub export_marker {𝓁} : export_marker-given {𝓁, _}
+export_marker = record {
+    loop-i = λ now. 1 ≤ now.i;
+    loop-i-measure = λ now. length now.tokens - now.i;
+}
+
+abbrev pub type_only {𝓁} : type_only-given {𝓁, _}
+type_only = record {
+    loop-pos = λ now. now.pos ≤ now.index;
+    loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub inspect {𝓁} : inspect-given {𝓁, _}
+inspect = record {
+    loop-pos = λ now. now.pos ≤ now.index;
+    loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub syntax_issue {𝓁} : syntax_issue-given {𝓁, _}
+syntax_issue = record {
+    loop-i = λ now. now.i ≤ length now.nodes.now;
+    loop-i-measure = λ now. length now.nodes - now.i;
+}

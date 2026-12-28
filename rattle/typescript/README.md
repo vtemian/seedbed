@@ -2026,7 +2026,8 @@ diagnostic. EOF closes the file around the statements and the EOF node.
 An ordinary file includes the initial pass, a retry when required and
 the final pass using the chosen await schedule. Each pass has its own
 statement evidence, including the failed statement that triggered a
-retry. A declaration file starts directly with an empty schedule.
+retry. A declaration file starts directly with an empty schedule. Both
+the attempts and the final pass require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and

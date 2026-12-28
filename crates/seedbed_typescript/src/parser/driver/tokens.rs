@@ -11,7 +11,7 @@ pub(super) struct Tokens {
 
 impl Tokens {
     pub(super) fn new(src: &[u8], mode: Mode) -> Self {
-        let mut slots = Vec::new();
+        let mut slots = Vec::with_capacity(SLOTS);
         while slots.len() < SLOTS {
             slots.push(Ahead::read(src, usize::MAX, mode));
         }

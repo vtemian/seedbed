@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-OWN_HEADER = {"object_check", "field_check", "overload_check"}
+OWN_HEADER = {"overload_check"}
 WITH_SIBLINGS = {"overload_check"}
 
 

@@ -77,34 +77,67 @@ def collect(reports):
     return groups
 
 
-def margins(groups):
+def batches(groups, per_cpu):
     for order, group in groups.items():
+        yield order, group.values()
+        if per_cpu and len(group) > 1:
+            for cpu, batch in sorted(group.items()):
+                yield f"{order} cpu={cpu}", (batch,)
+
+
+def margins(groups, rss_baseline=None, *, per_cpu=False):
+    for order, runs in batches(groups, per_cpu):
         for project in PROJECTS:
             for metric in METRICS:
+                references = REFERENCES
+                if metric == "peak_kib" and rss_baseline is not None:
+                    references += (rss_baseline,)
                 medians = {
-                    driver: median(row[metric] for batch in group.values()
+                    driver: median(row[metric] for batch in runs
                                    for row in batch[project]["samples"][driver])
-                    for driver in ("rattle", *REFERENCES)
+                    for driver in ("rattle", *references)
                 }
-                for reference in REFERENCES:
-                    yield project, order, metric, reference, 1 - medians["rattle"] / medians[reference]
+                for reference in references:
+                    value = medians[reference]
+                    yield project, order, metric, reference, (value - medians["rattle"]) / value
+
+
+def passes(metric, reference, margin, min_rust_percent, rss_baseline):
+    if reference == rss_baseline:
+        return margin >= 0
+    if metric == "ns" and reference == "rust" and min_rust_percent:
+        return margin >= min_rust_percent / 100
+    return margin > 0
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reports", type=Path, nargs="+", help="JSON reports from projects.py")
+    parser.add_argument("--min-rust-percent", type=int, default=0,
+                        help="minimum reduction in median parser time vs Rust (whole percent)")
+    parser.add_argument("--rss-baseline", help="also require peak RSS no higher than this extra driver")
+    parser.add_argument("--per-cpu", action="store_true",
+                        help="also check each CPU separately when pooling multiple CPUs")
     args = parser.parse_args()
+    if not 0 <= args.min_rust_percent < 100:
+        parser.error("--min-rust-percent must be between 0 and 99")
+    if args.rss_baseline in ("rattle", "rattle-compact", *REFERENCES):
+        parser.error("--rss-baseline must name an extra executable")
     try:
-        groups = collect(json.loads(path.read_text()) for path in args.reports)
+        reports = [json.loads(path.read_text()) for path in args.reports]
+        groups = collect(reports)
+        if args.rss_baseline is not None and args.rss_baseline not in reports[0]["sha256"]:
+            parser.error(f"missing RSS baseline {args.rss_baseline}")
     except (ValueError, KeyError, TypeError, OSError) as exc:
         parser.error(str(exc))
     failed = 0
-    for project, order, metric, reference, margin in margins(groups):
-        if margin <= 0:
+    total = 0
+    for project, order, metric, reference, margin in margins(groups, args.rss_baseline, per_cpu=args.per_cpu):
+        total += 1
+        if not passes(metric, reference, margin, args.min_rust_percent, args.rss_baseline):
             failed += 1
             print(f"{project} {order} {metric} vs {reference} reduction {margin:+.2%}")
-    total = len(PROJECTS) * len(groups) * len(METRICS) * len(REFERENCES)
-    print(f"Rattle had lower medians in {total - failed}/{total} comparisons")
+    print(f"Rattle passed {total - failed}/{total} median comparisons")
     return int(failed > 0)
 
 

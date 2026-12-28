@@ -9,8 +9,9 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
     closed-470f62735b19 as slash, closed-45bb67dc0988 as carriage
-from ml.SeedbedPython.FunsPart022 use plain-block, plain-block-loop as loop, plain-block-loop-eq_def,
-    triple_block as most, triple_block-eq_1
+from ml.SeedbedPython.FunsPart022 use plain-block-loop as loop, plain-block-loop-eq_def, triple_block as most,
+    triple_block-eq_1
+from ml.SeedbedPython.FunsPart023 use plain-block
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance

@@ -62,8 +62,8 @@ route (retry {p} {q} {r} {u} d again second chosen) =
 
 selected : {s : List ℕ} {tsx : Bool} {a : Parser} → file.Selected s tsx a ↔ spec.Selected s tsx a
 selected =
-    (λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (schedule x.12.0, x.12.1)),
-     λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (route x.12.0, x.12.1)))
+    (λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (schedule x.12.0, x.12.1, x.12.2)),
+     λ x. (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (route x.12.0, x.12.1, x.12.2)))
 
 abbrev pub Same : Rule → Rule → Type 0
 Same left right = (s : List ℕ) (tsx : Bool) (out : Output) → left s tsx out ↔ right s tsx out

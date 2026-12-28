@@ -299,3 +299,33 @@ fn decoded_words_are_exact() {
         ));
     }
 }
+
+#[test]
+fn module_rows_preserve_both_flows_and_only_box_meta_references() {
+    let mut row = super::ordinary(true, super::empty());
+    row.tree.ts.dynamic = true;
+    row.tail.tsx.import_meta = true;
+    row.tail.possible = true;
+    row.passes = false;
+    for (tree, tail) in [
+        (None, None),
+        (Some(0), None),
+        (None, Some(1)),
+        (Some(2), Some(3)),
+    ] {
+        row.tree.meta = tree.map(NodeId);
+        row.tail.meta = tail.map(NodeId);
+        let stored = super::pack(row);
+        assert_eq!(
+            matches!(stored, super::Stored::Inline(_)),
+            tree.is_none() && tail.is_none()
+        );
+        let restored = super::unpack(&stored);
+        assert_eq!(restored.tree.meta.map(|id| id.0), tree);
+        assert_eq!(restored.tail.meta.map(|id| id.0), tail);
+        assert!(restored.tree.ts.dynamic && !restored.tree.tsx.dynamic);
+        assert!(restored.tail.tsx.import_meta && !restored.tail.ts.import_meta);
+        assert!(!restored.tree.possible && restored.tail.possible);
+        assert!(restored.active && !restored.passes && restored.accepts && !restored.explicit);
+    }
+}

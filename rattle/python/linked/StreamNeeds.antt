@@ -1,0 +1,155 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌-◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, decide-eq_true, of_decide-eq_true
+from ml.SeedbedPython.FunsPart022 use needs-check, stream_needed, seedbed_python-check-max_int_digits as most
+from ml.SeedbedPython.FunsPart023 use seedbed_python-check-max_int_digits-eq_1 as most_eq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.CheckTests use after, if_either
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use below
+from Rattle.seedbed_python.specs.DigitStep use Number
+from Rattle.seedbed_python.specs.Items use difference
+from Rattle.seedbed_python.specs.Lookahead use Run, Test, settle
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use cond
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Mode : Type 0
+Mode = model.seedbed_python-check-Run
+
+abbrev Bang : Type 0
+Bang = model.seedbed_python-check-Bang
+
+abbrev pub special : rt.token-TokenKind → Bool
+special rt.token-TokenKind.String = true
+special rt.token-TokenKind.FstringStart = true
+special rt.token-TokenKind.FstringMiddle = true
+special rt.token-TokenKind.FstringEnd = true
+special rt.token-TokenKind.TstringStart = true
+special rt.token-TokenKind.TstringMiddle = true
+special rt.token-TokenKind.TstringEnd = true
+special rt.token-TokenKind.Exclamation = true
+special _ = false
+
+abbrev pub needed : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool
+needed k r b = cond r.open true (cond r.bytes true (cond b.waiting true (special k)))
+
+abbrev pub Basic : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool → Type 0
+Basic kind run bang out = (k : model.TokenKind) (r : Mode) (b : Bang) → kind ≡ project.token-TokenKind k →
+    run ≡ project.check-Run r → bang ≡ project.check-Bang b → needs-check k r b ≡ flag out
+
+kinds : (k : model.TokenKind) (stop : Count) → needs-check k record { open' = false; bytes = false }
+    record { waiting = false; stop = stop } ≡ flag (special (project.token-TokenKind k))
+kinds model.TokenKind-String-con stop = refl
+kinds k stop = refl
+
+needs_run : (k : model.TokenKind) (o y w : Bool) (stop : Count) →
+    needs-check k record { open' = o; bytes = y } record { waiting = w; stop = stop } ≡
+        flag (cond o true (cond y true (cond w true (special (project.token-TokenKind k)))))
+needs_run k true y w stop = refl
+needs_run k false true w stop = refl
+needs_run k false false true stop = refl
+needs_run k false false false stop = kinds k stop
+
+abbrev Wanted : rt.token-TokenKind → rt.check-Run → rt.check-Bang → Bool → Type 0
+Wanted k r b out = out ≡ needed k r b
+
+pub wanted_open : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ true → Wanted k r b true
+wanted_open k r b o = λ i. cond (sym o i) true (cond r.bytes true (cond b.waiting true (special k)))
+
+pub wanted_bytes : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ false →
+    r.bytes ≡ true → Wanted k r b true
+wanted_bytes k r b o y = λ i. cond (sym o i) true (cond (sym y i) true (cond b.waiting true (special k)))
+
+pub wanted_bang : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) → r.open ≡ false →
+    r.bytes ≡ false → b.waiting ≡ true → Wanted k r b true
+wanted_bang k r b o y w = λ i. cond (sym o i) true (cond (sym y i) true (cond (sym w i) true (special k)))
+
+pub wanted_kind : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) (v : Bool) → r.open ≡ false →
+    r.bytes ≡ false → b.waiting ≡ false → special k ≡ v → Wanted k r b v
+wanted_kind k r b v o y w eq = sym eq ∙ (λ i. cond (sym o i) true (cond (sym y i) true (cond (sym w i) true (special k))))
+
+pub wanted_value : (k : rt.token-TokenKind) (r : rt.check-Run) (b : rt.check-Bang) (v w : Bool) → v ≡ w →
+    Wanted k r b w → Wanted k r b v
+wanted_value k r b v w eq h = eq ∙ h
+
+pub needs_model : (kind : rt.token-TokenKind) (run : rt.check-Run) (bang : rt.check-Bang) (out : Bool) →
+    out ≡ needed kind run bang → Basic kind run bang out
+needs_model kind run bang out eq k r b now old wait = needs_run k r.open' r.bytes b.waiting b.stop ∙
+    ap flag (sym (eq ∙ (λ i. needed (now i) (old i) (wait i))))
+
+abbrev pub required : model.Token → Mode → Bang → Run
+required = stream_needed
+
+abbrev pub Needs : rt.token-Token → rt.check-Run → rt.check-Bang → Bool → Type 0
+Needs tok run bang out = (t : model.Token) (r : Mode) (b : Bang) → tok ≡ project.token-Token t →
+    run ≡ project.check-Run r → bang ≡ project.check-Bang b → required t r b ≡ flag out
+
+abbrev Wide : ℕ → ℕ → Type 0
+Wide start end = (end < start) ⊎ (4300 < end - start)
+
+abbrev longer : Count → Run
+longer n = flag (Nat-dec_lt (count most) (count n)).decide
+
+abbrev span : Count → Count → Run
+span p q = ite (Nat-Ltᵖ (count q) (count p)) ⦃h = Nat-dec_lt (count q) (count p)⦄ (flag true)
+    (bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} q p) longer)
+
+wide_test : (p q : Count) → Test (span p q) (Wide (count p) (count q))
+wide_test p q = if_either (Nat-Ltᵖ (count q) (count p)) (Nat-dec_lt (count q) (count p)) (below q p)
+    {Q = 4300 < count q - count p} (λ ordered.
+      let n = difference q p (grind only ordered) in
+      let limit : count most ≡ 4300 = ap count most_eq in
+      let P = Nat-Ltᵖ (count most) (count n.0) in
+      let d = Nat-dec_lt (count most) (count n.0) in
+      after index_code _ n.0 longer n.1 (d.decide, refl,
+        (λ h. grind only (limit, n.2, (below most n.0).0 (of_decide-eq_true P d h)),
+         λ h. decide-eq_true P d ((below most n.0).1 (grind only (limit, n.2, h))))))
+
+abbrev dispatch : model.TextRange → Bool → Run
+dispatch range number = when Bool-coded number (span range.start range.end) (flag false)
+
+abbrev token : model.TokenKind → model.TextRange → model.Token
+token k range = record { kind = k; range = range }
+
+resolve : (range : model.TextRange) (number v : Bool) (op : Run) → op ≡ flag v →
+    bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ op (λ w. when Bool-coded w (flag true)
+      (bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (flag number) (dispatch range))) ≡
+        when Bool-coded v (flag true) (dispatch range number)
+resolve range number v op h =
+    let check = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (flag number) (dispatch range) in
+    advance Bool-coded Bool-coded op v (λ w. when Bool-coded w (flag true) check) h ∙
+        ap (when Bool-coded v (flag true)) (advance Bool-coded Bool-coded (flag number) number (dispatch range) refl)
+
+by_kind : (range : model.TextRange) (k : model.TokenKind) (r : Mode) (b : Bang) (v : Bool) →
+    needs-check k r b ≡ flag v → required (token k range) r b ≡
+        when Bool-coded v (flag true) (dispatch range (Number (project.token-TokenKind k)))
+by_kind range model.TokenKind-number-con r b v h = resolve range true v _ h
+by_kind range k r b v h = resolve range false v _ h
+
+abbrev Guard : rt.token-Token → Bool → Bool → Type 0
+Guard tok v out = ((v ≡ true) × (out ≡ true)) ⊎ ((v ≡ false) ×
+    (((Number tok.kind ≡ false) × (out ≡ false)) ⊎
+     ((Number tok.kind ≡ true) × ((out ≡ true) ↔ Wide tok.range.start tok.range.end))))
+
+pub stream_model : (tok : rt.token-Token) (run : rt.check-Run) (bang : rt.check-Bang) (out v : Bool) →
+    Basic tok.kind run bang v → Guard tok v out → Needs tok run bang out
+stream_model tok run bang out v basic h t r b same old wait =
+    let step = by_kind t.range t.kind r b v (basic t.kind r b (λ i. (same i).kind) old wait) in
+    let split = λ (w : Bool). when Bool-coded w (flag true) (dispatch t.range (Number (project.token-TokenKind t.kind))) in
+    step ∙ elim (subst (λ x. Guard x v out) same h) [
+      | inl hot ↦ ap split hot.0 ∙ ap flag (sym hot.1)
+      | inr rest ↦ ap split rest.0 ∙ elim rest.1 [
+          | inl skip ↦ ap (dispatch t.range) skip.0 ∙ ap flag (sym skip.1)
+          | inr num ↦
+              let a = settle (wide_test t.range.start t.range.end) out num.1 in
+              ap (dispatch t.range) num.0 ∙ a.1 ∙ ap flag (sym a.2)
+        ]
+    ]

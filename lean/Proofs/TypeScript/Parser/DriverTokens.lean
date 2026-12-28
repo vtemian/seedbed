@@ -37,7 +37,7 @@ decreasing_by
 
 theorem new_spec (src : Slice U8) (mode : token.Mode) :
     Tokens.new src mode ⦃ t => t.Sound src mode ⦄ := by
-  unfold Tokens.new
+  unfold Tokens.new alloc.vec.Vec.with_capacity
   apply WP.spec_bind (new_loop_spec src mode _ (by simp) (by simp))
   rintro slots ⟨size, all⟩
   rw [WP.spec_ok]

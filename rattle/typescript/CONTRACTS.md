@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 349 |
+| Total with postcondition | 351 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 349 |
+| All | 351 |
 
 ## Grammar obligations
 
@@ -402,7 +402,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/check.rt](src/check.rt)
 
-**Total with postcondition** — `binary_operator`, `binary`, `children`, `spans`, `check`, `preferred`, `type_issue`, `syntax_issue`, `parse_checked`, `parse_syntax`, `parse_declaration_file_checked`
+**Total with postcondition** — `binary_operator`, `binary`, `children`, `spans`, `check`, `preferred`, `type_issue`, `syntax_issue`, `parse_checked`, `parse_javascript_checked`, `parse_syntax`, `parse_declaration_file_checked`
 
 ## [src/kind.rt](src/kind.rt)
 
@@ -426,7 +426,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `group_atom`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `missing_group`, `angle_step`, `matching_angle`, `nested_close`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
+**Total with postcondition** — `append_nodes`, `group_atom`, `is_name`, `single_line`, `previous_character`, `significant`, `significant_in`, `insert_semicolon`, `save`, `restore`, `missing_group`, `angle_step`, `matching_angle`, `nested_close`, `reopen`, `mark`, `finish`, `kind`, `at`, `scan_at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_javascript`, `parse_declaration_file`
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 

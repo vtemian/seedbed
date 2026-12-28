@@ -111,18 +111,17 @@ fn main() {
         nesting: number().unwrap_or(usize::MAX),
     };
     let lines = io::stdin().lock().lines().map_while(Result::ok);
-    let sources: Vec<Source> = lines.filter_map(load).collect();
+    let sources = lines.filter_map(load);
     if repetitions == 0 {
-        for source in &sources {
+        for source in sources {
             let started = Instant::now();
-            let answer = verdict(source, &limits);
+            let answer = verdict(&source, &limits);
             let micros = started.elapsed().as_micros();
             println!("{}\t{micros}\t{answer}", source.path);
         }
         return;
     }
     let accepted: Vec<Source> = sources
-        .into_iter()
         .filter(|source| verdict(source, &limits) == "ok")
         .collect();
     for source in &accepted {

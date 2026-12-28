@@ -10,7 +10,7 @@ fn duplicate(item: &Token) -> Token {
     Token {
         kind: item.kind,
         span: item.span,
-        leading: reader::join(Vec::new(), &item.leading),
+        leading: reader::join(Vec::with_capacity(item.leading.len()), &item.leading),
         goal: item.goal,
         flags: item.flags,
     }

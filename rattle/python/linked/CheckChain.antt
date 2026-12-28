@@ -5,12 +5,14 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
     Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
 from ml.Init.Prelude use PUnit, Unit-unit
-from ml.SeedbedPython.FunsPart022 use check_conversions, check_int_digits, check_stream
-from ml.SeedbedPython.FunsPart023 use check_mixed_bytes, check_escapes, check-tokens
+from ml.SeedbedPython.FunsPart022 use check_conversions, check_int_digits
+from ml.SeedbedPython.FunsPart022 use check-fields as check_fields, check_stream
+from ml.SeedbedPython.FunsPart023 use check_mixed_bytes, check_escapes, check_literals, check-tokens
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.CheckLoop as walk
+use Rattle.seedbed_python.specs.FieldLoop as fields
 use Rattle.seedbed_python.specs.MixedLoop as mixed
 use Rattle.seedbed_python.specs.ConversionLoop as conversions
 use Rattle.seedbed_python.specs.EscapeLoop as escapes
@@ -64,19 +66,15 @@ chain_bad op rest e a =
 abbrev Stream : Type 0
 Stream = List rt.token-Token
 
-abbrev pub Checked : List ℕ → Stream → Verdict → Type 0
-Checked xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
-    Gives (check-tokens src input) out
+abbrev pub Literals : List ℕ → Stream → Verdict → Type 0
+Literals xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Gives (check_literals src input) out
 
 abbrev Again : List ℕ → Stream → Verdict → Type 0
 Again xs ts out = ((e : rt.error-ParseError) × mixed.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
     (mixed.Finished xs ts (Ok tt) × (((e : rt.error-ParseError) × conversions.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
         (conversions.Finished xs ts (Ok tt) × (((e : rt.error-ParseError) × escapes.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
             (escapes.Finished xs ts (Ok tt) × digits.Finished xs ts out)))))
-
-abbrev pub Judged : List ℕ → Stream → Verdict → Type 0
-Judged xs ts out = (stream.Finished xs ts (Ok tt) × (out ≡ Ok tt)) ⊎
-    ((e : rt.error-ParseError) × stream.Finished xs ts (Err e) × Again xs ts out)
 
 mod _ (src : Bytes) (input : Tokens) where
   abbrev last : Check
@@ -85,17 +83,14 @@ mod _ (src : Bytes) (input : Tokens) where
   abbrev later : Check
   later = chain (check_conversions src input) last
 
-  abbrev retry : Check
-  retry = chain (check_mixed_bytes src input) later
-
   abbrev choose : Returned (PUnit {0}) model.ParseError → Check
   choose r = elim r [
     | success _ ↦ returned ⦃cα = code unit⦄ (success Unit-unit)
-    | failure _ ↦ retry
+    | failure _ ↦ chain (check_literals src input) (check_fields src input)
   ]
 
   again : (xs : List ℕ) (ts : Stream) (out : Verdict) → xs ≡ raw src → ts ≡ view (source input) →
-      Again xs ts out → Gives retry out
+      Again xs ts out → Gives (check_literals src input) out
   again xs ts out text same (inl (e, bad, eq)) =
       let r = chain_bad (check_mixed_bytes src input) later e (bad src input text same) in (r.0, r.1, eq ∙ r.2)
   again xs ts out text same (inr (one, inl (e, bad, eq))) =
@@ -111,7 +106,30 @@ mod _ (src : Bytes) (input : Tokens) where
               (chain_ok (check_escapes src input) (check_int_digits src input) out (three src input text same)
                   (four src input text same)))
 
-pub checked_tokens : (xs : List ℕ) (ts : Stream) (out : Verdict) → Judged xs ts out → Checked xs ts out
+pub checked_literals : (xs : List ℕ) (ts : Stream) (out : Verdict) → Again xs ts out → Literals xs ts out
+checked_literals xs ts out h src input text same = again src input xs ts out text same h
+
+abbrev pub Checked : List ℕ → Stream → Verdict → Type 0
+Checked xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Gives (check-tokens src input) out
+
+abbrev Slow : List ℕ → Stream → Verdict → Type 0
+Slow xs ts out = ((e : rt.error-ParseError) × Literals xs ts (Err e) × (out ≡ Err e)) ⊎
+    (Literals xs ts (Ok tt) × fields.Finished xs ts out)
+
+slow : (xs : List ℕ) (ts : Stream) (out : Verdict) → Slow xs ts out → (src : Bytes) (input : Tokens) →
+    xs ≡ raw src → ts ≡ view (source input) → Gives (chain (check_literals src input) (check_fields src input)) out
+slow xs ts out (inl (e, bad, eq)) src input text same =
+    let r = chain_bad (check_literals src input) (check_fields src input) e (bad src input text same) in
+    (r.0, r.1, eq ∙ r.2)
+slow xs ts out (inr (fine, next)) src input text same =
+    chain_ok (check_literals src input) (check_fields src input) out (fine src input text same) (next src input text same)
+
+abbrev Stages : List ℕ → Stream → Verdict → Type 0
+Stages xs ts out = (stream.Finished xs ts (Ok tt) × (out ≡ Ok tt)) ⊎
+    ((e : rt.error-ParseError) × stream.Finished xs ts (Err e) × Slow xs ts out)
+
+pub checked_tokens : (xs : List ℕ) (ts : Stream) (out : Verdict) → Stages xs ts out → Checked xs ts out
 checked_tokens xs ts out (inl (fine, eq)) src input text same =
     let a = fine src input text same in
     let x = walk.accepted unit clean a.0 tt a.2 in
@@ -120,6 +138,6 @@ checked_tokens xs ts out (inl (fine, eq)) src input text same =
 checked_tokens xs ts out (inr (e, bad, h)) src input text same =
     let a = bad src input text same in
     let x = walk.denied unit clean a.0 e a.2 in
-    let r = again src input xs ts out text same h in
+    let r = slow xs ts out h src input text same in
     (r.0, advance (code unit) (code unit) (check_stream src input) a.0 (choose src input) a.1 ∙
         ap (choose src input) x.1 ∙ r.1, r.2)

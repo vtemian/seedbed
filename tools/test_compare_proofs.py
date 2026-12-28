@@ -63,6 +63,19 @@ end Outer""")
         self.assertNotEqual(left, compare.statement(altered, False))
         self.assertNotEqual(left, compare.statement(dict(right, sig="True"), False))
 
+    def test_option_binders_may_change_names_but_must_bind_every_projection(self):
+        sig = ("meaning-module : List-map_m {m = λ R. Option {0} R.carrier} "
+               "⦃cm = λ R. Option-coded {0} {α = R.carrier} ⦃cα = R.coded⦄⦄ ids")
+        row = dict(lean="seedbed_python.checkpass.meaning_module", term="proof", sig=sig,
+                   uses=[["Option-coded", "ml.Init.Prelude"]])
+        left = compare.statement(row, True)
+        renamed = sig.replace("R", "α").replace(" ids", "\n    ids")
+        self.assertEqual(left, compare.statement(dict(row, sig=renamed), False))
+        for old, new in (("α.coded", "R.coded"), ("α.carrier", "outer.carrier"), ("ids", "other")):
+            altered = dict(row, sig=renamed.replace(old, new))
+            self.assertNotEqual(left, compare.statement(altered, False))
+        self.assertNotEqual(left, compare.statement(dict(row, sig=renamed, uses=[]), False))
+
     def test_no_missing_terms_or_aliases(self):
         for changes in ({"term": ""}, {"sig": ""}, {"uses": []}, {"sig": "(text_is x y z)"}):
             with self.assertRaises(ValueError):

@@ -11,7 +11,7 @@ From `rattle/python/`, build the examples and run the unit and grammar tests.
 
 ```sh
 bazel build :tokens :tree :bench
-bazel test :unit :rules :project_batches
+bazel test :unit :rules :project_batches :tree_reuse :token_batches
 ../bazel-bin/python/tokens ../../tools/diff_tokens.py
 ../bazel-bin/python/tree ../../tools/diff_ast.py
 python3.14 ../../tools/bench.py --binary ../bazel-bin/python/bench
@@ -40,9 +40,11 @@ directory containing `bootstrap.sh`.
 `tokenize_batched` accepts one source file and returns the full token stream.
 It reads runs of ordinary names, spaces, brackets and punctuation in a loop.
 A newline ends the run. Interpolation and ambiguous spellings use the existing
-lexer routines. The native contracts cover progress, encoding, source text
-and EOF. The unit tests compare tokens and lexical errors with `tokenize`.
-The linked whole-parser proof still uses `tokenize`.
+lexer routines. Both tokenizer entry points have the linked `Whole.Public`
+contract. When twice the input length plus two fits in `usize`,
+`Whole.tokenize_agree` proves that they return identical token kinds and byte
+ranges or the same error variant and offset. The `token_batches` tests cover
+transitions into the ordinary lexer, including errors after runs of spaces.
 
 ## Reusing parser buffers
 
@@ -66,6 +68,20 @@ stop retaining capacity from large files.
 `parse_checked_owned` uses fresh buffers for the same checks. Both entry
 points consume the tokens. Use `parse_checked` to keep the token stream.
 
+The linked proof gives all three functions the same `WholeCheck.Outcome`
+and `WholeCorrect.Correct` contracts. The owned setup proof starts from
+arbitrary buffers and establishes the same initial parser state as the
+borrowed path. The file proof covers both the tree and the flag that
+allows the parser to skip the complex-pattern check. The reusable path
+checks the tokens before consuming them, but a parse error takes precedence
+over the saved token error. The `tree_reuse` test compares decoded trees
+and errors across calls that share storage.
+
+For inputs where twice the byte length plus four fits in `usize`,
+`Whole.checked_agree` combines these contracts. After either tokenizer
+succeeds, the other returns the same tokens and any two of the checked
+parsers return the same projected tree or the same error.
+
 ## Packed benchmark package
 
 Generate a separate package from the proof-erased runtime to test alternative
@@ -76,16 +92,18 @@ Bazel labels and output paths to keep a previous build.
 
 ```sh
 python3.14 -B tools/perf/packed
-(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches)
+(cd rattle && bazel test //packed:unit //packed:rules //packed:project_batches //packed:tree_reuse)
 (cd rattle && bazel build //packed:tokens //packed:tree //packed:bench //packed:projects)
 python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed
 python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
 python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects
 ```
 
-The two common memo entries share an eight-byte row. Each entry stores a
-node ID and a length relative to the current token position. A longer match,
-a large ID or another rule moves both entries to a full-width row.
+Each eight-byte memo row holds a primary and an expression result as
+node IDs and relative token lengths. A pending bitwise OR result can use
+the empty expression slot. If both rules return the same result, two tag
+bits let them share it. Distinct results, large values and other rules
+move the row to full-width storage without losing any of the entries.
 
 Common nodes take 32 bytes including their range. The tree keeps uncommon
 shapes, extra metadata and spans beyond 32 bits in a separate full-width
@@ -100,14 +118,55 @@ both offsets of a caller-supplied range and `token.range()` widens them.
 The packed projects driver and `tree --owned` use `parse_batch`. It counts
 all tokens, including comments and non-logical newlines, while writing
 only significant tokens into a reusable buffer. Both tokenizer entry
-points still return the complete sequence.
+points still return the complete sequence. The lexer counts discarded
+trivia separately and reserves the existing 200 bracket slots inline.
 
+During lexing, the batch parser records whether any token could fail the
+token checks. A bytes literal, an uncertain conversion, a potentially
+invalid escape or an oversized number requests the full checks in their
+original order. So does a possible constant alias or an equals sign
+inside an interpolated string. The eight-byte name scanner requests
+the checks whenever it takes the Unicode path. Other streams
+avoid a second walk over the tokens. A caller supplying its own tokens
+always gets the full checks.
+
+The batch loop counts discarded comments and continuation lines in place.
+It emits a single digit or a run of decimal digits starting with 1–9
+directly only before EOF or an ASCII separator other than a dot. Other
+numbers go through the ordinary number scanner. The integer digit limit
+applies on both paths.
+
+The first eight bytes of an ASCII-starting name are checked in parallel.
+A high bit or a separator stops the ASCII scan. The Unicode scanner takes
+over at a high bit. Near EOF the original name scanner handles the tail.
 For ASCII-starting names of two to eight bytes, the packed batch lexer
 uses the first byte, last byte and length to select a keyword candidate.
 It compares the entire name as a zero-padded word. Name bytes cannot
 include NUL. With fewer than eight bytes left in the source it calls the
 ordinary classifier. Generation checks that every keyword kind is present
 and that no two spellings compete for the same slot.
+
+The packed parser selects an attribute, call or subscript from the next
+token after a cached primary and caches each intermediate attribute.
+If the generator probe finds a plain argument followed by a comma or a
+closing parenthesis, the call reuses that expression. Calls with up to
+three positional arguments can write the argument list directly from
+a local array. Other calls retain the generator and keyword alternatives.
+Each keyword group accumulates its two lists in a single loop, leaving
+a trailing comma for the caller. A plain subscript can reuse the lower
+bound from the slice probe when neither a colon nor a walrus follows.
+For binary operations the parser walks the left operand once, then
+parses each right operand with the
+original precedence rule and depth budget. Near the depth limit it uses
+the original layered rules.
+
+The first token selects keyword and compound statement alternatives.
+Decorators and `async` keep their original probe order. The parser still
+checks the soft keywords `match` and `type`. A bare name before `=` skips
+annotation probes at full depth and skips the temporary target vector
+only when the existing lookahead rules out another target. The two
+assignment scans test their own marker sets through token offset 32.
+Common statements write their fields directly to the packed tree.
 
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
@@ -266,6 +325,19 @@ samples across CPUs separately for each project and order, keeping different
 shuffle seeds separate. It exits unsuccessfully if the `rattle` median ties
 or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
 such as the previous packed build remain in the reports for comparison.
+
+For a stricter comparison, include a previous build as `--binary base PATH`
+on every run. This example requires at least 20% less median parser time
+than Rust and median peak RSS at most the previous build's for every
+project and order. The strict wins against both references still apply.
+
+```sh
+python3.14 tools/perf/check_orders.py --min-rust-percent 20 --rss-baseline base --per-cpu target/orders/*.json
+```
+
+With multiple CPUs, `--per-cpu` applies all thresholds to each CPU as
+well as the pooled measurements. A CPU-specific failure includes its CPU
+number. A single CPU contributes only one set of comparisons.
 
 The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases
@@ -782,12 +854,12 @@ The direct native contracts below have their own coverage limits.
 
 ### Native contracts
 
-The library exports `tokenize`, `parse`, `parse_rule`, `check`, `parse_checked`
-and `parse_checked_owned`. All 199 grammar rules share a memo table and
+The library exports `tokenize`, `tokenize_batched`, `parse`, `parse_rule`,
+`check`, `parse_checked`, `parse_checked_owned` and `parse_checked_reusing`.
+All 199 grammar rules share a memo table and
 a depth budget. The tree dumper uses `parse_checked` by default. The
-[whole-file proof](linked/WholeCorrect.antt) covers this borrowed entry point. The owned entry
-has direct contracts for filtering, setup, the root and span of the file,
-and the integer digit limit. The node arena, token
+[whole-file proof](linked/WholeCorrect.antt) covers the borrowed, owned
+and reusable checked parsers. The node arena, token
 offsets and error values have the same public interface as in the Rust reference.
 
 The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
@@ -1126,9 +1198,9 @@ no extra-row references and no extra rows. The proof of replication uses
 
 `memo_get` reads the first two slots directly. For the other twelve, a zero
 or out-of-range extra-row reference gives `Unknown`. An out-of-range token
-position also gives `Unknown`. A slot end of 4,294,967,295 means `Unknown`,
-4,294,967,294 means `NoMatch`, and smaller ends return the stored node and
-end. `initial_reads_unknown` proves that every lookup in a fresh table
+position also gives `Unknown`. A slot end of zero means `Unknown`,
+4,294,967,295 means `NoMatch`, and other ends return the stored node and
+the end minus one. `initial_reads_unknown` proves that every lookup in a fresh table
 gives `Unknown`, including positions outside the row array.
 
 The contracts for `encode_memo`, `extra_index` and `memo_put` specify the
@@ -1224,7 +1296,7 @@ changed model files, missing required theorems and partial translations.
 
 `seedbed_python.checkpass.tokenize_then_parse_checked_correct` assumes
 `U32.max < Usize.max` and `2 * source.length + 4 ≤ Usize.max`. It covers
-lexical results and, on tokenization success, parsing and all six checks.
+lexical results and, on tokenization success, parsing and all seven checks.
 Successful trees satisfy `CheckedAgrees`, including consumption through EOF.
 The Rust specification leaves `TooLarge` unrestricted and does not specify
 the precise `InvalidSyntax` offset. The proof concerns the Aeneas model
@@ -1245,7 +1317,7 @@ python3.14 tools/native_types.py \
 
 The Lean file distinguishes `tree.NodeId` from other 32-bit integers.
 The AnTT translation supplies the actual record fields and constructor
-names. The generator pairs them for all 124 data types, including the
+names. The generator pairs them for all 125 data types, including the
 two single-variant enums translated as records. The implementation dump
 explicitly includes `parser.ParseBuffers` because only the Rattle entry
 points that reuse storage need it. The generator maps vectors in order,
@@ -1270,14 +1342,14 @@ both yield a successful lookup with no match.
 
 `linked/MemoSlots.antt` connects `memo_index` to the ordinal of
 each of the fourteen extracted rules. It also checks `decode_memo`
-against `decodeSlot` for every slot. End values 4,294,967,295 and
-4,294,967,294 represent an unused slot and a cached miss respectively.
-Smaller values retain the node ID and widen the end without loss.
+against `decodeSlot` for every slot. End values zero and 4,294,967,295
+represent an unused slot and a cached miss respectively.
+Other values retain the node ID and decode to the stored end minus one.
 
 `linked/MemoEncode.antt` compares both stored fields with the extracted
 `encode_memo`. An unknown entry and a cached miss store node zero with
-different end values. A match keeps both fields only below 4,294,967,294.
-Either reserved end or a failed 32-bit conversion produces the empty slot.
+different end values. A match stores the node and the end plus one when
+the end is below 4,294,967,294. Larger ends produce the empty slot.
 
 `linked/MemoRead.antt` connects `memo_get` to `memo_get_exact` for
 every table, position and rule. The first two slots come from the row
@@ -2375,8 +2447,18 @@ empty stack rules out entry into a format specification at a colon
 or a field close at a right brace, even after indentation and blank
 scanning.
 
+`linked/BatchLex.antt` relates the inner loop of `batch_step` to the
+ordinary loop. A pending step records the state before indentation and
+the spaces read since. A token completes the step. At EOF the proof
+distinguishes a pending scan of trailing spaces from a step already
+completed by the final token. If scanning fails, only the error is
+observable. The ordinary and batched cursors can differ in that case.
+`linked/BatchPrefix.antt` follows a possible string prefix alongside
+the name scan. A quote after the prefix forces the name scan to stop
+at that quote, where the fast path already calls the ordinary lexer.
+
 `Whole.tokenize_correct` proves that for every source where twice
-the byte count plus two fits in `usize`, the native tokenizer returns
+the byte count plus two fits in `usize`, either native tokenizer returns
 exactly the specification's tokens or error. This includes failed
 line joins, malformed UTF-8 and transitions between code and string text.
 `linked/Whole.antt` specializes this result to the complete token
@@ -4018,8 +4100,8 @@ bound and a successful specified tokenization. The raw result satisfies
 and `pass pass\n`.
 
 `linked/Whole.antt` constructs an extracted input slice for every
-native call to `tokenize`. It uses the byte and length bounds that
-Rattle supplies at all four returns. The new `Public` contract
+native call to `tokenize` or `tokenize_batched`. It uses the byte and
+length bounds that Rattle supplies at each return. The `Public` contract
 therefore needs no caller-supplied slice to compare a text or encoding
 failure with `Spec.Lexical.tokens` under the lexical size bound.
 
@@ -4060,9 +4142,54 @@ and token stream, and for `check` every tree. They fix the returned tree
 or the error with its offset. `check_mixed_bytes`, `check_conversions`, `check_escapes`
 and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
-`linked/CheckLoop.antt` proves the token loop they share. The combined
-`check_stream` and `check_tokens` match on every source and token
-stream too, including which of the four checks reports first.
+`linked/CheckLoop.antt` proves the token loop they share.
+
+`check_tokens` first tries a combined scan. `check_stream` remembers
+whether it saw an equals sign inside an interpolated string.
+`retry_fields` tests the token kind only at positive string depth.
+Leaving a string preserves an earlier hit. After the literal checks
+succeed, `check_stream` runs `check_fields` if it saw such a sign
+or a non-ASCII character can supply a letter of a constant name.
+On failure, `check_literals`
+runs the four checks in order before `check_fields` to preserve diagnostic
+priority even when a field error occurs earlier in the file.
+
+`linked/StreamNeeds.antt` follows the decision to skip a number whose
+span fits the decimal digit limit. An open string run or a pending
+conversion still needs the next token, even if it is a short number.
+`Proofs.CheckStream` relates the string
+depth to the field stack for arbitrary token slices. An equals sign
+outside a string cannot introduce a debug field. `Proofs.AsciiSource`
+rules out constant aliases when `no_alias` succeeds. It checks 256 bytes
+at a time. Within a window containing non-ASCII bytes, `no_alias_span`
+decodes against the whole source so a character that crosses the boundary
+is still checked. `linked/AsciiSource.antt`, `linked/AliasSpan.antt` and
+`linked/NoAlias.antt` cover the two scans and the window loop.
+
+`linked/NoEscape.antt` covers the fast scan for backslashes. For an
+in-bounds span of at least 32 bytes it checks every byte. A backslash,
+a shorter span or invalid bounds send the span through the original
+escape decoder. `Proofs.CheckEscapeScan` proves that every span the
+decoder skips is free of escape errors.
+
+`linked/ConstantWord.antt` follows each decoded letter of an identifier
+that could normalize to `None`, `True` or `False`. The lexer preserves
+the raw name. The check rejects aliases of those three constants and
+allows other normalized keywords. A test compares the character tables
+with NFKC on all identifier continuations in CPython 3.14.10.
+
+`linked/FieldLoop.antt` tracks the brace depth at entry to each f-string
+or t-string. CPython 3.14.10 raises `ValueError` on a debug expression
+inside two format specifications, as in `f"{x:{y:{z=}}}"`. The next
+significant token after the equals sign distinguishes a debug expression
+from a keyword argument. A string nested in an expression has its own
+starting depth. The check keeps the current depth in the loop state and
+saves earlier depths in a vector only when entering a nested string.
+`needs_field` skips ordinary tokens while no equals sign is pending.
+For names, only a non-ASCII byte or an initial `N`, `T` or `F` can start
+a constant alias. Lean proves that each skipped token leaves the state
+unchanged. The comparison with CPython is a fixture test. The proof
+compares the two implementations with the shared specification.
 
 `check_future_imports` matches on every source and tree, including
 trees with list items or a root outside the arena. `linked/TreeViews.antt`
@@ -4138,6 +4265,20 @@ the Rattle translation. It resolves the generated function imports using
 their Lean names and the helper and bound mappings below. Both kernels
 check the declarations with the rest of the implementation. This permits
 different binder names and let bindings without relaxing the type check.
+
+For a full export, the driver publishes `complete.json` only after both
+kernels finish successfully. It records hashes of the manifest, drafts,
+project, checked sources and final statements, plus the reference record
+for `--against`.
+Witness generation and native linking recheck these hashes and both
+diagnostic files. Rerun `check` in a fresh directory for older results
+or if a run was interrupted before publication.
+
+After all native package transformations, `check_public_contracts`
+checks each required public postcondition against a separate inventory.
+It requires the named function, totality, the exact predicate and its
+arguments, and the import that resolves the predicate. The executable
+source comparison alone cannot detect an omitted postcondition.
 
 The first comparison reads the theorem types in the pinned translator's
 `LNDUMP1` format. It compares elaborated expressions structurally, using
@@ -4311,7 +4452,7 @@ including left recursion. `Iso.spine_eq` checks the tree actions for all
 source, token stream and recursion budget. It preserves successful trees
 and stop positions, failed matches, errors and exhausted budgets.
 `Iso.parse_file_iff` proves agreement in both directions. `Iso.check_eq`
-and `Iso.check_decode` preserve the result of the six post-parse checks
+and `Iso.check_decode` preserve the result of the seven post-parse checks
 on any tree in either representation, including the exact error.
 `Iso.checked_file_eq` combines these results for a parsed file and
 its significant tokens.

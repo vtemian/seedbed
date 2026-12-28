@@ -89,12 +89,15 @@ export function reference(path, mode, source = readFileSync(path, 'utf8')) {
   const byte = offsets(source)
   if (mode === 'tokens') return { status: 0, rows: scan(source, byte) }
   const root = parse(path, source)
-  const [error] = syntacticDiagnostics(root)
+  // A JavaScript check can report a missing body on a recovery node before
+  // the parser error that created it. The raw grammar stops at that error.
+  const [error] = (root.flags & ts.NodeFlags.JavaScriptFile) && root.parseDiagnostics.length
+    ? root.parseDiagnostics : syntacticDiagnostics(root)
   if (error) return { status: 1, rows: [`error ${error.code} ${byte[error.start]}`] }
   return { status: 0, rows: tree(root, byte) }
 }
 
-function compare(path, mode, binary, status, expected) {
+export function compare(path, mode, binary, status, expected) {
   if (mode === 'tree' && status !== undefined && expected.status !== status) {
     throw Error(`${path} unexpected oracle result ${expected.rows[0]}`)
   }

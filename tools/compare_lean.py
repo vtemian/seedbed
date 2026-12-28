@@ -12,7 +12,7 @@ APP, VAR, CONST, SORT, LAM, PI, LET, PROJ, NAT, STR, ZERO, SUCC, MAX, IMAX, PARA
 AXIOM, QUOT, THEOREM, OPAQUE, DEFINITION, INDUCTIVE, CONSTRUCTOR, RECURSOR = range(8)
 TABLE = "seedbed_python.lexer.name.continuation_table"
 RUST_BOUND = "seedbed_python.parser.action.widen._proof_1"
-RATTLE_BOUND = "seedbed_python.lexer.name.CONTINUATION_CLASS._proof_1"
+RATTLE_BOUND = "seedbed_python.check.no_alias_loop._proof_1"
 BOUND = ("usize bound",)
 ALIASES = {
     f"seedbed_python.{old}": f"seedbed_python.{new}" for old, new in {

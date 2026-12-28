@@ -1,0 +1,27 @@
+#[cfg(test)]
+fn assert_same_probe(a: &Parser, b: &Parser) {
+    // IDs are local to each arena. Compare all decoded nodes, including
+    // speculative allocations that are not reachable from the result.
+    assert_eq!(a.arena.root.0, b.arena.root.0);
+    assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
+    for i in 0..a.arena.nodes.len() {
+        assert!(PartialEq::eq(&a.arena.node(i), &b.arena.node(i)), "node {i}");
+    }
+    assert!(PartialEq::eq(&a.arena.lists, &b.arena.lists));
+    assert!(PartialEq::eq(&a.arena.identifiers, &b.arena.identifiers));
+    assert!(PartialEq::eq(&a.arena.optional_lists, &b.arena.optional_lists));
+    assert!(PartialEq::eq(&a.arena.cmp_operators, &b.arena.cmp_operators));
+    assert_eq!(a.patterns, b.patterns);
+    assert_eq!(a.memo.rows.len(), b.memo.rows.len());
+    for i in 0..a.memo.rows.len() {
+        for rule in [
+            Memoized::Primary, Memoized::Expression, Memoized::BitwiseOr,
+            Memoized::StarExpression, Memoized::Strings, Memoized::Disjunction,
+            Memoized::SimpleStmt, Memoized::StarTarget, Memoized::TargetWithStarAtom,
+            Memoized::TPrimary, Memoized::DelTarget, Memoized::DottedName,
+            Memoized::ClosedPattern, Memoized::Attr,
+        ] {
+            assert!(PartialEq::eq(&memo_get(a, i, rule), &memo_get(b, i, rule)), "memo at {i}");
+        }
+    }
+}

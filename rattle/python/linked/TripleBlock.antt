@@ -8,7 +8,8 @@ from ml.Base.Data use Bool, Bool-coded, Prod-coded, true, false
 from ml.Base.Iter use Coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
-from ml.SeedbedPython.FunsPart022 use plain-block, triple-block, triple_block as most
+from ml.SeedbedPython.FunsPart022 use triple_block as most
+from ml.SeedbedPython.FunsPart023 use plain-block, triple-block
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
 from Rattle.seedbed_python.specs.Computation use advance

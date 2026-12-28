@@ -575,7 +575,7 @@ fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { (applied : Bool) → result ≡ Ok applied → p.new.depth ≡ p.old.depth }
 {
-    if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
+    if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) || p.javascript {
         return Ok(false);
     }
     let point = p.save();
@@ -1178,7 +1178,7 @@ mod tests {
             end: 0,
             nodes: Vec::new(),
             depth: 1,
-            tsx: false,
+            tsx: false, javascript: false,
             error: None,
             generator: false,
             no_in: false,

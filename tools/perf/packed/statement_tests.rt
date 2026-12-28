@@ -1,0 +1,38 @@
+#[cfg(test)]
+#[test]
+fn name_dispatch_preserves_failed_assignment_probes() {
+    for text in [
+        "x", "x =", "x = y", "x = y = f(k=v)", "x = y =", "x: T = y", "x.z += v",
+        "x = y : z", "x = yield 1", "x * y", "x[0] = 4", "type X = int", "type = a",
+        "match(x)", "match = x", "case.x", "a; b = c", "x := 2", "x = f(x=)",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for budget in [600usize, 601, 602, super::MAX_DEPTH] {
+            let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let old = original_simple_stmt(source, &mut a, 0, budget);
+            let new = simple_stmt_raw(source, &mut b, 0, budget);
+            match (old, new) {
+                (Ok(Some(x)), Ok(Some(y))) if x.end == y.end && x.value.0 == y.value.0 => {}
+                (Ok(None), Ok(None)) => {}
+                _ => panic!("statement mismatch on {text} with budget {budget}"),
+            }
+            super::assert_same_probe(&a, &b);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn statement_dispatch_preserves_overlapping_starters() {
+    for text in [
+        "@d\nclass C: pass", "@d\nasync def f(): pass", "async with x: pass",
+        "async for x in xs: pass", "if a: pass\nelif b: pass\nelse: pass",
+        "from x import y", "import y", "match a:\n case b: pass",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        assert!(super::parse(source, &tokens).is_ok(), "{text}");
+    }
+}

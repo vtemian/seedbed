@@ -2,7 +2,7 @@
 
 use crate::kind::*;
 use crate::parser::precedence;
-use crate::{Diagnostic, Node, parse, parse_declaration_file};
+use crate::{Diagnostic, Node, parse, parse_declaration_file, parse_javascript};
 
 ghost { use Rattle.seedbed_typescript.specs.SyntaxScan as selection };
 ghost { use Rattle.seedbed_typescript.specs.TypeChecks as checks };
@@ -220,6 +220,24 @@ pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     }
 {
     let nodes = parse(source, tsx)?;
+    if check(&nodes, source.len()) {
+        Ok(nodes)
+    } else {
+        Err(Diagnostic { code: 0, offset: source.len() })
+    }
+}
+
+#[total]
+pub fn parse_javascript_checked(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.JavaScriptChecked source.now jsx result }
+    ensures exact { agreement.Exact program.JavaScriptChecked source.now jsx result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures files {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes →
+          tree.File nodes (length source.now) × tree.Source nodes (length source.now)
+    }
+{
+    let nodes = parse_javascript(source, jsx)?;
     if check(&nodes, source.len()) {
         Ok(nodes)
     } else {

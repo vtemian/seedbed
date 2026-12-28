@@ -1,0 +1,143 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use Bool-and, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-470f62735b19 as slash
+from ml.SeedbedPython.FunsPart022 use no_escape, no_escape-loop as loop
+from ml.SeedbedPython.FunsPart023 use no_escape-loop-eq_def as unrolled
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use below
+from Rattle.seedbed_python.specs.DigitScan use unequal, unequal_eq
+from Rattle.seedbed_python.specs.Items use increment, item, difference, slice_size
+from Rattle.seedbed_python.specs.Lookahead use Run
+from Rattle.seedbed_python.specs.PrefixFlags use flag
+from Rattle.seedbed_python.specs.Runs use both
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from RattleGenerated.Prelude use List, length, Some, eqb, ◌&&◌, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Bool use not as invert
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub clean : Bytes → Count → Count → Run
+clean = no_escape
+
+abbrev pub Clear : List ℕ → ℕ → ℕ → Bool → Type 0
+Clear xs start e b = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    clean src p q ≡ flag b
+
+abbrev Ready : ℕ → ℕ → ℕ → Type 0
+Ready size start e = e ≤ size × 32 ≤ e - start
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Walk xs start e i b = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j : Count) × (i ≡ count j) × (clean src p q ≡ loop src q j b)
+
+abbrev gate : ℕ → ℕ → Run → Run
+gate m n rest = ite (Nat-Ltᵖ m n) ⦃h = Nat-dec_lt m n⦄ (flag false) rest
+
+stop : (m n : ℕ) (rest : Run) → m < n → gate m n rest ≡ flag false
+stop m n = chosen (Nat-Ltᵖ m n) (Nat-dec_lt m n) {A = m < n} (from_lt m n, to_lt m n) (flag false)
+
+enter : (m n : ℕ) (rest : Run) → ¬ m < n → gate m n rest ≡ rest
+enter m n = skipped (Nat-Ltᵖ m n) (Nat-dec_lt m n) {A = m < n} (from_lt m n, to_lt m n) (flag false)
+
+mod _ (src : Bytes) (p q : Count) where
+  abbrev size : ℕ
+  size = count (Slice-len ⦃cα = byte_code⦄ src)
+
+  abbrev test : Count → Run
+  test d = gate (count d) 32 (loop src q p true)
+
+  abbrev measure : Run
+  measure = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-sub {ty = UScalarTy-Usize-con} q p) test
+
+  abbrev ordered : Run
+  ordered = gate (count q) (count p) measure
+
+  measured : ¬ size < count q → ¬ count q < count p →
+      (d : Count) × (count q - count p ≡ count d) × (clean src p q ≡ test d)
+  measured fits ok =
+      let d = difference q p (grind only ok) in
+      (d.0, d.2, enter size (count q) ordered fits ∙ enter (count q) (count p) measure ok ∙
+          advance index_code Bool-coded _ d.0 test d.1)
+
+  begin : Ready size (count p) (count q) → clean src p q ≡ loop src q p true
+  begin h =
+      let d = measured (grind only h.0) (grind only h.1) in
+      d.2 ∙ enter (count d.0) 32 (loop src q p true) (grind only (h.1, d.1))
+
+  clear_skip : ¬ Ready size (count p) (count q) → clean src p q ≡ flag false
+  clear_skip h = elim (dec_lt size (count q)) [
+    | yes big ↦ stop size (count q) ordered big
+    | no fits ↦ elim (dec_lt (count q) (count p)) [
+        | yes reverse ↦ enter size (count q) ordered fits ∙ stop (count q) (count p) measure reverse
+        | no ok ↦
+            let d = measured fits ok in
+            d.2 ∙ stop (count d.0) 32 (loop src q p true) (grind only (h, fits, d.1))
+      ]
+  ]
+
+pub clear_begin : (xs : List ℕ) (start e : ℕ) → Ready (length xs) start e → Walk xs start e start true
+clear_begin xs start e h src p q text lo hi =
+    let len = ap length (text ∙ raw src) ∙ slice_size byte_code byte src in
+    (p, lo, begin src p q (grind only (h, len, lo, hi)))
+
+abbrev update : Bool → Byte → Bool
+update b x = Bool-and b (unequal x slash)
+
+mod _ (src : Bytes) (q p : Count) (b : Bool) where
+  abbrev next : Byte → Run
+  next x = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (λ j. loop src q j (update b x))
+
+  abbrev read : Run
+  read = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) next
+
+  inside : count p < count q → loop src q p b ≡ read
+  inside h = unrolled src q p b ∙ chosen (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q))
+      (below p q) read (flag b) h
+
+  outside : ¬ count p < count q → loop src q p b ≡ flag b
+  outside h = unrolled src q p b ∙ skipped (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q))
+      (below p q) read (flag b) h
+
+pub clear_more : (xs : List ℕ) (start e i : ℕ) (b : Bool) (j n : ℕ) →
+    Walk xs start e i b → i < e → i < length xs → get_elem? xs i ≡ Some n → j ≡ i + 1 →
+    Walk xs start e j (b && invert (eqb n 92))
+clear_more xs start e i b j n h lt room found pos src p q text lo hi =
+    let a = h src p q text lo hi in
+    let bytes = text ∙ raw src in
+    let x = item byte_code byte src a.0 (grind only (room, a.1, bytes)) in
+    let eq : n ≡ byte x.0 = grind only (a.1, bytes, found, x.2) in
+    let test = unequal_eq x.0 slash (invert (eqb n 92)) (λ yes. grind only (eq, yes)) (λ ne. grind only (eq, ne)) in
+    let bit : (b && invert (eqb n 92)) ≡ update b x.0 = both {x = b} refl (sym test) in
+    let k = increment byte_code byte src a.0 (grind only (room, a.1, bytes)) in
+    (k.0, pos ∙ (λ t. a.1 t + 1) ∙ k.2,
+        a.2 ∙ inside src q a.0 b (grind only (lt, hi, a.1)) ∙
+        advance byte_code Bool-coded _ x.0 (next src q a.0 b) x.1 ∙
+        advance index_code Bool-coded _ k.0 (λ t. loop src q t (update b x.0)) k.1 ∙
+        ap (loop src q k.0) (sym bit))
+
+abbrev Ending : List ℕ → ℕ → ℕ → Bool → Type 0
+Ending xs start e b = ((¬ Ready (length xs) start e) × (b ≡ false)) ⊎
+    ((i : ℕ) × Walk xs start e i b × ¬ (i < e))
+
+pub clear_end : (xs : List ℕ) (start e : ℕ) (b : Bool) → Ending xs start e b → Clear xs start e b
+clear_end xs start e b ending src p q text lo hi = elim ending [
+    | inl z ↦
+        let len = ap length (text ∙ raw src) ∙ slice_size byte_code byte src in
+        clear_skip src p q (grind only (z.0, len, lo, hi)) ∙ ap flag (sym z.1)
+    | inr z ↦
+        let a = z.1 src p q text lo hi in
+        a.2 ∙ outside src q a.0 b (grind only (a.1, hi, z.2))
+  ]

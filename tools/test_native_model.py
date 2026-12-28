@@ -3,9 +3,11 @@ import tempfile
 import unicodedata
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import native_actions
 import native_atoms
+import native_batch
 import native_binary
 import native_bytes
 import native_check
@@ -638,7 +640,7 @@ class ImplementationLinks(unittest.TestCase):
         self.lib.write_text(needs + scans)
         check = native_model.native_check
         for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
-                     check.string_scans, check.nest_steps, check.escape_loop):
+                     native_model.native_no_escape.attach, check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
         check.stream_loop(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
@@ -646,17 +648,39 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
                          "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
-                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count"):
+                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count",
+                         "noescape.Clear source.now start end"):
             self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
-        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest", "WalkClear"):
             self.assertEqual(2, invariants.count(walk))
+        for step, count in (("clear_begin", 1), ("clear_more", 1), ("clear_end", 2)):
+            self.assertEqual(count, proof.count(f"{step} known.args.source.now"))
+        self.assertIn("check-no_escape-returns-then-sub-lt32-clause-model known =", proof)
+        self.assertEqual(2, proof.count("known.no_escape.ensures.model"))
+        for branch in ("-then-no_escape", "-in-Invalid", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-scan_escapes-returns{branch}-clause-model known ="))
         self.assertIn("known.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("way.next_text_byte-pos.ensures.exact", proof)
         self.assertIn("check-int_digits_step-returns-then-byte_at-eq48-clause-model known =", proof)
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
-        self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
+        self.assertEqual(3, proof.count("elim miss.matches!in_default.is ["))
         self.assertEqual(1, source.count("ensures model { streamloop.Finished source.now tokens.now result }"))
+        self.assertIn("ensures model { streamloop.Retry retry kind depth result }", source)
+        for branch in ("-then-depth-gt0", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-retry_fields-returns{branch}-clause-model known ="))
+        self.assertIn("ensures model { streamneeds.Basic kind run bang result }", source)
+        self.assertIn("ensures model { streamneeds.Needs tok run bang result }", source)
+        for branch in ("-then-needs_check", "-then-not-matches", ""):
+            self.assertEqual(1, proof.count(f"\ncheck-stream_needed-returns{branch}-clause-model known ="))
+        self.assertIn("known.stream_needed.ensures.model", proof)
+        self.assertIn("known.stream_needed.ensures.digit_limit", proof)
+        self.assertEqual(1, proof.count("\ncheck-check_stream-loop-index-preserved known ="))
+        self.assertEqual(1, proof.count("skip_stream known.args.source.now"))
+        self.assertIn("elim known.if-not-retry.branch", proof)
+        self.assertIn("known.no_alias.ensures.model", proof)
+        self.assertIn("known.check_fields.ensures.model", proof)
+        self.assertNotIn("check-check_stream-returns-then-retry_fields", proof)
         for branch in ("run", "bang", "escape_token", "int_digits_step"):
             self.assertEqual(1, proof.count(f"\ncheck-check_stream-returns-in_err-{branch}-clause-model known ="))
         self.assertIn("role_other known.args.tok.kind", proof)
@@ -666,12 +690,48 @@ class ImplementationLinks(unittest.TestCase):
         (self.root / "src/check.rt").write_text((native_model.link.RATTLE / "src/check.rt").read_text())
         native_model.native_check.token_pass(self.root, native_model.paths)
         proof = self.lib.read_text()
-        self.assertIn("ensures exact { checkchain.Checked source.now tokens.now result }",
+        self.assertIn("ensures exact { checkchain.Literals source.now tokens.now result }",
                       (self.root / "src/check.rt").read_text())
-        last = proof[proof.index("\ncheck-check_tokens-returns-clause-exact known ="):]
+        last = proof[proof.index("\ncheck-check_literals-returns-clause-exact known ="):]
         places = [last.index(f"known.{name}.ensures.model") for name in
-                  ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
+                  ("check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
         self.assertEqual(sorted(places), places)
+
+    def test_field_pass_links_the_name_check_and_each_return_after_literals(self):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (self.root / "src/check.rt").read_text()
+        native_check.token_pass(self.root, native_model.paths)
+        native_model.native_fields.attach(self.root, native_model.paths)
+        native_model.native_ascii_source.attach(self.root, native_model.paths)
+        native_model.native_no_alias.attach(self.root, native_model.paths)
+        linked = (self.root / "src/check.rt").read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
+        for contract in ("exact { checkchain.Checked source.now tokens.now result }",
+                         "model { asciisource.Ascii source.now start end result }",
+                         "model { aliasspan.Clear source.now start end result }",
+                         "model { noalias.Clear source.now result }",
+                         "model { fieldstep.Step source.now tok fields result }",
+                         "model { fieldvisit.Needs source.now tok pending result }",
+                         "model { fieldloop.Finished source.now tokens.now result }"):
+            self.assertEqual(1, linked.count(f"ensures {contract}"))
+        self.assertIn("WalkFields now.source.now now.tokens.now", (self.root / "proofs/Invariants.antt").read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = field_step_model "), 9)
+        self.assertEqual(proof.count("known.needs_field.ensures.model"), 3)
+        self.assertEqual(proof.count("(skip_field "), 1)
+        self.assertEqual(proof.count("(visit_field "), 2)
+        self.assertEqual(proof.count("known = end_fields "), 2)
+        self.assertEqual(proof.count("known = checked_tokens "), 3)
+        self.assertEqual(proof.count("known.check_stream.ensures.model"), 3)
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        for walk in ("WalkAscii", "WalkAlias", "WalkWindow"):
+            self.assertEqual(2, invariants.count(walk))
+        for name, exits in (("ascii", 2), ("alias", 3), ("window", 2)):
+            for step, count in (("begin", 1), ("more", 1), ("end", exits)):
+                self.assertEqual(count, proof.count(f"{name}_{step} known.args.source.now"))
+        self.assertIn("known.constant_name.ensures.model", proof)
+        self.assertIn("known.check_fields.ensures.model", proof)
 
     def test_future_import_checks_follow_the_module_prefix(self):
         for path in ("src/check.rt", "proofs/Invariants.antt"):
@@ -745,6 +805,13 @@ class ImplementationLinks(unittest.TestCase):
                      "check_parsed-returns", "check-returns", "parse_checked-returns-in_err-arena",
                      "parse_checked-returns-in_err-check_parsed", "parse_checked-returns"):
             self.assertEqual(1, proof.count(f"\ncheck-{goal}-clause-exact known ="))
+        self.assertEqual(2, source.count("ensures exact { wholecheck.Outcome source.now tokens result }"))
+        for branch in ("-in_err-arena", "-in_err-checked", "-in_err-check_future_imports",
+                       "-in_err-check_complex_parts", ""):
+            goal = f"check-parse_checked_reusing-returns{branch}-clause-exact"
+            self.assertEqual(1, proof.count(f"\n{goal} known ="))
+        self.assertIn("known.parse_owned-arena.ensures.whole", proof)
+        self.assertIn("known.check_tokens-checked.ensures.exact", proof)
 
     def test_tokenizer_output_reaches_the_ported_theorems(self):
         for path in ("src/check.rt", "src/parser.rt"):
@@ -755,7 +822,7 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"ensures correct {{ wholecorrect.{model} source.now tokens.now result }}"
             self.assertEqual(1, (self.root / path).read_text().count(clause))
         proof = self.lib.read_text()
-        self.assertEqual(3, proof.count(" = whole_correct "))
+        self.assertEqual(9, proof.count(" = whole_correct "))
         self.assertEqual(2, proof.count(" = whole_parsed "))
 
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
@@ -5236,7 +5303,10 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text(sources[file])
         native_bytes.attach(self.root, native_model.paths)
         tables = (self.root / "specs/ByteResults.antt").read_text()
-        self.assertIn("lexer.seedbed_python-lexer-string-format-raw", tables)
+        self.assertIn("use ml.SeedbedPython.FunsPart023 as literals", tables)
+        self.assertIn("literals.seedbed_python-lexer-string-format-raw", tables)
+        self.assertIn("literals.bytes-raw", tables)
+        self.assertIn("literals.template-raw", tables)
         dispatch = (self.root / "specs/DispatchTable.antt").read_text()
         self.assertIn("lex_token src s ≡", dispatch)
         self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)
@@ -5716,6 +5786,61 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(1, proofs.count("way.conversion_scalar.ensures.model"))
         self.assertIn("None, way.in-None.is, way.value-is", proofs)
 
+    def test_constant_alias_tables_match_the_pinned_unicode_database(self):
+        names = ("None", "True", "False")
+        expected = {letter: [] for letter in set("".join(names))}
+        for n in range(128, 0x110000):
+            c = chr(n)
+            if not ("x" + c).isidentifier():
+                continue
+            folded = unicodedata.normalize("NFKC", c)
+            if folded in expected:
+                expected[folded].append(n)
+            elif len(folded) != 1:
+                self.assertFalse(any(folded in name for name in names), (n, folded))
+        root = native_model.link.RATTLE
+        rust = root.parents[1] / "crates/seedbed_python/src/lexer/name.rs"
+        for path in (rust, root / "src/lexer/name.rt"):
+            source = path.read_text()
+            keys = native_model.conversion_keys(source)
+            classes = {}
+            for label, letter in (("ascii", "a"), ("repr", "r"), ("str", "s")):
+                row = keys.split(f"{label}_keys = ", 1)[1].splitlines()[0]
+                classes[letter] = list(map(int, re.findall(r"\d+", row)))
+            for row in keys.split("constants =\n", 1)[1].splitlines()[:-1]:
+                letter, *codes = map(int, re.findall(r"\d+", row))
+                classes[chr(letter)] = codes
+            self.assertEqual(classes, expected, path)
+            with self.assertRaisesRegex(ValueError, "constant_scalar"):
+                native_model.conversion_keys(source.replace("return b'N';", "return b'T';"))
+
+    def test_constant_words_link_guards_each_letter_and_the_three_spellings(self):
+        source = self.root / "src/lexer/name.rt"
+        source.parent.mkdir()
+        original = (native_model.link.RATTLE / "src/lexer/name.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.constant_letter(self.root)
+        native_model.native_constant.word(self.root, native_model.paths)
+        native_model.native_constant.names(self.root, native_model.paths)
+        linked = source.read_text()
+        self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
+        self.assertIn("ensures model { conversionscalar.Constant code first result }", linked)
+        self.assertIn("ensures model { constantword.Match source.now start end word.now result }", linked)
+        self.assertIn("ensures model { constantname.Name source.now start end result }", linked)
+        self.assertIn("WalkWord now.source.now now.args.start now.args.end", invariant.read_text())
+        proofs = self.lib.read_text()
+        self.assertEqual(proofs.count("known = constant_scalar_model "), 9)
+        self.assertIn("known.conversion_scalar.ensures.model", proofs)
+        self.assertIn("way.constant_scalar.ensures.model", proofs)
+        self.assertEqual(proofs.count("known = word_model "), 3)
+        self.assertEqual(proofs.count("known.constant_letter-letter.ensures.model"), 2)
+        body = proofs.split("constant_name-returns-clause-model known = constant_name_model ", 1)[1]
+        self.assertIn("known.constant_word.ensures.model", body)
+        self.assertIn("way.constant_word-else-constant_word.ensures.model", body)
+        self.assertIn("way.constant_word-else-constant_word-2.ensures.model", body)
+
     def test_identifier_widths_compose_the_decoder_selector_and_range_proofs(self):
         source = self.root / "src/lexer/name.rt"
         source.parent.mkdir()
@@ -5827,6 +5952,78 @@ class ImplementationLinks(unittest.TestCase):
             native_xid.tables("")
         with self.assertRaisesRegex(ValueError, "unexpected comparison"):
             native_xid.parameterize("ordered", "abbrev pub ordered : (a : ℕ) → Bool\nordered a = true")
+
+    def public_package(self):
+        for path in ("src/lexer.rt", "src/parser.rt", "src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_file.parse(self.root, native_model.paths)
+        native_rules.public_rule(self.root, native_model.paths)
+        native_check.whole_check(self.root, native_model.paths)
+        native_check.whole_correct(self.root, native_model.paths)
+
+    def test_final_package_rejects_an_omitted_tokenizer_link(self):
+        self.public_package()
+        with patch.object(native_model, "assemble"):
+            with self.assertRaisesRegex(ValueError, "tokenize.startup_model"):
+                native_model.prepare(None, None, self.root)
+            native_model.token_startup(self.root)
+            with self.assertRaisesRegex(ValueError, "tokenize_batched.startup_model"):
+                native_model.prepare(None, None, self.root)
+            native_batch.attach(self.root, native_model.paths)
+            native_model.prepare(None, None, self.root)
+
+    def test_batched_tokenizer_links_every_exit_and_loop_step(self):
+        self.public_package()
+        native_model.token_startup(self.root)
+        native_batch.attach(self.root, native_model.paths)
+        source = (self.root / "src/lexer.rt").read_text()
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", source).split())
+        self.assertIn("ensures model { batchlex.Batch source.now state.old state.new result }", source)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-checked", "-in_err-state", "-in_err-batch_step", ""):
+            clause = f"lexer-tokenize_batched-returns{branch}-clause-startup_model known = public_tokens "
+            self.assertEqual(proof.count(clause), 1)
+        for branch in ("-then-context_levels-ne0", "-in_err-lex_line_start", "-in_10", "-then-is_quote",
+                       "-in_9", "-else-byte-eq58", "-in_err-open", "-in_err-open-2", "-in_err-open-3",
+                       "-in_err-close", "-in_err-close-2", "-in_err-close-3", ""):
+            self.assertEqual(proof.count(f"\nlexer-batch_step-returns{branch}-clause-model known ="), 1)
+        for suffix in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8"):
+            self.assertEqual(proof.count(f"\nlexer-batch_step-loop-state-preserved{suffix} known ="), 1)
+
+    def test_owned_file_preserves_the_pattern_flag_and_raw_input(self):
+        self.public_package()
+        source = (self.root / "src/parser.rt").read_text()
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", source).split())
+        self.assertIn("ensures whole { wholefile.Marks source.now tokens result }", source)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-state", "-in_err-found", "-in_err-refusal", ""):
+            goal = f"parser-parse_owned-returns{branch}-clause-"
+            for label in ("action", "whole"):
+                self.assertEqual(1, proof.count(f"\n{goal}{label} known ="))
+        self.assertIn("known.start_owned-state.ensures.model", proof)
+
+    def test_public_contracts_reject_wrong_scope_and_weakened_statements(self):
+        self.public_package()
+        native_model.token_startup(self.root)
+        native_batch.attach(self.root, native_model.paths)
+        native_model.check_public_contracts(self.root)
+        for (file, name), clauses in native_model.PUBLIC_CONTRACTS.items():
+            path = self.root / f"src/{file}.rt"
+            original = path.read_text()
+            before, after = original.split(f"pub fn {name}(")
+            for label, statement in clauses.items():
+                with self.subTest(name=name, label=label):
+                    module, predicate = statement.split(".", 1)
+                    clause = f"    ensures {label} {{ {module.lower()}.{predicate} }}"
+                    for replacement in ("", f"    ensures {label} {{ ⊤ }}",
+                                        f"    requires {{ ⊥ }}\n{clause}"):
+                        path.write_text(f"{before}pub fn {name}(" + after.replace(clause, replacement, 1)
+                                        + "\n" + clause + "\n")
+                        with self.assertRaisesRegex(ValueError, name):
+                            native_model.check_public_contracts(self.root)
+                    path.write_text(original)
 
     def test_tokenize_links_both_early_errors_and_the_initial_loop_state(self):
         lexer = self.root / "src/lexer.rt"
@@ -6345,9 +6542,12 @@ class ImplementationLinks(unittest.TestCase):
         native_model.start_parser(self.root)
         linked = source.read_text()
         self.assertIn("ensures model { setup.Start tokens.now result }", linked)
+        self.assertIn("ensures model { setup.Start tokens result }", linked)
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
+        self.assertEqual(proof.count("start_model known.args.tokens _"), 3)
+        self.assertEqual(proof.count("from Rattle.seedbed_python.specs.Setup use start_model\n"), 1)
         self.assertNotIn("string_openers", proof)
         self.assertNotIn("prepare_format", proof)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)

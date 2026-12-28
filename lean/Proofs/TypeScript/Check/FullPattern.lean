@@ -115,13 +115,22 @@ private theorem located_spec (all : Complete src x) (node : At src x h n)
     rw [empty]
     exact (WP.spec_ok _).mpr rfl
 
-private theorem position_spec (all : Complete src x) (node : At src x h n)
+private theorem position_body (all : Complete src x) (node : At src x h n)
     (path : (projection src x).Path s fs) {info : Header} (hdr : HeaderRel info n) :
-    position x h s info ⦃ r => r.map Position.view =
+    (do
+      let first ← s.ancestor 0#usize
+      match first with
+      | none => ok none
+      | some frame =>
+        let parent ← header x frame.parent
+        match parent with
+        | none => ok none
+        | some outer =>
+          let on ← eligible x h s info.tag outer.tag
+          if on then located x frame.parent info.span else ok none) ⦃ r => r.map Position.view =
       Full.PatternCheck.position n (Full.CheckCursor.path fs) ⦄ := by
   have within (owner : Full.Node) {outer : Tag} (tag : outer.view = owner.kind) :=
     eligible_spec all node path hdr.tag owner tag
-  rw [position]
   apply WP.spec_bind (path.ancestor 0#usize)
   intro got hv
   generalize Full.CheckCursor.path fs = xs at hv within ⊢
@@ -155,6 +164,25 @@ private theorem position_spec (all : Complete src x) (node : At src x h n)
         dsimp only
         rw [same, hit, ← hdr.span]
         exact located_spec all present info.span label slot hit
+
+private theorem position_spec (all : Complete src x) (node : At src x h n)
+    (path : (projection src x).Path s fs) {info : Header} (hdr : HeaderRel info n) :
+    position x h s info ⦃ r => r.map Position.view =
+      Full.PatternCheck.position n (Full.CheckCursor.path fs) ⦄ := by
+  rw [position, parameter_check.element_eq, hdr.tag, Std.bind_ok]
+  cases elem : n.kind == .bindingElement with
+  | true => exact position_body all node path hdr
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte, spreads_eq, hdr.tag, Std.bind_ok]
+    cases many : Full.PatternCheck.spreads n.kind with
+    | true => exact position_body all node path hdr
+    | false =>
+      apply (WP.spec_ok _).mpr
+      cases Full.CheckCursor.path fs with
+      | nil => rfl
+      | cons a rest =>
+        rw [Full.PatternCheck.position, Full.PatternCheck.eligible, Full.PatternCheck.name, elem, many]
+        cases a.parent.kind.literalPattern <;> cases a.parent.kind.bindingPattern <;> rfl
 
 private theorem comma_eq (place : Option Position) :
     comma place ⦃ r => r.map specSpan =

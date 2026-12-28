@@ -35,7 +35,8 @@ pub data Plan (s : List ℕ) (tsx : Bool) : List Entry → Bool → Type 0 where
         Response s q u entries flag → Plan s tsx entries flag
 
 abbrev pub Selected : List ℕ → Bool → Parser → Type 0
-Selected s tsx p = Start s tsx p (Plan s p.tsx p.schedule.now p.reparsing × p.left ≡ length p.schedule.now)
+Selected s tsx p = Start s tsx p
+    (Plan s p.tsx p.schedule.now p.reparsing × p.left ≡ length p.schedule.now × p.javascript ≡ false)
 
 abbrev pub Rule : Type 1
 Rule = List ℕ → Bool → Output → Type 0

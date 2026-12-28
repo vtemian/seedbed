@@ -50,6 +50,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-int_digits_step-returns-then-sub-le4300-goal,
+    check-check_stream-loop-index-preserved-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
@@ -60,7 +61,7 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.Strings use mask
-from Rattle.seedbed_python.specs.IntDigits use count, short_span
+from Rattle.seedbed_python.specs.IntDigits use count, short_span, skipped_span
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
@@ -234,6 +235,12 @@ check-scan_digits-loop-pos-init known = grind
 pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-preserved-goal {𝓁}
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
+
+pub check-check_stream-loop-index-preserved {𝓁} : check-check_stream-loop-index-preserved-goal {𝓁}
+check-check_stream-loop-index-preserved known =
+    let short = skipped_span known.args.source.now known.element-tokens.value
+        (known.stream_needed.ensures.digit_limit known.if-not-stream_needed.is) in
+    (grind default_tactic, grind (default_tactic, short), grind default_tactic)
 
 pub lexer-open-returns-clause-nesting {𝓁} : lexer-open-returns-clause-nesting-goal {𝓁}
 lexer-open-returns-clause-nesting known =
