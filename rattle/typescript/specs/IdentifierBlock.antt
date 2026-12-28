@@ -1,0 +1,113 @@
+from RattleGenerated.Prelude use
+    Bool, List, [], ◌∷◌, length, ℕ, true, false, cond, eqb, refl, inl, inr,
+    ◌⊎◌, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌&&◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use take, drop, length-take_of_le, length-drop, get_or, get_or-drop,
+    get_or-take, get_or-map_of_lt, length-map, replicate
+from std.Bool use beq, not
+from std.List use map, zip_with
+from std.Option use some, none
+from Rattle.core.specs.Numbers.Simd use u8, any, leading_unset
+from Rattle.core.specs.Lemmas.Numbers.Simd use none_set, first_is_set, earlier_are_unset, leading_unset-lt
+from Rattle.seedbed_typescript.specs.Ascii use part, Prefix, End
+
+abbrev low : ℕ → ℕ
+low i = get_or [ 26, 30, 30, 30, 31, 30, 30, 30, 30, 30, 28, 4, 4, 4, 4, 12 ] i 0
+
+abbrev high : ℕ → ℕ
+high i = get_or [ 0, 0, 1, 2, 4, 8, 4, 16, 0, 0, 0, 0, 0, 0, 0, 0 ] i 0
+
+abbrev stop : ℕ → Bool
+stop b = eqb (u8.and (low (u8.and b 15)) (high (u8.shr b 4))) 0
+
+unfoldable table : ℕ → Bool
+table zero = true
+table (suc b) = beq (stop b) (not (part b)) && table b
+
+checked : table 256 ≡ true
+unfolding table
+checked = refl
+
+byte : (n b : ℕ) → table n ≡ true → b < n → stop b ≡ not (part b)
+unfolding table
+byte zero _ _ lt = absurd (grind only (lt))
+byte (suc n) b good lt =
+    let cases : (b ≡ n) ⊎ (b < n) = grind only (lt) in
+    elim cases [
+      | inl same ↦ rw same (grind only (good))
+      | inr earlier ↦ byte n b (grind only (good)) earlier
+    ]
+
+abbrev pub mask : ℕ → List ℕ → List Bool
+mask n v =
+    let left = map low (zip_with u8.and v (replicate n 15)) in
+    let right = map high (zip_with u8.shr v (replicate n 4)) in
+    zip_with u8.eq (zip_with u8.and left right) (replicate n 0)
+
+abbrev reject : ℕ → Bool
+reject x = not (part x)
+
+abbrev pub Bytes : List ℕ → Type 0
+Bytes s = (i : ℕ) → i < length s → get_or s i 0 < 256
+
+exact : (xs : List ℕ) → Bytes xs → mask (length xs) xs ≡ map reject xs
+unfolding zip_with replicate
+exact [] _ = refl
+exact (x ∷ xs) bytes =
+    let h = byte 256 x checked (bytes 0 (grind)) in
+    let rest = exact xs (λ i lt. bytes (suc i) (grind only (lt))) in
+    grind only (h, rest)
+
+full : {s : List ℕ} → Bytes s → 16 ≤ length s →
+    mask 16 (take 16 s) ≡ map reject (take 16 s)
+full {s} bytes room =
+    let size = length-take_of_le 16 s room in
+    let safe : Bytes (take 16 s) = λ i lt.
+        grind only (get_or-take 16 s i 0 (grind only (lt, size)), bytes i (grind only (lt, size, room))) in
+    rw size at (exact (take 16 s) safe)
+
+prefix : (xs : List ℕ) (n : ℕ) → n ≤ length xs →
+    ((j : ℕ) → j < n → get_or (map reject xs) j false ≡ false) → Prefix part xs 0 n
+prefix xs n bound kept =
+    (grind, λ _. bound, λ j _ lt. grind only (kept j lt,
+        get_or-map_of_lt xs 0 false j reject (grind only (lt, bound))))
+
+pub hit : {s : List ℕ} {i : ℕ} → Bytes s → 16 ≤ length s →
+    let bits = mask 16 (take 16 s) in
+    cond (any bits) (some (leading_unset bits)) none ≡ some i → End part (take 16 s) 0 i
+hit {s} {i} bytes room found =
+    let bits = map reject (take 16 s) in
+    let yes-bit : any bits ≡ true = grind only (found, full bytes room) in
+    let at : i ≡ leading_unset bits = grind only (found, yes-bit, full bytes room) in
+    let bounded : i < length (take 16 s) =
+        grind only (at, leading_unset-lt bits yes-bit, length-map (take 16 s) reject) in
+    (prefix (take 16 s) i (grind only (bounded))
+        (λ j lt. earlier_are_unset bits j (grind only (lt, at))),
+     λ _. grind only (at, first_is_set bits yes-bit, get_or-map_of_lt (take 16 s) 0 false i reject bounded))
+
+pub miss : {s : List ℕ} → Bytes s → 16 ≤ length s →
+    let bits = mask 16 (take 16 s) in
+    cond (any bits) (some (leading_unset bits)) none ≡ none → End part (take 16 s) 0 16
+miss {s} bytes room found =
+    let size = length-take_of_le 16 s room in
+    let clear : any (map reject (take 16 s)) ≡ false = grind only (found, full bytes room) in
+    (prefix (take 16 s) 16 (grind only (size)) (λ i _. none_set (map reject (take 16 s)) i clear),
+        grind only (size))
+
+pub advance : {s : List ℕ} {start pos n : ℕ} → Prefix part s start pos →
+    pos + 16 ≤ length s → End part (take 16 (drop pos s)) 0 n →
+    Prefix part s start (pos + n) × n ≤ 16 × (n < 16 → End part s start (pos + n))
+advance {s} {start} {pos} {n} pre room block =
+    let size = length-take_of_le 16 (drop pos s) (grind only (room, length-drop pos s)) in
+    let limit : n ≤ 16 = grind only (block.0.1, size) in
+    let same : (i : ℕ) → i < 16 → get_or (take 16 (drop pos s)) i 0 ≡ get_or s (pos + i) 0 =
+        λ i lt. grind only (get_or-take 16 (drop pos s) i 0 lt, get_or-drop pos s i 0) in
+    let more : Prefix part s start (pos + n) =
+        (grind only (pre.0), grind only (room, limit), λ j lo hi.
+            let cases : (j < pos) ⊎ (pos ≤ j) = grind in
+            elim cases [
+              | inl before ↦ pre.2 j lo before
+              | inr after ↦ grind only (after, same (j - pos) (grind only (hi, after, limit)),
+                  block.0.2 (j - pos) (grind) (grind only (hi, after)))
+            ]) in
+    (more, limit, λ lt. (more, λ _. grind only (same n lt, block.1 (grind only (size, lt)))))

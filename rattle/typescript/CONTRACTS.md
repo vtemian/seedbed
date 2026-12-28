@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 354 |
+| Total with postcondition | 355 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 354 |
+| All | 355 |
 
 ## Grammar obligations
 
@@ -398,7 +398,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/ascii.rt](src/ascii.rt)
 
-**Total with postcondition** — `byte_at`, `is_start`, `lead`, `is_part`, `is_space`, `scan_part`, `scan_digits`, `scan_space`, `newline`
+**Total with postcondition** — `byte_at`, `is_start`, `lead`, `is_part`, `is_space`, `part_block`, `scan_part`, `scan_digits`, `scan_space`, `newline`
 
 ## [src/check.rt](src/check.rt)
 

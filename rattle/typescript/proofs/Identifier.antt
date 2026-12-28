@@ -3,6 +3,7 @@ mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ConstructorText as ctor
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.IdentifierBlock as block
 use Rattle.seedbed_typescript.specs.Lexeme as scan
 use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.NameProof as names
@@ -21,6 +22,24 @@ from native.Bool use leb
 from native.List use get_elem?, get_or
 from std.Option use some
 from std.Path use refl
+
+pub ascii-part_block-returns-in-Some-clause-span :
+    needs.ascii-part_block-returns-in-Some-clause-span-goal
+ascii-part_block-returns-in-Some-clause-span known =
+    block.hit {s = known.args.s.now} {i = known.in-Some.field-0}
+        (λ i lt. grind with_elements) known.requires
+        (grind only (known.prove, known.first_set.ensures.first, known.in-Some.is))
+
+pub ascii-part_block-returns-clause-span :
+    needs.ascii-part_block-returns-clause-span-goal
+ascii-part_block-returns-clause-span known =
+    block.miss {s = known.args.s.now} (λ i lt. grind with_elements) known.requires
+        (grind only (known.prove, known.first_set.ensures.first, known.in-None.is))
+
+pub ascii-scan_part-prove : needs.ascii-scan_part-prove-goal
+ascii-scan_part-prove known =
+    block.advance {n = known.part_block-n.result} known.loop-pos.invariant (grind)
+        (grind only (known.index.ensures.value, known.part_block-n.ensures.span))
 
 pub name-decode-returns-then-b-le127-clause-decoded :
     needs.name-decode-returns-then-b-le127-clause-decoded-goal

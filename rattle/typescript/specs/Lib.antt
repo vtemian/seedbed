@@ -1,4 +1,5 @@
 pub mod Ascii
+pub mod IdentifierBlock
 pub mod CompilerOperators
 pub mod CompilerKinds
 pub mod CompilerAtoms
