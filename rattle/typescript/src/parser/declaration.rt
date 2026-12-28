@@ -40,6 +40,7 @@ ghost { use Rattle.seedbed_typescript.specs.ClassFields as class_fields };
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
     ensures derivation { links.Declaration p.old p.new result }
+    ensures grammar { checked_phrase.Declaration 256 p.old p.new result }
     ensures choice { modified.Whole 256 p.old p.new result }
     ensures origin { result ≡ Ok tt → origins.CheckedOrigin 256 p.old p.new (forms.last p.new).kind }
     ensures frame { grammar.Frame p.old p.new }
@@ -489,6 +490,7 @@ pub(super) fn initializer(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_binding(p: &mut Parser) -> Step
     ensures derivation { links.Binding sigs.target p.old p.new result }
+    ensures grammar { checked_phrase.Binding 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → binding_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → binding_tree.Meaning 256 p.old p.new }
     ensures start { sigs.BindingName p.old p.new result }
@@ -559,6 +561,7 @@ fn element_start(array: bool, k: usize) -> bool
 #[total]
 fn binding_element(p: &mut Parser, array: bool) -> Step
     ensures derivation { links.Binding (sigs.element array) p.old p.new result }
+    ensures grammar { checked_phrase.Element 256 array p.old p.new result }
     ensures compiler { result ≡ Ok tt → binding_tree.Element 256 array p.old p.new }
     ensures start { sigs.ElementHead array p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }

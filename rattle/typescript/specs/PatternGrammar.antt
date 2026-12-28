@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, Err, length, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+mod PatternGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Exhausted, Ident, Reject, enter, close, mark, issue, Skip, Take, Expect
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, provided, destructure, property-name, initialize,
+    BindingPart, target, items, element, selected
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Bindable
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.ListDecision cap use Starts, Stops
+
+abbrev pub Pattern : Parser → Type 0
+Pattern a = (a.token.kind ≡ 19) ⊎ (a.token.kind ≡ 23)
+
+abbrev pub Name : Parser → Parser → Step → Type 0
+Name a b r =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    (k ≡ 81 × b ≡ a × r ≡ Err (issue a.token 18016)) ⊎
+    (reserved × b ≡ a × r ≡ Err (issue a.token 1359)) ⊎
+    (¬ (k ≡ 81) × ¬ reserved × Ident a b r)
+
+abbrev pub array : Parser → Bool
+array a = eqb a.token.kind 23
+
+abbrev pub Finish : Parser → Parser → Parser → Step → Type 0
+Finish a p b r =
+    let end = cond (array a) 24 20 in
+    let restored = record p { no_in = a.no_in } in
+    elim r [
+      | Err e ↦ Expect end restored b (Err e)
+      | Ok _ ↦ (q : Parser) × Expect end restored q (Ok tt) ×
+          enter b ≡ close (mark a) (cond (array a) 208 207) q
+    ]
+
+abbrev pub Start : Bool → ℕ → Type 0
+Start mode k = Kind k × Starts mode k
+
+abbrev pub Spread : Bool → Parser → Parser → Type 0
+Spread mode a p = Start mode a.token.kind × ¬ (mode ≡ true × a.token.kind ≡ 28) × Take 26 a p
+
+abbrev pub Rename : Parser → Parser → Type 0
+Rename p q = ¬ (p.token.kind ≤ 166 × Bindable p.token.kind) ⊎ (q.token.kind ≡ 59)
+
+abbrev pub Destination : Bool → Parser → Parser → Type 0
+Destination mode a x =
+    (mode ≡ true → Spread true a x) ×
+    (mode ≡ false → (p q : Parser) × Spread false a p × Rename p q × Expect 59 q x (Ok tt))
+
+pub data Match : BindingPart → Parser → Parser → Step → Type 0 where
+    simple : {a b : Parser} {r : Step} → ¬ (Pattern a) → Name a b r → Match target a b r
+    exhausted : {a b : Parser} {e : Diagnostic} → Pattern a → cap ≤ a.depth →
+        Exhausted a b e → Match target a b (Err e)
+    begin : {a q b : Parser} → Pattern a → a.depth < cap → Skip (enter a) q →
+        b ≡ record q { no_in = false } → Match items a b (Ok tt)
+    append : {a p x b : Parser} → ¬ (Stops (array a) p.token.kind) → x.token.kind ≡ 28 → Skip x b →
+        p.token.start < b.token.start → Match items a b (Ok tt)
+    stop : {a p b : Parser} {r : Step} → Stops (array a) p.token.kind → Finish a p b r → Match target a b r
+    final : {a p x b : Parser} {r : Step} → ¬ (Stops (array a) p.token.kind) → ¬ (x.token.kind ≡ 28) →
+        Finish a x b r → Match target a b r
+    stalled : {a p x b : Parser} {e : Diagnostic} → ¬ (Stops (array a) p.token.kind) → x.token.kind ≡ 28 →
+        Skip x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match target a b (Err e)
+    failed : {a p b : Parser} {e : Diagnostic} → ¬ (Stops (array a) p.token.kind) → Match target a b (Err e)
+    invalid : {mode : Bool} {a b : Parser} {e : Diagnostic} → ¬ (Start mode a.token.kind) →
+        Reject (cond mode 1181 1180) a b e → Match (element mode) a b (Err e)
+    hole : {mode : Bool} {a b : Parser} → mode ≡ true → a.token.kind ≡ 28 →
+        b ≡ close record { start = a.end; first = length a.nodes } 233 a → Match (element mode) a b (Ok tt)
+    bad-key : {mode : Bool} {a p b : Parser} {e : Diagnostic} → mode ≡ false → Spread false a p →
+        Match (element mode) a b (Err e)
+    bad-colon : {mode : Bool} {a p q b : Parser} {e : Diagnostic} → mode ≡ false → Spread false a p →
+        Rename p q → Expect 59 q b (Err e) → Match (element mode) a b (Err e)
+    bad-target : {mode : Bool} {a x b : Parser} {e : Diagnostic} → Destination mode a x → Match (element mode) a b (Err e)
+    nested : {mode : Bool} {a x b : Parser} → Destination mode a x → Match (selected mode) a b (Ok tt)
+    shorthand : {mode : Bool} {a p b : Parser} → mode ≡ false → Spread false a p →
+        ¬ (Rename p b) → Match (selected mode) a b (Ok tt)
+    bad-value : {mode : Bool} {a x b : Parser} {e : Diagnostic} → Match (element mode) a b (Err e)
+    initialized : {mode : Bool} {a x y b : Parser} → b ≡ close (mark a) 209 y → Match (element mode) a b (Ok tt)
+
+abbrev pair : Parser → Parser → Parser → Step → Calls
+pair a p x r = both (one (destructure items a p (Ok tt))) (one (destructure (element (array a)) p x r))
+
+abbrev key : {mode : Bool} {a x : Parser} → Destination mode a x → Calls
+key {mode} d = provided (mode ≡ false) (λ obj. let k = d.1 obj in one (property-name k.0 k.1 (Ok tt)))
+
+abbrev pub calls : {part : BindingPart} {a b : Parser} {r : Step} → Match part a b r → Calls
+calls (simple _ _) = empty
+calls (exhausted _ _ _) = empty
+calls (begin _ _ _ _) = empty
+calls (append {a} {p} {x} _ _ _ _) = pair a p x (Ok tt)
+calls (stop {a} {p} _ _) = one (destructure items a p (Ok tt))
+calls (final {a} {p} {x} _ _ _) = pair a p x (Ok tt)
+calls (stalled {a} {p} {x} _ _ _ _ _) = pair a p x (Ok tt)
+calls (failed {a} {p} {b} {e} _) = pair a p b (Err e)
+calls (invalid _ _) = empty
+calls (hole _ _ _) = empty
+calls (bad-key {p} {b} {e} _ _) = one (property-name p b (Err e))
+calls (bad-colon {p} {q} _ _ _ _) = one (property-name p q (Ok tt))
+calls (bad-target {x} {b} {e} d) = both (key d) (one (destructure target x b (Err e)))
+calls (nested {x} {b} d) = both (key d) (one (destructure target x b (Ok tt)))
+calls (shorthand {p} {b} _ _ _) = one (property-name p b (Ok tt))
+calls (bad-value {mode} {a} {x} {b} {e}) =
+    both (one (destructure (selected mode) a x (Ok tt))) (one (initialize x b (Err e)))
+calls (initialized {mode} {a} {x} {y} _) =
+    both (one (destructure (selected mode) a x (Ok tt))) (one (initialize x y (Ok tt)))

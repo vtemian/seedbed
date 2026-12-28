@@ -18,11 +18,17 @@ pub data Form (items : Parser → Parser → Step → Type 0) (m : Mark) (a : Pa
     declared : {x y b : Parser} → (items a x (Ok tt) × Stop x) → terminal.Finish x y (Ok tt) →
         b ≡ close m ts.variableStatement y → Form items m a b (Ok tt)
 
+abbrev pub At : Mark → Parser → Parser → Step → Type 0
+At = Form (λ _ _ _. ⊤)
+
 abbrev pub Match : Parser → Parser → Step → Type 0
-Match a = Form (λ _ _ _. ⊤) (mark a) a
+Match a = At (mark a) a
+
+abbrev pub child : {m : Mark} {a b : Parser} {r : Step} → At m a b r → Goal
+child {a = a} (failed {b} {e} _) = variables false a b (Err e)
+child {a = a} (comma {x} _ _ _) = variables false a x (Ok tt)
+child {a = a} (rejected {x} _ _) = variables false a x (Ok tt)
+child {a = a} (declared {x} _ _ _) = variables false a x (Ok tt)
 
 abbrev pub list : {a b : Parser} {r : Step} → Match a b r → Goal
-list {a} (failed {b} {e} _) = variables false a b (Err e)
-list {a} (comma {x} _ _ _) = variables false a x (Ok tt)
-list {a} (rejected {x} _ _) = variables false a x (Ok tt)
-list {a} (declared {x} _ _ _) = variables false a x (Ok tt)
+list {a} = child {m = mark a} {a = a}

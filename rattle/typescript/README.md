@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty of the 54 goal constructors have separate bodies
+statement series. Twenty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
-`binding-variable`, `initialize`, `annotation` and `property-name`.
-The other 34 use `pending`, which keeps their local derivation and
-checks their children recursively.
+`binding-variable`, `initialize`, `annotation`, `property-name`,
+`destructure` and `declaration`. The other 32 use `pending`, which keeps
+their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4009,6 +4009,44 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
+from the token after its modifiers. The root mark precedes the modifiers.
+The variable list starts at its own keyword. Function declarations inherit
+all three async, default and export flags. A global augmentation keeps
+its keyword for the module body. A module or namespace consumes it first.
+The type and enum branches reuse the embedded type-declaration and enum
+rules and their child requests.
+[DeclarationCorrespondence](specs/DeclarationCorrespondence.antt) preserves
+those requests and the diagnostics for missing names and declarations.
+Discarding the export flag or moving diagnostic 1146 from the end of
+the modifiers to the next token broke the proof.
+
+[PhraseResult.Declaration](specs/PhraseResult.antt) applies to all
+fifteen exits of `parse_declaration`. It gives the same state and result
+as the grammar and preserves ordinary outcomes across depth limits.
+`Ready cap 6` suffices to rule out exhaustion. The proof makes no
+minimality claim. Dropping the default flag in the executable broke
+the function-declaration proof.
+
+[PatternGrammar](specs/PatternGrammar.antt) has four parts for
+destructuring. A target is a name or a complete pattern. A list prefix
+ends after the opening delimiter or a comma. A selected binding is a
+shorthand name or a nested target. An element can add a default or
+represent a hole in an array. A hole adds a zero-width row. The next
+list prefix must advance past the comma.
+[PatternCorrespondence](specs/PatternCorrespondence.antt) proves both
+directions for all 17 cases, including exhaustion and failures in keys,
+targets and defaults. Measuring progress before the comma or replacing
+the end of a renamed key with its start broke both directions.
+
+[PhraseResult.Binding and Element](specs/PhraseResult.antt) state exact
+grammar results for all sixteen exits of `parse_binding` and
+`binding_element`. Both require `Ready cap 1` for the non-exhaustion
+guarantee. Every ordinary result is stable even without that premise.
+Fixing the element contract to array mode failed all eight element
+proofs. Starting a hole at the comma instead of the previous token's
+end broke the implementation proof for elisions.
 
 [KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
 key, an invalid name, a failed expression, a missing closing bracket and
