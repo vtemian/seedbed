@@ -1493,6 +1493,19 @@ fn ahead<'a, 'b>(src: Input<'a, '_>, tokens: &'b Tokens, pos: usize) -> Input<'a
     }
 }
 
+fn resume_lookahead(pos: usize, frame: &Frame, reply: &Reply) -> usize {
+    let Frame::Binary(_) = frame else {
+        return pos;
+    };
+    let Ok(value) = reply else {
+        return pos;
+    };
+    match cursor::unpack(value) {
+        Some(item) => item.stop,
+        None => pos,
+    }
+}
+
 fn probe_incremental_input(
     mut src: Input<'_, '_>,
     state: &mut Parser,
@@ -1544,8 +1557,9 @@ fn probe_incremental_input(
                 src.entry = previous;
                 pos = at;
                 seen.settle(attempt, state.node_count(), &reply);
-                tokens.load(src.src, pos, mode);
-                step = resume(ahead(src, &tokens, pos), state, frame, reply);
+                let look = resume_lookahead(pos, &frame, &reply);
+                tokens.load(src.src, look, mode);
+                step = resume(ahead(src, &tokens, look), state, frame, reply);
             }
         }
     }
@@ -1768,6 +1782,28 @@ mod tests {
         for i in 1..4 {
             assert!(state.log.token(i).unwrap().preceding_line_break());
         }
+    }
+
+    #[test]
+    fn only_binary_lookahead_follows_the_consumed_cursor() {
+        let mut state = Parser::empty(Mode::Ts);
+        let src = b" x + y";
+        let binding = Rule::Node(NodeRule::BindingName);
+        let Ok(Value::Node(name)) = probe_incremental(src, &mut state, request(2), binding) else {
+            panic!("expected an identifier")
+        };
+        let Step::Call(_, _, frame) =
+            super::binary::start(&state, request(8), super::binary::Level::Additive)
+        else {
+            panic!("expected a binary operand")
+        };
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        assert_eq!(super::resume_lookahead(0, &frame, &miss), 0);
+        let node = Ok(Value::Node(name));
+        assert_eq!(super::resume_lookahead(0, &frame, &node), 2);
+        let advanced = Ok(Value::At(name, 3));
+        assert_eq!(super::resume_lookahead(0, &frame, &advanced), 3);
+        assert_eq!(super::resume_lookahead(1, &Frame::Forward, &advanced), 1);
     }
 
     #[test]
