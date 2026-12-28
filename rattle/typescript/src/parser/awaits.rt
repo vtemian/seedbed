@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn probe_keeps_the_postfix_statement_boundary() {
         let s = b"await!x; import await from \"m\";";
-        let (_, status, entries, _) = super::probe(s, false);
+        let (_, status, entries, _) = super::probe(s, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (8, false));
@@ -368,13 +368,13 @@ mod tests {
 
     #[test]
     fn failed_script_has_no_statement_schedule() {
-        let (_, status, entries) = preview(b"export {}; let = ;", false);
+        let (_, status, entries) = preview(b"export {}; let = ;", false, false);
         assert!(status.is_err());
         assert!(entries.is_empty());
     }
 
     fn selection(source: &[u8], count: usize) {
-        let (_, status, entries) = preview(source, false);
+        let (_, status, entries) = preview(source, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), count);
     }
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn compiler_schedule_after_multibyte_trivia() {
         let source = b"/*\xcf\x80*/export {};\n await(p); y;";
-        let (_, status, entries) = preview(source, false);
+        let (_, status, entries) = preview(source, false, false);
         assert!(status.is_ok());
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (27, false));

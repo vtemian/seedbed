@@ -30,7 +30,7 @@ prior : {lo : ℕ} {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag prob
 prior {t = Ok _} _ _ _ _ = tt
 prior {lo} {s} {tsx} {probe = probe} {b} {q} {r} {t = Err e} clear final trial forced = λ limit.
     let eq = forced e refl limit in
-    let same = attempts lo {s = s} {tsx = tsx} {entries = []} {flag = probe} {p = q} {q = b} {r = Err e} {t = r}
+    let same = attempts lo {s = s} {tsx = tsx} {js = false} {entries = []} {flag = probe} {p = q} {q = b} {r = Err e} {t = r}
         trial (rw (eq.0, eq.1) at final) in
     refusal {e = e} clear (grind only (same.1)) limit
 

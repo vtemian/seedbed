@@ -939,26 +939,26 @@ fn pass<'a>(source: &'a [u8], tsx: bool, javascript: bool, entries: &'a [(usize,
 }
 
 #[total]
-fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
-    ensures run { program.Attempt source.now tsx [] false result.0 result.1 }
+fn preview(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
+    ensures run { program.AttemptFor javascript source.now tsx [] false result.0 result.1 }
     ensures choice { selection.Choice source.now result.0.nodes result.1 result.2 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
     ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
 {
-    let (p, status) = pass(source, tsx, false, &[], false);
+    let (p, status) = pass(source, tsx, javascript, &[], false);
     let entries = if status.is_ok() { awaits::plan(source, false, &p.nodes) } else { Vec::new() };
     (p, status, entries)
 }
 
 #[total]
-fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
-    ensures run { program.Attempt source.now tsx [] true result.0 result.1 }
+fn probe(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.AttemptFor javascript source.now tsx [] true result.0 result.1 }
     ensures choice { selection.Response source.now result.0 result.1 result.2 result.3 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    let (p, status) = pass(source, tsx, false, &[], true);
+    let (p, status) = pass(source, tsx, javascript, &[], true);
     let entries = if status.is_ok() && p.error.is_none() {
         awaits::plan(source, true, &p.nodes)
     } else {
@@ -969,17 +969,17 @@ fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, boo
 }
 
 #[total]
-fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
-    ensures run { program.Attempt source.now tsx [] result.3 result.0 result.1 }
-    ensures choice { program.Route source.now tsx result.2 result.3 }
+fn prepare(source: &[u8], tsx: bool, javascript: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.AttemptFor javascript source.now tsx [] result.3 result.0 result.1 }
+    ensures choice { program.RouteFor javascript source.now tsx result.2 result.3 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    let (first, status, entries) = preview(source, tsx);
+    let (first, status, entries) = preview(source, tsx, javascript);
     let retry = if let Err(d) = status { d.code != 2321 && d.code != 1161 } else { false };
     if !retry {
         return (first, status, entries, false);
     }
-    let (q, u, selection, exhausted) = probe(source, tsx);
+    let (q, u, selection, exhausted) = probe(source, tsx, javascript);
     if exhausted {
         return (q, u, selection, true);
     }
@@ -988,17 +988,17 @@ fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, b
 
 #[total]
 fn reparse<'a>(
-    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
+    source: &'a [u8], tsx: bool, javascript: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)], exhausted: bool,
 ) -> (Parser<'a>, Step)
     requires {
-        program.Attempt source.now tsx [] exhausted first status ×
-        program.Route source.now tsx entries.now exhausted ×
+        program.AttemptFor javascript source.now tsx [] exhausted first status ×
+        program.RouteFor javascript source.now tsx entries.now exhausted ×
         program.Finished source.now first status
     }
-    ensures run { program.Scheduled source.now tsx result.0 result.1 }
+    ensures run { program.ScheduledFor javascript source.now tsx result.0 result.1 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    if entries.is_empty() { (first, status) } else { pass(source, tsx, false, entries, exhausted) }
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, javascript, entries, exhausted) }
 }
 
 #[total]
@@ -1044,8 +1044,22 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
 {
-    let (first, status, entries, exhausted) = prepare(source, tsx);
-    let (p, result) = reparse(source, tsx, first, status, &entries, exhausted);
+    let (first, status, entries, exhausted) = prepare(source, tsx, false);
+    let (p, result) = reparse(source, tsx, false, first, status, &entries, exhausted);
+    report(p, result)
+}
+
+#[total]
+pub fn parse_javascript(source: &[u8], jsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.JavaScript source.now jsx result }
+    ensures exact { agreement.Exact program.JavaScript source.now jsx result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
+    }
+{
+    let (first, status, entries, exhausted) = prepare(source, jsx, true);
+    let (p, result) = reparse(source, jsx, true, first, status, &entries, exhausted);
     report(p, result)
 }
 
@@ -1069,22 +1083,30 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
-        significant,
+        FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, parse_javascript,
+        pass, prepare, reparse, significant,
     };
 
     #[test]
     fn javascript_angles_are_comparisons() {
         let source = b"f<T>(x)";
-        let (js, result) = pass(source, false, true, &[], false);
-        assert!(result.is_ok());
-        assert_eq!(js.nodes[3].kind, BINARY_EXPRESSION);
-        assert_eq!(js.nodes[js.nodes.len() - 4].kind, BINARY_EXPRESSION);
+        let js = parse_javascript(source, false).unwrap();
+        assert_eq!(js[3].kind, BINARY_EXPRESSION);
+        assert_eq!(js[js.len() - 4].kind, BINARY_EXPRESSION);
         let ts = parse(source, false).unwrap();
         assert_eq!(ts[ts.len() - 4].kind, CALL_EXPRESSION);
         let tag = b"<F<T> />";
-        assert!(pass(tag, true, true, &[], false).1.is_err());
+        assert!(parse_javascript(tag, true).is_err());
         assert!(parse(tag, true).is_ok());
+    }
+
+    #[test]
+    fn javascript_reparse_keeps_comparisons_and_jsx() {
+        let nodes = crate::parse_javascript_checked(b"await f<T>(x); export {};", false).unwrap();
+        assert_eq!(nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(nodes[4].kind, BINARY_EXPRESSION);
+        assert!(parse_javascript(b"await <X/>; export {};", true).is_ok());
+        assert!(crate::parse_javascript_checked(b"const x = ;", false).is_err());
     }
 
     #[test]
@@ -1251,16 +1273,16 @@ mod tests {
 
     #[test]
     fn retry_requires_a_clean_module() {
-        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false);
+        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false, false);
         assert!(script.is_err() && !p.reparsing && !exhausted);
         assert_eq!(plan.len(), 2);
         assert_eq!(plan[1], (0, true));
         assert_eq!(plan[0], (10, false));
-        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true);
+        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true, false);
         assert!(script.is_err() && plan.is_empty() && !exhausted);
-        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false);
+        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false, false);
         assert!(script.is_err() && plan.is_empty() && !exhausted);
-        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true);
+        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true, false);
         assert!(script.is_ok() && plan.len() == 2 && !exhausted);
     }
 
@@ -1304,16 +1326,16 @@ mod tests {
     #[test]
     fn reparse_can_join_statements_or_reject_a_call() {
         let join = b"await\nx; export {};";
-        let (first, status, plan, exhausted) = prepare(join, false);
+        let (first, status, plan, exhausted) = prepare(join, false, false);
         assert!(status.is_ok());
-        let (p, next) = reparse(join, false, first, status, &plan, exhausted);
+        let (p, next) = reparse(join, false, false, first, status, &plan, exhausted);
         assert!(next.is_ok());
         assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
         assert_eq!(p.nodes[1].end, 7);
         let invalid = b"await(); export {};";
-        let (first, status, plan, exhausted) = prepare(invalid, true);
+        let (first, status, plan, exhausted) = prepare(invalid, true, false);
         assert!(status.is_ok());
-        let (_, second) = reparse(invalid, true, first, status, &plan, exhausted);
+        let (_, second) = reparse(invalid, true, false, first, status, &plan, exhausted);
         let Err(d) = second else {
             assert!(false);
             return;

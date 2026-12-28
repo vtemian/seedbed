@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, statement, node
 from Rattle.seedbed_typescript.specs.DispatchAt cap use Dispute, dispute
-from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Check, Selected, Attempt, Resolve, Route
+from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Check, SelectedFor, AttemptFor, ResolveFor, RouteFor, JavaScript, JavaScriptChecked
 from Rattle.seedbed_typescript.specs.FileChoice use unique as schedule-unique, same-response
 from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
@@ -162,35 +162,35 @@ passes : {a b p q : Parser} {r t : Step} →
     a ≡ b → File a p r → File b q t → p ≡ q × r ≡ t
 passes eq left right = same-file left (rw eq right)
 
-pub attempts : {s : List ℕ} {tsx : Bool} {entries : List Entry} {flag : Bool} {p q : Parser} {r t : Step} →
-    Attempt s tsx entries flag p r → Attempt s tsx entries flag q t → p ≡ q × r ≡ t
+pub attempts : {s : List ℕ} {tsx : Bool} {js : Bool} {entries : List Entry} {flag : Bool} {p q : Parser} {r t : Step} →
+    AttemptFor js s tsx entries flag p r → AttemptFor js s tsx entries flag q t → p ≡ q × r ≡ t
 attempts (a, x, left) (b, y, right) =
     passes {a = a} {b = b} (grind only (x, y, look.unique x.3 y.3)) left right
 
-resolve : {s : List ℕ} {tsx : Bool} {p : Parser} {r : Step} {a b : List Entry} {x y : Bool} →
-    Resolve s tsx p r a x → Resolve s tsx p r b y → a ≡ b × x ≡ y
+resolve : {s : List ℕ} {tsx : Bool} {js : Bool} {p : Parser} {r : Step} {a b : List Entry} {x y : Bool} →
+    ResolveFor js s tsx p r a x → ResolveFor js s tsx p r b y → a ≡ b × x ≡ y
 resolve {s} {p = p} {r} (inl (_, l, f)) (inl (_, m, g)) =
     (schedule-unique {s = s} {xs = p.nodes} {r = r} l m, grind only (f, g))
 resolve (inl x) (inr y) = absurd (x.0 y.0)
 resolve (inr x) (inl y) = absurd (y.0 x.0)
-resolve {s} {tsx} (inr (_, q, u, l, f)) (inr (_, w, v, m, g)) =
-    let same = attempts {s = s} {tsx = tsx} {entries = []} {flag = true} {p = q} {q = w} {r = u} {t = v} l m in
+resolve {s} {tsx} {js} (inr (_, q, u, l, f)) (inr (_, w, v, m, g)) =
+    let same = attempts {s = s} {tsx = tsx} {js = js} {entries = []} {flag = true} {p = q} {q = w} {r = u} {t = v} l m in
     same-response {s = s} {q = q} {u = u} f (rw (same.0, same.1) g)
 
-pub route : {s : List ℕ} {tsx : Bool} {a b : List Entry} {x y : Bool} →
-    Route s tsx a x → Route s tsx b y → a ≡ b × x ≡ y
-route {s} {tsx} (p, r, left, l) (q, t, right, m) =
-    let same = attempts {s = s} {tsx = tsx} {entries = []} {flag = false} {p = p} {q = q} {r = r} {t = t} left right in
-    resolve {s = s} {tsx = tsx} {p = p} {r = r} l (rw (same.0, same.1) m)
+pub route : {s : List ℕ} {tsx : Bool} {js : Bool} {a b : List Entry} {x y : Bool} →
+    RouteFor js s tsx a x → RouteFor js s tsx b y → a ≡ b × x ≡ y
+route {s} {tsx} {js} (p, r, left, l) (q, t, right, m) =
+    let same = attempts {s = s} {tsx = tsx} {js = js} {entries = []} {flag = false} {p = p} {q = q} {r = r} {t = t} left right in
+    resolve {s = s} {tsx = tsx} {js = js} {p = p} {r = r} l (rw (same.0, same.1) m)
 
-pub selected : {s : List ℕ} {tsx : Bool} {a b : Parser} → Selected s tsx a → Selected s tsx b → a ≡ b
-selected {s} {tsx} {a} {b} x y =
-    let same = route {s = s} {tsx = tsx} {a = a.schedule.now} {b = b.schedule.now} {x = a.reparsing} {y = b.reparsing}
+pub selected : {s : List ℕ} {tsx : Bool} {js : Bool} {a b : Parser} → SelectedFor js s tsx a → SelectedFor js s tsx b → a ≡ b
+selected {s} {tsx} {js} {a} {b} x y =
+    let same = route {s = s} {tsx = tsx} {js = js} {a = a.schedule.now} {b = b.schedule.now} {x = a.reparsing} {y = b.reparsing}
         (rw x.1 at x.12.0) (rw y.1 at y.12.0) in
     grind only (x, y, look.unique x.3 y.3, same)
 
 pub initial : {s : List ℕ} {tsx : Bool} {a b : Parser} → Initial s tsx a → Initial s tsx b → a ≡ b
-initial = selected
+initial {s} {tsx} = selected {s = s} {tsx = tsx} {js = false}
 
 pub depth : {a p : Parser} → Prefix a p → p.depth ≡ a.depth
 depth empty = refl
@@ -353,3 +353,23 @@ exact d other = (λ eq. rw (← eq) d, determined d (ready d) other)
 
 pub checked-exact : {s : List ℕ} {tsx : Bool} {out : Output} → Checked s tsx out → Exact Checked s tsx out
 checked-exact d other = (λ eq. rw (← eq) d, checked-determined d (ready d.1) other)
+
+javascript-determined : {s : List ℕ} {jsx : Bool} {x y : Output} →
+    JavaScript s jsx x → JavaScript s jsx y → x ≡ y
+javascript-determined {s} {jsx} (a, b, r, o, run, answer) (p, q, t, i, other, output) =
+    let same = selected {s = s} {tsx = jsx} {js = true} {a = a} {b = p} o i in
+    let final = same-file {a = a} {b = b} {c = q} {r = r} {s = t} run (rw same other) in
+    grind only (final, answer, output)
+
+javascript-checked : {s : List ℕ} {jsx : Bool} {x y : Output} →
+    JavaScriptChecked s jsx x → JavaScriptChecked s jsx y → x ≡ y
+javascript-checked {s} (raw, first, x) (other, second, y) =
+    same-check {s = s} {raw = raw} x (rw (javascript-determined first second) y)
+
+pub javascript-exact : {s : List ℕ} {jsx : Bool} {out : Output} →
+    JavaScript s jsx out → Exact JavaScript s jsx out
+javascript-exact d _ = (λ eq. rw (← eq) d, javascript-determined d)
+
+pub javascript-checked-exact : {s : List ℕ} {jsx : Bool} {out : Output} →
+    JavaScriptChecked s jsx out → Exact JavaScriptChecked s jsx out
+javascript-checked-exact d _ = (λ eq. rw (← eq) d, javascript-checked d)
