@@ -25,6 +25,34 @@ run on recovered trees and can report a missing body first. We compare
 those checks only after a clean parse, as in `function f();`.
 The benchmark verifies file sizes and token and node counts before reporting times.
 
+## Optimization profile
+
+The O3 binaries use [profile.txt](profile.txt) for inlining and basic block
+layout. Rattle still checks the same theorems with optimization fallback
+disabled. A library client can pass the profile to its own O3 binary.
+The counts come from tokenizing and parsing TypeScript 5.9.3's `_tsc.js`.
+The RxJS benchmark files are separate.
+
+To refresh the counts after a substantial parser change, run the following
+on x86-64 Linux after setup and a build. Set `RUN_UNDER` to an absolute
+sandbox launcher that runs a command in the current directory with only
+read and execute access there. Preserve standard input and output. Use an
+executable temporary filesystem. Run the entire procedure in isolation.
+
+```sh
+cd rattle/javascript
+bash profile.sh ../../.tools/rattle ../bazel-bin/external/rattle+ >profile.new &&
+    mv profile.new profile.txt
+make corpus
+```
+
+The first argument names the pinned Rattle checkout. The second contains
+`rattle` and the standard library interfaces under `library/`. A third
+argument can override the bootstrap's generated ABI table source.
+The script applies Rattle's counting patch in a temporary directory.
+Its unproved training compiler first counts calls and then counts blocks
+after inlining. Only the resulting text file enters the regular build.
+
 ## Library
 
 - `tokenize(source)` returns raw tokens including comments, whitespace and EOF.
