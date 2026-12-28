@@ -25,6 +25,12 @@ pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
         source.now ≡ [] → (result.0 ≡ result.1) ×
             (result.0 ≡ Ok [ ending.marker python.EndOfFile 0 ])
     }
+    ensures keyword {
+        source.now ≡ [ 105, 102 ] → result.0 ≡ Ok [
+            record { kind = python.KwIf; range = record { start = 0; end = 2 } },
+            ending.marker python.Newline 2, ending.marker python.EndOfFile 2
+        ]
+    }
     ensures mark {
         source.now ≡ [ 239, 187, 191 ] → (result.0 ≡ result.1) ×
             (result.0 ≡ Ok [
