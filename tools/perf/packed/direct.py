@@ -19,13 +19,27 @@ pub(super) fn finish_ready(
 }
 """
 
+STATEMENTS = {
+    "Assign": ("targets", "value"),
+    "AnnAssign": ("target", "annotation", "value", "simple"),
+    "AugAssign": ("target", "op", "value"),
+    "Assert": ("test", "msg"),
+    "Raise": ("exc", "cause"),
+    "Delete": ("targets",),
+    "Global": ("names",),
+    "Nonlocal": ("names",),
+    "TypeAlias": ("name", "type_params", "value"),
+    "If": ("test", "body", "orelse"),
+    "While": ("test", "body", "orelse"),
+}
+
 DIRECT = {
     "Call": ("func", "args", "keywords"),
     "BinOp": ("left", "op", "right"),
     "Compare": ("left", "ops", "comparators"),
     "UnaryOp": ("op", "operand"),
     "Subscript": ("value", "slice", "ctx"),
-    "Assign": ("targets", "value"),
+    **STATEMENTS,
 }
 
 
@@ -92,13 +106,33 @@ def attributes(src, expected):
     return src
 
 
+def ready_compound(text):
+    # The solid variant uses the final non-layout token as the range end.
+    for name in ("If", "While"):
+        old = """    let kind = NodeKind::Stmt(Stmt::@NAME@ {
+        test: head.test,
+        body,
+        orelse,
+    });
+    finish_solid(state, kind, pos, end)"""
+        new = """    let kind = crate::tree::ShortKind::Stmt@NAME@(head.test, body, orelse);
+    let range = TextRange {
+        start: super::start_offset(state, pos),
+        end: super::last_solid_end(state, end, pos),
+    };
+    let node = state.arena.push_ready(kind, range)?;
+    matched(node, end)"""
+        text = replace_once(text, old.replace("@NAME@", name), new.replace("@NAME@", name))
+    return text
+
+
 def direct_writes(package):
     # The only side effect skipped by finish_ready is the pattern flag.
     # None of these constructors can produce a pattern.
     folder = package / "src/parser"
     tree = (package / "src/tree.rt").read_text()
     for name, fields in DIRECT.items():
-        group = "Stmt" if name == "Assign" else "Expr"
+        group = "Stmt" if name in STATEMENTS else "Expr"
         if f"=> ShortKind::{group}{name}({', '.join(fields)})," not in tree:
             raise ValueError(f"review direct writes after changing {name} field order")
     action = folder / "action.rt"
@@ -111,7 +145,9 @@ def direct_writes(package):
         text = direct(path.read_text(), calls)
         path.write_text(attributes(displays(text, lists), attrs))
     stmt = folder / "statement.rt"
-    stmt.write_text(direct(stmt.read_text(), 1))
+    compound = folder / "compound.rt"
+    compound.write_text(ready_compound(compound.read_text()))
+    stmt.write_text(direct(stmt.read_text(), 11))
     edit(stmt,
          ("finish(\n        state,\n        NodeKind::Stmt(Stmt::Expr { value: value.value }),",
           "super::action::finish_ready(\n        state,\n        crate::tree::ShortKind::StmtExpr(value.value),", 2),

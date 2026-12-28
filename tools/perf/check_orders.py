@@ -77,15 +77,23 @@ def collect(reports):
     return groups
 
 
-def margins(groups, rss_baseline=None):
+def batches(groups, per_cpu):
     for order, group in groups.items():
+        yield order, group.values()
+        if per_cpu and len(group) > 1:
+            for cpu, batch in sorted(group.items()):
+                yield f"{order} cpu={cpu}", (batch,)
+
+
+def margins(groups, rss_baseline=None, *, per_cpu=False):
+    for order, runs in batches(groups, per_cpu):
         for project in PROJECTS:
             for metric in METRICS:
                 references = REFERENCES
                 if metric == "peak_kib" and rss_baseline is not None:
                     references += (rss_baseline,)
                 medians = {
-                    driver: median(row[metric] for batch in group.values()
+                    driver: median(row[metric] for batch in runs
                                    for row in batch[project]["samples"][driver])
                     for driver in ("rattle", *references)
                 }
@@ -108,6 +116,8 @@ def main():
     parser.add_argument("--min-rust-percent", type=int, default=0,
                         help="minimum reduction in median parser time vs Rust (whole percent)")
     parser.add_argument("--rss-baseline", help="also require peak RSS no higher than this extra driver")
+    parser.add_argument("--per-cpu", action="store_true",
+                        help="also check each CPU separately when pooling multiple CPUs")
     args = parser.parse_args()
     if not 0 <= args.min_rust_percent < 100:
         parser.error("--min-rust-percent must be between 0 and 99")
@@ -122,7 +132,7 @@ def main():
         parser.error(str(exc))
     failed = 0
     total = 0
-    for project, order, metric, reference, margin in margins(groups, args.rss_baseline):
+    for project, order, metric, reference, margin in margins(groups, args.rss_baseline, per_cpu=args.per_cpu):
         total += 1
         if not passes(metric, reference, margin, args.min_rust_percent, args.rss_baseline):
             failed += 1

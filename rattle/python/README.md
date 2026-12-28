@@ -83,9 +83,11 @@ python3.14 tools/diff_rattle.py --bin-dir rattle/bazel-bin/packed --corpus
 python3.14 tools/perf/check_batches.py rattle/bazel-bin/packed/projects
 ```
 
-The two common memo entries share an eight-byte row. Each entry stores a
-node ID and a length relative to the current token position. A longer match,
-a large ID or another rule moves both entries to a full-width row.
+Each eight-byte memo row holds a primary and an expression result as
+node IDs and relative token lengths. A pending bitwise OR result can use
+the empty expression slot. If both rules return the same result, two tag
+bits let them share it. Distinct results, large values and other rules
+move the row to full-width storage without losing any of the entries.
 
 Common nodes take 32 bytes including their range. The tree keeps uncommon
 shapes, extra metadata and spans beyond 32 bits in a separate full-width
@@ -103,11 +105,22 @@ only significant tokens into a reusable buffer. Both tokenizer entry
 points still return the complete sequence. The lexer counts discarded
 trivia separately and reserves the existing 200 bracket slots inline.
 
-The batch loop scans ASCII name continuations until it needs the Unicode
-scanner. It emits a single digit directly only before EOF or an ASCII
-separator other than a dot. Radix prefixes, underscores, decimal points,
-exponents and Unicode tails go through the ordinary number scanner.
+During lexing, the batch parser records whether any token could fail the
+mixed bytes, conversion, escape or integer length checks. A bytes literal,
+an uncertain conversion, a potentially invalid escape or an oversized
+number requests the full checks in their original order. Other streams
+avoid a second walk over the tokens. A caller supplying its own tokens
+always gets the full checks.
 
+The batch loop counts discarded comments and continuation lines in place.
+It emits a single digit or a run of decimal digits starting with 1–9
+directly only before EOF or an ASCII separator other than a dot. Other
+numbers go through the ordinary number scanner. The integer digit limit
+applies on both paths.
+
+The first eight bytes of an ASCII-starting name are checked in parallel.
+A high bit or a separator stops the ASCII scan. The Unicode scanner takes
+over at a high bit. Near EOF the original name scanner handles the tail.
 For ASCII-starting names of two to eight bytes, the packed batch lexer
 uses the first byte, last byte and length to select a keyword candidate.
 It compares the entire name as a zero-padded word. Name bytes cannot
@@ -116,16 +129,26 @@ ordinary classifier. Generation checks that every keyword kind is present
 and that no two spellings compete for the same slot.
 
 The packed parser selects an attribute, call or subscript from the next
-token after a cached primary. It still tries a generator before an ordinary
-call and caches each intermediate attribute. For binary operations it
-walks the left operand once, then parses each right operand with the
+token after a cached primary and caches each intermediate attribute.
+If the generator probe finds a plain argument followed by a comma or a
+closing parenthesis, the call reuses that expression. Calls with up to
+three positional arguments can write the argument list directly from
+a local array. Other calls retain the generator and keyword alternatives.
+Each keyword group accumulates its two lists in a single loop, leaving
+a trailing comma for the caller. A plain subscript can reuse the lower
+bound from the slice probe when neither a colon nor a walrus follows.
+For binary operations the parser walks the left operand once, then
+parses each right operand with the
 original precedence rule and depth budget. Near the depth limit it uses
 the original layered rules.
 
-The first token also selects simple statements where a compound statement
-cannot start. The parser still checks the soft keyword `match`. A bare
-name assignment skips the temporary target vector only when the existing
-lookahead rules out another target.
+The first token selects keyword and compound statement alternatives.
+Decorators and `async` keep their original probe order. The parser still
+checks the soft keywords `match` and `type`. A bare name before `=` skips
+annotation probes at full depth and skips the temporary target vector
+only when the existing lookahead rules out another target. The two
+assignment scans test their own marker sets through token offset 32.
+Common statements write their fields directly to the packed tree.
 
 The packed projects driver reuses a 2 MiB input buffer in both modes.
 It clears the buffer before each read and replaces it after larger inputs.
@@ -286,10 +309,17 @@ or exceeds either Rust or Ruff on parser time or peak RSS. Extra drivers
 such as the previous packed build remain in the reports for comparison.
 
 For a stricter comparison, include a previous build as `--binary base PATH`
-on every run. Use `python3.14 tools/perf/check_orders.py --min-rust-percent 10
---rss-baseline base target/orders/*.json` to require median parser time at
-most 90% of Rust's and median peak RSS at most the previous build's on
-every project and order. The strict wins against both references still apply.
+on every run. This example requires at least 20% less median parser time
+than Rust and median peak RSS at most the previous build's for every
+project and order. The strict wins against both references still apply.
+
+```sh
+python3.14 tools/perf/check_orders.py --min-rust-percent 20 --rss-baseline base --per-cpu target/orders/*.json
+```
+
+With multiple CPUs, `--per-cpu` applies all thresholds to each CPU as
+well as the pooled measurements. A CPU-specific failure includes its CPU
+number. A single CPU contributes only one set of comparisons.
 
 The extra `rattle-compact` row
 uses the same binary as `rattle`. It drops the parser buffers and releases

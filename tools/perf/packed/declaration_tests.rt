@@ -1,0 +1,41 @@
+#[cfg(test)]
+#[test]
+fn dotted_growth_matches_the_generic_loop() {
+    for text in ["m", "m.", "m.x", "m.x.", "m.x.y as z", "m..x", ".x", "42"] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        for budget in 0..=4usize {
+            let Ok(mut a) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let Ok(mut b) = super::start_parser(&tokens) else { panic!("tokens"); };
+            let rule = Memoized::DottedName;
+            for _ in 0..2 {
+                let old = match descend(&a, 0, budget) {
+                    Ok(inner) => left_recursive(source, &mut a, 0, inner, rule),
+                    Err(error) => Err(error),
+                };
+                let new = parse_dotted_name(source, &mut b, 0, budget);
+                match (old, new) {
+                    (Ok(Some(x)), Ok(Some(y))) if x.end == y.end && x.value.0 == y.value.0 => {}
+                    (Ok(None), Ok(None)) => {}
+                    (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) if x == y => {}
+                    _ => panic!("dotted name mismatch for {text} with budget {budget}"),
+                }
+                super::assert_same_probe(&a, &b);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn packed_definitions_keep_decorators_and_parameter_forms() {
+    for text in [
+        "class C: pass", "@d\nclass C[T](B): pass", "def f(): pass",
+        "@d\nasync def f[T](x: T, /, y=0, *args, z, **kw): pass",
+        "def f(*, x: int = 0): pass", "from m.x import a as b, c",
+    ] {
+        let source = text.as_bytes();
+        let Ok(tokens) = crate::lexer::tokenize(source) else { panic!("lexer"); };
+        assert!(super::parse(source, &tokens).is_ok(), "{text}");
+    }
+}

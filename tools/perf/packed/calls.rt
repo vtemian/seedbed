@@ -1,0 +1,80 @@
+#[inline]
+fn finish_call(
+    state: &mut Parser, pos: usize, func: NodeId, values: &[NodeId], named: &[NodeId], close: usize,
+) -> Step<NodeId> {
+    let args = add_list(state, values)?;
+    let keywords = add_list(state, named)?;
+    let kind = crate::tree::ShortKind::ExprCall(func, args, keywords);
+    super::action::finish_ready(state, kind, pos, close + 1)
+}
+
+fn positional_call(
+    source: &[u8], state: &mut Parser, pos: usize, budget: usize,
+    func: NodeId, first: super::Hit<NodeId>,
+) -> Step<NodeId> {
+    let mut values = [first.value; 3];
+    let mut count = 1usize;
+    let mut end = first.end;
+    let mut more = true;
+    while count < values.len() && at(state, end, TokenKind::Comma) {
+        match super::argument::argument_item(source, state, end + 1, budget)? {
+            Some(next) if next.end > end => {
+                values[count] = next.value;
+                count += 1;
+                end = next.end;
+            }
+            _ => {
+                // A failed item can have allocated nodes. Do not retry it.
+                more = false;
+                break;
+            }
+        }
+    }
+    if at(state, end, TokenKind::Rpar) {
+        return finish_call(state, pos, func, &values[..count], &[], end);
+    }
+    if !at(state, end, TokenKind::Comma) {
+        return no_match();
+    }
+    let items = super::action::seq_extend(Vec::new(), &values[..count]);
+    let seq = Sequence { items, end };
+    let Some(tail) = super::argument::positional_tail(source, state, budget, seq, more)? else {
+        return no_match();
+    };
+    let close = optional(state, tail.end, TokenKind::Comma);
+    if !at(state, close, TokenKind::Rpar) {
+        return no_match();
+    }
+    finish_call(state, pos, func, &tail.value.0, &tail.value.1, close)
+}
+
+fn call_with_generator(
+    source: &[u8], state: &mut Parser, pos: usize, budget: usize, func: &super::Hit<NodeId>,
+) -> Step<NodeId> {
+    // The generator probe visits the same first ordinary expression.
+    // The remaining generator clauses cannot start at ')' or ','.
+    // Keep the original alternatives near the depth limit. The generator
+    // spends one descent and ordinary argument items spend two.
+    let start = func.end + 1;
+    if budget > 34 && !at(state, start, TokenKind::Star)
+        && !at(state, start + 1, TokenKind::ColonEqual)
+        && !at(state, start + 1, TokenKind::Equal)
+    {
+        match parse_expression(source, state, start, budget - 1)? {
+            None if at(state, start, TokenKind::Rpar) =>
+                return finish_call(state, pos, func.value, &[], &[], start),
+            Some(hit) if at(state, hit.end, TokenKind::Rpar) =>
+                return finish_call(state, pos, func.value, &[hit.value], &[], hit.end),
+            Some(hit) if at(state, hit.end, TokenKind::Comma) =>
+                return positional_call(source, state, pos, budget - 2, func.value, hit),
+            _ => {}
+        }
+    }
+    let Some(generator) = parse_genexp(source, state, func.end, budget)? else {
+        return call(source, state, pos, budget, func);
+    };
+    let args = add_list(state, &singleton_seq(generator.value))?;
+    let keywords = add_list(state, &Vec::new())?;
+    let kind = crate::tree::ShortKind::ExprCall(func.value, args, keywords);
+    super::action::finish_ready(state, kind, pos, generator.end)
+}

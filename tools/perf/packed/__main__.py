@@ -15,6 +15,7 @@ import port_runtime
 from link_rattle import replace_once
 from packed.access import by_value
 from packed.batch import batch
+from packed.declarations import pack_declarations
 from packed.direct import direct_writes
 from packed.expressions import pack_expressions
 from packed.keywords import pack_keywords
@@ -75,6 +76,7 @@ def generate(package):
     direct_writes(package)
     pack_expressions(package)
     pack_statements(package)
+    pack_declarations(package)
     pack_tokens(package)
     batch(package)
     pack_keywords(package)

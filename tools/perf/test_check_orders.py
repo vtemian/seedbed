@@ -58,6 +58,36 @@ class CheckOrders(unittest.TestCase):
             ("sympy", "size", "peak_kib", "base"),
         ])
 
+    def test_pooled_medians_can_hide_time_and_memory_regressions_on_one_cpu(self):
+        for run in self.reports:
+            for project, data in run["projects"].items():
+                for row in data["samples"]["base"]:
+                    row["peak_kib"] = 10
+                for row in data["samples"]["rust"]:
+                    row["ns"] = 100
+                for row in data["samples"]["ruff"]:
+                    row["ns"] = 90
+                for row in data["samples"]["rattle"]:
+                    row["ns"] = 80
+                    if run["order"] == "shuffle" and project == "django":
+                        change = 1 if run["cpu"] == 2 else -1
+                        row.update(ns=80 + change, peak_kib=10 + change)
+        groups = collect(self.reports)
+
+        def failures(**kwargs):
+            return [r[:4] for r in margins(groups, "base", **kwargs)
+                    if not passes(*r[2:], 20, "base")]
+
+        self.assertEqual(failures(), [])
+        self.assertEqual(failures(per_cpu=True), [
+            ("django", "shuffle-0 cpu=2", "ns", "rust"),
+            ("django", "shuffle-0 cpu=2", "peak_kib", "base"),
+        ])
+
+    def test_per_cpu_counts_a_single_cpu_only_once(self):
+        groups = collect([run for run in self.reports if run["cpu"] == 6])
+        self.assertEqual(list(margins(groups)), list(margins(groups, per_cpu=True)))
+
     def test_compact_is_a_separate_rotation_slot_with_the_same_binary(self):
         for run in self.reports:
             for data in run["projects"].values():
