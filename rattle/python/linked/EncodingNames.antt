@@ -37,7 +37,7 @@ from Rattle.seedbed_python.specs.Utf8Bytes use mark, prefix
 from RattleGenerated.Prelude use List, cond, Some, None, Ok, Err, eqb, ◌||◌, ◌&&◌
 from native.Bool use leb
 from native.List use get_or
-from std.Logic use ◌↔◌
+from std.Logic use ◌↔◌, ◌⊎◌
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev start : Bool → ℕ
@@ -130,11 +130,18 @@ pattern s i =
     let b = ap alias_accept (run s i n (grind only)) ∙ terminal (Spec-alias_phase w 0 n) in
     union a (both (sym (Nat-beq_native (Spec-text-start s) 0)) b)
 
+either_name : (a b bom : Bool) (start : ℕ) (P Q : Type 0) →
+    cond bom 3 0 ≡ start → ((a ≡ true) ↔ P) → ((b ≡ true) ↔ Q) →
+    (P ⊎ ((bom ≡ false) × Q)) ↔ ((a || (eqb start 0 && b)) ≡ true)
+either_name a b bom start P Q eq direct alias_ok = grind only (eq, direct, alias_ok)
+
 accepted : (s : Bytes) (b : Bool) (i : ℕ) → cond b 3 0 ≡ Spec-text-start s →
     Accepted (view s) i (name_pair s i).1 b ↔ (Spec-utf_8_declared s i ≡ true)
 accepted s b i eq =
     let h : Accepted (view s) i (name_pair s i).1 b ↔ (spelling s i ≡ true) =
-        grind only (eq, long s i, short s i) in
+        either_name (normal (declared s i)) (alias s i) b (Spec-text-start s)
+          (Normal (view s) i (name_pair s i).1) (Alias (view s) i (name_pair s i).1)
+          eq (long s i) (short s i) in
     subst (λ v. Accepted (view s) i (name_pair s i).1 b ↔ (v ≡ true)) (pattern s i) h
 
 abbrev decision : Bytes → Maybe ℕ → Status
