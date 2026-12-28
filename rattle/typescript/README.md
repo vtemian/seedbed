@@ -2005,12 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-three of the 54 goal constructors have separate bodies
+statement series. Twenty-four of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure`, `declaration` and `namespace-body`. The other 31 use
+`destructure`, `declaration`, `namespace-body` and `decoration`. The other 30 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -4029,6 +4029,15 @@ actual limit and gives stability of ordinary outcomes. On success
 [NamespaceFields](specs/NamespaceFields.antt) recovers the child rows
 given the earlier root mark, its prefix and a valid cursor. Changing
 the body to read file-level statements broke the implementation proof.
+
+[DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
+token after `@`. In an await context, an unflagged `await` carries TS1109
+at its start. Existing token diagnostics keep their code and offset.
+The grammar requests a left-hand side in decorator mode, propagates
+failure and wraps a successful operand in a Decorator node. The
+diagnostic can remain pending through a successful operand, so an
+abandoned speculative parse can discard it. This differs from the Lean
+rule that rejects the reserved operand immediately.
 
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.
