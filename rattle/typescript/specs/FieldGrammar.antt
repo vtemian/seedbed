@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌≡◌, ◌↔◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, close
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, annotation, initialize
+from Rattle.seedbed_typescript.specs.TerminalDecision use Finish
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind
+from Rattle.seedbed_typescript.specs.CompilerTokens use NextTokenIsIdentifierOrKeyword
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Marker : Bool → Parser → Parser → Type 0
+Marker opt a p =
+    let bang = opt ≡ false × a.line ≡ false × a.token.kind ≡ 54 in
+    (bang × Emit 54 a p) ⊎ (¬ bang × p ≡ a)
+
+abbrev pub Word : ℕ → Type 0
+Word n = Kind n × NextTokenIsIdentifierOrKeyword n × ¬ ts.PrivateName n
+
+abbrev pub Special : ℕ → Parser → Type 0
+Special n a = ts.DeclarationHead n × ¬ (a.token.kind ≡ 0)
+
+abbrev pub Ordinary : ℕ → ℕ → Parser → Diagnostic → Type 0
+Ordinary n start a e =
+    let k = a.token.kind in
+    let variable = (n ≡ 87) ⊎ (n ≡ 121) ⊎ (n ≡ 115) in
+    let scanner = (k ≡ 8) ⊎ (k ≡ 3 × a.token.code ≡ 1010) ⊎ (k ≡ 0 × ¬ variable × ¬ (n ≡ 142)) in
+    (scanner → e ≡ issue a.token 1434) ×
+    (¬ scanner → e.offset ≡ start × (variable → e.code ≡ 1440) ×
+        (n ≡ 142 → e.code ≡ 1228) × (¬ variable → ¬ (n ≡ 142) → e.code ≡ 1434))
+
+abbrev pub WordFault : ℕ → ℕ → Parser → Diagnostic → Type 0
+WordFault n start a e =
+    (Special n a × ((code : ℕ) × ts.InvalidName n a.token.kind code × Priority a code e)) ⊎
+    (¬ Special n a × Ordinary n start a e)
+
+abbrev pub Absent : ℕ → ℕ → Bool → Bool → Parser → Diagnostic → Type 0
+Absent n start typed init a e =
+    (init ≡ false → typed ≡ true → Priority a 1442 e) ×
+    (init ≡ false → typed ≡ false → Word n → WordFault n start a e) ×
+    ((init ≡ true) ⊎ (typed ≡ false × ¬ Word n) → Priority a 1005 e)
+
+abbrev pub Ending : ℕ → ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+Ending n start typed init a b r =
+    let k = a.token.kind in
+    let at = k ≡ 60 × a.line ≡ false in
+    let call = k ≡ 21 in
+    elim r [
+      | Ok _ ↦ ¬ at × ¬ call × Finish a b (Ok tt)
+      | Err e ↦ b ≡ a × ((at × e ≡ issue a.token 1436) ⊎ (call × e ≡ issue a.token 1441) ⊎
+          (¬ at × ¬ call × ¬ ts.ExplicitSemicolon k × ¬ ts.CanInsert k a.line × Absent n start typed init a e))
+    ]
+
+abbrev pub initializer : Parser → Parser
+initializer x = record x { in_async = false; generator = false; no_in = false }
+
+abbrev pub resume : Parser → Parser → Parser
+resume x y = record y { in_async = x.in_async; generator = x.generator; no_in = x.no_in }
+
+pub data Match (m : Mark) (n start : ℕ) (opt : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bad-type : {p b : Parser} {e : Diagnostic} → Marker opt a p → Match m n start opt a b (Err e)
+    bad-value : {p x b : Parser} {e : Diagnostic} → Marker opt a p → Match m n start opt a b (Err e)
+    result : {p x y z b : Parser} {r : Step} {typed init : Bool} →
+        Marker opt a p → (typed ≡ true ↔ p.token.kind ≡ 59) → (init ≡ true ↔ x.token.kind ≡ 64) →
+        Ending n start typed init (resume x y) z r →
+        b ≡ elim r [ | Ok _ ↦ close m 173 z | Err _ ↦ z ] → Match m n start opt a b r
+
+abbrev pub calls : {m : Mark} {n start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    Match m n start opt a b r → Calls
+calls (bad-type {p} {b} {e} _) = one (annotation true false p b (Err e))
+calls (bad-value {p} {x} {b} {e} _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (initializer x) b (Err e)))
+calls (result {p} {x} {y} _ _ _ _ _) =
+    both (one (annotation true false p x (Ok tt))) (one (initialize (initializer x) y (Ok tt)))

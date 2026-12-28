@@ -533,6 +533,8 @@ pub mod HeritageStart
 pub mod HeritageGrammar
 pub mod ClassGrammar
 pub mod ClassCorrespondence
+pub mod FieldGrammar
+pub mod FieldCorrespondence
 pub mod HeritageCorrespondence
 pub mod HeritageExpansion
 pub mod HeritageResult

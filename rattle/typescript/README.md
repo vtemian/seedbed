@@ -2005,13 +2005,14 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirty of the 54 goal constructors have separate bodies
+statement series. Thirty-one of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
 `destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
-`modifiers`, `decorated-class`, `function`, `method` and `class`. The other 24 use
+`modifiers`, `decorated-class`, `function`, `method`, `class` and `field`.
+The other 23 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -2033,7 +2034,7 @@ final result require TypeScript mode even in TSX.
 [FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
 at every depth for raw and structurally checked results in both file modes.
 The comparison retains the existing token, scheduling, diagnostic and
-structural check rules. The same 24 pending child bodies remain.
+structural check rules. The same 23 pending child bodies remain.
 
 [FileContract.Verified](specs/FileContract.antt) is a postcondition on
 `parse`, `parse_checked`, `parse_declaration_file` and
@@ -4178,6 +4179,32 @@ the final parser state and result, including errors inside members.
 Ordinary outcomes persist at higher limits. `Ready cap 1` rules
 out depth exhaustion. [ClassFields](specs/ClassFields.antt) relates
 the successful class node to its ordered children and source span.
+
+[FieldGrammar](specs/FieldGrammar.antt) starts after the property name and
+optional question mark. A definite assignment marker can occur only
+on the same line without that question mark. The annotation inherits
+the enclosing flags. The initializer clears the generator, await and
+no-in flags. Its failure keeps the failing state. A successful initializer
+restores the flags before the terminator decision.
+
+[FieldCorrespondence](specs/FieldCorrespondence.antt) translates both
+ways, preserving the annotation and initializer calls up to the point
+of failure. A same-line decorator or a call takes precedence over
+termination. Explicit and inserted semicolons are separate cases.
+A typed field without an initializer reports TS1442 for a missing
+terminator. An initialized field reports TS1005. Both precede a later
+scanner error inside a token and defer to a scanner error at the token
+start or in an unterminated comment. The untyped name cases distinguish
+a declaration keyword, a variable keyword, `is` and an ordinary name.
+
+The `field-names` and `field-terminator` groups exercise 240 and 340
+TS and TSX inputs. Commits `89352b5b1` and `d7d2474b0` disagreed with the
+compiler on 88 and 104 first errors in the respective groups. At
+`e745be106` both groups match for tokens and trees. These comparisons
+use TypeScript 5.9.3. TypeScript 6.0.3 gave the same reference results.
+The grammar specifies Rattle's diagnostic selection. Lean's
+`Full.fieldIssue` has a separate type-probe exception. Rattle does
+not model that flag in the field rule.
 
 [MethodGrammar](specs/MethodGrammar.antt) starts after the function
 name or method head. Type parameters keep the outer context. Parameter

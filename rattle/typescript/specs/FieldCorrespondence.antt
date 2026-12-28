@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, eqb, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod FieldCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use field
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TerminalDecision use semi
+from Rattle.seedbed_typescript.specs.Prediction use Name
+from Rattle.seedbed_typescript.specs.StatementForms use nameError, nameIssue
+from Rattle.seedbed_typescript.specs.JsxTokens use Priority
+from Rattle.seedbed_typescript.specs.InvalidNameAgreement cap use agreement
+from Rattle.seedbed_typescript.specs.FieldGrammar use Marker, Word, Special, Ordinary, WordFault, Absent, Ending,
+    resume, Match, bad-type, bad-value, result, calls
+use Rattle.seedbed_typescript.specs.ClassElements cap as local
+
+marker : (opt : Bool) (a p : Parser) → local.FieldMark opt a p ↔ Marker opt a p
+marker opt a p = grind
+
+ordinary : (n start : ℕ) (a : Parser) (e : Diagnostic) → ¬ Special n a →
+    (e ≡ local.fieldNameError n start a ↔ Ordinary n start a e)
+ordinary n start a e other = grind only (other)
+
+word : (n start : ℕ) (a : Parser) (e : Diagnostic) →
+    (e ≡ local.fieldNameError n start a ↔ WordFault n start a e)
+word n start a e =
+    let cases : Special n a ⊎ ¬ Special n a = grind in
+    elim cases [
+      | inl special ↦
+          let eq : local.fieldNameError n start a ≡ nameError n start a = grind only (special) in
+          let law = agreement n start a special.0 e in
+          (λ h. inl (special, law.0 (rw (← eq) h)),
+           λ d. elim d [ | inl h ↦ rw eq (law.1 h.1) | inr h ↦ absurd (h.0 special) ])
+      | inr other ↦
+          let law = ordinary n start a e other in
+          (λ h. inr (other, law.0 h),
+           λ d. elim d [ | inl h ↦ absurd (other h.0) | inr h ↦ law.1 h.1 ])
+    ]
+
+name : (n : ℕ) → Name n ↔ Word n
+name n = grind
+
+priority : (a : Parser) (code : ℕ) (e : Diagnostic) → e ≡ nameIssue a code ↔ Priority a code e
+priority a code e = grind
+
+abbrev Choice : ℕ → ℕ → Bool → Bool → Parser → Diagnostic → Type 0
+Choice n start typed init a e =
+    (init ≡ false → typed ≡ true → e ≡ nameIssue a 1442) ×
+    (init ≡ false → typed ≡ false → Name n → e ≡ local.fieldNameError n start a) ×
+    ((init ≡ true) ⊎ (typed ≡ false × ¬ Name n) → e ≡ nameIssue a 1005)
+
+fault : (n start : ℕ) (typed init : Bool) (a : Parser) (e : Diagnostic) →
+    (Choice n start typed init a e ↔ Absent n start typed init a e)
+fault n start typed init a e =
+    let law = word n start a e in
+    let ty = priority a 1442 e in
+    let other = priority a 1005 e in
+    (λ h. (λ i t. ty.0 (h.0 i t), λ i t k. law.0 (h.1 i t ((name n).1 k)),
+        λ d. other.0 (h.2 (grind only (d, name n)))),
+     λ h. (λ i t. ty.1 (h.0 i t), λ i t k. law.1 (h.1 i t ((name n).0 k)),
+        λ d. other.1 (h.2 (grind only (d, name n)))))
+
+ending : (n start : ℕ) (typed init : Bool) (a b : Parser) (r : Step) →
+    (local.FieldEnd n start typed init a b r ↔ Ending n start typed init a b r)
+ending n start typed init a b (Ok _) = grind only (semi {a = a} {b = b} {r = Ok tt})
+ending n start typed init a b (Err e) =
+    let k = a.token.kind in
+    let at = k ≡ 60 × a.line ≡ false in
+    let call = k ≡ 21 in
+    let unterminated = ¬ (k ≡ 27) × ¬ (k ≡ 1) × ¬ (k ≡ 20) × ¬ (a.line ≡ true) in
+    let cases : at ⊎ call ⊎ (¬ at × ¬ call) = grind in
+    let law = fault n start typed init a e in
+    (λ d. elim cases [
+      | inl hit ↦ ((d.0 hit).0, inl (hit, grind only ((d.0 hit).1)))
+      | inr (inl app) ↦ ((d.1 app).0, inr (inl (app, grind only ((d.1 app).1))))
+      | inr (inr rest) ↦
+          let h = d.2 rest.0 rest.1 in
+          let miss : unterminated = grind only (h.2) in
+          let choice : Choice n start typed init a e = grind only (miss, h) in
+          (grind only (miss, h), inr (inr (rest.0, rest.1, miss.0, grind only (miss), law.0 choice)))
+    ], λ h. elim h.1 [
+      | inl hit ↦ (λ _. (h.0, grind only (hit.1)), grind only (hit.0), λ bad. absurd (bad hit.0))
+      | inr (inl app) ↦ (grind only (app.0), λ _. (h.0, grind only (app.1)), λ _ bad. absurd (bad app.0))
+      | inr (inr absent) ↦
+          let d = law.1 absent.4 in
+          (λ hit. absurd (absent.0 hit), λ app. absurd (absent.1 app), λ _ _.
+              (λ miss t. (h.0, grind only (d.0 miss.0 t)),
+               λ miss t k. (h.0, grind only (d.1 miss.0 t k)),
+               λ other. (absent.2, grind only (absent.3), (h.0, d.2 (grind only (absent.2, absent.3, other))))))
+    ])
+
+pub extract : {m : Mark} {n start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    (d : local.ClassField m n start opt a b r) → (h : Match m n start opt a b r) × calls h ≡ local.FieldCalls d
+extract {opt = opt} {a} (local.field-type-error {p} mark _) =
+    (bad-type {p = p} ((marker opt a p).0 mark), refl)
+extract {opt = opt} {a} (local.field-value-error {p} {x} mark _ _) =
+    (bad-value {p = p} {x = x} ((marker opt a p).0 mark), refl)
+extract {n = n} {start} {opt} {a} (local.field-result {p} {x} {y} {z} {r = r} mark _ _ end eq) =
+    (result {p = p} {x = x} {y = y} {z = z} {typed = eqb p.token.kind 59} {init = eqb x.token.kind 64}
+        ((marker opt a p).0 mark) (grind) (grind)
+        ((ending n start (eqb p.token.kind 59) (eqb x.token.kind 64) (resume x y) z r).0 end) eq, refl)
+
+pub replay : {m : Mark} {n start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    (h : Match m n start opt a b r) → Children (calls h) → Run (field m n start opt a b r)
+replay {opt = opt} {a} (bad-type {p} mark) kids =
+    node (local.field-type-error {p = p} ((marker opt a p).1 mark) (project (kids _ refl))) kids
+replay {opt = opt} {a} (bad-value {p} {x} mark) kids =
+    node (local.field-value-error {p = p} {x = x} ((marker opt a p).1 mark)
+        (project (kids _ (inl refl))) (project (kids _ (inr refl)))) kids
+replay {n = n} {start} {opt} {a} (result {p} {x} {y} {z} {r = r} {typed} {init} mark colon equals end eq) kids =
+    let ty : typed ≡ eqb p.token.kind 59 = grind only (colon) in
+    let val : init ≡ eqb x.token.kind 64 = grind only (equals) in
+    let d = (ending n start typed init (resume x y) z r).1 end in
+    node (local.field-result {p = p} {x = x} {y = y} {z = z} ((marker opt a p).1 mark)
+        (project (kids _ (inl refl))) (project (kids _ (inr refl))) (rw (← ty, ← val) d) eq) kids
