@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-lift as lift
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat
+from ml.Aeneas.Std.SliceDef use Slice-coded
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use List as LeanList, List-cons-con as cons, List-nil-con as nil
+use ml.SeedbedPython.FunsPart001 as base
+use ml.SeedbedPython.FunsPart022 as checks
+from ml.SeedbedPython.FunsPart022 use constant-name as constant_name, constant-word as constant_word
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConstantWord use Match
+from Rattle.seedbed_python.specs.FutureWords use Size, word, spelled
+from Rattle.seedbed_python.specs.Lookahead use Run, done
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Projection use many
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev none_bytes : LeanList Byte
+none_bytes = cons (U8-of_nat 78 base.escape-end-proof_2) (cons base.closed-e60bd9616aea
+    (cons checks.closed-a6807daca032 (cons base.closed-dcb83852d1a0 nil)))
+
+abbrev true_bytes : LeanList Byte
+true_bytes = cons (U8-of_nat 84 checks.needs-field-proof_1) (cons base.closed-0fe3baa57ea9
+    (cons base.closed-56cf3548daf9 (cons base.closed-dcb83852d1a0 nil)))
+
+abbrev false_bytes : LeanList Byte
+false_bytes = cons checks.closed-b50c377c2240 (cons base.closed-2425799e9d8c
+    (cons checks.closed-5753987fbad5 (cons base.closed-9b20d53daa3b
+    (cons base.closed-dcb83852d1a0 nil))))
+
+abbrev slices : Coded Bytes
+slices = Slice-coded ⦃cα = byte_code⦄
+
+abbrev load : Bytes → (Bytes → Run) → Run
+load w k = bind ⦃cα = slices⦄ ⦃cβ = Bool-coded⦄ (lift ⦃cα = slices⦄ w) k
+
+abbrev choose : Run → Run → Run
+choose u v = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ u (λ b. when Bool-coded b (done true) v)
+
+abbrev Choice : Bool → Bool → Type 0 → Type 0
+Choice x out P = ((x ≡ true) × (out ≡ true)) ⊎ ((x ≡ false) × P)
+
+either : (u v : Run) (x out : Bool) {P : Type 0} → u ≡ done x → Choice x out P →
+    (P → v ≡ done out) → choose u v ≡ done out
+either u v x out h (inl yes') _ = advance Bool-coded Bool-coded u true
+    (λ b. when Bool-coded b (done true) v) (h ∙ ap done yes'.0) ∙ ap done (sym yes'.1)
+either u v x out h (inr rest) more = advance Bool-coded Bool-coded u false
+    (λ b. when Bool-coded b (done true) v) (h ∙ ap done rest.0) ∙ more rest.1
+
+abbrev pub Name : List ℕ → ℕ → ℕ → Bool → Type 0
+Name xs a b out = (src : Bytes) (i j : Count) → xs ≡ source src → a ≡ count i → b ≡ count j →
+    constant_name src i j ≡ done out
+
+abbrev More : List ℕ → ℕ → ℕ → Bool → Type 0
+More xs a b out = (y : Bool) × Match xs a b (many byte true_bytes) y ×
+    Choice y out ((z : Bool) × Match xs a b (many byte false_bytes) z × (out ≡ z))
+
+pub constant_name_model : (xs : List ℕ) (a b : ℕ) (out x : Bool) →
+    Match xs a b (many byte none_bytes) x → Choice x out (More xs a b out) → Name xs a b out
+constant_name_model xs a b out x hx cases src i j text first last =
+    let test = constant_word src i j in
+    let read = λ (w : Bytes) (k : Bytes → Run). advance slices Bool-coded (lift ⦃cα = slices⦄ w) w k refl in
+    let check = λ (n : Count) (bs : LeanList Byte) (h : Size n bs) (r : Bool)
+        (m : Match xs a b (many byte bs) r). m src i j (word n bs h) text first last (sym (spelled n bs h)) in
+    let four = base.closed-7e3e49fe0ab6 in
+    let five = base.closed-efb3726be73e in
+    let u = word four none_bytes checks.constant-name-proof_1 in
+    let v = word four true_bytes checks.constant-name-proof_2 in
+    let w = word five false_bytes checks.constant-name-proof_3 in
+    let tail = load w test in
+    let next = λ (s : Bytes). choose (test s) tail in
+    let rest = load v next in
+    read u (λ s. choose (test s) rest) ∙
+      either (test u) rest x out (check four none_bytes checks.constant-name-proof_1 x hx) cases (λ m.
+        read v next ∙ either (test v) tail m.0 out (check four true_bytes checks.constant-name-proof_2 m.0 m.1)
+          m.2 (λ final. read w test ∙ check five false_bytes checks.constant-name-proof_3 final.0 final.1 ∙
+            ap done (sym final.2)))

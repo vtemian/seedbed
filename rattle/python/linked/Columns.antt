@@ -16,7 +16,7 @@ from ml.SeedbedPython.Types use seedbed_python-lexer-indentation-Scan as Scan
 use ml.SeedbedPython.Types as model
 from ml.Spec.Lexical.Basic use Spec-LexError, Spec-LexError-coded, Spec-LexError-indent_too_wide-con
 from ml.Spec.Lexical.LineStructure use Spec-Column, Spec-Column-coded, Spec-next-column, Spec-too_wide,
-    Spec-indentation_level
+    Spec-indentation-level
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte
@@ -131,7 +131,7 @@ unfolding Final
 final_model scan col eq s same =
     let l = lead_of s in
     let n = l.cont_line_col in
-    let goal = Spec-indentation_level l in
+    let goal = Spec-indentation-level l in
     let a = complete model.Column-coded (final_column s) (λ v. Eqᵖ Spec-Column (col_of v) goal) (final_column-eq s) in
     let out = ≡ᵖ_elim Spec-Column Spec-Column-coded (col_of a.0) goal a.2 in
     let other : Spec-Column = record { tab_to_eight = n; tab_as_one = n } in

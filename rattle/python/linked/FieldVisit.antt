@@ -1,0 +1,105 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use U8-of_nat, UScalarTy-U8-con, inst_decidable_eq_u_scalar_1, u_scalar_decidable_le
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Bool-and, Bool-or, Nat-Leᵖ, Nat-dec_le, decide-eq_true, of_decide-eq_true
+from ml.SeedbedPython.FunsPart001 use byte_at, escape-end-proof_2, closed-7d8436ca2d28 as high_bit
+from ml.SeedbedPython.FunsPart022 use needs-field-proof_1, closed-b50c377c2240 as big_f
+from ml.SeedbedPython.FunsPart022 use needs-field
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt
+from Rattle.seedbed_python.specs.CheckTests use same_byte
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.Lookahead use Test, settle
+from Rattle.seedbed_python.specs.PrefixFlags use flag
+from Rattle.seedbed_python.specs.Runs use both, union
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Trace use Run, unique
+from RattleGenerated.Prelude use List, eqb, ◌||◌, ◌&&◌
+from native.Bool use leb
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub needed : Bytes → model.Token → Bool → Run Bool-coded
+needed = needs-field
+
+abbrev pub Needs : List ℕ → rt.token-Token → Bool → Bool → Type 0
+Needs xs tok pending out = (src : Bytes) (t : model.Token) → xs ≡ source src → tok ≡ project.token-Token t →
+    needed src t pending ≡ flag out
+
+abbrev pub control : rt.token-TokenKind → Bool
+control rt.token-TokenKind.Lbrace = true
+control rt.token-TokenKind.Rbrace = true
+control rt.token-TokenKind.FstringStart = true
+control rt.token-TokenKind.TstringStart = true
+control rt.token-TokenKind.FstringEnd = true
+control rt.token-TokenKind.TstringEnd = true
+control rt.token-TokenKind.Equal = true
+control _ = false
+
+abbrev pub named : rt.token-TokenKind → Bool
+named rt.token-TokenKind.Name = true
+named _ = false
+
+abbrev candidate : ℕ → Bool
+candidate n = ((leb 128 n || eqb n 78) || eqb n 84) || eqb n 70
+
+abbrev test : Bool → Bool → Bool → Bool → Bool
+test p c m b = (p || c) || (m && b)
+
+abbrev cmp : Byte → Byte → Bool
+cmp x y = (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con x y).decide
+
+abbrev large : Byte → Bool
+large x = (u_scalar_decidable_le UScalarTy-U8-con high_bit x).decide
+
+abbrev answer : Bool → Bool → Bool → Byte → Bool
+answer p c m x = Bool-or (Bool-or p c) (Bool-and m (Bool-or (Bool-or (Bool-or (large x)
+    (cmp x (U8-of_nat 78 escape-end-proof_2))) (cmp x (U8-of_nat 84 needs-field-proof_1))) (cmp x big_f)))
+
+agrees : (a b : Bool) {P : Type 0} → Test (flag b) P → ((a ≡ true) ↔ P) → a ≡ b
+agrees a b t h = let z = settle t a h in z.2 ∙ sym (unique Bool-coded b z.0 z.1)
+
+compare : (x y : Byte) → eqb (byte x) (byte y) ≡ cmp x y
+compare x y = agrees (eqb (byte x) (byte y)) (cmp x y) (same_byte x y) (λ h. grind only h, λ h. grind only h)
+
+limit : (x : Byte) → leb 128 (byte x) ≡ large x
+limit x =
+    let n = byte x in
+    let P = Nat-Leᵖ 128 n in
+    let d = Nat-dec_le 128 n in
+    agrees (leb 128 n) d.decide {P = 128 ≤ n} (d.decide, refl,
+        (λ h. (at_most 128 n).0 (of_decide-eq_true P d h), λ h. decide-eq_true P d ((at_most 128 n).1 h)))
+        (λ h. grind only h, λ h. grind only h)
+
+test_eq : (p c m : Bool) (x : Byte) → test p c m (candidate (byte x)) ≡ answer p c m x
+test_eq p c m x = union (union {x = p} {y = c} refl refl) (both {x = m} refl
+    (union (union (union (limit x) (compare x (U8-of_nat 78 escape-end-proof_2)))
+        (compare x (U8-of_nat 84 needs-field-proof_1))) (compare x big_f)))
+
+abbrev pair : Coded (model.TokenKind × Bool)
+pair = Prod-coded model.TokenKind ⦃cα = model.TokenKind-coded⦄ Bool ⦃cβ = Bool-coded⦄
+
+by_kind : (src : Bytes) (r : model.TextRange) (p : Bool) (x : Byte) (k : model.TokenKind) →
+    byte_at src r.start ≡ returned ⦃cα = byte_code⦄ x → needed src record { kind = k; range = r } p ≡
+        flag (answer p (control (project.token-TokenKind k)) (named (project.token-TokenKind k)) x)
+by_kind src r p x model.TokenKind-name-con h = advance byte_code Bool-coded _ x _ h ∙
+    advance pair Bool-coded _ (model.TokenKind-name-con, false) _ refl ∙ advance Bool-coded Bool-coded _ true _ refl
+by_kind src r p x k h = advance byte_code Bool-coded _ x _ h ∙
+    advance pair Bool-coded _ (k, control (project.token-TokenKind k)) _ refl ∙ advance Bool-coded Bool-coded _ false _ refl
+
+pub field_visit_model : (xs : List ℕ) (tok : rt.token-Token) (p out : Bool) (n : ℕ) (c m v : Bool) →
+    ByteAt xs tok.range.start n → control tok.kind ≡ c → named tok.kind ≡ m → v ≡ candidate n →
+    out ≡ test p c m v → Needs xs tok p out
+unfolding ByteAt
+field_visit_model xs tok p out n c m v read ctl name lead eq src t text same =
+    let x = read src t.range.start text (λ i. (same i).range.start) in
+    let a = sym ctl ∙ (λ i. control (same i).kind) in
+    let b = sym name ∙ (λ i. named (same i).kind) in
+    let d = lead ∙ ap candidate x.2 in
+    by_kind src t.range p x.0 t.kind x.1 ∙ ap flag (sym (eq ∙ (λ i. test p (a i) (b i) (d i)) ∙ test_eq p _ _ x.0))

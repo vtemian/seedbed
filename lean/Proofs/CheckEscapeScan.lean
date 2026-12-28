@@ -97,10 +97,68 @@ theorem escape_scan_loop_eq (source : Slice U8) (e : Usize) (bytes : Bool) (n : 
       have : ¬ pos.val < e.val := by scalar_tac
       simp [this, ScanEq]
 
+private theorem no_escape_loop_eq (source : Slice U8) (e pos : Usize) (clean bytes : Bool)
+    (bound : e.val ≤ source.length) :
+    check.no_escape_loop source e pos clean ⦃ r => r = true → clean = true ∧
+      ∀ f, Spec.Check.scanEscapes (parser.specSrc source) e.val bytes f pos.val = false ⦄ := by
+  unfold check.no_escape_loop
+  split
+  next inside =>
+    step as ⟨byte, hb⟩
+    step as ⟨j, hj⟩
+    refine WP.spec_mono (no_escape_loop_eq source e j _ bytes bound) ?_
+    intro r hr yes
+    obtain ⟨both, rest⟩ := hr yes
+    rw [Bool.and_eq_true] at both
+    obtain ⟨prior, hne⟩ := both
+    have here : pos.val < source.val.length := by scalar_tac
+    have clear : Spec.Check.byteAt (parser.specSrc source) pos.val ≠ 92 := by
+      rw [byteAt_eq]
+      simpa [List.getElem!_eq_getElem?_getD, here, hb, bne_iff_ne, u8_eq_iff] using hne
+    have lt : pos.val < e.val := by scalar_tac
+    refine ⟨prior, ?_⟩
+    intro f
+    cases f with
+    | zero => rfl
+    | succ f =>
+      rw [Spec.Check.scanEscapes]
+      simp only [lt, ↓reduceIte, beq_iff_eq, clear]
+      rw [← hj]
+      exact rest f
+  next outside =>
+    rw [WP.spec_ok]
+    refine fun yes => ⟨yes, ?_⟩
+    have past : ¬ pos.val < e.val := by scalar_tac
+    intro f
+    cases f <;> simp [Spec.Check.scanEscapes, past]
+termination_by e.val - pos.val
+decreasing_by scalar_decr_tac
+
+private theorem no_escape_eq (source : Slice U8) (start e : Usize) (bytes : Bool) :
+    check.no_escape source start e ⦃ r => r = true →
+      Spec.Check.escapesBad (parser.specSrc source) start.val e.val bytes = false ⦄ := by
+  unfold check.no_escape
+  dsimp only
+  split
+  · simp
+  split
+  · simp
+  step as ⟨width, hw⟩
+  split
+  · simp
+  refine WP.spec_mono (no_escape_loop_eq source e start true bytes (by scalar_tac)) ?_
+  intro r hr yes
+  exact (hr yes).2 _
+
 theorem scan_escapes_eq (source : Slice U8) (start e : Usize) (bytes : Bool) :
     check.scan_escapes source start e bytes ⦃ r =>
       ScanEq r (Spec.Check.escapesBad (parser.specSrc source) start.val e.val bytes) ⦄ := by
   unfold check.scan_escapes
+  step with no_escape_eq source start e bytes as ⟨clean, hc⟩
+  split
+  next yes =>
+    rw [WP.spec_ok]
+    exact hc yes
   step with escape_scan_loop_eq source e bytes _ start rfl as ⟨r, hr⟩
   exact hr _ (Nat.le_refl _)
 

@@ -10,6 +10,10 @@ TEXT = "seedbed_python.checkpass.text_is_eq"
 OLD = "text_is"
 NEW = "same_text"
 FUNS = port_chunks.HOME
+OPTION_ARGUMENTS = re.compile(
+    r"\{m = λ (\w+)\. Option \{0\} \1\.carrier\} "
+    r"⦃cm = λ (\w+)\. Option-coded \{0\} \{α = \2\.carrier\} ⦃cα = \2\.coded⦄⦄"
+)
 
 
 def declared(module, text):
@@ -55,6 +59,13 @@ def statement(row, reference):
             raise ValueError("unexpected text_is reference")
         signature = signature.replace(old, f"({NEW} source range word)")
         uses[uses.index((OLD, FUNS))] = (NEW, FUNS)
+    if "Option-coded" in signature:
+        flat = re.sub(r"\n +", " ", signature)
+        if OPTION_ARGUMENTS.search(flat):
+            signature = OPTION_ARGUMENTS.sub(
+                "{m = λ α. Option {0} α.carrier} ⦃cm = λ α. Option-coded {0} {α = α.carrier} ⦃cα = α.coded⦄⦄",
+                flat,
+            )
     return signature, sorted(uses)
 
 

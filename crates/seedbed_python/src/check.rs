@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
-use crate::lexer::conversion_letter;
+use crate::lexer::{constant_letter, constant_name, conversion_letter};
 use crate::parser::action::widen;
 use crate::parser::parse_tracked;
 use crate::text::TextRange;
@@ -35,6 +35,15 @@ struct Bang {
 struct Nest {
     raws: Vec<bool>,
     depth: usize,
+}
+
+struct Fields {
+    saved: Vec<usize>,
+    level: usize,
+    braces: usize,
+    base: usize,
+    active: bool,
+    pending: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -107,6 +116,182 @@ fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
     }
+    check_literals(source, tokens)?;
+    check_fields(source, tokens)
+}
+
+#[expect(
+    clippy::assign_op_pattern,
+    clippy::needless_bitwise_bool,
+    reason = "use the same vectorizable bitwise reduction in both extracted implementations"
+)]
+fn ascii_span(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() || start > end {
+        return false;
+    }
+    let mut pos = start;
+    let mut clean = true;
+    while pos < end {
+        clean = clean & (source[pos] < 128);
+        pos += 1;
+    }
+    clean
+}
+
+#[cold]
+#[inline(never)]
+fn no_alias_span(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() {
+        return false;
+    }
+    let mut pos = start;
+    while pos < end {
+        if source[pos] >= 128 {
+            let letter = constant_letter(source, pos);
+            if letter.0 < 128 {
+                return false;
+            }
+        }
+        pos += 1;
+    }
+    true
+}
+
+fn no_alias(source: &[u8]) -> bool {
+    let mut start = 0;
+    while start < source.len() {
+        let mut end = source.len();
+        if end - start > 256 {
+            end = start + 256;
+        }
+        if !ascii_span(source, start, end) && !no_alias_span(source, start, end) {
+            return false;
+        }
+        start = end;
+    }
+    true
+}
+
+#[expect(
+    clippy::inline_always,
+    clippy::needless_bitwise_bool,
+    reason = "keep the depth guard in the token loop and accumulate hits inside strings"
+)]
+#[inline(always)]
+fn retry_fields(retry: bool, kind: TokenKind, depth: usize) -> bool {
+    if depth > 0 {
+        return retry | (kind == TokenKind::Equal);
+    }
+    retry
+}
+
+fn is_debug_end(kind: TokenKind) -> bool {
+    kind == TokenKind::Exclamation || kind == TokenKind::Colon || kind == TokenKind::Rbrace
+}
+
+#[expect(
+    clippy::inline_always,
+    reason = "keep the field stack in the token loop"
+)]
+#[inline(always)]
+fn field_step(source: &[u8], tok: Token, mut fields: Fields) -> Result<Fields, ParseError> {
+    if !is_significant(tok.kind) {
+        return Ok(fields);
+    }
+    if fields.pending && is_debug_end(tok.kind) {
+        return Err(refuse(tok.range.start));
+    }
+    fields.pending = false;
+    if tok.kind == TokenKind::Name {
+        if constant_name(source, tok.range.start, tok.range.end) {
+            return Err(refuse(tok.range.start));
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::FstringStart || tok.kind == TokenKind::TstringStart {
+        if fields.active {
+            if fields.level < fields.saved.len() {
+                fields.saved[fields.level] = fields.base;
+            } else {
+                fields.saved.push(fields.base);
+            }
+            fields.level += 1;
+        }
+        fields.active = true;
+        fields.base = fields.braces;
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::FstringEnd || tok.kind == TokenKind::TstringEnd {
+        if fields.level > 0 {
+            fields.level -= 1;
+            fields.base = fields.saved[fields.level];
+        } else {
+            fields.active = false;
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Lbrace {
+        fields.braces += 1;
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Rbrace {
+        if fields.braces > 0 {
+            fields.braces -= 1;
+        }
+        return Ok(fields);
+    }
+    if tok.kind == TokenKind::Equal && fields.active && fields.braces >= 3 {
+        fields.pending = fields.base == fields.braces - 3;
+    }
+    Ok(fields)
+}
+
+#[expect(
+    clippy::inline_always,
+    clippy::needless_bitwise_bool,
+    reason = "test token kind and identifier prefix together in the hot loop"
+)]
+#[inline(always)]
+fn needs_field(source: &[u8], tok: Token, pending: bool) -> bool {
+    let first = byte_at(source, tok.range.start);
+    let control = matches!(
+        tok.kind,
+        TokenKind::Lbrace
+            | TokenKind::Rbrace
+            | TokenKind::FstringStart
+            | TokenKind::TstringStart
+            | TokenKind::FstringEnd
+            | TokenKind::TstringEnd
+            | TokenKind::Equal
+    );
+    let name = matches!(tok.kind, TokenKind::Name);
+    let candidate = (first >= 128) | (first == b'N') | (first == b'T') | (first == b'F');
+    pending | control | (name & candidate)
+}
+
+fn check_fields(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    let mut fields = Fields {
+        saved: Vec::new(),
+        level: 0,
+        braces: 0,
+        base: 0,
+        active: false,
+        pending: false,
+    };
+    let mut index = 0;
+    while index < tokens.len() {
+        let tok = tokens[index];
+        if !needs_field(source, tok, fields.pending) {
+            index += 1;
+            continue;
+        }
+        fields = field_step(source, tok, fields)?;
+        index += 1;
+    }
+    Ok(())
+}
+
+fn check_literals(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
     check_escapes(source, tokens)?;
@@ -126,11 +311,24 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
                 | TokenKind::TstringStart
                 | TokenKind::TstringMiddle
                 | TokenKind::TstringEnd
-                | TokenKind::Number
                 | TokenKind::Exclamation
         )
 }
 
+fn stream_needed(tok: Token, run: Run, bang: Bang) -> bool {
+    if needs_check(tok.kind, run, bang) {
+        return true;
+    }
+    if !matches!(tok.kind, TokenKind::Number) {
+        return false;
+    }
+    tok.range.start > tok.range.end || tok.range.end - tok.range.start > MAX_INT_DIGITS
+}
+
+#[expect(
+    clippy::collapsible_if,
+    reason = "use the same control flow in both extracted implementations"
+)]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut run = Run {
         open: false,
@@ -144,10 +342,12 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
         raws: Vec::new(),
         depth: 0,
     };
+    let mut retry = false;
     let mut index = 0;
     while index < tokens.len() {
         let tok = tokens[index];
-        if !needs_check(tok.kind, run, bang) {
+        retry = retry_fields(retry, tok.kind, nest.depth);
+        if !stream_needed(tok, run, bang) {
             index += 1;
             continue;
         }
@@ -160,7 +360,12 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     if bang.waiting {
         return Err(refuse(source.len()));
     }
-    Ok(())
+    if !retry {
+        if no_alias(source) {
+            return Ok(());
+        }
+    }
+    check_fields(source, tokens)
 }
 
 fn refuse(offset: usize) -> ParseError {
@@ -402,7 +607,28 @@ fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
     Escape::Next(from)
 }
 
+#[expect(
+    clippy::assign_op_pattern,
+    clippy::needless_bitwise_bool,
+    reason = "use the same vectorizable bitwise reduction in both extracted implementations"
+)]
+fn no_escape(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() || start > end || end - start < 32 {
+        return false;
+    }
+    let mut pos = start;
+    let mut clean = true;
+    while pos < end {
+        clean = clean & (source[pos] != b'\\');
+        pos += 1;
+    }
+    clean
+}
+
 fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
+    if no_escape(source, start, end) {
+        return Scan::Clean;
+    }
     let mut pos = start;
     while pos < end {
         if byte_at(source, pos) == b'\\' {
@@ -1301,6 +1527,58 @@ mod tests {
     }
 
     #[test]
+    fn stream_checks_numbers_after_debug_fields_and_conversions() {
+        assert!(refused_at("f'{x!1}'\n", 5));
+        let mut valid = String::from("f'{x=}'\n");
+        valid.push_str(&digits(4300, '1'));
+        assert!(accepted(&valid));
+        let mut invalid = String::from("f'{x:{y:{z=}}}'\n");
+        let offset = invalid.len() + 4;
+        invalid.push_str(&digits(4301, '1'));
+        assert!(refused_at(&invalid, offset));
+    }
+
+    #[test]
+    fn alias_checks_decode_across_scan_windows() {
+        let mut offset = 253;
+        while offset < 258 {
+            let mut alias = digits(offset - 4, ' ');
+            alias.push_str("Ｎone\n");
+            assert!(!super::no_alias(alias.as_bytes()));
+            assert!(refused_at(&alias, offset));
+            let mut ordinary = digits(offset - 4, ' ');
+            ordinary.push_str("π\n");
+            assert!(super::no_alias(ordinary.as_bytes()));
+            assert!(accepted(&ordinary));
+            offset += 1;
+        }
+        assert!(super::no_alias("café = True\n".as_bytes()));
+        assert!(!super::no_alias("Nonｅ".as_bytes()));
+        assert!(refused_at("π = f'{x:{y:{z=}}}'\n", 16));
+    }
+
+    #[test]
+    fn field_retry_survives_the_end_of_a_string() {
+        assert!(!super::retry_fields(false, TokenKind::Equal, 0));
+        assert!(!super::retry_fields(false, TokenKind::Name, 1));
+        let hit = super::retry_fields(false, TokenKind::Equal, 2);
+        assert!(hit);
+        assert!(super::retry_fields(hit, TokenKind::Name, 1));
+        assert!(super::retry_fields(hit, TokenKind::Name, 0));
+        assert!(refused_at("t'{x:{y:{z=}}}'\na = 0\n", 11));
+    }
+
+    #[test]
+    fn field_retries_preserve_errors_and_offsets() {
+        assert!(accepted("x = 0\ns = f'{x=}'\n"));
+        assert!(accepted("x = t'{call(key=3)}'\n"));
+        assert!(refused_at("f'{x:{y:{z=}}}'\n", 11));
+        assert!(refused_at("f'{x:{y:{z=}}}'\n'a' b'b'\n", 20));
+        assert!(refused_at("Ｎone = 1\nf'{x!z}'\n", 16));
+        assert!(refused_at("s = f'{x=}'\nＴrue\n", 12));
+    }
+
+    #[test]
     fn missing_conversion_points_to_end_of_source() {
         let bang = token(TokenKind::Exclamation, 0, 1);
         assert!(matches!(
@@ -1340,6 +1618,27 @@ mod tests {
         assert!(refused("f'{x!\u{e9}}'\n"));
         assert!(refused("t'{x!\u{ff52}s}'\n"));
         assert!(refused("f'{x!s\u{301}}'\n"));
+    }
+
+    #[test]
+    fn escape_scan_checks_the_whole_span() {
+        let text = b"\\0123456789abcdef0123456789abcdef\\";
+        assert!(!super::no_escape(text, 1, 32));
+        assert!(super::no_escape(text, 1, 33));
+        assert!(!super::no_escape(text, 0, 33));
+        assert!(!super::no_escape(text, 1, 34));
+        assert!(!super::no_escape(text, 1, 35));
+        assert!(!super::no_escape(text, 33, 1));
+        assert!(accepted("f'{x}0123456789abcdef0123456789abcdefé'\n"));
+        assert!(accepted("'0123456789abcdef0123456789abcdef\\\\x'\n"));
+        assert!(refused_at(
+            "'\\x410123456789abcdef0123456789abcdef\\x'\n",
+            37
+        ));
+        assert!(refused_at(
+            "t'0123456789abcdef0123456789abcdef\\u12{x}'\n",
+            34
+        ));
     }
 
     #[test]

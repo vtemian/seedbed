@@ -1,0 +1,546 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Base.Explicit use Eqᵖ
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, decide-eq_true, of_decide-eq_true
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-e44edb300cb7 as three,
+    TokenKind-core_cmp_partial_eq_token_kind-eq as same
+from ml.SeedbedPython.FunsPart022 use is_significant, refuse, is_debug-end as is_debug_end
+from ml.SeedbedPython.FunsPart022 use field_step, constant-name as constant_name
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use max64, vector
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckTests use equal_count
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConstantName use Name
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Items use access, difference, vector_item
+from Rattle.seedbed_python.specs.ParserInput use significant
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Agrees, Returns, result, significant_model, transport
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use put, store, stored, vec, increment
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Result, Ok, Err, length, cond, ltb, ◌&&◌
+from native.Decide use dec_lt, dec_le
+from native.List use get_or, get_elem?-eq-get_or
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+abbrev State : Type 0
+State = model.Fields
+
+abbrev Shown : Type 0
+Shown = rt.check-Fields
+
+abbrev state : Coded State
+state = model.Fields-coded
+
+abbrev Native : Type 0
+Native = Result Shown rt.error-ParseError
+
+abbrev view : Returned State model.ParseError → Native
+view = result project.check-Fields project.error-ParseError
+
+abbrev Op : Type 0
+Op = Run (code state)
+
+abbrev give : Returned State model.ParseError → Op
+give = returned ⦃cα = code state⦄
+
+abbrev Gives : Op → Native → Type 0
+Gives = Returns (code state) view
+
+mod _ {A : Type 0} (a : Coded A) (m : Run Bool-coded) (x y : Run a) where
+  abbrev choose : Run a
+  choose = bind ⦃cα = Bool-coded⦄ ⦃cβ = a⦄ m (λ b. when a b x y)
+
+  on : m ≡ flag true → choose ≡ x
+  on = advance Bool-coded a m true (λ b. when a b x y)
+
+  off : m ≡ flag false → choose ≡ y
+  off = advance Bool-coded a m false (λ b. when a b x y)
+
+abbrev ending : Kind → Bool
+ending rt.token-TokenKind.Exclamation = true
+ending rt.token-TokenKind.Colon = true
+ending rt.token-TokenKind.Rbrace = true
+ending _ = false
+
+mod _ (k : model.TokenKind) where
+  abbrev closing : Run Bool-coded
+  closing = same k model.TokenKind-rbrace-con
+
+  abbrev colon : Run Bool-coded
+  colon = choose Bool-coded (same k model.TokenKind-colon-con) (flag true) closing
+
+  not_bang : same k model.TokenKind-exclamation-con ≡ flag false → is_debug_end k ≡ colon
+  not_bang = off Bool-coded (same k model.TokenKind-exclamation-con) (flag true) colon
+
+  not_colon : same k model.TokenKind-colon-con ≡ flag false → colon ≡ closing
+  not_colon = off Bool-coded (same k model.TokenKind-colon-con) (flag true) closing
+
+end_table : (k : model.TokenKind) → is_debug_end k ≡ flag (ending (project.token-TokenKind k))
+unfolding ml.Init.Prelude.get_num_bits
+end_table model.TokenKind-exclamation-con =
+    let k = model.TokenKind-exclamation-con in on Bool-coded (same k k) (flag true) (colon k) refl
+end_table model.TokenKind-colon-con =
+    let k = model.TokenKind-colon-con in not_bang k refl ∙ on Bool-coded (same k k) (flag true) (closing k) refl
+end_table model.TokenKind-rbrace-con =
+    let k = model.TokenKind-rbrace-con in not_bang k refl ∙ not_colon k refl
+end_table k = not_bang k refl ∙ not_colon k refl
+
+abbrev pub Ends : Kind → Bool → Type 0
+Ends k b = (b ≡ ending k) × Agrees Bool-coded project.token-TokenKind (λ b. b) is_debug_end k b
+
+pub field_end_model : (k : Kind) (b : Bool) → b ≡ ending k → Ends k b
+field_end_model k b eq = (eq, transport Bool-coded project.token-TokenKind (λ b. b) is_debug_end ending
+    (λ k. (ending (project.token-TokenKind k), end_table k, refl)) k b eq)
+
+abbrev fresh : Shown → Bool → Shown
+fresh v b = record v { pending = b }
+
+abbrev mark : State → Bool → Op
+mark s b = give (success (record s { pending = b }))
+
+abbrev raised : Shown → Bool → Shown
+raised v a = cond a
+    (record v { saved = put v.saved v.level v.base; level = v.level + 1; base = v.braces; active = true; pending = false })
+    (record v { base = v.braces; active = true; pending = false })
+
+abbrev restored : Shown → ℕ → ℕ → Shown
+restored v i x = record v { level = i; base = x; pending = false }
+
+abbrev lower : Shown → Shown
+lower v = cond (ltb 0 v.level)
+    (restored v (v.level - 1) (get_or v.saved (v.level - 1) 0))
+    (record v { active = false; pending = false })
+
+abbrev nest : Shown → ℕ → Shown
+nest v n = record v { braces = n; pending = false }
+
+mod _ (s : State) where
+  abbrev shown : Shown
+  shown = project.check-Fields s
+
+  abbrev push : Bool → Vec Count → Count → Op
+  push b v d = give (success (record s { saved = v; level = d; base = s.braces; pending = b }))
+
+  abbrev higher : Bool → Vec Count → Op
+  higher b v = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.level one)
+      (push b v)
+
+  abbrev enter : Bool → Bool → Op
+  enter b a = when (code state) a
+      (bind ⦃cα = vec index_code⦄ ⦃cβ = code state⦄ (store index_code s.saved s.level s.base) (higher b))
+      (give (success (record s { base = s.braces; active = true; pending = b })))
+
+  entered : (a : Bool) → s.active ≡ a → shown.level < 18446744073709551615 →
+      Gives (enter false a) (Ok (raised shown a))
+  entered false _ _ = (success (record s { base = s.braces; active = true; pending = false }), refl, refl)
+  entered true active small =
+      let bound : count s.level < 18446744073709551615 = small in
+      let v = stored index_code count s.saved s.level s.base (grind only (bound, max64)) in
+      let d = increment s.level (grind only (bound, max64)) in
+      (success (record s { saved = v.0; level = d.0; base = s.braces; pending = false }),
+          advance (vec index_code) (code state) _ v.0 (higher false) v.1 ∙
+          advance index_code (code state) _ d.0 (push false v.0) d.1,
+          λ i. Ok (record shown { saved = v.2 i; level = d.2 i; base = count s.braces;
+              active = sym active i; pending = false }))
+
+  abbrev left : Bool → Op
+  left b = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-add {ty = UScalarTy-Usize-con} s.braces one)
+      (λ n. give (success (record s { braces = n; pending = b })))
+
+  opening : shown.braces < 18446744073709551615 → Gives (left false) (Ok (nest shown (shown.braces + 1)))
+  opening small =
+      let bound : count s.braces < 18446744073709551615 = small in
+      let d = increment s.braces (grind only (bound, max64)) in
+      (success (record s { braces = d.0; pending = false }),
+          advance index_code (code state) _ d.0 (λ n. give (success (record s { braces = n; pending = false }))) d.1,
+          λ i. Ok (nest shown (d.2 i)))
+
+  abbrev restore : Bool → Count → Count → Op
+  restore b j x = give (success (record s { level = j; base = x; pending = b }))
+
+  abbrev read : Bool → Count → Op
+  read b j = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (access index_code s.saved j) (restore b j)
+
+  abbrev pop : Bool → Op
+  pop b = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.level one) (read b)
+
+  abbrev stop : Bool → Op
+  stop b = give (success (record s { active = false; pending = b }))
+
+  abbrev leave : Bool → Op
+  leave b = ite (Nat-Ltᵖ 0 (count s.level)) ⦃h = Nat-dec_lt 0 (count s.level)⦄ (pop b) (stop b)
+
+  closed : shown.level ≤ length shown.saved → Gives (leave false) (Ok (lower shown))
+  closed fits =
+      let n = count s.level in
+      let P = Nat-Ltᵖ 0 n in
+      let d = Nat-dec_lt 0 n in
+      let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
+      elim (dec_lt 0 n) [
+        | yes pos ↦
+            let k = difference s.level one (grind only pos) in
+            let xs = vector index_code count s.saved in
+            let size : n ≤ length xs = fits in
+            let lt : count k.0 < length xs = grind only (size, pos, k.2) in
+            let x = vector_item index_code count s.saved k.0 lt in
+            let base : get_or xs (n - 1) 0 ≡ count x.0 =
+                grind only (x.2, k.2, get_elem?-eq-get_or xs 0 lt) in
+            let eq : lower shown ≡ restored shown (n - 1) (get_or xs (n - 1) 0) = grind only pos in
+            (success (record s { level = k.0; base = x.0; pending = false }),
+                ite-eq_left P d (to_lt 0 n pos) Op c (pop false) (stop false) ∙
+                advance index_code (code state) _ k.0 (read false) k.1 ∙
+                advance index_code (code state) _ x.0 (restore false k.0) x.1,
+                ap Ok (eq ∙ (λ i. restored shown (k.2 i) (base i))))
+        | no neg ↦
+            let eq : lower shown ≡ record shown { active = false; pending = false } = grind only neg in
+            (success (record s { active = false; pending = false }),
+                ite-eq_right P d (λ p. neg (from_lt 0 n p)) Op c (pop false) (stop false), ap Ok eq)
+      ]
+
+mod _ (n : Count) (next : Count → State) where
+  abbrev reduced : Op
+  reduced = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} n one)
+      (λ m. give (success (next m)))
+
+  abbrev down : Op
+  down = ite (Nat-Ltᵖ 0 (count n)) ⦃h = Nat-dec_lt 0 (count n)⦄ reduced (give (success (next n)))
+
+  lowered : (f : ℕ → Shown) → ((m : Count) → f (count m) ≡ project.check-Fields (next m)) →
+      Gives down (Ok (f (count n - 1)))
+  lowered f eq =
+      let P = Nat-Ltᵖ 0 (count n) in
+      let d = Nat-dec_lt 0 (count n) in
+      let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
+      elim (dec_lt 0 (count n)) [
+        | yes pos ↦
+            let k = difference n one (grind only pos) in
+            (success (next k.0), ite-eq_left P d (to_lt 0 (count n) pos) Op c reduced (give (success (next n))) ∙
+                advance index_code (code state) _ k.0 (λ m. give (success (next m))) k.1,
+              ap Ok (ap f k.2 ∙ eq k.0))
+        | no neg ↦ (success (next n),
+            ite-eq_right P d (λ p. neg (from_lt 0 (count n) p)) Op c reduced (give (success (next n))),
+            ap Ok (ap f (grind only neg) ∙ eq n))
+      ]
+
+abbrev equal : Kind → Bool
+equal rt.token-TokenKind.Equal = true
+equal _ = false
+
+equal_table : (k : model.TokenKind) → same k model.TokenKind-equal-con ≡ flag (equal (project.token-TokenKind k))
+unfolding ml.Init.Prelude.get_num_bits
+equal_table model.TokenKind-equal-con = refl
+equal_table _ = refl
+
+abbrev Test : Bool → Shown → Type 0
+Test a v = (a ≡ true) × (v.active ≡ true) × (3 ≤ v.braces) × (v.base ≡ v.braces - 3)
+
+abbrev compared : Count → Count → Bool
+compared x y = (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con x y).decide
+
+agree : (a b : Bool) → (a ≡ true → b ≡ true) → (b ≡ true → a ≡ true) → a ≡ b
+agree true b f g = sym (f refl)
+agree false true f g = g refl
+agree false false f g = refl
+
+mod _ (s : State) where
+  abbrev check : Op
+  check = bind ⦃cα = index_code⦄ ⦃cβ = code state⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.braces three)
+      (λ y. mark s (compared s.base y))
+
+  abbrev enough : Bool → Op
+  enough b = ite (Nat-Leᵖ 3 (count s.braces)) ⦃h = Nat-dec_le 3 (count s.braces)⦄ check (mark s b)
+
+  abbrev inside : Bool → Op
+  inside b = when (code state) s.active (enough b) (mark s b)
+
+  abbrev marked : Bool → Native
+  marked b = Ok (fresh (shown s) b)
+
+  cleared : (b : Bool) → ¬ (b ≡ true) → Gives (mark s false) (marked b)
+  cleared b h = (success (record s { pending = false }), refl, ap marked (grind only h))
+
+  found : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → s.active ≡ true → 3 ≤ count s.braces →
+      Gives check (marked b)
+  found b h active big =
+      let z = difference s.braces three big in
+      let P = Eqᵖ Count s.base z.0 in
+      let d = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con s.base z.0 in
+      let eq = equal_count s.base z.0 in
+      let path = agree b (compared s.base z.0)
+          (λ e. decide-eq_true P d (eq.1 ((h.0 e).3 ∙ z.2)))
+          (λ e. h.1 (refl, active, big, eq.0 (of_decide-eq_true P d e) ∙ sym z.2)) in
+      (success (record s { pending = compared s.base z.0 }),
+          advance index_code (code state) _ z.0 (λ y. mark s (compared s.base y)) z.1, ap marked path)
+
+  prepared : (b : Bool) → ((b ≡ true) ↔ Test true (shown s)) → s.active ≡ true → Gives (enough false) (marked b)
+  prepared b h active =
+      let n = count s.braces in
+      let c = Aeneas-Std-Result-coded ⦃cα = code state⦄ in
+      elim (dec_le 3 n) [
+        | yes big ↦
+            let r = found b h active big in
+            (r.0, ite-eq_left (Nat-Leᵖ 3 n) (Nat-dec_le 3 n) ((at_most 3 n).1 big) Op c check (mark s false) ∙ r.1, r.2)
+        | no small ↦
+            let r = cleared b (λ e. small (h.0 e).2) in
+            (r.0, ite-eq_right (Nat-Leᵖ 3 n) (Nat-dec_le 3 n) (λ p. small ((at_most 3 n).0 p))
+                Op c check (mark s false) ∙ r.1, r.2)
+      ]
+
+  tested : (a b : Bool) → ((b ≡ true) ↔ Test a (shown s)) →
+      Gives (when (code state) a (inside false) (mark s false)) (marked b)
+  tested false b h = cleared b (λ e. grind only (h.0 e).0)
+  tested true b h =
+      elim s.active as (λ flag. s.active ≡ flag →
+          Gives (when (code state) flag (enough false) (mark s false)) (marked b)) [
+        | true ↦ prepared b h
+        | false ↦ λ inactive. cleared b (λ e. grind only ((h.0 e).1, inactive))
+      ] refl
+
+pub data Role : Type 0 where
+  Identifier : Role
+  Start : Role
+  End : Role
+  Left : Role
+  Right : Role
+  Other : Role
+
+abbrev role : Kind → Role
+role rt.token-TokenKind.Name = Identifier
+role rt.token-TokenKind.FstringStart = Start
+role rt.token-TokenKind.TstringStart = Start
+role rt.token-TokenKind.FstringEnd = End
+role rt.token-TokenKind.TstringEnd = End
+role rt.token-TokenKind.Lbrace = Left
+role rt.token-TokenKind.Rbrace = Right
+role _ = Other
+
+pub field_other : (k : Kind) → ¬ (k ≡ rt.token-TokenKind.Name) →
+    ¬ (k ≡ rt.token-TokenKind.FstringStart) → ¬ (k ≡ rt.token-TokenKind.TstringStart) →
+    ¬ (k ≡ rt.token-TokenKind.FstringEnd) → ¬ (k ≡ rt.token-TokenKind.TstringEnd) →
+    ¬ (k ≡ rt.token-TokenKind.Lbrace) → ¬ (k ≡ rt.token-TokenKind.Rbrace) → role k ≡ Other
+field_other rt.token-TokenKind.Name f _ _ _ _ _ _ = absurd (f refl)
+field_other rt.token-TokenKind.FstringStart _ f _ _ _ _ _ = absurd (f refl)
+field_other rt.token-TokenKind.TstringStart _ _ f _ _ _ _ = absurd (f refl)
+field_other rt.token-TokenKind.FstringEnd _ _ _ f _ _ _ = absurd (f refl)
+field_other rt.token-TokenKind.TstringEnd _ _ _ _ f _ _ = absurd (f refl)
+field_other rt.token-TokenKind.Lbrace _ _ _ _ _ f _ = absurd (f refl)
+field_other rt.token-TokenKind.Rbrace _ _ _ _ _ _ f = absurd (f refl)
+field_other _ _ _ _ _ _ _ _ = refl
+
+abbrev bad : ℕ → Native
+bad i = Err (rt.error-ParseError.InvalidSyntax i)
+
+abbrev denied : Count → Op
+denied i = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code state⦄ (refuse i) (λ e. give (failure e))
+
+refused : (i : Count) → Gives (denied i) (bad (count i))
+refused i = (failure (model.ParseError-invalid_syntax-con i),
+    advance model.ParseError-coded (code state) (refuse i) _ (λ e. give (failure e)) refl, refl)
+
+abbrev output : ℕ → Shown → Bool → Native
+output i v b = cond b (bad i) (Ok (fresh v false))
+
+mod _ (src : Bytes) (s : State) (r : model.TextRange) where
+  abbrev named : Bool → Bool → Op
+  named j b = when (code state) b (denied r.start) (mark s j)
+
+  identified : (b : Bool) → Gives (named false b) (output (count r.start) (shown s) b)
+  identified true = refused r.start
+  identified false = cleared s false (λ h. grind only h)
+
+  mod _ (j : Bool) where
+    abbrev act : model.TokenKind → Role → Op
+    act k Identifier = bind ⦃cα = Bool-coded⦄ ⦃cβ = code state⦄ (constant_name src r.start r.end) (named j)
+    act k Start = enter s j s.active
+    act k End = leave s j
+    act k Left = left s j
+    act k Right = down s.braces (λ x. record s { braces = x; pending = j })
+    act k Other = choose (code state) (same k model.TokenKind-equal-con) (inside s j) (mark s j)
+
+    mod _ (k : model.TokenKind) where
+      abbrev select : model.TokenKind → Role → Op → Op
+      select key tag = choose (code state) (same k key) (act k tag)
+
+      abbrev l6 : Op
+      l6 = select model.TokenKind-rbrace-con Right (act k Other)
+
+      abbrev l5 : Op
+      l5 = select model.TokenKind-lbrace-con Left l6
+
+      abbrev l4 : Op
+      l4 = select model.TokenKind-tstring_end-con End l5
+
+      abbrev l3 : Op
+      l3 = select model.TokenKind-fstring_end-con End l4
+
+      abbrev l2 : Op
+      l2 = select model.TokenKind-tstring_start-con Start l3
+
+      abbrev l1 : Op
+      l1 = select model.TokenKind-fstring_start-con Start l2
+
+      abbrev dispatch : Op
+      dispatch = select model.TokenKind-name-con Identifier l1
+
+      s0 : same k model.TokenKind-name-con ≡ flag false → dispatch ≡ l1
+      s0 = off (code state) (same k model.TokenKind-name-con) (act k Identifier) l1
+
+      s1 : same k model.TokenKind-fstring_start-con ≡ flag false → l1 ≡ l2
+      s1 = off (code state) (same k model.TokenKind-fstring_start-con) (act k Start) l2
+
+      s2 : same k model.TokenKind-tstring_start-con ≡ flag false → l2 ≡ l3
+      s2 = off (code state) (same k model.TokenKind-tstring_start-con) (act k Start) l3
+
+      s3 : same k model.TokenKind-fstring_end-con ≡ flag false → l3 ≡ l4
+      s3 = off (code state) (same k model.TokenKind-fstring_end-con) (act k End) l4
+
+      s4 : same k model.TokenKind-tstring_end-con ≡ flag false → l4 ≡ l5
+      s4 = off (code state) (same k model.TokenKind-tstring_end-con) (act k End) l5
+
+      s5 : same k model.TokenKind-lbrace-con ≡ flag false → l5 ≡ l6
+      s5 = off (code state) (same k model.TokenKind-lbrace-con) (act k Left) l6
+
+      s6 : same k model.TokenKind-rbrace-con ≡ flag false → l6 ≡ act k Other
+      s6 = off (code state) (same k model.TokenKind-rbrace-con) (act k Right) (act k Other)
+
+    by_role : (k : model.TokenKind) → dispatch k ≡ act k (role (project.token-TokenKind k))
+    unfolding ml.Init.Prelude.get_num_bits
+    by_role model.TokenKind-name-con =
+        let k = model.TokenKind-name-con in on (code state) (same k k) (act k Identifier) (l1 k) refl
+    by_role model.TokenKind-fstring_start-con =
+        let k = model.TokenKind-fstring_start-con in s0 k refl ∙ on (code state) (same k k) (act k Start) (l2 k) refl
+    by_role model.TokenKind-tstring_start-con =
+        let k = model.TokenKind-tstring_start-con in
+        s0 k refl ∙ s1 k refl ∙ on (code state) (same k k) (act k Start) (l3 k) refl
+    by_role model.TokenKind-fstring_end-con =
+        let k = model.TokenKind-fstring_end-con in
+        s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ on (code state) (same k k) (act k End) (l4 k) refl
+    by_role model.TokenKind-tstring_end-con =
+        let k = model.TokenKind-tstring_end-con in
+        s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ on (code state) (same k k) (act k End) (l5 k) refl
+    by_role model.TokenKind-lbrace-con =
+        let k = model.TokenKind-lbrace-con in
+        s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ on (code state) (same k k) (act k Left) (l6 k) refl
+    by_role model.TokenKind-rbrace-con =
+        let k = model.TokenKind-rbrace-con in
+        s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ s5 k refl ∙
+            on (code state) (same k k) (act k Right) (act k Other) refl
+    by_role k = s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ s5 k refl ∙ s6 k refl
+
+  abbrev pending : model.TokenKind → Bool → Op
+  pending k b = when (code state) b
+      (choose (code state) (is_debug_end k) (denied r.start) (dispatch false k)) (dispatch b k)
+
+  decided : (k : model.TokenKind) (b : Bool) → pending k b ≡
+      when (code state) (b && ending (project.token-TokenKind k)) (denied r.start) (dispatch false k)
+  decided k true = advance Bool-coded (code state) (is_debug_end k) (ending (project.token-TokenKind k))
+      (λ v. when (code state) v (denied r.start) (dispatch false k)) (end_table k)
+  decided k false = refl
+
+  abbrev outer : model.TokenKind → Bool → Op
+  outer k b = when (code state) b (pending k s.pending) (give (success s))
+
+abbrev Valid : Shown → Type 0
+Valid v = (v.level ≤ length v.saved) × (v.level < 18446744073709551615) × (v.braces < 18446744073709551615)
+
+abbrev waited : Native → Bool
+waited (Ok v) = v.pending
+waited (Err _) = false
+
+abbrev Cases : List ℕ → rt.token-Token → Shown → Native → Type 0
+Cases xs t v out = ((role t.kind ≡ Identifier) × (b : Bool) × Name xs t.range.start t.range.end b ×
+    (out ≡ output t.range.start v b)) ⊎
+    ((role t.kind ≡ Start) × (out ≡ Ok (raised v v.active))) ⊎
+    ((role t.kind ≡ End) × (out ≡ Ok (lower v))) ⊎
+    ((role t.kind ≡ Left) × (out ≡ Ok (nest v (v.braces + 1)))) ⊎
+    ((role t.kind ≡ Right) × (out ≡ Ok (nest v (v.braces - 1)))) ⊎
+    ((role t.kind ≡ Other) × (out ≡ Ok (fresh v (waited out))) × ((waited out ≡ true) ↔ Test (equal t.kind) v))
+
+action : (xs : List ℕ) (tok : rt.token-Token) (old : Shown) (out : Native) → Valid old → Cases xs tok old out →
+    (src : Bytes) (t : model.Token) (s : State) → xs ≡ source src → tok ≡ project.token-Token t →
+    old ≡ shown s → Gives (dispatch src s t.range false t.kind) out
+action xs tok old out valid h src t s text token initial =
+    let kind = λ (r : Role) (eq : role tok.kind ≡ r). by_role src s t.range false t.kind ∙
+        ap (act src s t.range false t.kind) ((λ i. role (sym token i).kind) ∙ eq) in
+    let small = subst Valid initial valid in
+    elim h [
+      | inl a ↦
+          let b = a.1 in
+          let op = a.2 src t.range.start t.range.end text (λ i. (token i).range.start) (λ i. (token i).range.end) in
+          let q = identified src s t.range b in
+          (q.0, kind Identifier a.0 ∙ advance Bool-coded (code state) _ b (named src s t.range false) op ∙ q.1,
+              a.3 ∙ (λ i. output (token i).range.start (initial i) b) ∙ q.2)
+      | inr (inl a) ↦
+          let q = entered s s.active refl small.1 in
+          (q.0, kind Start a.0 ∙ q.1, a.1 ∙ (λ i. Ok (raised (initial i) (initial i).active)) ∙ q.2)
+      | inr (inr (inl a)) ↦
+          let q = closed s small.0 in
+          (q.0, kind End a.0 ∙ q.1, a.1 ∙ (λ i. Ok (lower (initial i))) ∙ q.2)
+      | inr (inr (inr (inl a))) ↦
+          let q = opening s small.2 in
+          (q.0, kind Left a.0 ∙ q.1, a.1 ∙ (λ i. Ok (nest (initial i) ((initial i).braces + 1))) ∙ q.2)
+      | inr (inr (inr (inr (inl a)))) ↦
+          let q = lowered s.braces (λ x. record s { braces = x; pending = false }) (nest (shown s)) (λ _. refl) in
+          (q.0, kind Right a.0 ∙ q.1, a.1 ∙ (λ i. Ok (nest (initial i) ((initial i).braces - 1))) ∙ q.2)
+      | inr (inr (inr (inr (inr a)))) ↦
+          let m = equal (project.token-TokenKind t.kind) in
+          let q = tested s m (waited out) (subst (λ P. (waited out ≡ true) ↔ P)
+              (λ i. Test (equal (token i).kind) (initial i)) a.2) in
+          (q.0, kind Other a.0 ∙ advance Bool-coded (code state) _ m
+              (λ b. when (code state) b (inside s false) (mark s false)) (equal_table t.kind) ∙ q.1,
+              a.1 ∙ (λ i. Ok (fresh (initial i) (waited out))) ∙ q.2)
+    ]
+
+abbrev Evidence : List ℕ → rt.token-Token → Shown → Native → Type 0
+Evidence xs tok v out = ((significant tok.kind ≡ false) × (out ≡ Ok v)) ⊎
+    ((significant tok.kind ≡ true) ×
+        ((((v.pending && ending tok.kind) ≡ true) × (out ≡ bad tok.range.start)) ⊎
+         (((v.pending && ending tok.kind) ≡ false) × Cases xs tok v out)))
+
+abbrev pub Step : List ℕ → rt.token-Token → Shown → Native → Type 0
+Step xs tok v out = (src : Bytes) (t : model.Token) (s : State) → xs ≡ source src → tok ≡ project.token-Token t →
+    v ≡ shown s → Gives (field_step src t s) out
+
+pub field_step_model : (xs : List ℕ) (tok : rt.token-Token) (v : Shown) (out : Native) →
+    Valid v → Evidence xs tok v out → Step xs tok v out
+field_step_model xs tok v out valid h src t s text token initial =
+    let gate = λ (b : Bool) (eq : significant tok.kind ≡ b).
+        let r = significant_model tok.kind b (sym eq) t.kind (λ i. (token i).kind) in
+        advance Bool-coded (code state) (is_significant t.kind) b (outer src s t.range t.kind)
+            (r.1 ∙ ap flag (sym r.2)) in
+    let guard = λ (b : Bool) (eq : (v.pending && ending tok.kind) ≡ b).
+        decided src s t.range t.kind s.pending ∙ ap
+            (λ z. when (code state) z (denied t.range.start) (dispatch src s t.range false t.kind))
+            (sym (λ i. (initial i).pending && ending (token i).kind) ∙ eq) in
+    elim h [
+      | inl a ↦ (success s, gate false a.0, a.1 ∙ ap Ok initial)
+      | inr c ↦ elim c.1 [
+          | inl a ↦
+              let q = refused t.range.start in
+              (q.0, gate true c.0 ∙ guard true a.0 ∙ q.1, a.1 ∙ (λ i. bad (token i).range.start) ∙ q.2)
+          | inr a ↦
+              let q = action xs tok v out valid a.1 src t s text token initial in
+              (q.0, gate true c.0 ∙ guard false a.0 ∙ q.1, q.2)
+        ]
+    ]

@@ -3,7 +3,7 @@ from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as succe
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some, Nat-Leᵖ, Nat-dec_le, ite
-from ml.Proofs.Parser.FastBinary use loops, operand, seedbed_python-parser-FastBinary-level_raw as raw
+from ml.Proofs.Parser.FastBinary use loops, operand, level_raw as raw
 from ml.SeedbedPython.Types use BinaryLevel
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt

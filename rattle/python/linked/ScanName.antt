@@ -12,7 +12,7 @@ from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483
     closed-f74cc5d2d856 as zero_byte
 from ml.SeedbedPython.FunsPart022 use scan-name, scan-name-loop as loop, continue_width,
     seedbed_python-lexer-name-continuation_class-8460 as classify,
-    seedbed_python-lexer-name-continuation_class'-proof_3
+    seedbed_python-lexer-name-continuation_class'-proof_2 as ascii_bound
 from ml.SeedbedPython.FunsPart023 use scan-name-loop-eq_def
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, Class, source
 from Rattle.seedbed_python.specs.Comments use raw, byte_code
@@ -52,7 +52,7 @@ abbrev done : Count → Op
 done = returned ⦃cα = index_code⦄
 
 abbrev ascii : List Byte
-ascii = U8-of_nat 1 seedbed_python-lexer-name-continuation_class'-proof_3 ∷ []
+ascii = U8-of_nat 1 ascii_bound ∷ []
 
 abbrev stop : List Byte
 stop = zero_byte ∷ []

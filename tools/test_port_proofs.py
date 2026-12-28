@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
@@ -8,6 +9,8 @@ from graphlib import CycleError
 from pathlib import Path
 from unittest.mock import patch
 
+import compare_witnesses
+import native_model
 import port_grammar
 import port_proofs as port
 import port_replay
@@ -51,6 +54,87 @@ class ProofImports(unittest.TestCase):
         done = []
         port.build_modules(modules, done.append, 2)
         self.assertCountEqual(done, port_grammar.MODULES)
+
+
+class CompletedProofs(unittest.TestCase):
+    def setUp(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = work / "dump"
+        self.result = work / "result"
+        self.folder.mkdir()
+        for name in ("lean.dump", "roots.txt", "overrides.dump", "memo.dump"):
+            (self.folder / name).write_text("test\n")
+        self.manifest = dict(grammar=True, modules=[], theorems=[], sources={"test": "test"},
+                             sha256=port.hashes(self.folder))
+        self.enterContext(patch.object(port, "check_sources"))
+        self.enterContext(patch.object(port, "implementation_hashes", return_value={"model": "ok"}))
+
+    def check(self, failure=None, implementation=False):
+        if implementation:
+            self.manifest["implementation"] = {"model": "ok"}
+        (self.folder / "manifest.json").write_text(json.dumps(self.manifest))
+        base = self.folder / "base"
+        base.mkdir()
+        args = Namespace(folder=self.folder, output=self.result, link=False, against=None)
+
+        def run(command, **kwargs):
+            self.assertTrue(kwargs["check"])
+            if command[0] == "translator":
+                (self.result / "out/fail.tsv").touch()
+                (self.result / "out/draft").mkdir()
+                (self.result / "out/draft/Proofs.jsonl").write_text("draft")
+                return
+            self.assertEqual(command[1].name, "check.py")
+            (self.result / "tree/src").mkdir(parents=True)
+            (self.result / "tree/src/Proofs.antt").write_text("checked")
+            (self.result / "tree/antt-project.json").write_text("{}")
+            (self.result / "left-out.tsv").touch()
+            self.assertFalse((self.result / "complete.json").exists())
+            if failure:
+                raise failure
+            (self.result / "statements").mkdir()
+            (self.result / "statements/axioms.txt").write_text("checked")
+
+        with patch.object(port, "translator_for", return_value=("translator", base)), \
+                patch.object(port.port_chunks, "split"), patch.object(port, "check_draft"), \
+                patch.object(port.subprocess, "run", side_effect=run):
+            port.check(args, self.folder)
+
+    def test_interrupted_reference_cannot_supply_witnesses(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.check(KeyboardInterrupt())
+        with self.assertRaisesRegex(ValueError, "missing completed"):
+            compare_witnesses.attach(self.result, self.folder)
+
+    def test_failed_kernel_cannot_supply_native_model(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.check(subprocess.CalledProcessError(1, "check.py"), implementation=True)
+        with self.assertRaisesRegex(ValueError, "missing completed"):
+            native_model.validate(self.folder, self.result)
+
+    def test_success_and_stale_artifacts(self):
+        self.check(implementation=True)
+        native_model.validate(self.folder, self.result)
+        for name in ("manifest.json", "tree/src/Proofs.antt", "tree/antt-project.json",
+                     "out/draft/Proofs.jsonl", "out/fail.tsv", "left-out.tsv", "statements/axioms.txt"):
+            with self.subTest(name=name):
+                path = self.result / name
+                saved = path.read_bytes()
+                path.write_text("changed")
+                with self.assertRaises(ValueError):
+                    native_model.validate(self.folder, self.result)
+                path.write_bytes(saved)
+        extra = self.result / "out/draft/Parity.jsonl"
+        extra.write_text("witness")
+        with self.assertRaisesRegex(ValueError, "artifacts changed"):
+            port.checked_manifest(self.result)
+        with self.assertRaisesRegex(ValueError, "comparison scope"):
+            port.publish_result(self.result, None)
+        port.publish_result(self.result, "reference")
+        self.assertEqual(port.checked_manifest(self.result), self.manifest)
+        extra.unlink()
+        with self.assertRaisesRegex(ValueError, "artifacts changed"):
+            port.checked_manifest(self.result)
 
 
 class SpecializedProofs(unittest.TestCase):

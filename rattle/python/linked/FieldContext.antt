@@ -6,7 +6,7 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim, ≡ᵖ_intro
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite
 from ml.SeedbedPython.FunsPart022 use seedbed_python-lexer-interpolated_string-top as top,
-    is_field, at_field_level, field_context
+    is_field, at_field-level as at_field_level, field_context
 from ml.SeedbedPython.Types use seedbed_python-lexer-interpolated_string-Context as Context,
     seedbed_python-lexer-interpolated_string-Part as Part, closed-688da6917feb as code, Lexer
 use ml.SeedbedPython.Types as model

@@ -41,6 +41,7 @@ REQUIRED_HELPERS = {
     "Proofs.Lexical.Lines": "tokenize_correct",
     "Spec": "grammar_fuel_stable grammar_fuel_enough parseRule_fuel_stable",
     "seedbed_python.lexer": "tokenize_well_formed tokenize_total tokenize_count",
+    "seedbed_python.lexer.name": "constant_name_eq",
     "seedbed_python.parser": (
         "parse_factor_step parse_assignment_expression_step parse_total parse_file_total "
         "tokenize_then_parse parse_returns parse_sum_step parse_pass_stmt_rule_spec "
@@ -56,6 +57,7 @@ REQUIRED_HELPERS = {
         "check_complex_parts_correct check_conversions_correct escape_step_eq scan_escapes_eq "
         "string_escapes_eq escape_iff escape_token_eq check_escapes_correct future_import_step_eq "
         "scan_loop_eq check_future_imports_correct check_int_digits_correct check_mixed_bytes_correct "
+        "field_step_eq check_fields_correct "
         "check_correct parse_checked_correct tokenize_then_parse_checked_correct"
     ),
 }
@@ -64,6 +66,42 @@ REQUIRED_HELPERS = {
 def digest(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def result_hashes(work):
+    for name in ("left-out.tsv", "out/fail.tsv"):
+        if (work / name).stat().st_size:
+            raise ValueError(f"incomplete proof check: {name}")
+    files = [work / "manifest.json", work / "tree/antt-project.json"]
+    for directory in ("out/draft", "tree/src", "statements"):
+        paths = sorted(path for path in (work / directory).rglob("*") if path.is_file())
+        if not paths:
+            raise ValueError(f"missing proof artifacts in {directory}")
+        files.extend(paths)
+    return {path.relative_to(work).as_posix(): digest(path) for path in files}
+
+
+def publish_result(work, reference):
+    artifacts = result_hashes(work)
+    if ("out/draft/Parity.jsonl" in artifacts) != (reference is not None):
+        raise ValueError("unexpected proof comparison scope")
+    record = dict(artifacts=artifacts, against=reference)
+    pending = work / "complete.tmp"
+    pending.write_text(json.dumps(record, sort_keys=True))
+    pending.replace(work / "complete.json")
+
+
+def checked_manifest(work):
+    completion = work / "complete.json"
+    if not completion.is_file():
+        raise ValueError("missing completed proof check, rerun check")
+    record = json.loads(completion.read_text())
+    artifacts = result_hashes(work)
+    if record["artifacts"] != artifacts:
+        raise ValueError("proof artifacts changed since checking")
+    if ("out/draft/Parity.jsonl" in artifacts) != (record["against"] is not None):
+        raise ValueError("unexpected proof comparison scope")
+    return json.loads((work / "manifest.json").read_text())
 
 
 def reference_modules(folder):
@@ -482,10 +520,12 @@ def check(args, tools):
         port_chunks.split(draft)
         env.setdefault("BATCH_MB", "24")
     check_draft(draft, names, manifest["modules"], manifest["grammar"])
+    reference = None
     if args.against:
         import compare_witnesses
 
         compare_witnesses.attach(args.against, draft)
+        reference = digest(args.against / "complete.json")
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
@@ -493,6 +533,8 @@ def check(args, tools):
         raise SystemExit("incomplete proof check")
     if args.link:
         link_rattle.verify(work, args.rattle.resolve(), jobs, manifest["modules"])
+    if not names and not manifest["modules"] and manifest["grammar"]:
+        publish_result(work, reference)
 
 
 def main():

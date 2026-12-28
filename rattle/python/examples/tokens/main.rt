@@ -4,7 +4,11 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-use seedbed_python::{LexError, tokenize, tokenize_batched};
+use seedbed_python::{LexError, Token, tokenize, tokenize_batched};
+
+fn fields(token: Token) -> (&'static str, usize, usize) {
+    (token.kind.name(), token.range.start, token.range.end)
+}
 
 fn offset(error: LexError) -> usize {
     match error {
@@ -39,18 +43,69 @@ fn main() -> ExitCode {
     match result {
         Ok(tokens) => {
             for token in &tokens {
-                println!(
-                    "{} {} {}",
-                    token.kind.name(),
-                    token.range.start,
-                    token.range.end
-                );
+                let (name, start, end) = fields(*token);
+                println!("{name} {start} {end}");
             }
             ExitCode::SUCCESS
         }
         Err(error) => {
             println!("error {}", offset(error));
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LexError, fields, tokenize, tokenize_batched};
+
+    #[test]
+    fn batch_boundaries_preserve_the_stream() {
+        for text in [
+            "  ",
+            "abc   ",
+            "if x:\n    a   \t\x0c   ",
+            "rF'hi' rb'bytes' rr'' rα'' frX'' u_''",
+            "a  .b(αβ, _c, .1, ..., d==e, k:=v, x={y:[z]})\r\n",
+            "ab   \\\r\n  cd  # end\r\n",
+            "t'{fn(name)}'   f'{a[b]:>{width}}'",
+        ] {
+            let source = text.as_bytes();
+            let Ok(left) = tokenize(source) else { panic!("ordinary tokenizer rejected input"); };
+            let Ok(right) = tokenize_batched(source) else { panic!("batch rejected input"); };
+            assert_eq!(left.len(), right.len());
+            for (a, b) in left.iter().zip(right.iter()) {
+                let (kind, start, end) = fields(*a);
+                let (other, first, last) = fields(*b);
+                assert_eq!(kind, other);
+                assert_eq!(start, first);
+                assert_eq!(end, last);
+            }
+        }
+    }
+
+    #[test]
+    fn batch_errors_preserve_the_variant_and_offset() {
+        for (text, case) in [
+            ("ab   \\bad", 0),
+            ("ab   \x00", 1),
+            ("#coding=latin-1", 2),
+            ("ab   (]", 3),
+            ("ab   (   ", 4),
+            ("ab   rf'", 5),
+        ] {
+            let source = text.as_bytes();
+            for result in [tokenize(source), tokenize_batched(source)] {
+                match (case, result) {
+                    (0, Err(LexError::UnexpectedByte { offset: 5 }))
+                    | (1, Err(LexError::NullByte { offset: 5 }))
+                    | (2, Err(LexError::UnsupportedEncoding { offset: 8 }))
+                    | (3, Err(LexError::UnmatchedBracket { offset: 6 }))
+                    | (4, Err(LexError::UnclosedBracket { offset: 9 }))
+                    | (5, Err(LexError::UnexpectedByte { offset: 7 })) => {}
+                    _ => panic!("wrong lexical error"),
+                }
+            }
         }
     }
 }

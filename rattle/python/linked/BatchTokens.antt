@@ -1,0 +1,165 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Base.Data use true, false
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Newlines as lines
+use Rattle.seedbed_python.specs.OperatorScan as ops
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_python.specs.BatchPrefix use batch_word
+from Rattle.seedbed_python.specs.Brackets use Open, Close
+from Rattle.seedbed_python.specs.ByteTests use byte_model
+from Rattle.seedbed_python.specs.Colon use colon_model
+from Rattle.seedbed_python.specs.Contexts use context_model
+from Rattle.seedbed_python.specs.Dispatch use ascii
+from Rattle.seedbed_python.specs.DispatchTable use operator_dispatch
+from Rattle.seedbed_python.specs.Emission use Emit
+from Rattle.seedbed_python.specs.FieldClose use bracket_model, brace_model
+from Rattle.seedbed_python.specs.FieldContext use Field, field_model
+from Rattle.seedbed_python.specs.KeywordLookup use Keyword
+from Rattle.seedbed_python.specs.Lines use line_end, starts_gap
+from Rattle.seedbed_python.specs.Operators use symbol
+from Rattle.seedbed_python.specs.Punctuation use Punct
+from Rattle.seedbed_python.specs.ScanName use Scan
+from Rattle.seedbed_python.specs.SymbolTable use operator_model
+from Rattle.seedbed_python.specs.TextCheck use Native
+from Rattle.seedbed_python.specs.TokenWrite use Named, Stable
+from Rattle.seedbed_python.specs.Trivia use Checked, Token, token_model
+from RattleGenerated.Prelude use List, Ok, Some, None, length, ◌⊎◌, inl, inr
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev State : Type 0
+State = rt.lexer-Lexer
+
+abbrev Kind : Type 0
+Kind = rt.token-TokenKind
+
+pub batch_line : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) → old.pos < length xs →
+    get_elem? xs old.pos ≡ Some n → (line_end n ≡ true) × (r ≡ Ok tt) × lines.Checked xs old new →
+    Checked xs old new r
+batch_line xs old new r n inside found h = token_model xs old new r n inside found
+    (λ p. absurd (grind only (p.0, h.0))) (λ num. absurd (grind only (num, h.0)))
+    (λ q. absurd (grind only (q, h.0))) (inr (inl h))
+
+punctuation : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) → old.pos < length xs →
+    get_elem? xs old.pos ≡ Some n → Punct xs old.pos n → ops.Checked xs old new r → Checked xs old new r
+punctuation xs old new r n inside found h op = token_model xs old new r n inside found (λ _. op)
+    (λ num. absurd (grind only (num, h.0, h.1))) (λ q. absurd (grind only (q, h.0)))
+    (inr (inr (grind only h.0, λ wide. absurd (grind only (wide, h.0)), λ alpha. absurd (grind only (alpha, h.0)))))
+
+outside : (s : State) → s.context_levels ≡ 0 → Field s None
+outside s empty = field_model s None None (context_model s None (grind only empty)) refl
+
+abbrev pub Bracket : State → State → Native → ℕ → Type 0
+Bracket old new r n = ((n ≡ 40) × Open old new rt.Lpar 41 r) ⊎
+    (((n ≡ 91) × Open old new rt.Lsqb 93 r) ⊎
+    (((n ≡ 123) × Open old new rt.Lbrace 125 r) ⊎
+    (((n ≡ 41) × Close old new rt.Rpar 41 r) ⊎
+    (((n ≡ 93) × Close old new rt.Rsqb 93 r) ⊎ ((n ≡ 125) × Close old new rt.Rbrace 125 r)))))
+
+pub batch_bracket : (xs : List ℕ) (old new : State) (r : Native) (n : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → old.pos + 3 ≤ 18446744073709551615 →
+    old.context_levels ≡ 0 → Bracket old new r n → Checked xs old new r
+batch_bracket xs old new r n inside found small empty h =
+    let checked = punctuation xs old new r n inside found in
+    let step = ops.operator_scan xs old new r n inside found small in
+    elim h [
+      | inl a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inl (inl a))))
+      | inr rest ↦ elim rest [
+          | inl a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inl (inr (inl a)))))
+          | inr rest ↦ elim rest [
+              | inl a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inl (inr (inr a)))))
+              | inr rest ↦ elim rest [
+                  | inl a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inr (inl (a.0,
+                      bracket_model old new rt.Rpar 41 r None (outside old empty) (None, refl, a.1))))))
+                  | inr rest ↦ elim rest [
+                      | inl a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inr (inr (inl (a.0,
+                          bracket_model old new rt.Rsqb 93 r None (outside old empty) (None, refl, a.1)))))))
+                      | inr a ↦ checked (grind only a.0) (step (operator_dispatch, inl (inr (inr (inr (a.0,
+                          brace_model old new r None (outside old empty) (None, refl, a.1)))))))
+                    ]
+                ]
+            ]
+        ]
+    ]
+
+abbrev Identifier : List ℕ → ℕ → ℕ → Kind → ℕ → Type 0
+Identifier xs i n k j = (ascii n ≡ true) × (i < j) × (j ≤ length xs) × Scan xs (i + 1) j ×
+    (¬ (get_or xs j 0 ≡ 34)) × (¬ (get_or xs j 0 ≡ 39)) × Keyword xs i j k
+
+abbrev pub Written : List ℕ → ℕ → ℕ → Kind → ℕ → Type 0
+Written xs i n k j = Identifier xs i n k j ⊎
+    (((n ≡ 44) × (k ≡ rt.Comma) × (j ≡ i + 1)) ⊎
+    (((n ≡ 46) × (k ≡ rt.Dot) × (j ≡ i + 1) × (is_ascii_digit (get_or xs j 0) ≡ false) × ¬ (get_or xs j 0 ≡ 46)) ⊎
+    (((n ≡ 61) × (k ≡ rt.Equal) × (j ≡ i + 1) × ¬ (get_or xs j 0 ≡ 61)) ⊎
+     ((n ≡ 58) × (k ≡ rt.Colon) × (j ≡ i + 1) × ¬ (get_or xs j 0 ≡ 61)))))
+
+pub written_byte : (xs : List ℕ) (i n : ℕ) (k : Kind) (j : ℕ) → Written xs i n k j → (starts_gap n ≡ false) × (i < j)
+written_byte xs i n k j (inl word) = (grind only word.0, word.1)
+written_byte xs i n k j (inr marks) = grind only marks
+
+identifier : (xs : List ℕ) (old new : State) (n : ℕ) (k : Kind) (j : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → Emit old new k j → Stable old new →
+    Identifier xs old.pos n k j → Checked xs old new (Ok tt)
+unfolding Token
+identifier xs old new n k j inside found emit stable h =
+    let output : Named xs old new (Ok tt) j = (k, (h.1, h.2), h.6, emit, refl, stable) in
+    let eq = get_elem?-eq-get_or xs 0 inside in
+    (λ src s text state.
+        let word = batch_word xs old new n j src s.pos text (λ i. (state i).pos)
+            inside found h.0 h.3 h.4 h.5 output in
+        let checked = token_model xs old new (Ok tt) n inside found
+            (λ mark. absurd (grind only (mark.0, h.0))) (λ num. absurd (grind only (num, h.0)))
+            (λ q. absurd (grind only (q, h.0)))
+            (inr (inr (grind only h.0, λ wide. absurd (grind only (wide, h.0)), λ _. inl word))) in
+        checked.0 src s text state,
+     λ special. absurd (grind only (special, found, eq, h.0)),
+     λ i at allowed. stable)
+
+abbrev Simple : ℕ → Type 0
+Simple n = (n ≡ 44) ⊎ ((n ≡ 46) ⊎ (n ≡ 61))
+
+single : (xs : List ℕ) (old new : State) (n : ℕ) (k : Kind) → old.pos < length xs →
+    get_elem? xs old.pos ≡ Some n → old.pos + 3 ≤ 18446744073709551615 → Stable old new →
+    Emit old new k (old.pos + 1) → Simple n → Punct xs old.pos n →
+    Some (k, 1) ≡ symbol n (get_or xs (old.pos + 1) 0) (get_or xs (old.pos + 2) 0) →
+    Checked xs old new (Ok tt)
+single xs old new n k inside found small stable emit simple mark tag =
+    let b = get_or xs (old.pos + 1) 0 in
+    let c = get_or xs (old.pos + 2) 0 in
+    let op = operator_model n b c (Some (k, 1)) (grind only simple, tag) in
+    punctuation xs old new (Ok tt) n inside found mark
+        (ops.operator_scan xs old new (Ok tt) n inside found small
+            (operator_dispatch, inr (inr (inr (grind only simple, (b, c,
+                byte_model xs (old.pos + 1) b refl, byte_model xs (old.pos + 2) c refl,
+                Some (k, 1), op, (Some (k, 1), refl, (grind, emit, refl), stable)))))))
+
+change : (old new : State) (k : Kind) (j : ℕ) (tag : Kind) → Emit old new k j → k ≡ tag → j ≡ old.pos + 1 →
+    Emit old new tag (old.pos + 1)
+change old new k j tag emit kind pos =
+    subst (Emit old new tag) pos (subst (λ t. Emit old new t j) kind emit)
+
+pub batch_emit : (xs : List ℕ) (old new : State) (n : ℕ) (k : Kind) (j : ℕ) →
+    old.pos < length xs → get_elem? xs old.pos ≡ Some n → old.pos + 3 ≤ 18446744073709551615 →
+    old.context_levels ≡ 0 → Emit old new k j → Stable old new → Written xs old.pos n k j → Checked xs old new (Ok tt)
+batch_emit xs old new n k j inside found small empty emit stable (inl h) =
+    identifier xs old new n k j inside found emit stable h
+batch_emit xs old new n k j inside found small empty emit stable (inr (inl h)) =
+    single xs old new 44 rt.Comma inside (found ∙ ap Some h.0) small stable
+        (change old new k j rt.Comma emit h.1 h.2) (inl refl) (refl, refl) refl
+batch_emit xs old new n k j inside found small empty emit stable (inr (inr (inl h))) =
+    let here = get_elem?-eq-get_or xs 0 inside in
+    single xs old new 46 rt.Dot inside (found ∙ ap Some h.0) small stable
+        (change old new k j rt.Dot emit h.1 h.2) (inr (inl refl))
+        (refl, grind only (here, found, h.0, h.2, h.3)) (grind only (h.2, h.4))
+batch_emit xs old new n k j inside found small empty emit stable (inr (inr (inr (inl h)))) =
+    single xs old new 61 rt.Equal inside (found ∙ ap Some h.0) small stable
+        (change old new k j rt.Equal emit h.1 h.2) (inr (inr refl)) (refl, refl) (grind only (h.2, h.3))
+batch_emit xs old new n k j inside found small empty emit stable (inr (inr (inr (inr h)))) =
+    let b = get_or xs (old.pos + 1) 0 in
+    let mark = colon_model xs old new None (outside old empty)
+        (None, refl, (stable, b, byte_model xs (old.pos + 1) b refl, rt.Colon, 1,
+         (λ eq. absurd (grind only (eq, h.2, h.3))), (λ _. (refl, refl)), (λ ok. grind only ok),
+         change old new k j rt.Colon emit h.1 h.2)) in
+    let at = found ∙ ap Some h.0 in
+    punctuation xs old new (Ok tt) 58 inside at (refl, refl)
+        (ops.operator_scan xs old new (Ok tt) 58 inside at small (operator_dispatch, inr (inl (refl, mark, refl))))

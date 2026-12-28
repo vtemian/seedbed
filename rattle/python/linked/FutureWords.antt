@@ -37,13 +37,13 @@ from std.Bool use true≢false
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-abbrev Size : Count → LeanList Byte → Type 0
+abbrev pub Size : Count → LeanList Byte → Type 0
 Size n bytes = El (Eqᵖ ℕ (List-length bytes) (count n))
 
-abbrev word : (n : Count) (bytes : LeanList Byte) → Size n bytes → Bytes
+abbrev pub word : (n : Count) (bytes : LeanList Byte) → Size n bytes → Bytes
 word n bytes size = Array-to_slice ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes size)
 
-spelled : (n : Count) (bytes : LeanList Byte) (size : Size n bytes) → source (word n bytes size) ≡ project.many byte bytes
+pub spelled : (n : Count) (bytes : LeanList Byte) (size : Size n bytes) → source (word n bytes size) ≡ project.many byte bytes
 spelled n bytes size =
     let a = Array-make ⦃cα = byte_code⦄ n bytes size in
     let v = Array-val ⦃cα = byte_code⦄ {n = n} a in

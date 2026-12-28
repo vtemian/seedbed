@@ -46,6 +46,10 @@ pub short_span : (s : List ℕ) (t : Token) → t.range.end - t.range.start ≤ 
 short_span s t small (_, _, _, large, _) =
     grind only (small, large, count_le s t.range.start (t.range.end - t.range.start))
 
+pub skipped_span : (s : List ℕ) (t : Token) →
+    (t.kind ≡ Number → t.range.end - t.range.start ≤ 4300) → ¬ TooLong s t
+skipped_span s t small h = short_span s t (small h.0) h
+
 abbrev pub Valid : List ℕ → List Token → ℕ → Type 0
 Valid s ts i = (j : ℕ) → j < i → (t : Token) → get_elem? ts j ≡ Some t → ¬ TooLong s t
 

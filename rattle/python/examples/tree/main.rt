@@ -295,13 +295,17 @@ fn dump(source: &[u8], owned: bool) -> Result<Vec<String>, String> {
         parse_checked(source, &tokens)
     }
     .map_err(parse_error)?;
+    Ok(lines(source, &tree))
+}
+
+fn lines(source: &[u8], tree: &Tree) -> Vec<String> {
     let mut state = Dump {
         source,
-        tree: &tree,
+        tree,
         lines: Vec::new(),
     };
     state.node(0, "root", tree.root);
-    Ok(state.lines)
+    state.lines
 }
 
 fn main() -> ExitCode {
@@ -327,6 +331,58 @@ fn main() -> ExitCode {
         Err(message) => {
             println!("{message}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{dump, lines, parse_error};
+    use seedbed_python::{ParseBuffers, parse_checked_reusing, tokenize_batched};
+
+    #[test]
+    fn reuse_preserves_the_decoded_tree_and_the_first_error() {
+        let mut buffers = ParseBuffers::new();
+        for (text, accepted) in [
+            ("f(a, b)\n", true),
+            ("# different spans\ng(y, x)\n", true),
+            ("match x:\n    case 1 + 2: pass\n", false),
+            ("match x:\n    case 1 + 2j: pass\n", true),
+            ("Ｎone = 1\n", false),
+            ("Ｔrue\n", false),
+            ("a.Ｆalse\n", false),
+            ("f(ℕone=1)\n", false),
+            ("ｉf = True\n", true),
+            ("f'{x:{y:{z=}}}'\n", false),
+            ("t'{x:{y:{z=!r}}}'\n", false),
+            ("f'{x:{y=:{z}}}'\n", true),
+            ("t'{x:{y:{call(key=3)}}}'\n", true),
+            ("a < b <= c\n", true),
+            ("f(1 + )\n", false),
+            ("a is b != c\n", true),
+            ("b'x' 'y'\nz =\n", false),
+            ("def f(a, *, b, c=0):\n    global x, y\n    return a, b\n", true),
+            ("", true),
+        ] {
+            let source = text.as_bytes();
+            let expected = dump(source, false);
+            assert!(expected.is_ok() == accepted);
+            assert!(dump(source, true) == expected);
+            let Ok(tokens) = tokenize_batched(source) else { panic!("tokenize"); };
+            let actual = match parse_checked_reusing(source, tokens, &mut buffers) {
+                Ok(mut tree) => {
+                    let decoded = lines(source, &tree);
+                    tree.nodes.clear();
+                    tree.lists.clear();
+                    tree.identifiers.clear();
+                    tree.optional_lists.clear();
+                    tree.cmp_operators.clear();
+                    buffers.tree = Some(tree);
+                    Ok(decoded)
+                }
+                Err(error) => Err(parse_error(error)),
+            };
+            assert!(actual == expected);
         }
     }
 }

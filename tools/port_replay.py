@@ -45,16 +45,6 @@ def adapt(name, src):
 """
             + src[loop:]
         )
-    if name == "CheckStream":
-        i = src.index("  obtain ⟨d, hd, rfl⟩ := stream_inputs (kind_ne_Number t.kind)")
-        j = src.index("  simp only [check.mixed_step", i)
-        return (
-            src[:i]
-            + "  have hd := int_digits_skip source t hn\n"
-            + src[j:].replace(
-                "check.escape_token, check.int_digits_step,", "check.escape_token,", 1
-            )
-        )
     return src
 
 

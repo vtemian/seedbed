@@ -8,10 +8,11 @@ from ml.Init.Core use dite-eq_left, dite-eq_right
 from ml.Init.Prelude use dite', Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat,
     inst_decidable_eq_bit_vec
 from ml.SeedbedPython.FunsPart001 use conversion_scalar
+from ml.SeedbedPython.FunsPart022 use constant_scalar
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte
 from Rattle.seedbed_python.specs.CheckTests use decided, holds, fails, recast, along
 from Rattle.seedbed_python.specs.Comments use byte_code
-from Rattle.seedbed_python.specs.ConversionKeys use ascii_keys, repr_keys, str_keys
+from Rattle.seedbed_python.specs.ConversionKeys use ascii_keys, repr_keys, str_keys, constants
 from Rattle.seedbed_python.specs.Lookahead use Test, Run, done
 from Rattle.seedbed_python.specs.Results use Word, word, Returns
 from Rattle.seedbed_python.specs.TokenChoice use decide, tested
@@ -113,3 +114,31 @@ scalar_model n f out cases w x same first =
               let v = split n str_keys (u.1 not_r) in
               tested byte_code (select w str_keys) (give (symbol 115)) (give x) byte out (Member n str_keys)
                 (selection w n str_keys same) (λ c. (symbol 115, refl, v.0 c)) (λ not_s. (x, refl, v.1 not_s ∙ first))))
+
+abbrev Table : Type 0
+Table = List (ℕ × List ℕ)
+
+abbrev lookup : Word → Byte → Table → trace.Run byte_code
+lookup w x [] = conversion_scalar w x
+lookup w x (t ∷ ts) = decide byte_code (select w t.1) (give (symbol t.0)) (lookup w x ts)
+
+abbrev Pick : ℕ → ℕ → ℕ → Table → Type 0
+Pick n f out [] = Scalar n f out
+Pick n f out (t ∷ ts) = Choice n t.1 (out ≡ byte (symbol t.0)) (Pick n f out ts)
+
+picked : (n f out : ℕ) (w : Word) (x : Byte) (ts : Table) → n ≡ word w → f ≡ byte x →
+    Pick n f out ts → Returns byte_code byte (lookup w x ts) out
+unfolding Scalar
+picked n f out w x [] same first h = h w x same first
+picked n f out w x (t ∷ ts) same first h =
+    let c = split n t.1 h in
+    tested byte_code (select w t.1) (give (symbol t.0)) (lookup w x ts) byte out (Member n t.1)
+        (selection w n t.1 same) (λ yes. (symbol t.0, refl, c.0 yes))
+        (λ no. picked n f out w x ts same first (c.1 no))
+
+abbrev pub Constant : ℕ → ℕ → ℕ → Type 0
+Constant n f out = (w : Word) (x : Byte) → n ≡ word w → f ≡ byte x →
+    Returns byte_code byte (constant_scalar w x) out
+
+pub constant_scalar_model : (n f out : ℕ) → Pick n f out constants → Constant n f out
+constant_scalar_model n f out h w x same first = picked n f out w x constants same first h

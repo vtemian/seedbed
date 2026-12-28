@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.TokenErrors use Exact, Native, observe, tokens
 from Rattle.seedbed_python.specs.TokenStartup use Outcome, early
-from Rattle.seedbed_python.specs.Trace use exact
+from Rattle.seedbed_python.specs.Trace use exact, unique
 from RattleGenerated.Prelude use Ok, Err, Some, length, inl, inr
 from native.List use get_elem?
 from std.List use List, [], ◌∷◌, filter_map
@@ -84,6 +84,10 @@ Public xs r = Outcome xs r × (src : Bytes) × (xs ≡ source src) ×
 pub tokenize_correct : (xs : List ℕ) (r : Native) → Public xs r → 2 * length xs + 2 ≤ Usize-max →
     r ≡ expected xs
 tokenize_correct xs r h room = (h.4 room).1
+
+pub tokenize_agree : (xs : List ℕ) (a b : Native) → Public xs a → Public xs b →
+    2 * length xs + 2 ≤ Usize-max → a ≡ b
+tokenize_agree xs a b ha hb room = tokenize_correct xs a ha room ∙ sym (tokenize_correct xs b hb room)
 
 pub attach : (xs : List ℕ) (r : Native) → Octets xs → length xs < 18446744073709551616 → Outcome xs r → Public xs r
 unfolding Correct
@@ -253,6 +257,17 @@ whole_file xs r h ts room spec =
     (a.0, spec, v, a.3, a.4,
         (λ out link. let z = link h.1 (slice v) h.2 same in (z.0, z.1, z.2, syntax h.1 v size a.3 z.0 z.1)),
         λ out link. let z = link h.1 (slice v) h.2 same in (z.0, z.1, z.2, file h.1 v size a.3 z.0 z.1))
+
+pub checked_agree : (xs : List ℕ) (a b : Native) → Public xs a → Public xs b →
+    2 * length xs + 4 ≤ Usize-max → (ts : Stream) → a ≡ Ok ts →
+    (u v : parser.Native) → Checked xs ts u → Checked xs ts v → (b ≡ Ok ts) × (u ≡ v)
+checked_agree xs a b ha hb room ts ok u v hu hv =
+    let spec = sym (tokenize_correct xs a ha (grind only room)) ∙ ok in
+    let file = whole_file xs b hb ts room spec in
+    let left = file.6 u hu in
+    let right = file.6 v hv in
+    let same = unique (parser.code parser.tree) left.0 right.0 (sym left.1 ∙ right.1) in
+    (file.0, left.2 ∙ ap observe_tree same ∙ sym right.2)
 
 pub empty_stream : (r : Native) (h : Public [] r) → WholeFile [] r h.1 (eof 0 ∷ [])
 unfolding filter_map

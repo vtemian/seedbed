@@ -18,7 +18,9 @@ def screen_tokens(src):
         "mixed_step", "conversion_step", "escape_token", "int_digits_step",
     ]:
         raise ValueError("review packed token checks")
-    edit(check, ("const MAX_INT_DIGITS:", "pub(crate) const MAX_INT_DIGITS:"))
+    edit(check, ("const MAX_INT_DIGITS:", "pub(crate) const MAX_INT_DIGITS:"),
+         ("fn no_alias_span(", "pub(crate) fn no_alias_span("),
+         ("fn retry_fields(", "pub(crate) fn retry_fields("))
 
     # batch_step checks long decimal runs. Check all remaining numbers here.
     lexer = src / "lexer.rt"
@@ -37,6 +39,20 @@ def screen_tokens(src):
             }"""),
          ("lex_string(source, state.pos, quote_at, prefix)?",
           "lex_string(source, state.pos, quote_at, prefix, &mut state.needs_checks)?"))
+
+    # Interpolation goes through lex_token, as do short tails and Unicode
+    # starts. The eight-byte name scanner handles its own Unicode suffix.
+    edit(lexer,
+         ("            emit(state, keyword(source, start, end), end);",
+          """            if !crate::check::no_alias_span(source, start, end) {
+                state.needs_checks = true;
+            }
+            emit(state, keyword(source, start, end), end);""", 2),
+         ("                    emit(state, kind, start + width);",
+          """                    state.needs_checks = crate::check::retry_fields(
+                        state.needs_checks, kind, state.context_levels,
+                    );
+                    emit(state, kind, start + width);"""))
 
     # Only unescaped backslashes can introduce an invalid escape. Let both
     # scanners consume their normal escape pairs, even inside raw literals.

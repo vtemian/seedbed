@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-U8-con, inst_decidable_eq_u_scalar_1
-from ml.Base.Data use Bool
+from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
@@ -16,7 +16,8 @@ from Rattle.seedbed_python.specs.CheckTests use equal_byte
 from Rattle.seedbed_python.specs.Comments use byte_code
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.EscapeStep use Step
-from Rattle.seedbed_python.specs.PrefixFlags use Move, move, next_text_byte
+from Rattle.seedbed_python.specs.NoEscape use clean as no_escape, Clear
+from Rattle.seedbed_python.specs.PrefixFlags use Move, move, next_text_byte, when
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -95,8 +96,13 @@ abbrev pub Walk : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
 Walk xs start e y i = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
     (j : Count) × (i ≡ count j) × (scan_escapes src p q y ≡ loop src q y j)
 
-pub slash_begin : (xs : List ℕ) (start e : ℕ) (y : Bool) → Walk xs start e y start
-slash_begin xs start e y src p q text at stop = (p, at, refl)
+abbrev choose : Bytes → Count → Count → Bool → Bool → Op
+choose src p q y b = when model.seedbed_python-check-Scan-coded b (give model.Scan-Clean-con) (loop src q y p)
+
+pub slash_begin : (xs : List ℕ) (start e : ℕ) (y : Bool) → Clear xs start e false → Walk xs start e y start
+slash_begin xs start e y miss src p q text at stop =
+    (p, at, advance Bool-coded model.seedbed_python-check-Scan-coded (no_escape src p q) false
+        (choose src p q y) (miss src p q text at stop))
 
 abbrev Read : List ℕ → ℕ → ℕ → Bool → ℕ → Type 0
 Read xs i e y j = (b : ℕ) × ByteAt xs i b × (((b ≡ 92) × (v : rt.check-Escape) × Step xs i e y v × (v ≡ rt.check-Escape.Next j)) ⊎
@@ -129,10 +135,14 @@ abbrev Ending : List ℕ → ℕ → ℕ → Bool → rt.check-Scan → Type 0
 Ending xs i e y out = ((¬ (i < e)) × (out ≡ rt.check-Scan.Clean)) ⊎ ((i < e) × (b : ℕ) × ByteAt xs i b × (b ≡ 92) ×
     (v : rt.check-Escape) × Step xs i e y v × (v ≡ rt.check-Escape.Invalid) × (out ≡ rt.check-Scan.Bad i))
 
-pub slash_end : (xs : List ℕ) (start e : ℕ) (y : Bool) (out : rt.check-Scan) (i : ℕ) → Walk xs start e y i →
-    Ending xs i e y out → Scanned xs start e y out
+pub slash_end : (xs : List ℕ) (start e : ℕ) (y : Bool) (out : rt.check-Scan) →
+    ((Clear xs start e true × (out ≡ rt.check-Scan.Clean)) ⊎ ((i : ℕ) × Walk xs start e y i × Ending xs i e y out)) →
+    Scanned xs start e y out
 unfolding ByteAt
-slash_end xs start e y out i h ending src p q text at stop =
+slash_end xs start e y out (inl (hit, eq)) src p q text at stop =
+    (model.Scan-Clean-con, advance Bool-coded model.seedbed_python-check-Scan-coded (no_escape src p q) true
+        (choose src p q y) (hit src p q text at stop), eq)
+slash_end xs start e y out (inr (i, h, ending)) src p q text at stop =
     let a = h src p q text at stop in
     elim ending [
       | inl z ↦ (model.Scan-Clean-con, a.2 ∙ past src q y a.0 (λ t. z.0 (grind only (t, a.1, stop))), z.1)

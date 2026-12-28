@@ -41,6 +41,14 @@ class ProofWitnesses(unittest.TestCase):
             self.witness(self.row)
         self.assertEqual(self.witness(dict(self.row, lean=lean.TABLE))["sig"], "pub parity-1 : bound x")
 
+    def test_continuation_table_uses_the_usize_bound_after_proof_sharing(self):
+        self.source["old-helper", self.module] = "seedbed_python.parser.action.widen._proof_1"
+        self.target["seedbed_python.lexer.name.CONTINUATION_CLASS._proof_1"] = ("two-u8", chunks.HOME)
+        self.target["seedbed_python.check.no_alias_loop._proof_1"] = ("width-usize", self.module)
+        result = self.witness(dict(self.row, lean="seedbed_python.lexer.name.continuation_table"))
+        self.assertEqual(result["sig"], "pub parity-1 : width-usize x")
+        self.assertEqual(result["uses"], [["width-usize", self.module]])
+
     def test_apply_the_implementation_proof_to_the_reference_statement(self):
         with tempfile.TemporaryDirectory() as work:
             left, right = Path(work) / "rust", Path(work) / "rattle"
