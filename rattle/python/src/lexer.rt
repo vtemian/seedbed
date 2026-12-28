@@ -31,6 +31,8 @@ pub(crate) use string::is_quote;
 use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+ghost { use Rattle.seedbed_python.specs.Lines as lines };
+ghost { from native.List use get_or };
 
 const MAX_BRACKETS: usize = 200;
 
@@ -166,6 +168,9 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
+    ensures line {
+        lines.InCode state.old → lines.AfterBlanks source.now state.old state.new result
+    }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -181,6 +186,7 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
+    ensures line { lines.AfterBlanks source.now state.old state.new result }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {
@@ -200,6 +206,14 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures comment {
+        get_or source.now state.old.pos 0 ≡ 35 →
+            (result ≡ Ok tt) × lines.CommentStep source.now state.old state.new
+    }
+    ensures newline {
+        lines.BreakAt source.now state.old.pos →
+            (result ≡ Ok tt) × (state.new ≡ lines.newline_step source.now state.old)
+    }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
@@ -261,6 +275,7 @@ fn lex_quoted(
 #[total]
 fn lex_comment(source: &[u8], state: &mut Lexer)
     requires { state.old.pos < length source.now }
+    ensures step { lines.CommentStep source.now state.old state.new }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }
@@ -278,6 +293,7 @@ fn lex_newline(source: &[u8], state: &mut Lexer)
     requires {
         state.old.pos < length source.now × specs.BreakAt source.now state.old.pos
     }
+    ensures step { state.new ≡ lines.newline_step source.now state.old }
     ensures frame {
         (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
     }

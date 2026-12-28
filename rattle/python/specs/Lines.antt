@@ -1,9 +1,12 @@
 from Prim.Native.Nat use suc, zero
 from Rattle.seedbed_python.types use error-LexError as LexError, UnexpectedByte
+from Rattle.seedbed_python.types use lexer-Lexer as Lexer, Comment, Newline, NonLogicalNewline
+use Rattle.seedbed_python.types as rt
 from RattleGenerated.Prelude use
-    Bool, Err, List, Ok, Result, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌, ◌<◌, ◌||◌,
-    ◌≡◌, ◌≤◌, ◌⊎◌
-from native.List use get_or
+    Bool, Err, List, None, Ok, Result, Some, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌,
+    ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, get_or
+from std.List use [], ◌++◌, ◌∷◌
 
 abbrev pub whitespace : ℕ → Bool
 whitespace b = eqb b 32 || eqb b 9 || eqb b 12
@@ -68,3 +71,53 @@ CommentPrefix s start stop =
 abbrev pub CommentEnd : List ℕ → ℕ → ℕ → Type 0
 CommentEnd s start stop =
     CommentPrefix s start stop × (stop < length s → line_end (get_or s stop 0) ≡ true)
+
+pub comment_end_unique : (s : List ℕ) (start a b : ℕ) →
+    CommentEnd s start a → CommentEnd s start b → a ≡ b
+comment_end_unique s start a b left right =
+    grind only (left.0.0, left.0.1, right.0.0, right.0.1, left.1, right.1, left.0.2 b, right.0.2 a)
+
+abbrev pub CommentStep : List ℕ → Lexer → Lexer → Type 0
+CommentStep s old new =
+    CommentEnd s (old.pos + 1) new.pos × (new ≡ record old {
+        pos = new.pos;
+        tokens = old.tokens ++ [
+            record { kind = Comment; range = record { start = old.pos; end = new.pos } }
+        ]
+    })
+
+pub comment_step_unique : (s : List ℕ) (old a b : Lexer) →
+    CommentStep s old a → CommentStep s old b → a ≡ b
+comment_step_unique s old a b left right =
+    grind only (comment_end_unique s (old.pos + 1) a.pos b.pos left.0 right.0, left.1, right.1)
+
+abbrev pub newline_step : List ℕ → Lexer → Lexer
+newline_step s old =
+    let stop = old.pos + newline s old.pos in
+    let tag = cond (eqb old.depth 0 && old.line_has_token) Newline NonLogicalNewline in
+    record old {
+        pos = stop; at_line_start = true; line_has_token = false;
+        tokens = old.tokens ++ [
+            record { kind = tag; range = record { start = old.pos; end = stop } }
+        ]
+    }
+
+abbrev pub InCode : Lexer → Type 0
+InCode state =
+    elim (cond (eqb state.context_levels 0) None (get_elem? state.contexts (state.context_levels - 1))) [
+      | None ↦ Unit {0}
+      | Some context ↦ context.part ≡ rt.lexer-interpolated_string-Part.Field
+    ]
+
+abbrev pub AfterBlanks : List ℕ → Lexer → Lexer → Result (Unit {0}) LexError → Type 0
+AfterBlanks s old new result =
+    let ready = record old { at_line_start = false } in
+    (old.at_line_start ≡ true → 0 < old.depth) →
+    elim (between_tokens s (length s) old.pos) [
+      | Err e ↦ (result ≡ Err e) × (new ≡ ready)
+      | Ok i ↦
+          let start = record ready { pos = i } in
+          (length s ≤ i → (result ≡ Ok tt) × (new ≡ start)) ×
+          (i < length s → get_or s i 0 ≡ 35 → (result ≡ Ok tt) × CommentStep s start new) ×
+          (i < length s → BreakAt s i → (result ≡ Ok tt) × (new ≡ newline_step s start))
+    ]
