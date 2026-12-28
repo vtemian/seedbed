@@ -167,6 +167,7 @@ pub mod NamespaceGrammar
 pub mod DecoratorGrammar
 pub mod DecoratedClassGrammar
 pub mod FunctionGrammar
+pub mod MethodGrammar
 pub mod NamespaceCorrespondence
 pub mod VariableListGrammar
 pub mod VariableListProduction
@@ -236,6 +237,7 @@ pub mod StartAgreement
 pub mod ModeAgreement
 pub mod ModifierStages
 pub mod ModifierCorrespondence
+pub mod MethodCorrespondence
 pub mod PhraseGrammar
 pub mod FileGrammar
 pub mod FileCorrespondence
