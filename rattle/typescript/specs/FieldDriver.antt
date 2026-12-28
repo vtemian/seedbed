@@ -1,9 +1,9 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, cond, eqb, inl, inr, refl, ◌||◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod FieldDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, close
 from Rattle.seedbed_typescript.specs.ClassElements cap use
-    FieldMark, FieldEnd, fieldContext, afterValue, field-type-error, field-value-error, field-result
+    FieldMark, FieldEnd, fieldNameError, fieldContext, afterValue, field-type-error, field-value-error, field-result
 from Rattle.seedbed_typescript.specs.Prediction use Name
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, field
 from Rattle.seedbed_typescript.specs.BlockDriver use project
@@ -47,12 +47,11 @@ ending name start typed value a cur =
                 λ _ _. (λ _ _. (refl, refl), λ _ h. absurd (grind only (h, bad.1)),
                     λ h. absurd (h (bad.0, inl bad.1)))), fail cap 1442 a cur (grind only (bad.1)))
             | inr (inl invalid) ↦
-                let variable = eqb name 87 || eqb name 121 || eqb name 115 in
-                let e : Diagnostic = record { code = cond variable 1440 (cond (eqb name 142) 1228 1434); offset = start } in
+                let e = fieldNameError name start a in
                 (a, Err e, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
                     (λ _ h. absurd (grind only (h, invalid.1)), λ _ _ _. (refl, refl),
                      λ h. absurd (h (invalid.0, inr invalid.2)))),
-                    (frame.same cap a, cur.1, grind only (invalid.1), λ ok. absurd (grind only (ok))))
+                    (frame.same cap a, cur.1, grind only (cur.1.0), λ ok. absurd (grind only (ok))))
             | inr (inr normal) ↦
                 let d = semi cap a cur in
                 (d.0, d.1, (λ h. absurd (rest.0 h), λ h. absurd (rest.1 h), λ _ _.
