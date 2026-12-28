@@ -4022,6 +4022,14 @@ eight outcomes against the parser. Reusing the outer mark after a dot
 or emitting an ordinary block in place of a module block broke both
 directions of the proof.
 
+[PhraseResult.Namespace](specs/PhraseResult.antt) covers the twelve
+exits of `module`. Under its kind precondition, `Ready cap 1` suffices to
+avoid exhaustion. The result also characterizes the grammar at the
+actual limit and gives stability of ordinary outcomes. On success
+[NamespaceFields](specs/NamespaceFields.antt) recovers the child rows
+given the earlier root mark, its prefix and a valid cursor. Changing
+the body to read file-level statements broke the implementation proof.
+
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.
 The variable list starts at its own keyword. Function declarations inherit
