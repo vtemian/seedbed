@@ -4,6 +4,7 @@ use crate::kind::*;
 use crate::syntax::*;
 use crate::{Token, tokenize};
 
+mod expr;
 mod items;
 mod types;
 

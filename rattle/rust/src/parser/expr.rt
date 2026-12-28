@@ -1,0 +1,205 @@
+#![dialect(Rust)]
+
+use super::*;
+
+fn precedence(k: usize) -> usize {
+    match k {
+        EQ | PLUS_EQ | MINUS_EQ | STAR_EQ | SLASH_EQ | PERCENT_EQ | AMP_EQ |
+        BAR_EQ | CARET_EQ | SHL_EQ | SHR_EQ => 1,
+        RANGE | INCLUSIVE => 2,
+        OR => 3,
+        AND => 4,
+        EQEQ | NE | LT | GT | GE | LE => 5,
+        BAR => 6,
+        CARET => 7,
+        AMP => 8,
+        SHL | SHR => 9,
+        PLUS | MINUS => 10,
+        STAR | SLASH | PERCENT => 11,
+        AS_KW => 12,
+        _ => 0,
+    }
+}
+
+impl<'a> Parser<'a> {
+    pub(super) fn ended(&self, records: bool) -> bool {
+        matches!(self.kind(), RPAREN | RBRACKET | RBRACE | COMMA | SEMI | FAT_ARROW | END_OF_FILE)
+            || (!records && self.kind() == LBRACE)
+    }
+
+    fn sequence(&mut self, close: usize) -> Result<usize, Diagnostic> {
+        self.bump();
+        let mut tuple = self.kind() == close;
+        while self.kind() != close {
+            self.expr(1, true)?;
+            if close == RBRACKET && !tuple && self.eat(SEMI) {
+                self.expr(1, true)?;
+                break;
+            }
+            if !self.eat(COMMA) { break; }
+            tuple = true;
+        }
+        self.need(close)?;
+        if close == RBRACKET { Ok(ARRAY) } else if tuple { Ok(TUPLE) } else { Ok(PAREN) }
+    }
+
+    fn record_expr(&mut self) -> Step {
+        self.bump();
+        while self.kind() != RBRACE {
+            self.attrs(false)?;
+            let m = self.mark();
+            if self.eat(RANGE) {
+                self.expr(1, true)?;
+                break;
+            }
+            let numbered = self.eat(INTEGER);
+            if !numbered { self.ident()?; }
+            if self.eat(COLON) {
+                self.expr(1, true)?;
+            } else if numbered { return Err(self.error(7)); }
+            self.finish(m, FIELD);
+            if !self.eat(COMMA) { break; }
+        }
+        self.need(RBRACE)
+    }
+
+    fn atom(&mut self, records: bool) -> Step {
+        let m = self.mark();
+        let k = self.kind();
+        let kind = match k {
+            INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW | UNDERSCORE => {
+                self.bump();
+                LITERAL
+            }
+            LPAREN => self.sequence(RPAREN)?,
+            LBRACKET => self.sequence(RBRACKET)?,
+            RANGE | INCLUSIVE => {
+                self.bump();
+                if k == INCLUSIVE || !self.ended(records) { self.expr(3, records)?; }
+                RANGE_EXPR
+            }
+            MINUS | NOT | STAR | AMP | AND => {
+                if self.split(AMP) {
+                    if self.word(b"raw") && matches!(self.look(1), MUT_KW | CONST_KW) {
+                        self.bump();
+                        self.bump();
+                    } else { self.eat(MUT_KW); }
+                } else { self.bump(); }
+                self.expr(13, records)?;
+                UNARY
+            }
+            LBRACE => return self.group(),
+            _ if segment(k) || matches!(k, PATH | LT | SHL) => {
+                self.value_path()?;
+                if self.eat(NOT) {
+                    let brace = self.kind() == LBRACE;
+                    self.group()?;
+                    if brace { BRACED_MACRO } else { MACRO_EXPR }
+                } else if records && self.kind() == LBRACE {
+                    self.record_expr()?;
+                    RECORD
+                } else { return Ok(()); }
+            }
+            _ => return Err(self.error(13)),
+        };
+        self.finish(m, kind);
+        Ok(())
+    }
+
+    fn access(&mut self, m: Mark) -> Step {
+        if self.eat(AWAIT_KW) {
+            self.finish(m, AWAIT);
+            return Ok(());
+        }
+        if self.kind() == FLOAT {
+            let t = self.token();
+            let dot = crate::ascii::scan_digits(self.source, t.start);
+            if dot >= t.end || self.source[dot] != b'.' { return Err(self.error(8)); }
+            let number = self.mark();
+            self.end = dot;
+            self.finish(number, INTEGER);
+            self.finish(m, ACCESS);
+            let d = Mark { start: dot, first: self.nodes.len() };
+            self.end += 1;
+            self.finish(d, DOT);
+            if self.end == t.end { self.pos += 1; }
+            else {
+                self.tokens[self.pos].start = self.end;
+                self.tokens[self.pos].kind = INTEGER;
+            }
+        }
+        if !self.eat(INTEGER) {
+            self.ident()?;
+            if self.eat(PATH) {
+                if !matches!(self.kind(), LT | SHL) { return Err(self.error(11)); }
+                self.generics(false)?;
+            }
+        }
+        self.finish(m, ACCESS);
+        Ok(())
+    }
+
+    pub(super) fn expr(&mut self, minimum: usize, records: bool) -> Step {
+        self.enter()?;
+        self.attrs(false)?;
+        let m = self.mark();
+        self.atom(records)?;
+        let mut last = 0;
+        loop {
+            let k = self.kind();
+            if self.eat(QUESTION) {
+                self.finish(m, TRY);
+            } else if self.eat(DOT) {
+                self.access(m)?;
+            } else if k == LPAREN {
+                self.sequence(RPAREN)?;
+                self.finish(m, CALL);
+            } else if self.eat(LBRACKET) {
+                self.expr(1, true)?;
+                self.need(RBRACKET)?;
+                self.finish(m, INDEX);
+            } else {
+                let rank = precedence(k);
+                if rank == 0 || rank < minimum { break; }
+                if rank == last && matches!(rank, 2 | 5) { return Err(self.error(13)); }
+                self.bump();
+                if rank == 12 {
+                    self.type_atom()?;
+                    self.finish(m, CAST);
+                } else {
+                    if k != RANGE || !self.ended(records) {
+                        self.expr(if rank == 1 { rank } else { rank + 1 }, records)?;
+                    }
+                    self.finish(m, match rank { 1 => ASSIGNMENT, 2 => RANGE_EXPR, _ => BINARY });
+                }
+                last = rank;
+            }
+        }
+        self.depth -= 1;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn precedence_and_postfix() {
+        let Ok(ns) = parse(b"const X: i32 = a + b * c;") else { assert!(false); return; };
+        let sum = ns[ns.len() - 5];
+        let product = ns[ns.len() - 6];
+        assert_eq!((sum.kind, product.kind), (BINARY, BINARY));
+        assert_eq!((sum.start, sum.end), (15, 24));
+        assert_eq!((product.start, product.end), (19, 24));
+        assert!(parse(b"const A: T = foo::<U>(x).bar::<V>()?[1..=4].0.1;").is_ok());
+        assert!(parse(b"const A: T = Point { x, y: (a, b), ..p };").is_ok());
+        assert!(parse(b"static M: [u8; 1 << N] = [0; 1 << N];").is_ok());
+        assert!(parse(b"enum E { X = 1 << 2, Y = !0 & 255 }").is_ok());
+        assert!(parse(b"const A: T = -v as i32 / 2 + size_of::<T>();").is_ok());
+        assert!(parse(b"const A: T = a < b < c;").is_err());
+        assert!(parse(b"const A: T = v[1..=];").is_err());
+        assert!(parse(b"const A: T = f(,);").is_err());
+        assert!(parse(b"const A: T = a + ;").is_err());
+    }
+}

@@ -138,7 +138,7 @@ impl<'a> Parser<'a> {
             self.type_atom()?;
         } else if self.eat(LBRACKET) {
             self.ty()?;
-            if self.eat(SEMI) { self.argument()?; }
+            if self.eat(SEMI) { self.expr(1, true)?; }
             self.need(RBRACKET)?;
         } else if self.kind() == LPAREN {
             self.type_list(false)?;
@@ -222,7 +222,7 @@ impl<'a> Parser<'a> {
                 let m = self.mark();
                 self.ident()?;
                 if matches!(self.kind(), LPAREN | LBRACE) { self.fields()?; }
-                if self.eat(EQ) { self.argument()?; }
+                if self.eat(EQ) { self.expr(1, true)?; }
                 self.finish(m, VARIANT);
                 if !self.eat(COMMA) { break; }
             }

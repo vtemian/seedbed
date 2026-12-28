@@ -130,7 +130,7 @@ impl<'a> Parser<'a> {
         if kind != CONSTANT || !self.eat(UNDERSCORE) { self.ident()?; }
         self.need(COLON)?;
         self.ty()?;
-        if self.eat(EQ) { self.argument()?; }
+        if self.eat(EQ) { self.expr(1, true)?; }
         else if scope != 1 && scope != 3 { return Err(self.error(7)); }
         self.need(SEMI)
     }
