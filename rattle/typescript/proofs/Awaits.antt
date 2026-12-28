@@ -4,6 +4,7 @@ mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.AwaitRole as role
+use Rattle.seedbed_typescript.specs.AwaitAbsence as absence
 use Rattle.seedbed_typescript.specs.FileAction as file
 use Rattle.seedbed_typescript.specs.FileDriver as driver
 use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
@@ -162,6 +163,27 @@ pub parser-awaits-schedule-returns-clause-starts :
     needs.parser-awaits-schedule-returns-clause-starts-goal
 parser-awaits-schedule-returns-clause-starts known =
     entries.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-awaits-may_await-returns-else-find_byte-clause-absent :
+    needs.parser-awaits-may_await-returns-else-find_byte-clause-absent-goal
+parser-awaits-may_await-returns-else-find_byte-clause-absent known _ =
+    let miss = rw known.in-None-find_byte.is at known.find_byte-n.ensures.value in
+    absence.finish known.prove known.loop-pos.invariant.0 known.loop-pos.invariant.1
+        (grind only (miss, known.checked_subslice.ensures.picks))
+
+pub parser-awaits-may_await-prove-2 :
+    needs.parser-awaits-may_await-prove-2-goal
+parser-awaits-may_await-prove-2 known =
+    let hit = rw known.in-Some-find_byte.is at known.find_byte-n.ensures.value in
+    rw known.i.is (absence.found known.loop-pos.invariant.1
+        (grind only (hit.1, known.checked_subslice.ensures.picks))
+        (grind only (hit.2, known.checked_subslice.ensures.picks)))
+
+pub parser-awaits-plan-returns-then-not-may_await-clause-plan :
+    needs.parser-awaits-plan-returns-then-not-may_await-clause-plan-goal
+parser-awaits-plan-returns-then-not-may_await-clause-plan known =
+    rw known.new-then-not-may_await.ensures.value
+        (absence.empty known.if-not-probe.is (known.may_await.ensures.absent known.if-not-may_await.is))
 
 pub parser-awaits-plan-returns-then-len-lt2-clause-plan :
     needs.parser-awaits-plan-returns-then-len-lt2-clause-plan-goal

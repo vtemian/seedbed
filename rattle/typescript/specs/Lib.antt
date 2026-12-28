@@ -45,6 +45,7 @@ pub mod AwaitTree
 pub mod AwaitRows
 pub mod AwaitScan
 pub mod AwaitPlan
+pub mod AwaitAbsence
 pub mod AwaitBoundary
 pub mod ScheduleScan
 pub mod AwaitCursor
