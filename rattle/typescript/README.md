@@ -3908,6 +3908,17 @@ Blocks have their own entry path. For each of the other nine targets
 the source rule agrees in both directions with the dispatcher's guard
 on an accepted start.
 
+[StatementProduction](specs/StatementProduction.antt) describes the
+whole statement step. Exhaustion leaves the input state unchanged.
+A misplaced start records the entered depth and selects a diagnostic
+from the token and the file context. A semicolon emits an empty
+statement directly. Every other accepted start requires a single
+child derivation. A successful child returns to its parent's depth,
+while a failure retains the child's state.
+[EntryAgreement](specs/EntryAgreement.antt) extracts each production
+and its child obligation from a local step and reconstructs a run
+given the production and the required child run.
+
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
 postcondition of `parse_statement`, including returns on child errors.

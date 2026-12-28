@@ -143,6 +143,11 @@ unique p i j l r =
     let heads : Starts false p → Head p = λ h. head cap ((binding p).0 h) in
     grind only (index p i l, index p j r, heads)
 
+pub nonempty : (p : Parser) (i : Target) → source.Route i p → ¬ (ts.EmptyStatement p.token.kind)
+nonempty p i d =
+    let heads : Starts false p → Head p = λ h. head cap ((binding p).0 h) in
+    grind only (index p i d, heads)
+
 nonblock : (p : Parser) (i : Target) → Route i p → ¬ (i ≡ braced)
 nonblock p i d eq = rw eq at d
 
