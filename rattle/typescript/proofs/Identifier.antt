@@ -3,6 +3,8 @@ mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ConstructorText as ctor
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.Utf8 as utf8
 use Rattle.seedbed_typescript.specs.Escapes as escapes
@@ -12,11 +14,11 @@ use Rattle.seedbed_typescript.specs.Quoted as quoted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
 
-from RattleGenerated.Prelude use Bool, List, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
+from RattleGenerated.Prelude use Bool, List, false, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
 from native.Bool use leb
-from native.List use get_elem?
+from native.List use get_elem?, get_or
 from std.Option use some
 from std.Path use refl
 
@@ -268,3 +270,35 @@ pub name-constructor_text-returns-clause-spelling :
 name-constructor_text-returns-clause-spelling known =
     (λ h. known.loop-i.invariant.2.1 (ctor.finish (grind) (grind)),
      λ h. grind only ((ctor.finished known.loop-i-test.is (known.loop-i.invariant.2.0 h)).1))
+
+pub lexer-scan-prove : needs.lexer-scan-prove-goal
+lexer-scan-prove known =
+    (grind, grind with_elements,
+     rule.letter {i = known.args.i} {c = get_or known.args.s.now known.args.i 0}
+        {w = 1} {issue = 0} rule.empty-name (grind with_elements)
+        (inr (grind with_elements, rule.ascii (grind) (grind with_elements), grind))
+        (grind) (grind with_elements) (grind with_elements) (grind) (grind) (grind with_elements),
+     λ lt. inl (grind with_elements))
+
+pub lexer-scan-prove-then-s-lt128 : needs.lexer-scan-prove-then-s-lt128-goal
+lexer-scan-prove-then-s-lt128 known =
+    scan.ascii-end (scan.narrow (grind)) (grind with_elements)
+
+pub lexer-scan-returns-then-s-ne92-clause-spelling :
+    needs.lexer-scan-returns-then-s-ne92-clause-spelling-goal
+lexer-scan-returns-then-s-ne92-clause-spelling known =
+    raw.exact (grind, grind, λ lt.
+        (grind, grind, grind, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements, grind with_elements, grind with_elements,
+         grind with_elements, grind with_elements,
+         λ _ _ _. (grind, λ _. (grind with_elements, λ _. (grind, inr (false,
+            grind with_elements, grind with_elements, grind with_elements, grind with_elements)))),
+         grind with_elements, grind with_elements))
+
+pub lexer-scan-returns-then-kind-lt80-clause-spelling :
+    needs.lexer-scan-returns-then-kind-lt80-clause-spelling-goal
+lexer-scan-returns-then-kind-lt80-clause-spelling known = raw.exact (grind with_elements)
+
+pub lexer-scan-returns-then-s-lt128-clause-spelling :
+    needs.lexer-scan-returns-then-s-lt128-clause-spelling-goal
+lexer-scan-returns-then-s-lt128-clause-spelling known = raw.exact (grind with_elements)

@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-use crate::ascii::{byte_at, is_start, newline, scan_space};
+use crate::ascii::{byte_at, is_start, lead, newline, scan_part, scan_space};
 use crate::kind::*;
 use crate::literal::{number, quoted};
 use crate::name::{decode, name};
@@ -8,6 +8,7 @@ use crate::punctuation::punctuation;
 
 ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.RawProof as raw };
 ghost { use Rattle.seedbed_typescript.specs.Rebuild as spans };
@@ -166,8 +167,45 @@ fn conflict(s: &[u8], start: usize) -> Token
     Token::bad(CONFLICT_MARKER_TRIVIA, start, i, 1185, start)
 }
 
+#[inline(always)]
 #[total]
 pub(crate) fn scan(s: &[u8], i: usize) -> Token
+    ensures {
+        result.start ≡ i × (i < length s.now →
+          i < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1))
+    }
+    ensures spelling { raw.Exact s.now i result }
+    ensures eof { length s.now ≤ i → result.end ≡ i × result.kind ≡ 1 }
+{
+    if i >= s.len() {
+        return Token::new(END_OF_FILE, i, i);
+    }
+    let kind = usize::from(lead(s[i]));
+    if kind == IDENTIFIER {
+        let end = scan_part(s, i + 1);
+        if end == s.len() || (s[end] < 128 && s[end] != b'\\') {
+            prove! { identifier.NameRun s.now i end 0 0 false };
+            return Token::new(keyword(&s[i..end]), i, end);
+        }
+    } else if kind == WHITESPACE_TRIVIA {
+        let end = scan_space(s, i);
+        if end == s.len() || s[end] < 128 {
+            prove! { lexeme.Space s.now i end };
+            return Token::new(kind, i, end);
+        }
+    } else if kind == DOT {
+        let next = byte_at(s, i + 1);
+        if next != b'.' && !next.is_ascii_digit() {
+            return Token::new(kind, i, i + 1);
+        }
+    } else if kind != UNKNOWN && kind < IDENTIFIER {
+        return Token::new(kind, i, i + 1);
+    }
+    general(s, i)
+}
+
+#[total]
+fn general(s: &[u8], i: usize) -> Token
     ensures {
         result.start ≡ i × (i < length s.now →
           i < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1))
@@ -247,7 +285,7 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
 
 #[cfg(test)]
 mod tests {
-    use super::{scan, tokenize};
+    use super::{general, scan, tokenize};
     use crate::kind::*;
 
     #[test]
@@ -299,6 +337,27 @@ mod tests {
         assert_eq!(tokens[2].kind, NEW_LINE_TRIVIA);
         assert_eq!(tokens[3].kind, NEW_LINE_TRIVIA);
         assert_eq!(tokens[4].start, input.len());
+    }
+
+    #[test]
+    fn fast_and_general_scans_agree_at_byte_boundaries() {
+        let mut b = 0u8;
+        loop {
+            for prefix in [b'a', b'.', b' ', b] {
+                let s = [prefix, b, b'.', b'0'];
+                let t = scan(&s, 0);
+                let u = general(&s, 0);
+                assert_eq!(t.kind, u.kind);
+                assert_eq!(t.start, u.start);
+                assert_eq!(t.end, u.end);
+                assert_eq!(t.code, u.code);
+                assert_eq!(t.offset, u.offset);
+            }
+            if b == 255 {
+                break;
+            }
+            b += 1;
+        }
     }
 
     #[test]
