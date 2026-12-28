@@ -4007,9 +4007,17 @@ loop initializer.
 the optional same-line `!`, the annotation and the initializer.
 [VariableListProduction](specs/VariableListProduction.antt) composes those
 items, requiring progress after commas. Each rule is equivalent in both
-directions to a recursive run, including failed child calls. A last item
-can leave a non-comma for its caller. For `var x y;` Rattle's semicolon
-check rejects `y`, while TypeScript expects a comma inside the list.
+directions to a recursive run, including failed child calls.
+[VariableListGrammar](specs/VariableListGrammar.antt) factors out the
+individual declarations. [VariableListAgreement](specs/VariableListAgreement.antt)
+proves that the grammar requests exactly the same ordered calls as the
+list derivation and reconstructs the list from those child runs.
+Reversing the definite assignment flag on just the failed declaration
+broke both proofs.
+
+The last item can leave a non-comma for its caller. For `var x y;`
+Rattle's semicolon check rejects `y`, while TypeScript expects a comma
+inside the list.
 The projection omits list flags and the recovery tree.
 
 [VariableResult](specs/VariableResult.antt) connects all five exits of
