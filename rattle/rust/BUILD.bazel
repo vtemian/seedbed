@@ -11,13 +11,16 @@ rattle_test(
     crate = ":seedbed_rust",
 )
 
-rattle_binary(
-    name = "tokens",
-    root = "examples/tokens.rt",
-    srcs = ["examples/tokens.rt"],
-    o3 = True,
-    fallback = False,
-    specs = [],
-    proofs = [],
-    deps = [":seedbed_rust", "@rattle//library/std"],
-)
+[
+    rattle_binary(
+        name = example,
+        root = "examples/%s.rt" % example,
+        srcs = ["examples/%s.rt" % example],
+        o3 = True,
+        fallback = False,
+        specs = [],
+        proofs = [],
+        deps = [":seedbed_rust", "@rattle//library/std"],
+    )
+    for example in ["tokens", "tree"]
+]
