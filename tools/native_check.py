@@ -378,7 +378,7 @@ def stream_loop(target, paths):
       WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest now.retry;"""),
                (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream",
                 "from Rattle.seedbed_python.specs.StreamNeeds use Needs as NeedsAt",
-                "from Rattle.seedbed_python.specs.AsciiSource use Ascii as AsciiChecked",
+                "from Rattle.seedbed_python.specs.NoAlias use Clear as AliasChecked",
                 "from Rattle.seedbed_python.specs.MixedStep use Mixed as MixedAt",
                 "from Rattle.seedbed_python.specs.ConversionStep use Converted as ConvertedAt",
                 "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
@@ -399,13 +399,13 @@ def stream_loop(target, paths):
     evidence = {f"-in_err-{name}": f"""(inl ({at}, known.in_err-{name}.field-0, {here},
         known.retry_fields-retry.result, {need}, {fault}, refl))""" for name, fault in faults.items()}
     end = "inr (grind default_tactic, "
-    ascii_test = ("subst (AsciiChecked known.args.source.now) {prefix}.if-ascii_source.is "
-                  "{prefix}.ascii_source.ensures.model")
+    alias_test = ("subst (AliasChecked known.args.source.now) {prefix}.if-no_alias.is "
+                  "{prefix}.no_alias.ensures.model")
     evidence["-then-waiting"] = f"({end}inl (known.if-waiting.is, grind default_tactic)))"
-    evidence["-then-ascii_source"] = f"""({end}inr (known.if-waiting.is,
-        inl (known.if-not-retry.is, {ascii_test.format(prefix="known")}, refl))))"""
+    evidence["-then-no_alias"] = f"""({end}inr (known.if-waiting.is,
+        inl (known.if-not-retry.is, {alias_test.format(prefix="known")}, refl))))"""
     visit = f"""({end}inr (known.if-waiting.is, inr (elim known.if-not-retry.branch [
-        | inl way ↦ inr (way.if-not-retry.is, {ascii_test.format(prefix="way")})
+        | inl way ↦ inr (way.if-not-retry.is, {alias_test.format(prefix="way")})
         | inr way ↦ inl way.if-not-retry.is ], known.check_fields.ensures.model))))"""
     paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "StreamLoop", "Finished", "end_stream", tuple(evidence), ("source.now", "tokens.now"),

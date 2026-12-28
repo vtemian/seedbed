@@ -352,7 +352,7 @@ fn constant_scalar(code: u32, first: u8) -> u8 {
     conversion_scalar(code, first)
 }
 
-fn constant_letter(source: &[u8], start: usize) -> (u8, usize) {
+pub(crate) fn constant_letter(source: &[u8], start: usize) -> (u8, usize) {
     let first = byte_at(source, start);
     if first < 0x80 {
         return (first, 1);

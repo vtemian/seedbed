@@ -5,6 +5,7 @@ from ml.Base.Nat use Nat-ble, Nat-pow
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con, Nat-le_of_ble-eq_true
 use ml.SeedbedPython.FunsPart001 as parser
 use ml.SeedbedPython.FunsPart022 as lexer
+use ml.SeedbedPython.FunsPart023 as literals
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -68,18 +69,20 @@ FUNCTIONS = (
     ("check", "fn is_hex_digit(byte: u8) -> bool", "lexer.seedbed_python-check-is_hex_digit", "hex", BOOL),
     ("lexer/number", "fn prefix_radix(byte: u8) -> Option<Radix>", "lexer.prefix_radix", "base", RADIX),
     ("lexer/string", "pub(super) fn prefix_letter(byte: u8) -> u8", "lexer.prefix_letter", "strings.letter", BYTE),
-    ("lexer/string", "fn literal(prefix: u8) -> Option<Literal>", "lexer.seedbed_python-lexer-string-literal",
+    ("lexer/string", "fn literal(prefix: u8) -> Option<Literal>", "literals.seedbed_python-lexer-string-literal",
      "strings.literal", LITERAL),
     ("lexer/string", "pub(crate) fn interpolation(prefix: u8) -> Option<(Interpolation, bool)>",
-     "lexer.interpolation", "strings.interpolation", INTERPOLATION),
+     "literals.interpolation", "strings.interpolation", INTERPOLATION),
 )
 
 
 CONSTANTS = {
-    "is_blank": ("form_feed",),
-    "prefix_letter": ("bytes", "seedbed_python-lexer-string-raw", "unicode", "format", "template"),
-    "literal": ("seedbed_python-lexer-string-raw", "unicode", "bytes", "bytes-raw"),
-    "interpolation": ("format", "seedbed_python-lexer-string-format-raw", "template", "template-raw"),
+    "is_blank": ("lexer.form_feed",),
+    "prefix_letter": ("lexer.bytes", "lexer.seedbed_python-lexer-string-raw", "lexer.unicode",
+                      "lexer.format", "lexer.template"),
+    "literal": ("lexer.seedbed_python-lexer-string-raw", "lexer.unicode", "lexer.bytes", "literals.bytes-raw"),
+    "interpolation": ("lexer.format", "literals.seedbed_python-lexer-string-format-raw",
+                      "lexer.template", "literals.template-raw"),
 }
 
 
@@ -88,7 +91,7 @@ def table(name, op, spec, output):
     args = f"{code} {project} {op}"
     unfold = ""
     if name in CONSTANTS:
-        unfold = "\nunfolding " + " ".join(f"lexer.{k}" for k in CONSTANTS[name])
+        unfold = "\nunfolding " + " ".join(CONSTANTS[name])
     cases = []
     for n in reversed(range(256)):
         value = witness.format(f"{spec} {n}")

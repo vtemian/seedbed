@@ -2,7 +2,7 @@
 
 use crate::PartialEq;
 use crate::error::ParseError;
-use crate::lexer::{byte_at, constant_name, conversion_letter, is_digit, is_quote};
+use crate::lexer::{byte_at, constant_letter, constant_name, conversion_letter, is_digit, is_quote};
 use crate::parser::action::widen;
 use crate::parser::{ParseBuffers, is_significant, parse_tracked, same_text};
 use crate::text::TextRange;
@@ -151,14 +151,51 @@ fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
 }
 
 #[total]
-fn ascii_source(source: &[u8]) -> bool {
-    let mut pos = 0;
+fn ascii_span(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() || start > end {
+        return false;
+    }
+    let mut pos = start;
     let mut clean = true;
-    while pos < source.len() {
+    while pos < end {
         clean = clean & (source[pos] < 128);
         pos += 1;
     }
     clean
+}
+
+#[total]
+fn no_alias_span(source: &[u8], start: usize, end: usize) -> bool {
+    if end > source.len() {
+        return false;
+    }
+    let mut pos = start;
+    while pos < end {
+        if source[pos] >= 128 {
+            let letter = constant_letter(source, pos);
+            if letter.0 < 128 {
+                return false;
+            }
+        }
+        pos += 1;
+    }
+    true
+}
+
+#[total]
+fn no_alias(source: &[u8]) -> bool {
+    let mut start = 0;
+    while start < source.len() {
+        let mut end = source.len();
+        if end - start > 256 {
+            end = start + 256;
+        }
+        if !ascii_span(source, start, end) && !no_alias_span(source, start, end) {
+            return false;
+        }
+        start = end;
+    }
+    true
 }
 
 #[inline(always)]
@@ -363,7 +400,7 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
         return Err(refuse(source.len()));
     }
     if !retry {
-        if ascii_source(source) {
+        if no_alias(source) {
             return Ok(());
         }
     }
@@ -1871,6 +1908,25 @@ mod tests {
         let offset = invalid.len() + 4;
         invalid.push_str(&digits(4301, '1'));
         assert!(refused_at(&invalid, offset));
+    }
+
+    #[test]
+    fn alias_checks_decode_across_scan_windows() {
+        let mut offset = 253;
+        while offset < 258 {
+            let mut alias = digits(offset - 4, ' ');
+            alias.push_str("Ｎone\n");
+            assert!(!super::no_alias(alias.as_bytes()));
+            assert!(refused_at(&alias, offset));
+            let mut ordinary = digits(offset - 4, ' ');
+            ordinary.push_str("π\n");
+            assert!(super::no_alias(ordinary.as_bytes()));
+            assert!(accepted(&ordinary));
+            offset += 1;
+        }
+        assert!(super::no_alias("café = True\n".as_bytes()));
+        assert!(!super::no_alias("Nonｅ".as_bytes()));
+        assert!(refused_at("π = f'{x:{y:{z=}}}'\n", 16));
     }
 
     #[test]

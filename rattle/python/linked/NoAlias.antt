@@ -1,0 +1,133 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-of_nat
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart022 use no_alias, no_alias_loop as loop, no_alias_loop-proof_1
+from ml.SeedbedPython.FunsPart023 use no_alias_loop-eq_def as unrolled
+from Rattle.seedbed_python.specs.AliasSpan use Clear as Unchanged, clean as no_alias_span
+from Rattle.seedbed_python.specs.AsciiSource use Ascii, clean as ascii_span
+from Rattle.seedbed_python.specs.ByteTests use byte, source
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use below
+from Rattle.seedbed_python.specs.Items use difference, slice_size
+from Rattle.seedbed_python.specs.Newlines use add
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub clean : Bytes → Run Bool-coded
+clean = no_alias
+
+abbrev pub Clear : List ℕ → Bool → Type 0
+Clear xs b = (src : Bytes) → xs ≡ source src → clean src ≡ flag b
+
+abbrev pub Walk : List ℕ → ℕ → Type 0
+Walk xs i = (src : Bytes) → xs ≡ source src → (p : Count) × (i ≡ count p) × (clean src ≡ loop src p)
+
+abbrev Window : List ℕ → ℕ → ℕ → Type 0
+Window xs i e = (i < length xs) × (((256 < length xs - i) × (e ≡ i + 256)) ⊎
+    ((¬ 256 < length xs - i) × (e ≡ length xs)))
+
+abbrev width : Count
+width = Usize-of_nat 256 no_alias_loop-proof_1
+
+abbrev after_wide : Bytes → Count → Bool → Run Bool-coded
+after_wide src q b = when Bool-coded b (loop src q) (flag false)
+
+mod _ (src : Bytes) (p : Count) where
+  abbrev last : Count
+  last = Slice-len ⦃cα = byte_code⦄ src
+
+  abbrev after_ascii : Count → Bool → Run Bool-coded
+  after_ascii q b = when Bool-coded b (loop src q)
+      (bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (no_alias_span src p q) (after_wide src q))
+
+  abbrev scan : Count → Run Bool-coded
+  scan q = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (ascii_span src p q) (after_ascii q)
+
+  abbrev extend : Run index_code
+  extend = UScalar-add {ty = UScalarTy-Usize-con} p width
+
+  abbrev rest : Run index_code
+  rest = returned ⦃cα = index_code⦄ last
+
+  abbrev limit : Count → Run Bool-coded
+  limit n = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+      (ite (Nat-Ltᵖ 256 (count n)) ⦃h = Nat-dec_lt 256 (count n)⦄ extend rest) scan
+
+  abbrev measure : Run Bool-coded
+  measure = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+      (UScalar-sub {ty = UScalarTy-Usize-con} last p) limit
+
+  inside : count p < count last → loop src p ≡ measure
+  inside h = unrolled src p ∙ chosen (Nat-Ltᵖ (count p) (count last)) (Nat-dec_lt (count p) (count last))
+      (below p last) measure (flag true) h
+
+  outside : ¬ count p < count last → loop src p ≡ flag true
+  outside h = unrolled src p ∙ skipped (Nat-Ltᵖ (count p) (count last)) (Nat-dec_lt (count p) (count last))
+      (below p last) measure (flag true) h
+
+  window : (xs : List ℕ) (i e : ℕ) → xs ≡ source src → i ≡ count p → Window xs i e →
+      (q : Count) × (e ≡ count q) × (loop src p ≡ scan q)
+  window xs i e text pos h =
+      let len = ap length (text ∙ raw src) ∙ slice_size byte_code byte src in
+      let lt : count p < count last = grind only (h.0, len, pos) in
+      let d = difference last p (grind only lt) in
+      let path = inside lt ∙ advance index_code Bool-coded _ d.0 limit d.1 in
+      let P = Nat-Ltᵖ 256 (count d.0) in
+      let test = Nat-dec_lt 256 (count d.0) in
+      let code = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+      elim h.1 [
+        | inl long ↦
+            let size : count width ≡ 256 = refl in
+            let q = add src p width (grind only (long.0, text, pos, size)) in
+            let big = to_lt 256 (count d.0) (grind only (long.0, d.2, pos, len)) in
+            (q.0, long.1 ∙ ap (λ k. k + 256) pos ∙ q.2,
+                path ∙ advance index_code Bool-coded _ q.0 scan
+                    (ite-eq_left P test big (Run index_code) code extend rest ∙ q.1))
+        | inr short ↦
+            (last, short.1 ∙ len, path ∙ advance index_code Bool-coded _ last scan
+                (ite-eq_right P test (λ v. short.0 (grind only (from_lt 256 (count d.0) v, d.2, pos, len)))
+                    (Run index_code) code extend rest))
+      ]
+
+pub window_begin : (xs : List ℕ) → Walk xs 0
+window_begin xs src text = (first, refl, refl)
+
+pub window_more : (xs : List ℕ) (i e : ℕ) → Walk xs i → Window xs i e →
+    (Ascii xs i e true ⊎ (Ascii xs i e false × Unchanged xs i e true)) → Walk xs e
+window_more xs i e h span good src text =
+    let w = h src text in
+    let q = window src w.0 xs i e text w.1 span in
+    (q.0, q.1, w.2 ∙ q.2 ∙ elim good [
+      | inl fast ↦ advance Bool-coded Bool-coded _ true (after_ascii src w.0 q.0) (fast src w.0 q.0 text w.1 q.1)
+      | inr wide ↦ advance Bool-coded Bool-coded _ false (after_ascii src w.0 q.0) (wide.0 src w.0 q.0 text w.1 q.1) ∙
+          advance Bool-coded Bool-coded _ true (after_wide src q.0) (wide.1 src w.0 q.0 text w.1 q.1)
+    ])
+
+abbrev Finish : List ℕ → Bool → ℕ → Type 0
+Finish xs b i = ((e : ℕ) × Window xs i e × Ascii xs i e false × Unchanged xs i e false × (b ≡ false)) ⊎
+    ((¬ i < length xs) × (b ≡ true))
+
+pub window_end : (xs : List ℕ) (b : Bool) (i : ℕ) → Walk xs i → Finish xs b i → Clear xs b
+window_end xs b i h (inl (e, span, wide, changed, eq)) src text =
+    let w = h src text in
+    let q = window src w.0 xs i e text w.1 span in
+    w.2 ∙ q.2 ∙ advance Bool-coded Bool-coded _ false (after_ascii src w.0 q.0) (wide src w.0 q.0 text w.1 q.1) ∙
+        advance Bool-coded Bool-coded _ false (after_wide src q.0) (changed src w.0 q.0 text w.1 q.1) ∙ ap flag (sym eq)
+window_end xs b i h (inr (done, eq)) src text =
+    let w = h src text in
+    let len = ap length (text ∙ raw src) ∙ slice_size byte_code byte src in
+    w.2 ∙ outside src w.0 (grind only (done, len, w.1)) ∙ ap flag (sym eq)

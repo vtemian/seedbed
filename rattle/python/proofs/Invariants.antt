@@ -111,10 +111,22 @@ check-check_stream = record {
   loop-index-measure = λ now. length now.tokens - now.index;
 }
 
-abbrev pub check-ascii_source {𝓁} : parser_frames.check-ascii_source-given {𝓁, _}
-check-ascii_source = record {
-  loop-pos = λ now. Unit {0};
-  loop-pos-measure = λ now. length now.source - now.pos;
+abbrev pub check-ascii_span {𝓁} : parser_frames.check-ascii_span-given {𝓁, _}
+check-ascii_span = record {
+  loop-pos = λ now. now.args.end ≤ length now.source.now;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-no_alias_span {𝓁} : parser_frames.check-no_alias_span-given {𝓁, _}
+check-no_alias_span = record {
+  loop-pos = λ now. now.args.end ≤ length now.source.now;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-no_alias {𝓁} : parser_frames.check-no_alias-given {𝓁, _}
+check-no_alias = record {
+  loop-start = λ now. Unit {0};
+  loop-start-measure = λ now. length now.source - now.start;
 }
 
 abbrev pub check-string_prefix {𝓁} : parser_frames.check-string_prefix-given {𝓁, _}

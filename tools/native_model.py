@@ -28,6 +28,7 @@ import native_file
 import native_guards
 import native_keywords
 import native_lists
+import native_no_alias
 import native_no_escape
 import native_nodes
 import native_opening
@@ -89,17 +90,17 @@ ROOTS = (
     ("Proofs.Lexical.Decode", "second_in_range_iff"),
     ("Proofs.Lexical.StartState", "has_bom_eq"),
     ("Proofs.Lexical.StartState", "bom_get_d"),
-    ("SeedbedPython.FunsPart022", "lex-newline"),
+    ("SeedbedPython.FunsPart023", "lex-newline"),
     ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
     ("Proofs.Lexical.LineBlanks", "newline_at"),
-    ("SeedbedPython.FunsPart022", "lex-comment"),
+    ("SeedbedPython.FunsPart023", "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
     ("SeedbedPython.FunsPart022", "seedbed_python-lexer-emit"),
     ("SeedbedPython.FunsPart001", "is_continuation"),
-    ("SeedbedPython.FunsPart022", "interpolation"),
+    ("SeedbedPython.FunsPart023", "interpolation"),
     ("SeedbedPython.FunsPart022", "prefix_letter"),
     ("SeedbedPython.FunsPart022", "prefix_radix"),
-    ("SeedbedPython.FunsPart022", "seedbed_python-lexer-string-literal"),
+    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-string-literal"),
     ("Proofs.Lexical.Decode", "byte_at_get_d"),
     ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
     ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
@@ -3034,7 +3035,7 @@ def conversion_letter(target):
 
 def constant_letter(target):
     link_letter(target, "constant", CONSTANT_LETTERS, "Constant", "ConstantLetter",
-                "known.conversion_scalar.ensures.model", "")
+                "known.conversion_scalar.ensures.model", "pub(crate) ")
 
 
 
@@ -9020,7 +9021,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "Bypass", "Skip", "BareName", "KeywordGate", "PatternMark", "ListEqual", "StatementEntry", "StatementItems", "OneBatch",
-               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
+               "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "NoEscape", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "AsciiSource", "AliasSpan", "NoAlias", "StreamNeeds", "ConstantWord", "ConstantName", "FieldStep", "FieldVisit", "FieldLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
         "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
     "VisitOps", "MarkScan", "ComplexParts", "WholeCheck", "WholeCorrect", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -9381,6 +9382,7 @@ def assemble(folder, result, target, *, keyword_table, select_sign):
     native_check.token_pass(target, paths)
     native_fields.attach(target, paths)
     native_ascii_source.attach(target, paths)
+    native_no_alias.attach(target, paths)
     native_check.tree_views(target, paths)
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)

@@ -4093,7 +4093,8 @@ whether it saw an equals sign inside an interpolated string.
 `retry_fields` tests the token kind only at positive string depth.
 Leaving a string preserves an earlier hit. After the literal checks
 succeed, `check_stream` runs `check_fields` if it saw such a sign
-or the input contains non-ASCII bytes. On failure, `check_literals`
+or a non-ASCII character can supply a letter of a constant name.
+On failure, `check_literals`
 runs the four checks in order before `check_fields` to preserve diagnostic
 priority even when a field error occurs earlier in the file.
 
@@ -4103,8 +4104,11 @@ conversion still needs the next token, even if it is a short number.
 `Proofs.CheckStream` relates the string
 depth to the field stack for arbitrary token slices. An equals sign
 outside a string cannot introduce a debug field. `Proofs.AsciiSource`
-rules out constant aliases in ASCII input. The linked proofs follow
-both decisions and the full retry path.
+rules out constant aliases when `no_alias` succeeds. It checks 256 bytes
+at a time. Within a window containing non-ASCII bytes, `no_alias_span`
+decodes against the whole source so a character that crosses the boundary
+is still checked. `linked/AsciiSource.antt`, `linked/AliasSpan.antt` and
+`linked/NoAlias.antt` cover the two scans and the window loop.
 
 `linked/NoEscape.antt` covers the fast scan for backslashes. For an
 in-bounds span of at least 32 bytes it checks every byte. A backslash,

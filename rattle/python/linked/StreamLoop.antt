@@ -21,7 +21,6 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.CheckLoop as walk
 use Rattle.seedbed_python.specs.FieldLoop as fields
-from Rattle.seedbed_python.specs.AsciiSource use Ascii, clean as ascii_source
 from Rattle.seedbed_python.specs.ByteTests use source as raw
 from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean, verdict, rejected, refusal
 from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
@@ -36,6 +35,7 @@ from Rattle.seedbed_python.specs.Items use slice_size, item, increment
 from Rattle.seedbed_python.specs.Lookahead use Run
 from Rattle.seedbed_python.specs.MixedStep use Mixed
 from Rattle.seedbed_python.specs.NestSteps use Token, nest_code, pair
+from Rattle.seedbed_python.specs.NoAlias use Clear as NoAlias, clean as no_alias
 from Rattle.seedbed_python.specs.PrefixFlags use flag, when
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
@@ -267,7 +267,7 @@ mod _ (src : Bytes) (ts : Tokens) where
   abbrev finish : Bool → Bool → Check
   finish waiting retry = when (code unit) waiting (final src record { waiting = true; stop = first })
       (when (code unit) retry (check_fields src ts)
-          (bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (ascii_source src) quick))
+          (bind ⦃cα = Bool-coded⦄ ⦃cβ = code unit⦄ (no_alias src) quick))
 
 abbrev inspect : Bytes → Tokens → Mode → Bang → Nest → Bool → Count → Check
 inspect src ts r b n retry j = bind ⦃cα = model.Token-coded⦄ ⦃cβ = code unit⦄
@@ -343,8 +343,8 @@ Finished xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts �
 abbrev Completion : List ℕ → Stream → Verdict → Bool → Bool → Type 0
 Completion xs ts out waiting retry =
     ((waiting ≡ true) × (out ≡ Err (rt.error-ParseError.InvalidSyntax (length xs)))) ⊎
-    ((waiting ≡ false) × (((retry ≡ false) × Ascii xs true × (out ≡ Ok tt)) ⊎
-        (((retry ≡ true) ⊎ ((retry ≡ false) × Ascii xs false)) × fields.Finished xs ts out)))
+    ((waiting ≡ false) × (((retry ≡ false) × NoAlias xs true × (out ≡ Ok tt)) ⊎
+        (((retry ≡ true) ⊎ ((retry ≡ false) × NoAlias xs false)) × fields.Finished xs ts out)))
 
 completed : (xs : List ℕ) (ts : Stream) (out : Verdict) (waiting retry : Bool) →
     Completion xs ts out waiting retry → (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
@@ -353,9 +353,9 @@ completed xs ts out waiting retry (inl (wait, eq)) src input text same =
     let z = ended src record { waiting = true; stop = first } in
     (z.0, ap (λ b. finish src input b retry) wait ∙ z.1,
         eq ∙ ap (λ ys. Err (rt.error-ParseError.InvalidSyntax (length ys))) text ∙ z.2)
-completed xs ts out waiting retry (inr (done, inl (fast, ascii, eq))) src input text same =
+completed xs ts out waiting retry (inr (done, inl (fast, safe, eq))) src input text same =
     (success Unit-unit, (λ i. finish src input (done i) (fast i)) ∙
-        advance Bool-coded (code unit) _ true (quick src input) (ascii src text), eq)
+        advance Bool-coded (code unit) _ true (quick src input) (safe src text), eq)
 completed xs ts out waiting retry (inr (done, inr (inl wide, visit))) src input text same =
     let z = visit src input text same in
     (z.0, (λ i. finish src input (done i) (wide i)) ∙ z.1, z.2)

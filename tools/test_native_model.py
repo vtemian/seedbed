@@ -678,7 +678,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(1, proof.count("\ncheck-check_stream-loop-index-preserved known ="))
         self.assertEqual(1, proof.count("skip_stream known.args.source.now"))
         self.assertIn("elim known.if-not-retry.branch", proof)
-        self.assertIn("known.ascii_source.ensures.model", proof)
+        self.assertIn("known.no_alias.ensures.model", proof)
         self.assertIn("known.check_fields.ensures.model", proof)
         self.assertNotIn("check-check_stream-returns-then-retry_fields", proof)
         for branch in ("run", "bang", "escape_token", "int_digits_step"):
@@ -704,10 +704,13 @@ class ImplementationLinks(unittest.TestCase):
         native_check.token_pass(self.root, native_model.paths)
         native_model.native_fields.attach(self.root, native_model.paths)
         native_model.native_ascii_source.attach(self.root, native_model.paths)
+        native_model.native_no_alias.attach(self.root, native_model.paths)
         linked = (self.root / "src/check.rt").read_text()
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
         for contract in ("exact { checkchain.Checked source.now tokens.now result }",
-                         "model { asciisource.Ascii source.now result }",
+                         "model { asciisource.Ascii source.now start end result }",
+                         "model { aliasspan.Clear source.now start end result }",
+                         "model { noalias.Clear source.now result }",
                          "model { fieldstep.Step source.now tok fields result }",
                          "model { fieldvisit.Needs source.now tok pending result }",
                          "model { fieldloop.Finished source.now tokens.now result }"):
@@ -721,9 +724,12 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known = end_fields "), 2)
         self.assertEqual(proof.count("known = checked_tokens "), 3)
         self.assertEqual(proof.count("known.check_stream.ensures.model"), 3)
-        self.assertIn("WalkAscii now.source.now now.pos now.clean", (self.root / "proofs/Invariants.antt").read_text())
-        for step in ("ascii_begin", "ascii_more", "ascii_end"):
-            self.assertEqual(1, proof.count(f"known = {step} "))
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        for walk in ("WalkAscii", "WalkAlias", "WalkWindow"):
+            self.assertEqual(2, invariants.count(walk))
+        for name, exits in (("ascii", 2), ("alias", 3), ("window", 2)):
+            for step, count in (("begin", 1), ("more", 1), ("end", exits)):
+                self.assertEqual(count, proof.count(f"{name}_{step} known.args.source.now"))
         self.assertIn("known.constant_name.ensures.model", proof)
         self.assertIn("known.check_fields.ensures.model", proof)
 
@@ -5297,7 +5303,10 @@ class ImplementationLinks(unittest.TestCase):
             (self.root / path).write_text(sources[file])
         native_bytes.attach(self.root, native_model.paths)
         tables = (self.root / "specs/ByteResults.antt").read_text()
-        self.assertIn("lexer.seedbed_python-lexer-string-format-raw", tables)
+        self.assertIn("use ml.SeedbedPython.FunsPart023 as literals", tables)
+        self.assertIn("literals.seedbed_python-lexer-string-format-raw", tables)
+        self.assertIn("literals.bytes-raw", tables)
+        self.assertIn("literals.template-raw", tables)
         dispatch = (self.root / "specs/DispatchTable.antt").read_text()
         self.assertIn("lex_token src s ≡", dispatch)
         self.assertIn("(Slice-index_usize ⦃cα = byte_code⦄ src s.pos) (route src s)", dispatch)

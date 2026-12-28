@@ -1,0 +1,126 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use constant_letter, no_alias_span, no_alias_span_loop as loop
+from ml.SeedbedPython.FunsPart022 use no_alias_span_loop-eq_def as unrolled
+from Rattle.seedbed_python.specs.AsciiSource use fits, past
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckTests use chosen, skipped
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionLetter use pair, ConstantLetter
+from Rattle.seedbed_python.specs.ConversionName use at_most, below
+from Rattle.seedbed_python.specs.Items use increment, item
+from Rattle.seedbed_python.specs.Lookahead use Run
+from Rattle.seedbed_python.specs.PrefixFlags use flag
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use count, Count, index_code
+from RattleGenerated.Prelude use List, length, Some, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub clean : Bytes → Count → Count → Run
+clean = no_alias_span
+
+abbrev pub Clear : List ℕ → ℕ → ℕ → Bool → Type 0
+Clear xs start e b = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    clean src p q ≡ flag b
+
+abbrev pub Walk : List ℕ → ℕ → ℕ → ℕ → Type 0
+Walk xs start e i = (src : Bytes) (p q : Count) → xs ≡ source src → start ≡ count p → e ≡ count q →
+    (j : Count) × (i ≡ count j) × (clean src p q ≡ loop src q j)
+
+pub alias_begin : (xs : List ℕ) (start e : ℕ) → e ≤ length xs → Walk xs start e start
+alias_begin xs start e h src p q text lo hi = (p, lo, fits xs e src q text hi (loop src q p) h)
+
+abbrev Read : List ℕ → ℕ → ℕ → ℕ → Type 0
+Read xs i e n = i < e × i < length xs × get_elem? xs i ≡ Some n
+
+mod _ (src : Bytes) (q p : Count) where
+  abbrev next : Run
+  next = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (loop src q)
+
+  abbrev test : Byte → Run
+  test y = ite (Nat-Ltᵖ (byte y) 128) ⦃h = Nat-dec_lt (byte y) 128⦄ (flag false) next
+
+  abbrev classify : Run
+  classify = bind ⦃cα = pair⦄ ⦃cβ = Bool-coded⦄ (constant_letter src p) (λ v. test v.0)
+
+  abbrev inspect : Byte → Run
+  inspect x = ite (Nat-Leᵖ 128 (byte x)) ⦃h = Nat-dec_le 128 (byte x)⦄ classify next
+
+  abbrev read : Run
+  read = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) inspect
+
+  outside : ¬ count p < count q → loop src q p ≡ flag true
+  outside h = unrolled src q p ∙ skipped (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q))
+      (below p q) read (flag true) h
+
+  inside : (xs : List ℕ) (i e n : ℕ) → xs ≡ source src → i ≡ count p → e ≡ count q → Read xs i e n →
+      (x : Byte) × (n ≡ byte x) × (loop src q p ≡ inspect x)
+  inside xs i e n text at hi h =
+      let bytes = text ∙ raw src in
+      let x = item byte_code byte src p (grind only (h.1, at, bytes)) in
+      (x.0, (grind only (h.2, bytes, at, x.2)), unrolled src q p ∙
+          chosen (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q)) (below p q)
+            read (flag true) (grind only (h.0, at, hi)) ∙ advance byte_code Bool-coded _ x.0 inspect x.1)
+
+  wide : (xs : List ℕ) (i : ℕ) (x : Byte) (v : ℕ × ℕ) → xs ≡ source src → i ≡ count p →
+      128 ≤ byte x → ConstantLetter xs i v → (y : Byte) × (v.0 ≡ byte y) × (inspect x ≡ test y)
+  wide xs i x v text at big letter =
+      let y = letter src p text at in
+      (y.0.0, (λ j. (y.2 j).0),
+        chosen (Nat-Leᵖ 128 (byte x)) (Nat-dec_le 128 (byte x)) (at_most 128 (byte x)) classify next big ∙
+        advance pair Bool-coded _ y.0 (λ v. test v.0) y.1)
+
+  pass : (x : Byte) → 128 ≤ byte x → test x ≡ next
+  pass x h = skipped (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128) {A = byte x < 128}
+      (from_lt (byte x) 128, to_lt (byte x) 128) (flag false) next (grind only h)
+
+  fail : (x : Byte) → byte x < 128 → test x ≡ flag false
+  fail x = chosen (Nat-Ltᵖ (byte x) 128) (Nat-dec_lt (byte x) 128) {A = byte x < 128}
+      (from_lt (byte x) 128, to_lt (byte x) 128) (flag false) next
+
+abbrev Keep : List ℕ → ℕ → ℕ → Type 0
+Keep xs i n = (n < 128) ⊎ ((128 ≤ n) × (v : ℕ × ℕ) × ConstantLetter xs i v × 128 ≤ v.0)
+
+pub alias_more : (xs : List ℕ) (start e i j n : ℕ) → Walk xs start e i → Read xs i e n → Keep xs i n →
+    j ≡ i + 1 → Walk xs start e j
+alias_more xs start e i j n h found keep pos src p q text lo hi =
+    let a = h src p q text lo hi in
+    let x = inside src q a.0 xs i e n text a.1 hi found in
+    let k = increment byte_code byte src a.0 (grind only (found.1, a.1, text ∙ raw src)) in
+    let go : inspect src q a.0 x.0 ≡ next src q a.0 = elim keep [
+      | inl low ↦ skipped (Nat-Leᵖ 128 (byte x.0)) (Nat-dec_le 128 (byte x.0)) (at_most 128 (byte x.0))
+          (classify src q a.0) (next src q a.0) (grind only (x.1, low))
+      | inr high ↦
+          let y = wide src q a.0 xs i x.0 high.1 text a.1 (grind only (high.0, x.1)) high.2 in
+          y.2 ∙ pass src q a.0 y.0 (grind only (high.3, y.1))
+    ] in
+    (k.0, pos ∙ (λ t. a.1 t + 1) ∙ k.2, a.2 ∙ x.2 ∙ go ∙
+        advance index_code Bool-coded _ k.0 (loop src q) k.1)
+
+abbrev Ending : List ℕ → ℕ → ℕ → Bool → Type 0
+Ending xs start e b = ((length xs < e) × (b ≡ false)) ⊎
+    ((i : ℕ) × Walk xs start e i × (((¬ i < e) × (b ≡ true)) ⊎
+        ((n : ℕ) × Read xs i e n × (128 ≤ n) × (v : ℕ × ℕ) × ConstantLetter xs i v × (v.0 < 128) × (b ≡ false))))
+
+pub alias_end : (xs : List ℕ) (start e : ℕ) (b : Bool) → Ending xs start e b → Clear xs start e b
+alias_end xs start e b ending src p q text lo hi = elim ending [
+    | inl z ↦ past xs e src q text hi (loop src q p) z.0 ∙ ap flag (sym z.1)
+    | inr z ↦
+        let a = z.1 src p q text lo hi in
+        a.2 ∙ elim z.2 [
+          | inl done ↦ outside src q a.0 (grind only (done.0, hi, a.1)) ∙ ap flag (sym done.1)
+          | inr bad ↦
+              let x = inside src q a.0 xs z.0 e bad.0 text a.1 hi bad.1 in
+              let y = wide src q a.0 xs z.0 x.0 bad.3 text a.1 (grind only (bad.2, x.1)) bad.4 in
+              x.2 ∙ y.2 ∙ fail src q a.0 y.0 (grind only (bad.5, y.1)) ∙ ap flag (sym bad.6)
+        ]
+  ]

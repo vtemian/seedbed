@@ -105,7 +105,7 @@ theorem needs_check_spec (source : Slice U8) (t : token.Token) (run : check.Run)
 open Spec.Check (FieldState fieldsBad fieldStep stackStep thirdField)
 
 theorem field_step_clear (src : List Nat) (t : Spec.Tok) (s : FieldState) (st : List Bool)
-    (ascii : ∀ i j, Spec.constantName src i j = false)
+    (plain : ∀ i j, Spec.constantName src i j = false)
     (hp : s.pending = false) (hlen : s.bases.length = st.length)
     (hz : t.kind = .Equal → s.bases = []) :
     ∃ n, fieldStep src s t = some n ∧ n.pending = false ∧
@@ -114,7 +114,7 @@ theorem field_step_clear (src : List Nat) (t : Spec.Tok) (s : FieldState) (st : 
     by_cases h : t.kind = .Equal
     · simp [thirdField, hz h]
     · simp [beq_eq_decide, h]
-  simp only [fieldStep, hp, Bool.false_and, ascii, Bool.false_eq_true, ↓reduceIte, clear,
+  simp only [fieldStep, hp, Bool.false_and, plain, Bool.false_eq_true, ↓reduceIte, clear,
     stackStep, Bool.or_eq_true, beq_iff_eq]
   split
   next h => simp [h, hlen]
@@ -141,10 +141,10 @@ theorem clear_cons (source : Slice U8) (tokens : Slice token.Token) (nest next :
     (he : check.escape_token source t nest = ok (.Ok (), next))
     (tail : ClearFields source tokens next flag i) :
     ClearFields source tokens nest retry index := by
-  rcases tail with safe | ⟨off, ascii, tail⟩
+  rcases tail with safe | ⟨off, plain, tail⟩
   · exact .inl safe
   obtain ⟨prev, here⟩ := hz off
-  refine .inr ⟨prev, ascii, ?_⟩
+  refine .inr ⟨prev, plain, ?_⟩
   intro s st hp hl inv bound
   have read := Slice.index_usize_spec tokens index hlt
   rw [ht, WP.spec_ok] at read
@@ -165,7 +165,7 @@ theorem clear_cons (source : Slice U8) (tokens : Slice token.Token) (nest next :
       apply List.length_eq_zero_iff.mp
       rw [hl, inv.2, here h]
       simp
-    obtain ⟨n, hn, p, l⟩ := field_step_clear _ _ s st ascii hp hl empty
+    obtain ⟨n, hn, p, l⟩ := field_step_clear _ _ s st plain hp hl empty
     rw [List.singleton_append, fieldsBad, hn]
     exact done n p l
   next hs =>
@@ -275,7 +275,7 @@ theorem check_stream_loop_eq (source : Slice U8) (tokens : Slice token.Token)
     split
     · exact fallback
     next skip =>
-      step with ascii_source_eq source as ⟨ascii, ha⟩
+      step with no_alias_eq source as ⟨plain, ha⟩
       split
       next yes =>
         rw [WP.spec_ok]
