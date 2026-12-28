@@ -1,6 +1,8 @@
 use crate::kind::*;
 use crate::number::number;
 
+mod string;
+
 #[derive(Clone, Copy)]
 pub struct Token {
     pub kind: usize,
@@ -166,17 +168,6 @@ fn code(s: &[u8], i: usize, property: bool) -> Token {
     if b == b'(' {
         if let Some(t) = cast(s, i) { return t; }
     }
-    let mut q = i;
-    if matches!(b, b'b' | b'B') && !property { q += 1; }
-    if matches!(at(s, q), b'\'' | b'"') {
-        let mut end = q + 1;
-        while end < s.len() {
-            if s[end] == s[q] { return Token::new(T_CONSTANT_ENCAPSED_STRING, i, end + 1); }
-            if s[end] == b'\\' && end + 1 < s.len() { end += 1; }
-            end += 1;
-        }
-        return Token::new(T_ENCAPSED_AND_WHITESPACE, i, end);
-    }
     if first(b) || b == b'\\' { return name(s, i, property); }
     if b == b'&' && c != b'=' && c != b'&' {
         let next = skip(s, i + 1);
@@ -194,15 +185,21 @@ fn code(s: &[u8], i: usize, property: bool) -> Token {
 pub fn tokenize(source: &[u8]) -> Vec<Token> {
     let mut tokens = Vec::new();
     let mut script = false;
+    let mut modes = Vec::new();
     let mut property = false;
     let mut halt = 0usize;
     let mut i = 0;
     while i < source.len() {
         let token = if !script {
             html(source, i)
+        } else if let Some(t) = string::resume(source, i, &mut modes) {
+            t
         } else if let Some(t) = trivia(source, i) {
             t
+        } else if let Some(t) = string::open(source, i, property, &mut modes) {
+            t
         } else {
+            string::brace(source[i], &mut modes);
             code(source, i, property)
         };
         tokens.push(token);

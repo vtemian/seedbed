@@ -18,7 +18,7 @@ fn digits(s: &[u8], mut i: usize, base: usize) -> usize {
     i
 }
 
-pub(crate) fn number(s: &[u8], start: usize) -> Token {
+fn radix(s: &[u8], start: usize) -> usize {
     let mut base = 10;
     if s[start] == b'0' {
         base = match at(s, start + 1).to_ascii_lowercase() {
@@ -29,6 +29,16 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token {
         };
         if digit(at(s, start + 2)) >= base { base = 10; }
     }
+    base
+}
+
+pub(crate) fn integer_end(s: &[u8], start: usize) -> usize {
+    let base = radix(s, start);
+    digits(s, if base == 10 { start } else { start + 2 }, base)
+}
+
+pub(crate) fn number(s: &[u8], start: usize) -> Token {
+    let mut base = radix(s, start);
     let mut i = if base == 10 { start } else { start + 2 };
     let mut end = digits(s, i, base);
     if base == 10 {
