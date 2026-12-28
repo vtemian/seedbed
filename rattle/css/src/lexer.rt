@@ -3,6 +3,7 @@
 use crate::kind::*;
 use crate::name::{after_space, at, letter, name_end, newline, scalar, space, spells, starts_name, valid_escape};
 
+ghost { use Rattle.seedbed_css.specs.Lexeme as lex };
 ghost { use Rattle.seedbed_css.specs.Tokens as stream };
 
 #[derive(Clone, Copy)]
@@ -16,6 +17,7 @@ pub struct Token {
 fn spaces(s: &[u8], start: usize) -> usize
     requires { start ≤ length s.now }
     ensures { start ≤ result × result ≤ length s.now }
+    ensures exact { result ≡ lex.spaces s.now start }
 {
     let mut i = start;
     while i < s.len() && space(s[i]) {
@@ -28,6 +30,7 @@ fn spaces(s: &[u8], start: usize) -> usize
 fn comment(s: &[u8], start: usize) -> usize
     requires { start ≤ length s.now }
     ensures { start ≤ result × result ≤ length s.now }
+    ensures exact { result ≡ lex.comment s.now start }
 {
     let mut i = start;
     while i < s.len() {
@@ -43,6 +46,7 @@ fn comment(s: &[u8], start: usize) -> usize
 fn quoted(s: &[u8], start: usize) -> (usize, usize)
     requires { start < length s.now }
     ensures { start < result.1 × result.1 ≤ length s.now × ¬ (result.0 ≡ 1) }
+    ensures exact { result ≡ lex.quoted s.now start }
 {
     let mut i = start + 1;
     while i < s.len() {
@@ -69,6 +73,7 @@ fn quoted(s: &[u8], start: usize) -> (usize, usize)
 fn url(s: &[u8], start: usize) -> (usize, usize)
     requires { start ≤ length s.now }
     ensures { start ≤ result.1 × result.1 ≤ length s.now × ¬ (result.0 ≡ 1) }
+    ensures exact { result ≡ lex.url s.now start }
 {
     let mut i = spaces(s, start);
     if matches!(at(s, i), b'"' | b'\'') {
@@ -101,6 +106,7 @@ fn url(s: &[u8], start: usize) -> (usize, usize)
 fn digits(s: &[u8], start: usize) -> usize
     requires { start ≤ length s.now }
     ensures { start ≤ result × result ≤ length s.now }
+    ensures exact { result ≡ lex.digits s.now start }
 {
     let mut i = start;
     while i < s.len() && s[i].is_ascii_digit() {
@@ -113,6 +119,7 @@ fn digits(s: &[u8], start: usize) -> usize
 fn numeric(s: &[u8], first_digit: usize, fraction: bool) -> (usize, usize)
     requires { first_digit < length s.now }
     ensures { first_digit < result.1 × result.1 ≤ length s.now × ¬ (result.0 ≡ 1) }
+    ensures exact { result ≡ lex.numeric s.now first_digit fraction }
 {
     let mut i = digits(s, first_digit + 1);
     if !fraction && i + 1 < s.len() && s[i] == b'.' && s[i + 1].is_ascii_digit() {

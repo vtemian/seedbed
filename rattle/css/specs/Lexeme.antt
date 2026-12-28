@@ -1,0 +1,107 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, cond, eqb, leb, ltb, length, true, false, ◌+◌, ◌≡◌, ◌&&◌, ◌||◌
+from Rattle.core.specs.Text.Char use is_ascii_digit
+from Rattle.seedbed_css.specs.Iteration use run
+from Rattle.seedbed_css.specs.Scalar use byte, between, newline, space, after, letter
+from Rattle.seedbed_css.specs.Names use escape, initial, name
+
+abbrev pub white : List ℕ → ℕ → ℕ
+white s i = cond (ltb i (length s) && space (byte s i)) (i + 1) i
+
+abbrev pub spaces : List ℕ → ℕ → ℕ
+spaces s i = run (white s) i (length s)
+
+abbrev pub decimal : List ℕ → ℕ → ℕ
+decimal s i = cond (ltb i (length s) && is_ascii_digit (byte s i)) (i + 1) i
+
+abbrev pub digits : List ℕ → ℕ → ℕ
+digits s i = run (decimal s) i (length s)
+
+abbrev closed : List ℕ → ℕ → Bool
+closed s i = eqb (byte s i) 42 && ltb (i + 1) (length s) && eqb (byte s (i + 1)) 47
+
+abbrev pub prose : List ℕ → ℕ → ℕ
+prose s i = cond (leb (length s) i || closed s i) i (i + 1)
+
+abbrev pub comment : List ℕ → ℕ → ℕ
+comment s start =
+    let i = run (prose s) start (length s) in
+    cond (closed s i) (i + 2) i
+
+abbrev pub quote : ℕ → Bool
+quote b = eqb b 34 || eqb b 39
+
+abbrev pub text : List ℕ → ℕ → ℕ → ℕ
+text s start i =
+    let b = byte s i in
+    let continuation = ltb (i + 1) (length s) && newline (byte s (i + 1)) in
+    cond (leb (length s) i || eqb b (byte s start) || newline b) i
+        (cond (eqb b 92) (cond continuation (after s (i + 1)) (letter s i).1) (i + 1))
+
+abbrev pub string : List ℕ → ℕ → ℕ × ℕ
+string s start =
+    let i = run (text s start) (start + 1) (length s) in
+    cond (leb (length s) i) (10, i)
+        (cond (eqb (byte s i) (byte s start)) (10, i + 1) (11, i))
+
+unfoldable pub quoted : List ℕ → ℕ → ℕ × ℕ
+quoted s i = string s i
+
+pub quoted-rule : (s : List ℕ) (i : ℕ) → quoted s i ≡ string s i
+unfolding quoted
+quoted-rule s i = grind
+
+abbrev forbidden : ℕ → Bool
+forbidden b = eqb b 92 || quote b || eqb b 40 || between 1 b 8 || eqb b 11 ||
+    between 14 b 31 || eqb b 127
+
+abbrev pub link : List ℕ → ℕ × ℕ → ℕ × ℕ
+link s p =
+    let b = byte s p.1 in
+    let j = spaces s (p.1 + 1) in
+    let k = cond (ltb j (length s)) (cond (eqb (byte s j) 41) p.0 13) p.0 in
+    cond (leb (length s) p.1 || eqb b 41) p
+      (cond (space b) (k, j)
+        (cond (escape s p.1) (p.0, (letter s p.1).1)
+          (cond (forbidden b) 13 p.0, p.1 + 1)))
+
+abbrev pub resource : List ℕ → ℕ → ℕ × ℕ
+resource s start =
+    let i = spaces s start in
+    let p = run (link s) (12, i) (length s) in
+    cond (quote (byte s i)) (6, start)
+      (p.0, cond (ltb p.1 (length s)) (p.1 + 1) p.1)
+
+unfoldable pub url : List ℕ → ℕ → ℕ × ℕ
+url s i = resource s i
+
+pub url-rule : (s : List ℕ) (i : ℕ) → url s i ≡ resource s i
+unfolding url
+url-rule s i = grind
+
+abbrev pub sign : ℕ → Bool
+sign b = eqb b 43 || eqb b 45
+
+abbrev pub significand : List ℕ → ℕ → Bool → ℕ
+significand s first fraction =
+    let i = digits s (first + 1) in
+    let point = ltb (i + 1) (length s) && eqb (byte s i) 46 && is_ascii_digit (byte s (i + 1)) in
+    cond fraction i (cond point (digits s (i + 2)) i)
+
+abbrev pub exponent : List ℕ → ℕ → ℕ
+exponent s j =
+    let e = ltb j (length s) && (eqb (byte s j) 101 || eqb (byte s j) 69) in
+    let k = cond (sign (byte s (j + 1))) (j + 2) (j + 1) in
+    cond (e && ltb k (length s) && is_ascii_digit (byte s k)) (digits s (k + 1)) j
+
+abbrev pub number : List ℕ → ℕ → Bool → ℕ × ℕ
+number s first fraction =
+    let end = exponent s (significand s first fraction) in
+    cond (initial s end) (17, name s end)
+      (cond (ltb end (length s) && eqb (byte s end) 37) (16, end + 1) (15, end))
+
+unfoldable pub numeric : List ℕ → ℕ → Bool → ℕ × ℕ
+numeric s i f = number s i f
+
+pub numeric-rule : (s : List ℕ) (i : ℕ) (f : Bool) → numeric s i f ≡ number s i f
+unfolding numeric
+numeric-rule s i f = grind

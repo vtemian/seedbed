@@ -1,0 +1,115 @@
+from RattleGenerated.Prelude use ThisTarget, ℕ, List, length, ◌≡◌, ◌+◌, ◌≤◌, ◌<◌
+mod Lexemes {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_css.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_css.specs.Iteration as it
+from Rattle.seedbed_css.specs.Lexeme use quoted-rule, url-rule, numeric-rule, exponent, significand
+
+pub lexer-spaces-loop-i-init : needs.lexer-spaces-loop-i-init-goal
+lexer-spaces-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub lexer-spaces-loop-i-preserved : needs.lexer-spaces-loop-i-preserved-goal
+lexer-spaces-loop-i-preserved known =
+    (grind, grind, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub lexer-spaces-returns-clause-exact : needs.lexer-spaces-returns-clause-exact-goal
+lexer-spaces-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind with_elements
+
+pub lexer-comment-loop-i-init : needs.lexer-comment-loop-i-init-goal
+lexer-comment-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub lexer-comment-loop-i-preserved : needs.lexer-comment-loop-i-preserved-goal
+lexer-comment-loop-i-preserved known =
+    (grind, grind, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub lexer-comment-returns-clause-exact : needs.lexer-comment-returns-clause-exact-goal
+lexer-comment-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind with_elements
+
+pub lexer-quoted-loop-i-init : needs.lexer-quoted-loop-i-init-goal
+lexer-quoted-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub lexer-quoted-loop-i-preserved : needs.lexer-quoted-loop-i-preserved-goal
+lexer-quoted-loop-i-preserved known =
+    (grind, grind, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub lexer-quoted-returns-clause-exact : needs.lexer-quoted-returns-clause-exact-goal
+lexer-quoted-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind (with_elements, quoted-rule)
+
+pub lexer-url-loop-i-init : needs.lexer-url-loop-i-init-goal
+lexer-url-loop-i-init known =
+    (grind, grind, grind, it.begin (grind))
+
+pub lexer-url-loop-i-preserved : needs.lexer-url-loop-i-preserved-goal
+lexer-url-loop-i-preserved known =
+    (grind, grind, grind, it.next known.loop-i.invariant.3 (grind) (grind with_elements))
+
+pub lexer-url-returns-clause-exact : needs.lexer-url-returns-clause-exact-goal
+lexer-url-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.3 (grind) (grind with_elements) in
+    grind (with_elements, url-rule)
+
+pub lexer-digits-loop-i-init : needs.lexer-digits-loop-i-init-goal
+lexer-digits-loop-i-init known =
+    (grind, grind, it.begin (grind))
+
+pub lexer-digits-loop-i-preserved : needs.lexer-digits-loop-i-preserved-goal
+lexer-digits-loop-i-preserved known =
+    (grind, grind, it.next known.loop-i.invariant.2 (grind) (grind with_elements))
+
+pub lexer-digits-returns-clause-exact : needs.lexer-digits-returns-clause-exact-goal
+lexer-digits-returns-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind with_elements
+
+pub lexer-comment-returns-then-s-eq47-clause-exact : needs.lexer-comment-returns-then-s-eq47-clause-exact-goal
+lexer-comment-returns-then-s-eq47-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind with_elements
+
+pub lexer-quoted-returns-then-s-s-clause-exact : needs.lexer-quoted-returns-then-s-s-clause-exact-goal
+lexer-quoted-returns-then-s-s-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind (with_elements, quoted-rule)
+
+pub lexer-quoted-returns-then-newline-clause-exact : needs.lexer-quoted-returns-then-newline-clause-exact-goal
+lexer-quoted-returns-then-newline-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.2 (grind) (grind with_elements) in
+    grind (with_elements, quoted-rule)
+
+pub lexer-url-returns-then-b-eq41-clause-exact : needs.lexer-url-returns-then-b-eq41-clause-exact-goal
+lexer-url-returns-then-b-eq41-clause-exact known =
+    let fixed = it.finish {n = length known.args.s.now} known.loop-i.invariant.3 (grind) (grind with_elements) in
+    grind (with_elements, url-rule)
+
+pub lexer-numeric-returns-then-starts_name-clause-exact : needs.lexer-numeric-returns-then-starts_name-clause-exact-goal
+lexer-numeric-returns-then-starts_name-clause-exact known =
+    let head : known.after-if-not-fraction.i ≡ significand known.args.s.now known.args.first_digit known.args.fraction =
+        grind with_elements in
+    let tail : known.after-if-i-len.i ≡ exponent known.args.s.now known.after-if-not-fraction.i =
+        grind with_elements in
+    grind (with_elements, numeric-rule)
+
+pub lexer-numeric-returns-then-s-eq37-clause-exact : needs.lexer-numeric-returns-then-s-eq37-clause-exact-goal
+lexer-numeric-returns-then-s-eq37-clause-exact known =
+    let head : known.after-if-not-fraction.i ≡ significand known.args.s.now known.args.first_digit known.args.fraction =
+        grind with_elements in
+    let tail : known.after-if-i-len.i ≡ exponent known.args.s.now known.after-if-not-fraction.i =
+        grind with_elements in
+    grind (with_elements, numeric-rule)
+
+pub lexer-numeric-returns-clause-exact : needs.lexer-numeric-returns-clause-exact-goal
+lexer-numeric-returns-clause-exact known =
+    let head : known.after-if-not-fraction.i ≡ significand known.args.s.now known.args.first_digit known.args.fraction =
+        grind with_elements in
+    let tail : known.after-if-i-len.i ≡ exponent known.args.s.now known.after-if-not-fraction.i =
+        grind with_elements in
+    grind (with_elements, numeric-rule)

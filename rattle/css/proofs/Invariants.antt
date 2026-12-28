@@ -10,6 +10,7 @@ from Rattle.seedbed_css.specs.ForestCheck use Remaining
 from Rattle.seedbed_css.specs.Tree use Prefix
 from Rattle.seedbed_css.specs.Iteration use Reach
 from Rattle.seedbed_css.specs.Names use part, matchOne
+use Rattle.seedbed_css.specs.Lexeme as lex
 use Rattle.seedbed_css.specs.Scalar as scalar
 
 abbrev pub name-scalar {𝓁} : given.name-scalar-given {𝓁, _}
@@ -57,31 +58,36 @@ lexer-tokenize = record {
 
 abbrev pub lexer-spaces {𝓁} : given.lexer-spaces-given {𝓁, _}
 lexer-spaces = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.white now.s.now) now.start now.i now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-comment {𝓁} : given.lexer-comment-given {𝓁, _}
 lexer-comment = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.prose now.s.now) now.start now.i now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-quoted {𝓁} : given.lexer-quoted-given {𝓁, _}
 lexer-quoted = record {
-  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now ×
+      Reach (lex.text now.s.now now.start) (now.start + 1) now.i now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-url {𝓁} : given.lexer-url-given {𝓁, _}
 lexer-url = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × ¬ (now.kind ≡ 1);
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × ¬ (now.kind ≡ 1) ×
+      Reach (lex.link now.s.now) (12, lex.spaces now.s.now now.args.start) now.i (now.kind, now.i);
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-digits {𝓁} : given.lexer-digits-given {𝓁, _}
 lexer-digits = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      Reach (lex.decimal now.s.now) now.start now.i now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

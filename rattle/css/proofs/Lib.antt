@@ -2,7 +2,9 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Characters
+pub mod Lexemes
 
+from Rattle.seedbed_css.specs.Lexeme use quoted-rule, url-rule, numeric-rule
 from Rattle.seedbed_css.specs.Scalar use read-rule, letter-rule
 from Prim.Native.Nat use ◌-◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -59,3 +61,7 @@ check-children-returns known =
 
 pub ruleset name-scalar-default_tactic = (default_tactic, read-rule)
 pub ruleset name-letter-default_tactic = (default_tactic, letter-rule)
+
+pub ruleset lexer-quoted-default_tactic = (default_tactic, quoted-rule)
+pub ruleset lexer-url-default_tactic = (default_tactic, url-rule)
+pub ruleset lexer-numeric-default_tactic = (default_tactic, numeric-rule)
