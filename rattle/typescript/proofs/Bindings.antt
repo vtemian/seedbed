@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Bindings {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.BindingTree 256 as binding-tree
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.BindingFields 256 as names
 use Rattle.seedbed_typescript.specs.Links as links
@@ -77,6 +78,46 @@ parser-declaration-parse_binding-returns-clause-derivation known =
           (known.borrow-expect.new, grind, grind)) known.loop-p.invariant.3.1
     ]
 
+pub parser-declaration-parse_binding-returns-then-at-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-then-at-clause-grammar-goal
+parser-declaration-parse_binding-returns-then-at-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-then-matches-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-then-matches-clause-grammar-goal
+parser-declaration-parse_binding-returns-then-matches-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-then-matches-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-then-not-at-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-then-not-at-clause-grammar-goal
+parser-declaration-parse_binding-returns-then-not-at-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-then-not-at-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-in_err-enter-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-in_err-enter-clause-grammar-goal
+parser-declaration-parse_binding-returns-in_err-enter-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-in_err-enter-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-in_err-binding_element-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-in_err-binding_element-clause-grammar-goal
+parser-declaration-parse_binding-returns-in_err-binding_element-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-in_err-binding_element-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-in_err-progress-clause-grammar-goal
+parser-declaration-parse_binding-returns-in_err-progress-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-in_err-progress-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_binding-returns-in_err-expect-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_binding-returns-clause-grammar :
+    needs.parser-declaration-parse_binding-returns-clause-grammar-goal
+parser-declaration-parse_binding-returns-clause-grammar known =
+    checked-phrase.name (parser-declaration-parse_binding-returns-clause-derivation known).1
+
 pub parser-declaration-binding_element-returns-then-not-element_start-clause-derivation :
     needs.parser-declaration-binding_element-returns-then-not-element_start-clause-derivation-goal
 parser-declaration-binding_element-returns-then-not-element_start-clause-derivation known =
@@ -132,6 +173,46 @@ pub parser-declaration-binding_element-returns-clause-derivation :
     needs.parser-declaration-binding_element-returns-clause-derivation-goal
 parser-declaration-binding_element-returns-clause-derivation known =
     links.checked-binding (rule.initialized {x = known.if-array-3.p} {y = known.borrow-initializer.new} known.prove.0 (grind) (grind)) (known.prove.1, grind)
+
+pub parser-declaration-binding_element-returns-then-not-element_start-clause-grammar :
+    needs.parser-declaration-binding_element-returns-then-not-element_start-clause-grammar-goal
+parser-declaration-binding_element-returns-then-not-element_start-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-then-not-element_start-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-then-at-clause-grammar :
+    needs.parser-declaration-binding_element-returns-then-at-clause-grammar-goal
+parser-declaration-binding_element-returns-then-at-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-in_err-parse_binding-clause-grammar :
+    needs.parser-declaration-binding_element-returns-in_err-parse_binding-clause-grammar-goal
+parser-declaration-binding_element-returns-in_err-parse_binding-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-in_err-parse_binding-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-in_err-parse_property_name-clause-grammar :
+    needs.parser-declaration-binding_element-returns-in_err-parse_property_name-clause-grammar-goal
+parser-declaration-binding_element-returns-in_err-parse_property_name-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-in_err-parse_property_name-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-binding_element-returns-in_err-expect-clause-grammar-goal
+parser-declaration-binding_element-returns-in_err-expect-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-grammar :
+    needs.parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-grammar-goal
+parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-in_err-parse_binding-2-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-in_err-initializer-clause-grammar :
+    needs.parser-declaration-binding_element-returns-in_err-initializer-clause-grammar-goal
+parser-declaration-binding_element-returns-in_err-initializer-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-in_err-initializer-clause-derivation known).1
+
+pub parser-declaration-binding_element-returns-clause-grammar :
+    needs.parser-declaration-binding_element-returns-clause-grammar-goal
+parser-declaration-binding_element-returns-clause-grammar known =
+    checked-phrase.item (parser-declaration-binding_element-returns-clause-derivation known).1
 
 pub parser-declaration-parse_binding-returns-then-not-at-clause-fields :
     needs.parser-declaration-parse_binding-returns-then-not-at-clause-fields-goal

@@ -4021,6 +4021,14 @@ directions for all 17 cases, including exhaustion and failures in keys,
 targets and defaults. Measuring progress before the comma or replacing
 the end of a renamed key with its start broke both directions.
 
+[PhraseResult.Binding and Element](specs/PhraseResult.antt) state exact
+grammar results for all sixteen exits of `parse_binding` and
+`binding_element`. Both require `Ready cap 1` for the non-exhaustion
+guarantee. Every ordinary result is stable even without that premise.
+Fixing the element contract to array mode failed all eight element
+proofs. Starting a hole at the comma instead of the previous token's
+end broke the implementation proof for elisions.
+
 [KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
 key, an invalid name, a failed expression, a missing closing bracket and
 a completed computed key. Inside the brackets the expression permits

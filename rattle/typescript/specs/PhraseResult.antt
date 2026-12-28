@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name, destructure, target, element
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
@@ -91,3 +91,23 @@ key {cap} {a} {b} {r} d =
     conclude property-name a
         (λ limit c s proof. agreement limit {g = property-name a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 0 a} d (binding.key cap a)
+
+abbrev pub Binding : ℕ → Parser → Parser → Step → Type 0
+Binding cap a b r = Checked (destructure target) cap a b r (Ready cap 1 a)
+
+pub name : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (destructure target a b r) → Binding cap a b r
+name {cap} {a} {b} {r} d =
+    conclude (destructure target) a
+        (λ limit c s proof. agreement limit {g = destructure target a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d (binding.name cap a)
+
+abbrev pub Element : ℕ → Bool → Parser → Parser → Step → Type 0
+Element cap array a b r = Checked (destructure (element array)) cap a b r (Ready cap 1 a)
+
+pub item : {cap : ℕ} {array : Bool} {a b : Parser} {r : Step} →
+    Run cap (destructure (element array) a b r) → Element cap array a b r
+item {cap} {array} {a} {b} {r} d =
+    conclude (destructure (element array)) a
+        (λ limit c s proof. agreement limit {g = destructure (element array) a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d (binding.item cap array a)
