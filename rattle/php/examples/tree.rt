@@ -1,6 +1,6 @@
 #![dialect(Rust)]
 
-use seedbed_php::parse;
+use seedbed_php::parse_checked;
 use std::env;
 use std::fs;
 use std::process::ExitCode;
@@ -12,7 +12,7 @@ fn main() -> ExitCode {
     let Ok(source) = fs::read(&path) else {
         return ExitCode::from(2);
     };
-    match parse(&source) {
+    match parse_checked(&source) {
         Ok(nodes) => {
             for n in nodes {
                 println!("{} {} {} {}", n.kind, n.start, n.end, n.first);
