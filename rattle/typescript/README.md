@@ -2005,12 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty of the 54 goal constructors have separate bodies
+statement series. Twenty-one of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
-`binding-variable`, `initialize`, `annotation` and `property-name`.
-The other 34 use `pending`, which keeps their local derivation and
+`binding-variable`, `initialize`, `annotation`, `property-name` and
+`destructure`. The other 33 use `pending`, which keeps their local derivation and
 checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -4009,6 +4009,17 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[PatternGrammar](specs/PatternGrammar.antt) has four parts for
+destructuring. A target is a name or a complete pattern. A list prefix
+ends after the opening delimiter or a comma. A selected binding is a
+shorthand name or a nested target. An element can add a default or
+represent a hole in an array. A hole adds a zero-width row. The next
+list prefix must advance past the comma.
+[PatternCorrespondence](specs/PatternCorrespondence.antt) proves both
+directions for all 17 cases, including exhaustion and failures in keys,
+targets and defaults. Measuring progress before the comma or replacing
+the end of a renamed key with its start broke both directions.
 
 [KeyAgreement.Match](specs/KeyAgreement.antt) distinguishes a literal
 key, an invalid name, a failed expression, a missing closing bracket and

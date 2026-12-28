@@ -1,0 +1,116 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+mod PatternCorrespondence (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, BindingPart, destructure, property-name
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.BlockDriver use project
+from Rattle.seedbed_typescript.specs.PatternGrammar cap use Match, calls
+use Rattle.seedbed_typescript.specs.PatternGrammar cap as spec
+use Rattle.seedbed_typescript.specs.BindingRules cap as local
+use Rattle.seedbed_typescript.specs.ListDecision cap as list
+
+name : (a b : Parser) (r : Step) → ¬ (spec.Pattern a) → (local.BindingName a b r ↔ spec.Name a b r)
+name a b r n =
+    (λ d. grind only ((d n).0, (d n).1, (d n).2), λ h _. grind only (h))
+
+start : (mode : Bool) (k : ℕ) → (local.ElementStart mode k ↔ spec.Start mode k)
+start true k = grind
+start false k = grind
+
+spread : (mode : Bool) (a p : Parser) → (local.Spread mode a p ↔ spec.Spread mode a p)
+spread mode a p =
+    (λ d. ((start mode a.token.kind).0 d.0, d.1, d.2),
+     λ h. ((start mode a.token.kind).1 h.0, h.1, h.2))
+
+rename : (p q : Parser) → (local.Rename p q ↔ spec.Rename p q)
+rename p q = grind
+
+destination : {mode : Bool} {a x : Parser} → local.Destination mode a x → spec.Destination mode a x
+destination {a = a} {x} d =
+    (λ arr. (spread true a x).0 (d.0 arr),
+     λ obj. let k = d.1 obj in
+        (k.0, k.1, (spread false a k.0).0 k.2.0, (rename k.0 k.1).0 k.3, k.4))
+
+restore : {mode : Bool} {a x : Parser} (d : spec.Destination mode a x) →
+    ((obj : mode ≡ false) → Run (property-name (d.1 obj).0 (d.1 obj).1 (Ok tt))) → local.Destination mode a x
+restore {a = a} {x} d child =
+    (λ arr. (spread true a x).1 (d.0 arr),
+     λ obj. let k = d.1 obj in
+        (k.0, k.1, ((spread false a k.0).1 k.2, project (child obj)), (rename k.0 k.1).1 k.3, k.4))
+
+pub extract : {part : BindingPart} {a b : Parser} {r : Step} (d : local.Binding part a b r) →
+    (h : Match part a b r) × calls h ≡ local.BindingCalls d
+unfolding destination
+extract (local.simple n d) = (spec.simple n ((name _ _ _ n).0 d), refl)
+extract (local.depth-error k limit bad) = (spec.exhausted k limit bad, refl)
+extract (local.opened {q = q} k room tok end) = (spec.begin {q = q} k room tok end, refl)
+extract (local.another {p = p} {x} prefix more _ comma lt) =
+    (spec.append {p = p} {x = x} ((list.pattern prefix).1.0 more) comma.0 comma.1 lt, refl)
+extract (local.stopped {p = p} prefix end finish) =
+    (spec.stop {p = p} (grind only (end, (list.pattern prefix).1.1)) finish, refl)
+extract (local.last-item {p = p} {x} prefix more _ end finish) =
+    (spec.final {p = p} {x = x} ((list.pattern prefix).1.0 more) end finish, refl)
+extract (local.stalled-item {p = p} {x} prefix more _ comma le bad) =
+    (spec.stalled {p = p} {x = x} ((list.pattern prefix).1.0 more) comma.0 comma.1 le bad, refl)
+extract (local.item-error {p = p} prefix more _) =
+    (spec.failed {p = p} ((list.pattern prefix).1.0 more), refl)
+extract (local.invalid-element {array} {a} n bad) =
+    (spec.invalid (λ h. n ((start array a.token.kind).1 h)) bad, refl)
+extract (local.omitted arr comma end) = (spec.hole arr comma end, refl)
+extract (local.key-error {a = a} {p} obj d _) =
+    (spec.bad-key {p = p} obj ((spread false a p).0 d), refl)
+extract (local.colon-error {a = a} {p} {q} obj k ren bad) =
+    (spec.bad-colon {p = p} {q = q} obj ((spread false a p).0 k.0) ((rename p q).0 ren) bad, refl)
+extract (local.nested-error {x = x} d _) = (spec.bad-target {x = x} (destination d), refl)
+extract (local.nested {x = x} d _) = (spec.nested {x = x} (destination d), refl)
+extract (local.shorthand {a = a} {p} {b} obj k n) =
+    (spec.shorthand {p = p} obj ((spread false a p).0 k.0) (λ ren. n ((rename p b).1 ren)), refl)
+extract (local.initializer-error {x = x} _ _) = (spec.bad-value {x = x}, refl)
+extract (local.initialized {x = x} {y} _ _ end) = (spec.initialized {x = x} {y = y} end, refl)
+
+pub replay : {part : BindingPart} {a b : Parser} {r : Step} (d : Match part a b r) →
+    ((g : Goal) → Need (calls d) g → Run g) → Run (destructure part a b r)
+unfolding restore
+replay (spec.simple n d) kids = node (local.simple n ((name _ _ _ n).1 d)) kids
+replay (spec.exhausted k limit bad) kids = node (local.depth-error k limit bad) kids
+replay (spec.begin {q = q} k room tok end) kids = node (local.opened {q = q} k room tok end) kids
+replay (spec.append {p = p} {x} more comma tok lt) kids =
+    let prefix = project (kids _ (inl refl)) in
+    node (local.another {p = p} {x = x} prefix ((list.pattern prefix).1.1 more)
+        (project (kids _ (inr refl))) (comma, tok) lt) kids
+replay (spec.stop {p = p} end finish) kids =
+    let prefix = project (kids _ refl) in
+    node (local.stopped {p = p} prefix (λ more. (list.pattern prefix).1.0 more end) finish) kids
+replay (spec.final {p = p} {x} more end finish) kids =
+    let prefix = project (kids _ (inl refl)) in
+    node (local.last-item {p = p} {x = x} prefix ((list.pattern prefix).1.1 more)
+        (project (kids _ (inr refl))) end finish) kids
+replay (spec.stalled {p = p} {x} more comma tok le bad) kids =
+    let prefix = project (kids _ (inl refl)) in
+    node (local.stalled-item {p = p} {x = x} prefix ((list.pattern prefix).1.1 more)
+        (project (kids _ (inr refl))) (comma, tok) le bad) kids
+replay (spec.failed {p = p} more) kids =
+    let prefix = project (kids _ (inl refl)) in
+    node (local.item-error {p = p} prefix ((list.pattern prefix).1.1 more) (project (kids _ (inr refl)))) kids
+replay (spec.invalid {mode} {a} n bad) kids =
+    node (local.invalid-element (λ d. n ((start mode a.token.kind).0 d)) bad) kids
+replay (spec.hole arr comma end) kids = node (local.omitted arr comma end) kids
+replay (spec.bad-key {a = a} {p} obj d) kids =
+    node (local.key-error {p = p} obj ((spread false a p).1 d) (project (kids _ refl))) kids
+replay (spec.bad-colon {a = a} {p} {q} obj d ren bad) kids =
+    node (local.colon-error {p = p} {q = q} obj (((spread false a p).1 d), project (kids _ refl))
+        ((rename p q).1 ren) bad) kids
+replay (spec.bad-target {x = x} d) kids =
+    node (local.nested-error {x = x} (restore d (λ obj. kids _ (inl (obj, refl))))
+        (project (kids _ (inr refl)))) kids
+replay (spec.nested {x = x} d) kids =
+    node (local.nested {x = x} (restore d (λ obj. kids _ (inl (obj, refl))))
+        (project (kids _ (inr refl)))) kids
+replay (spec.shorthand {a = a} {p} {b} obj d n) kids =
+    node (local.shorthand {p = p} obj (((spread false a p).1 d), project (kids _ refl))
+        (λ ren. n ((rename p b).0 ren))) kids
+replay (spec.bad-value {x = x}) kids =
+    node (local.initializer-error {x = x} (project (kids _ (inl refl))) (project (kids _ (inr refl)))) kids
+replay (spec.initialized {x = x} {y} end) kids =
+    node (local.initialized {x = x} {y = y} (project (kids _ (inl refl))) (project (kids _ (inr refl))) end) kids
