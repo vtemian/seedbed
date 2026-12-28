@@ -1,0 +1,261 @@
+#![dialect(Rust)]
+
+use super::*;
+
+pub(super) fn lifetime(k: usize) -> bool {
+    matches!(k, LIFETIME | RAW_LIFETIME)
+}
+
+fn close_angle(k: usize) -> bool {
+    matches!(k, GT | GE | SHR | SHR_EQ)
+}
+
+impl<'a> Parser<'a> {
+    pub(super) fn split(&mut self, kind: usize) -> bool {
+        if self.eat(kind) { return true; }
+        let rest = match (self.kind(), kind) {
+            (SHR, GT) => GT,
+            (SHR_EQ, GT) => GE,
+            (GE, GT) => EQ,
+            (SHL, LT) => LT,
+            (AND, AMP) => AMP,
+            (OR, BAR) => BAR,
+            _ => return false,
+        };
+        let m = self.mark();
+        self.end = m.start + 1;
+        self.finish(m, kind);
+        self.tokens[self.pos].start = self.end;
+        self.tokens[self.pos].kind = rest;
+        true
+    }
+
+    pub(super) fn generics(&mut self, params: bool) -> Step {
+        let m = self.mark();
+        if !self.split(LT) { return Ok(()); }
+        self.enter()?;
+        while !close_angle(self.kind()) {
+            self.attrs(false)?;
+            let constant = params && self.eat(CONST_KW);
+            if lifetime(self.kind()) {
+                self.bump();
+                if params && self.eat(COLON) { self.bounds()?; }
+            } else if params || (name(self.kind()) && matches!(self.look(1), EQ | COLON)) {
+                self.ident()?;
+                if constant {
+                    self.need(COLON)?;
+                    self.ty()?;
+                } else if self.eat(COLON) { self.bounds()?; }
+                if self.eat(EQ) { self.argument()?; }
+            } else { self.argument()?; }
+            if !self.eat(COMMA) { break; }
+        }
+        if !self.split(GT) { return Err(self.error(11)); }
+        self.finish(m, if params { GENERICS } else { ARGUMENTS });
+        self.depth -= 1;
+        Ok(())
+    }
+
+    fn argument(&mut self) -> Step {
+        if self.kind() == LBRACE { return self.group(); }
+        if self.eat(MINUS) { return self.need(INTEGER); }
+        if matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
+            self.bump();
+            return Ok(());
+        }
+        self.ty()
+    }
+
+    pub(super) fn bounds(&mut self) -> Step {
+        let m = self.mark();
+        loop {
+            self.eat(QUESTION);
+            if self.eat(FOR_KW) { self.generics(true)?; }
+            if lifetime(self.kind()) { self.bump(); }
+            else if self.eat(USE_KW) { self.generics(false)?; }
+            else { self.type_atom()?; }
+            if !self.eat(PLUS) || matches!(self.kind(), COMMA | LBRACE | SEMI | EQ | GT) { break; }
+        }
+        self.finish(m, BOUNDS);
+        Ok(())
+    }
+
+    pub(super) fn predicates(&mut self) -> Step {
+        let m = self.mark();
+        if !self.eat(WHERE_KW) { return Ok(()); }
+        while !matches!(self.kind(), SEMI | LBRACE | EQ) {
+            if self.eat(FOR_KW) { self.generics(true)?; }
+            if lifetime(self.kind()) { self.bump(); } else { self.ty()?; }
+            self.need(COLON)?;
+            self.bounds()?;
+            if !self.eat(COMMA) { break; }
+        }
+        self.finish(m, WHERE);
+        Ok(())
+    }
+
+    fn type_list(&mut self, bare: bool) -> Step {
+        self.need(LPAREN)?;
+        while self.kind() != RPAREN {
+            if bare {
+                self.attrs(false)?;
+                if self.eat(ELLIPSIS) { break; }
+                if (name(self.kind()) || self.kind() == UNDERSCORE) && self.look(1) == COLON {
+                    self.bump();
+                    self.bump();
+                }
+            }
+            self.ty()?;
+            if !self.eat(COMMA) { break; }
+        }
+        self.need(RPAREN)
+    }
+
+    pub(super) fn result_type(&mut self) -> Step {
+        if self.eat(ARROW) { self.type_atom()?; }
+        Ok(())
+    }
+
+    pub(super) fn qualified(&mut self) -> Step {
+        if self.split(LT) {
+            self.ty()?;
+            if self.eat(AS_KW) { self.type_atom()?; }
+            if !self.split(GT) { return Err(self.error(11)); }
+            self.need(PATH)?;
+        } else { self.eat(PATH); }
+        Ok(())
+    }
+
+    pub(super) fn type_atom(&mut self) -> Step {
+        self.enter()?;
+        let m = self.mark();
+        if self.split(AMP) {
+            if lifetime(self.kind()) { self.bump(); }
+            self.eat(MUT_KW);
+            self.type_atom()?;
+        } else if self.eat(STAR) {
+            if !self.eat(MUT_KW) { self.need(CONST_KW)?; }
+            self.type_atom()?;
+        } else if self.eat(LBRACKET) {
+            self.ty()?;
+            if self.eat(SEMI) { self.argument()?; }
+            self.need(RBRACKET)?;
+        } else if self.kind() == LPAREN {
+            self.type_list(false)?;
+        } else if self.eat(DYN_KW) || self.eat(IMPL_KW) {
+            self.bounds()?;
+        } else if self.eat(FOR_KW) {
+            self.generics(true)?;
+            self.type_atom()?;
+        } else if matches!(self.kind(), FN_KW | UNSAFE_KW | EXTERN_KW) {
+            self.eat(UNSAFE_KW);
+            if self.eat(EXTERN_KW) { self.eat(STRING); }
+            self.need(FN_KW)?;
+            self.type_list(true)?;
+            self.result_type()?;
+        } else if !self.eat(NOT) && !self.eat(UNDERSCORE) {
+            self.qualified()?;
+            loop {
+                if !segment(self.kind()) { return Err(self.error(11)); }
+                self.bump();
+                if self.kind() == PATH && matches!(self.look(1), LT | SHL) { self.bump(); }
+                if self.kind() == LPAREN {
+                    self.type_list(false)?;
+                    self.result_type()?;
+                } else { self.generics(false)?; }
+                if !self.eat(PATH) { break; }
+            }
+            if self.eat(NOT) { self.group()?; }
+        }
+        self.finish(m, TYPE);
+        self.depth -= 1;
+        Ok(())
+    }
+
+    pub(super) fn ty(&mut self) -> Step {
+        let m = self.mark();
+        self.type_atom()?;
+        if self.eat(PLUS) {
+            self.bounds()?;
+            self.finish(m, TYPE);
+        }
+        Ok(())
+    }
+
+    fn fields(&mut self) -> Step {
+        let tuple = self.eat(LPAREN);
+        if !tuple { self.need(LBRACE)?; }
+        let close = if tuple { RPAREN } else { RBRACE };
+        while self.kind() != close {
+            self.attrs(false)?;
+            let m = self.mark();
+            self.visibility()?;
+            if !tuple {
+                self.ident()?;
+                self.need(COLON)?;
+            }
+            self.ty()?;
+            self.finish(m, FIELD);
+            if !self.eat(COMMA) { break; }
+        }
+        self.need(close)
+    }
+
+    pub(super) fn data_item(&mut self) -> Result<usize, Diagnostic> {
+        let kind = match self.kind() {
+            ENUM_KW => ENUM,
+            STRUCT_KW => STRUCT,
+            TYPE_KW => TYPE_ALIAS,
+            _ => UNION,
+        };
+        self.bump();
+        self.ident()?;
+        self.generics(true)?;
+        let tuple = kind == STRUCT && self.kind() == LPAREN;
+        if tuple { self.fields()?; }
+        if kind == TYPE_ALIAS && self.eat(COLON) { self.bounds()?; }
+        self.predicates()?;
+        if kind == ENUM {
+            self.need(LBRACE)?;
+            while self.kind() != RBRACE {
+                self.attrs(false)?;
+                let m = self.mark();
+                self.ident()?;
+                if matches!(self.kind(), LPAREN | LBRACE) { self.fields()?; }
+                if self.eat(EQ) { self.argument()?; }
+                self.finish(m, VARIANT);
+                if !self.eat(COMMA) { break; }
+            }
+            self.need(RBRACE)?;
+        } else if kind == TYPE_ALIAS {
+            self.need(EQ)?;
+            self.ty()?;
+            self.predicates()?;
+            self.need(SEMI)?;
+        } else if tuple || (kind == STRUCT && self.kind() == SEMI) {
+            self.need(SEMI)?;
+        } else {
+            if self.kind() != LBRACE { return Err(self.error(11)); }
+            self.fields()?;
+        }
+        Ok(kind)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_and_types() {
+        assert!(parse(b"struct A<'a,T: ?Sized>(&'a T) where T: 'a;").is_ok());
+        assert!(parse(b"enum E<T> { A, B(T), C { item: T }, D = 4 }").is_ok());
+        assert!(parse(b"union U { i: i32, b: [u8; 4] }").is_ok());
+        assert!(parse(b"type Item<T: Iterator<Item=Vec<u8>>>=<T as Iterator>::Item;").is_ok());
+        assert!(parse(b"type F = for<'a> unsafe extern \"C\" fn(&'a u8) -> *mut u8;").is_ok());
+        assert!(parse(b"struct P<const N: usize> { pub items: [Option<Vec<u8>>; N] }").is_ok());
+        assert!(parse(b"struct No { x: }").is_err());
+        assert!(parse(b"type X = Vec<Vec<u8>;").is_err());
+        assert!(parse(b"enum A { X Y }").is_err());
+    }
+}

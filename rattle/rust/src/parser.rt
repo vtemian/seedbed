@@ -4,6 +4,8 @@ use crate::kind::*;
 use crate::syntax::*;
 use crate::{Token, tokenize};
 
+mod types;
+
 #[derive(Clone, Copy)]
 pub struct Node {
     pub kind: usize,
@@ -214,6 +216,8 @@ impl<'a> Parser<'a> {
         let public = self.kind() == PUB_KW;
         self.visibility()?;
         let kind = match self.kind() {
+            STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item()?,
+            IDENT if self.word(b"union") && name(self.look(1)) => self.data_item()?,
             MOD_KW => {
                 self.bump();
                 self.ident()?;
