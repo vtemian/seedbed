@@ -1,3 +1,4 @@
+import link_rattle as link
 from native_check import loop_steps
 
 
@@ -5,13 +6,29 @@ SOURCE = "known.args.source.now"
 START = "known.args.state.old"
 END = "known.args.state.new"
 STATE = "known.loop-state.state"
-INVARIANT = "known.loop-state.invariant"
+INVARIANT = "known.loop-state.invariant.0"
 INSIDE = f"{INVARIANT}.2"
 BYTE = "known.element-source.value"
 FOUND = "known.element-source.is"
 MORE = "(grind only (known.loop-state-test.is, known.len.ensures.value))"
 ROOM = f"(grind only (known.loop-state-test.is, known.len.ensures.value, {INSIDE}.2))"
 STEP = f"{SOURCE} {START} {STATE}"
+
+
+def track_loop(target, name, begin, advance):
+    """Extend the bounds and encoding proof while retaining the native token history."""
+    mode = {"tokenize": "false", "tokenize_batched": "true"}[name]
+    bound = "now.state.levels ≤ length now.state.outer_indents"
+    mark = f") × Active {mode} now.source.now now.state;"
+    path = target / "proofs/Invariants.antt"
+    text = link.replace_once(path.read_text(), bound + mark, f"{bound} × Track now.source.now now.state{mark}")
+    path.write_text(text)
+    lib = target / "proofs/Lib.antt"
+    text = lib.read_text()
+    for ending, proof in (("init", begin), ("preserved", advance)):
+        start = f"lexer-{name}-loop-state-{ending} known =\n    ("
+        text = link.replace_once(text, start + "grind default_tactic, walk.", start + proof + ",\n      walk.")
+    lib.write_text(text)
 
 
 def batch_begin():
@@ -163,11 +180,12 @@ def batch_step(target, paths):
     steps.append(("loop-state-preserved-8", batch_emit()))
     levels = "now.state.old.levels ≤ length now.state.old.outer_indents"
     inside = "BatchInside now.source.now now.args.state.old now.state.old"
-    loop_steps(target, "batch_step", (levels + ";", f"{levels} ×\n      {inside};"),
+    terms = [(goal, f"({proof}, grind default_tactic, grind default_tactic)") for goal, proof in steps]
+    loop_steps(target, "batch_step", (levels + ")", f"{levels} ×\n      {inside})"),
                ("from Rattle.seedbed_python.specs.BatchLex use Inside as BatchInside",
                 "use Rattle.seedbed_python.specs.BatchLex as batch_lex",
                 "use Rattle.seedbed_python.specs.BatchTokens as batch_tokens",
-                "from std.Path use sym as batch_sym"), steps, prefix="lexer")
+                "from std.Path use sym as batch_sym"), terms, prefix="lexer")
     paths(target, "lexer", "batch_step", "fn batch_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>",
           "BatchLex", "Batch", None, tuple(k for k in returns if k),
           ("source.now", "state.old", "state.new"), evidence=returns)
@@ -183,9 +201,7 @@ def tokenize_batched(target, paths):
     next_state = f"{SOURCE} {STATE} known.borrow-batch_step.new"
     passed = f"""batch_lex.advance {next_state} {INVARIANT}
         (subst (batch_lex.Batch {next_state}) known.in_ok-batch_step.is known.batch_step.ensures.model)"""
-    levels = "(now.state.levels ≤ length now.state.outer_indents)"
-    loop_steps(target, "tokenize_batched", (levels + ";", f"{levels} × Track now.source.now now.state;"),
-               ("",), (("loop-state-init", begin), ("loop-state-preserved", passed)), prefix="lexer")
+    track_loop(target, "tokenize_batched", begin, passed)
     returns = {
         "-in_err-checked": """verified_tokens _ _ (text_failure known.args.source.now known.in_err-checked.field-0
             known.check_text-checked.result known.check_text-checked.ensures.model (grind only known.in_err-checked.is))

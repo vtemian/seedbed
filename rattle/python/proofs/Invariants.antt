@@ -15,6 +15,8 @@ from Rattle.seedbed_python.specs.Names use Window
 from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.Indentation use Prefix as LeadingPrefix, Pending as DedentPrefix, Conserved
+from Rattle.seedbed_python.specs.Indentation use Valid as Stack
+from Rattle.seedbed_python.specs.Tokenization use Active
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
@@ -24,7 +26,7 @@ from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 from Rattle.seedbed_python.specs.ParserInput use Compacted, SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves, SpacesAt
 from native.List use length, take, get_elem?
-from std.Bool use cond
+from std.Bool use cond, false, true
 from std.List use List, ◌++◌
 from std.Option use some
 from std.Path use ◌≡◌
@@ -400,22 +402,23 @@ lexer-ascii-ascii_block = record {
 
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      now.state.levels ≤ length now.state.outer_indents;
+  loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents) × Active false now.source.now now.state;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
 abbrev pub lexer-tokenize_batched {𝓁} : lexer-tokenize_batched-given {𝓁, _}
 lexer-tokenize_batched = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      (now.state.levels ≤ length now.state.outer_indents);
+  loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents) × Active true now.source.now now.state;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
 abbrev pub lexer-batch_step {𝓁} : parser_frames.lexer-batch_step-given {𝓁, _}
 lexer-batch_step = record {
-  loop-state = λ now. now.args.state.old.pos ≤ now.state.old.pos ×
-      now.state.old.levels ≤ length now.state.old.outer_indents;
+  loop-state = λ now. (now.args.state.old.pos ≤ now.state.old.pos ×
+      now.state.old.levels ≤ length now.state.old.outer_indents) ×
+      (Stack now.args.state.old → Stack now.state.old) × (now.args.state.old.context_levels ≡ 0);
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
