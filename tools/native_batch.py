@@ -19,7 +19,7 @@ def track_loop(target, name, begin, advance):
     """Extend the bounds and encoding proof while retaining the native token history."""
     mode = {"tokenize": "false", "tokenize_batched": "true"}[name]
     bound = "now.state.levels ≤ length now.state.outer_indents"
-    mark = f") × Active {mode} now.source.now now.state;"
+    mark = f") × Active {mode} now.source.now now.state"
     path = target / "proofs/Invariants.antt"
     text = link.replace_once(path.read_text(), bound + mark, f"{bound} × Track now.source.now now.state{mark}")
     path.write_text(text)

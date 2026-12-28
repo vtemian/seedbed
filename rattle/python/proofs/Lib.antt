@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Batch
 pub mod EndOfInput
 pub mod Identifier
 pub mod Lines
@@ -32,6 +33,9 @@ from Rattle.seedbed_python.crate.needs use
     lexer-tokenize_batched-returns-in_err-state-clause-run-goal,
     lexer-tokenize_batched-returns-in_err-batch_step-clause-run-goal,
     lexer-tokenize_batched-returns-clause-run-goal,
+    lexer-tokenize_batched-returns-in_err-state-clause-steps-goal,
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-steps-goal,
+    lexer-tokenize_batched-returns-clause-steps-goal,
     lexer-finish-returns-clause-suffix-goal,
     lexer-indentation-lex_dedents-loop-state-init-goal,
     lexer-indentation-lex_dedents-loop-state-preserved-goal,
@@ -461,6 +465,9 @@ pub lexer-tokenize_batched-loop-state-init {𝓁} :
 lexer-tokenize_batched-loop-state-init known =
     (grind default_tactic, walk.start batched known.args.source.now known.in_ok-state.field-0
       (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
+      (known.start_state-state.ensures.stack _ known.in_ok-state.is),
+     walk.start single_step known.args.source.now known.in_ok-state.field-0
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))
       (known.start_state-state.ensures.stack _ known.in_ok-state.is))
 
 pub lexer-tokenize_batched-loop-state-preserved {𝓁} :
@@ -469,7 +476,27 @@ lexer-tokenize_batched-loop-state-preserved known =
     (grind default_tactic, walk.next batched known.args.source.now known.loop-state.state known.loop-state.invariant.1
       (grind) known.borrow-batch_step.new (known.batch_step.ensures.stack known.loop-state.invariant.1.0)
       (known.batch_step.ensures.progress known.in_ok-batch_step.is)
-      (grind only (known.batch_step.ensures.dispatch, known.in_ok-batch_step.is)))
+      (grind only (known.batch_step.ensures.dispatch, known.in_ok-batch_step.is)),
+     subst (cursor.After known.args.source.now known.borrow-batch_step.new) known.in_ok-batch_step.is
+       (known.batch_step.ensures.steps known.loop-state.invariant.2))
+
+pub lexer-tokenize_batched-returns-in_err-state-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-in_err-state-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-state-clause-steps known _ ready =
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err known.in_err-state.field-0)
+      ready (grind only (known.start_state-state.ensures.value, known.in_err-state.is))))
+
+pub lexer-tokenize_batched-returns-in_err-batch_step-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-in_err-batch_step-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-in_err-batch_step-clause-steps known =
+    subst (cursor.After known.args.source.now known.borrow-batch_step.new) known.in_err-batch_step.is
+      (known.batch_step.ensures.steps known.loop-state.invariant.2)
+
+pub lexer-tokenize_batched-returns-clause-steps {𝓁} :
+    lexer-tokenize_batched-returns-clause-steps-goal {𝓁}
+lexer-tokenize_batched-returns-clause-steps known =
+    walk.done single_step known.args.source.now known.loop-state.state known.loop-state.invariant.2
+      (grind) _ known.finish.ensures.suffix
 
 pub lexer-tokenize_batched-returns-in_err-state-clause-run {𝓁} :
     lexer-tokenize_batched-returns-in_err-state-clause-run-goal {𝓁}

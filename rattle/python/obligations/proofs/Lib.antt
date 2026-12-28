@@ -4,10 +4,12 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-rejected-goal,
+    tokenizers-returns-clause-name-goal,
+    tokenizers-returns-clause-name_error-goal,
     tokenizers-returns-clause-empty-goal,
     tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
-from Rattle.seedbed_python.specs.NameFile use if_keyword
+from Rattle.seedbed_python.specs.NameFile use accepted, rejected, if_keyword
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from RattleGenerated.Prelude use false, true
 from std.Path use subst
@@ -20,6 +22,21 @@ tokenizers-returns-clause-rejected known bad =
       (grind only (a.ensures.text, a.ensures.encoding))
       (grind only (b.ensures.text, b.ensures.encoding))
 
+pub tokenizers-returns-clause-name {𝓁} : tokenizers-returns-clause-name-goal {𝓁}
+tokenizers-returns-clause-name known x init room plain valid ready name =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    let single = accepted known.args.source.now x init room plain a.result a.ensures.run valid ready name in
+    let batch = accepted known.args.source.now x init room plain b.result b.ensures.steps valid ready name in
+    (grind only (single, batch), single)
+
+pub tokenizers-returns-clause-name_error {𝓁} : tokenizers-returns-clause-name_error-goal {𝓁}
+tokenizers-returns-clause-name_error known x init room plain valid ready e bad =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    (rejected known.args.source.now x init room plain a.result a.ensures.run valid ready e bad,
+     rejected known.args.source.now x init room plain b.result b.ensures.steps valid ready e bad)
+
 pub tokenizers-returns-clause-empty {𝓁} : tokenizers-returns-clause-empty-goal {𝓁}
 tokenizers-returns-clause-empty known same =
     let a = known.tokenize-single in
@@ -31,7 +48,10 @@ tokenizers-returns-clause-empty known same =
 pub tokenizers-returns-clause-keyword {𝓁} : tokenizers-returns-clause-keyword-goal {𝓁}
 tokenizers-returns-clause-keyword known same =
     let a = known.tokenize-single in
-    if_keyword a.result (subst (λ s. Run false s a.result) same a.ensures.run)
+    let b = known.tokenize_batched-batch in
+    grind only (
+      if_keyword a.result (subst (λ s. Run false s a.result) same a.ensures.run),
+      if_keyword b.result (subst (λ s. Run false s b.result) same b.ensures.steps))
 
 pub tokenizers-returns-clause-mark {𝓁} : tokenizers-returns-clause-mark-goal {𝓁}
 tokenizers-returns-clause-mark known same =

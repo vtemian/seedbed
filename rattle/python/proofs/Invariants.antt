@@ -413,7 +413,8 @@ lexer-tokenize = record {
 abbrev pub lexer-tokenize_batched {𝓁} : lexer-tokenize_batched-given {𝓁, _}
 lexer-tokenize_batched = record {
   loop-state = λ now. (Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
-      now.state.levels ≤ length now.state.outer_indents) × Active true now.source.now now.state;
+      now.state.levels ≤ length now.state.outer_indents) × Active true now.source.now now.state ×
+      Active false now.source.now now.state;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 
