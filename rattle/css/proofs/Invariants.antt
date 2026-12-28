@@ -4,6 +4,8 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 from Prim.Native.Nat use ◌-◌, ◌+◌, ◌<◌, ◌≤◌
 from native.List use length
 use Rattle.seedbed_css.crate.given as given
+from RattleGenerated.Prelude use ◌≡◌
+from Rattle.seedbed_css.specs.Tokens use Run
 
 abbrev pub name-scalar {𝓁} : given.name-scalar-given {𝓁, _}
 name-scalar = record {
@@ -36,4 +38,40 @@ abbrev pub name-spells {𝓁} : given.name-spells-given {𝓁, _}
 name-spells = record {
   loop-j = λ now. now.j ≤ length now.word.now;
   loop-j-measure = λ now. length now.word - now.j;
+}
+
+abbrev pub lexer-tokenize {𝓁} : given.lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub lexer-spaces {𝓁} : given.lexer-spaces-given {𝓁, _}
+lexer-spaces = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-comment {𝓁} : given.lexer-comment-given {𝓁, _}
+lexer-comment = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-quoted {𝓁} : given.lexer-quoted-given {𝓁, _}
+lexer-quoted = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-url {𝓁} : given.lexer-url-given {𝓁, _}
+lexer-url = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now × ¬ (now.kind ≡ 1);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-digits {𝓁} : given.lexer-digits-given {𝓁, _}
+lexer-digits = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
 }

@@ -1,5 +1,8 @@
 #![targets("x86_64-linux")]
 
+pub mod kind;
+mod lexer;
 mod name;
 
+pub use lexer::{Token, tokenize};
 pub use name::{name_end, starts_name};
