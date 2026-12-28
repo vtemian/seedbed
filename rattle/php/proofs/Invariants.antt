@@ -7,6 +7,8 @@ from Rattle.seedbed_php.crate.given use lexer-html-given, lexer-skip-given
 from Rattle.seedbed_php.specs.Tags use text
 from Rattle.seedbed_php.specs.Trivia use Skipped
 from native.List use length
+from Rattle.seedbed_php.crate.given use lexer-classify-given
+use Rattle.seedbed_php.specs.Word as words
 from Rattle.seedbed_php.crate.given use number-digits-given, number-integer-given
 from Rattle.seedbed_php.specs.Integer use Value
 from Rattle.seedbed_php.specs.Number use part
@@ -94,4 +96,10 @@ number-integer = record {
   loop-i = λ now. now.i ≤ now.args.end ×
       Value now.s.now now.args.base now.args.first now.i (now.value, now.invalid);
   loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub lexer-classify {𝓁} : lexer-classify-given {𝓁, _}
+lexer-classify = record {
+  loop-i = λ now. now.i ≤ now.n × words.Prefix now.s.now now.args.start now.i now.lower;
+  loop-i-measure = λ now. now.n - now.i;
 }

@@ -1,3 +1,4 @@
+ghost { use Rattle.seedbed_php.specs.Word as words };
 ghost { use Rattle.seedbed_php.specs.Tags as tags };
 ghost { use Rattle.seedbed_php.specs.Bytes as bytes };
 ghost { use Rattle.seedbed_php.specs.Trivia as comments };
@@ -207,10 +208,7 @@ fn name(s: &[u8], i: usize, property: bool) -> Token {
         let relative = s[i..end].eq_ignore_ascii_case(b"namespace");
         return Token::new(if relative { T_NAME_RELATIVE } else { T_NAME_QUALIFIED }, i, j);
     }
-    let mut lower = [0u8; 16];
-    if end - i > lower.len() { return Token::new(T_STRING, i, end); }
-    for k in i..end { lower[k - i] = s[k].to_ascii_lowercase(); }
-    let mut kind = keyword(&lower[..end - i]);
+    let mut kind = classify(s, i, end, false).0;
     if kind == T_YIELD || kind == T_ENUM {
         let after = skip(s, end);
         if kind == T_ENUM && (!first(at(s, after)) || prefix(s, after, b"extends") || prefix(s, after, b"implements")) {
@@ -226,30 +224,67 @@ fn name(s: &[u8], i: usize, property: bool) -> Token {
     Token::new(kind, i, end)
 }
 
-fn cast(s: &[u8], i: usize) -> Option<Token> {
-    let mut start = i + 1;
-    while matches!(at(s, start), b' ' | b'\t') { start += 1; }
+#[total]
+fn cast_short(word: &[u8]) -> (usize, bool)
+    ensures { result ≡ words.short word.now }
+{
+    match word {
+        b"int" => (T_INT_CAST, false),
+        b"bool" => (T_BOOL_CAST, false),
+        b"float" => (T_DOUBLE_CAST, false),
+        b"real" => (T_DOUBLE_CAST, true),
+        b"array" => (T_ARRAY_CAST, false),
+        b"unset" => (T_UNSET_CAST, false),
+        b"void" => (T_VOID_CAST, false),
+        _ => (0, false),
+    }
+}
+
+#[total]
+fn cast_long(word: &[u8]) -> (usize, bool)
+    ensures { result ≡ words.long word.now }
+{
+    match word {
+        b"integer" => (T_INT_CAST, false),
+        b"boolean" => (T_BOOL_CAST, false),
+        b"double" => (T_DOUBLE_CAST, false),
+        b"string" | b"binary" => (T_STRING_CAST, false),
+        b"object" => (T_OBJECT_CAST, false),
+        _ => (0, false),
+    }
+}
+
+#[total]
+fn classify(s: &[u8], start: usize, end: usize, cast: bool) -> (usize, bool)
+    requires { start ≤ end × end ≤ length s.now }
+    ensures { words.Classify s.now start end cast result }
+{
+    let mut lower = [0u8; 16];
+    let n = end - start;
+    if n > lower.len() { return (if cast { 0 } else { T_STRING }, false); }
+    let mut i = 0;
+    while i < n {
+        lower[i] = s[start + i].to_ascii_lowercase();
+        i += 1;
+    }
+    let word = &lower[..n];
+    if !cast { return (keyword(word), false); }
+    if n < 6 { cast_short(word) } else { cast_long(word) }
+}
+
+#[total]
+fn cast(s: &[u8], i: usize) -> Option<Token>
+    requires { i < length s.now }
+    ensures { words.Cast s.now i result }
+    ensures progress { (t : types.lexer-Token) → result ≡ Some t → t.start ≡ i × i < t.end × t.end ≤ length s.now }
+{
+    let start = string::horizontal(s, i + 1);
     let end = label(s, start);
-    if end - start > 7 { return None; }
-    let mut j = end;
-    while matches!(at(s, j), b' ' | b'\t') { j += 1; }
+    let j = string::horizontal(s, end);
     if at(s, j) != b')' { return None; }
-    let mut word = [0u8; 7];
-    for k in start..end { word[k - start] = s[k].to_ascii_lowercase(); }
-    let kind = match &word[..end - start] {
-        b"int" | b"integer" => T_INT_CAST,
-        b"bool" | b"boolean" => T_BOOL_CAST,
-        b"float" | b"double" | b"real" => T_DOUBLE_CAST,
-        b"string" | b"binary" => T_STRING_CAST,
-        b"array" => T_ARRAY_CAST,
-        b"object" => T_OBJECT_CAST,
-        b"unset" => T_UNSET_CAST,
-        b"void" => T_VOID_CAST,
-        _ => return None,
-    };
-    let mut token = Token::new(kind, i, j + 1);
-    token.invalid = prefix(s, start, b"real");
-    Some(token)
+    let (kind, invalid) = classify(s, start, end, true);
+    if kind == 0 { return None; }
+    Some(Token { kind, start: i, end: j + 1, invalid })
 }
 
 fn code(s: &[u8], i: usize, property: bool) -> Token {
@@ -366,6 +401,23 @@ mod tests {
         assert_eq!(operator(b'?', b'?', 0), (T_COALESCE, 2));
         assert_eq!(operator(b'?', 0, 0), (63, 1));
         assert_eq!(operator(b'<', b'>', b'='), (T_IS_NOT_EQUAL, 2));
+    }
+
+    #[test]
+    fn word_and_cast_boundaries() {
+        assert_eq!(classify(b"!PuBLiC?", 1, 7, false).0, T_PUBLIC);
+        assert_eq!(classify(b"__HALT_COMPILER", 0, 15, false).0, T_HALT_COMPILER);
+        assert_eq!(classify(b"__halt_compiler__", 0, 17, false).0, T_STRING);
+        let Some(t) = cast(b"( INTeger\t)", 0) else { panic!("missing cast"); };
+        assert_eq!(t.kind, T_INT_CAST);
+        assert_eq!(t.end, 11);
+        assert!(!t.invalid);
+        let Some(real) = cast(b"(ReAL)", 0) else { panic!("missing real cast"); };
+        assert_eq!(real.kind, T_DOUBLE_CAST);
+        assert!(real.invalid);
+        assert!(cast(b"(double\n)", 0).is_none());
+        assert!(cast(b"(integer2)", 0).is_none());
+        assert!(cast(b"(void", 0).is_none());
     }
 
     #[test]

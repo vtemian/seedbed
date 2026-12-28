@@ -1,0 +1,92 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, cond, eqb, false, length, ltb, true, ℕ,
+    ◌&&◌, ◌||◌, ◌+◌, ◌<◌, ◌≡◌, ◌≤◌
+from std.Path use subst, sym
+from native.List use ext_get_or
+from Rattle.core.specs.Text.Char use to_ascii_lowercase
+from Rattle.seedbed_php.types use lexer-Token as Token
+from Rattle.seedbed_php.specs.Bytes use byte, horizontal, part, End, unique
+from Rattle.seedbed_php.specs.Vocabulary use keyword
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → List ℕ → Type 0
+Prefix s start n w = (j : ℕ) → j < n → byte w j ≡ to_ascii_lowercase (byte s (start + j))
+
+abbrev Word : List ℕ → ℕ → ℕ → List ℕ → Type 0
+Word s i j w = length w ≡ j - i × Prefix s i (j - i) w
+
+same : {s : List ℕ} {i j : ℕ} {a b : List ℕ} → Word s i j a → Word s i j b → a ≡ b
+same {a = a} {b} x y = ext_get_or 0 a b (grind only (x.0, y.0)) λ j lt.
+    grind only (x.1 j (grind only (lt, x.0)), y.1 j (grind only (lt, x.0)))
+
+abbrev three : List ℕ → ℕ → ℕ → ℕ → Bool
+three w a b c = eqb (byte w 0) a && eqb (byte w 1) b && eqb (byte w 2) c
+
+abbrev four : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+four w a b c d = three w a b c && eqb (byte w 3) d
+
+abbrev five : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+five w a b c d e = four w a b c d && eqb (byte w 4) e
+
+abbrev six : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
+six w a b c d e f = five w a b c d e && eqb (byte w 5) f
+
+unfoldable pub short : List ℕ → ℕ × Bool
+short w =
+    let n = length w in
+    cond (eqb n 3 && three w 105 110 116) (381, false) (
+    cond (eqb n 4 && four w 98 111 111 108) (386, false) (
+    cond (eqb n 4 && four w 114 101 97 108) (382, true) (
+    cond (eqb n 4 && four w 118 111 105 100) (388, false) (
+    cond (eqb n 5 && five w 102 108 111 97 116) (382, false) (
+    cond (eqb n 5 && five w 97 114 114 97 121) (384, false) (
+    cond (eqb n 5 && five w 117 110 115 101 116) (387, false) (
+    (0, false))))))))
+
+unfoldable pub long : List ℕ → ℕ × Bool
+long w =
+    let n = length w in
+    cond (eqb n 6 && six w 100 111 117 98 108 101) (382, false) (
+    cond (eqb n 6 && six w 115 116 114 105 110 103) (383, false) (
+    cond (eqb n 6 && six w 98 105 110 97 114 121) (383, false) (
+    cond (eqb n 6 && six w 111 98 106 101 99 116) (385, false) (
+    cond (eqb n 7 && six w 105 110 116 101 103 101 && eqb (byte w 6) 114) (381, false) (
+    cond (eqb n 7 && six w 98 111 111 108 101 97 && eqb (byte w 6) 110) (386, false)
+    (0, false))))))
+
+abbrev pub cast : List ℕ → ℕ × Bool
+cast w = cond (ltb (length w) 6) (short w) (long w)
+
+abbrev pub Classify : List ℕ → ℕ → ℕ → Bool → ℕ × Bool → Type 0
+Classify s i j as-cast out =
+    (16 < j - i → out ≡ cond as-cast (0, false) (262, false)) ×
+    (j - i ≤ 16 → (w : List ℕ) × Word s i j w × out ≡ cond as-cast (cast w) (keyword w, false))
+
+pub classified : {s : List ℕ} {i j : ℕ} {c : Bool} {a b : ℕ × Bool} →
+    Classify s i j c a → Classify s i j c b → a ≡ b
+classified {s} {i} {j} {a = a} {b} x y =
+    let small : j - i ≤ 16 → a ≡ b = λ h. grind only ((x.1 h).2, (y.1 h).2, same {s = s} {i = i} {j = j} (x.1 h).1 (y.1 h).1) in
+    grind only (x.0, y.0, small)
+
+abbrev output : ℕ → ℕ → ℕ × Bool → Option Token
+output i j x = cond (eqb x.0 0) None (Some (record { kind = x.0; start = i; end = j + 1; invalid = x.1 }))
+
+abbrev pub Cast : List ℕ → ℕ → Option Token → Type 0
+Cast s i out =
+    (a : ℕ) × End horizontal s (i + 1) a × (b : ℕ) × End part s a b ×
+    (j : ℕ) × End horizontal s b j ×
+    (byte s j ≡ 41 → (v : ℕ × Bool) × Classify s a b true v × out ≡ output i j v) ×
+    (¬ (byte s j ≡ 41) → out ≡ None)
+
+pub cast-unique : {s : List ℕ} {i : ℕ} {a b : Option Token} → Cast s i a → Cast s i b → a ≡ b
+cast-unique {s} {i} {a} {b} x y =
+    let p = unique {test = horizontal} x.1 y.1 in
+    let q = unique {test = part} x.3 (rw (← p) at y.3) in
+    let r = unique {test = horizontal} x.5 (rw (← q) at y.5) in
+    let close : byte s x.4 ≡ 41 → a ≡ b = λ h.
+        let u = x.6 h in
+        let v = y.6 (grind only (r, h)) in
+        let vv = subst (λ z. Classify s z x.2 true v.0) (sym p)
+            (subst (λ z. Classify s y.0 z true v.0) (sym q) v.1) in
+        grind only (classified {s = s} {i = x.0} {j = x.2} {c = true} {a = u.0} {b = v.0} u.1 vv, u.2, v.2, r) in
+    grind only (close, r, x.7, y.7)

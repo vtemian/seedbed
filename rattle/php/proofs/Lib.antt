@@ -4,7 +4,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Vocabulary
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from native.List use get_elem?-eq-none
+from native.List use get_elem?-eq-none, get_or-set-ne, get_or-set_same, take-length, get_or-take
 use Rattle.seedbed_php.specs.Forest as children
 from Rattle.seedbed_php.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 
@@ -13,6 +13,9 @@ from Rattle.seedbed_php.crate.needs use lexer-skip-loop-i-preserved-goal, lexer-
 
 use Rattle.seedbed_php.specs.Integer as int
 from Rattle.seedbed_php.crate.needs use number-integer-loop-i-init-goal, number-integer-loop-i-preserved-goal
+
+use Rattle.seedbed_php.specs.Word as words
+from Rattle.seedbed_php.crate.needs use lexer-cast_short-returns-goal, lexer-cast_long-returns-goal
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 
@@ -50,3 +53,13 @@ pub number-integer-loop-i-preserved {𝓁} : number-integer-loop-i-preserved-goa
 number-integer-loop-i-preserved known =
     let h : known.i.result ≡ suc known.loop-i.i = grind in
     (grind, rw h (int.next known.loop-i.invariant.1 (grind with_elements)))
+
+pub ruleset lexer-classify-default_tactic = (default_tactic, get_or-set-ne, get_or-set_same, take-length, get_or-take)
+
+pub lexer-cast_short-returns {𝓁} : lexer-cast_short-returns-goal {𝓁}
+unfolding words.short
+lexer-cast_short-returns known = grind with_elements
+
+pub lexer-cast_long-returns {𝓁} : lexer-cast_long-returns-goal {𝓁}
+unfolding words.long
+lexer-cast_long-returns known = grind with_elements

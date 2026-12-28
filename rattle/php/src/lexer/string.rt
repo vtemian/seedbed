@@ -44,7 +44,7 @@ fn valid_escape(s: &[u8], i: usize) -> bool {
 }
 
 #[total]
-fn horizontal(s: &[u8], start: usize) -> usize
+pub(super) fn horizontal(s: &[u8], start: usize) -> usize
     ensures { bytes.End bytes.horizontal s.now start result }
 {
     let mut i = start;
