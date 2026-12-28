@@ -10,6 +10,7 @@ lists the compiler, checker and machine assumptions.
 | JavaScript and JSX | [`javascript/`](javascript/README.md) |
 | Python | [`python/`](python/README.md) |
 | PHP | [`php/`](php/README.md#build) |
+| Rust 2024 | [`rust/`](rust/README.md) |
 | TypeScript and TSX | [`typescript/`](typescript/README.md) |
 | CSS | [`css/`](css/README.md) |
 
