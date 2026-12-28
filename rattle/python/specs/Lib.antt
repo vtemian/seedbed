@@ -1,3 +1,4 @@
+pub mod BatchCursor
 pub mod Declaration
 pub mod EndOfInput
 pub mod Future

@@ -1,0 +1,142 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use error-LexError as LexError, lexer-Lexer as Lexer
+from Rattle.seedbed_python.specs.Indentation use Code, Valid, LineStart, prepare
+from Rattle.seedbed_python.specs.Lines use AfterBlanks, AtRead, AtToken, between_tokens, newline, starts_gap
+from Rattle.seedbed_python.specs.Tokenization use Active, Dispatch, Run, failed, next
+from RattleGenerated.Prelude use
+    List, Result, Ok, Err, false, true, length, refl, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_or, get_or-eq_default
+from std.Path use subst, sym
+
+abbrev pub ResultStep : Type 0
+ResultStep = Result (Unit {0}) LexError
+
+abbrev pub After : List ℕ → Lexer → ResultStep → Type 0
+After s y (Ok _) = Active false s y
+After s y (Err e) = Run false s (Err e)
+
+abbrev pub Batch : List ℕ → Lexer → Lexer → ResultStep → Type 0
+Batch s old y r = Active false s old → After s y r
+
+abbrev pub cleared : Lexer → Lexer
+cleared x = record x { at_line_start = false }
+
+abbrev spaced : Lexer → Lexer
+spaced x = record x { pos = x.pos + 1 }
+
+abbrev pub Cursor : List ℕ → Lexer → Type 0
+Cursor s x = (x.at_line_start ≡ false) × Valid x ×
+    (length s ≤ x.pos → Active false s x) ×
+    (x.pos < length s → (y : Lexer) (r : ResultStep) → Valid y →
+        (r ≡ Ok tt → x.pos < y.pos) → AfterBlanks s x y r → After s y r)
+
+mod _ (s : List ℕ) where
+  bump : (n i : ℕ) → length s ≤ i + n →
+      between_tokens s (suc n) i ≡ between_tokens s n i
+  unfolding between_tokens
+  bump zero i full = grind only (full, get_or-eq_default s 0 {n = i})
+  bump (suc n) i full =
+      let blank = bump n (i + 1) (grind only full) in
+      let join = bump n (i + 1 + newline s (i + 1)) (grind only full) in
+      grind only (blank, join)
+
+  skip : (i : ℕ) → get_or s i 0 ≡ 32 →
+      between_tokens s (length s) i ≡ between_tokens s (length s) (i + 1)
+  unfolding between_tokens
+  skip i space = grind only (space, bump (length s) i (grind))
+
+  stop : (i n : ℕ) → starts_gap (get_or s i 0) ≡ false → between_tokens s n i ≡ Ok i
+  unfolding between_tokens
+  stop i zero _ = refl
+  stop i (suc n) off = grind only off
+
+  at_end : (x : Lexer) → x.at_line_start ≡ false → length s ≤ x.pos → AfterBlanks s x x (Ok tt)
+  at_end x off end _ =
+      let scan = stop x.pos (length s) (grind only (end, get_or-eq_default s 0 {n = x.pos})) in
+      grind only (scan, end, off)
+
+  pub ordinary : (x y : Lexer) (r : ResultStep) → x.pos < length s → Dispatch false s x y r →
+      (Valid x → Valid y) → (r ≡ Ok tt → x.pos < y.pos) → Batch s x y r
+  ordinary x y (Ok tt) more step valid progress active =
+      next false s x active more y (valid active.0) (progress refl) step
+  ordinary x y (Err e) more step valid progress active =
+      failed false s x active more e y (valid active.0) step
+
+  pub fresh : (x : Lexer) → Active false s x → x.at_line_start ≡ false → Cursor s x
+  fresh x active off = (off, active.0, λ _. active, λ more y r valid progress after.
+      ordinary x y r more (λ _. (after, grind only off, grind only off)) (λ _. valid) progress active)
+
+  pub prepared : (old x : Lexer) → Active false s old → old.pos < length s → old.pos ≤ x.pos →
+      Valid x → x.at_line_start ≡ false →
+      ((y : Lexer) (r : ResultStep) → AfterBlanks s x y r → Code s old y r) → Cursor s x
+  prepared old x active more moved valid off prefix =
+      (off, valid, λ end. next false s old active more x valid (grind only (more, end))
+        (λ _. prefix x (Ok tt) (at_end x off end)),
+       λ _ y r fits progress after. ordinary old y r more (λ _. prefix y r after) (λ _. fits)
+          (λ ok. grind only (moved, progress ok)) active)
+
+  pub clear : (old : Lexer) → Active false s old → old.pos < length s →
+      (old.at_line_start ≡ true → 0 < old.depth) → Cursor s (cleared old)
+  clear old active more skip_line =
+      prepared old _ active more (grind) active.0 refl
+        (λ y r after. (λ _. after (grind), grind only skip_line, grind only skip_line))
+
+  pub line : (old mid : Lexer) → Active false s old → old.pos < length s →
+      old.at_line_start ≡ true → old.depth ≡ 0 → old.pos ≤ mid.pos → Valid mid →
+      (mid, Ok tt) ≡ prepare s old → LineStart s old mid (Ok tt) →
+      Cursor s (cleared mid)
+  line old mid active more on zero_depth moved valid exact blank =
+      prepared old _ active more moved valid refl (λ y r after.
+        (grind only (on, zero_depth), λ _ _. grind only (exact, after),
+          λ _ _. grind only (blank, after)))
+
+  pub line_error : (old y : Lexer) (e : LexError) → old.pos < length s →
+      old.at_line_start ≡ true → old.depth ≡ 0 → (Valid old → Valid y) →
+      (y, Err e) ≡ prepare s old → LineStart s old y (Err e) → Batch s old y (Err e)
+  line_error old y e more on zero_depth valid exact blank =
+      ordinary old y (Err e) more (λ _.
+        (grind only (on, zero_depth), λ _ _. grind only exact, λ _ _. grind only blank))
+          valid (grind)
+
+  rewind : (x y : Lexer) (r : ResultStep) → Valid x → Valid y → (scan : Result ℕ LexError) →
+      AtRead s (spaced x) y r scan →
+      (z : Lexer) × Valid z × (r ≡ Ok tt → z ≡ y) × AtRead s x z r scan
+  rewind x y r before valid (Ok i) read = (y, valid, λ _. refl, read)
+  rewind x y r before valid (Err e) read = (x, before, grind only read.0, (read.0, refl))
+
+  replace : (y z : Lexer) (r : ResultStep) → (r ≡ Ok tt → z ≡ y) → After s z r → After s y r
+  replace y z (Ok tt) same done = subst (Active false s) (same refl) done
+  replace y z (Err _) same done = done
+
+  pub space : (x : Lexer) → Cursor s x → x.pos < length s → get_or s x.pos 0 ≡ 32 → Cursor s (spaced x)
+  space x cursor more blank = (cursor.0, cursor.1,
+      λ end. resume (spaced x) (Ok tt) cursor.1 (grind) (at_end (spaced x) cursor.0 end),
+      λ _ y r valid progress after.
+        resume y r valid (λ ok. grind only (progress ok)) after)
+    where
+      resume : (y : Lexer) (r : ResultStep) → Valid y → (r ≡ Ok tt → x.pos < y.pos) →
+          AfterBlanks s (spaced x) y r → After s y r
+      resume y r valid progress after =
+          let ready = cleared x in
+          let back = rewind ready y r cursor.1 valid (between_tokens s (length s) (x.pos + 1))
+                (after (grind only cursor.0)) in
+          replace y back.0 r back.2 (cursor.3 more back.0 r back.1
+            (λ ok. grind only (progress ok, back.2 ok))
+            (λ _. subst (AtRead s ready back.0 r) (sym (skip x.pos blank)) back.3))
+
+  pub token : (x y : Lexer) (r : ResultStep) → Cursor s x → x.pos < length s →
+      starts_gap (get_or s x.pos 0) ≡ false → AtToken s x y r → (Valid x → Valid y) →
+      (r ≡ Ok tt → x.pos < y.pos) → After s y r
+  token x y r cursor more nongap step valid progress =
+      let scan = stop x.pos (length s) nongap in
+      let ready = cleared x in
+      cursor.3 more y r (valid cursor.1) progress (λ _.
+        subst (AtRead s ready y r) (sym scan)
+          (grind only more, λ _. subst (λ z. AtToken s z y r) (grind only cursor.0) step))
+
+  pub onward : (x y : Lexer) → Cursor s x → x.pos < length s →
+      starts_gap (get_or s x.pos 0) ≡ false → AtToken s x y (Ok tt) → (Valid x → Valid y) →
+      x.pos < y.pos → y.at_line_start ≡ x.at_line_start → Cursor s y
+  onward x y cursor more nongap step valid progress same =
+      fresh y (token x y (Ok tt) cursor more nongap step valid (λ _. progress))
+        (grind only (same, cursor.0))
