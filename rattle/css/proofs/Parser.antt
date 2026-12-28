@@ -3,6 +3,8 @@ mod Parser {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_css.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_css.specs.Tokens use at
+use Rattle.seedbed_css.specs.Checked as checked
+use Rattle.seedbed_css.specs.File as grammar
 use Rattle.seedbed_css.specs.Actions as action
 use Rattle.seedbed_css.specs.Frames as frames
 
@@ -66,3 +68,19 @@ pub parser-build-returns-clause-derived : needs.parser-build-returns-clause-deri
 parser-build-returns-clause-derived known =
     ((known.loop-stack.f, known.loop-stack.stack, known.loop-stack.rows),
      known.loop-stack.invariant, grind, grind with_elements)
+
+pub parser-parse-returns-clause-exact : needs.parser-parse-returns-clause-exact-goal
+parser-parse-returns-clause-exact known =
+    let tokens : known.tokenize-tokens.result ≡ known.deref.result.now = grind in
+    grammar.exact (known.tokenize-tokens.result, known.build-rows.result,
+        known.tokenize-tokens.ensures.exact.0, rw tokens known.build-rows.ensures.derived, grind with_elements)
+
+pub parser-parse-returns-clause-computed : needs.parser-parse-returns-clause-computed-goal
+parser-parse-returns-clause-computed known =
+    let tokens : known.tokenize-tokens.result ≡ known.deref.result.now = grind in
+    grammar.agrees (known.tokenize-tokens.result, known.build-rows.result,
+        known.tokenize-tokens.ensures.exact.0, rw tokens known.build-rows.ensures.derived, grind with_elements)
+
+pub check-parse_checked-returns-clause-exact : needs.check-parse_checked-returns-clause-exact-goal
+check-parse_checked-returns-clause-exact known =
+    checked.exact (known.parse-nodes.result, known.parse-nodes.ensures.exact.0, grind with_elements)

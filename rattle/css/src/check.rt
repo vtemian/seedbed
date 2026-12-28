@@ -3,6 +3,7 @@
 use crate::kind::*;
 use crate::{Node, parse};
 
+ghost { use Rattle.seedbed_css.specs.Checked as grammar };
 ghost { use Rattle.seedbed_css.specs.Tree as tree };
 ghost { use Rattle.seedbed_css.specs.Forest as forest };
 
@@ -86,6 +87,7 @@ pub fn parse_checked(source: &[u8]) -> Option<Vec<Node>>
         (nodes : List types.parser-Node) → result ≡ Some nodes →
           tree.File nodes (length source.now) × tree.Source nodes (length source.now)
     }
+    ensures exact { grammar.Exact source.now result }
 {
     let nodes = parse(source);
     if check(&nodes, source.len()) { Some(nodes) } else { None }

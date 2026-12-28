@@ -8,6 +8,8 @@ pub mod Tokens
 pub mod Lookahead
 pub mod Frames
 pub mod Actions
+pub mod File
+pub mod Checked
 pub mod Tree
 pub mod Forest
 pub mod ForestCheck

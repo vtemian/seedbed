@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, refl, ◌++◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌↔◌
+from RattleGenerated.Prelude use cond, leb, eqb, false, ◌||◌
+from Prim.Native.Nat use ◌-◌
+from native.List use length-take
+from Rattle.seedbed_css.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_css.specs.Actions use Prefix, Closing, Rows, act, begin, advance, stop, drain
+from Rattle.seedbed_css.specs.Frames use State, root, finish, leave-rule, unwind
+from Rattle.seedbed_css.specs.Tokens use at
+use Rattle.seedbed_css.specs.Tokenization as lex
+use Rattle.seedbed_css.specs.Iteration as it
+
+abbrev step : List ℕ → List Token → ℕ × State → ℕ × State
+step s ts p = cond (leb (length ts) p.0 || eqb (at ts p.0).kind 1)
+    p (p.0 + 1, act s ts p.0 p.1)
+
+abbrev boundary : List ℕ → List Token → State
+boundary s ts = (it.run (step s ts) (0, root) (length ts)).1
+
+replay : {s : List ℕ} {ts : List Token} {i : ℕ} {p : State} → Prefix s ts i p →
+    i ≤ length ts × it.Reach (step s ts) (0, root) i (i, p)
+replay begin = (grind, it.begin refl)
+replay (advance pre lt more eq) =
+    (grind only (lt), it.next (replay pre).1 (grind) (grind only (lt, more, eq)))
+
+smaller : {p q : State} {end : ℕ} →
+    0 < length p.1 → unwind end p ≡ q → length q.1 < length p.1
+smaller nonempty eq = grind only (nonempty, eq, leave-rule, length-take)
+
+recover : {s : List ℕ} {ts : List Token} {p : State} → Closing s ts p →
+    let initial = boundary s ts in
+    length p.1 ≤ length initial.1 ×
+    it.Reach (unwind (length s)) initial (length initial.1 - length p.1) p
+recover {ts = ts} (stop pre halt) =
+    let path = replay pre in
+    let eq = it.finish {n = length ts} path.1 path.0 (grind only (halt)) in
+    (grind only (eq), it.begin (grind only (eq)))
+recover (drain pre nonempty eq) =
+    let path = recover pre in
+    let less = smaller nonempty eq in
+    (grind only (less, path.0), it.next path.1 (grind only (less, path.0)) eq)
+
+abbrev pub build : List ℕ → List Token → List Node
+build s ts =
+    let initial = boundary s ts in
+    let p = it.run (unwind (length s)) initial (length initial.1) in
+    (finish p.0 p.2 (length s) false).1
+
+pub built : {s : List ℕ} {ts : List Token} {rows : List Node} →
+    Rows s ts rows → rows ≡ build s ts
+built {s} {ts} (_, pre, empty, eq) =
+    let done = it.finish {n = length (boundary s ts).1} (recover pre).1 (grind) (grind only (empty)) in
+    grind only (done, eq)
+
+abbrev pub wrap : ℕ → List Node → List Node
+wrap n rows =
+    (rows ++ [ record { kind = 1; start = n; end = n; first = length rows } ]) ++
+    [ record { kind = 29; start = 0; end = n; first = 0 } ]
+
+abbrev pub File : List ℕ → List Node → Type 0
+File s xs = (ts : List Token) × (rows : List Node) ×
+    lex.Tokens s ts × Rows s ts rows × xs ≡ wrap (length s) rows
+
+abbrev pub parse : List ℕ → List Node
+parse s = wrap (length s) (build s (lex.tokenize s))
+
+pub agrees : {s : List ℕ} {xs : List Node} → File s xs → xs ≡ parse s
+agrees (_, _, tokens, rows, eq) = grind only (eq, built rows, lex.agrees tokens)
+
+pub unique : {s : List ℕ} {xs ys : List Node} → File s xs → File s ys → xs ≡ ys
+unique a b = grind only (agrees a, agrees b)
+
+abbrev pub Exact : List ℕ → List Node → Type 0
+Exact s xs = File s xs × ((ys : List Node) → (xs ≡ ys) ↔ File s ys)
+
+pub exact : {s : List ℕ} {xs : List Node} → File s xs → Exact s xs
+exact d = (d, λ _ . (λ eq. rw (← eq) d, λ other. unique d other))
