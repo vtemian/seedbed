@@ -154,13 +154,14 @@ def operator_table():
             return f"(Option-some-con (model.TokenKind-{single[n]}-con, one), refl, refl)"
         if n in equal:
             args = kinds(equal[n])
-            return f"taken (impl.with_equal b {args} one) {tag} (suffix b {args} one {tag} (grind) (grind))"
+            return f"taken (early.with_equal b {args} one) {tag} (suffix b {args} one {tag} (grind) (grind))"
         if n in doubles:
             plain, twice, fn = doubles[n]
-            key = f"(U8-of_nat {n} impl.{fn}-proof_1)"
+            bound = "early" if fn == "greater" else "impl"
+            key = f"(U8-of_nat {n} {bound}.{fn}-proof_1)"
             return f"taken (impl.{fn} b c) {tag} (doubled b c {key} {kinds(plain)} {kinds(twice)} {tag} (grind))"
         if n == 45:
-            return f"taken (impl.minus b) {tag} (dash b c)"
+            return f"taken (early.minus b) {tag} (dash b c)"
         if n == 46:
             return f"taken (impl.seedbed_python-lexer-dot b c) {tag} (period b c)"
         return "(Option-none-con, refl, refl)"
@@ -170,7 +171,8 @@ def operator_table():
 from ml.Aeneas.Std.Scalar.Core use U8-of_nat
 from ml.Init.Prelude use Option-none-con, Option-some-con
 from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
-use ml.SeedbedPython.FunsPart022 as impl
+use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart023 as impl
 use ml.SeedbedPython.Types as model
 from Rattle.seedbed_python.specs.ByteCases use Table, Linked, link
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte

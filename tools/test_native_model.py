@@ -5347,7 +5347,10 @@ class ImplementationLinks(unittest.TestCase):
             if n in b".+-*/<=>%&|^@":
                 self.assertIn(f"symbol {n} (byte b) (byte c)", row)
         self.assertIn("model.TokenKind-eq_equal-con", table)
-        self.assertIn("impl.minus b", table)
+        self.assertIn("early.minus b", table)
+        self.assertIn("early.with_equal b", table)
+        self.assertIn("U8-of_nat 62 early.greater-proof_1", table)
+        self.assertIn("impl.greater b c", table)
         self.assertIn("impl.seedbed_python-lexer-dot b c", table)
 
     def test_exclamation_checks_equals_before_context_and_reports_a_lone_mark(self):
