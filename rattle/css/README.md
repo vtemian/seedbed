@@ -45,11 +45,33 @@ does not validate selector, property or individual at-rule grammars.
 
 ## Verification and comparisons
 
-AnTT checks termination, [token coverage through EOF](specs/Tokens.antt),
-the parser's [root and EOF rows](specs/Tree.antt) and the equivalence of
-`check` with the structural specification. Successful checked trees have
-a [unique recursive interpretation](specs/Forest.antt). Agreement on CSS
-token kinds and grammar decisions is tested empirically.
+AnTT checks termination and exact results against the library's operational
+grammar. For every input byte slice and every proposed answer, each public
+parser or tokenizer returns that answer if and only if its grammar derives it.
+
+- [Tokenization.Exact](specs/Tokenization.antt) covers the entire stream.
+  Each step applies the [lexical rules](specs/Scan.antt) at the preceding
+  end offset. The result fixes every kind and byte range through the single
+  EOF, including trivia, escapes, malformed input and fallback delimiters.
+- [File.Exact](specs/File.antt) starts with that token derivation and fixes
+  every postorder row, including its subtree index. [Lookahead](specs/Lookahead.antt)
+  defines the declaration and nesting decisions. [Actions](specs/Actions.antt)
+  derives the parser state after each token and each implicit close at EOF.
+  Replaying these derivations proves uniqueness. Replay uses the input length
+  for scanning, the token count for parsing and the remaining stack height
+  for implicit closes. The grammar imposes no fixed nesting limit.
+- [Shape.Exact](specs/Shape.antt) proves that the raw rows of `parse` have a
+  unique recursive interpretation even before checking spans. The stylesheet
+  is the only root and EOF is its last child. The proof tracks [open subtrees](specs/Segments.antt)
+  across pushes, matching closers and EOF recovery.
+- [Checked.Exact](specs/Checked.antt) covers both outcomes of `parse_checked`.
+  A successful result is the raw derivation satisfying [Tree.File](specs/Tree.antt)
+  and has a [unique recursive interpretation](specs/Forest.antt). `None` is
+  equivalent to the absence of a tree satisfying both requirements. Whether
+  the structural check always accepts the parser's own output remains open.
+
+The proofs concern this generic syntax and recovery policy. Agreement with
+external CSS implementations is tested separately.
 
 `check` compares token kinds, UTF-8 boundaries and every token leaf with
 CSSTools. On complete stylesheets it also compares rule, block and declaration

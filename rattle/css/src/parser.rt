@@ -4,6 +4,11 @@ use crate::kind::*;
 use crate::name::{at, letter, spells};
 use crate::{Token, tokenize};
 
+ghost { use Rattle.seedbed_css.specs.Lookahead as look };
+ghost { use Rattle.seedbed_css.specs.Shape as shape };
+ghost { use Rattle.seedbed_css.specs.File as grammar };
+ghost { use Rattle.seedbed_css.specs.Actions as action };
+ghost { use Rattle.seedbed_css.specs.Frames as frames };
 ghost { use Rattle.seedbed_css.specs.Tree as tree };
 
 #[derive(Clone, Copy)]
@@ -15,18 +20,24 @@ pub struct Node {
 }
 
 #[total]
-fn mark(kind: usize, start: usize, first: usize) -> Node {
+fn mark(kind: usize, start: usize, first: usize) -> Node
+    ensures exact { result ≡ frames.mark kind start first }
+{
     Node { kind, start, end: start, first }
 }
 
 #[total]
-fn emit(rows: &mut Vec<Node>, mut node: Node, end: usize) {
+fn emit(rows: &mut Vec<Node>, mut node: Node, end: usize)
+    ensures exact { rows.new ≡ frames.emit rows.old node end }
+{
     node.end = end;
     rows.push(node);
 }
 
 #[total]
-fn close_for(kind: usize) -> usize {
+fn close_for(kind: usize) -> usize
+    ensures exact { result ≡ look.close kind }
+{
     match kind {
         OPEN_PAREN | FUNCTION => CLOSE_PAREN,
         OPEN_BRACKET => CLOSE_BRACKET,
@@ -40,6 +51,7 @@ fn close_for(kind: usize) -> usize {
 #[total]
 fn links(ts: &[Token]) -> Vec<usize>
     ensures { length result ≡ length ts.now }
+    ensures exact { result ≡ look.links ts.now }
 {
     let mut jumps = Vec::new();
     let mut top = ts.len();
@@ -63,13 +75,16 @@ fn links(ts: &[Token]) -> Vec<usize>
 }
 
 #[total]
-fn trivia(k: usize) -> bool {
+fn trivia(k: usize) -> bool
+    ensures exact { result ≡ look.trivia k }
+{
     matches!(k, WHITESPACE | COMMENT | BOM)
 }
 
 #[total]
 fn skip(ts: &[Token], start: usize) -> usize
     ensures { start ≤ result }
+    ensures exact { result ≡ look.skip ts.now start }
 {
     let mut i = start;
     while i < ts.len() && trivia(ts[i].kind) {
@@ -79,12 +94,16 @@ fn skip(ts: &[Token], start: usize) -> usize
 }
 
 #[total]
-fn stop(ts: &[Token], i: usize) -> bool {
+fn stop(ts: &[Token], i: usize) -> bool
+    ensures exact { result ≡ look.stop ts.now i }
+{
     i >= ts.len() || matches!(ts[i].kind, SEMICOLON | CLOSE_BRACE | END_OF_FILE)
 }
 
 #[total]
-fn important(s: &[u8], ts: &[Token], i: usize) -> bool {
+fn important(s: &[u8], ts: &[Token], i: usize) -> bool
+    ensures exact { result ≡ look.important s.now ts.now i }
+{
     if i >= ts.len() || ts[i].kind != DELIM || at(s, ts[i].start) != b'!' {
         return false;
     }
@@ -94,7 +113,9 @@ fn important(s: &[u8], ts: &[Token], i: usize) -> bool {
 }
 
 #[total]
-fn custom(s: &[u8], name: Token) -> bool {
+fn custom(s: &[u8], name: Token) -> bool
+    ensures exact { result ≡ look.custom s.now name }
+{
     if name.start >= s.len() {
         return false;
     }
@@ -107,6 +128,7 @@ fn custom(s: &[u8], name: Token) -> bool {
 #[total]
 fn classify(s: &[u8], ts: &[Token], jumps: &[usize], start: usize, nested: bool) -> usize
     requires { start < length ts.now × length ts.now ≡ length jumps.now }
+    ensures exact { result ≡ look.classify s.now ts.now jumps.now start nested }
 {
     let head = ts[start];
     if head.kind == AT_KEYWORD {
@@ -158,12 +180,16 @@ struct Frame {
 }
 
 #[total]
-fn frame(group: Node, close: usize) -> Frame {
+fn frame(group: Node, close: usize) -> Frame
+    ensures exact { result ≡ frames.frame group close }
+{
     Frame { group, close, item: mark(0, 0, 0), value: mark(0, 0, 0) }
 }
 
 #[total]
-fn finish(f: &mut Frame, rows: &mut Vec<Node>, end: usize, block: bool) {
+fn finish(f: &mut Frame, rows: &mut Vec<Node>, end: usize, block: bool)
+    ensures exact { (f.new, rows.new) ≡ frames.finish f.old rows.old end block }
+{
     if f.value.kind != 0 {
         emit(rows, f.value, end);
         f.value.kind = 0;
@@ -180,6 +206,7 @@ fn finish(f: &mut Frame, rows: &mut Vec<Node>, end: usize, block: bool) {
 #[total]
 fn leave(f: &mut Frame, stack: &mut Vec<Frame>, rows: &mut Vec<Node>, end: usize)
     ensures { 0 < length stack.old → length stack.new < length stack.old }
+    ensures exact { (f.new, stack.new, rows.new) ≡ frames.leave (f.old, stack.old, rows.old) end }
 {
     let block = f.group.kind == BLOCK;
     emit(rows, f.group, end);
@@ -192,7 +219,9 @@ fn leave(f: &mut Frame, stack: &mut Vec<Frame>, rows: &mut Vec<Node>, end: usize
 }
 
 #[total]
-fn build(s: &[u8], ts: &[Token]) -> Vec<Node> {
+fn build(s: &[u8], ts: &[Token]) -> Vec<Node>
+    ensures derived { action.Rows s.now ts.now result }
+{
     let jumps = links(ts);
     let mut rows = Vec::new();
     let mut stack = Vec::new();
@@ -256,6 +285,9 @@ fn build(s: &[u8], ts: &[Token]) -> Vec<Node> {
 #[total]
 pub fn parse(source: &[u8]) -> Vec<Node>
     ensures { tree.Source result (length source.now) }
+    ensures exact { grammar.Exact source.now result }
+    ensures computed { result ≡ grammar.parse source.now }
+    ensures recursive { shape.Exact source.now result }
 {
     let tokens = tokenize(source);
     let mut rows = build(source, &tokens);

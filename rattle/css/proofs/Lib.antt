@@ -1,6 +1,19 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Characters
+pub mod Lexemes
+pub mod Lookahead
+pub mod Parser
+
+from Rattle.seedbed_css.specs.Frames use finish-rule, leave-rule
+from Rattle.seedbed_css.specs.Lookahead use important-rule, classify-rule
+
+use Rattle.seedbed_css.specs.Tokenization as grammar
+use Rattle.seedbed_css.crate.needs as needs
+from Rattle.seedbed_css.specs.Scan use consume-rule
+from Rattle.seedbed_css.specs.Lexeme use quoted-rule, url-rule, numeric-rule
+from Rattle.seedbed_css.specs.Scalar use read-rule, letter-rule
 from Prim.Native.Nat use ◌-◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none
@@ -35,13 +48,24 @@ mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t
         ])
 
 pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
-lexer-tokenize-loop-i-init known = (grind, grind with_elements)
+lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value grammar.begin)
 
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =
     let step = known.scan-token.ensures.value in
     (step.2, rw known.push.ensures.value
-      (push _ _ known.loop-i.invariant.1 known.scan-token.result step.1 step.0 step.3))
+      (push _ _ known.loop-i.invariant.1 known.scan-token.result step.1 step.0 step.3),
+     rw known.push.ensures.value (grammar.next known.loop-i.invariant.2 (grind) known.scan-token.ensures.exact step.1))
+
+pub lexer-tokenize-returns-clause-exact {𝓁} : needs.lexer-tokenize-returns-clause-exact-goal {𝓁}
+lexer-tokenize-returns-clause-exact known =
+    let end : length known.args.source.now ≡ known.loop-i.i = grind in
+    grammar.exact (known.loop-i.tokens, rw end known.loop-i.invariant.2, grind)
+
+pub lexer-tokenize-returns-clause-computed {𝓁} : needs.lexer-tokenize-returns-clause-computed-goal {𝓁}
+lexer-tokenize-returns-clause-computed known =
+    let end : length known.args.source.now ≡ known.loop-i.i = grind in
+    grammar.agrees (known.loop-i.tokens, rw end known.loop-i.invariant.2, grind)
 
 pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
 check-children-loop-pos-preserved known =
@@ -53,3 +77,17 @@ check-children-loop-pos-preserved known =
 pub check-children-returns {𝓁} : check-children-returns-goal {𝓁}
 check-children-returns known =
     (λ _. children.end known.loop-pos.invariant known.loop-pos-test.is, λ _. grind)
+
+pub ruleset name-scalar-default_tactic = (default_tactic, read-rule)
+pub ruleset name-letter-default_tactic = (default_tactic, letter-rule)
+
+pub ruleset lexer-consume-default_tactic = (default_tactic, consume-rule)
+pub ruleset lexer-quoted-default_tactic = (default_tactic, quoted-rule)
+pub ruleset lexer-url-default_tactic = (default_tactic, url-rule)
+pub ruleset lexer-numeric-default_tactic = (default_tactic, numeric-rule)
+
+pub ruleset parser-important-default_tactic = (default_tactic, important-rule)
+pub ruleset parser-classify-default_tactic = (default_tactic, classify-rule)
+
+pub ruleset parser-finish-default_tactic = (default_tactic, finish-rule)
+pub ruleset parser-leave-default_tactic = (default_tactic, leave-rule)
