@@ -1,0 +1,65 @@
+use crate::kind::*;
+use crate::lexer::{Token, at};
+
+fn digit(c: u8) -> usize {
+    match c {
+        b'0'..=b'9' => (c - b'0') as usize,
+        b'a'..=b'f' => (c - b'a') as usize + 10,
+        b'A'..=b'F' => (c - b'A') as usize + 10,
+        _ => 16,
+    }
+}
+
+fn digits(s: &[u8], mut i: usize, base: usize) -> usize {
+    while digit(at(s, i)) < base {
+        i += 1;
+        if at(s, i) == b'_' && digit(at(s, i + 1)) < base { i += 1; }
+    }
+    i
+}
+
+pub(crate) fn number(s: &[u8], start: usize) -> Token {
+    let mut base = 10;
+    if s[start] == b'0' {
+        base = match at(s, start + 1).to_ascii_lowercase() {
+            b'x' => 16,
+            b'b' => 2,
+            b'o' => 8,
+            _ => 10,
+        };
+        if digit(at(s, start + 2)) >= base { base = 10; }
+    }
+    let mut i = if base == 10 { start } else { start + 2 };
+    let mut end = digits(s, i, base);
+    if base == 10 {
+        let dot = at(s, end) == b'.';
+        if dot { end = digits(s, end + 1, 10); }
+        if matches!(at(s, end), b'e' | b'E') {
+            let mut j = end + 1;
+            if matches!(at(s, j), b'+' | b'-') { j += 1; }
+            if at(s, j).is_ascii_digit() {
+                return Token::new(T_DNUMBER, start, digits(s, j, 10));
+            }
+        }
+        if dot { return Token::new(T_DNUMBER, start, end); }
+        if s[start] == b'0' { base = 8; }
+    }
+    let mut value = 0usize;
+    let mut token = Token::new(T_LNUMBER, start, end);
+    while i < end {
+        let n = digit(s[i]);
+        if s[i] != b'_' {
+            if n >= base {
+                token.invalid = true;
+                break;
+            }
+            if value > (9223372036854775807 - n) / base {
+                token.kind = T_DNUMBER;
+            } else {
+                value = value * base + n;
+            }
+        }
+        i += 1;
+    }
+    token
+}

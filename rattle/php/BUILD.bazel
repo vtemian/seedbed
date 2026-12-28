@@ -1,0 +1,23 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "seedbed_php",
+    const_eval = True,
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":seedbed_php",
+)
+
+rattle_binary(
+    name = "tokens",
+    root = "examples/tokens.rt",
+    srcs = ["examples/tokens.rt"],
+    fallback = False,
+    o3 = True,
+    specs = [],
+    proofs = [],
+    deps = [":seedbed_php", "@rattle//library/std"],
+)
