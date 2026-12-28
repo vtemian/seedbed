@@ -2673,15 +2673,15 @@ belong to a later file of the table).
   this way: there a lone `\r` does end a line (below).
   The line must hold, after blanks, `#`, and then the first `coding` followed by `:` or `=`, any
   spaces or tabs, and at least one ASCII letter, digit, `-`, `_` or `.` gives the name, which is
-  CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. Accepted names are the ones
-  CPython reads as UTF-8 under the plan's spelling: `utf-8` or `utf_8` in any case, alone or
-  followed by `-` or `_` and anything (`utf-8-unix`, `utf_8_sig`, as CPython's `get_normal_name`
-  folds them), and `utf8` in any case. After a byte order mark only the first form is accepted,
-  because CPython refuses `utf8` there ("encoding problem: utf8 with BOM"). Any other name is
-  `UnsupportedEncoding` at its first byte. That is by design, seedbed reads UTF-8 only: CPython
-  accepts `latin-1`, `ascii` and the UTF-8 aliases `u8`, `utf`, `utf-`, `utf--8`, `cp65001`,
-  `utf8_ucs2` and `utf8_ucs4`, which are refused here. Those cases are unit tests in `lexer.rs`, not fixtures,
-  since `tokens_reject/` holds only files both refuse.
+  CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. CPython's `get_normal_name`
+  folds `utf-8` or `utf_8` in any case to UTF-8, alone or followed by `-` or `_` and anything
+  (`utf-8-unix`, `utf_8_sig`). This is the only form allowed after a byte order mark.
+  Without a mark the codec aliases include `u8`, `utf`, `utf8`, `cp65001`, `utf8_ucs2`,
+  `utf8_ucs4`, `utf_8` and `utf_8_sig`. Alias matching ignores ASCII case, trims runs of
+  hyphens and underscores at both ends and merges internal runs into one underscore.
+  A single period can also separate `utf8` from `ucs2` or `ucs4`. All other names give
+  `UnsupportedEncoding` at the first byte. Seedbed reads UTF-8 only, so `latin-1` and
+  `ascii` are refused even when CPython could decode them.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -5968,8 +5968,8 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   (the loop as a `findSome?` over the positions of the line), `declared_name_eq` against
   `encoding_declaration`, `blank_or_comment_eq` against `comment_only_line`,
   `second_line_name_eq`, and `check_name_eq` against `normal_utf_8` and `utf8_alias`
-  (`DeclarationName.lean`; `normal_utf_8_accepts` and `utf8_alias_accepts` in
-  `DeclarationLists.lean` give both as tests on the first bytes). The Rust reads the source past
+  in `DeclarationName.lean`. The first spelling depends on at most six bytes. The alias
+  proof follows the state after each byte of the declared name. The Rust reads the source past
   the end of the line in `at_coding` and the scans; `coding_at_line` shows `coding_at` reads
   nothing past a line feed. `start_state_eq` (`StartState.lean`): `start_state source` steps as
   `match encodings s with | some e => .error e | none => .ok (start s)`, so its state maps

@@ -1269,15 +1269,48 @@ mod tests {
     }
 
     #[test]
+    fn codec_aliases_require_an_unmarked_source() {
+        for name in [
+            "u8",
+            "utf",
+            "utf-",
+            "Utf--8",
+            "utf___8",
+            "Utf8_",
+            "cp65001",
+            "utf8_ucs2",
+            "UTF8.ucs4",
+            "-_UTF8--UCS2_",
+            "--UTF__8--SIG_",
+            "_Cp65001-",
+            "__U8__",
+        ] {
+            let source = format!("# coding: {name}\nx\n");
+            assert_eq!(
+                kinds(&source),
+                "Comment NonLogicalNewline Name Newline EndOfFile",
+                "{name}"
+            );
+            let marked = format!("\u{feff}{source}");
+            assert_eq!(kinds(&marked), "UnsupportedEncoding 13\n", "{name}");
+        }
+    }
+
+    #[test]
     fn a_declaration_of_any_other_encoding_is_an_error() {
         for name in [
             "latin-1",
             "ascii",
             "bogus",
-            "u8",
-            "utf",
-            "cp65001",
-            "utf8_ucs2",
+            "u_8",
+            "utf.8",
+            "utf8_sig",
+            "utf8..ucs2",
+            "utf8.-ucs2",
+            "utf8_ucs3",
+            "utf--8-nope",
+            "cp-65001",
+            "cp65000",
             "utf-8.x",
             "utf-8x",
             "utf-16",

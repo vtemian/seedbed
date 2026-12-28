@@ -28839,6 +28839,27 @@ def lexer.encoding.scan_run
   := do
   lexer.encoding.scan_run_loop source run start
 
+/-- [seedbed_python::lexer::encoding::alias_accept]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 230:0-232:1 -/
+def lexer.encoding.alias_accept (state : Std.U8) : Result Bool := do
+  match state with
+  | 3#uscalar => ok true
+  | 4#uscalar => ok true
+  | 5#uscalar => ok true
+  | 6#uscalar => ok true
+  | 9#uscalar => ok true
+  | 10#uscalar => ok true
+  | 21#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_python::lexer::encoding::alias_if]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 180:0-182:1 -/
+def lexer.encoding.alias_if
+  (test : Bool) (yes : Std.U8) (no : Std.U8) : Result Std.U8 := do
+  if test
+  then ok yes
+  else ok no
+
 /-- [seedbed_python::lexer::encoding::either]:
     Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 161:0-163:1 -/
 def lexer.encoding.either
@@ -28846,6 +28867,113 @@ def lexer.encoding.either
   if byte = lower
   then ok true
   else ok (byte = upper)
+
+/-- [seedbed_python::lexer::encoding::alias_cp]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 184:0-195:1 -/
+def lexer.encoding.alias_cp
+  (state : Std.U8) (byte : Std.U8) : Result Std.U8 := do
+  match state with
+  | 15#uscalar =>
+    let b ← lexer.encoding.either byte 112#u8 80#u8
+    lexer.encoding.alias_if b 16#u8 22#u8
+  | 16#uscalar => lexer.encoding.alias_if (byte = 54#u8) 17#u8 22#u8
+  | 17#uscalar => lexer.encoding.alias_if (byte = 53#u8) 18#u8 22#u8
+  | 18#uscalar => lexer.encoding.alias_if (byte = 48#u8) 19#u8 22#u8
+  | 19#uscalar => lexer.encoding.alias_if (byte = 48#u8) 20#u8 22#u8
+  | 20#uscalar => lexer.encoding.alias_if (byte = 49#u8) 21#u8 22#u8
+  | 21#uscalar =>
+    let b ← lexer.encoding.either byte 45#u8 95#u8
+    lexer.encoding.alias_if b 21#u8 22#u8
+  | _ => ok 22#u8
+
+/-- [seedbed_python::lexer::encoding::alias_ucs]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 197:0-209:1 -/
+def lexer.encoding.alias_ucs
+  (state : Std.U8) (byte : Std.U8) : Result Std.U8 := do
+  let sep ← lexer.encoding.either byte 45#u8 95#u8
+  let u ← lexer.encoding.either byte 117#u8 85#u8
+  match state with
+  | 9#uscalar =>
+    let i ← lexer.encoding.alias_if (byte = 46#u8) 11#u8 22#u8
+    lexer.encoding.alias_if sep 10#u8 i
+  | 10#uscalar =>
+    let i ← lexer.encoding.alias_if u 12#u8 22#u8
+    lexer.encoding.alias_if sep 10#u8 i
+  | 11#uscalar => lexer.encoding.alias_if u 12#u8 22#u8
+  | 12#uscalar =>
+    let b ← lexer.encoding.either byte 99#u8 67#u8
+    lexer.encoding.alias_if b 13#u8 22#u8
+  | 13#uscalar =>
+    let b ← lexer.encoding.either byte 115#u8 83#u8
+    lexer.encoding.alias_if b 14#u8 22#u8
+  | 14#uscalar =>
+    let b ← lexer.encoding.either byte 50#u8 52#u8
+    lexer.encoding.alias_if b 21#u8 22#u8
+  | _ => lexer.encoding.alias_cp state byte
+
+/-- [seedbed_python::lexer::encoding::alias_step]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 211:0-228:1 -/
+def lexer.encoding.alias_step
+  (state : Std.U8) (byte : Std.U8) : Result Std.U8 := do
+  let sep ← lexer.encoding.either byte 45#u8 95#u8
+  match state with
+  | 0#uscalar =>
+    let b ← lexer.encoding.either byte 99#u8 67#u8
+    let cp ← lexer.encoding.alias_if b 15#u8 22#u8
+    let b1 ← lexer.encoding.either byte 117#u8 85#u8
+    let i ← lexer.encoding.alias_if b1 1#u8 cp
+    lexer.encoding.alias_if sep 0#u8 i
+  | 1#uscalar =>
+    let b ← lexer.encoding.either byte 116#u8 84#u8
+    let i ← lexer.encoding.alias_if (byte = 56#u8) 21#u8 22#u8
+    lexer.encoding.alias_if b 2#u8 i
+  | 2#uscalar =>
+    let b ← lexer.encoding.either byte 102#u8 70#u8
+    lexer.encoding.alias_if b 3#u8 22#u8
+  | 3#uscalar =>
+    let i ← lexer.encoding.alias_if (byte = 56#u8) 9#u8 22#u8
+    lexer.encoding.alias_if sep 4#u8 i
+  | 4#uscalar =>
+    let i ← lexer.encoding.alias_if (byte = 56#u8) 5#u8 22#u8
+    lexer.encoding.alias_if sep 4#u8 i
+  | 5#uscalar => lexer.encoding.alias_if sep 6#u8 22#u8
+  | 6#uscalar =>
+    let b ← lexer.encoding.either byte 115#u8 83#u8
+    let i ← lexer.encoding.alias_if b 7#u8 22#u8
+    lexer.encoding.alias_if sep 6#u8 i
+  | 7#uscalar =>
+    let b ← lexer.encoding.either byte 105#u8 73#u8
+    lexer.encoding.alias_if b 8#u8 22#u8
+  | 8#uscalar =>
+    let b ← lexer.encoding.either byte 103#u8 71#u8
+    lexer.encoding.alias_if b 21#u8 22#u8
+  | _ => lexer.encoding.alias_ucs state byte
+
+/-- [seedbed_python::lexer::encoding::names_utf8]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 237:4-240:5 -/
+@[rust_loop]
+def lexer.encoding.names_utf8_loop
+  (source : Slice Std.U8) («end» : Std.Usize) (state : Std.U8)
+  (pos : Std.Usize) :
+  Result Std.U8
+  := do
+  if pos < «end»
+  then
+    let i ← Slice.index_usize source pos
+    let state1 ← lexer.encoding.alias_step state i
+    let pos1 ← pos + 1#usize
+    lexer.encoding.names_utf8_loop source «end» state1 pos1
+  else ok state
+partial_fixpoint
+
+/-- [seedbed_python::lexer::encoding::names_utf8]:
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 234:0-242:1 -/
+def lexer.encoding.names_utf8
+  (source : Slice Std.U8) (begin : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let state ← lexer.encoding.names_utf8_loop source «end» 0#u8 begin
+  lexer.encoding.alias_accept state
 
 /-- [seedbed_python::lexer::encoding::starts_utf]:
     Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 165:0-169:1 -/
@@ -28863,24 +28991,6 @@ def lexer.encoding.starts_utf
       let i3 ← begin + 2#usize
       let i4 ← lexer.cursor.byte_at source i3
       lexer.encoding.either i4 102#u8 70#u8
-    else ok false
-  else ok false
-
-/-- [seedbed_python::lexer::encoding::names_utf8]:
-    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 180:0-182:1 -/
-def lexer.encoding.names_utf8
-  (source : Slice Std.U8) (begin : Std.Usize) («end» : Std.Usize) :
-  Result Bool
-  := do
-  let i ← «end» - begin
-  if i = 4#usize
-  then
-    let b ← lexer.encoding.starts_utf source begin
-    if b
-    then
-      let i1 ← begin + 3#usize
-      let i2 ← lexer.cursor.byte_at source i1
-      ok (i2 = 56#u8)
     else ok false
   else ok false
 

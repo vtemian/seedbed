@@ -4638,6 +4638,8 @@ class ImplementationLinks(unittest.TestCase):
         proofs = (target / "proofs/Lib.antt").read_text()
         self.assertEqual(proofs.count("resolve (lexer-keywords-KEYWORDS-value {𝓁}) checked_slots"), 3)
         self.assertNotIn("lexer-keywords-word_is", proofs)
+        self.assertIn("pub lexer-encoding-names_utf8-loop-pos-init {", proofs)
+        self.assertIn("pub lexer-encoding-names_utf8-loop-pos-preserved {", proofs)
         native_model.keyword_lookup(target, table=True)
         self.assertEqual(port_runtime.erase("lexer/keywords", fast).split(),
                          port_runtime.erase("lexer/keywords", (target / changed[0]).read_text()).split())

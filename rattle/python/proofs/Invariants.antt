@@ -15,7 +15,7 @@ from Rattle.seedbed_python.specs.Names use Window
 from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
-from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
+from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready, phase
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
@@ -255,6 +255,13 @@ lexer-encoding-scan_run = record {
 abbrev pub lexer-encoding-declared_name {𝓁} : parser_frames.lexer-encoding-declared_name-given {𝓁, _}
 lexer-encoding-declared_name = record {
   loop-pos = λ now. now.hash < now.pos × now.pos ≤ now.args.end × Skipped now.source.now now.hash now.pos;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub lexer-encoding-names_utf8 {𝓁} : parser_frames.lexer-encoding-names_utf8-given {𝓁, _}
+lexer-encoding-names_utf8 = record {
+  loop-pos = λ now. now.args.begin ≤ now.pos × now.pos ≤ now.args.end ×
+      (now.state ≡ phase now.source.now now.args.begin (now.pos - now.args.begin));
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 

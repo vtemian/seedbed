@@ -904,7 +904,9 @@ The encoding declaration checker terminates without panicking for every
 start within the source. `specs/Declaration.antt` defines the four runs
 of bytes it scans, the lowercase `coding:` and `coding=` markers, and
 the case-insensitive UTF-8 spellings. Each scan consumes a maximal run.
-The short spelling `utf8` requires the absence of a byte order mark.
+Codec aliases such as `utf8`, `u8`, `cp65001` and `utf8_ucs2` require
+the absence of a byte order mark. The alias scan handles repeated
+hyphens and underscores without copying the name.
 An error is `UnsupportedEncoding` at the start of a nonempty encoding
 name that fails the spelling test. `Checked` requires the first nonempty
 match after the leading `#`, even when that name is unsupported. The
@@ -2533,8 +2535,8 @@ It preserves both offsets of the selected name or the absence of one.
 `linked/EncodingNames.antt` compares `check_declaration` with the
 extracted encoding check when the caller supplies the source's actual
 BOM flag and corresponding start offset. The proof compares the bytes
-of the selected name with both UTF-8 regular expressions. The bare
-`utf8` alias is valid only without a BOM. Rejection returns
+of the selected name with the UTF-8 prefix rule and the alias state
+after the final byte. Only the prefix rule applies with a BOM. Rejection returns
 `UnsupportedEncoding` at the first byte of the name.
 
 `linked/LexerStart.antt` follows `start_state` through the capacity
@@ -4323,8 +4325,8 @@ requires every theorem in `theorems.txt`, the specification of every
 reachable parser rule and `tokenize_then_parse_checked_correct`.
 The checker looks for these theorems again in the generated AnTT terms.
 Both full exports also give the anonymous Lean examples names in the
-temporary sources. The checker requires proof terms for each of the 472
-examples. For lexical examples involving UTF-8 literals, Lean rewrites
+temporary sources. The checker requires a proof term for every example
+in the inventory. For lexical examples involving UTF-8 literals, Lean rewrites
 the round trip through a string with `String.toList_ofList` before
 evaluating the original proposition. The column limit example uses
 definitional equality to avoid deciding equality on two large numbers.

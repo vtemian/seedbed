@@ -177,8 +177,68 @@ fn names_utf_8(source: &[u8], begin: usize, end: usize) -> bool {
         && (width == 5 || either(byte_at(source, begin + 5), b'-', b'_'))
 }
 
+fn alias_if(test: bool, yes: u8, no: u8) -> u8 {
+    if test { yes } else { no }
+}
+
+fn alias_cp(state: u8, byte: u8) -> u8 {
+    match state {
+        15 => alias_if(either(byte, b'p', b'P'), 16, 22),
+        16 => alias_if(byte == b'6', 17, 22),
+        17 => alias_if(byte == b'5', 18, 22),
+        18 => alias_if(byte == b'0', 19, 22),
+        19 => alias_if(byte == b'0', 20, 22),
+        20 => alias_if(byte == b'1', 21, 22),
+        21 => alias_if(either(byte, b'-', b'_'), 21, 22),
+        _ => 22,
+    }
+}
+
+fn alias_ucs(state: u8, byte: u8) -> u8 {
+    let sep = either(byte, b'-', b'_');
+    let u = either(byte, b'u', b'U');
+    match state {
+        9 => alias_if(sep, 10, alias_if(byte == b'.', 11, 22)),
+        10 => alias_if(sep, 10, alias_if(u, 12, 22)),
+        11 => alias_if(u, 12, 22),
+        12 => alias_if(either(byte, b'c', b'C'), 13, 22),
+        13 => alias_if(either(byte, b's', b'S'), 14, 22),
+        14 => alias_if(either(byte, b'2', b'4'), 21, 22),
+        _ => alias_cp(state, byte),
+    }
+}
+
+fn alias_step(state: u8, byte: u8) -> u8 {
+    let sep = either(byte, b'-', b'_');
+    match state {
+        0 => {
+            let cp = alias_if(either(byte, b'c', b'C'), 15, 22);
+            alias_if(sep, 0, alias_if(either(byte, b'u', b'U'), 1, cp))
+        }
+        1 => alias_if(either(byte, b't', b'T'), 2, alias_if(byte == b'8', 21, 22)),
+        2 => alias_if(either(byte, b'f', b'F'), 3, 22),
+        3 => alias_if(sep, 4, alias_if(byte == b'8', 9, 22)),
+        4 => alias_if(sep, 4, alias_if(byte == b'8', 5, 22)),
+        5 => alias_if(sep, 6, 22),
+        6 => alias_if(sep, 6, alias_if(either(byte, b's', b'S'), 7, 22)),
+        7 => alias_if(either(byte, b'i', b'I'), 8, 22),
+        8 => alias_if(either(byte, b'g', b'G'), 21, 22),
+        _ => alias_ucs(state, byte),
+    }
+}
+
+fn alias_accept(state: u8) -> bool {
+    matches!(state, 3 | 4 | 5 | 6 | 9 | 10 | 21)
+}
+
 fn names_utf8(source: &[u8], begin: usize, end: usize) -> bool {
-    end - begin == 4 && starts_utf(source, begin) && byte_at(source, begin + 3) == b'8'
+    let mut state = 0;
+    let mut pos = begin;
+    while pos < end {
+        state = alias_step(state, source[pos]);
+        pos += 1;
+    }
+    alias_accept(state)
 }
 
 #[cfg(test)]
