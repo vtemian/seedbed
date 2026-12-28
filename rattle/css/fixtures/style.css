@@ -1,0 +1,11 @@
+@import url("base.css") layer(base);
+@layer theme {
+  :root { --gap: 1.5rem; }
+  @media (width >= 40em) {
+    .café[data-mode="🌱"] > #badge, a:focus-visible {
+      margin: calc(var(--gap, 1em) + 2%);
+      color: #369 !important;
+      &:hover { background: url(../img/leaf.svg) center; }
+    }
+  }
+}

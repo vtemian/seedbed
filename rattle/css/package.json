@@ -1,0 +1,13 @@
+{
+  "name": "seedbed-css-oracle",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.13.1"
+  },
+  "devDependencies": {
+    "@csstools/css-tokenizer": "4.0.3",
+    "css-tree": "3.2.1",
+    "modern-normalize": "3.0.1"
+  }
+}
