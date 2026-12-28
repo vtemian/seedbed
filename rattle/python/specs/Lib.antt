@@ -16,6 +16,8 @@ pub mod Statements
 pub mod Strings
 pub mod Tokenization
 pub mod Utf8
+pub mod Xid
+pub mod XidData
 
 pub from Rattle.seedbed_python.specs.Lines use BreakAt
 pub from Rattle.seedbed_python.specs.Operators use Closes, closed, opened, symbol

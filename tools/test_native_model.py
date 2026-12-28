@@ -5869,6 +5869,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/xid", original).split(), port_runtime.erase("lexer/xid", linked).split())
         self.assertEqual(linked.count("as xidselection"), 1)
         for role in ("start", "continue"):
+            self.assertIn(f"ensures selection {{ result.now ≡ xid.{role} code }}", linked)
             self.assertIn(f"ensures model {{ xidselection.{role.title()} code result.now }}", linked)
             clause = f"lexer-xid-xid_{role}-returns-clause-model known = xid_{role}_model known.args.code _"
             self.assertIn(clause, self.lib.read_text())
