@@ -1,6 +1,9 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+pub mod Characters
+
+from Rattle.seedbed_css.specs.Scalar use read-rule, letter-rule
 from Prim.Native.Nat use ◌-◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none
@@ -53,3 +56,6 @@ check-children-loop-pos-preserved known =
 pub check-children-returns {𝓁} : check-children-returns-goal {𝓁}
 check-children-returns known =
     (λ _. children.end known.loop-pos.invariant known.loop-pos-test.is, λ _. grind)
+
+pub ruleset name-scalar-default_tactic = (default_tactic, read-rule)
+pub ruleset name-letter-default_tactic = (default_tactic, letter-rule)
