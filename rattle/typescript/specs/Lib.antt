@@ -225,6 +225,7 @@ pub mod SwitchGrammar
 pub mod StatementStart
 pub mod ModifierStart
 pub mod ModifierPrefixGrammar
+pub mod ModifierGrammar
 pub mod StatementRoute
 pub mod RouteAgreement
 pub mod StatementProduction
@@ -232,6 +233,7 @@ pub mod EntryAgreement
 pub mod StartAgreement
 pub mod ModeAgreement
 pub mod ModifierStages
+pub mod ModifierCorrespondence
 pub mod PhraseGrammar
 pub mod ValueResult
 pub mod PhraseResult

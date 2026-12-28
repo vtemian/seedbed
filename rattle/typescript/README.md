@@ -2005,12 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-four of the 54 goal constructors have separate bodies
+statement series. Twenty-six of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure`, `declaration`, `namespace-body` and `decoration`. The other 30 use
+`destructure`, `declaration`, `namespace-body`, `decoration`, `summary` and
+`modifiers`. The other 28 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -4053,6 +4054,16 @@ remembers whether `async`, `export`, `default` or a decorator occurred.
 to the numeric phases, recovers the flags and child requests in both
 directions, and proves that the stopping condition excludes every
 permitted next item.
+
+[ModifierGrammar](specs/ModifierGrammar.antt) has three outcomes. A
+maximal prefix yields the four flags. An unfinished decorator propagates
+its diagnostic. An item without progress reports TS1128 at the current
+token, subject to token diagnostic precedence.
+[ModifierCorrespondence.projection](specs/ModifierCorrespondence.antt)
+proves that a modifier list derives a given state and result exactly
+when the full scan derives the same state and a result with that
+projection. The projection preserves an error and selects `async` on
+success.
 
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109

@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, decoration, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -60,6 +60,8 @@ use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
 use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 
 from Rattle.seedbed_typescript.specs.CompilerLookahead use InitializerStart, AnnotationStart
+use Rattle.seedbed_typescript.specs.ModifierGrammar as modifiers-spec
+use Rattle.seedbed_typescript.specs.ModifierCorrespondence cap as modifiers-proof
 use Rattle.seedbed_typescript.specs.DecoratorGrammar cap as decor
 use Rattle.seedbed_typescript.specs.ModifierRules cap as mods
 use Rattle.seedbed_typescript.specs.TerminalDecision as terminal-step
@@ -191,6 +193,8 @@ pub data Rule : Goal → Type 0 where
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    summary-rule : {m : Bool} {a b : Parser} {r : modifiers-spec.Output} → Rule (summary m a b r)
+    modifiers-rule : {m : Bool} {a b : Parser} {r : modifiers-spec.Async} → Rule (modifiers m a b r)
     decorator-rule : {a b : Parser} {r : Step} → Rule (decoration a b r)
     namespace-rule : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → Rule (namespace-body m k a b r)
     declaration-rule : {a b : Parser} {r : Step} → Rule (declaration a b r)
@@ -221,6 +225,8 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (summary _ _ _ _) = summary-rule
+select (modifiers _ _ _ _) = modifiers-rule
 select (decoration _ _ _) = decorator-rule
 select (namespace-body _ _ _ _ _) = namespace-rule
 select (declaration _ _ _) = declaration-rule
@@ -247,6 +253,8 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (summary-rule {m} {a} {b} {r}) = modifiers-spec.Match m a b r
+Body (modifiers-rule {m} {a} {b} {r}) = modifiers-spec.List m a b r
 Body (decorator-rule {a} {b} {r}) = decor.Match a b r
 Body (namespace-rule {m} {k} {a} {b} {r}) = namespaces.Match m k a b r
 Body (declaration-rule {a} {b} {r}) = defs.Match a b r
@@ -273,6 +281,8 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child summary-rule d = Need (modifiers-spec.calls d)
+Child modifiers-rule d = Need (modifiers-spec.calls d.2)
 Child decorator-rule d = Need (decor.calls d)
 Child namespace-rule d = Need (namespaces.calls d)
 Child declaration-rule d = Need (defs.calls d)
@@ -325,6 +335,12 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand (summary-rule {m} {a} {b} {r}) eq d kids =
+    let h = modifiers-proof.flags {m = m} {a = a} {b = b} {r = r} d in
+    branch summary-rule eq h.0 (rw h.1 kids)
+expand modifiers-rule eq d kids =
+    let h = modifiers-proof.list d in
+    branch modifiers-rule eq h.0 (rw h.1 kids)
 expand decorator-rule eq (mods.decorator-depth k le bad) kids =
     branch decorator-rule eq (decor.limited k le bad) kids
 expand decorator-rule eq (mods.operand-error {p} {b} start side) kids =
@@ -585,6 +601,8 @@ payload (jumps.bare empty) _ =
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse summary-rule d kids = (modifiers-proof.replay d kids).0
+collapse modifiers-rule d kids = rw d.1 (modifiers-proof.replay d.2 kids).1
 collapse decorator-rule (decor.limited k le bad) kids = node (mods.decorator-depth k le bad) kids
 collapse (decorator-rule {a} {b}) (decor.operand {q} {x} {r = Err e} start frame end) kids =
     let p = terminal-step.next (enter a) in
