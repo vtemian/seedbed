@@ -5994,6 +5994,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("BatchInside now.source.now now.args.state.old now.state.old) ×\n"
                       "      (Stack now.args.state.old → Stack now.state.old)", invariants)
         self.assertIn("known.loop-state.invariant.0.2", proof)
+        self.assertIn("ensures steps { tokenization.Run false source.now result }", source)
+        self.assertIn("Active true now.source.now now.state ×\n      Active false now.source.now now.state", invariants)
+        self.assertEqual(proof.count("known.batch_step.ensures.steps known.loop-state.invariant.2"), 2)
         for name, flag, mode in (("tokenize", "false", "single_step"), ("tokenize_batched", "true", "batched")):
             self.assertIn(f"Track now.source.now now.state) × Active {flag} now.source.now now.state", invariants)
             self.assertIn(f"ensures run {{ tokenization.Run {flag} source.now result }}", source)

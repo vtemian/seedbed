@@ -8,7 +8,10 @@ use seedbed_python::{
 ghost { use Rattle.seedbed_python.types as python };
 ghost { use Rattle.seedbed_python.specs.Declaration as encoding };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
+ghost { use Rattle.seedbed_python.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+ghost { use Rattle.seedbed_python.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
@@ -20,13 +23,32 @@ type Lexed = Result<Vec<Token>, LexError>;
 pub fn tokenizers(source: &[u8]) -> (Lexed, Lexed)
     ensures startup { scan.Startup source.now result.0 × scan.Startup source.now result.1 }
     ensures run { scan.Run false source.now result.0 × scan.Run true source.now result.1 }
+    ensures steps { scan.Run false source.now result.1 }
     ensures rejected { scan.Rejected source.now → result.0 ≡ result.1 }
+    ensures name {
+        (x : python.lexer-Lexer) → encoding.Initial source.now x → x.pos < length source.now →
+        word.Candidate source.now x.pos → source_text.Valid source.now 0 (length source.now) →
+        encoding.Ready source.now → identifier.Lex source.now x.pos (Ok (length source.now)) →
+        (result.0 ≡ result.1) × (result.0 ≡ Ok (x.tokens ++ [
+            record {
+                kind = keywords.kind_of (keywords.text source.now x.pos (length source.now));
+                range = record { start = x.pos; end = length source.now }
+            },
+            ending.marker python.Newline (length source.now), ending.marker python.EndOfFile (length source.now)
+        ]))
+    }
+    ensures name_error {
+        (x : python.lexer-Lexer) → encoding.Initial source.now x → x.pos < length source.now →
+        word.Candidate source.now x.pos → source_text.Valid source.now 0 (length source.now) →
+        encoding.Ready source.now → (e : python.error-LexError) → identifier.Lex source.now x.pos (Err e) →
+        (result.0 ≡ Err e) × (result.1 ≡ Err e)
+    }
     ensures empty {
         source.now ≡ [] → (result.0 ≡ result.1) ×
             (result.0 ≡ Ok [ ending.marker python.EndOfFile 0 ])
     }
     ensures keyword {
-        source.now ≡ [ 105, 102 ] → result.0 ≡ Ok [
+        source.now ≡ [ 105, 102 ] → (result.0 ≡ result.1) × result.0 ≡ Ok [
             record { kind = python.KwIf; range = record { start = 0; end = 2 } },
             ending.marker python.Newline 2, ending.marker python.EndOfFile 2
         ]
