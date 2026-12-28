@@ -8,6 +8,7 @@ lists the compiler, checker and machine assumptions.
 | Language | Folder |
 | --- | --- |
 | Python | [`python/`](python/README.md) |
+| Rust 2024 | [`rust/`](rust/README.md) |
 | TypeScript and TSX | [`typescript/`](typescript/README.md) |
 
 Both are packages of the Bazel workspace in this folder. Each has its own Makefile,
