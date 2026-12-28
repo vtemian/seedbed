@@ -233,7 +233,8 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
     ensures rebuild { spans.source source.now result ≡ source.now }
     ensures { stream.Stream result (length source.now) }
 {
-    let mut tokens = Vec::new();
+    // Trivia gets its own rows. Bound the estimate for long literals and comments.
+    let mut tokens = Vec::with_capacity((source.len() / 3).min(65_536));
     let mut i = 0;
     while i < source.len() {
         let token = scan(source, i);
@@ -248,6 +249,18 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
 mod tests {
     use super::{scan, tokenize};
     use crate::kind::*;
+
+    #[test]
+    fn dense_tokens_outgrow_the_initial_capacity() {
+        let source = b"()[]{}(),;:!";
+        let tokens = tokenize(source);
+        assert_eq!(tokens.len(), source.len() + 1);
+        for i in 0..source.len() {
+            assert_eq!(tokens[i].start, i);
+            assert_eq!(tokens[i].end, i + 1);
+        }
+        assert_eq!(tokens[source.len()].kind, END_OF_FILE);
+    }
 
     #[test]
     fn trivia_and_errors() {

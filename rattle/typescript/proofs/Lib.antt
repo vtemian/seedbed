@@ -192,7 +192,7 @@ mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t
         ])
 
 pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
-lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value scan.begin)
+lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.with_capacity-tokens.ensures.value scan.begin)
 
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =

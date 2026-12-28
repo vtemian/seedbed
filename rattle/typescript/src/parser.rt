@@ -919,7 +919,7 @@ fn pass<'a>(source: &'a [u8], tsx: bool, javascript: bool, entries: &'a [(usize,
         token,
         end: 0,
         line: newline,
-        nodes: Vec::new(),
+        nodes: Vec::with_capacity((source.len() / 5).min(65_536)),
         depth: 0,
         tsx,
         javascript,
@@ -1086,6 +1086,16 @@ mod tests {
         FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, parse_javascript,
         pass, prepare, reparse, significant,
     };
+
+    #[test]
+    fn dense_statements_keep_their_postorder_indices() {
+        let nodes = parse_javascript(b";;;;;;;;", true).unwrap();
+        assert_eq!(nodes.len(), 10);
+        assert_eq!(nodes[7].first, 7);
+        assert_eq!(nodes[8].kind, END_OF_FILE);
+        assert_eq!(nodes[9].kind, SOURCE_FILE);
+        assert_eq!(nodes[9].first, 0);
+    }
 
     #[test]
     fn javascript_angles_are_comparisons() {
