@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.python_obligations.crate.needs use
+    tokenizers-returns-clause-rejected-goal,
+    tokenizers-returns-clause-empty-goal,
+    tokenizers-returns-clause-mark-goal
+from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
+from RattleGenerated.Prelude use false, true
+from std.Path use subst
+
+pub tokenizers-returns-clause-rejected {𝓁} : tokenizers-returns-clause-rejected-goal {𝓁}
+tokenizers-returns-clause-rejected known bad =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    startup_agree known.args.source.now bad a.result b.result
+      (grind only (a.ensures.text, a.ensures.encoding))
+      (grind only (b.ensures.text, b.ensures.encoding))
+
+pub tokenizers-returns-clause-empty {𝓁} : tokenizers-returns-clause-empty-goal {𝓁}
+tokenizers-returns-clause-empty known same =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    grind only (
+      empty_file false a.result (subst (λ s. Run false s a.result) same a.ensures.run),
+      empty_file true b.result (subst (λ s. Run true s b.result) same b.ensures.run))
+
+pub tokenizers-returns-clause-mark {𝓁} : tokenizers-returns-clause-mark-goal {𝓁}
+tokenizers-returns-clause-mark known same =
+    let a = known.tokenize-single in
+    let b = known.tokenize_batched-batch in
+    grind only (
+      bom_file false a.result (subst (λ s. Run false s a.result) same a.ensures.run),
+      bom_file true b.result (subst (λ s. Run true s b.result) same b.ensures.run))
