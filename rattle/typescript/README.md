@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-one of the 54 goal constructors have separate bodies
+statement series. Twenty-two of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
-`binding-variable`, `initialize`, `annotation`, `property-name` and
-`destructure`. The other 33 use `pending`, which keeps their local derivation and
-checks their children recursively.
+`binding-variable`, `initialize`, `annotation`, `property-name`,
+`destructure` and `declaration`. The other 32 use `pending`, which keeps
+their local derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4009,6 +4009,18 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
+from the token after its modifiers. The root mark precedes the modifiers.
+The variable list starts at its own keyword. Function declarations inherit
+all three async, default and export flags. A global augmentation keeps
+its keyword for the module body. A module or namespace consumes it first.
+The type and enum branches reuse the embedded type-declaration and enum
+rules and their child requests.
+[DeclarationCorrespondence](specs/DeclarationCorrespondence.antt) preserves
+those requests and the diagnostics for missing names and declarations.
+Discarding the export flag or moving diagnostic 1146 from the end of
+the modifiers to the next token broke the proof.
 
 [PatternGrammar](specs/PatternGrammar.antt) has four parts for
 destructuring. A target is a name or a complete pattern. A list prefix

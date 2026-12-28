@@ -161,6 +161,8 @@ pub mod VariableProduction
 pub mod DeclaratorGrammar
 pub mod PatternGrammar
 pub mod PatternCorrespondence
+pub mod DeclarationGrammar
+pub mod DeclarationCorrespondence
 pub mod VariableListGrammar
 pub mod VariableListProduction
 pub mod VariableListAgreement
