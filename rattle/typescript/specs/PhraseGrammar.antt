@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, cond, eqb, ◌&&◌, length, ◌<◌, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
@@ -56,6 +56,8 @@ use Rattle.seedbed_typescript.specs.CaseGrammar as labels
 use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
 use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 
+use Rattle.seedbed_typescript.specs.StatementProduction cap as entry
+use Rattle.seedbed_typescript.specs.EntryAgreement cap as dispatch
 use Rattle.seedbed_typescript.specs.SwitchGrammar as switches
 use Rattle.seedbed_typescript.specs.StartAgreement cap as starts
 use Rattle.seedbed_typescript.specs.SwitchFields cap as switch-fields
@@ -159,6 +161,7 @@ pub data Rule : Goal → Type 0 where
     sequence : {a b : Parser} {r : Step} → Rule (seq true a b r)
     partial-block : {a p : Parser} → Rule (block-prefix a p)
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
+    statement-rule : {file : Bool} {a b : Parser} {r : Step} → Rule (statement file a b r)
     selection-rule : {m : Mark} {a b : Parser} {r : Step} → Rule (selection m a b r)
     cases-rule : {g : Mark} {a b : Parser} → Rule (cases g a b)
     clause-rule : {g c : Mark} {k : ℕ} {a b : Parser} → Rule (clause g c k a b)
@@ -178,6 +181,7 @@ select (required _ _ _) = body
 select (control _ _ _ _) = control-rule
 select (block-prefix _ _) = partial-block
 select (block _ _ _) = block-rule
+select (statement _ _ _ _) = statement-rule
 select (selection _ _ _ _) = selection-rule
 select (cases _ _ _) = cases-rule
 select (clause _ _ _ _ _) = clause-rule
@@ -193,6 +197,7 @@ Body (prefix {a} {b} {r}) = commas.Prefix a b r
 Body (sequence {a} {b} {r}) = commas.Series a b r
 Body (partial-block {a} {p}) = series.Prefix a p
 Body (block-rule {a} {b} {r}) = series.Block a b r
+Body (statement-rule {file} {a} {b} {r}) = entry.Match file a b r
 Body (selection-rule {m} {a} {b} {r}) = switches.Match m a b r
 Body (cases-rule {g} {a} {b}) = labels.Cases g a b
 Body (clause-rule {g} {c} {k} {a} {b}) = labels.Clause g c k a b
@@ -208,6 +213,7 @@ abbrev pub Child : {g : Goal} → (rule : Rule g) → Body rule → Goal → Typ
 Child (pending {g}) d = Needs g d
 Child partial-block d = Need (series.before d)
 Child block-rule d = Need (series.calls d)
+Child statement-rule d = Need (entry.calls d.1)
 Child selection-rule d = Need (switches.calls d)
 Child cases-rule d = Need (labels.list d)
 Child clause-rule d = Need (labels.items d)
@@ -249,6 +255,9 @@ prepend-block (branch partial-block _ (series.append {p} {u} more lt) children) 
 expand : {g : Goal} → (rule : Rule g) → select g ≡ rule → (d : Local g) →
     ((c : Goal) → Needs g d c → Tree c) → Tree g
 expand pending eq d children = branch pending eq d children
+expand (statement-rule {file} {a} {b} {r}) eq d kids =
+    let h = dispatch.extract file a b r d in
+    branch statement-rule eq h.0 (λ g path. kids g (h.1 g path))
 expand selection-rule eq (forms.discriminant-error {x = q} step _) kids =
     branch selection-rule eq (switches.discriminant {q = q} step) kids
 expand selection-rule eq (forms.case-open-error {x = x} d brace) kids =
@@ -446,6 +455,7 @@ payload (jumps.bare empty) _ =
 collapse : {g : Goal} → (rule : Rule g) → (d : Body rule) →
     ((c : Goal) → Child rule d c → Run c) → Run g
 collapse pending d children = node d children
+collapse (statement-rule {file} {a} {b} {r}) d kids = dispatch.replay file a b r d kids
 collapse selection-rule (switches.discriminant {q} step) kids =
     node (forms.discriminant-error {x = q} step (project (kids _ refl))) kids
 collapse selection-rule (switches.opening {q} {x} step brace) kids =

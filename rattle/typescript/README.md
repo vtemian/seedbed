@@ -2005,10 +2005,10 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirteen of the 54 goal constructors have separate bodies
+statement series. Fourteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause` and
-`selection`. The other 41 use `pending`, which keeps their local
+`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
+`selection` and `statement`. The other 40 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -3918,6 +3918,17 @@ while a failure retains the child's state.
 [EntryAgreement](specs/EntryAgreement.antt) extracts each production
 and its child obligation from a local step and reconstructs a run
 given the production and the required child run.
+
+[StatementResult.Checked](specs/StatementResult.antt) is a postcondition
+on all sixteen returns of [parse_statement](src/parser/statement.rt).
+A proposed state and result equal the actual pair if and only if a
+grammar tree derives them at the same depth limit. Every result except
+depth exhaustion persists at all larger limits and agrees with every
+non-exhausted derivation at any limit. A valid, fresh cursor with
+`DepthRoom.Ready cap 7` guarantees a non-exhausted derivation.
+The executable uses `cap = 256`. Given a valid cursor and a well-formed
+input forest, success also provides the tree's encoding and its
+[statement layout](specs/StatementDispatch.antt).
 
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
