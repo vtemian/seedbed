@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 355 |
+| Total with postcondition | 356 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 355 |
+| All | 356 |
 
 ## Grammar obligations
 
@@ -410,7 +410,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/lexer.rt](src/lexer.rt)
 
-**Total with postcondition** — `new`, `bad`, `line`, `wide_space`, `space`, `comment`, `marker`, `conflict`, `scan`, `general`, `tokenize`
+**Total with postcondition** — `new`, `bad`, `line`, `wide_space`, `space`, `comment`, `marker`, `conflict`, `lookup`, `scan`, `general`, `tokenize`
 
 ## [src/literal.rt](src/literal.rt)
 

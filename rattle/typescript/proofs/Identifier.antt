@@ -22,6 +22,10 @@ from native.Bool use leb
 from native.List use get_elem?, get_or
 from std.Option use some
 from std.Path use refl
+use Rattle.seedbed_typescript.specs.KeywordMatch as compare
+use Rattle.seedbed_typescript.specs.KeywordRows as table
+from native.List use take, get_or-take, length-take_of_le, drop-take
+from Prim.Native.Nat use ◌-◌
 
 pub ascii-part_block-returns-in-Some-clause-span :
     needs.ascii-part_block-returns-in-Some-clause-span-goal
@@ -290,6 +294,47 @@ name-constructor_text-returns-clause-spelling known =
     (λ h. known.loop-i.invariant.2.1 (ctor.finish (grind) (grind)),
      λ h. grind only ((ctor.finished known.loop-i-test.is (known.loop-i.invariant.2.0 h)).1))
 
+
+pub lexer-lookup-prove : needs.lexer-lookup-prove-goal
+lexer-lookup-prove known =
+    let n = known.args.len in
+    let s = known.args.s.now in
+    let count = length-take_of_le n s known.requires in
+    let hash : known.index.result ≡ table.hash (take n s) =
+        grind (count, get_or-take n s 0 0 (grind), get_or-take n s 1 0 (grind),
+            get_or-take n s (n - 1) 0 (grind), with_elements) in
+    (grind (hash, with_elements), grind (compare.bound known.index.result, with_elements))
+
+pub lexer-lookup-prove-2 : needs.lexer-lookup-prove-2-goal
+lexer-lookup-prove-2 known =
+    (grind with_elements, grind (compare.at-slot known.from-slot.result known.prove.1, with_elements))
+
+pub lexer-lookup-returns-then-len-gt11-clause-spelling :
+    needs.lexer-lookup-returns-then-len-gt11-clause-spelling-goal
+lexer-lookup-returns-then-len-gt11-clause-spelling known =
+    compare.small (take known.args.len known.args.s.now)
+        (grind (length-take_of_le known.args.len known.args.s.now known.requires))
+
+pub lexer-lookup-returns-then-from-len-clause-spelling :
+    needs.lexer-lookup-returns-then-from-len-clause-spelling-goal
+lexer-lookup-returns-then-from-len-clause-spelling known =
+    compare.wrong (take known.args.len known.args.s.now) known.element-value-2.value known.prove-2.0
+        (grind (length-take_of_le known.args.len known.args.s.now known.requires, with_elements))
+
+pub lexer-lookup-returns-then-i-len-clause-spelling :
+    needs.lexer-lookup-returns-then-i-len-clause-spelling-goal
+lexer-lookup-returns-then-i-len-clause-spelling known =
+    compare.different known.args.s.now known.element-value-2.value known.args.len known.in-Some.field-0
+        (grind) (grind) known.prove-2.1.0 known.prove-2.0 (grind)
+        (grind only (known.prove-3, known.first_set.ensures.first, known.in-Some.is))
+
+pub lexer-lookup-returns-clause-spelling : needs.lexer-lookup-returns-clause-spelling-goal
+lexer-lookup-returns-clause-spelling known =
+    let found = compare.matched known.args.s.now known.element-value-2.value known.args.len
+            (grind) (grind) (grind) known.prove-2.1 (grind with_elements)
+            (grind only (known.prove-3, known.first_set.ensures.first, known.after-match-first_set)) in
+    grind (found, with_elements)
+
 pub lexer-scan-prove : needs.lexer-scan-prove-goal
 lexer-scan-prove known =
     (grind, grind with_elements,
@@ -312,7 +357,8 @@ lexer-scan-returns-then-s-ne92-clause-spelling known =
          grind with_elements, grind with_elements, grind with_elements, grind with_elements,
          grind with_elements, grind with_elements,
          λ _ _ _. (grind, λ _. (grind with_elements, λ _. (grind, inr (false,
-            grind with_elements, grind with_elements, grind with_elements, grind with_elements)))),
+            grind with_elements, grind with_elements, grind with_elements,
+            grind (drop-take known.args.i known.scan_part-end.result known.args.s.now, with_elements))))),
          grind with_elements, grind with_elements))
 
 pub lexer-scan-returns-then-kind-lt80-clause-spelling :

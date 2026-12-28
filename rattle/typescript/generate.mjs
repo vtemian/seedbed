@@ -44,7 +44,6 @@ for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
   kinds.push(`        (${keywordKey(text)}, b"${text}") => return ${names[i]},`)
 }
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
-save('kind', kinds)
 
 const parser = parserFunctions()
 const yields = yieldCases(parser)
@@ -1093,6 +1092,59 @@ const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
 if (keywords.length !== 84 || keywords.some(([, kind], i) => kind !== 83 + i)) {
   throw Error('Expected the 84 keyword kinds of TypeScript 5.9.3')
 }
+
+// The index selects one candidate. A matching length and every byte of the
+// spelling are still required. Row zero represents all unused slots.
+const slots = Array(512).fill(0)
+const rows = [Array(15).fill(0).concat(ts.SyntaxKind.Identifier)]
+for (const [text, kind] of keywords) {
+  const b = [...Buffer.from(text)]
+  const hash = (7 * b[0] + 4 * b[1] + 26 * b.at(-1) + 11 * b.length) % slots.length
+  if (slots[hash]) throw Error(`Keyword hash collision at ${text}`)
+  slots[hash] = rows.length
+  rows.push([...b, ...Array(14 - b.length).fill(0), b.length, kind])
+}
+const slotLines = Array.from({ length: 16 }, (_, i) =>
+  '    ' + slots.slice(32 * i, 32 * (i + 1)).join(', ')).join(',\n')
+const rowLines = rows.map(row => '    [ ' + row.join(', ') + ' ]').join(',\n')
+kinds.push('', 'pub(crate) const SLOTS: [u8; 512] = [', slotLines, '];', '',
+  'pub(crate) const ROWS: [[u8; 16]; 85] = [', rowLines, '];')
+save('kind', kinds)
+
+output('specs/KeywordRows.antt', [
+  'from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌, length, refl, inl, inr, ◌≡◌, ◌≤◌, ◌+◌, ◌⊎◌',
+  'from Prim.Native.Nat use zero, ◌*◌, ◌-◌, ◌%◌',
+  'from native.List use take, get_or',
+  'use Rattle.seedbed_typescript.specs.Keywords as rule', '',
+  'abbrev pub slots : List ℕ', 'slots = [', slotLines, ']', '',
+  'abbrev pub rows : List (List ℕ)', 'rows = [', rowLines, ']', '',
+  'abbrev pub hash : List ℕ → ℕ',
+  'hash w = (7 * get_or w 0 0 + 4 * get_or w 1 0 + 26 * get_or w (length w - 1) 0 + 11 * length w) % 512', '',
+  'abbrev pub pick : List ℕ → List ℕ',
+  'pick w = get_or rows (get_or slots (hash w) 0) []', '',
+  'abbrev pub Valid : List ℕ → Type 0',
+  'Valid r = length r ≡ 16 × 80 ≤ get_or r 15 0 × get_or r 15 0 ≤ 166 ×',
+  '    ((get_or r 14 0 ≡ 0) ⊎ rule.Spelling (take (get_or r 14 0) r) (get_or r 15 0))', '',
+  'abbrev pub All : List (List ℕ) → Type 0', 'All [] = zero ≡ zero',
+  'All (r ∷ rs) = Valid r × All rs', '',
+  'pub valid : All rows', 'valid = ((refl, grind, grind, inl refl),',
+  ...keywords.map(([w]) =>
+    `    ((refl, grind, grind, inr (rule.kw-${w} (${Array(w.length + 1).fill('refl').join(', ')}))),`),
+  '    refl' + ')'.repeat(rows.length), '',
+  ...Array.from({ length: 12 }, (_, n) => [
+    `whole-${n} : (w : List ℕ) → length w ≡ ${n} →`,
+    '    w ≡ ' + (n ? '[ ' + Array.from({length: n}, (_, i) => `get_or w ${i} 0`).join(', ') + ' ]' : '[]'),
+    `whole-${n} [] h = ${n ? 'absurd (grind only (h))' : 'refl'}`,
+    `whole-${n} (x ∷ xs) h = ` + (n ? `λ i. x ∷ whole-${n - 1} xs (grind only (h)) i` : 'absurd (grind only (h))'), ''
+  ]).flat(),
+  'pub located : {w : List ℕ} {k : ℕ} → rule.Spelling w k →',
+  '    2 ≤ length w × length w ≤ 11 × get_or (pick w) 14 0 ≡ length w × take (length w) (pick w) ≡ w',
+  ...keywords.flatMap(([w]) => [
+    `located {w} (rule.kw-${w} h) =`,
+    `    let exact : w ≡ [ ${[...Buffer.from(w)].join(', ')} ] = grind only (whole-${w.length} w h.0, h) in`,
+    '    rw exact (grind, grind, refl, refl)'
+  ])
+])
 
 function spellingIndex(entries, [field, ...rest] = [-1, 0, 1, 3]) {
   if (entries.length === 1) return String(entries[0][1])

@@ -6,7 +6,12 @@ use crate::literal::{number, quoted};
 use crate::name::{decode, name};
 use crate::punctuation::punctuation;
 
-ghost { from native.List use get_or };
+use core::simd::prelude::{SimdPartialEq, u8x16};
+ghost { from native.List use get_or, take };
+ghost { use Rattle.core.specs.Numbers.Simd as lanes };
+ghost { use Rattle.seedbed_typescript.specs.Keywords as keywords };
+ghost { use Rattle.seedbed_typescript.specs.KeywordRows as table };
+ghost { use Rattle.seedbed_typescript.specs.KeywordMatch as compare };
 ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
@@ -167,6 +172,41 @@ fn conflict(s: &[u8], start: usize) -> Token
     Token::bad(CONFLICT_MARKER_TRIVIA, start, i, 1185, start)
 }
 
+// Read the first mismatch across sixteen lanes, ignoring bytes beyond
+// the identifier. Short tails retain the scalar spelling check.
+#[inline(always)]
+#[total]
+fn lookup(s: &[u8], len: usize) -> usize
+    requires { len ≤ length s.now }
+    ensures spelling { keywords.Classify (take len s.now) result }
+    ensures { 80 ≤ result × result ≤ 166 }
+{
+    if len < 2 || len > 11 {
+        return IDENTIFIER;
+    }
+    if s.len() < 16 {
+        return keyword(&s[..len]);
+    }
+    let index = (7 * usize::from(s[0]) + 4 * usize::from(s[1])
+        + 26 * usize::from(s[len - 1]) + 11 * len) % 512;
+    let slot = usize::from(SLOTS[index]);
+    prove! { slot ≡ get_or table.slots (table.hash (take len s.now)) 0 × slot < 85 };
+    let row = ROWS[slot];
+    prove! { row ≡ table.pick (take len s.now) × table.Valid row };
+    if usize::from(row[14]) != len {
+        return IDENTIFIER;
+    }
+    let actual = u8x16::from_slice(s);
+    let mismatch = actual.simd_ne(u8x16::from_array(row));
+    prove! { lanes.bools mismatch ≡ compare.mask s.now row };
+    if let Some(i) = mismatch.first_set() {
+        if i < len {
+            return IDENTIFIER;
+        }
+    }
+    usize::from(row[15])
+}
+
 #[inline(always)]
 #[total]
 pub(crate) fn scan(s: &[u8], i: usize) -> Token
@@ -185,7 +225,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
         let end = scan_part(s, i + 1);
         if end == s.len() || (s[end] < 128 && s[end] != b'\\') {
             prove! { identifier.NameRun s.now i end 0 0 false };
-            return Token::new(keyword(&s[i..end]), i, end);
+            return Token::new(lookup(&s[i..], end - i), i, end);
         }
     } else if kind == WHITESPACE_TRIVIA {
         let end = scan_space(s, i + 1);
@@ -299,8 +339,27 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
 
 #[cfg(test)]
 mod tests {
-    use super::{general, scan, tokenize};
+    use super::{general, lookup, scan, tokenize};
     use crate::kind::*;
+
+    #[test]
+    fn exact_keyword_and_colliding_identifiers() {
+        for slot in 1..85 {
+            let mut word = ROWS[slot];
+            let n = usize::from(word[14]);
+            let kind = usize::from(word[15]);
+            word[n] = b'!';
+            assert_eq!(lookup(&word, n), kind);
+            assert_eq!(lookup(&word[..n], n), kind);
+            for i in 0..n {
+                word[i] = b'_';
+                assert_eq!(lookup(&word, n), IDENTIFIER);
+                word[i] = ROWS[slot][i];
+            }
+        }
+        assert_eq!(lookup(b"x", 1), IDENTIFIER);
+        assert_eq!(lookup(b"instanceofxx", 12), IDENTIFIER);
+    }
 
     #[test]
     fn dense_tokens_outgrow_the_initial_capacity() {
