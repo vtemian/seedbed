@@ -30,7 +30,7 @@ fn keyword_lists_keep_starred_order_and_trailing_comma_probes() {
                      Err(crate::error::ParseError::TooDeep { offset: y })) if x == y => {}
                     _ => panic!("keyword mismatch for {text} with budget {budget}"),
                 }
-                assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
+                super::assert_same_probe(&a, &b);
             }
         }
     }

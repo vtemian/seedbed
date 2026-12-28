@@ -18,7 +18,7 @@ fn slice_fallback_preserves_walrus_and_depth_errors() {
                 (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) if x == y => {}
                 _ => panic!("slice mismatch for {text} with budget {budget}"),
             }
-            assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
+            super::assert_same_probe(&a, &b);
         }
     }
 }

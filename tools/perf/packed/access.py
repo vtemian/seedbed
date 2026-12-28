@@ -46,7 +46,17 @@ def by_value(package):
     text = tree.read_text()
     body = text[text.index("pub enum Mod {"):text.index("pub struct Tree {")]
     derived = re.sub(r"^pub (?:struct|enum) ", r"#[derive(Clone, Copy)]\n\g<0>", body, flags=re.M)
-    edit(tree, (body, derived))
+    # Differential tests compare decoded nodes, including fields in wide rows.
+    schema = text[:text.index("pub struct Tree {")]
+    comparable = replace_once(schema, body, derived).replace(
+        "#[derive(Clone, Copy)]", "#[derive(Clone, Copy, PartialEq)]")
+    edit(tree, (schema, comparable),
+         ("use crate::text::TextRange;", "use crate::text::TextRange;\nuse crate::PartialEq;"))
+    edit(src / "text.rt",
+         ("#[derive(Clone, Copy)]", "use crate::PartialEq;\n\n#[derive(Clone, Copy, PartialEq)]"))
+    parser = src / "parser.rt"
+    edit(parser, ("#[derive(Clone, Copy)]\nenum Memo {", "#[derive(Clone, Copy, PartialEq)]\nenum Memo {"))
+    parser.write_text(parser.read_text() + "\n" + (HERE / "probe_tests.rt").read_text())
     edit(src / "parser/action.rt",
          ("let range = state.arena.nodes[index].range;\n    let kind = &state.arena.nodes[index].kind;",
           "let node = state.arena.node(index);\n    let range = node.range;\n    let kind = &node.kind;"),

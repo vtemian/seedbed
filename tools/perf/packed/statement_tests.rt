@@ -18,22 +18,7 @@ fn name_dispatch_preserves_failed_assignment_probes() {
                 (Ok(None), Ok(None)) => {}
                 _ => panic!("statement mismatch on {text} with budget {budget}"),
             }
-            assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
-            assert_eq!(a.arena.lists.len(), b.arena.lists.len());
-            for i in 0..a.memo.rows.len() {
-                for rule in [
-                    Memoized::Primary, Memoized::Expression, Memoized::BitwiseOr,
-                    Memoized::StarTarget, Memoized::TargetWithStarAtom, Memoized::TPrimary,
-                ] {
-                    match (super::memo_get(&a, i, rule), super::memo_get(&b, i, rule)) {
-                        (super::Memo::NoMatch, super::Memo::NoMatch) => {}
-                        (super::Memo::Unknown, super::Memo::Unknown) => {}
-                        (super::Memo::Matched { node: x, end: s }, super::Memo::Matched { node: y, end: t })
-                            if x.0 == y.0 && s == t => {}
-                        _ => panic!("memo mismatch on {text} at {i}"),
-                    }
-                }
-            }
+            super::assert_same_probe(&a, &b);
         }
     }
 }

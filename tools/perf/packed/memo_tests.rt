@@ -76,11 +76,16 @@
         memo_put(&mut state, 0, Memoized::BitwiseOr, Memo::Unknown);
         assert!(matches!(memo_get(&state, 0, Memoized::BitwiseOr), Memo::Unknown));
         assert!(matches!(memo_get(&state, 0, Memoized::Expression), Memo::NoMatch));
+        // Clearing just one member of the shared result promoted row 0.
+        assert_eq!(state.memo.extra.len(), 1);
         let node = NodeId(super::SHARED_LIMIT / super::RADIX - 1);
+        // At position 1 the encoded end is SHARED_LIMIT - 1.
+        assert_eq!(super::direct_code(Memo::Matched { node, end: 1022 }, 1), super::SHARED_LIMIT - 1);
         memo_put(&mut state, 1, Memoized::BitwiseOr, Memo::Matched { node, end: 1022 });
         assert_eq!(state.memo.extra.len(), 1);
         assert!(matches!(memo_get(&state, 1, Memoized::BitwiseOr),
             Memo::Matched { node: NodeId(n), end: 1022 } if n == node.0));
+        assert_eq!(super::direct_code(Memo::Matched { node, end: 1024 }, 2), super::SHARED_LIMIT);
         memo_put(&mut state, 2, Memoized::BitwiseOr, Memo::Matched { node, end: 1024 });
         assert_eq!(state.memo.extra.len(), 2);
         assert!(matches!(memo_get(&state, 2, Memoized::BitwiseOr),

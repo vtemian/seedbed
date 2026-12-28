@@ -20,14 +20,7 @@ fn dotted_growth_matches_the_generic_loop() {
                     (Err(ParseError::TooDeep { offset: x }), Err(ParseError::TooDeep { offset: y })) if x == y => {}
                     _ => panic!("dotted name mismatch for {text} with budget {budget}"),
                 }
-                assert_eq!(a.arena.nodes.len(), b.arena.nodes.len());
-                match (super::memo_get(&a, 0, rule), super::memo_get(&b, 0, rule)) {
-                    (super::Memo::NoMatch, super::Memo::NoMatch) => {}
-                    (super::Memo::Unknown, super::Memo::Unknown) => {}
-                    (super::Memo::Matched { node: x, end: i }, super::Memo::Matched { node: y, end: j })
-                        if x.0 == y.0 && i == j => {}
-                    _ => panic!("dotted name memo mismatch"),
-                }
+                super::assert_same_probe(&a, &b);
             }
         }
     }
