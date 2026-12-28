@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use bad-sequence, grouped
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Clause, LabelCalls, InClause
-use Rattle.seedbed_typescript.specs.CaseGrammar cap as spec
+use Rattle.seedbed_typescript.specs.CaseGrammar as spec
 
 pub stop : (p : Parser) → (¬ (InClause p)) ↔ spec.Stop p
 stop p = grind

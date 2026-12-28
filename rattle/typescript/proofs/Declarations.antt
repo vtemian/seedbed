@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr
+from RattleGenerated.Prelude use ThisTarget, inl, inr, false, Ok
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ModifiedResult as modified
@@ -480,8 +480,11 @@ pub parser-declaration-module-returns-in_err-progress-clause-derivation :
     needs.parser-declaration-module-returns-in_err-progress-clause-derivation-goal
 parser-declaration-module-returns-in_err-progress-clause-derivation known =
     let head = known.loop-p.invariant.3 in
+    let selected : links.Selected false known.loop-p.p known.args.p.new (Ok tt) =
+        rw known.end-p (rw known.in_ok-parse_statement.is at known.parse_statement.ensures.run) in
     links.checked-module (forms.module-stalled head.1 (links.project head.3) (grind)
-        (links.checked (grind with_elements) (grind) (grind)) (grind) (grind)) (head.3, links.select (grind with_elements) (grind) (grind))
+        (links.checked (grind with_elements) (grind) selected) (grind) (grind))
+        (head.3, links.select (grind with_elements) (grind) selected)
 
 pub parser-declaration-module-returns-in_err-expect-2-clause-derivation :
     needs.parser-declaration-module-returns-in_err-expect-2-clause-derivation-goal

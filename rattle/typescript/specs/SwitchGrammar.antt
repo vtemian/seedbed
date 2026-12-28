@@ -1,10 +1,9 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
-mod SwitchGrammar (cap : ℕ) where
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌≤◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, close, issue
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, condition, cases, clause, statement
-from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
-from Rattle.seedbed_typescript.specs.CaseGrammar cap use Label, Stop, expression
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected
+from Rattle.seedbed_typescript.specs.CaseGrammar use Label, Stop, expression
 
 abbrev pub Invalid : Parser → Diagnostic → Type 0
 Invalid b e =
@@ -17,10 +16,10 @@ pub data Match (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     unlabeled : {g : Mark} {b : Parser} {e : Diagnostic} → ¬ (Stop b) → e ≡ issue b.token 1130 → Match m a b (Err e)
     malformed : {g : Mark} {p b : Parser} {k : ℕ} {e : Diagnostic} → Label p b k (Err e) → Match m a b (Err e)
     invalid : {g c : Mark} {k : ℕ} {b : Parser} {e : Diagnostic} → ¬ (Stop b) →
-        Misplaced b true → Invalid b e → Match m a b (Err e)
+        Rejected b → Invalid b e → Match m a b (Err e)
     failed : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → ¬ (Stop p) →
-        Misplaced p false → Match m a b (Err e)
-    stalled : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → ¬ (Stop p) → Misplaced p false →
+        ¬ (Rejected p) → Match m a b (Err e)
+    stalled : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → ¬ (Stop p) → ¬ (Rejected p) →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Match m a b (Err e)
     stuck : {g c : Mark} {k : ℕ} {p b : Parser} {e : Diagnostic} → Stop p → b ≡ close c k p →
         b.token.start ≤ c.start → e ≡ issue b.token 1128 → Match m a b (Err e)

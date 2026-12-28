@@ -2005,10 +2005,10 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Thirteen of the 54 goal constructors have separate bodies
+statement series. Fourteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
-`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause` and
-`selection`. The other 41 use `pending`, which keeps their local
+`block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
+`selection` and `statement`. The other 40 use `pending`, which keeps their local
 derivation and checks their children recursively.
 These counts are separate from the function contracts and compiler inventory.
 
@@ -3883,6 +3883,52 @@ kind and children and ends it at `p.end`. Both results assume a valid cursor,
 which does not hold right after a template token is rescanned.
 The other three describe how the yield, await and `in` flags affect names
 and the start of an argument. The context setters are not covered.
+
+[StatementStart](specs/StatementStart.antt) specifies the source test
+for a misplaced statement. After `import`, it accepts both declaration
+followers and the expression starters `(`, `.` and `<`. An `export`
+requires a declaration. For restricted modifiers such as `public`, the
+declaration test applies when a word follows on the same line.
+[StartAgreement](specs/StartAgreement.antt) proves both directions
+against the lookahead traces. All four returns of
+[misplaced](src/parser/statement.rt) prove the exact Boolean verdict.
+The grammars for required statement bodies and switch clauses use
+this source test directly. Neither the case list nor the switch
+production needs a depth budget to decide which tokens start a statement.
+
+[StatementRoute](specs/StatementRoute.antt) chooses a child production
+from the current token and source lookahead. For example, `const enum`
+selects a declaration while an ordinary `const` selects bindings.
+An expression is the fallback after excluding fixed statements,
+static imports, declarations and variable starts.
+[RouteAgreement.select](specs/RouteAgreement.antt) gives exactly one
+child for any accepted start other than the empty statement. The
+uniqueness proof applies even without the acceptance assumption.
+Blocks have their own entry path. For each of the other nine targets
+the source rule agrees in both directions with the dispatcher's guard
+on an accepted start.
+
+[StatementProduction](specs/StatementProduction.antt) describes the
+whole statement step. Exhaustion leaves the input state unchanged.
+A misplaced start records the entered depth and selects a diagnostic
+from the token and the file context. A semicolon emits an empty
+statement directly. Every other accepted start requires a single
+child derivation. A successful child returns to its parent's depth,
+while a failure retains the child's state.
+[EntryAgreement](specs/EntryAgreement.antt) extracts each production
+and its child obligation from a local step and reconstructs a run
+given the production and the required child run.
+
+[StatementResult.Checked](specs/StatementResult.antt) is a postcondition
+on all sixteen returns of [parse_statement](src/parser/statement.rt).
+A proposed state and result equal the actual pair if and only if a
+grammar tree derives them at the same depth limit. Every result except
+depth exhaustion persists at all larger limits and agrees with every
+non-exhausted derivation at any limit. A valid, fresh cursor with
+`DepthRoom.Ready cap 7` guarantees a non-exhausted derivation.
+The executable uses `cap = 256`. Given a valid cursor and a well-formed
+input forest, success also provides the tree's encoding and its
+[statement layout](specs/StatementDispatch.antt).
 
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a

@@ -11,6 +11,8 @@ ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
 ghost { use Rattle.seedbed_typescript.specs.StatementLookahead as dispatch_test };
+ghost { use Rattle.seedbed_typescript.specs.StatementStart as statement_start };
+ghost { use Rattle.seedbed_typescript.specs.StatementResult as statement_result };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.StatementRules as control_rules };
@@ -40,6 +42,7 @@ fn restricted(k: usize) -> bool
 #[total]
 fn misplaced(p: &Parser) -> bool
     ensures prediction { forms.Misplaced p.now result }
+    ensures agreement { statement_start.Verdict p.now result }
 {
     let kind = p.kind();
     if kind == IMPORT_KW {
@@ -69,6 +72,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures run { links.Selected file p.old p.new result }
     ensures compiler { kinds.Dispatch p.old p.new result }
     ensures choice { dispatch_test.Verdict 256 file p.old p.new result }
+    ensures origin { statement_result.Checked 256 file p.old p.new result }
     ensures jumps { forms.Jumps p.old p.new result }
     ensures grammar { forms.Variables p.old p.new result }
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
