@@ -2,6 +2,8 @@ pub mod Iteration
 pub mod Scalar
 pub mod Names
 pub mod Lexeme
+pub mod Scan
+pub mod Tokenization
 pub mod Tokens
 pub mod Tree
 pub mod Forest

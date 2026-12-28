@@ -3,6 +3,7 @@ mod Lexemes {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_css.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_css.specs.Iteration as it
+from Rattle.seedbed_css.specs.Scan use consume, ordinary, markers, consume-rule
 from Rattle.seedbed_css.specs.Lexeme use quoted-rule, url-rule, numeric-rule, exponent, significand
 
 pub lexer-spaces-loop-i-init : needs.lexer-spaces-loop-i-init-goal
@@ -113,3 +114,43 @@ lexer-numeric-returns-clause-exact known =
     let tail : known.after-if-i-len.i ≡ exponent known.args.s.now known.after-if-not-fraction.i =
         grind with_elements in
     grind (with_elements, numeric-rule)
+
+pub lexer-consume-returns-then-s-ne40-clause-exact : needs.lexer-consume-returns-then-s-ne40-clause-exact-goal
+lexer-consume-returns-then-s-ne40-clause-exact known =
+    let head : consume known.args.s.now known.args.start ≡ markers known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.space, known.if-space, known.not-then-b-eq47,
+            known.matches!match-b, known.if-matches, known.if-b-eq35, known.not-then-b-eq64, with_elements, consume-rule) in
+    let tail : markers known.args.s.now known.args.start ≡ ordinary known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.not-then-start-eq0, known.not-then-b-eq60,
+            known.not-then-b-eq45, with_elements) in
+    grind with_elements
+
+pub lexer-consume-returns-then-spells-clause-exact : needs.lexer-consume-returns-then-spells-clause-exact-goal
+lexer-consume-returns-then-spells-clause-exact known =
+    let head : consume known.args.s.now known.args.start ≡ markers known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.space, known.if-space, known.not-then-b-eq47,
+            known.matches!match-b, known.if-matches, known.if-b-eq35, known.not-then-b-eq64, with_elements, consume-rule) in
+    let tail : markers known.args.s.now known.args.start ≡ ordinary known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.not-then-start-eq0, known.not-then-b-eq60,
+            known.not-then-b-eq45, with_elements) in
+    grind with_elements
+
+pub lexer-consume-returns-then-starts_name-2-clause-exact : needs.lexer-consume-returns-then-starts_name-2-clause-exact-goal
+lexer-consume-returns-then-starts_name-2-clause-exact known =
+    let head : consume known.args.s.now known.args.start ≡ markers known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.space, known.if-space, known.not-then-b-eq47,
+            known.matches!match-b, known.if-matches, known.if-b-eq35, known.not-then-b-eq64, with_elements, consume-rule) in
+    let tail : markers known.args.s.now known.args.start ≡ ordinary known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.not-then-start-eq0, known.not-then-b-eq60,
+            known.not-then-b-eq45, with_elements) in
+    grind with_elements
+
+pub lexer-consume-returns-clause-exact : needs.lexer-consume-returns-clause-exact-goal
+lexer-consume-returns-clause-exact known =
+    let head : consume known.args.s.now known.args.start ≡ markers known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.space, known.if-space, known.not-then-b-eq47,
+            known.matches!match-b, known.if-matches, known.if-b-eq35, known.not-then-b-eq64, with_elements, consume-rule) in
+    let tail : markers known.args.s.now known.args.start ≡ ordinary known.args.s.now known.args.start =
+        grind only (known.element-s, known.next, known.not-then-start-eq0, known.not-then-b-eq60,
+            known.not-then-b-eq45, with_elements) in
+    grind with_elements
