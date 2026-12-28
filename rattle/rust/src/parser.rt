@@ -4,6 +4,7 @@ use crate::kind::*;
 use crate::syntax::*;
 use crate::{Token, tokenize};
 
+mod items;
 mod types;
 
 #[derive(Clone, Copy)]
@@ -143,7 +144,7 @@ impl<'a> Parser<'a> {
                 self.bump();
                 if inner { self.bump(); }
                 self.need(LBRACKET)?;
-                self.path()?;
+                if !self.eat(UNSAFE_KW) { self.path()?; }
                 if matches!(self.kind(), LPAREN | LBRACKET | LBRACE) { self.group()?; }
                 else if self.eat(EQ) {
                     if !matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
@@ -209,21 +210,21 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn item(&mut self) -> Step {
+    fn item(&mut self, scope: usize) -> Step {
         self.enter()?;
         self.attrs(false)?;
         let m = self.mark();
         let public = self.kind() == PUB_KW;
         self.visibility()?;
         let kind = match self.kind() {
-            STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item()?,
-            IDENT if self.word(b"union") && name(self.look(1)) => self.data_item()?,
+            STRUCT_KW | ENUM_KW | TYPE_KW => self.data_item(scope)?,
+            IDENT if self.word(b"union") && name(self.look(1)) => self.data_item(scope)?,
             MOD_KW => {
                 self.bump();
                 self.ident()?;
                 if !self.eat(SEMI) {
                     self.need(LBRACE)?;
-                    self.items(RBRACE)?;
+                    self.items(RBRACE, 0)?;
                     self.need(RBRACE)?;
                 }
                 MODULE
@@ -236,6 +237,10 @@ impl<'a> Parser<'a> {
                 self.need(SEMI)?;
                 EXTERN_CRATE
             }
+            IDENT if scope == 3 && self.word(b"safe") &&
+                matches!(self.look(1), FN_KW | STATIC_KW) => self.declaration(scope)?,
+            FN_KW | CONST_KW | ASYNC_KW | STATIC_KW | EXTERN_KW |
+            UNSAFE_KW | IMPL_KW | TRAIT_KW => self.declaration(scope)?,
             USE_KW => {
                 self.bump();
                 self.use_tree()?;
@@ -253,9 +258,9 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn items(&mut self, close: usize) -> Step {
+    fn items(&mut self, close: usize, scope: usize) -> Step {
         self.attrs(true)?;
-        while self.kind() != close { self.item()?; }
+        while self.kind() != close { self.item(scope)?; }
         Ok(())
     }
 }
@@ -267,7 +272,7 @@ pub fn parse(source: &[u8]) -> Result<Vec<Node>, Diagnostic> {
         if !matches!(t.kind, SPACE..=BOM) { tokens.push(t); }
     }
     let mut p = Parser { source, tokens, pos: 0, end: 0, depth: 0, nodes: Vec::new() };
-    p.items(END_OF_FILE)?;
+    p.items(END_OF_FILE, 0)?;
     p.bump();
     p.finish(Mark { start: 0, first: 0 }, SOURCE_FILE);
     Ok(p.nodes)

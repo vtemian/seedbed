@@ -56,7 +56,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn argument(&mut self) -> Step {
+    pub(super) fn argument(&mut self) -> Step {
         if self.kind() == LBRACE { return self.group(); }
         if self.eat(MINUS) { return self.need(INTEGER); }
         if matches!(self.kind(), INTEGER..=RAW_C_STRING | TRUE_KW | FALSE_KW) {
@@ -201,7 +201,7 @@ impl<'a> Parser<'a> {
         self.need(close)
     }
 
-    pub(super) fn data_item(&mut self) -> Result<usize, Diagnostic> {
+    pub(super) fn data_item(&mut self, scope: usize) -> Result<usize, Diagnostic> {
         let kind = match self.kind() {
             ENUM_KW => ENUM,
             STRUCT_KW => STRUCT,
@@ -228,8 +228,12 @@ impl<'a> Parser<'a> {
             }
             self.need(RBRACE)?;
         } else if kind == TYPE_ALIAS {
-            self.need(EQ)?;
-            self.ty()?;
+            if scope == 1 || scope == 3 {
+                if self.eat(EQ) { self.ty()?; }
+            } else {
+                self.need(EQ)?;
+                self.ty()?;
+            }
             self.predicates()?;
             self.need(SEMI)?;
         } else if tuple || (kind == STRUCT && self.kind() == SEMI) {
