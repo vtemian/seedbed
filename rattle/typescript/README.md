@@ -4065,6 +4065,13 @@ when the full scan derives the same state and a result with that
 projection. The projection preserves an error and selects `async` on
 success.
 
+[PhraseResult.Summary and ModifierList](specs/PhraseResult.antt)
+characterize the state and value on all five exits of `scan_modifiers`
+and `parse_modifiers`. Both contracts preserve ordinary results at
+higher limits and exclude exhaustion under `Ready cap 1`. The latter
+also supplies the full scan contract at the same end state, including
+the other three flags on success.
+
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109
 at its start. Existing token diagnostics keep their code and offset.

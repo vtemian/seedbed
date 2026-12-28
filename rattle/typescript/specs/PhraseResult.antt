@@ -2,7 +2,12 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ⊤, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
-    namespace-body, decoration
+    namespace-body, decoration, summary, modifiers
+from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
+from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
+use Rattle.seedbed_typescript.specs.ValueResult Flags as scan
+use Rattle.seedbed_typescript.specs.ValueResult Bool as flag
 from Rattle.seedbed_typescript.specs.DecoratorProof use at as starts-at
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 use Rattle.seedbed_typescript.specs.NamespaceDriver as namespaces
@@ -99,3 +104,27 @@ decorator {cap} {a} {b} {r} d =
         (λ limit c s proof. agreement limit {g = decoration a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
         (members.decorator cap a (starts-at cap (project d)))
+
+abbrev pub Summary : ℕ → Bool → Parser → Parser → Output → Type 0
+Summary cap m a b r = scan.Checked (summary m) cap a b r (Ready cap 1 a)
+
+pub scanned : {cap : ℕ} {m : Bool} {a b : Parser} {r : Output} →
+    Run cap (summary m a b r) → Summary cap m a b r
+scanned {cap} {m} {a} {b} {r} d =
+    scan.conclude (summary m) a
+        (λ limit c s proof. agreement limit {g = summary m a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (members.flags cap m a)
+
+abbrev pub ModifierList : ℕ → Bool → Parser → Parser → Async → Type 0
+ModifierList cap m a b r = flag.Checked (modifiers m) cap a b r (Ready cap 1 a) ×
+    (out : Output) × r ≡ view out × Summary cap m a b out
+
+pub listed : {cap : ℕ} {m : Bool} {a b : Parser} {r : Async} →
+    Run cap (modifiers m a b r) → ModifierList cap m a b r
+listed {cap} {m} {a} {b} {r} d =
+    let full = project-list cap d in
+    (flag.conclude (modifiers m) a
+        (λ limit c s proof. agreement limit {g = modifiers m a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
+        (members.list cap m a), full.0, full.1, scanned full.2)
