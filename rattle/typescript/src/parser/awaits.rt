@@ -290,7 +290,7 @@ mod tests {
         let entries = [(9, false), (0, true)];
         let (token, line) = significant(source, 0);
         let mut p = Parser {
-            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true,
+            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true, javascript: false,
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &entries, left: 2, reparsing: false,
             doc: false, doc_token: false,
@@ -408,7 +408,7 @@ mod tests {
     #[test]
     fn only_a_probe_marks_recovered_await_expressions() {
         let source = b"await /x/; function f(){await(p);} export {};";
-        let (p, status) = pass(source, false, &[], true);
+        let (p, status) = pass(source, false, false, &[], true);
         assert!(status.is_ok());
         let hi = p.nodes.len() - 2;
         let script = await_flags(source, false, &p.nodes, hi);
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {
         let source = b" /* a */ x; /* b */ await(p);\n y;";
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -446,7 +446,7 @@ mod tests {
     }
 
     fn flags(source: &[u8], own: bool, file: bool) {
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -491,7 +491,7 @@ mod tests {
     }
 
     fn gate(source: &[u8], expected: bool) {
-        let (p, status) = pass(source, false, &[], false);
+        let (p, status) = pass(source, false, false, &[], false);
         assert!(status.is_ok());
         let xs = p.nodes;
         let i = xs.len() - 3;

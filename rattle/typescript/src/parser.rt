@@ -104,6 +104,7 @@ struct Parser<'a> {
     nodes: Vec<Node>,
     depth: usize,
     tsx: bool,
+    javascript: bool,
     no_in: bool,
     generator: bool,
     in_async: bool,
@@ -264,6 +265,7 @@ impl<'a> Parser<'a> {
             self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
             self.new.decorator_await ≡ saved.decorator_await ×
             self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx ×
+            self.new.javascript ≡ self.old.javascript ×
             self.new.schedule ≡ self.old.schedule × self.new.left ≡ self.old.left ×
             self.new.reparsing ≡ self.old.reparsing ×
             self.new.doc ≡ saved.doc × self.new.doc_token ≡ saved.doc_token
@@ -904,8 +906,8 @@ fn file(p: &mut Parser) -> Step
 }
 
 #[total]
-fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
-    ensures run { program.Attempt source.now tsx entries.now probe result.0 result.1 }
+fn pass<'a>(source: &'a [u8], tsx: bool, javascript: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
+    ensures run { program.AttemptFor javascript source.now tsx entries.now probe result.0 result.1 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
@@ -920,6 +922,7 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bo
         nodes: Vec::new(),
         depth: 0,
         tsx,
+        javascript,
         error: None,
         generator: false,
         no_in: false,
@@ -944,7 +947,7 @@ fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
     ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
 {
-    let (p, status) = pass(source, tsx, &[], false);
+    let (p, status) = pass(source, tsx, false, &[], false);
     let entries = if status.is_ok() { awaits::plan(source, false, &p.nodes) } else { Vec::new() };
     (p, status, entries)
 }
@@ -955,7 +958,7 @@ fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, boo
     ensures choice { selection.Response source.now result.0 result.1 result.2 result.3 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    let (p, status) = pass(source, tsx, &[], true);
+    let (p, status) = pass(source, tsx, false, &[], true);
     let entries = if status.is_ok() && p.error.is_none() {
         awaits::plan(source, true, &p.nodes)
     } else {
@@ -995,7 +998,7 @@ fn reparse<'a>(
     ensures run { program.Scheduled source.now tsx result.0 result.1 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, exhausted) }
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, false, entries, exhausted) }
 }
 
 #[total]
@@ -1058,7 +1061,7 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
             tree.Source nodes (length source.now)
     }
 {
-    let (p, status) = pass(source, false, &[], false);
+    let (p, status) = pass(source, false, false, &[], false);
     report(p, status)
 }
 
@@ -1069,6 +1072,20 @@ mod tests {
         FUNCTION_TYPE, MULTI_LINE_COMMENT_TRIVIA, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
         significant,
     };
+
+    #[test]
+    fn javascript_angles_are_comparisons() {
+        let source = b"f<T>(x)";
+        let (js, result) = pass(source, false, true, &[], false);
+        assert!(result.is_ok());
+        assert_eq!(js.nodes[3].kind, BINARY_EXPRESSION);
+        assert_eq!(js.nodes[js.nodes.len() - 4].kind, BINARY_EXPRESSION);
+        let ts = parse(source, false).unwrap();
+        assert_eq!(ts[ts.len() - 4].kind, CALL_EXPRESSION);
+        let tag = b"<F<T> />";
+        assert!(pass(tag, true, true, &[], false).1.is_err());
+        assert!(parse(tag, true).is_ok());
+    }
 
     #[test]
     fn unfinished_comment_line_breaks() {
@@ -1092,7 +1109,7 @@ mod tests {
     #[test]
     fn nested_omission_matches_its_own_list() {
         fn close(s: &[u8], gap: usize) -> usize {
-            pass(s, false, &[], false).0.matching_angle(0, gap)
+            pass(s, false, false, &[], false).0.matching_angle(0, gap)
         }
         assert_eq!(close(b"A<,T>>", 2), 5);
         assert_eq!(close(b"A<B<,>>>", 4), 7);
@@ -1117,7 +1134,7 @@ mod tests {
         assert_eq!(close(b"A<,{p: T]>>", 2), 0);
         assert_eq!(close(b"A<,T=>U>>", 2), 0);
         assert_eq!(close(b"A<,T>>", 40), 0);
-        let p = pass(b"f<A<,T>>", true, &[], false).0;
+        let p = pass(b"f<A<,T>>", true, false, &[], false).0;
         assert_eq!(p.matching_angle(2, 4), 7);
         assert_eq!(p.matching_angle(2, 1), 0);
     }
@@ -1164,7 +1181,7 @@ mod tests {
 
     #[test]
     fn doc_modes_survive_rollback() {
-        let (mut p, _) = pass(b"", false, &[], false);
+        let (mut p, _) = pass(b"", false, false, &[], false);
         assert!(!p.doc && !p.doc_token);
         p.doc = true;
         let entering = p.save();
@@ -1250,9 +1267,9 @@ mod tests {
     #[test]
     fn probe_can_reach_an_export_after_an_ambiguous_operand() {
         let source = b"await /x/; await!x; await(p); export {};";
-        let (_, script) = pass(source, false, &[], false);
+        let (_, script) = pass(source, false, false, &[], false);
         assert!(script.is_err());
-        let (p, status) = pass(source, false, &[], true);
+        let (p, status) = pass(source, false, false, &[], true);
         assert!(status.is_ok());
         assert!(p.error.is_none());
         assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
@@ -1260,7 +1277,7 @@ mod tests {
         assert_eq!(p.nodes[9].kind, CALL_EXPRESSION);
         assert!(p.reparsing && !p.in_async);
         let source = b"if (ok) await /a/.test(s); const x = await!p; export {};";
-        let (p, status) = pass(source, true, &[], true);
+        let (p, status) = pass(source, true, false, &[], true);
         assert!(status.is_ok() && p.error.is_none());
     }
 
@@ -1309,7 +1326,7 @@ mod tests {
     fn file_leaves_await_context_at_the_next_unmarked_statement() {
         let source = b"await(p); await(q);";
         let entries = [(9, false), (0, true)];
-        let (p, status) = pass(source, false, &entries, false);
+        let (p, status) = pass(source, false, false, &entries, false);
         assert!(status.is_ok());
         assert_eq!(p.nodes.len(), 10);
         assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);

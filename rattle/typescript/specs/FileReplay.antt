@@ -81,7 +81,7 @@ route {b = b} {r} h clear final d = raise h d (unblocked {b = b} {r = r} clear f
 pub attempt-of : {lo : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
     Selected lo s tsx a → File lo a b r → Attempt lo s a.tsx a.schedule.now a.reparsing b r
 attempt-of {a = a} x d =
-    (a, (x.0, refl, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (refl, x.12.1, refl)), d)
+    (a, (x.0, refl, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (refl, x.12.1, refl, x.12.2)), d)
 
 pub selected : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → File lo a b r → Selected lo s tsx a → Selected hi s tsx a
@@ -89,7 +89,7 @@ selected {lo} {s = s} {a = a} {b} {r} h clear d x =
     let final = attempt-of x d in
     let raised = route {s = s} {tsx = a.tsx} {entries = a.schedule.now} {flag = a.reparsing}
         {b = b} {r = r} h clear final x.12.0 in
-    (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (raised, x.12.1))
+    (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, (raised, x.12.1, x.12.2))
 
 pub ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
 ordinary {r = Ok _} _ _ = tt
