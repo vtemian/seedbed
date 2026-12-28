@@ -2005,11 +2005,12 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Fourteen of the 54 goal constructors have separate bodies
+statement series. Fifteen of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
-`selection` and `statement`. The other 40 use `pending`, which keeps their local
-derivation and checks their children recursively.
+`selection`, `statement` and `variable-statement`. The other 39 use
+`pending`, which keeps their local derivation and checks their children
+recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4021,6 +4022,14 @@ suffices for a result without depth exhaustion. The same result persists
 at higher limits and agrees with ordinary results at any limit. Changing
 the private name diagnostic, keyword threshold, close token or comma
 broke both directions in separate AnTT trials.
+
+[VariableStatement](specs/VariableStatement.antt) gives the inline
+variable branch of `parse_statement` a grammar tree with a single
+declaration list child. The four alternatives distinguish list failure,
+a missing comma, a rejected terminator and a completed statement.
+[VariableStatementAgreement](specs/VariableStatementAgreement.antt)
+identifies the exact child and reconstructs the parent from its run.
+Selecting the loop context on a rejected terminator broke both proofs.
 
 [VariableBoundary](specs/VariableBoundary.antt) requires a compiler list
 terminator before a successful variable statement consumes its semicolon

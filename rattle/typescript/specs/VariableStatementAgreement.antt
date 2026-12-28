@@ -1,0 +1,42 @@
+from RattleGenerated.Prelude use ℕ, false, true, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod VariableStatementAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use variable-statement
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.JumpRules cap use VariableStatement, VariableList
+from Rattle.seedbed_typescript.specs.VariableDecision cap use omitted
+from Rattle.seedbed_typescript.specs.VariableStatement use Match, Stop, list, declared, rejected, comma, failed
+use Rattle.seedbed_typescript.specs.VariableRules cap as decl
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
+use Rattle.seedbed_typescript.specs.VariableListProduction cap as items
+use Rattle.seedbed_typescript.specs.TerminalDecision as terminal
+
+unseparated : {a x : Parser} → decl.Variables false a x (Ok tt) → ¬ (Stop x) → ¬ (x.token.kind ≡ 28)
+unseparated (decl.empty {x} _ m eq) bad =
+    let missing = ((omitted {a = x} {answer = true}).0 m).0 refl in
+    absurd (grind only (missing.0, eq, bad))
+unseparated (decl.stopped _ _ stop eq) bad = absurd (grind only (stop, eq, bad))
+unseparated (decl.last _ _ n eq) _ = grind only (n, eq)
+
+pub extract : (a b : Parser) (r : Step) (d : VariableStatement a b r) →
+    (h : Match a b r) × list h ≡ VariableList {a = a} {b = b} r d
+extract a b (Ok _) (x, y, _, semi, eq) =
+    (declared {x = x} {y = y} (tt, grind only (semi))
+        ((terminal.semi {a = x} {b = y} {r = Ok tt}).0 semi) eq, refl)
+extract a b (Err _) (inl _) = (failed tt, refl)
+extract a b (Err e) (inr (x, d, semi)) =
+    let cases : Stop x ⊎ ¬ (Stop x) = grind in
+    elim cases [
+      | inl stop ↦ (rejected {x = x} (tt, stop) ((terminal.semi {a = x} {b = b} {r = Err e}).0 semi), refl)
+      | inr bad ↦ (comma {x = x} tt bad ((terminal.expect {k = 28} {a = x} {b = b} {r = Err e}).0
+          (unseparated d bad, semi.2)), refl)
+    ]
+
+pub replay : {a b : Parser} {r : Step} (h : Match a b r) →
+    Run (list h) → Run (variable-statement a b r)
+replay (failed _) d = boundary.reverse (failed (items.forward d))
+replay (comma {x} _ bad err) d = boundary.reverse (comma {x = x} (items.forward d) bad err)
+replay (rejected {x} stop err) d = boundary.reverse (rejected {x = x} (items.forward d, stop.1) err)
+replay (declared {x} {y} stop end eq) d =
+    boundary.reverse (declared {x = x} {y = y} (items.forward d, stop.1) end eq)
