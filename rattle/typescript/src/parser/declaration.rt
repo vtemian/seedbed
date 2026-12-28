@@ -979,6 +979,7 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
 #[total]
 fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: bool) -> Step
     ensures derivation { links.ClassField mark name start optional p.old p.new result }
+    ensures grammar { checked_phrase.Field 256 mark name start optional p.old p.new result }
     ensures fields { result ≡ Ok tt → properties.Field 256 mark optional p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

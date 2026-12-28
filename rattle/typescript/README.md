@@ -4197,6 +4197,14 @@ scanner error inside a token and defer to a scanner error at the token
 start or in an unterminated comment. The untyped name cases distinguish
 a declaration keyword, a variable keyword, `is` and an ordinary name.
 
+All four returns of `parse_field` require
+[PhraseResult.Field](specs/PhraseResult.antt). The grammar determines
+the result and parser state at the actual depth limit. An ordinary
+answer persists at higher limits. `Ready cap 0` supplies enough room
+to avoid depth exhaustion. [PropertyFields](specs/PropertyFields.antt)
+describes the marker, type and initializer children of a successful
+PropertyDeclaration node.
+
 The `field-names` and `field-terminator` groups exercise 240 and 340
 TS and TSX inputs. Commits `89352b5b1` and `d7d2474b0` disagreed with the
 compiler on 88 and 104 first errors in the respective groups. At
@@ -4204,7 +4212,18 @@ compiler on 88 and 104 first errors in the respective groups. At
 use TypeScript 5.9.3. TypeScript 6.0.3 gave the same reference results.
 The grammar specifies Rattle's diagnostic selection. Lean's
 `Full.fieldIssue` has a separate type-probe exception. Rattle does
-not model that flag in the field rule.
+not model that flag in the field rule. Lean's `fieldFinish` and the
+Rust driver propagate scanner errors before testing the field rule.
+For `class C{x:T 1e}` Rattle and both compiler versions choose TS1442
+at byte 12. For `class C{static type T}` the compiler and Rattle report
+TS2457 at byte 20. Lean's ordinary identifier check uses byte 15.
+
+Run `node oracle.mjs tree field-recovery ../bazel-bin/typescript/tree`
+for a separate set of 34 probes. At `e745be106` ten match. Both compiler
+versions accept five forms such as `class C{declare! T}` in each dialect.
+Rattle reports TS1434. The other fourteen differences concern spelling
+suggestions such as `publik`, a comment after a keyword rejected by
+class member lookahead, and a malformed number after `declare!`.
 
 [MethodGrammar](specs/MethodGrammar.antt) starts after the function
 name or method head. Type parameters keep the outer context. Parameter
