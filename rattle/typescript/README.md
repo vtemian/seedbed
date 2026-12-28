@@ -4135,6 +4135,14 @@ When a bad quote follows a signature, `parseDiagnostics` starts with
 TS1002. The public syntactic diagnostics put the earlier missing body
 first, TS1005 for a getter and TS1144 for an ordinary method.
 
+[PhraseResult.Method](specs/PhraseResult.antt) requires exact grammar
+agreement at all six returns of `parse_method`. This includes failures
+in type parameters, parameters, the return annotation and the block,
+a missing body, and successful completion. Every ordinary result
+persists at higher limits. `Ready cap 1` excludes exhaustion.
+[MethodFields](specs/MethodFields.antt) distinguishes a signature
+alone from a signature followed by a block on successful parses.
+
 [FunctionGrammar](specs/FunctionGrammar.antt) reads `function` and an
 optional generator star. The star produces a leaf. A binding identifier
 produces an Identifier leaf, including a contextual keyword in that

@@ -724,6 +724,7 @@ fn missing_body(p: &Parser, kind: usize, object: bool) -> Diagnostic
 #[total]
 pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous: bool, generator: bool, object: bool, exported: bool) -> Step
     ensures derivation { links.Method mark kind asynchronous generator object exported p.old p.new result }
+    ensures grammar { checked_phrase.Method 256 mark kind asynchronous generator object exported p.old p.new result }
     ensures fields { result ≡ Ok tt → bodyFields.Meaning 256 mark kind p.old p.new }
     ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async × p.new.generator ≡ p.old.generator }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }

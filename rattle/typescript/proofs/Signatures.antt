@@ -84,6 +84,36 @@ parser-declaration-parse_method-returns-clause-derivation known =
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) ((grind, (grind, grind)), grind)
 
+pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_parameters-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar :
+    needs.parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar-goal
+parser-declaration-parse_method-returns-in_err-parse_block-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar :
+    needs.parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar-goal
+parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation known).1
+
+pub parser-declaration-parse_method-returns-clause-grammar :
+    needs.parser-declaration-parse_method-returns-clause-grammar-goal
+parser-declaration-parse_method-returns-clause-grammar known =
+    checked-phrase.routine (parser-declaration-parse_method-returns-clause-derivation known).1
+
 pub parser-declaration-parse_method-returns-clause-fields :
     needs.parser-declaration-parse_method-returns-clause-fields-goal
 parser-declaration-parse_method-returns-clause-fields known =

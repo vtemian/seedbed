@@ -33,7 +33,7 @@ binding_element	composition	start=Signatures.ElementHead,derivation=Links.Bindin
 parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
 parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.Meaning	ParameterListDriver.total
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
-parse_method	composition	derivation=Links.Method	MethodDriver.total
+parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning	HeritageDriver.total
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
