@@ -1,0 +1,208 @@
+#![dialect(Rust)]
+
+use crate::ascii::{byte_at as at, scan_digits};
+use crate::kind::*;
+use crate::name::{decode, starts, suffix, word};
+
+#[derive(Clone, Copy)]
+pub struct Token {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub code: usize,
+    pub offset: usize,
+}
+
+impl Token {
+    #[total]
+    pub(crate) fn new(kind: usize, start: usize, end: usize) -> Self
+        ensures {
+            result.kind ≡ kind × result.start ≡ start × result.end ≡ end ×
+            result.code ≡ 0 × result.offset ≡ 0
+        }
+    {
+        Self { kind, start, end, code: 0, offset: 0 }
+    }
+
+    pub(crate) fn fail(mut self, code: usize, offset: usize) -> Self {
+        self.code = code;
+        self.offset = offset;
+        self
+    }
+}
+
+fn digits(s: &[u8], start: usize) -> usize {
+    let mut i = scan_digits(s, start);
+    while at(s, i) == b'_' {
+        i = scan_digits(s, i + 1);
+    }
+    i
+}
+
+fn number(s: &[u8], start: usize) -> Token {
+    let base = if s[start] == b'0' {
+        match at(s, start + 1) {
+            b'x' => 16,
+            b'o' => 8,
+            b'b' => 2,
+            _ => 10,
+        }
+    } else { 10 };
+    let mut i = start;
+    if base != 10 {
+        i += 2;
+        let mut seen = false;
+        let mut error = 0;
+        while i < s.len() {
+            let b = s[i];
+            if b.is_ascii_digit() || (base == 16 && b.is_ascii_hexdigit()) {
+                seen = true;
+                if base < 10 && b >= b'0' + base && error == 0 {
+                    error = i;
+                }
+            } else if b != b'_' {
+                break;
+            }
+            i += 1;
+        }
+        let t = Token::new(INTEGER, start, suffix(s, i));
+        if !seen { return t.fail(3, start); }
+        if error > 0 { return t.fail(3, error); }
+        return t;
+    }
+    i = digits(s, i);
+    let mut kind = INTEGER;
+    if at(s, i) == b'.' && at(s, i + 1) != b'.' && !starts(s, i + 1) {
+        i = digits(s, i + 1);
+        kind = FLOAT;
+    }
+    if matches!(at(s, i), b'e' | b'E') {
+        kind = FLOAT;
+        i += 1;
+        if matches!(at(s, i), b'+' | b'-') { i += 1; }
+        while at(s, i) == b'_' { i += 1; }
+        if !at(s, i).is_ascii_digit() {
+            return Token::new(kind, start, suffix(s, i)).fail(3, i);
+        }
+        i = digits(s, i);
+    }
+    Token::new(kind, start, suffix(s, i))
+}
+
+fn quoted(s: &[u8], start: usize, quote: usize, kind: usize, hashes: usize) -> Token {
+    let raw = matches!(kind, RAW_STRING..=RAW_C_STRING);
+    let mut i = quote + 1;
+    let mut units = 0;
+    while i < s.len() {
+        if s[i] == s[quote] {
+            let mut j = 0;
+            while j < hashes && at(s, i + 1 + j) == b'#' { j += 1; }
+            if j == hashes {
+                let t = Token::new(kind, start, suffix(s, i + 1 + hashes));
+                if hashes > 255 || (s[quote] == b'\'' && units != 1) {
+                    return t.fail(4, start);
+                }
+                return t;
+            }
+        }
+        if !raw && s[i] == b'\\' {
+            i += 1;
+            if i == s.len() { break; }
+            if s[i] == b'x' && at(s, i + 1).is_ascii_hexdigit() && at(s, i + 2).is_ascii_hexdigit() {
+                i += 2;
+            } else if s[i] == b'u' && at(s, i + 1) == b'{' {
+                i += 2;
+                while i < s.len() && (s[i].is_ascii_hexdigit() || s[i] == b'_') { i += 1; }
+                if at(s, i) != b'}' { continue; }
+            }
+        }
+        units += 1;
+        i += decode(s, i).1;
+    }
+    Token::new(kind, start, i).fail(4, start)
+}
+
+fn raw_name(s: &[u8], start: usize, i: usize, kind: usize) -> Token {
+    let end = word(s, i);
+    let t = Token::new(kind, start, end);
+    match &s[i..end] {
+        b"_" | b"self" | b"Self" | b"crate" | b"super" => t.fail(5, start),
+        _ => t,
+    }
+}
+
+pub fn read(s: &[u8], i: usize) -> Option<Token> {
+    if i >= s.len() { return None; }
+    let b = s[i];
+    let next = at(s, i + 1);
+    if b.is_ascii_digit() { return Some(number(s, i)); }
+    if b == b'\'' {
+        if next == b'r' && at(s, i + 2) == b'#' && starts(s, i + 3) {
+            return Some(raw_name(s, i, i + 3, RAW_LIFETIME));
+        }
+        if starts(s, i + 1) {
+            let end = word(s, i + 1);
+            if at(s, end) != b'\'' {
+                let t = Token::new(LIFETIME, i, end);
+                return Some(if at(s, end) == b'#' { t.fail(5, i) } else { t });
+            }
+        }
+        return Some(quoted(s, i, i, CHAR, 0));
+    }
+    if b == b'"' { return Some(quoted(s, i, i, STRING, 0)); }
+    if b == b'b' && next == b'\'' { return Some(quoted(s, i, i + 1, BYTE, 0)); }
+    if matches!(b, b'b' | b'c') && next == b'"' {
+        let kind = if b == b'b' { BYTE_STRING } else { C_STRING };
+        return Some(quoted(s, i, i + 1, kind, 0));
+    }
+    if b == b'r' && next == b'#' && starts(s, i + 2) {
+        return Some(raw_name(s, i, i + 2, RAW_IDENT));
+    }
+    if b == b'r' || (matches!(b, b'b' | b'c') && next == b'r') {
+        let prefix = if b == b'r' { i + 1 } else { i + 2 };
+        let mut j = prefix;
+        while at(s, j) == b'#' { j += 1; }
+        if at(s, j) == b'"' {
+            let kind = match b { b'b' => RAW_BYTE_STRING, b'c' => RAW_C_STRING, _ => RAW_STRING };
+            return Some(quoted(s, i, j, kind, j - prefix));
+        }
+    }
+    if starts(s, i) {
+        let end = word(s, i);
+        let t = Token::new(keyword(&s[i..end]), i, end);
+        if matches!(at(s, end), b'#' | b'"' | b'\'') { return Some(t.fail(5, i)); }
+        return Some(t);
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn expect(s: &[u8], kind: usize, end: usize, code: usize) {
+        let Some(t) = read(s, 0) else { assert!(false); return; };
+        assert_eq!((t.kind, t.end), (kind, end));
+        assert_eq!(t.code, code);
+    }
+
+    #[test]
+    fn disambiguate_literals() {
+        expect(b"1..=4", INTEGER, 1, 0);
+        expect(b"1.foo", INTEGER, 1, 0);
+        expect(b"1.0e-3f32", FLOAT, 9, 0);
+        expect(b"0xff_u8", INTEGER, 7, 0);
+        expect(b"0b12", INTEGER, 4, 3);
+        expect(b"1e+", FLOAT, 3, 3);
+        expect(b"'a:", LIFETIME, 2, 0);
+        expect(b"'a'", CHAR, 3, 0);
+        expect(b"'\\u{41}'", CHAR, 8, 0);
+        expect(b"b'\\x41'", BYTE, 7, 0);
+        expect(b"'r#gen", RAW_LIFETIME, 6, 0);
+        expect(b"r#gen", RAW_IDENT, 5, 0);
+        expect(b"r#self", RAW_IDENT, 6, 5);
+        expect(b"br##\"a\"#b\"##", RAW_BYTE_STRING, 12, 0);
+        expect(b"cr\"\"", RAW_C_STRING, 4, 0);
+        expect(b"r#\"x\"", RAW_STRING, 5, 4);
+    }
+}
