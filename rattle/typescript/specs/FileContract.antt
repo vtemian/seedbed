@@ -1,0 +1,76 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, ◌↔◌, ◌≤◌
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileBudget use Finite, Grammar, StableAt
+from Rattle.seedbed_typescript.specs.FileResult use Sufficient
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.Replay use Clear
+use Rattle.seedbed_typescript.specs.FileRules as file
+use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
+use Rattle.seedbed_typescript.specs.FileResult as result
+use Rattle.seedbed_typescript.specs.FileGrammar as grammar
+use Rattle.seedbed_typescript.specs.FileCorrespondence as proof
+
+abbrev pub Verified : Grammar → ℕ → List ℕ → Bool → Output → Type 0
+Verified spec cap s tsx out =
+    Exact (spec cap) s tsx out × StableAt cap spec s tsx out ×
+    (Clear out → Sufficient spec s tsx out) × (budget s ≤ cap → Sufficient spec s tsx out)
+
+abbrev Same : Grammar → Grammar → Type 0
+Same left right = (cap : ℕ) → proof.Same cap (left cap) (right cap)
+
+abbrev Rule : Type 1
+Rule = List ℕ → Bool → Output → Type 0
+
+transport : {left right : Rule} {s : List ℕ} {tsx : Bool} {out : Output} →
+    ((x : Output) → left s tsx x ↔ right s tsx x) → Exact left s tsx out → Exact right s tsx out
+transport same exact x = (λ eq. (same x).0 ((exact x).0 eq), λ d. (exact x).1 ((same x).1 d))
+
+prove : (left right : Grammar) (s : List ℕ) (tsx : Bool) (out : Output) →
+    Same left right → (cap : ℕ) (answer : Output) → Exact (left cap) s tsx out →
+    StableAt cap left s tsx out → result.Result cap left s tsx out answer → Verified right cap s tsx out
+prove left right s tsx out same cap answer exact settled computed =
+    let at : (n : ℕ) → Exact (left n) s tsx out → Exact (right n) s tsx out =
+            λ n. transport {left = left n} {right = right n} {s = s} {tsx = tsx} {out = out} (same n s tsx) in
+    let finite = transport {left = Finite left} {right = Finite right} {s = s} {tsx = tsx} {out = out}
+            (λ x. (λ d. (d.0, (d.1.0, (same d.0 s tsx x).0 d.1.1)),
+                   λ d. (d.0, (d.1.0, (same d.0 s tsx x).1 d.1.1)))) in
+    let stable : StableAt cap right s tsx out =
+            (λ clear. finite (settled.0 clear),
+             λ clear hi le. at hi (settled.1 clear hi le),
+             λ lo le x step. settled.2 lo le x (step.0, (same lo s tsx x).1 step.1),
+             λ e err limit lo le x step. settled.3 e err limit lo le x (step.0, (same lo s tsx x).1 step.1)) in
+    let sufficient : Sufficient left s tsx out → Sufficient right s tsx out =
+            λ d. (d.0, finite d.1, λ hi room. at hi (d.2 hi room)) in
+    (at cap exact, stable, λ h. sufficient (computed.1 h), λ room. sufficient (computed.2 room))
+
+abbrev pub Raw : ℕ → List ℕ → Bool → Output → Type 0
+Raw = Verified grammar.Parse
+
+abbrev pub Checked : ℕ → List ℕ → Bool → Output → Type 0
+Checked = Verified grammar.Checked
+
+abbrev pub Declaration : ℕ → List ℕ → Bool → Output → Type 0
+Declaration = Verified grammar.Declaration
+
+abbrev pub DeclarationChecked : ℕ → List ℕ → Bool → Output → Type 0
+DeclarationChecked = Verified grammar.DeclarationChecked
+
+pub raw : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (file.Parse 256) s tsx out →
+    StableAt 256 file.Parse s tsx out → result.Raw s tsx out → Raw 256 s tsx out
+raw {s} {tsx} {out} = prove file.Parse grammar.Parse s tsx out proof.raw 256 (result.parse s tsx).0
+
+pub checked : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (file.Checked 256) s tsx out →
+    StableAt 256 file.Checked s tsx out → result.AfterCheck s tsx out → Checked 256 s tsx out
+checked {s} {tsx} {out} = prove file.Checked grammar.Checked s tsx out proof.checked 256 (result.check s tsx).0
+
+pub declaration : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (ambient.Parse 256) s tsx out →
+    StableAt 256 ambient.Parse s tsx out → ambient.Raw s tsx out → Declaration 256 s tsx out
+declaration {s} {tsx} {out} =
+    prove ambient.Parse grammar.Declaration s tsx out proof.declaration 256 (ambient.parse s tsx).0
+
+pub declaration-checked : {s : List ℕ} {tsx : Bool} {out : Output} → Exact (ambient.Checked 256) s tsx out →
+    StableAt 256 ambient.Checked s tsx out → ambient.AfterCheck s tsx out → DeclarationChecked 256 s tsx out
+declaration-checked {s} {tsx} {out} =
+    prove ambient.Checked grammar.DeclarationChecked s tsx out proof.declaration-checked 256
+        (ambient.check s tsx).0

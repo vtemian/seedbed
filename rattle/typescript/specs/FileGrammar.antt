@@ -1,0 +1,61 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, length, [], ◌≡◌, ◌<◌, ◌≤◌
+mod FileGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Next, mark, close, advance, issue
+from Rattle.seedbed_typescript.specs.AwaitCursor use activate
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry
+from Rattle.seedbed_typescript.specs.FileChoice use Choice, Retry, Response
+from Rattle.seedbed_typescript.specs.FileRules cap use Output, Start, Seed, Started, Report, Check
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need
+from Rattle.seedbed_typescript.specs.StatementProduction cap use Match, calls
+from Rattle.seedbed_typescript.specs.PhraseGrammar cap use Tree
+
+abbrev pub Statement : Parser → Parser → Step → Type 0
+Statement p q r =
+    (d : Match true (activate p) q r) × ((g : Goal) → Need (calls d.1) g → Tree g)
+
+pub data Series (a : Parser) : Parser → Parser → Step → Type 0 where
+    eof : {p b : Parser} → p.token.kind ≡ 1 → Next p b →
+        b ≡ close (mark a) 308 (close (mark p) 1 (advance p b.token b.line)) → Series a p b (Ok tt)
+    refused : {p b : Parser} {e : Diagnostic} → ¬ (p.token.kind ≡ 1) →
+        Statement p b (Err e) → Series a p b (Err e)
+    stalled : {p b : Parser} → ¬ (p.token.kind ≡ 1) → Statement p b (Ok tt) →
+        b.token.start ≤ p.token.start → Series a p b (Err (issue b.token 1128))
+    next : {p q b : Parser} {r : Step} → ¬ (p.token.kind ≡ 1) → Statement p q (Ok tt) →
+        p.token.start < q.token.start → Series a q b r → Series a p b r
+
+abbrev pub Attempt : List ℕ → Bool → Bool → Parser → Step → Type 0
+Attempt s tsx probe b r = (a : Parser) × Started s tsx [] probe a × Series a a b r
+
+pub data Plan (s : List ℕ) (tsx : Bool) : List Entry → Bool → Type 0 where
+    first : {p : Parser} {r : Step} {entries : List Entry} →
+        Attempt s tsx false p r → ¬ Retry r → Choice s p.nodes r entries → Plan s tsx entries false
+    retry : {p q : Parser} {r u : Step} {entries : List Entry} {flag : Bool} →
+        Attempt s tsx false p r → Retry r → Attempt s tsx true q u →
+        Response s q u entries flag → Plan s tsx entries flag
+
+abbrev pub Selected : List ℕ → Bool → Parser → Type 0
+Selected s tsx p = Start s tsx p
+    (Plan s p.tsx p.schedule.now p.reparsing × p.left ≡ length p.schedule.now × p.javascript ≡ false)
+
+abbrev pub Rule : Type 1
+Rule = List ℕ → Bool → Output → Type 0
+
+abbrev pub Read : (List ℕ → Bool → Parser → Type 0) → Rule
+Read start s tsx out =
+    (a b : Parser) × (r : Step) × start s tsx a × Series a a b r × Report b r out
+
+abbrev pub Validate : Rule → Rule
+Validate rule s tsx out = (raw : Output) × rule s tsx raw × Check s raw out
+
+abbrev pub Parse : Rule
+Parse = Read Selected
+
+abbrev pub Checked : Rule
+Checked = Validate Parse
+
+abbrev pub Declaration : Rule
+Declaration = Read Seed
+
+abbrev pub DeclarationChecked : Rule
+DeclarationChecked = Validate Declaration

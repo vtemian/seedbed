@@ -239,6 +239,7 @@ const required = {
     run: 'File.Parse source.now tsx result',
     exact: 'FileProof.Exact File.Parse source.now tsx result',
     stable: 'FileBudget.Raw source.now tsx result',
+    grammar: 'FileContract.Raw 256 source.now tsx result',
     settled: 'FileResult.Raw source.now tsx result',
     language: 'Language.Raw source.now tsx result',
     verdict: 'File.Reading source.now tsx result',
@@ -258,12 +259,14 @@ const required = {
     run: 'DeclarationFile.Parse 256 source.now false result',
     exact: 'FileProof.Exact (DeclarationFile.Parse 256) source.now false result',
     stable: 'FileBudget.Stable DeclarationFile.Parse source.now false result',
+    grammar: 'FileContract.Declaration 256 source.now false result',
     settled: 'DeclarationFile.Raw source.now false result'
   }],
   parse_declaration_file_checked: ['check', {
     run: 'DeclarationFile.Checked 256 source.now false result',
     exact: 'FileProof.Exact (DeclarationFile.Checked 256) source.now false result',
     stable: 'FileBudget.Stable DeclarationFile.Checked source.now false result',
+    grammar: 'FileContract.DeclarationChecked 256 source.now false result',
     settled: 'DeclarationFile.AfterCheck source.now false result'
   }],
   check: ['check', {
@@ -280,6 +283,7 @@ const required = {
     run: 'File.Checked source.now tsx result',
     exact: 'FileProof.Exact File.Checked source.now tsx result',
     stable: 'FileBudget.AfterCheck source.now tsx result',
+    grammar: 'FileContract.Checked 256 source.now tsx result',
     settled: 'FileResult.AfterCheck source.now tsx result',
     verified: 'CheckedFile.Agrees source.now tsx result',
     pipeline: 'TokenizedFile.ForTokens source.now tsx result',

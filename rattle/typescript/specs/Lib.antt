@@ -236,6 +236,9 @@ pub mod ModeAgreement
 pub mod ModifierStages
 pub mod ModifierCorrespondence
 pub mod PhraseGrammar
+pub mod FileGrammar
+pub mod FileCorrespondence
+pub mod FileContract
 pub mod ValueResult
 pub mod PhraseResult
 pub mod StatementResult
