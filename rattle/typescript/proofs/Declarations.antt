@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, false, Ok
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.ModifiedResult as modified
+use Rattle.seedbed_typescript.specs.PhraseResult as checked-phrase
 use Rattle.seedbed_typescript.specs.VariableResult as checked-variable
 use Rattle.seedbed_typescript.specs.PhraseGrammar 256 as phrases
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
@@ -604,6 +605,81 @@ pub parser-declaration-parse_declaration-returns-then-start-start-clause-derivat
     needs.parser-declaration-parse_declaration-returns-then-start-start-clause-derivation-goal
 parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known =
     rw known.end-p (links.checked-declaration (links.missing-declaration known.prove (grind) (grind)) (grind with_elements))
+
+pub parser-declaration-parse_declaration-returns-in_err-flags-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_err-flags-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_err-flags-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_95-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_95-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_95-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_95-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_102-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_102-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_102-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_102-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_100-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_100-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_100-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_100-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_86-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_86-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_86-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_86-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_err-parse_variables-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_err-semi-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_err-semi-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_err-semi-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_err-semi-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_87-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_87-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_87-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_87-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_120-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_120-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_120-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_120-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_94-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_94-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_94-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_94-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-at-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-then-at-clause-grammar-goal
+parser-declaration-parse_declaration-returns-then-at-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-then-at-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-exported-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-then-exported-clause-grammar-goal
+parser-declaration-parse_declaration-returns-then-exported-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-then-exported-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-in_144-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-in_144-clause-grammar-goal
+parser-declaration-parse_declaration-returns-in_144-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-in_144-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-clause-grammar-goal
+parser-declaration-parse_declaration-returns-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-clause-derivation known)
+
+pub parser-declaration-parse_declaration-returns-then-start-start-clause-grammar :
+    needs.parser-declaration-parse_declaration-returns-then-start-start-clause-grammar-goal
+parser-declaration-parse_declaration-returns-then-start-start-clause-grammar known =
+    checked-phrase.declared (parser-declaration-parse_declaration-returns-then-start-start-clause-derivation known)
 
 pub parser-declaration-constructor_name-returns-clause-prediction :
     needs.parser-declaration-constructor_name-returns-clause-prediction-goal

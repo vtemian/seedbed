@@ -4022,6 +4022,13 @@ those requests and the diagnostics for missing names and declarations.
 Discarding the export flag or moving diagnostic 1146 from the end of
 the modifiers to the next token broke the proof.
 
+[PhraseResult.Declaration](specs/PhraseResult.antt) applies to all
+fifteen exits of `parse_declaration`. It gives the same state and result
+as the grammar and preserves ordinary outcomes across depth limits.
+`Ready cap 6` suffices to rule out exhaustion. The proof makes no
+minimality claim. Dropping the default flag in the executable broke
+the function-declaration proof.
+
 [PatternGrammar](specs/PatternGrammar.antt) has four parts for
 destructuring. A target is a name or a complete pattern. A list prefix
 ends after the opening delimiter or a comma. A selected binding is a

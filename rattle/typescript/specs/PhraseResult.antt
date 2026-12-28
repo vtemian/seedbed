@@ -1,7 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name, destructure, target, element
+from Rattle.seedbed_typescript.specs.Goals use Goal, annotation, property-name, destructure, target, element, declaration
+use Rattle.seedbed_typescript.specs.MemberBudget as members
 use Rattle.seedbed_typescript.specs.BindingBudget as binding
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
@@ -111,3 +112,13 @@ item {cap} {array} {a} {b} {r} d =
     conclude (destructure (element array)) a
         (λ limit c s proof. agreement limit {g = destructure (element array) a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d (binding.item cap array a)
+
+abbrev pub Declaration : ℕ → Parser → Parser → Step → Type 0
+Declaration cap a b r = Checked declaration cap a b r (Ready cap 6 a)
+
+pub declared : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (declaration a b r) → Declaration cap a b r
+declared {cap} {a} {b} {r} d =
+    conclude declaration a
+        (λ limit c s proof. agreement limit {g = declaration a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 6 a} d (members.declared cap a)
