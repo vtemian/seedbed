@@ -1,10 +1,12 @@
 #![targets("x86_64-linux")]
 
+mod check;
 pub mod kind;
 mod lexer;
 mod name;
 mod parser;
 
+pub use check::{check, parse_checked};
 pub use lexer::{Token, tokenize};
 pub use name::{name_end, starts_name};
 pub use parser::{Node, parse};

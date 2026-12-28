@@ -1,3 +1,8 @@
+from Prim.Native.Nat use ◌-◌
+from native.List use get_elem?, get_or
+from std.Option use some
+from RattleGenerated.Prelude use ◌<◌, ◌≤◌, ◌+◌, ◌↔◌
+from Rattle.seedbed_css.specs.Forest use Forest
 from Rattle.seedbed_css.types use parser-Node as Node
 from RattleGenerated.Prelude use List, [], ◌∷◌, length, ℕ, ◌≡◌, ◌++◌
 
@@ -6,3 +11,28 @@ Source nodes size =
     (body : List Node) ×
     nodes ≡ (body ++ [ record { kind = 1; start = size; end = size; first = length body } ]) ++
       [ record { kind = 29; start = 0; end = size; first = 0 } ]
+
+abbrev pub Row : List Node → ℕ → ℕ → Node → Type 0
+Row nodes size i n =
+    n.first ≤ i × n.start ≤ n.end × n.end ≤ size × 1 ≤ n.kind × n.kind ≤ 40 ×
+    ((n.kind ≡ 29) ↔ (i + 1 ≡ length nodes)) × ((n.kind ≡ 1) ↔ (i + 2 ≡ length nodes)) ×
+    (n.first ≡ 0 → n.start ≡ 0) ×
+    (0 < n.first → (get_or nodes (n.first - 1) n).end ≡ n.start) ×
+    (n.first < i → 29 ≤ n.kind × (get_or nodes (i - 1) n).end ≡ n.end) ×
+    (n.first ≡ i → (n.kind ≡ 1 → n.start ≡ n.end) ×
+      (n.kind ≡ 34 → n.start ≡ n.end) ×
+      (¬ (n.kind ≡ 1) → ¬ (n.kind ≡ 34) → n.kind < 29 × n.start < n.end))
+
+abbrev pub Prefix : List Node → ℕ → ℕ → Type 0
+Prefix nodes size stop =
+    (i : ℕ) (n : Node) → i < stop → get_elem? nodes i ≡ some n →
+        Row nodes size i n × Forest nodes n.first i
+
+abbrev pub File : List Node → ℕ → Type 0
+File nodes size =
+    2 ≤ length nodes × Prefix nodes size (length nodes) ×
+    ((root eof : Node) →
+        get_elem? nodes (length nodes - 1) ≡ some root →
+        get_elem? nodes (length nodes - 2) ≡ some eof →
+        root.kind ≡ 29 × root.first ≡ 0 × root.end ≡ size ×
+        eof.kind ≡ 1 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
