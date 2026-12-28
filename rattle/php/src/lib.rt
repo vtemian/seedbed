@@ -1,0 +1,13 @@
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+
+mod check;
+pub mod kind;
+mod lexer;
+mod number;
+mod parser;
+mod tables;
+
+pub use check::{check, check_tokens, parse_checked, tokenize_checked};
+pub use lexer::{Token, tokenize};
+pub use parser::{Diagnostic, Node, PRODUCTION, SOURCE_FILE, parse};

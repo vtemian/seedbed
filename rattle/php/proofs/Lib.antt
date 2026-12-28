@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ThisTarget
+from Prim.Native.Nat use ◌-◌
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from native.List use get_elem?-eq-none
+use Rattle.seedbed_php.specs.Forest as children
+from Rattle.seedbed_php.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
+
+pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+
+pub check-children-loop-pos-preserved {𝓁} : check-children-loop-pos-preserved-goal {𝓁}
+check-children-loop-pos-preserved known =
+    children.step {xs = known.args.nodes.now} {lo = known.args.lo} {hi = known.args.hi}
+        {pos = known.loop-pos.pos} {i = known.loop-pos.pos - 1} {n = known.element-nodes.value}
+        known.loop-pos.invariant known.loop-pos-test.is (grind) known.requires.1
+        known.element-nodes.is known.if-first-lo.is known.requires.2
+
+pub check-children-returns {𝓁} : check-children-returns-goal {𝓁}
+check-children-returns known =
+    (λ _. children.end known.loop-pos.invariant known.loop-pos-test.is, λ _. grind)
