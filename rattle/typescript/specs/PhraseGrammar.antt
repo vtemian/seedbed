@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, ◌&&◌, length, ◌<◌
 mod PhraseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, summary, modifiers, decoration, decorated-class, namespace-body, declaration, BindingPart, destructure, property-name, annotation,
     initialize, binding-variable, variables, variable-statement,
     selection, cases, clause, iteration, handler, jump, expression, seq, condition, required, control,
     block, statement, prefix as block-prefix
@@ -63,6 +63,8 @@ from Rattle.seedbed_typescript.specs.CompilerLookahead use InitializerStart, Ann
 use Rattle.seedbed_typescript.specs.ModifierGrammar as modifiers-spec
 use Rattle.seedbed_typescript.specs.ModifierCorrespondence cap as modifiers-proof
 use Rattle.seedbed_typescript.specs.DecoratorGrammar cap as decor
+use Rattle.seedbed_typescript.specs.DecoratedClassGrammar cap as decorated
+use Rattle.seedbed_typescript.specs.ClassElements cap as elements
 use Rattle.seedbed_typescript.specs.ModifierRules cap as mods
 use Rattle.seedbed_typescript.specs.TerminalDecision as terminal-step
 use Rattle.seedbed_typescript.specs.NamespaceGrammar cap as namespaces
@@ -180,6 +182,10 @@ give-value : {k : ℕ} {q u : Parser} {s : Step} → ReadValue Run k q u s →
     (g : Goal) → local-jump.PayloadChild k q u s g → Run g
 give-value {k} {q} children g h = children g ((value k q).1 h.0, h.1)
 
+class-error : (p : Parser) (d e : Diagnostic) →
+    (((elements.Earlier p d → elements.MissingClass p e) × (¬ elements.Earlier p d → e ≡ d)) ↔ decorated.Winner p d e)
+class-error p d e = grind
+
 prepared : (p q : Parser) → (q ≡ mods.decorator-operand p ↔ decor.Prepare p q)
 prepared p q = grind
 
@@ -195,6 +201,7 @@ pub data Rule : Goal → Type 0 where
     block-rule : {a b : Parser} {r : Step} → Rule (block a b r)
     summary-rule : {m : Bool} {a b : Parser} {r : modifiers-spec.Output} → Rule (summary m a b r)
     modifiers-rule : {m : Bool} {a b : Parser} {r : modifiers-spec.Async} → Rule (modifiers m a b r)
+    decorated-rule : {a b : Parser} {r : Step} → Rule (decorated-class a b r)
     decorator-rule : {a b : Parser} {r : Step} → Rule (decoration a b r)
     namespace-rule : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → Rule (namespace-body m k a b r)
     declaration-rule : {a b : Parser} {r : Step} → Rule (declaration a b r)
@@ -228,6 +235,7 @@ select (block _ _ _) = block-rule
 select (summary _ _ _ _) = summary-rule
 select (modifiers _ _ _ _) = modifiers-rule
 select (decoration _ _ _) = decorator-rule
+select (decorated-class _ _ _) = decorated-rule
 select (namespace-body _ _ _ _ _) = namespace-rule
 select (declaration _ _ _) = declaration-rule
 select (destructure _ _ _ _) = pattern-rule
@@ -256,6 +264,7 @@ Body (block-rule {a} {b} {r}) = series.Block a b r
 Body (summary-rule {m} {a} {b} {r}) = modifiers-spec.Match m a b r
 Body (modifiers-rule {m} {a} {b} {r}) = modifiers-spec.List m a b r
 Body (decorator-rule {a} {b} {r}) = decor.Match a b r
+Body (decorated-rule {a} {b} {r}) = decorated.Match a b r
 Body (namespace-rule {m} {k} {a} {b} {r}) = namespaces.Match m k a b r
 Body (declaration-rule {a} {b} {r}) = defs.Match a b r
 Body (pattern-rule {part} {a} {b} {r}) = patterns.Match part a b r
@@ -284,6 +293,7 @@ Child block-rule d = Need (series.calls d)
 Child summary-rule d = Need (modifiers-spec.calls d)
 Child modifiers-rule d = Need (modifiers-spec.calls d.2)
 Child decorator-rule d = Need (decor.calls d)
+Child decorated-rule d = Need (decorated.calls d)
 Child namespace-rule d = Need (namespaces.calls d)
 Child declaration-rule d = Need (defs.calls d)
 Child pattern-rule d = Need (patterns.calls d)
@@ -349,6 +359,15 @@ expand decorator-rule eq (mods.operand-error {p} {b} start side) kids =
 expand decorator-rule eq (mods.decorated {p} {x} start side end) kids =
     branch decorator-rule eq (decor.operand {q = mods.decorator-operand p} {x = x}
         (at-sign start) side.1.0 (side.1.1 refl, side.2 refl, end)) kids
+expand decorated-rule eq (elements.modifiers-failed {b} {e} {d} k _ replace keep) kids =
+    branch decorated-rule eq (decorated.failed {d = d} k ((class-error b d e).0 (replace, keep))) kids
+expand decorated-rule eq (elements.absent-class k pre miss err) kids =
+    branch decorated-rule eq (decorated.absent pre.0 k miss err) kids
+expand decorated-rule eq (elements.class-depth {p} start limit bad) kids =
+    branch decorated-rule eq (decorated.limited {p = p} start.1.0 start.0 start.2 limit bad) kids
+expand decorated-rule eq (elements.expression-class {p} {b} {r} start room nested end) kids =
+    branch decorated-rule eq (decorated.entered {p = p} start.1.0 start.0 start.2 room nested.0
+        (λ ok. (grind only (rw ok at (nested.1 ok)), end ok))) kids
 expand namespace-rule eq d kids =
     let h = module-proof.extract d in
     branch namespace-rule eq h.0 (rw h.1 kids)
@@ -618,6 +637,16 @@ collapse (decorator-rule {a}) (decor.operand {q} {x} {r = Ok _} start frame end)
     let call = rw same at (kids _ refl) in
     node (mods.decorated {p = p} {x = x} at (project call, (rw same at frame,
         λ _. rw same at end.0), λ _. rw same at end.1) end.2) (λ _ h. rw h call)
+collapse decorated-rule (decorated.failed {b} {d} {e} k winner) kids =
+    let h = (class-error b d e).1 winner in
+    node (elements.modifiers-failed {d = d} k (project (kids _ refl)) h.0 h.1) kids
+collapse decorated-rule (decorated.absent f k miss err) kids =
+    node (elements.absent-class k (f, project (kids _ refl)) miss err) kids
+collapse decorated-rule (decorated.limited {p} f k kw limit bad) kids =
+    node (elements.class-depth {p = p} (k, (f, project (kids _ refl)), kw) limit bad) kids
+collapse decorated-rule (decorated.entered {p} f k kw room frame end) kids =
+    node (elements.expression-class {p = p} (k, (f, project (kids _ (inl refl))), kw) room
+        (frame, λ ok. rw ok (grind only ((end ok).0))) (λ ok. (end ok).1)) kids
 collapse namespace-rule d kids = module-proof.replay d kids
 collapse declaration-rule d kids = decl-proof.replay d kids
 collapse pattern-rule d kids = pattern-proof.replay d kids

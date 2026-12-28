@@ -56,7 +56,7 @@ parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	Ch
 grouped	composition	derivation=Links.Group,compiler=PrimaryAgreement.Group	GroupDriver.group
 items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	ItemsDriver.total
 parse_property	composition	derivation=Links.Property,compiler=ObjectAgreement.Meaning	ObjectDriver.total
-decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated	ClassExpressionDriver.total
+decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated,grammar=PhraseResult.DecoratedClass	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch,choice=StatementLookahead.Verdict,origin=StatementResult.Checked	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run,compiler=InvalidNameAgreement.Meaning,grammar=PhraseGrammar.ExpressionResult	EvaluationDriver.statement

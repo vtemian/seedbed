@@ -29,6 +29,7 @@ ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.YieldAgreement as yields };
 ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.PhraseResult as checked_phrase };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
@@ -1016,6 +1017,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
 fn decorated_expression(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 60 }
     ensures derivation { links.Decorated p.old p.new result }
+    ensures grammar { checked_phrase.DecoratedClass 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → signature_schema.Decorated 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 232 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

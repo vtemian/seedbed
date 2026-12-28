@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ⊤, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, property-name, destructure, target, element, declaration,
-    namespace-body, decoration, summary, modifiers
+    namespace-body, decoration, decorated-class, summary, modifiers
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.ModifierGrammar use Output, Async, view
 from Rattle.seedbed_typescript.specs.ModifierCorrespondence use project-list
@@ -104,6 +104,17 @@ decorator {cap} {a} {b} {r} d =
         (λ limit c s proof. agreement limit {g = decoration a c s} proof)
         (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 1 a} d
         (members.decorator cap a (starts-at cap (project d)))
+
+abbrev pub DecoratedClass : ℕ → Parser → Parser → Step → Type 0
+DecoratedClass cap a b r = Checked decorated-class cap a b r (Ready cap 2 a)
+
+pub decorated : {cap : ℕ} {a b : Parser} {r : Step} →
+    Run cap (decorated-class a b r) → a.token.kind ≡ 60 → DecoratedClass cap a b r
+decorated {cap} {a} {b} {r} d head =
+    conclude decorated-class a
+        (λ limit c s proof. agreement limit {g = decorated-class a c s} proof)
+        (λ _ _. (λ h. h, λ h. h)) {cap = cap} {b = b} {r = r} {room = Ready cap 2 a} d
+        (members.decorated cap a head)
 
 abbrev pub Summary : ℕ → Bool → Parser → Parser → Output → Type 0
 Summary cap m a b r = scan.Checked (summary m) cap a b r (Ready cap 1 a)

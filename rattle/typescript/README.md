@@ -2005,13 +2005,13 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-six of the 54 goal constructors have separate bodies
+statement series. Twenty-seven of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure`, `declaration`, `namespace-body`, `decoration`, `summary` and
-`modifiers`. The other 28 use
+`destructure`, `declaration`, `namespace-body`, `decoration`, `summary`,
+`modifiers` and `decorated-class`. The other 27 use
 `pending`, which keeps their local derivation and checks their children
 recursively.
 These counts are separate from the function contracts and compiler inventory.
@@ -4086,6 +4086,21 @@ returns from `decorator` at its actual limit. An ordinary result persists
 at higher limits and `Ready cap 1` rules out exhaustion. On success
 [DecoratorAgreement](specs/DecoratorAgreement.antt) pins the operand
 span to the first significant token after `@` through the decorator end.
+
+[DecoratedClassGrammar](specs/DecoratedClassGrammar.antt) starts at
+`@` and requests all four modifier flags. If the scan fails beyond the
+last consumed byte with TS1003, TS1005 or TS1109 and the next token
+is not `class`, TS1109 at that byte takes precedence. A successful scan
+without `class` gives the same error. Otherwise the class expression
+inherits the export flag. In `x = @d export class extends B(await(p)) {};`
+the argument is an await expression. Removing `export` makes it a call
+to the identifier `await`. The same distinction applies to computed names.
+
+[PhraseResult.DecoratedClass](specs/PhraseResult.antt) characterizes the
+state and result on all six exits of `decorated_expression`. It preserves
+ordinary results at higher limits and excludes exhaustion under
+`Ready cap 2`. A successful class has the original decorator mark and
+returns to the depth at the class keyword.
 
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.
