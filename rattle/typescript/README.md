@@ -2016,6 +2016,22 @@ so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 recursively.
 These counts are separate from the function contracts and compiler inventory.
 
+[FileGrammar](specs/FileGrammar.antt) reads a file in source order. Each
+non-EOF step expands the top-level statement at the active await context
+and supplies a grammar tree for every requested child. A successful step
+must advance the token start to continue. Otherwise the file stops with
+TS1128 or the current token error. A failed statement keeps its own
+diagnostic. EOF closes the file around the statements and the EOF node.
+
+An ordinary file includes the initial pass, a retry when required and
+the final pass using the chosen await schedule. Each pass has its own
+statement evidence, including the failed statement that triggered a
+retry. A declaration file starts directly with an empty schedule.
+[FileCorrespondence](specs/FileCorrespondence.antt) proves both directions
+at every depth for raw and structurally checked results in both file modes.
+The comparison retains the existing token, scheduling, diagnostic and
+structural check rules. The same 27 pending child bodies remain.
+
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
 with `in` enabled. After success, it restores the outer flag before
 checking for a label or a statement terminator. For example, `x: y;`
