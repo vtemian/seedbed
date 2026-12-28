@@ -6304,6 +6304,7 @@ class ImplementationLinks(unittest.TestCase):
         invariants = self.root / "proofs/Invariants.antt"
         original = (native_model.link.RATTLE / "proofs/Invariants.antt").read_text()
         invariants.write_text(original)
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         native_model.dedent_loop(self.root)
         linked = invariants.read_text()
         self.assertIn("TrackDedents now.args.state.old now.state.old now.args.column now.args.at", linked)
@@ -6315,6 +6316,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("enter_dedents known.args.state.old known.args.column known.args.at", proof)
         self.assertIn("pop_indent known.args.state.old known.loop-state.state known.borrow-restore_indent.new", proof)
         self.assertIn("known.restore_indent.ensures.model known.push.ensures.model", proof)
+        for ending in ("init", "preserved"):
+            self.assertEqual(proof.count(f"lexer-indentation-lex_dedents-loop-state-{ending} known ="), 1)
+        self.assertIn("indentation.pending", proof)
+        self.assertIn("indentation.popped", proof)
 
     def test_dedent_exit_compares_both_tab_counts_and_the_returned_state(self):
         name = "lexer/indentation"
