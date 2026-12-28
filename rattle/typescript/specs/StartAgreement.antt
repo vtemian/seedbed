@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, inl, inr, ◌≡◌, ◌⊎◌, ◌↔◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌, ◌↔◌, ◌≤◌, ◌<◌
 mod StartAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Prediction use Declaration
@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.VariableLookahead use first
 from Rattle.seedbed_typescript.specs.StatementStart use Verdict, Rejected, Restricted, Word
 use Rattle.seedbed_typescript.specs.DeclarationLookahead as decl
 use Rattle.seedbed_typescript.specs.DocScan as doc
+use Rattle.seedbed_typescript.specs.StatementEntry cap as entry
 
 word : {p : Parser} {n : ℕ} → SameLine p n → (Word p ↔ 80 ≤ n)
 word {p} h =
@@ -44,3 +45,14 @@ rebuild {p} {b} h =
     let d = misplaced cap p in
     let eq : d.0 ≡ b = grind only (verdict {p = p} d.1, h) in
     rw eq at d.1
+
+pub accepted : (p : Parser) → Misplaced p false ↔ ¬ (Rejected p)
+accepted p =
+    (λ h bad. grind only ((verdict {p = p} h).1 bad), λ ok.
+        rebuild {p = p} {b = false} (λ impossible. absurd (grind only (impossible)), λ bad. absurd (ok bad)))
+
+pub rejected : (p : Parser) → Misplaced p true ↔ Rejected p
+rejected p = (λ h. (verdict {p = p} h).0 refl, λ bad. rebuild {p = p} {b = true} (λ _. bad, λ _. refl))
+
+pub restricted : (k : ℕ) → entry.Restricted k ↔ Restricted k
+restricted k = grind

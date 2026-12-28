@@ -3892,6 +3892,9 @@ declaration test applies when a word follows on the same line.
 [StartAgreement](specs/StartAgreement.antt) proves both directions
 against the lookahead traces. All four returns of
 [misplaced](src/parser/statement.rt) prove the exact Boolean verdict.
+The grammars for required statement bodies and switch clauses use
+this source test directly. Neither the case list nor the switch
+production needs a depth budget to decide which tokens start a statement.
 
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a

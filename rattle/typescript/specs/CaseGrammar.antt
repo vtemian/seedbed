@@ -1,9 +1,8 @@
 from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, ◌≡◌, ◌<◌
-mod CaseGrammar (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, mark, close
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, condition, seq, cases, clause, statement
-from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
+from Rattle.seedbed_typescript.specs.StatementStart use Rejected
 from Rattle.seedbed_typescript.specs.CompilerLists use StopSwitchClauseStatements
 
 abbrev pub inner : Parser → Parser
@@ -33,7 +32,7 @@ list {g} {a} (complete {c} {k} {p} _ _ _) = one (clause g c k a p)
 
 pub data Clause (g c : Mark) (k : ℕ) (a b : Parser) : Type 0 where
     first : {p : Parser} → c ≡ mark p → Label p b k (Ok tt) → Clause g c k a b
-    append : {p : Parser} → ¬ (Stop p) → Misplaced p false → p.token.start < b.token.start → Clause g c k a b
+    append : {p : Parser} → ¬ (Stop p) → ¬ (Rejected p) → p.token.start < b.token.start → Clause g c k a b
 
 abbrev pub items : {g c : Mark} {k : ℕ} {a b : Parser} → Clause g c k a b → Calls
 items {g} {a = a} (first {p} _ h) = both (one (cases g a p)) (expression h)

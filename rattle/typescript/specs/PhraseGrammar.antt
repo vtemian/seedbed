@@ -52,11 +52,12 @@ use Rattle.seedbed_typescript.specs.LoopAction as classic
 use Rattle.seedbed_typescript.specs.EachAction as each
 from Rattle.seedbed_typescript.specs.Fields use closed
 
-use Rattle.seedbed_typescript.specs.CaseGrammar cap as labels
+use Rattle.seedbed_typescript.specs.CaseGrammar as labels
 use Rattle.seedbed_typescript.specs.CaseAgreement cap as case-proof
 use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 
-use Rattle.seedbed_typescript.specs.SwitchGrammar cap as switches
+use Rattle.seedbed_typescript.specs.SwitchGrammar as switches
+use Rattle.seedbed_typescript.specs.StartAgreement cap as starts
 use Rattle.seedbed_typescript.specs.SwitchFields cap as switch-fields
 
 invalid-clause : (b : Parser) (e : Diagnostic) → switches.Invalid b e ↔ e ≡ issue b.token (heads.CaseError b.token.kind)
@@ -259,13 +260,13 @@ expand selection-rule eq (forms.clause-error {g} {p = p} {b} {k} {e} _ d) kids =
     branch selection-rule eq (switches.malformed {g = g} {p = p} {k = k} h.0) (rw h.1 kids)
 expand selection-rule eq (forms.invalid-in-clause {g} {c} {b = b} {k} {e} _ more bad err) kids =
     branch selection-rule eq (switches.invalid {g = g} {c = c} {k = k}
-        ((lists.statements b).0 more) bad ((invalid-clause b e).1 err)) kids
+        ((lists.statements b).0 more) ((starts.rejected b).0 bad) ((invalid-clause b e).1 err)) kids
 expand selection-rule eq (forms.statement-error {g} {c} {p = p} {k = k} _ more ok _) kids =
     branch selection-rule eq (switches.failed {g = g} {c = c} {k = k} {p = p}
-        ((lists.statements p).0 more) ok) kids
+        ((lists.statements p).0 more) ((starts.accepted p).0 ok)) kids
 expand selection-rule eq (forms.statement-stalled {g} {c} {p = p} {k = k} _ more ok _ le err) kids =
     branch selection-rule eq (switches.stalled {g = g} {c = c} {k = k} {p = p}
-        ((lists.statements p).0 more) ok le err) kids
+        ((lists.statements p).0 more) ((starts.accepted p).0 ok) le err) kids
 expand selection-rule eq (forms.clause-stalled {g} {c} {p = p} {k = k} _ boundary end le err) kids =
     branch selection-rule eq (switches.stuck {g = g} {c = c} {k = k} {p = p}
         ((case-proof.stop p).0 boundary) end le err) kids
@@ -282,7 +283,7 @@ expand clause-rule eq (forms.clause-start {p = p} _ start d) kids =
     let h = case-proof.label {a = p} d in
     branch clause-rule eq (labels.first {p = p} start h.0) (rw h.1 kids)
 expand clause-rule eq (forms.clause-advance {p = p} _ more ok _ lt) kids =
-    branch clause-rule eq (labels.append {p = p} ((lists.statements p).0 more) ok lt) kids
+    branch clause-rule eq (labels.append {p = p} ((lists.statements p).0 more) ((starts.accepted p).0 ok) lt) kids
 expand iteration-rule eq (forms.for-error {b = b} {e} d) children =
     let h = rejected.refused d in
     branch iteration-rule eq (loops.refused {d = e} h.0 ((header-winner b e _).1 refl)) (rw h.1 children)
@@ -393,15 +394,17 @@ expand control-rule eq (forms.condition-error {q = q} {x} {y} k step _ tok _) ch
 expand control-rule eq (forms.post-test {q = q} {x} {y} {z} {u} k step _ tok _ semi root) children =
     branch control-rule eq (flow.after {q = q} {x = x} step k
         (flow.complete {y = y} {z = z} {u = u} tok semi.0 semi.1 root)) children
-expand body eq (forms.body ok _) children = branch body eq (bodies.accepted ok) children
+expand (body {a}) eq (forms.body ok _) children =
+    branch body eq (bodies.accepted ((starts.accepted a).0 ok)) children
 expand body eq (forms.failed-body {a = a} {e = e} ok _) children =
-    branch body eq (bodies.refused {e = e} ok ((winner a e _).1 refl)) children
-expand body eq (forms.restricted-body bad k room _) children =
-    branch body eq (bodies.fallback bad k room) children
-expand body eq (forms.restricted-depth bad k limit h) children =
-    branch body eq (bodies.exhausted bad k limit h) children
+    branch body eq (bodies.refused {e = e} ((starts.accepted a).0 ok) ((winner a e _).1 refl)) children
+expand (body {a}) eq (forms.restricted-body bad k room _) children =
+    branch body eq (bodies.fallback ((starts.rejected a).0 bad) ((starts.restricted _).0 k) room) children
+expand (body {a}) eq (forms.restricted-depth bad k limit h) children =
+    branch body eq (bodies.exhausted ((starts.rejected a).0 bad) ((starts.restricted _).0 k) limit h) children
 expand body eq (forms.missing-body {a = a} {b} {e} bad k err) children =
-    branch body eq (bodies.invalid bad k ((refusal a b e).1 err)) children
+    branch body eq (bodies.invalid ((starts.rejected a).0 bad) (λ h. k ((starts.restricted _).1 h))
+        ((refusal a b e).1 err)) children
 expand (test {a} {b}) eq (left-error {e = e} d) _ =
     branch test eq (stop (absent ((missing-open a b e).0 d))) (λ _ h. absurd h)
 expand test eq (tested d (bad-sequence _)) children =
@@ -454,13 +457,13 @@ collapse selection-rule (switches.malformed {g} {p} {k = k} h) kids =
     node (forms.clause-error {g = g} {p = p} {k = k} (project (kids _ (inl refl))) local.0) (rw local.1 kids)
 collapse selection-rule (switches.invalid {g} {c} {k} {b} {e} more bad err) kids =
     node (forms.invalid-in-clause {g = g} {c = c} {k = k} (project (kids _ refl)) ((lists.statements b).1 more)
-        bad ((invalid-clause b e).0 err)) kids
+        ((starts.rejected b).1 bad) ((invalid-clause b e).0 err)) kids
 collapse selection-rule (switches.failed {g} {c} {k} {p} more ok) kids =
     node (forms.statement-error {g = g} {c = c} {p = p} {k = k} (project (kids _ (inl refl)))
-        ((lists.statements p).1 more) ok (blocks.derive (kids _ (inr refl)))) kids
+        ((lists.statements p).1 more) ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl)))) kids
 collapse selection-rule (switches.stalled {g} {c} {k} {p} more ok le err) kids =
     node (forms.statement-stalled {g = g} {c = c} {p = p} {k = k} (project (kids _ (inl refl)))
-        ((lists.statements p).1 more) ok (blocks.derive (kids _ (inr refl))) le err) kids
+        ((lists.statements p).1 more) ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl))) le err) kids
 collapse selection-rule (switches.stuck {g} {c} {k} {p} boundary end le err) kids =
     node (forms.clause-stalled {g = g} {c = c} {p = p} {k = k} (project (kids _ refl))
         ((case-proof.stop p).1 boundary) end le err) kids
@@ -477,8 +480,8 @@ collapse clause-rule (labels.first {p} start h) kids =
     let local = case-proof.rebuild h (λ g path. kids g (inr path)) in
     node (forms.clause-start {p = p} (project (kids _ (inl refl))) start local.0) (rw local.1 kids)
 collapse clause-rule (labels.append {p} more ok lt) kids =
-    node (forms.clause-advance {p = p} (project (kids _ (inl refl))) ((lists.statements p).1 more) ok
-        (blocks.derive (kids _ (inr refl))) lt) kids
+    node (forms.clause-advance {p = p} (project (kids _ (inl refl))) ((lists.statements p).1 more)
+        ((starts.accepted p).1 ok) (blocks.derive (kids _ (inr refl))) lt) kids
 collapse iteration-rule (loops.refused {b} {d} {e} h won) kids =
     let local = rejected.rebuild h kids in
     rw ((header-winner b d e).0 won) (node (forms.for-error {e = d} local.0) (rw local.1 kids))
@@ -579,17 +582,20 @@ collapse control-rule (flow.after {q} {x} step k (flow.predicate {y} tok)) child
 collapse control-rule (flow.after {q} {x} step k (flow.complete {y} {z} {u} tok take omit root)) children =
     node (forms.post-test {q = q} {x = x} {y = y} {z = z} {u = u} k step (project (children _ (inl refl))) tok
         (project (children _ (inr refl))) (take, omit) root) children
-collapse body (bodies.accepted ok) children =
-    node (forms.body ok (blocks.derive (children _ refl))) children
+collapse (body {a}) (bodies.accepted ok) children =
+    node (forms.body ((starts.accepted a).1 ok) (blocks.derive (children _ refl))) children
 collapse (body {a}) (bodies.refused {e = e} {out} ok h) children =
     let child = children _ refl in
-    rw ((winner a e out).0 h) (node (forms.failed-body {e = e} ok (blocks.derive child)) (λ _ eq. rw eq child))
-collapse body (bodies.fallback bad k room) children =
-    node (forms.restricted-body bad k room (project (children _ refl))) children
-collapse body (bodies.exhausted bad k limit h) children =
-    node (forms.restricted-depth bad k limit h) children
+    rw ((winner a e out).0 h)
+        (node (forms.failed-body {e = e} ((starts.accepted a).1 ok) (blocks.derive child)) (λ _ eq. rw eq child))
+collapse (body {a}) (bodies.fallback bad k room) children =
+    node (forms.restricted-body ((starts.rejected a).1 bad) ((starts.restricted _).1 k) room
+        (project (children _ refl))) children
+collapse (body {a}) (bodies.exhausted bad k limit h) children =
+    node (forms.restricted-depth ((starts.rejected a).1 bad) ((starts.restricted _).1 k) limit h) children
 collapse (body {a} {b}) (bodies.invalid {e = e} bad k h) children =
-    node (forms.missing-body bad k ((refusal a b e).0 h)) children
+    node (forms.missing-body ((starts.rejected a).1 bad) (λ x. k ((starts.restricted _).0 x))
+        ((refusal a b e).0 h)) children
 collapse (test {a} {b}) (stop {e = e} (absent d)) _ =
     node (left-error ((missing-open a b e).1 d)) (λ _ h. absurd h)
 collapse test (next {p = q} (opened d) (stop (propagate call))) children =
