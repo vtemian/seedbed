@@ -5739,12 +5739,19 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         invariant = self.root / "proofs/Invariants.antt"
         invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        loops = self.root / "proofs/Identifier.antt"
+        loops.write_text((native_model.link.RATTLE / "proofs/Identifier.antt").read_text())
         native_model.scan_name(self.root)
         linked = source.read_text()
         self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
         self.assertIn("ensures model { scanname.Scan source.now start result }", linked)
+        self.assertIn("ensures exact { identifier.Tail source.now start result }", linked)
+        self.assertIn("NamePrefix now.source.now now.args.start now.pos ×", invariant.read_text())
         self.assertIn("TrackName now.source.now now.args.start now.pos", invariant.read_text())
-        proofs = self.lib.read_text()
+        proofs = self.lib.read_text() + loops.read_text()
+        self.assertEqual(proofs.count("known.loop-pos.invariant.3"), 5)
+        self.assertEqual(proofs.count("known.loop-pos.invariant.2"), 5)
+        self.assertEqual(proofs.count("ident.more"), 2)
         for suffix in ("-then-class-eq0", "-then-width-eq0", ""):
             self.assertIn(f"lexer-name-scan_name-returns{suffix}-clause-model known = scan_stop", proofs)
         self.assertIn("scan_begin known.args.source.now known.args.start", proofs)
@@ -5851,6 +5858,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/name", original).split(), port_runtime.erase("lexer/name", linked).split())
         proofs = self.lib.read_text()
         for role, name in (("start", "Initial"), ("continue", "Subsequent")):
+            self.assertIn(f"ensures exact {{ identifier.{name} source.now pos result }}", linked)
             self.assertIn(f"ensures model {{ namewidth.{name} source.now pos result }}", linked)
             for suffix in ("-then-byte-lt128", "-else-decode", ""):
                 goal = f"lexer-name-{role}_width-returns{suffix}-clause-model known = {name.lower()}_width"

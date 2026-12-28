@@ -12,6 +12,7 @@ from Rattle.seedbed_python.crate.given use
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Names use Window
+from Rattle.seedbed_python.specs.Identifier use Prefix as NamePrefix
 from Rattle.seedbed_python.specs.Numbers use Digits, GroupPrefix, Zeros
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.Indentation use Prefix as LeadingPrefix, Pending as DedentPrefix, Conserved
@@ -290,7 +291,8 @@ lexer-keywords-word_is = record {
 abbrev pub lexer-name-scan_name {𝓁} : parser_frames.lexer-name-scan_name-given {𝓁, _}
 lexer-name-scan_name = record {
   loop-pos = λ now. now.args.start ≤ now.pos ×
-      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now) ×
+      NamePrefix now.source.now now.args.start now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
 }
 

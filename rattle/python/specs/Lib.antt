@@ -1,6 +1,7 @@
 pub mod Declaration
 pub mod EndOfInput
 pub mod Future
+pub mod Identifier
 pub mod Indentation
 pub mod IntDigits
 pub mod Keywords
