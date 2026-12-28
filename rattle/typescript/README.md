@@ -4172,6 +4172,13 @@ each outcome in both directions. The member prefix proof preserves
 all earlier calls when a later member fails. A missing closing brace
 retains the state at the failure and leaves the class unfinished.
 
+[PhraseResult.Class](specs/PhraseResult.antt) requires exact grammar
+agreement on all eight returns of `parse_class`. The grammar fixes
+the final parser state and result, including errors inside members.
+Ordinary outcomes persist at higher limits. `Ready cap 1` rules
+out depth exhaustion. [ClassFields](specs/ClassFields.antt) relates
+the successful class node to its ordered children and source span.
+
 [MethodGrammar](specs/MethodGrammar.antt) starts after the function
 name or method head. Type parameters keep the outer context. Parameter
 defaults and the block see the routine's own async and generator flags.

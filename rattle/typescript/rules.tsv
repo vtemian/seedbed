@@ -35,7 +35,7 @@ parse_parameters	composition	derivation=Links.Parameters,compiler=SignatureRows.
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression,grammar=PhraseResult.Function	FunctionDriver.total
 parse_method	composition	derivation=Links.Method,grammar=PhraseResult.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meaning,grammar=HeritageResult.Clauses	HeritageDriver.total
-parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
+parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression,grammar=PhraseResult.Class	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField	FieldDriver.total
 class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total

@@ -361,6 +361,46 @@ parser-declaration-parse_class-returns-clause-derivation known =
     links.checked-class (classes.end-class {q = known.borrow-expect-3.new} known.loop-p.invariant.2.0 (grind) (grind) (grind))
         known.loop-p.invariant.2.1
 
+pub parser-declaration-parse_class-returns-in_err-expect-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-heritage-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-heritage-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-heritage-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-heritage-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-2-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-class_member-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-class_member-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-class_member-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-class_member-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-progress-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-progress-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-progress-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-progress-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar :
+    needs.parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar-goal
+parser-declaration-parse_class-returns-in_err-expect-3-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-in_err-expect-3-clause-derivation known).1
+
+pub parser-declaration-parse_class-returns-clause-grammar :
+    needs.parser-declaration-parse_class-returns-clause-grammar-goal
+parser-declaration-parse_class-returns-clause-grammar known =
+    checked-phrase.container (parser-declaration-parse_class-returns-clause-derivation known).1
+
 pub parser-declaration-parse_class-returns-clause-fields :
     needs.parser-declaration-parse_class-returns-clause-fields-goal
 parser-declaration-parse_class-returns-clause-fields known =
