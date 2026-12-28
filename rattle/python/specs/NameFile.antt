@@ -1,0 +1,120 @@
+from Prim.Native.Nat use zero, suc
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, lexer-Lexer as Lexer, token-Token as Token, EndOfFile, Newline, KwIf
+from Rattle.seedbed_python.specs.Declaration use Initial, Ready
+from Rattle.seedbed_python.specs.EndOfInput use endmarker, marker
+from Rattle.seedbed_python.specs.Identifier use Lex, eof, more
+from Rattle.seedbed_python.specs.Indentation use drain, prepare, run, spaces
+from Rattle.seedbed_python.specs.Keywords use kind_of, text
+from Rattle.seedbed_python.specs.Lines use AfterBlanks, between_tokens
+from Rattle.seedbed_python.specs.NameToken use Candidate, Step, emitted, error, token, unique
+from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Tokenization use Dispatch, History, Run
+from RattleGenerated.Prelude use
+    Err, List, None, Ok, Result, false, inl, inr, length, refl, true, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or, replicate
+from std.List use [], ◌∷◌, ◌++◌
+
+abbrev pub entered : Lexer → Lexer
+entered x = record x { at_line_start = false }
+
+mod _ (s : List ℕ) (x : Lexer) (init : Initial s x) (room : x.pos < length s)
+    (plain : Candidate s x.pos) where
+  direct : (fuel : ℕ) → run s fuel (spaces x.pos 0) ≡ Ok (spaces x.pos 0)
+  unfolding run
+  direct zero = refl
+  direct (suc n) = grind only plain.0
+
+  no_indent : prepare s x ≡ (x, Ok tt)
+  unfolding drain
+  no_indent = grind only (init.2, direct (length s))
+
+  no_blanks : (fuel : ℕ) → between_tokens s fuel x.pos ≡ Ok x.pos
+  unfolding between_tokens
+  no_blanks zero = refl
+  no_blanks (suc n) = grind only plain.0
+
+  dispatch : (y : Lexer) (r : Result (Unit {0}) LexError) →
+      Dispatch false s x y r → Step s (entered x) y r
+  dispatch y r h =
+      let code = h (grind only init.2) in
+      let first = code.1 (grind only init.2) (grind only init.2) in
+      let after : AfterBlanks s (entered x) y r = grind only (first, no_indent) in
+      grind only (after (grind), no_blanks (length s), plain, room)
+
+  mod _ (y : Lexer) (r : Result (Unit {0}) LexError) (spec : Step s (entered x) y r)
+      (last : r ≡ Ok tt → length s ≤ y.pos) where
+    before : (past : List Lexer) (z : Lexer) → History false s past z →
+        (z ≡ x) ⊎ ((z ≡ y) × r ≡ Ok tt)
+    unfolding History
+    before [] z h =
+        let same : init.0 ≡ h.0 = grind only (init.1, h.1) in
+        inl (grind only (init.2, h.2, same))
+    before (a ∷ past) z h =
+        let prior : a ≡ x = grind only (before past a h.0, last, h.2) in
+        let step = dispatch z (Ok tt) (rw (← prior) h.4) in
+        inr (grind only (unique s (entered x) z y (Ok tt) r step spec))
+
+    single : (out : Result (List Token) LexError) → Run false s out →
+        Valid s 0 (length s) → Ready s →
+        out ≡ elim r [ | Ok _ ↦ endmarker s y | Err e ↦ Err e ]
+    single out checked valid ready =
+        let h = checked valid ready in
+        let state = before h.1.1 h.0 h.1.2 in
+        elim h.2 [
+          | inl ok ↦ grind only (ok, state, room)
+          | inr err ↦
+              let prior : h.0 ≡ x = grind only (state, last, err.0) in
+              let step = dispatch err.3 (Err err.1) (rw (← prior) err.5) in
+              grind only (err.2, unique s (entered x) err.3 y (Err err.1) r step spec)
+        ]
+
+  pub accepted : (out : Result (List Token) LexError) → Run false s out →
+      Valid s 0 (length s) → Ready s → Lex s x.pos (Ok (length s)) →
+      out ≡ Ok (x.tokens ++ [
+        record { kind = kind_of (text s x.pos (length s)); range = record { start = x.pos; end = length s } },
+        marker Newline (length s), marker EndOfFile (length s) ])
+  unfolding replicate
+  accepted out checked valid ready name =
+      let y = emitted s (entered x) (length s) in
+      let proof = token s (entered x) y (length s) name room (grind) refl in
+      let ok = single y (Ok tt) proof (λ _. grind) out checked valid ready in
+      grind only (ok, init.2, init.1)
+
+  pub rejected : (out : Result (List Token) LexError) → Run false s out →
+      Valid s 0 (length s) → Ready s → (e : LexError) → Lex s x.pos (Err e) → out ≡ Err e
+  rejected out checked valid ready e name =
+      single (entered x) (Err e) (error s (entered x) (entered x) e name refl)
+        (λ ok. absurd (grind only ok)) out checked valid ready
+
+abbrev sample : List ℕ
+sample = [ 105, 102 ]
+
+letters : (i : ℕ) → (get_or sample i 0 ≡ 105) ⊎ (get_or sample i 0 ≡ 102) ⊎
+    (2 ≤ i × get_or sample i 0 ≡ 0)
+letters zero = inl refl
+letters (suc zero) = inr (inl refl)
+letters (suc (suc n)) = inr (inr (grind, refl))
+
+pub if_keyword : (out : Result (List Token) LexError) → Run false sample out →
+    out ≡ Ok [
+      record { kind = KwIf; range = record { start = 0; end = 2 } },
+      marker Newline 2, marker EndOfFile 2 ]
+unfolding kind_of
+if_keyword out checked =
+    let x : Lexer = record {
+        pos = 0; depth = 0; at_line_start = true; line_has_token = false;
+        indent = record { tab_to_eight = 0; tab_as_one = 0 }; outer_indents = []; levels = 0;
+        brackets = []; contexts = []; context_levels = 0; tokens = []
+    } in
+    let valid : Valid sample 0 2 = (grind, grind, (sample, grind, refl),
+      λ i _ h. grind only (letters i, h)) in
+    let ready : Ready sample =
+      (false, grind, (None, (2, ((grind, grind, λ i _ h. grind only (letters i, h)), grind),
+        inr ((0, grind, inl (inr (grind), refl)),
+          (false, (0, grind, grind), inl (inl refl, refl)))), refl)) in
+    let bare : Candidate sample 0 = (refl, λ q f h. grind only (letters q, h.1)) in
+    let name : Lex sample 0 (Ok 2) =
+        (1, inl (grind), (grind, more {n = 1} (grind) (inl (grind)) (grind) (eof (grind)))) in
+    let h = accepted sample x (false, grind, refl) (grind) bare out checked valid ready name in
+    grind only h

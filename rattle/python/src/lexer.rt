@@ -32,6 +32,7 @@ use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
+ghost { use Rattle.seedbed_python.specs.NameToken as word };
 ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { use Rattle.seedbed_python.specs.EndOfInput as ending };
 ghost { use Rattle.seedbed_python.specs.Tokenization as tokenization };
@@ -213,6 +214,9 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
 #[total]
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires { state.old.pos < length source.now }
+    ensures name {
+        word.Candidate source.now state.old.pos → word.Step source.now state.old state.new result
+    }
     ensures comment {
         get_or source.now state.old.pos 0 ≡ 35 →
             (result ≡ Ok tt) × lines.CommentStep source.now state.old state.new

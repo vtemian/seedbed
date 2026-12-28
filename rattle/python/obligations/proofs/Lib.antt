@@ -5,7 +5,9 @@ pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
 from Rattle.python_obligations.crate.needs use
     tokenizers-returns-clause-rejected-goal,
     tokenizers-returns-clause-empty-goal,
+    tokenizers-returns-clause-keyword-goal,
     tokenizers-returns-clause-mark-goal
+from Rattle.seedbed_python.specs.NameFile use if_keyword
 from Rattle.seedbed_python.specs.Tokenization use Run, startup_agree, empty_file, bom_file
 from RattleGenerated.Prelude use false, true
 from std.Path use subst
@@ -25,6 +27,11 @@ tokenizers-returns-clause-empty known same =
     grind only (
       empty_file false a.result (subst (λ s. Run false s a.result) same a.ensures.run),
       empty_file true b.result (subst (λ s. Run true s b.result) same b.ensures.run))
+
+pub tokenizers-returns-clause-keyword {𝓁} : tokenizers-returns-clause-keyword-goal {𝓁}
+tokenizers-returns-clause-keyword known same =
+    let a = known.tokenize-single in
+    if_keyword a.result (subst (λ s. Run false s a.result) same a.ensures.run)
 
 pub tokenizers-returns-clause-mark {𝓁} : tokenizers-returns-clause-mark-goal {𝓁}
 tokenizers-returns-clause-mark known same =

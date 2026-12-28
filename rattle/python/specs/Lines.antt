@@ -2,6 +2,7 @@ from Prim.Native.Nat use suc, zero
 from Rattle.seedbed_python.types use error-LexError as LexError, UnexpectedByte
 from Rattle.seedbed_python.types use lexer-Lexer as Lexer, Comment, Newline, NonLogicalNewline
 use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.NameToken as word
 from RattleGenerated.Prelude use
     Bool, Err, List, None, Ok, Result, Some, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌,
     ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
@@ -119,5 +120,6 @@ AfterBlanks s old new result =
           let start = record ready { pos = i } in
           (length s ≤ i → (result ≡ Ok tt) × (new ≡ start)) ×
           (i < length s → get_or s i 0 ≡ 35 → (result ≡ Ok tt) × CommentStep s start new) ×
-          (i < length s → BreakAt s i → (result ≡ Ok tt) × (new ≡ newline_step s start))
+          (i < length s → BreakAt s i → (result ≡ Ok tt) × (new ≡ newline_step s start)) ×
+          (i < length s → word.Candidate s i → word.Step s start new result)
     ]
