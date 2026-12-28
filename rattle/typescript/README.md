@@ -2005,13 +2005,14 @@ broke both translations. Requiring `]` in the implementation broke the
 
 [ActionResult.Expansions](specs/ActionResult.antt) supplies the chosen
 grammar body and its child trees for every call visited in an accepted
-statement series. Twenty-two of the 54 goal constructors have separate bodies
+statement series. Twenty-three of the 54 goal constructors have separate bodies
 so far, `condition`, both modes of `seq`, `required`, `control`, `prefix`,
 `block`, `expression`, `jump`, `handler`, `iteration`, `cases`, `clause`,
 `selection`, `statement`, `variable-statement`, `variables`,
 `binding-variable`, `initialize`, `annotation`, `property-name`,
-`destructure` and `declaration`. The other 32 use `pending`, which keeps
-their local derivation and checks their children recursively.
+`destructure`, `declaration` and `namespace-body`. The other 31 use
+`pending`, which keeps their local derivation and checks their children
+recursively.
 These counts are separate from the function contracts and compiler inventory.
 
 [ExpressionStatement](specs/ExpressionStatement.antt) reads the expression
@@ -4009,6 +4010,17 @@ kinds 119 through 166 are impossible and the smaller test in Rattle is
 equivalent. The extractor also checks that the compiler passes no argument
 to the element callback and enables definite assignment only outside a
 loop initializer.
+
+[NamespaceGrammar](specs/NamespaceGrammar.antt) distinguishes dotted
+names, quoted external modules and global augmentations. A dot starts a
+new declaration at the next name. An ambient declaration may end with a
+semicolon. A braced declaration encloses a module block whose statement
+prefix stops at a closing brace or EOF. EOF still requires a closing
+brace and yields a diagnostic.
+[NamespaceCorrespondence](specs/NamespaceCorrespondence.antt) proves the
+eight outcomes against the parser. Reusing the outer mark after a dot
+or emitting an ordinary block in place of a module block broke both
+directions of the proof.
 
 [DeclarationGrammar](specs/DeclarationGrammar.antt) chooses a declaration
 from the token after its modifiers. The root mark precedes the modifiers.

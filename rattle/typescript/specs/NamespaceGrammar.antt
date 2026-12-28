@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod NamespaceGrammar (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Emit, issue, mark, close, IdentifierName, enter
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, namespace-body, prefix, statement
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, Finish
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Globals, Ambient as ModuleKeyword
+from Rattle.seedbed_typescript.specs.CompilerLists use StopBlockStatements
+
+abbrev pub Kind : ℕ → Parser → Type 0
+Kind k a = (k ≡ 25) ⊎ ModuleKeyword k ⊎ (Globals k × Globals a.token.kind)
+
+abbrev pub Quoted : ℕ → Parser → Type 0
+Quoted k a = k ≡ 144 × a.token.kind ≡ 11
+
+abbrev pub Ambient : ℕ → Parser → Type 0
+Ambient k a = Globals k ⊎ Quoted k a
+
+abbrev pub Name : ℕ → Parser → Parser → Step → Type 0
+Name k a p r = a.depth < cap × Kind k a ×
+    ((k ≡ 25 × IdentifierName (enter a) p r) ⊎
+     (Quoted k a × Emit 11 (enter a) p × r ≡ Ok tt) ⊎
+     (¬ (k ≡ 25) × ¬ (Quoted k a) × ContextIdentifier (enter a) p r))
+
+abbrev pub Body : ℕ → Parser → Parser → Type 0
+Body k a p = Name k a p (Ok tt) ×
+    ((Ambient k a × p.token.kind ≡ 19) ⊎ (¬ (Ambient k a) × ¬ (p.token.kind ≡ 25)))
+
+abbrev pub End : Mark → Parser → Parser → Step → Type 0
+End m x b r = elim r [ | Ok _ ↦ enter b ≡ close m 268 x | Err _ ↦ b ≡ x ]
+
+pub data Match (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    exhausted : {b : Parser} {e : Diagnostic} → cap ≤ a.depth → Exhausted a b e → Match m k a b (Err e)
+    bad-name : {b : Parser} {e : Diagnostic} → Name k a b (Err e) → Match m k a b (Err e)
+    dotted : {p q x b : Parser} {r : Step} → Name k a p (Ok tt) → ¬ (Ambient k a) →
+        Expected 25 p q (Ok tt) → End m x b r → Match m k a b r
+    ambient : {p x b : Parser} {r : Step} → Name k a p (Ok tt) → Ambient k a → ¬ (p.token.kind ≡ 19) →
+        Finish p x r → End m x b r → Match m k a b r
+    missing-brace : {p b : Parser} {e : Diagnostic} → Body k a p →
+        Expected 19 p b (Err e) → Match m k a b (Err e)
+    failed : {p x b : Parser} {e : Diagnostic} → Body k a p →
+        ¬ (StopBlockStatements x.token.kind) → Match m k a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Body k a p → ¬ (StopBlockStatements x.token.kind) →
+        b.token.start ≤ x.token.start → e ≡ issue b.token 1128 → Match m k a b (Err e)
+    braced : {p x q b : Parser} {r : Step} → Body k a p → StopBlockStatements x.token.kind →
+        Expected 20 x q r → (elim r [
+            | Ok _ ↦ enter b ≡ close m 268 (close (mark p) 269 q)
+            | Err _ ↦ b ≡ q ]) → Match m k a b r
+
+abbrev pub calls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → Match m k a b r → Calls
+calls (exhausted _ _) = empty
+calls (bad-name _) = empty
+calls (dotted {q} {x} {r} _ _ _ _) = one (namespace-body (mark q) 25 q x r)
+calls (ambient _ _ _ _ _) = empty
+calls (missing-brace _ _) = empty
+calls (failed {p} {x} {b} {e} _ _) = both (one (prefix p x)) (one (statement false x b (Err e)))
+calls (stalled {p} {x} {b} _ _ _ _) = both (one (prefix p x)) (one (statement false x b (Ok tt)))
+calls (braced {p} {x} _ _ _ _) = one (prefix p x)
