@@ -6238,6 +6238,7 @@ class ImplementationLinks(unittest.TestCase):
         target.write_text(original)
         inv = self.root / "proofs/Invariants.antt"
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        self.lib.write_text((native_model.link.RATTLE / "proofs/Lib.antt").read_text())
         native_model.leading(self.root)
         linked = target.read_text()
         self.assertIn("ensures model { leading.Checked source.now start result }", linked)
@@ -6246,6 +6247,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("enter_scan known.args.source.now known.args.start known.width.result", proof)
         self.assertIn("known.space_prefix-end.ensures.value.3", proof)
         self.assertIn("known.loop-scan.invariant.0 known.scan_step-scan.ensures.model", proof)
+        for ending in ("init", "preserved"):
+            self.assertEqual(proof.count(f"lexer-indentation-scan_indentation-loop-scan-{ending} known ="), 1)
+        self.assertIn("indentation.initial", proof)
+        self.assertIn("indentation.more", proof)
         self.assertIn("elim known.not-then-end-len.branch", proof)
         for branch in ("-in_err-scan", ""):
             self.assertIn(f"scan_indentation-returns{branch}-clause-model known = leading_model", proof)

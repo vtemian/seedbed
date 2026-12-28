@@ -32,6 +32,7 @@ use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
 ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
 ghost { use Rattle.seedbed_python.specs.Lines as lines };
+ghost { use Rattle.seedbed_python.specs.Indentation as indentation };
 ghost { from native.List use get_or };
 
 const MAX_BRACKETS: usize = 200;
@@ -169,7 +170,7 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
     ensures line {
-        lines.InCode state.old → lines.AfterBlanks source.now state.old state.new result
+        lines.InCode state.old → indentation.Code source.now state.old state.new result
     }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
@@ -186,7 +187,7 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
     requires {
         state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
     }
-    ensures line { lines.AfterBlanks source.now state.old state.new result }
+    ensures line { indentation.Code source.now state.old state.new result }
     ensures levels { state.new.levels ≤ length state.new.outer_indents }
     ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
 {

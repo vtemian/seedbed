@@ -11,6 +11,10 @@ from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.specs.Statements use FileSpan, ModuleRoot
 from Rattle.seedbed_python.types use tree-Tree as Tree
 from Rattle.seedbed_python.crate.needs use
+    lexer-indentation-scan_indentation-loop-scan-init-goal,
+    lexer-indentation-scan_indentation-loop-scan-preserved-goal,
+    lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal,
+    lexer-indentation-scan_indentation-returns-clause-exact-goal,
     parser-parse-returns-clause-root-goal, parser-parse-returns-clause-span-goal,
     check-parse_checked-returns-clause-root-goal, check-parse_checked-returns-clause-span-goal,
     lexer-open-returns-clause-nesting-goal,
@@ -57,6 +61,7 @@ from Rattle.seedbed_python.crate.needs use
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
     lexer-encoding-text_character_end-returns-then-byte-lt128-goal
 from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, blanks_stop
+use Rattle.seedbed_python.specs.Indentation as indentation
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
@@ -71,7 +76,7 @@ from Rattle.seedbed_python.specs.ParserInput use
 from RattleGenerated.Prelude use inl, inr, Ok, Err, refl
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le, replicate
 from std.List use append-nil, append_assoc
-from std.Path use subst, ◌≡◌
+from std.Path use subst, sym, ◌≡◌
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
@@ -349,6 +354,35 @@ lexer-encoding-declared_name-loop-pos-preserved known =
           grind empty
       | inr way ↦ grind
     ]
+
+pub lexer-indentation-scan_indentation-loop-scan-init {𝓁} :
+    lexer-indentation-scan_indentation-loop-scan-init-goal {𝓁}
+lexer-indentation-scan_indentation-loop-scan-init known =
+    (grind, grind, grind,
+      grind only (known.width.is, known.space_prefix-end.ensures.value.0,
+        indentation.initial known.args.source.now known.args.start known.width.result
+          (grind) (λ i lo hi. known.space_prefix-end.ensures.value.3 i lo (grind))))
+
+pub lexer-indentation-scan_indentation-loop-scan-preserved {𝓁} :
+    lexer-indentation-scan_indentation-loop-scan-preserved-goal {𝓁}
+lexer-indentation-scan_indentation-loop-scan-preserved known =
+    (grind, grind, grind,
+      indentation.more known.args.source.now known.args.start known.loop-scan.scan
+        (grind only known.loop-scan.invariant) (grind) (grind with_elements)
+        known.in_ok-scan.field-0 (grind) (grind only (known.scan_step-scan.ensures.exact, known.in_ok-scan.is)))
+
+pub lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact {𝓁} :
+    lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact-goal {𝓁}
+lexer-indentation-scan_indentation-returns-in_err-scan-clause-exact known =
+    sym (indentation.failed known.args.source.now known.args.start known.loop-scan.scan
+      (grind only known.loop-scan.invariant) (grind) (grind with_elements)
+      known.in_err-scan.field-0 (grind only (known.scan_step-scan.ensures.exact, known.in_err-scan.is)) _ (grind))
+
+pub lexer-indentation-scan_indentation-returns-clause-exact {𝓁} :
+    lexer-indentation-scan_indentation-returns-clause-exact-goal {𝓁}
+lexer-indentation-scan_indentation-returns-clause-exact known =
+    sym (indentation.done known.args.source.now known.args.start known.loop-scan.scan
+      (grind only known.loop-scan.invariant) (grind with_elements) _ (grind))
 
 pub lexer-encoding-check_text-loop-pos-preserved {𝓁} : lexer-encoding-check_text-loop-pos-preserved-goal {𝓁}
 lexer-encoding-check_text-loop-pos-preserved known =

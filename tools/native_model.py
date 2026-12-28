@@ -3289,12 +3289,8 @@ def leading(target):
     }
     for ending, proof in proofs.items():
         goal = f"lexer-indentation-scan_indentation-loop-scan-{ending}"
-        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
-        text += f"""
-pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known =
-    ({proof}, grind default_tactic, grind default_tactic, grind default_tactic)
-"""
+        start = f"{goal} known =\n    ("
+        text = link.replace_once(text, start, f"{start}{proof},\n      ")
     lib.write_text(text)
     evidence = {"": """(inl (refl, elim known.not-then-end-len.branch [
         | inl way ↦ inl (grind default_tactic)
