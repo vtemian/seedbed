@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, guarded, one, empty, decoration
+from Rattle.seedbed_typescript.specs.ModifierStart use Allowed
+
+pub data Section : Type 0 where
+    leading : Section
+    before : Section
+    middle : Section
+    trailing : Section
+
+abbrev pub annotated : Section → Section
+annotated before = middle
+annotated s = s
+
+abbrev pub modified : Section → Section
+modified leading = before
+modified before = before
+modified _ = trailing
+
+abbrev pub At : Parser → Section → Type 0
+At p s = p.token.kind ≡ 60 × ¬ (s ≡ trailing)
+
+abbrev pub Word : Bool → Parser → Bool → Type 0
+Word m p seen = ¬ (p.token.kind ≡ 60) × Allowed m p × ¬ (p.token.kind ≡ 126 × seen ≡ true)
+
+abbrev pub Stop : Bool → Parser → Section → Bool → Type 0
+Stop m p s seen = ¬ (At p s ⊎ Word m p seen)
+
+pub data Item (m : Bool) (p : Parser) (s : Section) (seen : Bool) (q : Parser) : Section → Bool → Type 0 where
+    decorator : At p s → Item m p s seen q (annotated s) seen
+    keyword : Word m p seen → Emit p.token.kind p q → Item m p s seen q (modified s) (seen || eqb p.token.kind 126)
+
+abbrev pub initial : Flags
+initial = record { asynchronous = false; exported = false; defaulted = false; decorated = false }
+
+abbrev pub note : Flags → ℕ → Flags
+note f k = record { asynchronous = f.asynchronous || eqb k 134; exported = f.exported || eqb k 95;
+    defaulted = f.defaulted || eqb k 90; decorated = f.decorated || eqb k 60 }
+
+pub data Prefix (m : Bool) (a : Parser) : Parser → Section → Bool → Flags → Type 0 where
+    first : Prefix m a a leading false initial
+    append : {p q : Parser} {s t : Section} {seen found : Bool} {f g : Flags} →
+        Prefix m a p s seen f → Item m p s seen q t found → g ≡ note f p.token.kind →
+        p.token.start < q.token.start → Prefix m a q t found g
+
+abbrev pub operand : Parser → Parser → Calls
+operand p q = guarded p.token.kind 60 (λ _. one (decoration p q (Ok tt)))
+
+abbrev pub requests : {m : Bool} {a p : Parser} {s : Section} {seen : Bool} {f : Flags} →
+    Prefix m a p s seen f → Calls
+requests first = empty
+requests (append {p} {q} pre _ _ _) = both (requests pre) (operand p q)

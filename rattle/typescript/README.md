@@ -4044,6 +4044,16 @@ Outside member mode it requires `enum`. [ModeAgreement](specs/ModeAgreement.antt
 proves both directions and supplies the verdict on all three returns
 from `modifier_in`.
 
+[ModifierPrefixGrammar](specs/ModifierPrefixGrammar.antt) divides a
+modifier list into leading decorators, keywords, intervening decorators
+and trailing keywords. A second `static` or a decorator after the trailing
+keywords ends the list. Every item advances the token start. The prefix
+remembers whether `async`, `export`, `default` or a decorator occurred.
+[ModifierStages](specs/ModifierStages.antt) relates these four sections
+to the numeric phases, recovers the flags and child requests in both
+directions, and proves that the stopping condition excludes every
+permitted next item.
+
 [DecoratorGrammar](specs/DecoratorGrammar.antt) reads the significant
 token after `@`. In an await context, an unflagged `await` carries TS1109
 at its start. Existing token diagnostics keep their code and offset.
