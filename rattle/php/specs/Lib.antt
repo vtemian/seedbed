@@ -6,6 +6,7 @@ pub mod Tags
 pub mod Trivia
 pub mod Vocabulary
 pub mod Word
+pub mod Name
 pub mod Forest
 
 from Prim.Native.Nat use ◌-◌
