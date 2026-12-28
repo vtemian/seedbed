@@ -336,15 +336,15 @@ fn modifier_in(p: &Parser, member: bool) -> bool
 }
 
 #[derive(Clone, Copy)]
-struct ModifierFlags {
+pub(super) struct ModifierFlags {
     asynchronous: bool,
-    exported: bool,
+    pub(super) exported: bool,
     defaulted: bool,
     decorated: bool,
 }
 
 #[total]
-fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
+pub(super) fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
     ensures derivation { links.Summary member p.old p.new result }
     ensures grammar { checked_phrase.Summary 256 member p.old p.new result }
     ensures fields { modifiers.ResultFields 256 p.old p.new result }

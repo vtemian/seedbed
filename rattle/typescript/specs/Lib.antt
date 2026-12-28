@@ -165,6 +165,7 @@ pub mod DeclarationGrammar
 pub mod DeclarationCorrespondence
 pub mod NamespaceGrammar
 pub mod DecoratorGrammar
+pub mod DecoratedClassGrammar
 pub mod NamespaceCorrespondence
 pub mod VariableListGrammar
 pub mod VariableListProduction

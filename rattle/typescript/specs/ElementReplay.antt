@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.Goals use Need, field, decorated-class
@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
 from Rattle.seedbed_typescript.specs.ClassElements use Earlier, Decorated, modifiers-failed, absent-class, class-depth,
     expression-class, ClassField, field-type-error, field-value-error, field-result, FieldCalls, DecoratedCalls
-from Rattle.seedbed_typescript.specs.ModifierReplay use scan, modified
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan, flags
 from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
 from Rattle.seedbed_typescript.specs.PropertyReplay use init
 from Rattle.seedbed_typescript.specs.ItemReplay use body
@@ -23,13 +23,14 @@ pub decorated : {lo hi : ℕ} {a b : Parser} {r : Step} →
 decorated {lo} h clear (modifiers-failed {b} {e} {d} test err replace keep) =
     let ok = preserved {cap = lo} {b = b} {e = e} {d = d} clear keep in
     (modifiers-failed test (scan h ok err).0 replace keep, same ok)
-decorated h _ (absent-class test d stop err) =
-    let moved = modified h d in (absent-class test moved.0 stop err, moved.1)
+decorated {a = a} {b} h _ (absent-class test d stop err) =
+    let moved = flags {member = false} {a = a} {b = b} {r = Ok d.0} h d.1 tt in
+    (absent-class test (d.0, moved.0) stop err, same tt)
 decorated _ clear (class-depth _ _ err) = absurd (clear (grind only (err)))
-decorated {lo} h clear (expression-class {p} {b} {r} start room d end) =
-    let moved = modified h start.1 in
-    (expression-class (start.0, moved.0, start.2) (grind only (h, room))
-        (body {a = enter p} {b = child lo b r} {r = r} h d) end, join moved.1 (same clear))
+decorated {lo} {a = a} h clear (expression-class {p} {b} {r} start room d end) =
+    let moved = flags {member = false} {a = a} {b = p} {r = Ok start.1.0} h start.1.1 tt in
+    (expression-class (start.0, (start.1.0, moved.0), start.2) (grind only (h, room))
+        (body {a = enter p} {b = child lo b r} {r = r} h d) end, join (same tt) (same clear))
 
 pub expression : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (decorated-class a b r)
