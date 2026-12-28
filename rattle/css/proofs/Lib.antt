@@ -3,6 +3,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Characters
 pub mod Lexemes
+pub mod Lookahead
+
+from Rattle.seedbed_css.specs.Lookahead use important-rule, classify-rule
 
 use Rattle.seedbed_css.specs.Tokenization as grammar
 use Rattle.seedbed_css.crate.needs as needs
@@ -80,3 +83,6 @@ pub ruleset lexer-consume-default_tactic = (default_tactic, consume-rule)
 pub ruleset lexer-quoted-default_tactic = (default_tactic, quoted-rule)
 pub ruleset lexer-url-default_tactic = (default_tactic, url-rule)
 pub ruleset lexer-numeric-default_tactic = (default_tactic, numeric-rule)
+
+pub ruleset parser-important-default_tactic = (default_tactic, important-rule)
+pub ruleset parser-classify-default_tactic = (default_tactic, classify-rule)

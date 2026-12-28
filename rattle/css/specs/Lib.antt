@@ -5,6 +5,7 @@ pub mod Lexeme
 pub mod Scan
 pub mod Tokenization
 pub mod Tokens
+pub mod Lookahead
 pub mod Tree
 pub mod Forest
 pub mod ForestCheck
